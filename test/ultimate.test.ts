@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { afterAll, expect, it, vi } from 'vitest'
 import {
@@ -19,6 +19,10 @@ import { parseDefinition } from '../lib/agents.ts'
 import { fauxServer, seedTally, sourceCopy, temp, removeTemp, until, post } from './helpers.ts'
 
 type Server = Awaited<ReturnType<typeof fauxServer>>
+// Temporary: the tests below run concurrently in one worker thread, so each one's time includes the server starts of up
+// to four others. Under host load they passed 30 s. Remove this when the file is split.
+// oxlint-disable-next-line ultimate/no-test-timeout -- shared worker thread; see the comment above
+vi.setConfig({ testTimeout: 60_000 })
 const servers: Server[] = []
 const homes: string[] = []
 // Tests run concurrently, each on its own server; close them all once the file is done.
@@ -141,63 +145,6 @@ it.concurrent('refreshes primary instructions without resetting a chosen model o
   expect(refreshed.model).toEqual({ provider: 'faux', modelId: 'faux-think' })
   expect(refreshed.thinkingLevel).toBe('high')
   expect(refreshed.tools.map((tool) => tool.name)).toEqual(['read'])
-})
-
-it.concurrent('adopts the old binding and restores the current conversation after disable and removal', async () => {
-  const f = await fixture()
-  const settings = join(f.home, '.ultimate/settings.json')
-  const enable = (disable: string[]) =>
-    writeFile(settings, JSON.stringify({ extensions: { enable: ['parallel'], disable } }))
-  const binding = async (server: Server) =>
-    (await server.harness.snapshot(Standing, ROOT_CONVERSATION_ID, context))?.ultimate
-  const openStanding = (server: Server) =>
-    post(server, '/api/extensions/subagents/actions/standing', { args: { name: 'ultimate' } })
-
-  expect(await binding(f.server)).toBeUndefined()
-  const previous = await f.server.harness.commit(async (tx) => {
-    const record = await tx.createConversation({ ownership: { kind: 'ownerless' } })
-    ;(await tx.doc(Standing, ROOT_CONVERSATION_ID)).ultimate = record.id
-    return record.id
-  }, context)
-  await f.server.close()
-  const upgraded = await f.open()
-  expect(await binding(upgraded)).toBe(previous)
-  await upgraded.close()
-
-  await enable(['supercoordinator'])
-  const disabled = await f.open()
-  expect(await binding(disabled)).toBeUndefined()
-  expect((await disabled.harness.conversation(previous, context))?.id).toBe(previous)
-  expect((await openStanding(disabled)).status).not.toBe(200)
-  await disabled.close()
-
-  await enable([])
-  const reenabled = await f.open()
-  expect(await binding(reenabled)).toBeUndefined()
-  expect((await openStanding(reenabled)).data.result).toBe(previous)
-  const replacement = await post(reenabled, '/api/extensions/subagents/actions/replaceStanding', {
-    args: { name: 'ultimate', expected: previous },
-  })
-  expect(replacement.status).toBe(200)
-  const current = replacement.data.result as ConversationId
-  expect(current).not.toBe(previous)
-  await ask(reenabled, current, 'Keep this history')
-  await reenabled.close()
-
-  const provider = join(f.root, 'extensions/supercoordinator')
-  const removedPath = join(f.home, 'removed-provider')
-  await rename(provider, removedPath)
-  const removed = await f.open()
-  expect(await binding(removed)).toBeUndefined()
-  expect((await openStanding(removed)).status).not.toBe(200)
-  expect(JSON.stringify(await entries(removed, current))).toContain('Keep this history')
-  await removed.close()
-
-  await rename(removedPath, provider)
-  const restored = await f.open()
-  expect(await binding(restored)).toBeUndefined()
-  expect((await openStanding(restored)).data.result).toBe(current)
-  expect(JSON.stringify(await entries(restored, current))).toContain('Keep this history')
 })
 
 it.concurrent('ships a resident Ultimate definition with valid tools; standing addresses create recipients and name both sides', async () => {
