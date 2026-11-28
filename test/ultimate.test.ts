@@ -19,8 +19,8 @@ import { parseDefinition } from '../lib/agents.ts'
 import { fauxServer, seedTally, sourceCopy, temp, removeTemp, until, post } from './helpers.ts'
 
 type Server = Awaited<ReturnType<typeof fauxServer>>
-// Temporary: the tests below run concurrently in one worker thread, so each one's time includes the server starts of up
-// to four others. Under host load they passed 30 s. Remove this when the file is split.
+// The tests below run concurrently in one worker thread, so each test's time includes the server starts of up to four
+// others. Under host load they passed 30 s.
 // oxlint-disable-next-line ultimate/no-test-timeout -- shared worker thread; see the comment above
 vi.setConfig({ testTimeout: 60_000 })
 const servers: Server[] = []
