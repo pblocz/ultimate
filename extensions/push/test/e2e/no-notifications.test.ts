@@ -54,14 +54,14 @@ it('runs through an answered question without an error where the Notifications a
   await server.harness.commit(async (tx) => {
     ;(await tx.doc(Started, branch as ConversationId)).by = other
   }, context)
-  await (
-    await (await server.harness.conversation(branch as ConversationId, context))!.submit(
-      { type: 'input', content: 'ask' },
-      context,
-    )
-  ).wait(context)
-  const log = await server.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context)
-  const asked = log!.messages.find((message) => message.to === 'user')!
+  // The call parks on its card: no run settles until the card is answered.
+  await (await server.harness.conversation(branch as ConversationId, context))!.submit(
+    { type: 'input', content: 'ask' },
+    context,
+  )
+  const log = () => server.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context)
+  await until(async () => !!(await log())?.messages.some((message) => message.to === 'user'))
+  const asked = (await log())!.messages.find((message) => message.to === 'user')!
   await post(server, '/api/extensions/questions/actions/answer', {
     args: { messageId: asked.id, text: 'yes' },
   })

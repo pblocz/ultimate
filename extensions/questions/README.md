@@ -5,6 +5,9 @@ boundary (`extensions/messages/questions.ts`) and stores them on the message, an
 declared. No model reads the text, and nothing is extracted. Final answers never ask: the agents' instructions put
 every decision in such a message.
 
+The `ask_user` call waits for the answer and returns it as its result in the same turn (see [Messages](../messages/README.md)).
+A card whose call is gone, stopped or timed out still takes its answer, as an input.
+
 ```ts
 type Question = {
   text: string

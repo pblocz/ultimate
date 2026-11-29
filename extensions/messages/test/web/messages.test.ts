@@ -276,6 +276,7 @@ describe("background in @ultimate's compact transcript", () => {
     expect(threadRow(row('pi.assistant', undefined, said('toolUse'), [toUser]), messagesLog)).toBe(
       true,
     )
+    // The question card parks until its answer, so it reads as one the user answers here.
     expect(threadRow(row('pi.assistant', undefined, said('stop')), empty)).toBe(true)
     // An answer that went back to the agent that asked, a message to an agent, a landing, a reload.
     expect(threadRow(row('pi.assistant', undefined, said('stop')), messagesLog)).toBe(false)

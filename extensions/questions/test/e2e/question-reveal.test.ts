@@ -80,8 +80,23 @@ async function setup() {
       )
     ).wait(context)
   // One question sits between long answers, far above the bottom the conversation opens at; the other is the newest.
-  for (const content of ['one', 'two', 'ask early', 'three', 'four', 'five', 'six', 'ask last'])
-    await say(branch, content)
+  // The `ask_user` call parks the branch's run on its card, so a Stop ends the run and leaves the card open.
+  const conversation = (await server.harness.conversation(branch as ConversationId, context))!
+  const first = () => server.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context)
+  for (const content of ['one', 'two', 'ask early', 'three', 'four', 'five', 'six', 'ask last']) {
+    if (!content.startsWith('ask')) {
+      await say(branch, content)
+      continue
+    }
+    const before = (await first())?.next ?? 1
+    const running = await conversation.submit({ type: 'input', content }, context)
+    await until(
+      async () =>
+        !!(await first())?.messages.some((m) => m.id >= before && m.from === branch && m.parked),
+    )
+    await conversation.abort(context)
+    await running.wait(context)
+  }
   await say(other, 'hello')
   const log = () => server.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context)
   const asked = (await log())!.messages.filter((message) => message.to === 'user')

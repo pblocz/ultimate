@@ -257,13 +257,14 @@ async function answerVoice(
   line: number,
   text: string,
   source?: VoiceAnswer['source'],
+  key = 'answer',
 ) {
   const conversation = (await host.harness().conversation(voice as ConversationId, context))!
   const data: VoiceAnswer = { text, re: line, ...(source ? { source } : {}) }
   await conversation.submit(
     {
       type: 'input',
-      requestId: `voice:answer:${line}`,
+      requestId: `voice:${key}:${line}`,
       whenBusy: 'steer',
       entry: { kind: 'voice.answer', data },
       content: `@ultimate answered (to forwarded line ${line}):\n${text}`,
@@ -271,6 +272,10 @@ async function answerVoice(
     context,
   )
 }
+
+/** A question to the user as Voice speaks it: its text, then its questions. */
+const questionLine = (message: Pick<Message, 'text' | 'questions'>) =>
+  `${message.text}${message.questions?.length ? `\n\nQuestions:\n${questionsText(message.questions)}` : ''}`
 
 export function answerTask(host: ExtensionHost) {
   return defineTask<
@@ -329,6 +334,17 @@ export function answerTask(host: ExtensionHost) {
                     return undefined
                   throw error
                 })))
+        // A parked `ask_user` call takes the answer as its result: no input follows, and the utterance's own task,
+        // still waiting on @ultimate's run, speaks what @ultimate says next.
+        const taken =
+          reply !== undefined &&
+          (await runtime.snapshot(Messages, ROOT_CONVERSATION_ID, ctx))?.messages.find(
+            (m) => m.id === reply,
+          )?.reply === false
+        if (taken) {
+          await runtime.commit(() => terminal, ctx)
+          return
+        }
         if (reply !== undefined) {
           const watch = (await runtime.watchDoc(Messages, ROOT_CONVERSATION_ID, ctx))!
           const placed = Promise.withResolvers<void>()
@@ -373,7 +389,38 @@ export function answerTask(host: ExtensionHost) {
             ctx,
           )
         }
-        const settled = await receipt.wait(ctx)
+        // @ultimate's `ask_user` call parks inside its run, so the run does not settle on a question: speak the card as
+        // soon as it stands, and go on waiting for the run.
+        const running = receipt.wait(ctx)
+        const asking = (await runtime.watchDoc(Messages, ROOT_CONVERSATION_ID, ctx))!
+        const asked = Promise.withResolvers<Message>()
+        const inspectAsked = (value: typeof asking.value) => {
+          const card = value?.messages.find(
+            (m) =>
+              m.id >= input.firstMessage &&
+              m.from === main &&
+              m.to === 'user' &&
+              m.parked !== undefined &&
+              openQuestion(m),
+          )
+          if (card) asked.resolve(card)
+        }
+        asking.start(async (call) => {
+          if (call.kind === 'value') inspectAsked(call.value)
+        })
+        let early: Message | undefined
+        try {
+          inspectAsked(asking.value)
+          early = await awaitWithContext(
+            Promise.race([running.then(() => undefined), asked.promise]),
+            ctx,
+          )
+        } finally {
+          await asking.stop()
+        }
+        if (early)
+          await answerVoice(host, input.voice, line, questionLine(early), undefined, 'question')
+        const settled = await running
         if (settled.status !== 'done' || settled.type !== 'input') {
           // Said out loud too: the user waits by ear, so a silent failure looks like nothing happened.
           await write(
@@ -435,12 +482,11 @@ export function answerTask(host: ExtensionHost) {
               m.id >= input.firstMessage &&
               m.from === main &&
               m.to === 'user' &&
+              m.parked === undefined &&
               m.call &&
               [...calls].some((call) => m.call === call || m.call!.startsWith(`${call}/`)),
           )
-          return sent
-            ? `${sent.text}${sent.questions?.length ? `\n\nQuestions:\n${questionsText(sent.questions)}` : ''}`
-            : plain
+          return sent ? questionLine(sent) : plain
         }, ctx)
         await answerVoice(
           host,

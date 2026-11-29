@@ -14,7 +14,7 @@ import messagesExtension, {
   actions as messageActions,
   gist,
 } from '../extensions/messages/server.ts'
-import { Started } from '../extensions/messages/api.ts'
+import { MessagesApi, Started } from '../extensions/messages/api.ts'
 import codingWorkflow from '../extensions/coding-workflow/server.ts'
 import { Messages } from '../extensions/messages/api.ts'
 import type { Question } from '../extensions/messages/api.ts'
@@ -160,17 +160,48 @@ async function fixture(coding = true) {
     const conversation = (await opened.harness.conversation(id, context))!
     return (await conversation.submit({ type: 'input', content }, context)).wait(context)
   }
+  /**
+   * The asker's `ask_user` call. A valid card parks the call, so the run stays open until the card is answered: this
+   * returns once the card stands, or once a refused call has ended its run.
+   */
   const ask = async (id: ConversationId, args: Record<string, unknown>) => {
-    await type(id, `SEND ${JSON.stringify(args)}`)
-    await settled()
+    const snapshot = () => opened.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context)
+    const first = (await snapshot())?.next ?? 1
+    const conversation = (await opened.harness.conversation(id, context))!
+    const running = await conversation.submit(
+      { type: 'input', content: `SEND ${JSON.stringify(args)}` },
+      context,
+    )
+    let ended = false
+    void running.wait(context).then(
+      () => (ended = true),
+      () => (ended = true),
+    )
+    await until(
+      async () =>
+        ended ||
+        ((await snapshot())?.messages.some(
+          (m) => m.id >= first && m.from === id && m.parked !== undefined,
+        ) ??
+          false),
+    )
     const call = (await entries(id)).findLast((entry) => entry.kind === 'pi.tool-result')
     const result = call?.model?.[0] as unknown as
       | { isError?: boolean; content: { text?: string }[] }
       | undefined
     return {
-      error: result?.isError ? result.content.map((part) => part.text).join('') : undefined,
+      error:
+        ended && result?.isError ? result.content.map((part) => part.text).join('') : undefined,
       message: (await log()).messages.findLast((m) => m.from === id && m.to === 'user'),
     }
+  }
+  /**
+   * A card posted as another extension posts it, through `messages.send`: no call waits on it, so the answer reaches
+   * its sender as an input, and the sender's run has ended.
+   */
+  const post = async (id: ConversationId, args: { text: string; questions: Question[] }) => {
+    await host.need(MessagesApi).dispatch(id, { to: 'user', reply: true, ...args }, context)
+    return { message: (await log()).messages.findLast((m) => m.from === id && m.to === 'user') }
   }
   const action = (conversationId?: number) =>
     ({ host, conversationId, signal: new AbortController().signal }) as ActionContext
@@ -198,6 +229,7 @@ async function fixture(coding = true) {
     branch,
     type,
     ask,
+    post,
     answer,
     dismiss,
     settle,
@@ -228,10 +260,11 @@ it.each([true, false])('answers an ordinary chat with Coding enabled: %s', async
     answers: [{ question: decisions[0].text, answer: 'all of it' }],
   })
   await f.settled()
-  expect(
-    (await f.entries(ordinary)).filter((entry) => entry.kind === 'board.message'),
-  ).toHaveLength(1)
-  expect((await f.entries(other)).filter((entry) => entry.kind === 'board.message')).toEqual([])
+  // The parked call takes the answer as its result: the asker reads it, and nobody else does.
+  const results = async (id: ConversationId) =>
+    JSON.stringify((await f.entries(id)).filter((entry) => entry.kind === 'pi.tool-result'))
+  expect(await results(ordinary)).toContain('all of it')
+  expect(await results(other)).not.toContain('all of it')
 })
 
 describe('questions on a message', () => {
@@ -241,15 +274,24 @@ describe('questions on a message', () => {
     const sent = await f.ask(id, { text: 'Decide these.', questions: decisions })
     expect(sent.error).toBeUndefined()
     expect(sent.message).toMatchObject({ state: 'delivered', questions: decisions })
-    const oneWay = await f.ask(id, { text: 'FYI', reply: false, questions: decisions })
+    // The first card parks its asker's run, so each refused call comes from a conversation of its own.
+    const oneWay = await f.ask(await f.branch(id), {
+      text: 'FYI',
+      reply: false,
+      questions: decisions,
+    })
     expect(oneWay.error).toContain('reply')
-    expect(oneWay.message?.text).toBe('Decide these.')
+    expect(oneWay.message).toBeUndefined()
     // To a conversation, never: questions are the user's card.
     const other = await f.opened.harness.createConversation(
       { ownership: { kind: 'ownerless' } },
       context,
     )
-    const toConversation = await f.ask(id, { to: `#${other.id}`, text: 'Hi', questions: decisions })
+    const toConversation = await f.ask(await f.branch(id), {
+      to: `#${other.id}`,
+      text: 'Hi',
+      questions: decisions,
+    })
     expect(toConversation.error).toContain('to')
     expect((await f.log()).messages.filter((m) => m.questions)).toHaveLength(1)
   })
@@ -354,7 +396,10 @@ describe('questions on a message', () => {
       '1b. Scope: the format only\n\n2a,c. Suites: unit, lint\n\n3: Yes\n\n4: 4\n\n5: Questions\n\nNote: Also rename the tab.',
     )
     expect((await f.log()).messages.find((m) => m.id === message!.id)?.state).toBe('answered')
-    expect(f.observed.some((text) => text.includes('2a,c. Suites: unit, lint'))).toBe(true)
+    // The parked call returns the answer as its result.
+    expect(
+      JSON.stringify((await f.entries(id)).filter((entry) => entry.kind === 'pi.tool-result')),
+    ).toContain('2a,c. Suites: unit, lint')
     await expect(
       f.answer({ messageId: message!.id, answers: [{ question: 'Scope', answer: 'all of it' }] }),
     ).rejects.toThrow('These questions are no longer open')
@@ -396,7 +441,7 @@ describe('questions on a message', () => {
   it("keeps @ultimate's open message open until its card answers it, naming it by its questions", async () => {
     const f = await fixture()
     const id = await f.ultimate()
-    const { message } = await f.ask(id, { text: 'Decide these.', questions: decisions })
+    const { message } = await f.post(id, { text: 'Decide these.', questions: decisions })
     await f.type(
       f.opened.root.id,
       `SEND ${JSON.stringify({ to: `#${id}`, text: 'Unrelated update' })}`,
@@ -425,10 +470,10 @@ describe('questions on a message', () => {
   it('dismisses one open question with a one-way note that starts no run, leaving the others open', async () => {
     const f = await fixture()
     const id = await f.ultimate()
-    const first = (await f.ask(id, { text: 'Keep it running?', questions: [decisions[2]] }))
+    const first = (await f.post(id, { text: 'Keep it running?', questions: [decisions[2]] }))
       .message!
     const second = (
-      await f.ask(id, {
+      await f.post(id, {
         text: 'Which layout?',
         questions: [{ text: 'Which layout?', kind: 'text' }],
       })
@@ -465,7 +510,7 @@ describe('settling for the user', () => {
     const f = await fixture()
     const id = await f.ultimate()
     const asker = await f.branch(id)
-    const { message } = await f.ask(asker, { text: 'Ship it?', questions: [decisions[2]] })
+    const { message } = await f.post(asker, { text: 'Ship it?', questions: [decisions[2]] })
     await expect(f.settle(asker, { messageId: message!.id, text: 'Yes' })).rejects.toThrow(
       "Only @ultimate settles the user's questions",
     )

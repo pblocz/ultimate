@@ -107,7 +107,7 @@ export default function codingWorkflow(host: ExtensionHost) {
         starter === undefined
           ? ''
           : ` #${starter} started you: when you stop with nothing under way (no subagent, landing or reply pending), your final answer goes to it and wakes it; while work is under way it arrives as a note, and so do your one-way messages to it.`
-      return `Use agent_message to contact #id or @name. ${allowed} can ask_user and report_user. Ordinary chats can ask_user when Questions is enabled. Messages wake their recipient; its answer returns as a reply and wakes you. End your turn instead of waiting. A one-way message (reply: false) gets no answer; use reply: true when you need one. Inputs identify their sender; answer here to reply automatically. An agent_message to an agent you still owe an answer becomes that answer and ends your run; use it only to attach images.${upward}\n${agents.map((a) => `@${a.name} — ${a.description}`).join('\n')}`
+      return `Use agent_message to contact #id or @name. ${allowed} can ask_user and report_user. Ordinary chats can ask_user when Questions is enabled. Messages wake their recipient; its answer returns as a reply and wakes you. After an agent_message, end your turn instead of waiting. ask_user is different: the call waits and returns the user's answer as its result. A one-way message (reply: false) gets no answer; use reply: true when you need one. Inputs identify their sender; answer here to reply automatically. An agent_message to an agent you still owe an answer becomes that answer and ends your run; use it only to attach images.${upward}\n${agents.map((a) => `@${a.name} — ${a.description}`).join('\n')}`
     },
     sideChatMessage: async (input) => {
       await host

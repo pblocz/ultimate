@@ -80,7 +80,8 @@ async function openCard() {
   })
   const ultimate = data.result as ConversationId
   const conversation = (await server.harness.conversation(ultimate, context))!
-  await (await conversation.submit({ type: 'input', content: 'ask' }, context)).wait(context)
+  // The call parks on its card: no run settles until the card is answered.
+  await conversation.submit({ type: 'input', content: 'ask' }, context)
   const log = () => server.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context)
   const ask = async () => (await log())?.messages.findLast((m) => m.to === 'user' && m.reply)
   await until(async () => !!(await ask()))
@@ -97,11 +98,11 @@ async function openCard() {
   await page.goto(`${server.url}/?conversation=${ultimate}`)
   const card = page.locator(`[data-questions-card="message:${asked.id}"]`)
   await card.locator('fieldset').nth(2).waitFor()
-  return { conversation, log, ask, asked, page, card }
+  return { conversation, ultimate, server, log, ask, asked, page, card }
 }
 
 it('answers a decisions card with letters, arrows and Enter', async () => {
-  const { conversation, log, ask, asked, page, card } = await openCard()
+  const { conversation, ultimate, server, log, ask, asked, page, card } = await openCard()
   // The composer takes focus on desktop and keeps its keys; the card takes them once the user leaves it.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   // Question 1: b; down to 2: a; down to 3: b; back up twice and change 1 to c.
@@ -140,12 +141,12 @@ it('answers a decisions card with letters, arrows and Enter', async () => {
     "1c. Branch starts in the context: leave as is\n\n2a. Boxer's copied agents/ultimate.md: assess a way to add tools without forking it\n\n3b. Land it: no, change something first\n\nNote: Also rename the tab.\nAnd soon.",
   )
   await card.waitFor({ state: 'detached' })
-  // @ultimate's turn on the answer must end first: an ask submitted while it runs steers into that turn, which
-  // then answers "Noted." instead of asking again.
-  await until(async () => (await answer())!.state === 'answered')
+  // The parked call takes the answer as its result and @ultimate's turn ends: an ask submitted while it runs steers
+  // into that turn, which then answers "Noted." instead of asking again.
+  await until(async () => !server.conversations().find((c) => c.id === ultimate)?.busy)
 
   // A fresh card: Accept picks, then a single Enter sends.
-  await (await conversation.submit({ type: 'input', content: 'ask' }, context)).wait(context)
+  await conversation.submit({ type: 'input', content: 'ask' }, context)
   await until(async () => (await ask())!.id !== asked.id)
   const second = (await ask())!
   const next = page.locator(`[data-questions-card="message:${second.id}"]`)

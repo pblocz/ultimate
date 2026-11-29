@@ -12,6 +12,7 @@ import { UserInputEvent } from '@ultimate/shared/events.ts'
 import type { Device } from '@ultimate/shared/events.ts'
 import { resolveImages } from './images.ts'
 import { append } from './log.ts'
+import { answerOf, QuestionAnswered } from './parked.ts'
 import { parentIn, resolve, senderName } from './addresses.ts'
 import { delivery } from './delivery.ts'
 
@@ -67,6 +68,11 @@ export async function send(
     requestId?: string
     /** The user's answer or dismissal of open message `answerId`. */
     answerId?: number
+    /**
+     * This message is a question an `ask_user` call waits on: the call's task, and when its wait gives up. The message
+     * records them as its park marker, in the commit that sends it.
+     */
+    parked?: { task: TaskId; deadline: number }
     /** Place it as a note, which starts no run; by default one-way messages to the sender's starter are notes. */
     note?: boolean
     device?: Device
@@ -110,6 +116,8 @@ export async function send(
   const toLabel = await senderName(host, to, ctx)
   return host.harness().commit(async (tx) => {
     const receipt = taskId === undefined ? undefined : await tx.doc(Sent, taskId)
+    // Whether this transaction's answer went to a parked call, which then owes no input.
+    let taken = false
     const requests =
       requestId === undefined || from === 'user'
         ? undefined
@@ -141,6 +149,18 @@ export async function send(
       )
       if (!original || !openQuestion(original))
         throw new Error('These questions are no longer open')
+      // A parked question takes its answer as the tool call's result, not as a new input: deliver it on the call's
+      // signal, committed with the answer. A call that ended or timed out takes nothing, so the input path runs.
+      if (original.parked !== undefined) {
+        const outcome = input.dismiss ? ('dismissed' as const) : ('answered' as const)
+        const delivered = await tx.signal(
+          original.parked.task,
+          QuestionAnswered,
+          original.parked.signalKey,
+          answerOf(original.questions ?? [], input.text, outcome),
+        )
+        taken = delivered === 'delivered' || delivered === 'duplicate'
+      }
     }
     if (input.images !== undefined && from === 'user')
       throw new Error('your images go along with what you submit, not with a message')
@@ -208,8 +228,9 @@ export async function send(
         from,
         to,
         text: input.text,
-        reply: input.reply ?? true,
-        state: to === 'user' ? 'delivered' : 'sent',
+        // An answer a parked call took is no input, so it is no message that owes one: it stays the answer it is.
+        reply: taken ? false : (input.reply ?? true),
+        state: to === 'user' || taken ? 'delivered' : 'sent',
         ...(re === undefined ? {} : { re }),
         ...(callId === undefined ? {} : { call: callId }),
         ...(images ? { images } : {}),
@@ -221,6 +242,13 @@ export async function send(
       },
       host.want(MessagesWorkflow),
     )
+    // The park marker commits with the question it belongs to, so its answer never races the wait.
+    if (options.parked !== undefined) {
+      const stored = (await tx.doc(Messages, ROOT_CONVERSATION_ID)).messages.find(
+        (item) => item.id === message.id,
+      )
+      if (stored) stored.parked = { ...options.parked, signalKey: String(message.id) }
+    }
     await host.emit(tx, MessageSent, {
       message: message.id,
       from,
@@ -239,7 +267,7 @@ export async function send(
         length: input.dismiss ? 0 : input.text.length,
         ...device,
       })
-    if (to !== 'user')
+    if (to !== 'user' && !taken)
       await tx.createTask(
         delivery(host),
         {

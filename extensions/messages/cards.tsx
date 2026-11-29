@@ -66,6 +66,7 @@ import {
 } from './data.tsx'
 import { cacheBusts } from '@ultimate/lib/context-usage.ts'
 import { imagesOf } from '@ultimate/lib/entries.ts'
+import { openQuestion } from '@ultimate/lib/message-state.ts'
 import { callerOf } from './caller.ts'
 import { MessagesDoc } from './refs.ts'
 import type { Message, Remote } from './refs.ts'
@@ -437,9 +438,18 @@ export function MessageCall({ call, core }: { call: ToolCallView; core: ReactNod
   const { switchConversation, showSurface } = useUltimate()
   const sender = useConversation((conversation) => conversation.id)
   const caller = useCaller(call.id)
-  if (call.status === 'error' || call.status === 'interrupted') return core
   const sent = /^Message (\d+) sent\.$/.exec(call.output)
-  const message = sent ? log?.messages.find((m) => m.id === Number(sent[1])) : undefined
+  // `ask_user` answers with the user's answer instead of the sent line, so its message is the call's own.
+  const message =
+    (sent ? log?.messages.find((m) => m.id === Number(sent[1])) : undefined) ??
+    log?.messages.find((m) => m.call === call.id)
+  // A Stop ends a parked `ask_user` call, but its card stays open and answerable: it keeps its place. Any other
+  // failed call keeps the generic card with its error.
+  if (
+    (call.status === 'error' || call.status === 'interrupted') &&
+    !(message && openQuestion(message))
+  )
+    return core
   const { to, text, reply, steer } = call.args as {
     to?: string
     text?: string

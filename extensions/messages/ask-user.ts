@@ -1,0 +1,124 @@
+/**
+ * `ask_user`: the user's answer as this call's own result. The call parks until they answer or its timeout comes, so the
+ * turn neither ends nor asks again.
+ *
+ * The card and its park marker commit with the call's receipt, so a rerun after a restart asks once. On the wake the
+ * call reads the signal its answer was delivered to (the board record it settles with) and answers with it, or with
+ * the expiry when the deadline came first.
+ */
+import type { Context } from '@earendil-works/chord/context'
+import { defineTool, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
+import type { ToolExecutionApi, ToolExecutionResult, ToolPark } from '@earendil-works/pi-durable'
+import { int, obj, opt, str } from '@earendil-works/pi-schema'
+import { imagesParameter } from '@ultimate/lib/entries.ts'
+import type { ExtensionHost } from '@ultimate/server/extensions.ts'
+import { Messages } from './api.ts'
+import type { Question } from './api.ts'
+import {
+  answeredResult,
+  answerOf,
+  PARKED_BOUNDS_TEXT,
+  PARKED_DEADLINE_MS,
+  parkTimeout,
+  QuestionAnswered,
+  timedOut,
+  timeoutText,
+} from './parked.ts'
+import type { Answer } from './parked.ts'
+import { questionsParameter } from './questions.ts'
+import { send } from './send.ts'
+
+/** What the call parked with: the card it waits on, when that wait gives up, and how long it was to last. */
+type Park = { message: number; deadline: number; timeoutMs: number }
+const text = (value: string) => ({ output: [{ type: 'text' as const, text: value }] })
+/**
+ * Whether this call runs inside a Codemode script. Codemode runs a tool as a nested call, whose id it derives as
+ * `${outer}/${n}` (`extensions/codemode/server.ts`), the one place tool call ids carry a slash. Such a call cannot
+ * park: the bridge only refuses the returned park after the tool ran, by which time the card already committed.
+ */
+const fromScript = (api: ToolExecutionApi) => api.callId.includes('/')
+/** The one park this tool makes: its answer's key, its deadline as the checkpoint, and the same deadline to give up at. */
+const parked = (message: number, deadline: number, timeoutMs: number): ToolPark => ({
+  sleep: {
+    signals: [QuestionAnswered.key(String(message))],
+    until: deadline,
+    checkpoint: { message, deadline, timeoutMs },
+  },
+})
+
+export function askUserTool(host: ExtensionHost) {
+  /** The answer the board recorded for `message`, preferred over the signal's copy while the log still holds it. */
+  async function recorded(message: number, ctx: Context) {
+    const log = await host.harness().snapshot(Messages, ROOT_CONVERSATION_ID, ctx)
+    const asked = log?.messages.find((m) => m.id === message)
+    return {
+      outcome: asked?.state === 'dismissed' ? ('dismissed' as const) : undefined,
+      text: log?.messages.find((m) => m.from === 'user' && m.re === message)?.text,
+      questions: asked?.questions,
+    }
+  }
+  /** The answer delivered on the signal, or the board record it committed with: the same answer either way. */
+  async function settled(message: number, given: Answer, ctx: Context): Promise<Answer> {
+    const board = await recorded(message, ctx)
+    const outcome = board.outcome ?? given.outcome
+    const answer = board.text ?? given.text
+    // One commit wrote both, so the parts need recomputing only if the log's copy has moved on.
+    if (outcome === given.outcome && answer === given.text) return given
+    return answerOf(board.questions ?? [], answer, outcome)
+  }
+  async function resumed(
+    questions: Question[],
+    api: ToolExecutionApi,
+    ctx: Context,
+  ): Promise<ToolExecutionResult | ToolPark> {
+    const { message, deadline, timeoutMs } = api.checkpoint as Park
+    const state = await api.readSignal(QuestionAnswered, String(message), ctx)
+    // Recovered while still parked: nothing arrived yet, so the call waits out the rest of the same deadline.
+    if (state === undefined) return parked(message, deadline, timeoutMs)
+    if ('expired' in state) return text(timedOut(message, timeoutMs))
+    return text(answeredResult(message, await settled(message, state.value, ctx)))
+  }
+  return defineTool({
+    name: 'ask_user',
+    description:
+      'Ask the user structured questions (top-level `text` and `questions` are both required). The tool call parks until the user answers, and the answer arrives as this tool\'s result in the same turn, so you act on it immediately instead of in a later run. Use images to attach examples if needed. Not available from Codemode scripts, which cannot wait: ask outside the script. Example: `{ text: "Context for the decision.", questions: [{ ref: "1", text: "Which path?", kind: "choice", options: [{ key: "a", label: "Fast path", detail: "Why this works.", recommended: true }, { key: "b", label: "Safe path", detail: "Tradeoff here." }] }] }`.',
+    parameters: obj({
+      text: str({ minLength: 1 }),
+      images: opt(imagesParameter),
+      questions: questionsParameter,
+      // The bounds live in `parkTimeout()`, whose guided error tells the model what to do; the schema only names them.
+      timeout: opt(
+        int({
+          description: `Optional seconds to wait for the answer; default ${timeoutText(PARKED_DEADLINE_MS)}, from ${PARKED_BOUNDS_TEXT}.`,
+        }),
+      ),
+    }),
+    // The card and its park marker commit with the call's receipt; the wake reads the answer it was delivered.
+    replay: 'safe',
+    async execute(input, api, ctx) {
+      if (api.checkpoint !== undefined) return resumed(input.questions, api, ctx)
+      // Refused before `send()`: a script's call cannot park, so its card would wait on nothing.
+      if (fromScript(api))
+        throw new Error(
+          'ask_user is not available here: a Codemode script cannot wait for the answer, so the card would have no call to resume. Ask the user from the conversation, outside the script.',
+        )
+      const timeoutMs = parkTimeout(input.timeout)
+      const deadline = api.now() + timeoutMs
+      const message = await send(
+        host,
+        api.conversationId,
+        {
+          to: 'user',
+          text: input.text,
+          reply: true,
+          questions: input.questions,
+          ...(input.images === undefined ? {} : { images: input.images }),
+          imagesFrom: api.conversationId,
+        },
+        ctx,
+        { taskId: api.taskId, callId: api.callId, parked: { task: api.taskId, deadline } },
+      )
+      return parked(message, deadline, timeoutMs)
+    },
+  })
+}

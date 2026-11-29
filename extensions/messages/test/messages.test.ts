@@ -12,7 +12,7 @@ import { join, resolve } from 'node:path'
 import { awaitWithContext } from '@earendil-works/chord/context'
 import { fauxAssistantMessage, fauxText, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
 import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
-import { obj } from '@earendil-works/pi-schema'
+import { compile, obj } from '@earendil-works/pi-schema'
 import {
   configure,
   defineExtension,
@@ -39,9 +39,12 @@ import { notice } from '@ultimate/ext/supercoordinator/notice.ts'
 import { BranchQuestionAsked, BranchQuestionResolved } from '@ultimate/shared/branch-questions.ts'
 import pauseExtension, { actions as pauseActions } from '@ultimate/ext/pause/server.ts'
 import { Messages, MessageSent } from '../api.ts'
+import { checkQuestions, questionsParameter } from '../questions.ts'
 import { send as sendMessage } from '../send.ts'
+import { messageTools } from '../tools.ts'
 import { UserInputEvent } from '@ultimate/shared/events.ts'
 import type { MessagesService } from '../api.ts'
+import type { Question } from '../refs.ts'
 import { BranchReceipts, Tally, rootOf, startBranch } from '@ultimate/ext/lineage/server.ts'
 import type { BranchInput } from '@ultimate/ext/lineage/server.ts'
 import { Branch, Roots } from '@ultimate/ext/lineage/api.ts'
@@ -288,6 +291,22 @@ async function fixture(
       return fauxAssistantMessage([fauxToolCall('branch', JSON.parse(command.slice(7)))], {
         stopReason: 'toolUse',
       })
+    // `ask_user`: the call parks for the answer instead of ending the run. `PARKED 600 Which path?` asks for a
+    // ten-minute wait; a bare `PARKED Which path?` takes the default.
+    if (last.role === 'user' && command.startsWith('PARKED ')) {
+      const rest = command.slice(7)
+      const [, seconds, question] = /^(\d+) (.*)$/.exec(rest) ?? []
+      return fauxAssistantMessage(
+        [
+          fauxToolCall('ask_user', {
+            text: question ?? rest,
+            questions: [{ text: question ?? rest, kind: 'text' }],
+            ...(seconds === undefined ? {} : { timeout: Number(seconds) }),
+          }),
+        ],
+        { stopReason: 'toolUse' },
+      )
+    }
     if (last.role === 'user' && command.startsWith('SEND ')) {
       const { to, reply, questions, ...args } = JSON.parse(command.slice(5))
       const call =
@@ -368,6 +387,28 @@ async function fixture(
       )
     ).wait(context)
   }
+  /**
+   * Post a question card from `from` through the Messages service, as another extension does: no call waits on it, so
+   * the user's answer is an input. The `ask_user` tool's own parking path is `PARKED` in the faux route.
+   */
+  const ask = async (
+    from: number,
+    text: string,
+    extra: { reply?: boolean; images?: 'latest'; questions?: Question[] } = {},
+  ) =>
+    service.dispatch(
+      from,
+      {
+        to: 'user',
+        text,
+        reply: extra.reply ?? true,
+        ...(extra.reply === false
+          ? {}
+          : { questions: extra.questions ?? [{ text, kind: 'text' as const }] }),
+        ...(extra.images === undefined ? {} : { images: extra.images }),
+      },
+      context,
+    )
   return {
     host,
     provided,
@@ -377,6 +418,7 @@ async function fixture(
     },
     recipient,
     send,
+    ask,
     log,
     action,
     service: () => service,
@@ -647,7 +689,7 @@ it("turns @ultimate's message to the user it owes an answer into that answer and
       })
     }, context)
   await owe('Q')
-  await f.send('user', 'Report')
+  await f.send('user', 'Report', { reply: false })
   const [first, report] = (await f.log())!.messages
   expect(first.state).toBe('answered')
   expect(report).toMatchObject({ to: 'user', re: first.id, text: 'Report', state: 'delivered' })
@@ -655,16 +697,24 @@ it("turns @ultimate's message to the user it owes an answer into that answer and
   expect(ended.entries.at(-1)?.kind).toBe('pi.tool-result')
   // With questions it is the answer too, and stays open itself.
   await owe('Q2')
-  await f.send('user', 'Next', { questions: [{ text: 'Ready?', kind: 'confirm' }] })
+  await f.service().dispatch(
+    1,
+    {
+      to: 'user',
+      text: 'Next',
+      reply: true,
+      questions: [{ text: 'Ready?', kind: 'confirm' }],
+    },
+    context,
+  )
   const [, , second, next] = (await f.log())!.messages
   expect(second.state).toBe('answered')
   expect(next).toMatchObject({ to: 'user', re: second.id, reply: true, state: 'delivered' })
   expect(next.questions).toHaveLength(1)
-  // Its card reads the result as a sent message, so the answer card shows under it.
+  // The report above was the run's end, and the question after it started none: the card just stands open.
   const view = await f.opened.root.context(context)
-  const results = view.entries.filter((e) => e.kind === 'pi.tool-result')
   expect(view.entries.at(-1)?.kind).toBe('pi.tool-result')
-  expect(JSON.stringify(results.at(-1)?.model)).toContain(`Message ${next.id} sent.`)
+  expect((await f.log())!.messages.at(-1)?.id).toBe(next.id)
 })
 // omarchy-config #42: the user's card reply was still queued behind the run, and the questions were refused.
 it("never lets the user's queued reply block @ultimate's message to them", async () => {
@@ -681,7 +731,16 @@ it("never lets the user's queued reply block @ultimate's message to them", async
       state: 'sent',
     })
   }, context)
-  await f.send('user', 'Assessment', { questions: [{ text: 'Go?', kind: 'confirm' }] })
+  await f.service().dispatch(
+    1,
+    {
+      to: 'user',
+      text: 'Assessment',
+      reply: true,
+      questions: [{ text: 'Go?', kind: 'confirm' }],
+    },
+    context,
+  )
   const [queued, assessment] = (await f.log())!.messages
   expect(queued.state).toBe('sent')
   expect(assessment).toMatchObject({ to: 'user', reply: true, state: 'delivered' })
@@ -749,7 +808,7 @@ it('refuses messages to the user from non-branch conversations other than @ultim
   expect(f.observed.join('\n')).toContain(
     'This conversation cannot ask the user. Send this to the conversation that started you.',
   )
-  await f.send('user', 'Relayed update')
+  await f.send('user', 'Relayed update', { reply: false })
   expect((await f.log())!.messages.at(-1)).toMatchObject({
     from: 1,
     to: 'user',
@@ -807,12 +866,7 @@ it('answers questions to the user through answer cards or input in the sender co
     ;(await tx.doc(Standing, ROOT_CONVERSATION_ID)).ultimate = f.recipient.id
   }, context)
   const ask = async (text: string, reply = true) => {
-    await (
-      await f.recipient.submit(
-        { type: 'input', content: 'SEND ' + JSON.stringify({ to: 'user', text, reply }) },
-        context,
-      )
-    ).wait(context)
+    await f.ask(f.recipient.id, text, { reply })
     return (await f.log())!.messages.at(-1)!
   }
   const state = async (id: number) => (await f.log())!.messages.find((m) => m.id === id)?.state
@@ -872,7 +926,7 @@ it('answers questions to the user through answer cards or input in the sender co
 })
 it("ends @ultimate's run with its message to the user, unless it still owes a reply", async () => {
   const f = await fixture()
-  await f.send('user', 'Landed')
+  await f.send('user', 'Landed', { reply: false })
   const root = await f.opened.root.context(context)
   // No final answer restates the message.
   expect(root.entries.at(-1)?.kind).toBe('pi.tool-result')
@@ -882,7 +936,10 @@ it("ends @ultimate's run with its message to the user, unless it still owes a re
   await f.opened.harness.commit(async (tx) => {
     ;(await tx.doc(Standing, ROOT_CONVERSATION_ID)).ultimate = f.recipient.id
   }, context)
-  await f.send(`#${f.recipient.id}`, 'SEND ' + JSON.stringify({ to: 'user', text: 'Relayed' }))
+  await f.send(
+    `#${f.recipient.id}`,
+    'SEND ' + JSON.stringify({ to: 'user', text: 'Relayed', reply: false }),
+  )
   await until(async () => (await replies(f)).length === 1)
   expect((await f.log())!.messages.map((m) => [m.from, m.to, m.text])).toEqual([
     [1, 'user', 'Landed'],
@@ -893,7 +950,7 @@ it("ends @ultimate's run with its message to the user, unless it still owes a re
 })
 it('atomically admits only one answer-card reply through the Messages service', async () => {
   const f = await fixture()
-  await f.send('user', 'Keep it running?')
+  await f.ask(1, 'Keep it running?')
   const id = (await f.log())!.messages.at(-1)!.id
   const results = await Promise.allSettled([
     f.service().answer(id, 'Q: Keep it running?\nA: Yes', context),
@@ -911,6 +968,99 @@ it('atomically admits only one answer-card reply through the Messages service', 
   expect((await f.log())!.messages.find((message) => message.id === id)?.state).toBe('answered')
 })
 
+it('parks ask_user until the answer arrives as its result in the same run', async () => {
+  const f = await fixture()
+  const running = await f.opened.root.submit(
+    { type: 'input', content: 'PARKED Which path?' },
+    context,
+  )
+  await until(async () => (await f.log())!.messages.some((m) => m.parked !== undefined))
+  const question = (await f.log())!.messages.find((m) => m.parked !== undefined)!
+  // The card commits with its park marker, and the run waits instead of asking the model again.
+  expect(question).toMatchObject({ from: 1, to: 'user', state: 'delivered', reply: true })
+  expect(question.parked!.signalKey).toBe(String(question.id))
+  expect(question.parked!.deadline).toBeGreaterThan(question.at)
+  expect(f.observed).toHaveLength(1)
+  await f.service().answer(question.id, 'Fast path', context)
+  const settled = await running.wait(context)
+  expect(settled.status).toBe('done')
+  // The answer reached the model as the call's result, without a second input and without a second card.
+  expect(f.observed).toHaveLength(2)
+  expect(f.observed[1]).toContain('The user answered message ')
+  expect(f.observed[1]).toContain('Fast path')
+  const log = (await f.log())!
+  expect(log.messages.filter((m) => m.parked !== undefined)).toHaveLength(1)
+  expect(log.messages.find((m) => m.id === question.id)?.state).toBe('answered')
+  const answer = log.messages.find((m) => m.from === 'user' && m.re === question.id)!
+  expect(answer).toMatchObject({ state: 'delivered', reply: false })
+  expect(answer.entry).toBeUndefined()
+  const view = await f.opened.root.context(context)
+  expect(view.entries.filter((entry) => entry.kind === 'pi.user')).toHaveLength(1)
+  expect(JSON.stringify(view.entries)).toContain('Fast path')
+})
+it('parks for the timeout the call asked for, marking the card and resuming with the answer', async () => {
+  const f = await fixture()
+  const running = await f.opened.root.submit(
+    { type: 'input', content: 'PARKED 600 Which path?' },
+    context,
+  )
+  await until(async () => (await f.log())!.messages.some((m) => m.parked !== undefined))
+  const question = (await f.log())!.messages.find((m) => m.parked !== undefined)!
+  // The marker carries the chosen ten minutes, not the default day.
+  const waited = question.parked!.deadline - question.at
+  expect(waited).toBeGreaterThan(599_000)
+  expect(waited).toBeLessThanOrEqual(600_000)
+  await f.service().answer(question.id, 'Fast path', context)
+  expect((await running.wait(context)).status).toBe('done')
+  expect(f.observed).toHaveLength(2)
+  expect(f.observed[1]).toContain('Fast path')
+})
+it("resumes a parked question with its dismissal as the call's result", async () => {
+  const f = await fixture()
+  const running = await f.opened.root.submit({ type: 'input', content: 'PARKED Scope?' }, context)
+  await until(async () => (await f.log())!.messages.some((m) => m.parked !== undefined))
+  const question = (await f.log())!.messages.find((m) => m.parked !== undefined)!
+  await f.service().dismiss(question.id, context)
+  expect((await running.wait(context)).status).toBe('done')
+  expect(f.observed).toHaveLength(2)
+  expect(f.observed[1]).toContain('dismissed your question')
+  const log = (await f.log())!
+  expect(log.messages.find((m) => m.id === question.id)?.state).toBe('dismissed')
+  // The note reaches the call itself, so no input carries it and none starts a run.
+  const note = log.messages.find((m) => m.from === 'user' && m.re === question.id)!
+  expect(note.reply).toBe(false)
+  expect(note.entry).toBeUndefined()
+})
+it('falls back to an input for a question whose parked call is gone', async () => {
+  const f = await fixture()
+  const id = await f.opened.harness.commit(async (tx) => {
+    const log = await tx.doc(Messages, ROOT_CONVERSATION_ID)
+    const message = {
+      id: log.next++,
+      from: 1,
+      to: 'user' as const,
+      text: 'Which path?',
+      at: Date.now(),
+      reply: true,
+      state: 'delivered' as const,
+      questions: [{ text: 'Which path?', kind: 'text' as const }],
+      parked: { task: 999_999 as TaskId, signalKey: '1', deadline: Date.now() + 60_000 },
+    }
+    log.messages.push(message)
+    return message.id
+  }, context)
+  await f.service().answer(id, 'Fast path', context)
+  await until(
+    async () =>
+      (await f.log())!.messages.find((m) => m.from === 'user' && m.re === id)?.entry !== undefined,
+  )
+  const log = (await f.log())!
+  expect(log.messages.find((m) => m.id === id)?.state).toBe('answered')
+  // The call took nothing, so the answer went the way every unmarked question's does: as an input.
+  expect(log.messages.find((m) => m.from === 'user' && m.re === id)).toMatchObject({
+    reply: true,
+  })
+})
 it('lets a subagent message only the conversation that started it', async () => {
   const f = await fixture()
   const agent = await f.opened.root.agent(context)
@@ -984,7 +1134,7 @@ it('loads existing version-1 logs with the unused read mark', async () => {
   }, context)
   await f.opened.close()
   await f.open()
-  await f.send('user', 'Still loadable')
+  await f.send('user', 'Still loadable', { reply: false })
   expect((await f.log())!.messages).toMatchObject([{ text: 'Still loadable' }])
 })
 it('bounds the log and exposes no user posting action', async () => {
@@ -1003,7 +1153,7 @@ it('bounds the log and exposes no user posting action', async () => {
       })
     log.next = 301
   }, context)
-  await f.send('user', 'The newest')
+  await f.send('user', 'The newest', { reply: false })
   expect((await f.log())!.messages).toHaveLength(300)
   expect((await f.log())!.messages[0].id).toBe(2)
   expect((await f.log())!.messages.at(-1)).toMatchObject({ id: 301, text: 'The newest' })
@@ -1139,6 +1289,37 @@ it('has no posting action at the installed codemode boundary', async () => {
     await server.close()
   }
 })
+it('refuses ask_user inside a real codemode script before any card is sent', async () => {
+  // `ask-user.ts` reads the `/` in Codemode's nested call id: this fails if Codemode changes that id form.
+  const server = await codemodeFixture()
+  try {
+    await server.harness.commit(async (tx) => {
+      ;(await tx.doc(Standing, ROOT_CONVERSATION_ID)).ultimate = server.root.id
+    }, context)
+    server.host.faux!.setResponses([
+      fauxAssistantMessage(
+        [
+          fauxToolCall('codemode', {
+            code: `try { await tools.ask_user({text: 'Which?', questions: [{text: 'Which?', kind: 'text'}]}); return 'asked' } catch (error) { return String(error) }`,
+          }),
+        ],
+        { stopReason: 'toolUse' },
+      ),
+      fauxAssistantMessage('Complete'),
+    ])
+    await (
+      await server.root.submit({ type: 'input', content: 'Ask from a script' }, context)
+    ).wait(context)
+    const view = await server.root.context(context)
+    const result = view.entries.findLast((e) => e.kind === 'pi.tool-result')!
+    expect(JSON.stringify(result)).toContain('a Codemode script cannot wait')
+    const log = await server.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context)
+    expect(log?.messages ?? []).toHaveLength(0)
+  } finally {
+    await server.vite.watcher.close()
+    await server.close()
+  }
+})
 it('keeps sequential and parallel message calls distinct within one codemode script', async () => {
   const server = await codemodeFixture()
   try {
@@ -1212,7 +1393,7 @@ it('replays interrupted sends once, both before and after memoizing the message 
     const sendGate = { gate: gate(), afterMemo, entered: false }
     const f = await fixture(undefined, sendGate)
     await f.opened.root.submit(
-      { type: 'input', content: 'SEND {"to":"user","text":"One item"}' },
+      { type: 'input', content: 'SEND {"to":"user","text":"One item","reply":false}' },
       context,
     )
     await until(() => sendGate.entered)
@@ -1366,7 +1547,7 @@ it("lets @ultimate's message to the user carry its images", async () => {
   const f = await fixture()
   const shot = await submitWithImages(
     f,
-    `SEND ${JSON.stringify({ to: 'user', text: 'Look', images: 'latest' })}`,
+    `SEND ${JSON.stringify({ to: 'user', text: 'Look', images: 'latest', reply: false })}`,
     1,
   )
   expect((await f.log())!.messages).toMatchObject([
@@ -1472,14 +1653,9 @@ it('lets a branch ask the user directly and leaves passive question and answer n
   }
   const before = await f.opened.root.context(context)
   const generations = before.entries.filter((entry) => entry.kind === 'pi.assistant').length
-  await b.later(
-    'SEND ' +
-      JSON.stringify({
-        to: 'user',
-        text: 'Choose the implementation',
-        questions: [{ text: 'Use the smaller change?', kind: 'confirm' }],
-      }),
-  )
+  await f.ask(b.id, 'Choose the implementation', {
+    questions: [{ text: 'Use the smaller change?', kind: 'confirm' }],
+  })
   const question = (await f.log())!.messages.find((m) => m.from === b.id && m.to === 'user')!
   expect(question).toMatchObject({
     reply: true,
@@ -1521,7 +1697,7 @@ it('lets a branch ask the user directly and leaves passive question and answer n
 it('keeps branch answers and starter reports when the subscriber is absent', async () => {
   const f = await fixture()
   const b = await branched(f)
-  await b.later('SEND ' + JSON.stringify({ to: 'user', text: 'Proceed?' }))
+  await f.ask(b.id, 'Proceed?')
   const question = (await b.from()).find((message) => message.to === 'user')!
   await f.service().answer(question.id, 'Proceed', context)
   await b.settled()
@@ -1538,7 +1714,7 @@ it('resumes passive notices after restart, including a pruned dismissal and dupl
   const f = await fixture(undefined, undefined, true, true)
   const b = await branched(f)
   await f.events.stop()
-  await b.later('SEND ' + JSON.stringify({ to: 'user', text: 'Text that will be pruned' }))
+  await f.ask(b.id, 'Text that will be pruned')
   const question = (await b.from()).find((message) => message.to === 'user')!
   const response = await f.service().dismiss(question.id, context)
   await b.settled()
@@ -1579,7 +1755,7 @@ it('skips notices without a bound coordinator and ignores answers to ordinary ch
   await f.opened.harness.commit(async (tx) => {
     delete (await tx.doc(Standing, ROOT_CONVERSATION_ID)).ultimate
   }, context)
-  await b.later('SEND ' + JSON.stringify({ to: 'user', text: 'Can you check?' }))
+  await f.ask(b.id, 'Can you check?')
   await until(f.events.settled)
   expect(await f.opened.harness.snapshot(Standing, ROOT_CONVERSATION_ID, context)).toEqual({})
   expect((await f.opened.root.context(context)).entries.map((entry) => entry.kind)).not.toContain(
@@ -2077,4 +2253,173 @@ it('fails the answer to a stored message from another Ultimate without a network
   network.mockRestore()
   expect(actions).not.toHaveProperty('remote')
   expect(actions).not.toHaveProperty('remoteReply')
+})
+
+it('guides option-level fields placed on a question and preserves valid question normalization', () => {
+  const schema = questionsParameter as unknown as {
+    description?: string
+    items?: {
+      properties?: {
+        options?: {
+          items?: { properties?: { label?: { description?: string } } }
+        }
+      }
+    }
+  }
+  expect(schema.description).toContain(
+    'A question accepts only `text`, `kind`, `ref`, `options`, `scale`, `placeholder`; `key`, `detail`, `recommended`, `preview` belong on each entry of `options`.',
+  )
+  expect(schema.items?.properties?.options?.items?.properties?.label?.description).toBe(
+    "A few words; the reasoning goes in the option's `detail`.",
+  )
+  const askUser = messageTools({} as unknown as ExtensionHost).find((t) => t.name === 'ask_user')
+  expect(askUser?.description).toContain('kind: "choice"')
+  expect(askUser?.description).toContain('options: [{ key: "a"')
+  expect(askUser?.description).toContain('detail:')
+  expect(askUser?.description).toContain('recommended: true')
+
+  const validator = compile(questionsParameter)
+  for (const [field, value] of [
+    ['key', 'a'],
+    ['detail', 'Reasoning put on the question by mistake'],
+    ['recommended', true],
+    ['preview', '```ts\nconst x = 1\n```'],
+  ] as const) {
+    const misshaped = [
+      {
+        text: 'Which path?',
+        kind: 'choice' as const,
+        [field]: value,
+        options: [{ label: 'Fast' }, { label: 'Safe' }],
+      },
+    ]
+    expect(validator.validate(misshaped)).toEqual({ ok: true, value: misshaped })
+    expect(() => checkQuestions(misshaped)).toThrow(
+      `question 1: '${field}' belongs on options, not on the question. Put it inside each entry of "options"`,
+    )
+    const withRef = [{ ...misshaped[0], ref: '4' }]
+    expect(() => checkQuestions(withRef)).toThrow(
+      `question 4: '${field}' belongs on options, not on the question. Put it inside each entry of "options"`,
+    )
+  }
+
+  expect(
+    checkQuestions([
+      {
+        ref: '1',
+        text: ' Which path? ',
+        kind: 'choice',
+        options: [
+          {
+            key: 'a',
+            label: ' Fast path ',
+            detail: ' Lower latency ',
+            recommended: true,
+            preview: '```ts\nfast()\n```',
+          },
+          {
+            key: 'b',
+            label: ' Safe path ',
+            detail: '   ',
+            recommended: false,
+            preview: '   ',
+          },
+        ],
+      },
+      {
+        ref: '2',
+        text: 'Which checks?',
+        kind: 'multi',
+        options: [
+          { key: 'a', label: 'Unit', detail: 'Fast suite' },
+          { key: 'b', label: 'E2E', recommended: true },
+        ],
+      },
+      {
+        ref: '3',
+        text: 'Ship now?',
+        kind: 'confirm',
+        options: [{ label: 'ignored' }, { label: 'also ignored' }],
+        placeholder: 'ignored',
+      },
+      {
+        ref: '4',
+        text: 'Commit title',
+        kind: 'text',
+        placeholder: ' e.g. Fix ask_user validation ',
+      },
+      {
+        ref: '5',
+        text: 'Confidence',
+        kind: 'scale',
+        scale: { min: 1, max: 5, low: ' low ', high: ' high ' },
+      },
+    ]),
+  ).toEqual([
+    {
+      ref: '1',
+      text: 'Which path?',
+      kind: 'choice',
+      options: [
+        {
+          key: 'a',
+          label: 'Fast path',
+          detail: 'Lower latency',
+          recommended: true,
+          preview: '```ts\nfast()\n```',
+        },
+        {
+          key: 'b',
+          label: 'Safe path',
+        },
+      ],
+    },
+    {
+      ref: '2',
+      text: 'Which checks?',
+      kind: 'multi',
+      options: [
+        { key: 'a', label: 'Unit', detail: 'Fast suite' },
+        { key: 'b', label: 'E2E', recommended: true },
+      ],
+    },
+    {
+      ref: '3',
+      text: 'Ship now?',
+      kind: 'confirm',
+    },
+    {
+      ref: '4',
+      text: 'Commit title',
+      kind: 'text',
+      placeholder: 'e.g. Fix ask_user validation',
+    },
+    {
+      ref: '5',
+      text: 'Confidence',
+      kind: 'scale',
+      scale: { min: 1, max: 5, low: 'low', high: 'high' },
+    },
+  ])
+
+  expect(() =>
+    checkQuestions([
+      {
+        ref: '1',
+        text: 'Duplicate key?',
+        kind: 'choice',
+        options: [
+          { key: 'a', label: 'First' },
+          { key: 'a', label: 'Second' },
+        ],
+      },
+    ]),
+  ).toThrow('question 1 repeats an option key')
+
+  expect(() =>
+    checkQuestions([
+      { ref: '2', text: 'First question?', kind: 'confirm' },
+      { ref: '2', text: 'Second question?', kind: 'confirm' },
+    ]),
+  ).toThrow("question 2 repeats another question's ref")
 })

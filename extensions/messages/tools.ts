@@ -6,8 +6,8 @@ import { actingAs } from '@ultimate/lib/acting-as.ts'
 import { imagesParameter } from '@ultimate/lib/entries.ts'
 import { isOwed } from '@ultimate/lib/message-state.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
+import { askUserTool } from './ask-user.ts'
 import { Messages, MessagesWorkflow } from './api.ts'
-import { questionsParameter } from './questions.ts'
 import { send } from './send.ts'
 
 export function messageTools(host: ExtensionHost) {
@@ -82,15 +82,6 @@ export function messageTools(host: ExtensionHost) {
       execute: deliver,
     }),
     defineTool({
-      name: 'ask_user',
-      description:
-        'Ask the user structured questions. End your turn instead of waiting. The answer wakes this conversation. Use images to attach examples if needed.',
-      parameters: obj({ ...common, questions: questionsParameter }),
-      // The call receipt commits with the question.
-      replay: 'safe',
-      execute: (input, api, ctx) => deliver({ ...input, to: 'user', reply: true }, api, ctx),
-    }),
-    defineTool({
       name: 'report_user',
       description:
         'Write a one-way update to the user in this conversation. This does not ask for an answer. Use a normal final answer for a normal chat reply.',
@@ -99,5 +90,6 @@ export function messageTools(host: ExtensionHost) {
       replay: 'safe',
       execute: (input, api, ctx) => deliver({ ...input, to: 'user', reply: false }, api, ctx),
     }),
+    askUserTool(host),
   ]
 }

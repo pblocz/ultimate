@@ -9,6 +9,7 @@ import type { ConversationHandle, ConversationId, EntryId, Tx } from '@earendil-
 import { defineApi } from '@ultimate/shared/extension-api.ts'
 import type { Device } from '@ultimate/shared/events.ts'
 import { MessagesDoc } from './refs.ts'
+import type { Parked } from './parked.ts'
 import type { Question, Remote, Via } from './refs.ts'
 import type { send } from './send.ts'
 import type { DeliveryInput } from './delivery.ts'
@@ -56,6 +57,11 @@ export type Message = {
   remote?: Remote
   /** The questions a reply-expected message to the user asks, answered on its card. */
   questions?: Question[]
+  /**
+   * An `ask_user` call waits on this question: its tool task, the signal key its answer is delivered under, and when
+   * that wait gives up. `answer()` and `dismiss()` deliver there instead of as a new input.
+   */
+  parked?: Parked
   /** A user answer or dismissal that @ultimate settled for the user, not their own click. */
   via?: Via
 }

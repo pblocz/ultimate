@@ -64,6 +64,11 @@ The relay reads and forwards to the existing default conversation. It does not s
    Failed/unanswered inputs leave a notice linked to the forwarded line and tell Voice to explain the failure.
    `voice_say` derives `re` from the input preceding its own tool round, so speech answers the right forwarded line.
    Request ids and a transactional scheduling receipt keep forwards and answer delivery safe across task replay.
+   @ultimate's `ask_user` call parks inside its run, so the run does not settle on a question. The answer task watches the
+   Messages log and sends the card (its text and questions) to Voice as soon as it stands, then goes on waiting for the
+   run (`voice:question:<line>`). A spoken answer to that card (`voice_answer`) settles it through Messages and ends its own
+   task: the call takes the answer as its result, no input follows, and the first task speaks what @ultimate says when
+   the run ends. A card whose call is gone still takes the answer as an input, as before.
 
 ## Questions during a session
 

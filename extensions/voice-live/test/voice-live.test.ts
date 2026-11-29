@@ -349,7 +349,7 @@ it('forwards the cleaned request and feeds the actual answer back to Voice to sp
   expect((await f.entries(f.voice)).at(-1)?.data).toMatchObject({ phase: 'ended', seconds: 23 })
 })
 
-it('speaks a tool-terminated question and answers it through Messages, without a new utterance', async () => {
+it('speaks a parked question and answers it through Messages, without a new utterance', async () => {
   const f = await fixture()
   f.setAnswer('QUESTION')
   await f.action('heard', { text: 'Please propose an approach' })
@@ -371,7 +371,15 @@ it('speaks a tool-terminated question and answers it through Messages, without a
     )?.state,
   ).toBe('answered')
   expect((await f.entries(f.main)).filter((e) => e.kind === 'voice.utterance')).toHaveLength(1)
-  expect((await f.entries(f.main)).some((e) => e.kind === 'board.message')).toBe(true)
+  // The parked `ask_user` call took the answer as its result, so no input carried it.
+  const transcript = await f.entries(f.main)
+  expect(transcript.some((e) => e.kind === 'board.message')).toBe(false)
+  expect(
+    transcript.some(
+      (e) =>
+        e.kind === 'pi.tool-result' && JSON.stringify(e.model).includes('The small fix please'),
+    ),
+  ).toBe(true)
 })
 
 it('announces a branch question that opens during a session and settles exactly the card Voice names', async () => {

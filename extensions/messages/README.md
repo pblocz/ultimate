@@ -8,11 +8,11 @@ The default conversation uses the primary sender colour. Old answers retain the 
 
 Three tools send messages. Each returns the message ID at once. There is no `message` tool.
 
-| Tool | Arguments | Use |
-| --- | --- | --- |
-| `agent_message` | `{ to, text, reply?: true, steer?, images? }` | Send to another conversation. Address it as `#123` or as a standing agent `@name`. |
-| `ask_user` | `{ text, questions, images? }` | Ask the user structured questions. The answer wakes the asker. |
-| `report_user` | `{ text, images? }` | Write a one-way update to the user. It opens no question and starts no Inbox item. |
+| Tool            | Arguments                                     | Use                                                                                          |
+| --------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `agent_message` | `{ to, text, reply?: true, steer?, images? }` | Send to another conversation. Address it as `#123` or as a standing agent `@name`.           |
+| `ask_user`      | `{ text, questions, images?, timeout? }`      | Ask the user structured questions; the call parks and resumes with the answer as its result. |
+| `report_user`   | `{ text, images? }`                           | Write a one-way update to the user. It opens no question and starts no Inbox item.           |
 
 Use a normal final answer for a normal chat reply. Automatic branch reports and landing cards keep their own routes.
 
@@ -25,8 +25,8 @@ Use a normal final answer for a normal chat reply. Automatic branch reports and 
   - Side chats, automation runs, and other owned conversations cannot reach the user. A side chat cannot use the
     permission of its main conversation.
   - Automation runs and other top-level conversations can send `agent_message` to any agent. Self-messages and unknown conversations are
-  refused. With `coding-workflow`, tallies are also refused (use `note`). The workspaces lander takes no model input.
-  An unknown standing name lists the valid ones.
+    refused. With `coding-workflow`, tallies are also refused (use `note`). The workspaces lander takes no model input.
+    An unknown standing name lists the valid ones.
 - **Delivery.** An idle recipient wakes. A busy one gets a follow-up after its current run, or steering with
   `steer: true`. With `coding-workflow`, steering stays the default for @ultimate's messages. A message to a concluded
   conversation resumes it.
@@ -39,6 +39,47 @@ Use a normal final answer for a normal chat reply. Automatic branch reports and 
   images in the current turn (its input, or a tool result such as a screenshot since) and fails when there is none; an
   entry id names an older one. At most `maxImages`, each at most
   `maxImageBytes`. `branch` takes `images` for its first message too.
+
+### `ask_user`: the answer as the call's result
+
+`ask_user` sends a question card and then **parks**: the tool call holds no invocation, the run waits on it, and the
+user's answer becomes the call's own result in the same turn, so the model acts on it immediately instead of in a later
+run. A question from another extension's `messages.send` still ends that sender's turn and arrives as an input; the
+fallbacks below cover a card whose call is gone.
+
+- **The park.** `ask-user.ts` commits the card through `send()`, which also writes the message's park marker
+  (`parked: { task, signalKey, deadline }`, `api.ts`) in the same transaction, and then returns a `ToolPark` sleeping on
+  the signal `messages.question-answered` (`parked.ts`), keyed by the message ID, until that deadline. The marker and
+  the signal key commit with the card, so a rerun after a restart asks once and `answer()` never races the wait.
+- **The timeout.** `timeout` is optional whole seconds to wait for the answer: default 24 hours (`86400`), which is
+  also the ceiling; the floor is 30 seconds (`30`). `parkTimeout()` turns it into the wait and refuses anything outside
+  those bounds with the guided error. The same wait sets the park's `until`, the marker's `deadline`, and the expiry
+  text.
+- **The answer.** `answer()` and `dismiss()` still record the answer through `send()`; in that same transaction `send()`
+  delivers the signal (`tx.signal()`) with the recorded text and each question's status (`answered`/`skipped`/
+  `unanswered`), and then creates **no** delivery task: the answer is no new input. The call wakes, reads the signal
+  (`api.readSignal()`), prefers the answer the board recorded, and returns it as its result.
+- **The fallback.** A message without a marker, a call that ended or was stopped, or a signal that expired (the
+  deadline came first) takes nothing: `tx.signal()` answers `closed` or `not_found`, and `send()` falls back to its
+  today's path unchanged: the answer becomes the asker's input, as it does for every card posted through
+  `messages.send`. A stopped call therefore never swallows an answer, and the card stays answerable after a timeout.
+- **Timeouts.** A call whose deadline came first returns the expiry text, stating the timeout that call chose, and tells the
+  model the card is still open: an answer there now arrives as a new input, not as that call's result.
+- **Follow-ups while parked.** The tool round does not end while a call sits in it, and what arrives meanwhile does not
+  cancel the park. What the model then sees depends on how the message is delivered:
+  - **A message the user types** in the conversation is held behind the park and delivered in the same run once the call
+    answers, dismisses or times out: the answer's result first, the user's message one entry later.
+  - **A follow-up** (an automation's notification, another conversation's message) queues in `pi.inbox`
+    (`mode: followUp`) and is delivered only when the **run** ends, not when the park settles: the parked turn never sees
+    it, and the next run does. Nothing is lost, but a follow-up waits behind the park until the run ends. The parked
+    turn sees that a card is blocking, nothing more.
+  - A Stop still ends the park, and the answer then takes the fallback.
+- **Codemode.** A script cannot wait, so `ask_user` fails there with a guided error before any card commits, saying so;
+  ask outside the script. Codemode's own bridge (`extensions/codemode/server.ts`) still refuses a returned park, as the
+  second line of defence.
+- **Who can park.** A parked call assumes the user is present. Only conversations that can already reach the user can
+  call `ask_user`; an owned conversation (a side chat, an automation run, a subagent) cannot, so it cannot park. Nothing
+  ends a park but the answer, the dismissal, the timeout and Stop. An automated unblock is not built yet.
 
 ### Coding workflow notes and reports
 
@@ -69,11 +110,12 @@ message to @ultimate open; @ultimate messaging or concluding it clears that.
 
 ### Messages to the user
 
-`ask_user` and `report_user` write a message to `user`. The message shows in the sender's transcript and starts no run. For @ultimate it is its answer: the run ends
-without restating it, unless a reply-enabled message it has read is still open or a branch whose reply or report the
-run read still waits for its answer: the run goes on to its final answer, which routing sends there. While a user's message it has read is
-open, @ultimate's message to the user answers it and, with `questions`, stays open itself, so it can ask one card after
-another.
+`ask_user` and `report_user` write a message to `user`. The message shows in the sender's transcript and starts no run.
+`ask_user` parks until the answer (see above). `report_user` is one-way, and for @ultimate it is its answer: the run
+ends without restating it, unless a reply-enabled message it has read is still open or a branch whose reply or report
+the run read still waits for its answer: the run goes on to its final answer, which routing sends there. While a user's
+message it has read is open, @ultimate's message to the user answers it and, with `questions`, stays open itself, so it
+can ask one card after another.
 
 An `ask_user` message stays open, and its sender shows as awaiting reply, until the user answers that
 message: a Reply with `re` (the answer card or a typed Reply). The delivered input reads `Answer to message N:` before
