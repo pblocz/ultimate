@@ -165,8 +165,9 @@ ordinary one.
 
 **Clear conversation** on a standing agent (`replaceStanding`, or the `clearConversation` action) creates a fresh
 conversation and moves the `@name` address to it in one transaction. The old conversation keeps its history and its
-`agent` label. The label records how a conversation started, not whether it is standing now: read the `Standing`
-document for that.
+`agent` label, re-enables automatic summaries (unless the definition sets `summaries: false`), and requests a summary so
+the summary model replaces its `@name` title with one naming what it was about. The label records how a conversation
+started, not whether it is standing now: read the `Standing` document for that.
 
 ## Contract
 

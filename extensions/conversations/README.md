@@ -85,9 +85,9 @@ in the sidebar, so the summary model, not code, decides that it moved. Titles na
 status. An accepted change of an existing tag appends `conversations.feature-changed` `{ feature, from, model?, at }`,
 shown as “Tag changed from … to …” beside “Title changed”; the first tag is not a change.
 
-All four triggers request work through the typed, transaction-scoped `requestSummary(tx, host, id, request)`
-helper in `summary.ts`: `intent`, `spawn`, `steer` and `reply`. The existing version-1 task inputs/checkpoints are
-preserved; intent and steer add optional input fields, so live reply and spawn tasks remain resumable.
+All triggers request work through the typed, transaction-scoped `requestSummary(tx, host, id, request)`
+helper in `summary.ts`: `intent`, `summary`, `spawn`, `steer` and `reply`. The existing version-1 task inputs/checkpoints are
+preserved; intent, summary and steer add optional input fields, so live reply and spawn tasks remain resumable.
 
 `GenerationTask.beforeRequest` requests an initial title and intent summary before the main model request.
 It inspects the conversation's own stored entries since the current head marker (not inherited fork history):

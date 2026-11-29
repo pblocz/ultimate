@@ -84,6 +84,96 @@ it('schedules no summary task for intent, reply or spawn once automatic summarie
   expect(await f.read()).not.toHaveProperty('automatic')
 })
 
+it('names and summarizes a standing agent conversation when rotated out, while the live one stays @name and manual renames stick', async () => {
+  const f = await launch(true)
+  await writeFile(
+    join(f.server.host.projectRoot, '.ultimate/agents/guide.md'),
+    '---\nname: guide\ndescription: Resident guide\nresident: true\n---\nGuide the project.\n',
+  )
+  const opened = await post(f.server, '/api/extensions/subagents/actions/standing', {
+    args: { name: 'guide' },
+  })
+  expect(opened.status).toBe(200)
+  const outgoing = opened.data.result as ConversationId
+  const conversation = (await f.server.harness.conversation(outgoing, context))!
+  f.server.host.faux!.setResponses([fauxAssistantMessage('Compared Kimi and Gemini on Go.')])
+  const turn = await conversation.submit(
+    { type: 'input', content: 'Compare Kimi K3.1 Pro and Gemini 4 Argon on Go.' },
+    context,
+  )
+  expect((await turn.wait(context)).status).toBe('done')
+  expect(f.generated).not.toHaveBeenCalled()
+  expect(await f.server.harness.snapshot(Metadata, outgoing, context)).toMatchObject({
+    label: 'agent',
+    title: '@guide',
+  })
+  expect(await f.server.harness.snapshot(Summaries, outgoing, context)).toMatchObject({
+    automatic: false,
+  })
+
+  const rotated = await post(f.server, '/api/extensions/subagents/actions/replaceStanding', {
+    args: { name: 'guide', expected: outgoing },
+  })
+  expect(rotated.status).toBe(200)
+  const current = rotated.data.result as ConversationId
+  expect(current).not.toBe(outgoing)
+  expect(await f.server.harness.snapshot(Metadata, current, context)).toMatchObject({
+    label: 'agent',
+    title: '@guide',
+  })
+  expect(await f.server.harness.snapshot(Summaries, current, context)).toMatchObject({
+    automatic: false,
+  })
+
+  await until(
+    async () => (await f.server.harness.snapshot(Summaries, outgoing, context))?.status === 'ready',
+  )
+  expect(f.generated).toHaveBeenCalledTimes(1)
+  expect(f.generated.mock.calls[0][1]).toContain('Compare Kimi K3.1 Pro and Gemini 4 Argon on Go.')
+  expect(f.generated.mock.calls[0][1]).toContain('Compared Kimi and Gemini on Go.')
+  expect(f.generated.mock.calls[0][5]).toBe('summary')
+  expect(await f.server.harness.snapshot(Metadata, outgoing, context)).toMatchObject({
+    label: 'agent',
+    title: 'Improve the conversation sidebar',
+  })
+  expect(await f.server.harness.snapshot(Summaries, outgoing, context)).toMatchObject({
+    generatedTitle: 'Improve the conversation sidebar',
+    summary: 'Added concise summaries to the sidebar.',
+  })
+  expect(await f.titleChanges(outgoing)).toEqual([
+    expect.objectContaining({
+      data: expect.objectContaining({ title: 'Improve the conversation sidebar' }),
+    }),
+  ])
+
+  const renamed = await post(f.server, '/api/extensions/conversations/actions/rename', {
+    args: { id: outgoing, title: 'Go model comparison' },
+  })
+  expect(renamed).toMatchObject({ status: 200, data: { result: { ok: true } } })
+  expect(
+    (await f.server.harness.snapshot(Summaries, outgoing, context))?.generatedTitle,
+  ).toBeUndefined()
+  f.generated.mockResolvedValueOnce({
+    activity: 'Followed up on benchmarks.',
+    title: 'Another generated title',
+    summary: 'Updated Go benchmark summary.',
+  })
+  f.server.host.faux!.setResponses([fauxAssistantMessage('Follow-up answer.')])
+  const followUp = await conversation.submit({ type: 'input', content: 'Add benchmarks.' }, context)
+  expect((await followUp.wait(context)).status).toBe('done')
+  await until(
+    async () =>
+      (await f.server.harness.snapshot(Summaries, outgoing, context))?.summary ===
+      'Updated Go benchmark summary.',
+  )
+  expect(await f.server.harness.snapshot(Metadata, outgoing, context)).toMatchObject({
+    title: 'Go model comparison',
+  })
+  expect(await f.server.harness.snapshot(Metadata, current, context)).toMatchObject({
+    title: '@guide',
+  })
+})
+
 it.each(['agent', 'lander'])(
   'ends a summary admitted before the conversation became a standing %s without writing it',
   async (label) => {

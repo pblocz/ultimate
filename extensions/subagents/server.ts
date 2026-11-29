@@ -767,6 +767,7 @@ export default function subagents(
     const root = (await host.harness().conversation(ROOT_CONVERSATION_ID, ctx))!
     const main = await root.agent(ctx)
     const defaults = { ...main, ...(await hostDefault(host)) }
+    const model = expected === undefined ? undefined : await conversations.summaryModel()
     const result = await host
       .harness()
       .commit(async (tx): Promise<{ id: ConversationId } | { missing: string[] }> => {
@@ -813,9 +814,16 @@ export default function subagents(
           ? (await tx.doc(Family, expected)).name
           : definitionFamily(definition, change)
         if (replacing || previous === undefined) {
+          if (replacing) {
+            await conversations.setStanding(tx, expected, false)
+            if (definition.summaries !== false) {
+              await conversations.generatedTitle?.(tx, expected, `@${name}`)
+              await conversations.setAutomaticSummaries(tx, expected, true)
+              await conversations.requestSummary(tx, expected, { reason: 'summary' }, model)
+            }
+          }
           created = await tx.createConversation({ ownership: { kind: 'ownerless' } })
           id = created.id
-          if (replacing) await conversations.setStanding(tx, expected, false)
         } else {
           id = previous
         }
