@@ -5,7 +5,7 @@ import { fauxProvider } from '@earendil-works/pi-ai/providers/faux'
 import { ProjectTrustStore } from '@earendil-works/pi-coding-agent'
 import { discoverAgents } from '@ultimate/lib/agents.ts'
 import { prepareHarness } from '@ultimate/server/harness.ts'
-import { removeTemp, temp } from '@ultimate/test/helpers.ts'
+import { managerAgentFolders, removeTemp, temp } from '@ultimate/test/helpers.ts'
 
 const directories: string[] = []
 afterEach(async () => {
@@ -29,7 +29,12 @@ async function fixture() {
   return {
     project,
     userHome,
-    discover: () => discoverAgents(resolve('.'), project, userHome, prepared.modelRuntime),
+    // Read anew each time, as the manager lists the enabled extensions after a settings change.
+    discover: async () => {
+      const roots = { ultimateRoot: resolve('.'), projectRoot: project, userHome }
+      const folders = await managerAgentFolders(roots)
+      return discoverAgents({ ...roots, agentFolders: () => folders }, prepared.modelRuntime)
+    },
   }
 }
 

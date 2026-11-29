@@ -135,6 +135,8 @@ it('runs a definition with fast: true on the priority tier, and only on OpenAI m
     userHome,
     ultimateRoot: repo,
     projectRoot: repo,
+    // The temporary clone has no extensions folder.
+    agentFolders: () => [],
     projectSettings: async () => ({}),
     notice: () => {},
     onClose: () => {},

@@ -5,11 +5,10 @@ import { ProjectTrustStore } from '@earendil-works/pi-coding-agent'
 import { afterEach, expect, it, vi } from 'vitest'
 import { discoverAgents } from '../lib/agents.ts'
 import { familiesPath, readFamilies, writeFamilies } from '../lib/families-settings.ts'
-import { discoverExtensions } from '../server/discovery.ts'
 import { prepareHarness } from '../server/harness.ts'
 import { projectDecision } from '../server/project-setup.ts'
 import { projectSkills } from '../server/skills.ts'
-import { temp } from './helpers.ts'
+import { managerAgentFolders, managerList, temp } from './helpers.ts'
 
 afterEach(() => vi.unstubAllEnvs())
 
@@ -74,17 +73,24 @@ it('keeps trust, definitions, presets, extensions and credentials independent of
       }),
     ),
   )
-  const inspect = async (host: (typeof hosts)[number]) => ({
-    extensions: (await discoverExtensions(host.ultimateRoot, host.projectRoot, host.userHome))
-      .map((entry) => entry.name)
-      .toSorted(),
-    instructions: (
-      await discoverAgents(host.ultimateRoot, host.projectRoot, host.userHome, host.modelRuntime)
-    ).definitions.find((definition) => definition.name === 'helper')?.instructions,
-    families: (await readFamilies(host.userHome, host.projectRoot)).families,
-    skills: projectSkills(host, host.projectRoot, []).skills.map((skill) => skill.name),
-    trust: projectDecision(host.projectRoot, host.userHome),
+  // The roots alone, as these hosts discovered before: the default project access.
+  const roots = (host: (typeof hosts)[number]) => ({
+    ultimateRoot: host.ultimateRoot,
+    projectRoot: host.projectRoot,
+    userHome: host.userHome,
   })
+  const inspect = async (host: (typeof hosts)[number]) => {
+    const folders = await managerAgentFolders(roots(host))
+    return {
+      extensions: (await managerList(roots(host))).map((entry) => entry.name).toSorted(),
+      instructions: (
+        await discoverAgents({ ...roots(host), agentFolders: () => folders }, host.modelRuntime)
+      ).definitions.find((definition) => definition.name === 'helper')?.instructions,
+      families: (await readFamilies(host.userHome, host.projectRoot)).families,
+      skills: projectSkills(host, host.projectRoot, []).skills.map((skill) => skill.name),
+      trust: projectDecision(host.projectRoot, host.userHome),
+    }
+  }
   const before = await Promise.all(hosts.map(inspect))
   expect(before[0]).toEqual(before[1])
   expect(before[0].trust).toBeNull()

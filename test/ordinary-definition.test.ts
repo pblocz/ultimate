@@ -17,6 +17,15 @@ afterEach(async () => {
     await rm(f.root, { recursive: true, force: true })
   }
 })
+/** The fixture's roots, with the `agents/` folders its extension manager lists. */
+const definitionHost = (f: Awaited<ReturnType<typeof agentCoreFixture>>) => ({
+  ultimateRoot: f.prepared.ultimateRoot,
+  projectRoot: f.prepared.projectRoot,
+  userHome: f.prepared.userHome,
+  projectAccess: f.prepared.projectAccess,
+  modelRuntime: f.prepared.modelRuntime,
+  agentFolders: f.extensions.agentFolders,
+})
 async function fixture() {
   const f = await agentCoreFixture()
   fixtures.push(f)
@@ -31,7 +40,7 @@ it('uses one capable definition in two independent ownerless conversations, not 
     join(f.source, 'agents/helper.md'),
     '---\nname: helper\ndescription: Shared helper\nresident: true\ntools: [read, write]\ndenyTools: [write]\nmodel: faux/faux-1\nsummaries: false\nfast: true\n---\nUse the selected helper instructions.\n',
   )
-  const prepared = await prepareDefinition(f.prepared, base, 'helper')
+  const prepared = await prepareDefinition(definitionHost(f), base, 'helper')
   expect(prepared.definition).toMatchObject({ summaries: false, fast: true, resident: true })
   const ids = await f.harness.commit(async (tx) => {
     const left = await tx.createConversation({ ownership: { kind: 'ownerless' } })
@@ -73,10 +82,10 @@ it('uses existing user/project overlays and the base tool inventory when another
     '---\nname: helper\naddTools: [edit]\ndenyTools: [write]\n---\nProject instructions.\n',
   )
   new ProjectTrustStore(join(f.userHome, '.ultimate')).set(f.workspace, true)
-  const selection = await prepareDefinition(f.prepared, base, 'helper')
+  const selection = await prepareDefinition(definitionHost(f), base, 'helper')
   expect(selection.change.instructions).toContain('User instructions.')
   expect(selection.change.instructions).toContain('Project instructions.')
-  const first = await prepareDefinition(f.prepared, base, 'neutral')
+  const first = await prepareDefinition(definitionHost(f), base, 'neutral')
   const id = await f.harness.commit(async (tx) => {
     const conversation = await tx.createConversation({ ownership: { kind: 'ownerless' } })
     await applyDefinition(tx, conversation.id, first)
@@ -95,22 +104,22 @@ it('preserves model overrides and resolves existing worktree settings without in
     '---\nname: isolated\ndescription: Isolated helper\ntools: [read]\nisolate: worktree\nfamily: default\n---\nWork in the requested isolate.\n',
   )
   const model = { provider: 'faux', modelId: 'faux-1' }
-  const selection = await prepareDefinition(f.prepared, base, 'isolated', { model })
+  const selection = await prepareDefinition(definitionHost(f), base, 'isolated', { model })
   expect(selection.requirement).toBe('worktree')
   expect(selection.change.model).toEqual(model)
   expect(selection.family).toBeNull()
-  const neutral = await prepareDefinition(f.prepared, base, 'neutral')
+  const neutral = await prepareDefinition(definitionHost(f), base, 'neutral')
   expect(neutral.requirement).toBe('none')
-  expect((await prepareDefinition(f.prepared, base, null)).requirement).toBeUndefined()
-  await expect(prepareDefinition(f.prepared, base, 'missing')).rejects.toMatchObject({
+  expect((await prepareDefinition(definitionHost(f), base, null)).requirement).toBeUndefined()
+  await expect(prepareDefinition(definitionHost(f), base, 'missing')).rejects.toMatchObject({
     code: 'invalid_input',
   })
 })
 
 it('clears a definition through the native base configuration, without retaining the old tool restriction', async () => {
   const { f, base } = await fixture()
-  const chosen = await prepareDefinition(f.prepared, base, 'neutral')
-  const cleared = await prepareDefinition(f.prepared, base, null)
+  const chosen = await prepareDefinition(definitionHost(f), base, 'neutral')
+  const cleared = await prepareDefinition(definitionHost(f), base, null)
   const id = await f.harness.commit(async (tx) => {
     const conversation = await tx.createConversation({ ownership: { kind: 'ownerless' } })
     await applyDefinition(tx, conversation.id, chosen)

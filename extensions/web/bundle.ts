@@ -8,20 +8,15 @@ import { createReadStream } from 'node:fs'
 import { mkdir, readdir, readFile, realpath, rename, rm, stat } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { extname, join, relative, resolve, sep } from 'node:path'
-import { inExtensionTests } from '@ultimate/shared/extension-api.ts'
 import { createHash } from 'node:crypto'
 import { exec } from '@ultimate/lib/exec.ts'
 import { writeTextAtomically } from '@ultimate/lib/json-file.ts'
-// oxlint-disable-next-line no-restricted-imports -- the bundle holds the enabled web facets, as extension discovery finds them
-import { discoverExtensions } from '@ultimate/server/discovery.ts'
-// oxlint-disable-next-line no-restricted-imports -- the extension roots whose web facets the bundle watches
-import { discoveryRoots } from '@ultimate/server/project.ts'
-// oxlint-disable-next-line no-restricted-imports -- a settings change can enable or disable a web facet
-import { extensionSettingsFiles } from '@ultimate/server/extension-settings.ts'
-import type { Watch } from '@ultimate/server/extensions.ts'
-// oxlint-disable-next-line no-restricted-imports -- an extension root that appears later is watched, as the core does
-import { watchRoots } from '@ultimate/server/watch-roots.ts'
-import type { ProjectAccess } from '@ultimate/server/project-setup.ts'
+import type {
+  ExtensionChange,
+  ExtensionEntry,
+  ExtensionList,
+  Watch,
+} from '@ultimate/server/extensions.ts'
 import type { WebBuildRequest, WebBuildResult } from '@ultimate/server/web-build.ts'
 
 interface Manifest {
@@ -49,27 +44,19 @@ const types: Record<string, string> = {
   '.wasm': 'application/wasm',
 }
 
-/** The enabled web facets' `web.tsx` paths, as the bundle's loader map keys them. */
-export async function webFacets(
-  ultimateRoot: string,
-  projectRoot: string,
-  userHome: string,
-  projectAccess?: ProjectAccess,
-) {
-  return (
-    await discoverExtensions(ultimateRoot, projectRoot, userHome, false, undefined, projectAccess)
-  )
+/** The enabled web facets' `web.tsx` paths in the extension manager's `list`, as the bundle's loader map keys them. */
+export function webFacets(list: readonly ExtensionEntry[]) {
+  return list
     .filter((entry) => entry.enabled && entry.files.includes('web.tsx'))
     .map((entry) => join(entry.path, 'web.tsx'))
 }
 
 export async function createWeb(options: {
   ultimateRoot: string
-  projectRoot: string
-  projectAccess?: ProjectAccess
-  userHome: string
   home: string
   watch: Watch
+  /** The extension manager's list, and its changes: the bundle watches no extension folder itself. */
+  extensions: ExtensionList
   /** Settles once the checkout and its packages can be read: each build waits for it. */
   before: () => Promise<unknown>
   /** Open browser pages: with none, a change only marks the bundle stale. */
@@ -78,21 +65,10 @@ export async function createWeb(options: {
   changed: () => void
   notice: (message: string) => void
 }) {
-  const { ultimateRoot, projectRoot, userHome, projectAccess } = options
+  const { ultimateRoot, extensions } = options
   const folder = join(options.home, 'web')
-  const roots = discoveryRoots(ultimateRoot, projectRoot, userHome).map((root) =>
-    join(root.path, 'extensions'),
-  )
-  const settings = [
-    ...extensionSettingsFiles(projectRoot, userHome),
-    join(userHome, '.ultimate/trust.json'),
-  ]
   const webRoot = join(ultimateRoot, 'web')
-  const always = [
-    join(ultimateRoot, 'vite.config.ts'),
-    join(ultimateRoot, 'pnpm-lock.yaml'),
-    ...settings,
-  ]
+  const always = [join(ultimateRoot, 'vite.config.ts'), join(ultimateRoot, 'pnpm-lock.yaml')]
   let manifest = await readFile(join(folder, 'manifest.json'), 'utf8').then(
     (text) => {
       try {
@@ -118,7 +94,7 @@ export async function createWeb(options: {
   const closing = new AbortController()
 
   async function fresh(current: Manifest) {
-    const facets = await webFacets(ultimateRoot, projectRoot, userHome, projectAccess)
+    const facets = webFacets(extensions.list())
     // A broken facet may have been fixed while the host was down: try it again.
     if (current.broken?.length || facets.join('\0') !== current.facets.join('\0')) return false
     return !(await changedSince(current.inputs, current.at))
@@ -151,15 +127,8 @@ export async function createWeb(options: {
 
   async function buildOnce() {
     const at = Date.now()
-    const facets = await webFacets(ultimateRoot, projectRoot, userHome, projectAccess)
-    const targets = await discoverExtensions(
-      ultimateRoot,
-      projectRoot,
-      userHome,
-      false,
-      undefined,
-      projectAccess,
-    )
+    const targets = [...extensions.list()]
+    const facets = webFacets(targets)
     const outDir = join(folder, 'next')
     const broken: Record<string, string> = {}
     const brokenFolders: string[] = []
@@ -167,8 +136,7 @@ export async function createWeb(options: {
     for (;;) {
       const request: WebBuildRequest = {
         ultimateRoot,
-        projectRoot,
-        userHome,
+        extensions: targets,
         outDir,
         cacheDir: join(options.home, 'vite'),
         broken,
@@ -292,38 +260,38 @@ export async function createWeb(options: {
     if (options.pages() > 0) timer = setTimeout(() => void update(), 150)
   }
   const inside = (file: string, root: string) => file === root || file.startsWith(root + sep)
-  const tests = (file: string) =>
-    roots.some((root) => inside(file, root) && inExtensionTests(relative(root, file)))
   const onChange = (file: string) => {
-    if (file.includes(`${sep}node_modules${sep}`) || tests(file)) return
-    if (inside(file, webRoot) || always.includes(file) || inputs.has(file)) return touched(file)
-    if (roots.some((root) => inside(file, root)))
-      void realpath(file).then(
-        (real) =>
-          (inputs.has(real) || brokenRoots.some((root) => inside(real, root))) && touched(file),
-        () => touched(file), // Gone since the event: a source of the bundle may have been removed.
-      )
+    if (file.includes(`${sep}node_modules${sep}`)) return
+    if (inside(file, webRoot) || always.includes(file) || inputs.has(file)) touched(file)
   }
   const onStructure = (file: string) => {
-    if (file.includes(`${sep}node_modules${sep}`) || tests(file)) return
-    if (inside(file, webRoot) || roots.some((root) => inside(file, root))) touched(file)
+    if (file.includes(`${sep}node_modules${sep}`)) return
+    if (inside(file, webRoot)) touched(file)
+  }
+  /** A change in an extension folder, or to the list itself, as the extension manager saw it. */
+  const onExtension = ({ file, structure: listed }: ExtensionChange) => {
+    if (listed || inputs.has(file)) return touched(file)
+    void realpath(file).then(
+      (real) =>
+        (inputs.has(real) || brokenRoots.some((root) => inside(real, root))) && touched(file),
+      () => touched(file), // Gone since the event: a source of the bundle may have been removed.
+    )
   }
   const structure = ['add', 'unlink', 'addDir', 'unlinkDir'] as const
-  const unwatch = options.watch((watcher) => {
-    watcher.add([...roots, ...settings, webRoot])
-    // A root missing at start (a project's first extension folder) is watched once it appears.
-    const stopRoots = watchRoots([...roots, ...settings], (root) => {
-      watcher.add(root)
-      touched(root)
-    })
+  const stopExtensions = extensions.watch(onExtension)
+  const stopFiles = options.watch((watcher) => {
+    watcher.add(webRoot)
     watcher.on('change', onChange)
     for (const event of structure) watcher.on(event, onStructure)
     return () => {
-      stopRoots()
       watcher.off('change', onChange)
       for (const event of structure) watcher.off(event, onStructure)
     }
   })
+  const unwatch = () => {
+    stopFiles()
+    stopExtensions()
+  }
 
   /** `path` in bundle `id`, when it is a file there. */
   async function bundled(id: string, path: string) {
@@ -345,7 +313,7 @@ export async function createWeb(options: {
       ...(failed ? { error: failed } : {}),
     }),
     /** The facets the bundle's loader map holds, by web.tsx path, as the next build will see them. */
-    facets: () => webFacets(ultimateRoot, projectRoot, userHome, projectAccess),
+    facets: () => webFacets(extensions.list()),
     /** Rebuild now when a page is open, else at the next page load; settles once applied. */
     async rebuild() {
       stale = true

@@ -486,14 +486,7 @@ export const actions = {
    * decision, which the project scope needs.
    */
   definitions: implementAction(DefinitionsAction, async (_args, { host }) => {
-    const { definitions, errors, projectSetup } = await discoverAgents(
-      host.ultimateRoot,
-      host.projectRoot,
-      host.userHome,
-      host.modelRuntime,
-      undefined,
-      host.projectAccess,
-    )
+    const { definitions, errors, projectSetup } = await discoverAgents(host, host.modelRuntime)
     const main = await (await host
       .harness()
       .conversation(ROOT_CONVERSATION_ID, BACKGROUND_CONTEXT))!.agent(BACKGROUND_CONTEXT)
@@ -519,26 +512,14 @@ export const actions = {
   definition: implementAction(DefinitionAction, async (args, { host }) => {
     const name = (args as { name?: JsonValue } | null)?.name
     if (typeof name !== 'string' || !name) throw new Error('name is required')
-    const { definitions, errors } = await discoverAgents(
-      host.ultimateRoot,
-      host.projectRoot,
-      host.userHome,
-      host.modelRuntime,
-      undefined,
-      host.projectAccess,
-    )
+    const { definitions, errors } = await discoverAgents(host, host.modelRuntime)
     const definition = definitions.find((candidate) => candidate.name === name)
     // A later file that fails to parse leaves an earlier one applying.
     const invalid = errors.findLast((candidate) => candidate.name === name)
     const shown = definition ?? invalid
     if (!shown) throw new Error(`Unknown agent: ${name}`)
     const files: Source[] = []
-    for (const root of await agentRoots(
-      host.ultimateRoot,
-      host.projectRoot,
-      host.userHome,
-      host.projectAccess,
-    ))
+    for (const root of agentRoots(host))
       if (existsSync(join(root.path, `${name}.md`))) files.push(root.source)
     return {
       ...(definition ? { definition } : {}),
@@ -602,14 +583,7 @@ export const actions = {
     if (fast !== undefined && typeof fast !== 'boolean') throw new Error('fast must be a boolean')
     if (summaries !== undefined && typeof summaries !== 'boolean')
       throw new Error('summaries must be a boolean')
-    const { definitions } = await discoverAgents(
-      host.ultimateRoot,
-      host.projectRoot,
-      host.userHome,
-      host.modelRuntime,
-      undefined,
-      host.projectAccess,
-    )
+    const { definitions } = await discoverAgents(host, host.modelRuntime)
     const existing = definitions.find((definition) => definition.name === name)
     if (create === true && existing) throw new Error(`A definition named ${name} exists already`)
     const selectedSkills = skills === undefined ? existing?.skills : skills
@@ -635,14 +609,7 @@ export const actions = {
     // too over a definition from another scope (a built-in moved to another family).
     if (existing?.overlays?.length || (overlay === true && existing && existing.source !== scope)) {
       await saveOverlay(host, host.modelRuntime, scope, name, fields, instructions)
-      const { definitions: saved } = await discoverAgents(
-        host.ultimateRoot,
-        host.projectRoot,
-        host.userHome,
-        host.modelRuntime,
-        undefined,
-        host.projectAccess,
-      )
+      const { definitions: saved } = await discoverAgents(host, host.modelRuntime)
       return saved.find((definition) => definition.name === name)!
     }
     return saveDefinition(host, host.modelRuntime, scope, name, fields, instructions)
@@ -663,6 +630,7 @@ export default function subagents(
     | 'projectRoot'
     | 'projectAccess'
     | 'userHome'
+    | 'agentFolders'
     | 'harness'
     | 'metadata'
     | 'modelRuntime'
@@ -684,29 +652,15 @@ export default function subagents(
   // Core services, always on; each handle resolves the current provider at every call.
   const conversations = host.need(ConversationsApi)
   const residentDefinitions = async () =>
-    (
-      await discoverAgents(
-        host.ultimateRoot,
-        host.projectRoot,
-        host.userHome,
-        host.modelRuntime,
-        undefined,
-        host.projectAccess,
-      )
-    ).definitions.filter((definition) => definition.resident === true)
+    (await discoverAgents(host, host.modelRuntime)).definitions.filter(
+      (definition) => definition.resident === true,
+    )
   /** Drops standing agents whose definition is gone; their conversations become ordinary ones. Retirement waits
    * until every definition parses: an error names a file, not the agent it defines, so a typo retires nothing. The
    * ones kept, every one while a definition fails to parse, get their automatic summaries turned off and stay
    * standing, as `standing` does on every refresh. */
   const pruneRetired = async (ctx: Context) => {
-    const { definitions, errors } = await discoverAgents(
-      host.ultimateRoot,
-      host.projectRoot,
-      host.userHome,
-      host.modelRuntime,
-      undefined,
-      host.projectAccess,
-    )
+    const { definitions, errors } = await discoverAgents(host, host.modelRuntime)
     const kept = new Set(
       definitions
         .filter((definition) => definition.resident === true)
@@ -750,14 +704,7 @@ export default function subagents(
       if (profile.adhoc) return undefined
       const name = profile.definition ?? (await tx.doc(host.metadata, id)).label
       if (!name) return undefined
-      const { definitions } = await discoverAgents(
-        host.ultimateRoot,
-        host.projectRoot,
-        host.userHome,
-        host.modelRuntime,
-        undefined,
-        host.projectAccess,
-      )
+      const { definitions } = await discoverAgents(host, host.modelRuntime)
       const definition = definitions.find((item) => item.name === name)
       return definition?.runs ? definition.runs.model : definition?.model
     },
@@ -1173,14 +1120,7 @@ export default function subagents(
           ['subagent', 'branch', 'automation'].includes(tool.name),
         )
         if (!usesDefinitions) return undefined
-        const discovered = await discoverAgents(
-          host.ultimateRoot,
-          host.projectRoot,
-          host.userHome,
-          host.modelRuntime,
-          undefined,
-          host.projectAccess,
-        )
+        const discovered = await discoverAgents(host, host.modelRuntime)
         const definitions = discovered.definitions
           .map((agent) => {
             const runs = runsLabel(agent.runs)
@@ -1285,16 +1225,7 @@ export default function subagents(
             const existingAction = index.actions[api.callId]
             const definitions =
               args.action === 'start' && !existingAction
-                ? (
-                    await discoverAgents(
-                      host.ultimateRoot,
-                      host.projectRoot,
-                      host.userHome,
-                      host.modelRuntime,
-                      undefined,
-                      host.projectAccess,
-                    )
-                  ).definitions
+                ? (await discoverAgents(host, host.modelRuntime)).definitions
                 : undefined
             const definition = definitions && (await spawnDefinition(args, definitions))
             if (definition?.tools?.some((name) => !parent.tools.some((tool) => tool.name === name)))

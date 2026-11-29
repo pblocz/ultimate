@@ -67,9 +67,7 @@ async function cloneDocs(host: ExtensionHost, files: Record<string, string>) {
     (await readdir(folder).catch(() => [] as string[]))
       .filter((name) => name.endsWith('.md'))
       .map((name) => join(folder, name))
-  const roots = (
-    await agentRoots(host.ultimateRoot, host.projectRoot, host.userHome, host.projectAccess)
-  ).filter(
+  const roots = agentRoots(host).filter(
     (root) => root.source === 'builtin' && !relative(host.ultimateRoot, root.path).startsWith('..'),
   )
   const paths = [
@@ -109,14 +107,7 @@ async function instructionChanges(
   const metadata = await tx.doc(host.metadata, conversationId)
   if (!name || (metadata.label !== 'chat' && metadata.label !== 'agent'))
     return { instructions: [], docs: [] }
-  const { definitions } = await discoverAgents(
-    host.ultimateRoot,
-    host.projectRoot,
-    host.userHome,
-    host.modelRuntime,
-    undefined,
-    host.projectAccess,
-  )
+  const { definitions } = await discoverAgents(host, host.modelRuntime)
   const definition = definitions.find((candidate) => candidate.name === name)
   if (!definition) {
     host.notice(`Agent definition ${name} is unavailable; keeping the selected configuration`)
@@ -179,14 +170,7 @@ export function instructionNote(changes: { instructions: string[]; docs: string[
 async function definitionSkills(host: ExtensionHost, input: PromptInput, context: Context) {
   const profile = await input.read.snapshot(Profile, input.conversationId, context)
   if (profile?.adhoc || !profile?.definition) return undefined
-  const { definitions } = await discoverAgents(
-    host.ultimateRoot,
-    host.projectRoot,
-    host.userHome,
-    host.modelRuntime,
-    undefined,
-    host.projectAccess,
-  )
+  const { definitions } = await discoverAgents(host, host.modelRuntime)
   return definitions.find((definition) => definition.name === profile.definition)?.skills
 }
 

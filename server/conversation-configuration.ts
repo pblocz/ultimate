@@ -2,15 +2,13 @@
 import { configure } from '@earendil-works/pi-durable'
 import type { Agent, ConversationId, Tx } from '@earendil-works/pi-durable'
 import { discoverAgents, definitionAgent, definitionFamily } from '../lib/agents.ts'
+import type { AgentRoots } from '../lib/agents.ts'
 import { Family, Profile } from '../shared/conversation-configuration.ts'
 import { ChannelError } from '../shared/channel-host.ts'
 import type { PersonaApplicationService } from '../shared/persona-application.ts'
 import type { PreparedHost } from './harness.ts'
 
-type DefinitionHost = Pick<
-  PreparedHost,
-  'ultimateRoot' | 'projectRoot' | 'userHome' | 'modelRuntime' | 'projectAccess'
->
+type DefinitionHost = AgentRoots & Pick<PreparedHost, 'modelRuntime'>
 
 /** Existing optional conversation operations, resolved from the extension host for each public mutation. */
 export type ConfigurationServices = {
@@ -29,17 +27,7 @@ export async function prepareDefinition(
 ) {
   if (name !== null && (typeof name !== 'string' || !name.trim()))
     throw new ChannelError('invalid_input', 'Expected definition name')
-  const discovered =
-    name === null
-      ? undefined
-      : await discoverAgents(
-          host.ultimateRoot,
-          host.projectRoot,
-          host.userHome,
-          host.modelRuntime,
-          undefined,
-          host.projectAccess,
-        )
+  const discovered = name === null ? undefined : await discoverAgents(host, host.modelRuntime)
   const definition = discovered?.definitions.find((candidate) => candidate.name === name)
   if (name !== null && !definition)
     throw new ChannelError('invalid_input', `Unknown agent definition: ${name}`)

@@ -15,7 +15,7 @@ import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
 import type { ConversationId } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { writeJson } from '@ultimate/lib/json-file.ts'
-import { readSettings, updateSettings, userSettingsPath } from '@ultimate/lib/settings.ts'
+import { readSettings, userSettingsPath } from '@ultimate/lib/settings.ts'
 import type { JsonObject } from '@earendil-works/pi-durable'
 import type { ExtensionAction } from '@ultimate/server/actions.ts'
 import { OnboardingWorkflow, Starts } from './api.ts'
@@ -53,29 +53,6 @@ function workflow(host: ExtensionHost) {
   if (!provided)
     throw new Error('Coding onboarding is not available: enable the coding-workflow extension')
   return provided
-}
-function lists(value: JsonObject) {
-  const extensions = value.extensions ?? {}
-  if (typeof extensions !== 'object' || Array.isArray(extensions))
-    throw new Error('extensions must be a JSON object')
-  const result = extensions
-  for (const key of ['enable', 'disable']) {
-    const names = result[key]
-    if (
-      names !== undefined &&
-      (!Array.isArray(names) || names.some((name) => typeof name !== 'string'))
-    )
-      throw new Error(`extensions.${key} must be an array of names`)
-  }
-  value.extensions = result
-  return result
-}
-function toggle(extensions: JsonObject, name: string, enabled: boolean) {
-  const key = enabled ? 'enable' : 'disable'
-  const opposite = enabled ? 'disable' : 'enable'
-  extensions[key] = [...new Set([...((extensions[key] as string[]) ?? []), name])]
-  if (extensions[opposite] !== undefined)
-    extensions[opposite] = (extensions[opposite] as string[]).filter((entry) => entry !== name)
 }
 /** Names of the project's own agents and skills, read but never loaded, so an undecided project can show them. */
 async function adds(projectRoot: string) {
@@ -303,11 +280,7 @@ export const actions: Record<string, ExtensionAction> = {
         'Expected extensions as non-empty names to booleans, and local as a boolean if given',
       )
     const { local } = args as { local?: boolean }
-    await updateSettings(userSettingsPath(host.userHome), (value) => {
-      const extensions = lists(value)
-      for (const [name, enabled] of Object.entries(choices as Record<string, boolean>))
-        toggle(extensions, name, enabled)
-    })
+    await host.setEnabled(choices as Record<string, boolean>, 'user')
     await writeJson(marker(host.userHome), { firstRunDone: true })
     if (local === undefined) await host.reloadExtensions()
     else await host.setProjectDecision(local)
@@ -330,36 +303,29 @@ export const actions: Record<string, ExtensionAction> = {
       (args.scope !== 'project' && args.scope !== 'user')
     )
       throw new Error('Expected name, enabled boolean, and scope project or user')
-    if (args.scope === 'project' && (await host.projectSetup()).decision !== true)
-      throw new Error("Choose this project's local setup before changing project extensions")
-    const path = join(
-      args.scope === 'project' ? host.projectRoot : host.userHome,
-      '.ultimate/settings.json',
-    )
-    await updateSettings(path, (value) =>
-      toggle(lists(value), args.name as string, args.enabled as boolean),
-    )
+    await host.setEnabled({ [args.name]: args.enabled }, args.scope)
     await host.reloadExtensions()
     return { ok: true }
   }),
   adoptProjectSetup: implementAction(AdoptProjectSetupAction, async (_args, { host }) => {
     if ((await host.projectSetup()).decision !== true)
       throw new Error("Choose this project's local setup before adopting project extensions")
-    const project = lists(await host.projectSettings())
-    if (
-      !(project.enable as string[] | undefined)?.length &&
-      !(project.disable as string[] | undefined)?.length
-    )
-      return { ok: true }
-    const path = userSettingsPath(host.userHome)
-    await updateSettings(path, (value) => {
-      const extensions = lists(value)
-      for (const [key, enabled] of [
-        ['enable', true],
-        ['disable', false],
-      ] as const)
-        for (const name of (project[key] as string[]) ?? []) toggle(extensions, name, enabled)
-    })
+    const project = (await host.projectSettings()).extensions ?? {}
+    if (typeof project !== 'object' || Array.isArray(project))
+      throw new Error('extensions must be a JSON object')
+    // Disable after enable: a name in both lists ends disabled.
+    const changes: Record<string, boolean> = {}
+    for (const [key, enabled] of [
+      ['enable', true],
+      ['disable', false],
+    ] as const) {
+      const listed = project[key] ?? []
+      if (!Array.isArray(listed) || listed.some((name) => typeof name !== 'string'))
+        throw new Error(`extensions.${key} must be an array of names`)
+      for (const name of listed as string[]) changes[name] = enabled
+    }
+    if (!Object.keys(changes).length) return { ok: true }
+    await host.setEnabled(changes, 'user')
     await host.reloadExtensions()
     return { ok: true }
   }),

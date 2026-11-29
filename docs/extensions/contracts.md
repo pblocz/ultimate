@@ -62,8 +62,8 @@ An extension's `api.ts` is its whole server-side surface for others, so lint (`l
 ## Import by name
 
 An extension imports the core and other extensions by fixed names, never by a relative path that leaves its folder.
-A name does not depend on where the folder is, so one source works in `extensions/`, `~/.ultimate/extensions/` and
-`<project>/.ultimate/extensions/`:
+A name does not depend on where the folder is, so one source works in `extensions/`, `~/.ultimate/extensions/`,
+`<project>/.ultimate/extensions/` and a package ([packages](places.md#packages)):
 
 | Name                          | Resolves to                          |
 | ----------------------------- | ------------------------------------ |
@@ -76,7 +76,8 @@ A name does not depend on where the folder is, so one source works in `extension
 | `@/<file>`                    | `web/src/<file>` (the browser SDK)   |
 
 Keep the file and its extension in the name: `@ultimate/ext/conversations/api.ts`. An extension name resolves to the
-built-in folder first; when no built-in has that name, to the folder discovery found in the user or project root.
+built-in folder first; when no built-in has that name, to the folder the extension manager lists for it: a user or
+project folder, or a package folder.
 `lib/module-names.ts` holds the table: Vite (`server/vite-names.ts`, `extensionModules`), lint, `pnpm deps` and
 `scripts/check-extension.ts` read it, and both `tsconfig` files repeat it as `paths`. A script that Node runs without
 Vite and that imports extension code loads `lib/node-names.ts` first (`node --import ./lib/node-names.ts`). Imports

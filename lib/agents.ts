@@ -17,7 +17,6 @@ import { readFamilies } from './families-settings.ts'
 import { createProjectAccess } from '../server/project-setup.ts'
 import type { ProjectAccess } from '../server/project-setup.ts'
 // oxlint-disable-next-line no-restricted-imports -- extension-owned definitions follow the same enabled folders as their facets
-import { discoverExtensions } from '../server/discovery.ts'
 
 export interface AgentDefinition {
   name: string
@@ -454,26 +453,23 @@ function readDefinition(text: string, path: string, modelRuntime: ModelRuntime):
   return { ...definition, ...resolveModel(model, thinking, modelRuntime) }
 }
 
+/** Where definitions come from: the clone, the enabled extensions, the user and the project. */
+export type AgentRoots = {
+  ultimateRoot: string
+  projectRoot: string
+  userHome: string
+  projectAccess?: ProjectAccess
+  /** The enabled extensions' `agents/` folders in precedence order, from the extension manager. */
+  agentFolders(): readonly string[]
+}
+
 /** Enabled extensions' definitions are built-ins, before user/project definitions and overlays. */
-export async function agentRoots(
-  ultimateRoot: string,
-  projectRoot: string,
-  userHome: string,
-  access: ProjectAccess = createProjectAccess(projectRoot, userHome),
-) {
-  const extensions = await discoverExtensions(
-    ultimateRoot,
-    projectRoot,
-    userHome,
-    false,
-    undefined,
-    access,
-  )
+export function agentRoots(roots: AgentRoots) {
+  const { ultimateRoot, projectRoot, userHome } = roots
+  const access = roots.projectAccess ?? createProjectAccess(projectRoot, userHome)
   return [
     { source: 'builtin' as const, path: join(ultimateRoot, 'agents') },
-    ...extensions
-      .filter((extension) => extension.enabled && extension.files.includes('agents'))
-      .map((extension) => ({ source: 'builtin' as const, path: join(extension.path, 'agents') })),
+    ...roots.agentFolders().map((path) => ({ source: 'builtin' as const, path })),
     { source: 'user' as const, path: join(userHome, '.ultimate/agents') },
     ...(access.trusted()
       ? [{ source: 'project' as const, path: join(projectRoot, '.ultimate/agents') }]
@@ -487,24 +483,18 @@ export async function agentRoots(
  * by name, unless it is an overlay (marked by `addTools`), which extends the earlier one.
  */
 export async function discoverAgents(
-  ultimateRoot: string,
-  projectRoot: string,
-  userHome: string,
+  roots: AgentRoots,
   modelRuntime: ModelRuntime,
   /** A file read as if absent: saving an overlay diffs against what applies without it. */
   skip?: string,
-  access: ProjectAccess = createProjectAccess(projectRoot, userHome),
 ): Promise<AgentDiscovery> {
+  const { projectRoot, userHome } = roots
+  const access = roots.projectAccess ?? createProjectAccess(projectRoot, userHome)
   const definitions = new Map<string, AgentDefinition & { source: Source }>()
   const errors: AgentDiscovery['errors'] = []
   const builtins = new Set<string>()
   const replaced: AgentDiscovery['replaced'] = []
-  for (const { source, path: directory } of await agentRoots(
-    ultimateRoot,
-    projectRoot,
-    userHome,
-    access,
-  )) {
+  for (const { source, path: directory } of agentRoots(roots)) {
     let files: string[]
     try {
       files = await readdir(directory)
@@ -668,12 +658,7 @@ export async function saveDefinition(
  * A change an overlay cannot express (removing a base tool, rewriting the base instructions) throws and writes nothing.
  */
 export async function saveOverlay(
-  roots: {
-    ultimateRoot: string
-    projectRoot: string
-    userHome: string
-    projectAccess?: ProjectAccess
-  },
+  roots: AgentRoots,
   modelRuntime: ModelRuntime,
   scope: 'user' | 'project',
   name: string,
@@ -685,19 +670,11 @@ export async function saveOverlay(
     scopeRoot(scope, roots.projectRoot, roots.userHome, roots.projectAccess),
     `${name}.md`,
   )
-  const { ultimateRoot, projectRoot, userHome } = roots
-  const { definitions } = await discoverAgents(
-    ultimateRoot,
-    projectRoot,
-    userHome,
-    modelRuntime,
-    path,
-    roots.projectAccess,
-  )
+  const { definitions } = await discoverAgents(roots, modelRuntime, path)
   const base = definitions.find((definition) => definition.name === name)
   if (!base) throw new Error(`No definition named ${name} for an overlay to extend`)
   // A project file applies over a user overlay, so the form shows it; saving it to the user file would copy it there.
-  const later = (await agentRoots(ultimateRoot, projectRoot, userHome, roots.projectAccess))
+  const later = agentRoots(roots)
     .filter((root) => scope === 'user' && root.source === 'project')
     .map((root) => root.path)
   const shadowing = [base.path, ...(base.overlays ?? [])].find((file) =>

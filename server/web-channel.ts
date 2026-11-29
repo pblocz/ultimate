@@ -4,7 +4,7 @@
  */
 import type { ServerEvents, SystemInfo } from '../shared/protocol.ts'
 import type { ConversationBackend } from './conversation-host.ts'
-import type { Extensions, Watch } from './extensions.ts'
+import type { ExtensionList, Extensions, Watch } from './extensions.ts'
 import type { Access } from './request-security.ts'
 
 /** The runtime's broadcast of shared state: each listener gets every system, conversation, task and notice change. */
@@ -21,6 +21,8 @@ export interface WebChannelRuntime {
   events: Events
   /** The loaded extensions: browser action dispatch, which may call user-only actions, and build preparation. */
   extensions(): Extensions
+  /** The extension manager's list and its changes; available while the extensions load, unlike `extensions`. */
+  extensionList(): ExtensionList
   /** Origins and identity checks that admit requests beyond loopback. */
   access: Access
   /** Watch the sources through the runtime's file watcher. */

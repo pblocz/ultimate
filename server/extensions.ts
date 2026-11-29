@@ -1,11 +1,18 @@
 import { readFile, realpath } from 'node:fs/promises'
 import { existsSync, lstatSync, watch as watchDirectory } from 'node:fs'
-import { compareExtensions, discoverExtensions } from './discovery.ts'
+import { compareExtensions, discoverExtensions, discoveryRoots } from './discovery.ts'
+import type { ExtensionEntry } from './discovery.ts'
 import { projectSetup, projectSettings } from './project-setup.ts'
 import type { ProjectAccess } from './project-setup.ts'
-import { discoveryRoots, projects } from './project.ts'
+import { projects } from './project.ts'
 import type { ProjectInfo } from './project.ts'
-import { extensionSettingsFiles } from './extension-settings.ts'
+import {
+  extensionSettings,
+  extensionSettingsFiles,
+  writeExtensionChoices,
+} from './extension-settings.ts'
+import { installPackages, packageFolders } from './extension-packages.ts'
+import type { PackageFailure } from './extension-packages.ts'
 import { projectSkills } from './skills.ts'
 import type { ScopedSkill } from './skills.ts'
 import { watchRoots } from './watch-roots.ts'
@@ -122,6 +129,14 @@ export type ExtensionHost = Pick<
   setProjectDecision(local: boolean): Promise<void>
   /** Apply settings writes to the registry, browser facets, and styles before returning. */
   reloadExtensions(): Promise<void>
+  /**
+   * In one write, enable (true) or disable (false) each named extension in the user settings, or in the project
+   * settings once the project's local setup is chosen. Throws, writing nothing, otherwise or for invalid input.
+   * `reloadExtensions` applies the write.
+   */
+  setEnabled(changes: Readonly<Record<string, boolean>>, scope: 'user' | 'project'): Promise<void>
+  /** The `agents/` folders of the enabled extensions in the manager's list, in precedence order; some may not exist. */
+  agentFolders(): string[]
   /** Call an installed extension action on behalf of a conversation; rejects user-only actions. */
   invoke(
     name: string,
@@ -146,6 +161,19 @@ const runReleaser = (callback: () => Promise<void>) =>
   callback().catch((error: unknown) => console.error('Extension onRelease:', error))
 /** Attach listeners to Vite's current watcher and to each replacement; `attach` returns their removal. */
 export type Watch = (attach: (watcher: ViteDevServer['watcher']) => () => void) => () => void
+export type { ExtensionEntry } from './discovery.ts'
+/**
+ * A change the extension manager saw: a saved file in an extension folder, or (`structure`) a change after which the
+ * list is current again: settings, trust, a folder or file added or removed, a root that appeared.
+ */
+export type ExtensionChange = { file: string; structure: boolean }
+/** The manager's list of extensions and its changes, for readers that start before `loadExtensions` returns. */
+export type ExtensionList = {
+  /** The extensions of the trusted scopes, in precedence order, with their enabled state. */
+  list(): readonly ExtensionEntry[]
+  /** Call `listener` for each change until the returned stop runs. */
+  watch(listener: (change: ExtensionChange) => void): () => void
+}
 export async function loadExtensions(
   vite: ViteDevServer,
   host: PreparedHost,
@@ -164,11 +192,24 @@ export async function loadExtensions(
   notice: (message: string) => void = () => {},
   /** Bring the web bundle up to date with the settings just applied. */
   rebuildWeb: () => Promise<void> = async () => {},
+  /** Receive the manager's list before the first load, for the server's Vite and the web channel. */
+  publish: (list: ExtensionList) => void = () => {},
 ) {
   const trace = host.callTrace
   const log = eventLog(runtime.harness, trace.run, trace.keep)
   const roots = discoveryRoots(host.ultimateRoot, host.projectRoot, host.userHome)
   const directories = roots.map((root) => join(root.path, 'extensions'))
+  /** The extensions of the trusted scopes as last discovered: the list every other part reads. */
+  let listed: ExtensionEntry[] = []
+  const changeListeners = new Set<(change: ExtensionChange) => void>()
+  const extensionsChanged = (file: string, structure: boolean) => {
+    for (const listener of changeListeners)
+      try {
+        listener({ file, structure })
+      } catch (error) {
+        console.error('Extension change listener:', error)
+      }
+  }
   const provided = new Map<ExtensionHost, Map<string, unknown>>()
   const providers = new Map<string, { owner: ExtensionHost; value: unknown }>()
   const facetHosts = new Map<string, ExtensionHost>()
@@ -791,6 +832,14 @@ export async function loadExtensions(
       await work
       await rebuildWeb()
     },
+    setEnabled: async (changes, layer) => {
+      if (layer === 'project' && (await extensionHost.projectSetup()).decision !== true)
+        throw new Error("Choose this project's local setup before changing project extensions")
+      const [user, project] = extensionSettingsFiles(host.projectRoot, host.userHome)
+      await writeExtensionChoices(layer === 'user' ? user : project, changes)
+    },
+    agentFolders: () =>
+      listed.filter((entry) => entry.enabled).map((entry) => join(entry.path, 'agents')),
     doc: findDoc,
     metadata: Metadata,
   }
@@ -830,14 +879,57 @@ export async function loadExtensions(
   ]
   let previousSettings: string | undefined
   let diagnostics: string[] = []
-  async function discover() {
+  /** The watcher of the current Vite server: each discovery adds the listed package folders to it. */
+  let watching: { add(paths: string[]): unknown } | undefined
+  /** The listed extensions that a package gives, not an `extensions/` folder. */
+  const packaged = () =>
+    listed.filter((entry) => !directories.some((root) => entry.path.startsWith(root + '/')))
+  /** The extension folder that holds `file`: in an `extensions/` folder by its first part, else a package's. */
+  const folderOf = (file: string) => {
+    const directory = directories.find((root) => file.startsWith(root + '/'))
+    if (directory) {
+      const name = file.slice(directory.length + 1).split('/')[0]
+      return { name, folder: join(directory, name) }
+    }
+    const entry = packaged().find((item) => file.startsWith(item.path + '/'))
+    return entry && { name: entry.name, folder: entry.path }
+  }
+  /** The installed packages and the ones that failed, as the last install left them. */
+  let packages: Awaited<ReturnType<typeof installPackages>> = { installed: [], failures: [] }
+  /** The installed packages whose manifest the last discovery could not read. */
+  let manifestFailures: PackageFailure[] = []
+  /**
+   * The extensions, after installing the missing packages when `install` is set: at start and on a settings reload,
+   * so a failed package is tried again then and not on each saved file.
+   */
+  async function discover(install = false) {
+    const settings = await extensionSettings(host.projectRoot, host.userHome, host.projectAccess)
+    if (install)
+      packages = await installPackages(settings.packages, {
+        userHome: host.userHome,
+        projectRoot: host.projectRoot,
+      })
+    // Read on each discovery, so an edited manifest of a local package applies at the next reload.
+    const folders: { scope: 'user' | 'project'; folders: string[] }[] = []
+    manifestFailures = []
+    for (const pkg of packages.installed)
+      try {
+        folders.push({ scope: pkg.scope, folders: await packageFolders(pkg) })
+      } catch (error) {
+        manifestFailures.push({
+          source: pkg.source,
+          scope: pkg.scope,
+          message: error instanceof Error ? error.message : String(error),
+        })
+      }
     const active = await discoverExtensions(
       host.ultimateRoot,
       host.projectRoot,
       host.userHome,
       false,
-      undefined,
+      settings,
       host.projectAccess,
+      folders,
     )
     const available = await discoverExtensions(
       host.ultimateRoot,
@@ -846,7 +938,10 @@ export async function loadExtensions(
       true,
       active.settings,
       host.projectAccess,
+      folders,
     )
+    listed = [...active]
+    watching?.add(packaged().map((entry) => entry.path))
     const winners = [
       ...active,
       ...available
@@ -872,6 +967,9 @@ export async function loadExtensions(
       ...winners
         .filter((winner) => winner.core && settings.overrides.get(winner.name) === false)
         .map((winner) => `${winner.name} is core and stays enabled; extensions.disable ignores it`),
+      ...[...packages.failures, ...manifestFailures].map(
+        (failed) => `Package ${failed.source} (${failed.scope}) is skipped: ${failed.message}`,
+      ),
     ]
     const signature = JSON.stringify([settings.contents, folders, diagnostics])
     if (signature !== previousSettings) {
@@ -1029,7 +1127,7 @@ export async function loadExtensions(
     await changed()
   }
   async function reloadSettings() {
-    const winners = await discover()
+    const winners = await discover(true)
     await reload(
       new Set(
         winners
@@ -1049,26 +1147,43 @@ export async function loadExtensions(
       winners,
     )
   }
-  await reload()
+  /** `work`, then a structure change for `file` once the list is current again, also when `work` failed. */
+  const listing = (file: string, work: () => Promise<void>) => async () => {
+    try {
+      await work()
+    } finally {
+      extensionsChanged(file, true)
+    }
+  }
+  publish({
+    list: () => listed,
+    watch: (listener) => {
+      changeListeners.add(listener)
+      return () => changeListeners.delete(listener)
+    },
+  })
+  await reload(undefined, undefined, await discover(true))
   // A restarted Vite starts with an empty module graph, so the next change reloads every extension.
   let graphLost = false
   // Vite owns the transitive local module graph; query-string imports do not.
   const onChange = (file: string) => {
+    const at = folderOf(file)
     if (
       closed ||
-      ![host.ultimateRoot, host.projectRoot, ...roots.slice(1).map((root) => root.path)].some(
-        (root) => resolve(file).startsWith(root + '/'),
-      ) ||
+      (!at &&
+        ![host.ultimateRoot, host.projectRoot, ...roots.slice(1).map((root) => root.path)].some(
+          (root) => resolve(file).startsWith(root + '/'),
+        )) ||
       file.includes('/node_modules/')
     )
       return
     if (settingsFiles.includes(resolve(file))) {
-      enqueue(reloadSettings)
+      enqueue(listing(file, reloadSettings))
       return
     }
-    const directory = directories.find((root) => file.startsWith(root + '/'))
-    if (!directory && !/\.[cm]?[jt]s$/.test(file)) return
-    if (directory && inExtensionTests(file.slice(directory.length + 1))) return
+    if (!at && !/\.[cm]?[jt]s$/.test(file)) return
+    if (at && inExtensionTests(`${at.name}/${file.slice(at.folder.length + 1)}`)) return
+    if (at) extensionsChanged(file, false)
     if (graphLost) {
       graphLost = false
       enqueue(() => reload())
@@ -1090,11 +1205,10 @@ export async function loadExtensions(
         }
         for (const module of modules ?? []) visit(module)
         for (const module of visited) vite.moduleGraph.invalidateModule(module)
-        const name = directory ? file.slice(directory.length + 1).split('/')[0] : undefined
         const servers = new Set(selected)
-        if (name) {
-          selected.add(name)
-          if (directory && file === join(directory, name, 'server.ts')) servers.add(name)
+        if (at) {
+          selected.add(at.name)
+          if (file === join(at.folder, 'server.ts')) servers.add(at.name)
         }
         await reload(selected, servers)
       } catch (error) {
@@ -1105,16 +1219,15 @@ export async function loadExtensions(
     })
   }
   const onStructure = (file: string) => {
-    const directory = directories.find((root) => file.startsWith(root + '/'))
-    if (!directory) return onChange(file)
-    if (inExtensionTests(file.slice(directory.length + 1))) return
+    const at = folderOf(file)
+    if (!at) return onChange(file)
+    if (inExtensionTests(`${at.name}/${file.slice(at.folder.length + 1)}`)) return
     if (graphLost) {
       graphLost = false
-      enqueue(() => reload())
+      enqueue(listing(file, () => reload()))
       return
     }
-    const name = file.slice(directory.length + 1).split('/')[0]
-    enqueue(() => reload(new Set([name]), new Set([name])))
+    enqueue(listing(file, () => reload(new Set([at.name]), new Set([at.name]))))
   }
   const structure = ['add', 'unlink', 'addDir', 'unlinkDir'] as const
   // Vite's watcher follows links and reports a linked extension as gone once its target is; discovery then keeps the
@@ -1125,7 +1238,7 @@ export async function loadExtensions(
       return watchDirectory(directory, (_event, name) => {
         if (closed || !name || records.get(name)?.path !== join(directory, name)) return
         if (lstatSync(join(directory, name), { throwIfNoEntry: false })) return
-        enqueue(() => reload(new Set([name])))
+        enqueue(listing(join(directory, name), () => reload(new Set([name]))))
       })
     } catch (error) {
       // A missing folder has no entries; watchRoots reports it once it appears.
@@ -1137,6 +1250,8 @@ export async function loadExtensions(
   const unwatch = watch((watcher) => {
     graphLost = attached
     attached = true
+    watching = watcher
+    watcher.add(packaged().map((entry) => entry.path))
     const watchedRoots = [
       ...directories,
       ...settingsFiles,
@@ -1150,7 +1265,8 @@ export async function loadExtensions(
         entries.get(root)?.close()
         entries.set(root, watchEntries(root))
       }
-      enqueue(() => (settingsFiles.includes(root) ? reloadSettings() : reload()))
+      const work = () => (settingsFiles.includes(root) ? reloadSettings() : reload())
+      enqueue(entries.has(root) || settingsFiles.includes(root) ? listing(root, work) : work)
     })
     watcher.on('change', onChange)
     for (const event of structure) watcher.on(event, onStructure)
@@ -1187,6 +1303,10 @@ export async function loadExtensions(
     },
     invoke,
     doc: findDoc,
+    /** The extensions of the trusted scopes as last discovered, as `publish` gives them. */
+    list: () => listed,
+    /** The `agents/` folders of the enabled extensions, as `ExtensionHost.agentFolders` gives them. */
+    agentFolders: () => extensionHost.agentFolders(),
     catalogue: () => apis.catalogue(),
     sourceStatusProvider: () =>
       providers.get(SourceStatusApi.name)?.value as (typeof SourceStatusApi)['service'],

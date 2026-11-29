@@ -2,14 +2,80 @@
 
 Part of the [extension guide](../../extensions/README.md).
 
-Ultimate looks for extension folders in three places. When two have the same folder name, the later place wins and
-replaces the whole extension, both facets:
+Ultimate gets extension folders from three `extensions/` folders and from the packages that settings list. The
+extension manager, `server/extensions.ts`, finds them. When two folders have the same name, the later one in this
+order wins and replaces the whole extension, both facets:
 
-| Source    | Folder                            | For                                                                |
-| --------- | --------------------------------- | ------------------------------------------------------------------ |
-| `builtin` | `extensions/` in Ultimate's clone | Ultimate's own features, shipped with it                           |
-| `user`    | `~/.ultimate/extensions/`         | Your additions, in every project                                   |
-| `project` | `<project>/.ultimate/extensions/` | One project's tools and apps, committed with the project; wins all |
+| Order | Source    | Folders                                             | For                                                      |
+| ----- | --------- | --------------------------------------------------- | -------------------------------------------------------- |
+| 1     | `builtin` | `extensions/` in Ultimate's clone                   | Ultimate's own features, shipped with it                 |
+| 2     | `user`    | The packages in `~/.ultimate/settings.json`         | Installed additions, in every project                    |
+| 3     | `user`    | `~/.ultimate/extensions/`                           | Your additions, in every project                         |
+| 4     | `project` | The packages in `<project>/.ultimate/settings.json` | Installed additions for one project                      |
+| 5     | `project` | `<project>/.ultimate/extensions/`                   | One project's tools and apps, committed with the project |
+
+A folder in an `extensions/` folder wins over a package folder with the same name at the same scope.
+
+## Packages
+
+A package is a folder with a `package.json`. List it in `packages` in user or project settings:
+
+```json
+{
+  "packages": [
+    "npm:@scope/tools@1.2.0",
+    "git:github.com/team/tools@v1",
+    "https://git.example.com/team/tools",
+    "../shared/tools",
+    { "source": "npm:@scope/more", "extensions": ["more-*", "!more-beta"] }
+  ]
+}
+```
+
+- `npm:<spec>` installs into `~/.ultimate/packages/npm/` (user) or `<project>/.ultimate/packages/npm/` (project).
+- `git:<host>/<path>[@<ref>]`, `git@<host>:<path>`, or an `https://`, `ssh://` or `git://` URL clones into
+  `~/.ultimate/packages/git/<host>/<path>/` or the project equivalent, checks out the ref, and runs
+  `npm install --omit=dev` when the package has dependencies.
+- Any other entry is a local folder, used where it is. A relative path starts at the folder of the settings file.
+  `~/` starts at the home folder.
+
+The manager installs a package only when its folder is missing. It never fetches an installed package again and does
+not check for updates. To update a package, remove its folder below `.ultimate/packages/`; the next start installs it.
+A package that fails to install or to read is skipped, and a notice names it. The other packages and extensions load.
+The manager tries a failed package again at the next start or settings change.
+
+The same package in user and project settings is one package: npm by name, Git by host and path without the ref, a
+local folder by its absolute path. The project entry replaces the user entry. Project packages do not install or load
+until the project is local, as with the rest of the project's `.ultimate/`.
+
+The `ultimate` key of `package.json` lists the package's extension folders as paths from the package root:
+
+```json
+{ "ultimate": { "extensions": ["./extensions/*", "!./extensions/draft"] } }
+```
+
+A glob does not match a folder whose name starts with `.`; an exact path can. `!pattern` excludes, `+path` adds an
+exact path back, and `-path` removes an exact path. Without the key, each folder in the package's `extensions/` folder
+is an extension. The `extensions` patterns of a settings entry narrow the package's folders with the same rules. A
+package can have `pi` and `ultimate` keys together.
+
+A template is an ordinary package: it depends on extension packages and lists their folders by path. npm installs a
+dependency next to the template, and Git and nested installs put it below the template's `node_modules/`, so list both
+paths; the manager takes the one that exists:
+
+```json
+{
+  "dependencies": { "ext-one": "1.0.0" },
+  "ultimate": {
+    "extensions": ["node_modules/ext-one/extensions/one", "../ext-one/extensions/one"]
+  }
+}
+```
+
+A bare import in a package extension resolves from the package first, then from the clone. Declare the packages that
+the clone provides, such as `react` and `@earendil-works/pi-durable`, as `peerDependencies`: the install does not
+install peers, so the extension uses the clone's copy. A saved file in a package folder reloads its extension, as in an
+`extensions/` folder.
 
 A tool name follows the same layering: a project or user extension may override a built-in's tool (a project `bash`
 replaces coding-tools'). Two extensions of the same source may not share one: the one that loaded second fails with
@@ -45,7 +111,7 @@ Extensions outside the clone import exactly what built-ins import (`@/sdk`, `@/c
 `lucide-react`, any package installed in the clone): Ultimate resolves those from its clone, and Tailwind picks up their
 classes. Server and browser code in every root reach the core and other extensions by name, such as
 `@ultimate/shared/extension-api.ts` and `@ultimate/ext/conversations/api.ts`; a name of an extension that is no
-built-in resolves to the folder discovery found ([import by name](contracts.md#import-by-name)). In the clone, `pnpm check` type-checks and lints `extensions/` and `.ultimate/extensions/`. Elsewhere,
+built-in resolves to the folder the extension manager lists for it ([import by name](contracts.md#import-by-name)). In the clone, `pnpm check` type-checks and lints `extensions/` and `.ultimate/extensions/`. Elsewhere,
 `node <clone>/scripts/check-extension.ts [folder…]` type-checks them against the clone (default: the current project's
 `.ultimate/extensions/*`; pass a user extension's folder to check it) and writes nothing into the clone or the project.
 Never copy an extension into the clone to check it: the running host would load it. Agents live in the same three places

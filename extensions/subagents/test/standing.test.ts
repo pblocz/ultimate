@@ -123,6 +123,8 @@ async function fixture(onDemand?: (name: string) => boolean) {
   const backend = subagents({
     ...prepared,
     harness: gated,
+    // The temporary clone has no extensions folder.
+    agentFolders: () => [],
     metadata: Metadata,
     projectSettings: async () => ({}),
     implement: (_api, value) => {

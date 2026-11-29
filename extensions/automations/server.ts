@@ -597,16 +597,9 @@ function backend(host: ExtensionHost) {
     if (!operations.includes(args.action as (typeof operations)[number]))
       throw new Error(`Unknown action: ${args.action}`)
     if (args.agent) {
-      const found = (
-        await discoverAgents(
-          host.ultimateRoot,
-          host.projectRoot,
-          host.userHome,
-          host.modelRuntime,
-          undefined,
-          host.projectAccess,
-        )
-      ).definitions.some((d) => d.name === args.agent)
+      const found = (await discoverAgents(host, host.modelRuntime)).definitions.some(
+        (d) => d.name === args.agent,
+      )
       if (!found) throw new Error(`Unknown agent: ${args.agent}`)
     }
     if (args.model && !host.modelRuntime.getModel(args.model.provider, args.model.modelId))

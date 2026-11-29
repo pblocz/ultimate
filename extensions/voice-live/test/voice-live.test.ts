@@ -73,7 +73,7 @@ export default { name: 'probe' }
   const info = server.extensions.info().find((extension) => extension.name === 'voice-live')!
   expect(info.enabled).toBe(enabled)
   expect(Boolean(info.server)).toBe(enabled)
-  const webFacets = await facetsOf(server)
+  const webFacets = facetsOf(server)
   expect(webFacets.some((path) => path.includes('/voice-live/'))).toBe(enabled)
   const rootAgent = await server.root.agent(context)
   expect(

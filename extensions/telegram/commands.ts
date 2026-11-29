@@ -103,14 +103,7 @@ export async function runCommand(
         return `Persona: ${next.definition ?? 'none'}`
       }
       const { configuration } = await conversations.get(id)
-      const { definitions } = await discoverAgents(
-        host.ultimateRoot,
-        host.projectRoot,
-        host.userHome,
-        host.modelRuntime,
-        undefined,
-        host.projectAccess,
-      )
+      const { definitions } = await discoverAgents(host, host.modelRuntime)
       return `Persona: ${configuration.definition ?? 'none'}\nAvailable personas: ${definitions.map(({ name }) => name).join(', ') || 'none'}`
     }
   }

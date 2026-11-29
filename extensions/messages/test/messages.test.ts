@@ -168,6 +168,8 @@ async function fixture(
               : undefined
   const host = {
     ...prepared,
+    // The temporary clone has no extensions folder.
+    agentFolders: () => [],
     metadata: Metadata,
     emit,
     react: events.react,

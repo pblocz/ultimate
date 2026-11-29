@@ -88,6 +88,8 @@ async function fixture(
   const backend = subagents({
     projectSettings: () => projectSettings(prepared.projectRoot, prepared.userHome),
     ...prepared,
+    // The temporary clone has no extensions folder.
+    agentFolders: () => [],
     harness: () => opened!.harness,
     metadata: Metadata,
     implement: () => {},
@@ -205,6 +207,9 @@ async function fixture(
         throw new Error('Not used')
       },
       reloadExtensions: async () => {},
+      setEnabled: async () => {},
+      // The temporary clone has no extensions folder.
+      agentFolders: () => [],
       projectSetup: async () => ({ config: false, decision: null }),
       projectSettings: async () => ({}),
       projectExtensions: async () => [],
@@ -1704,7 +1709,10 @@ describe('subagents', () => {
     ])
       await writeFile(join(cwd, `.ultimate/agents/${name}.md`), text)
     new ProjectTrustStore(join(home, '.ultimate')).set(cwd, true)
-    const found = await discoverAgents(repo, cwd, home, modelRuntime)
+    const found = await discoverAgents(
+      { ultimateRoot: repo, projectRoot: cwd, userHome: home, agentFolders: () => [] },
+      modelRuntime,
+    )
     const scout = found.definitions.find((agent) => agent.name === 'scout')!
     expect(scout).toMatchObject({
       source: 'builtin',
@@ -1736,7 +1744,10 @@ describe('subagents', () => {
       '---\nname: scout\nmodel: anthropic/claude-opus-4-8\nthinking: high\nfast: true\ndescription: Our scout\naddTools: []\n---\n',
     )
     new ProjectTrustStore(join(home, '.ultimate')).set(cwd, true)
-    const found = await discoverAgents(repo, cwd, home, modelRuntime)
+    const found = await discoverAgents(
+      { ultimateRoot: repo, projectRoot: cwd, userHome: home, agentFolders: () => [] },
+      modelRuntime,
+    )
     expect(found.definitions.find((agent) => agent.name === 'scout')).toMatchObject({
       source: 'builtin',
       description: 'Our scout',
@@ -1770,7 +1781,10 @@ describe('subagents', () => {
           .replace('tools: [read, bash]', `model: ${model}\n${thinking}`),
       )
     new ProjectTrustStore(join(home, '.ultimate')).set(cwd, true)
-    const found = await discoverAgents(repo, cwd, home, modelRuntime)
+    const found = await discoverAgents(
+      { ultimateRoot: repo, projectRoot: cwd, userHome: home, agentFolders: () => [] },
+      modelRuntime,
+    )
     expect(found.definitions.find((agent) => agent.name === 'exact')?.model).toEqual({
       provider: 'anthropic',
       modelId: 'claude-opus-4-8',
@@ -1831,7 +1845,12 @@ describe('subagents', () => {
   it('saves a definition as a project override that start uses, writes nothing when invalid, and deletes it', async () => {
     const { prepared, opened, ultimateRoot, userHome } = await fixture()
     const ctx = {
-      host: { ...prepared, harness: () => opened.harness, skills: () => [] },
+      host: {
+        ...prepared,
+        harness: () => opened.harness,
+        skills: () => [],
+        agentFolders: () => [],
+      },
     } as unknown as ActionContext
     const project = join(prepared.projectRoot, '.ultimate/agents')
     const override = {
@@ -1869,9 +1888,7 @@ describe('subagents', () => {
     )
     expect(await readFile(join(ultimateRoot, 'agents/scout.md'), 'utf8')).toBe(builtin)
     const found = await discoverAgents(
-      ultimateRoot,
-      prepared.projectRoot,
-      userHome,
+      { ultimateRoot, projectRoot: prepared.projectRoot, userHome, agentFolders: () => [] },
       prepared.modelRuntime,
     )
     expect(found.definitions.find((agent) => agent.name === 'scout')).toMatchObject({
@@ -1946,7 +1963,7 @@ describe('subagents', () => {
   it('saves a definition an overlay extends as that overlay, holding only what differs from the base', async () => {
     const { prepared, opened, userHome, ultimateRoot } = await fixture()
     const ctx = {
-      host: { ...prepared, harness: () => opened.harness },
+      host: { ...prepared, harness: () => opened.harness, agentFolders: () => [] },
     } as unknown as ActionContext
     const overlay = join(userHome, '.ultimate/agents/scout.md')
     await mkdir(join(userHome, '.ultimate/agents'), { recursive: true })
@@ -1990,7 +2007,7 @@ describe('subagents', () => {
   it('keeps the tools an overlay adds to a base that inherits every tool when its form is saved', async () => {
     const { prepared, opened, userHome, ultimateRoot } = await fixture()
     const ctx = {
-      host: { ...prepared, harness: () => opened.harness },
+      host: { ...prepared, harness: () => opened.harness, agentFolders: () => [] },
     } as unknown as ActionContext
     await writeFile(
       join(ultimateRoot, 'agents/helper.md'),

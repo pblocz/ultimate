@@ -23,6 +23,8 @@ import type { EventData, EventToken } from '../shared/events.ts'
 import { EventFeed, eventLog } from '../server/events.ts'
 import type { Reactor, ReactOptions } from '../server/events.ts'
 import { webFacets } from '../extensions/web/bundle.ts'
+import { discoverExtensions } from '../server/discovery.ts'
+import type { ProjectAccess } from '../server/project-setup.ts'
 import { Standing } from '../extensions/subagents/api.ts'
 
 /** A test stand-in for `SubagentsApi.coordinator`: the named role and its current standing binding. */
@@ -247,14 +249,32 @@ export async function fauxServer(options: FixtureOptions) {
   // fixture without it has no URL.
   return server as typeof server & { readonly url: string; readonly port: number }
 }
-/** The web facets the next bundle holds, by `web.tsx` path. */
-export const facetsOf = (server: Pick<Awaited<ReturnType<typeof fauxServer>>, 'host'>) =>
-  webFacets(
-    server.host.ultimateRoot,
-    server.host.projectRoot,
-    server.host.userHome,
-    server.host.projectAccess,
+/**
+ * The list an extension manager over these roots holds, for a test host built without one: the manager's own
+ * discovery, read now.
+ */
+export const managerList = (roots: {
+  ultimateRoot: string
+  projectRoot: string
+  userHome: string
+  projectAccess?: ProjectAccess
+}) =>
+  discoverExtensions(
+    roots.ultimateRoot,
+    roots.projectRoot,
+    roots.userHome,
+    false,
+    undefined,
+    roots.projectAccess,
   )
+/** The `agents/` folders such a manager gives (`ExtensionHost.agentFolders`), read now. */
+export const managerAgentFolders = async (roots: Parameters<typeof managerList>[0]) =>
+  (await managerList(roots))
+    .filter((entry) => entry.enabled)
+    .map((entry) => join(entry.path, 'agents'))
+/** The web facets the next bundle holds, by `web.tsx` path. */
+export const facetsOf = (server: Pick<Awaited<ReturnType<typeof fauxServer>>, 'extensions'>) =>
+  webFacets(server.extensions.list())
 export async function prepareFauxServer(options: FixtureOptions) {
   return prepareServer(await isolated(options))
 }

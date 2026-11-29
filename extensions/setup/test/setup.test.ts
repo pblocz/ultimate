@@ -78,6 +78,8 @@ async function checkHost(options: { logins: string[]; secrets?: string[] }) {
     ultimateRoot: join(userHome, 'clone'),
     projectRoot,
     userHome,
+    // The clone does not exist, so it lists no extension folders.
+    agentFolders: () => [],
     faux: undefined,
     modelRuntime: {
       getModels: () => [codex],

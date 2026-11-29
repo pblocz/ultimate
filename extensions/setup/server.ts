@@ -49,6 +49,7 @@ type CheckHost = Pick<
   | 'projectRoot'
   | 'projectAccess'
   | 'userHome'
+  | 'agentFolders'
   | 'modelRuntime'
   | 'projectSettings'
   | 'extensions'
@@ -115,14 +116,7 @@ async function summaryArea(host: CheckHost): Promise<SetupIssue | undefined> {
  * model among every known model, and fail at their first model call.
  */
 async function agentsArea(host: CheckHost): Promise<SetupIssue[]> {
-  const { definitions, errors, replaced } = await discoverAgents(
-    host.ultimateRoot,
-    host.projectRoot,
-    host.userHome,
-    host.modelRuntime,
-    undefined,
-    host.projectAccess,
-  )
+  const { definitions, errors, replaced } = await discoverAgents(host, host.modelRuntime)
   const issues: SetupIssue[] = []
   const missing = new Map<string, string[]>()
   for (const definition of definitions)

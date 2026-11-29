@@ -39,6 +39,8 @@ Server factories receive exactly these `ExtensionHost` fields (import its type o
 - `projectExtensions()`: a read-only inventory of the project's extension folders, including replacements of active extensions.
 - `setProjectDecision(local)`: remember the local/global choice and apply it through the live settings reload.
 - `reloadExtensions()`: apply settings writes to the registry, browser facets and styles before returning.
+- `setEnabled(changes, scope)`: write `extensions.enable` and `extensions.disable` for the names in `changes` to user or project settings; `reloadExtensions()` applies them. Rejects a project write before the project is local.
+- `agentFolders()`: the `agents/` folders of the enabled extensions in the manager's list, in precedence order; some may not exist.
 - `invoke(name, action, args, signal, conversationId?)`: call an installed extension action on behalf of a conversation; rejects user-only actions.
 - `harness()`, `uiState(context)`, `doc(kind)`: durable harness, root UI snapshot and exported conversation document token.
 - `implement(api, value)`, `need(api)`, `want(api)`, `catalogue()`: publish and use typed process-local services; see [contracts](contracts.md). Registrations are staged until installation succeeds, replaced on reload, and removed when the facet is disabled, removed or closed; a failed replacement keeps the old provider.
@@ -56,6 +58,24 @@ Server factories receive exactly these `ExtensionHost` fields (import its type o
   callbacks succeed; start channel listeners here. See [lifecycle](#lifecycle).
 - `onLoadError(callback)`: run `callback(name, error)` each time an extension's server facet fails to load; facet-scoped.
 - `onBeforeLoad(callback)`: run and await `callback()` before each extension reload, web build and restart, so none reads a checkout or packages still being written (`update` waits for git and installs owed packages there). When it throws, a reload or build goes on with a notice and a restart is refused with the message; facet-scoped.
+
+## Extension manager
+
+`server/extensions.ts` is the one extension manager. It finds the extension folders, installs the packages, keeps the
+list, watches for changes, enables and disables, and loads the server facets. No other module runs discovery or reads
+the extension settings; `server/discovery.ts`, `server/extension-settings.ts` and `server/extension-packages.ts` serve
+only the manager. Sources, packages and precedence: [where extensions live](places.md).
+
+| Operation                                  | Accepts                                                                                                                          | Returns                                                                                                                                       | On failure                                                                                                |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Install, at start and on a settings change | The `packages` of user and trusted project settings                                                                              | The installed package folders                                                                                                                 | The package is skipped with a notice; the load goes on. Tried again at the next start or settings change. |
+| `list()`                                   | Nothing                                                                                                                          | The extensions of the trusted scopes as last discovered, each with `name`, `path`, `target`, `source`, `files`, `core`, `enabled` and `error` | A folder that cannot be read is in the list with `error`.                                                 |
+| `watch(listener)`                          | `({ file, structure }) => void`, called for a changed file in a listed folder, and with `structure: true` after the list changed | A function that stops the listener                                                                                                            | A listener that throws is logged; the others still run.                                                   |
+| `agentFolders()`                           | Nothing                                                                                                                          | See the host field above                                                                                                                      | None.                                                                                                     |
+| `setEnabled(changes, scope)`               | See the host field above                                                                                                         | After the write                                                                                                                               | Rejects for an undecided project; an unreadable settings file is not overwritten.                         |
+
+The server's Vite plugin, the web build child (`WebBuildRequest.extensions`), the web bundle, agent discovery and
+onboarding read the manager's list. The web bundle watches only `web/`, `vite.config.ts` and `pnpm-lock.yaml` itself.
 
 ## Lifecycle
 

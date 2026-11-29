@@ -11,6 +11,7 @@ import { ProjectTrustStore } from '@earendil-works/pi-coding-agent'
 import { prepareHarness, context } from '../server/harness.ts'
 import type { OpenHost } from '../server/harness.ts'
 import { loadExtensions } from '../server/extensions.ts'
+import type { ExtensionList } from '../server/extensions.ts'
 import { createConversationHost } from '../server/conversation-host.ts'
 import type { ConversationBackend } from '../server/conversation-host.ts'
 import { createAccess } from '../server/request-security.ts'
@@ -182,6 +183,8 @@ export async function agentCoreFixture(
     report: (notice) => notices.push(notice.message),
   })
   const originalExtensions = join(repository, 'extensions') + '/'
+  /** The manager's list, published before its first load. */
+  let listed: ExtensionList | undefined
   const vite = await createServer({
     configFile: false,
     root: source,
@@ -199,7 +202,7 @@ export async function agentCoreFixture(
             throw new Error(`Original extension source is forbidden: ${id}`)
         },
       },
-      extensionModules(source, workspace, userHome),
+      extensionModules(source, () => listed?.list() ?? []),
     ],
   })
   let opened: OpenHost | undefined
@@ -230,6 +233,8 @@ export async function agentCoreFixture(
     },
     (attach) => attach(vite.watcher),
     (notice) => notices.push(notice),
+    undefined,
+    (list) => (listed = list),
   )
   async function open(response: FauxResponseFactory) {
     const respond: FauxResponseFactory = (...args) => {
@@ -250,6 +255,7 @@ export async function agentCoreFixture(
     )
     backend = await createConversationHost(prepared, opened, {
       configurationServices: extensions.configurationServices,
+      agentFolders: extensions.agentFolders,
     })
     await extensions.opened()
     opened.harness.resume()

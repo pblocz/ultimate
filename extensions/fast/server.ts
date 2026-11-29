@@ -169,16 +169,9 @@ export default function fastExtension(host: ExtensionHost) {
               : undefined
           const fast =
             name !== undefined &&
-            (
-              await discoverAgents(
-                host.ultimateRoot,
-                host.projectRoot,
-                host.userHome,
-                host.modelRuntime,
-                undefined,
-                host.projectAccess,
-              )
-            ).definitions.some((definition) => definition.name === name && definition.fast)
+            (await discoverAgents(host, host.modelRuntime)).definitions.some(
+              (definition) => definition.name === name && definition.fast,
+            )
           if (!fast) sessions.delete(provider.sessionId)
           else if (!sessions.has(provider.sessionId)) {
             if (sessions.size >= 10_000) sessions.delete(sessions.values().next().value!)

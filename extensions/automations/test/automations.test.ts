@@ -101,6 +101,8 @@ async function fixture() {
   const resources = new Map<string, unknown>()
   const host = {
     ...prepared,
+    // The temporary clone has no extensions folder.
+    agentFolders: () => [],
     resource: (key: string, create: () => unknown) => {
       if (!resources.has(key)) resources.set(key, create())
       return resources.get(key)

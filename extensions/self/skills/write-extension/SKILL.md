@@ -14,6 +14,8 @@ Follow these steps and open only the topics named.
 - One project's tool or app: `<project>/.ultimate/extensions/<name>/` (in Ultimate's own repo that is
   `.ultimate/extensions/`, not `extensions/`).
 - Personal, every project: `~/.ultimate/extensions/<name>/`.
+- To share with other installs: a package, a folder with a `package.json` that settings list in `packages`. See
+  `docs/extensions/places.md#packages`.
 
 The folder name is the extension name. New UI is a new folder, never a change to `web/`.
 

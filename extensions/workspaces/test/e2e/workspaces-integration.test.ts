@@ -111,6 +111,8 @@ async function fixture(
   let started = false
   const host = {
     ...prepared,
+    // The temporary repository has no extensions folder.
+    agentFolders: () => [],
     harness: () => opened.harness,
     metadata: Metadata,
     emit: events.emit,

@@ -25,7 +25,15 @@ import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import type { ConversationsService } from '@ultimate/ext/conversations/api.ts'
 import { setAutomaticSummaries } from '@ultimate/ext/conversations/summary.ts'
 import { setStanding } from '@ultimate/ext/conversations/server.ts'
-import { apis, attach, post, temp, removeTemp, until } from '@ultimate/test/helpers.ts'
+import {
+  apis,
+  attach,
+  managerAgentFolders,
+  post,
+  temp,
+  removeTemp,
+  until,
+} from '@ultimate/test/helpers.ts'
 import { scriptedModel } from '@ultimate/test/e2e/scripted-model.ts'
 
 type Preview = { id: string; url: string; home: string; pid: number }
@@ -111,8 +119,11 @@ async function fixture({ foreign = false } = {}) {
   const resources = new Map<string, unknown>()
   const services = new Map<string, unknown>()
   const cleanups: (() => Promise<void>)[] = []
+  // The source copy's extensions, as a manager over these roots lists them.
+  const folders = await managerAgentFolders(prepared)
   const host = {
     ...prepared,
+    agentFolders: () => folders,
     projectSettings: () => projectSettings(project, root),
     harness: () => opened.harness,
     metadata: Metadata,

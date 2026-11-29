@@ -7,7 +7,7 @@ import type { WebChannelRuntime } from './web-channel.ts'
 import { createConversationHost } from './conversation-host.ts'
 import type { ConversationBackend } from './conversation-host.ts'
 import { loadExtensions } from './extensions.ts'
-import type { Watch } from './extensions.ts'
+import type { ExtensionList, Watch } from './extensions.ts'
 import { prepareHarness } from './harness.ts'
 import type { HostOptions, OpenHost } from './harness.ts'
 import { createSystem } from './system.ts'
@@ -87,6 +87,8 @@ export async function prepareServer(options: Partial<ServerOptions> = {}) {
   let finalClose: Promise<void> | undefined
   let endpoint: string | undefined
   let bundle: { info(): SystemInfo['web']; rebuild(): Promise<void> } | undefined
+  /** The extension manager's list, published before its first load. */
+  let extensionList: ExtensionList | undefined
   // A vite.config.ts change restarts Vite with a new watcher; listeners move to each new one.
   const restarted = new Set<(watcher: ViteDevServer['watcher']) => void>()
   // Vite only loads the server facets (`ssrLoadModule`) and watches the sources: the web channel builds the browser's
@@ -103,7 +105,7 @@ export async function prepareServer(options: Partial<ServerOptions> = {}) {
     resolve: { alias: { '@': resolvePath(ultimateRoot, 'web/src') } },
     plugins: [
       // Server facets outside the Ultimate root resolve its packages through it.
-      extensionModules(ultimateRoot, projectRoot, host.userHome, undefined, host.projectAccess),
+      extensionModules(ultimateRoot, () => extensionList?.list() ?? []),
       {
         name: 'ultimate:watchers',
         configureServer: (server) => {
@@ -153,6 +155,10 @@ export async function prepareServer(options: Partial<ServerOptions> = {}) {
     extensions: () => {
       if (!extensions) throw new Error('Extensions are still loading')
       return extensions
+    },
+    extensionList: () => {
+      if (!extensionList) throw new Error('Extensions are still loading')
+      return extensionList
     },
     access,
     watch,
@@ -210,6 +216,7 @@ export async function prepareServer(options: Partial<ServerOptions> = {}) {
     watch,
     (message) => notice({ level: 'warning', message }),
     () => bundle?.rebuild() ?? Promise.resolve(),
+    (list) => (extensionList = list),
   )
   const loaded = extensions
   system = await createSystem(
@@ -242,6 +249,7 @@ export async function prepareServer(options: Partial<ServerOptions> = {}) {
       service = await createConversationHost(host, harness, {
         configurationServices: loaded.configurationServices,
         extensions: loaded.info,
+        agentFolders: loaded.agentFolders,
         onConversations: (summaries) => events.emit('conversations', summaries),
         onTasks: (tasks) => events.emit('tasks', tasks),
         onRefreshError: () =>

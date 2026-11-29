@@ -48,14 +48,7 @@ export const branchTool = (host: ExtensionHost) =>
           throw new Error(
             `Choose a root. Roots: ${roots.map((candidate) => `#${candidate}`).join(', ') || '(none)'}`,
           )
-        const { definitions } = await discoverAgents(
-          host.ultimateRoot,
-          host.projectRoot,
-          host.userHome,
-          host.modelRuntime,
-          undefined,
-          host.projectAccess,
-        )
+        const { definitions } = await discoverAgents(host, host.modelRuntime)
         const definition = definitions.find((candidate) => candidate.name === 'coordinator')
         if (!definition) throw new Error('Missing coordinator definition')
         const coordinator =

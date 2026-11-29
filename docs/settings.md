@@ -1,6 +1,9 @@
 ## Discovery and settings
 
-Discovery is clone built-ins, then `~/.ultimate/`, then `<project>/.ultimate/`; later names replace earlier ones.
+Discovery is clone built-ins, then user packages and `~/.ultimate/extensions/`, then project packages and
+`<project>/.ultimate/extensions/`; later names replace earlier ones. `packages` in user and project settings lists
+local folders, npm packages and Git repositories; Ultimate installs the missing ones at start and when the list
+changes. See [where extensions live](extensions/places.md#packages).
 Enabled extensions may ship `agents/` definitions, loaded as built-ins before user and project definitions or overlays.
 Disabling the extension removes its definitions too.
 Skills use [Agent Skills](https://agentskills.io) folders with a `SKILL.md`, as Pi loads them.

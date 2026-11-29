@@ -19,8 +19,9 @@ existing extension and change it, then open only the [topic](#topics) you need:
 
 ## An extension's files
 
-An extension is a folder `<name>/` in `extensions/` (built-in), `~/.ultimate/extensions/` (user) or
-`<project>/.ultimate/extensions/` (project; see [places](../docs/extensions/places.md)):
+An extension is a folder `<name>/` in `extensions/` (built-in), `~/.ultimate/extensions/` (user),
+`<project>/.ultimate/extensions/` (project), or a package that settings list (see
+[places](../docs/extensions/places.md)):
 
 - `server.ts`: agent and server, a Pi Durable extension (tools, prompt sections, hooks, documents) and its `actions`.
   Reinstalled on save; running tool calls finish on old code.

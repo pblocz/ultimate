@@ -67,14 +67,7 @@ async function read(host: ExtensionHost) {
     host.projectAccess,
   )
   const config = mergeLayers(layers)
-  const { definitions } = await discoverAgents(
-    host.ultimateRoot,
-    host.projectRoot,
-    host.userHome,
-    host.modelRuntime,
-    undefined,
-    host.projectAccess,
-  )
+  const { definitions } = await discoverAgents(host, host.modelRuntime)
   return { project, layers, config, definitions }
 }
 

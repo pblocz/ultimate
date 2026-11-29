@@ -88,6 +88,8 @@ type ConversationHostOptions = {
   configurationServices?: () => ConfigurationServices
   /** The loaded extensions, whose enabled members supply skills to `/skill:` expansion; none by default. */
   extensions?: () => readonly SkillOwner[]
+  /** The enabled extensions' `agents/` folders from the extension manager, for definitions; none by default. */
+  agentFolders?: () => readonly string[]
   onConversations?: (summaries: ConversationSummary[]) => void
   onTasks?: (tasks: TaskGraph) => void
   onRefreshError?: (error: unknown) => void
@@ -409,7 +411,14 @@ export async function createConversationHost(
       change.definition === undefined
         ? undefined
         : await prepareDefinition(
-            host,
+            {
+              ultimateRoot: host.ultimateRoot,
+              projectRoot: host.projectRoot,
+              userHome: host.userHome,
+              modelRuntime: host.modelRuntime,
+              projectAccess: host.projectAccess,
+              agentFolders: options.agentFolders ?? (() => []),
+            },
             base,
             change.definition,
             { model, thinking },

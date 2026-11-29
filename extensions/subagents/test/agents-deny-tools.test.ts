@@ -45,7 +45,10 @@ it('adds overlay denials to the base list, preserving it through an empty overla
     join(userHome, '.ultimate/agents/02-empty.md'),
     definition('addTools: []\ndenyTools: []'),
   )
-  const discovered = await discoverAgents(root, root, userHome, await ModelRuntime.create())
+  const discovered = await discoverAgents(
+    { ultimateRoot: root, projectRoot: root, userHome, agentFolders: () => [] },
+    await ModelRuntime.create(),
+  )
   expect(discovered.errors).toEqual([])
   expect(discovered.definitions).toMatchObject([
     { name: 'restricted', denyTools: ['instance', 'unknown-tool'] },
@@ -65,7 +68,10 @@ it('replaces the definition skill list with the overlay list, including an empty
     ['[]', []],
   ] as const) {
     await writeFile(overlay, definition(`addTools: []\nskills: ${value}`))
-    const found = await discoverAgents(root, root, userHome, runtime)
+    const found = await discoverAgents(
+      { ultimateRoot: root, projectRoot: root, userHome, agentFolders: () => [] },
+      runtime,
+    )
     expect(found.errors).toEqual([])
     expect(found.definitions).toMatchObject([{ name: 'restricted', skills: expected }])
   }

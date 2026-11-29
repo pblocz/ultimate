@@ -110,9 +110,12 @@ it('loads only the retained services and neutral definitions, without coding mod
   )
   await expect(access(join(f.workspace, '.git'))).rejects.toThrow('ENOENT')
   const definitions = await discoverAgents(
-    f.source,
-    f.workspace,
-    f.userHome,
+    {
+      ultimateRoot: f.source,
+      projectRoot: f.workspace,
+      userHome: f.userHome,
+      agentFolders: f.extensions.agentFolders,
+    },
     f.prepared.modelRuntime,
   )
   expect(definitions.errors).toEqual([])
