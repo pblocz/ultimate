@@ -10,12 +10,23 @@ the user created as chats (`isChat`, `chats.ts`): the shared create operation ma
 chat has no parent and is not a branch. Branches, subagents, side chats, standing agents and internal records do not
 show here. The latest activity (input or answer) comes first; empty new chats sort by their creation order.
 
-Each row has a dot that pulses while the conversation works, its title (`Untitled conversation` until it has one) and
-the age of its latest activity. The shown row is marked with `aria-current="page"`; beside another surface (Memory) no
-row is marked. **New conversation** above the list runs the `ultimate.new` command: it creates a chat and shows it.
+Each row has a dot that pulses while the conversation works and turns solid (`New answer`) when a reply finished while
+you were viewing another conversation (`isUnseen`, `nextSeenAt` in `chats.ts`, tracked in `ext.conversations.seen` and
+seeded even if you switch away while a new chat's first turn is still busy), its title (`Untitled conversation` until
+it has one) and the age of its latest activity. The shown row is marked with `aria-current="page"`; beside another
+surface (Memory) no row is marked. **New conversation** above the list runs the `ultimate.new` command: it creates a
+chat and shows it.
 
-Under it, the list folds into a collapsible **Conversations** header with the count (`Section`, `section.tsx`): open
-unless folded, the fold kept per user in `ext.conversations.closedSections`.
+Directly under **New conversation**, the most recent chats appear unfolded (up to 5 by default, `DEFAULT_RECENT` in
+`chats.ts`). Any older chats overflow into a collapsible **Conversations** header with the overflow count (`Section`,
+`section.tsx`, `defaultOpen={false}`): folded by default, its open state kept per user in
+`ext.conversations.openSections`, hidden when there is no overflow, and showing a pulsing or solid brand dot on the
+folded header when an overflow chat works or has an unread answer.
+
+Set `"sidebar": { "recentConversations": 5 }` (or top-level `"recentConversations": 5`) in `~/.ultimate/settings.json`
+or `<project>/.ultimate/settings.json` (project over user; `0` folds all chats into **Conversations**). The `sidebar`
+server facet (`server.ts`, `reloadOnSettings = true`) exposes `config` (`ConfigAction`, `refs.ts`: no arguments →
+`{ recent: number }`), which the sidebar refetches live whenever a settings file is saved.
 
 ## A folding section
 

@@ -1,0 +1,107 @@
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { JsonObject } from '@earendil-works/pi-durable'
+import type { ConversationSummary } from '@ultimate/shared/protocol.ts'
+import { expect, it } from 'vitest'
+import {
+  chats,
+  configuredRecent,
+  DEFAULT_RECENT,
+  isUnseen,
+  nextSeenAt,
+  splitChats,
+} from '../chats.ts'
+import { recentLimit } from '../server.ts'
+
+it('splits sorted ordinary chats into recent and overflow with default 5', () => {
+  const items: ConversationSummary[] = Array.from({ length: 8 }, (_, index) => ({
+    id: index + 1,
+    label: 'chat',
+    busy: false,
+    inputAt: (index + 1) * 1000,
+  }))
+  const sorted = chats(items)
+  expect(sorted.map((item) => item.id)).toEqual([8, 7, 6, 5, 4, 3, 2, 1])
+
+  const { recent, overflow } = splitChats(sorted)
+  expect(recent.map((item) => item.id)).toEqual([8, 7, 6, 5, 4])
+  expect(overflow.map((item) => item.id)).toEqual([3, 2, 1])
+
+  // No overflow when the list fits within maxRecent.
+  expect(splitChats(sorted.slice(0, 5))).toEqual({
+    recent: sorted.slice(0, 5),
+    overflow: [],
+  })
+
+  // maxRecent = 0 puts every chat into the folded overflow section.
+  expect(splitChats(sorted.slice(0, 3), 0)).toEqual({
+    recent: [],
+    overflow: sorted.slice(0, 3),
+  })
+})
+
+it('reads recentConversations from project settings over user settings and falls back on invalid values', async () => {
+  expect(configuredRecent({})).toBeUndefined()
+  expect(configuredRecent({ sidebar: { recentConversations: 3 } })).toBe(3)
+  expect(configuredRecent({ sidebar: { recent: 4 } })).toBe(4)
+  expect(configuredRecent({ recentConversations: 7 })).toBe(7)
+
+  const home = mkdtempSync(join(tmpdir(), 'sidebar-settings-'))
+  try {
+    const notices: string[] = []
+    let project: JsonObject = {}
+    const host = {
+      userHome: home,
+      projectSettings: async () => project,
+      notice: (message: string) => {
+        notices.push(message)
+      },
+    }
+
+    expect(await recentLimit(host)).toBe(DEFAULT_RECENT)
+
+    mkdirSync(join(home, '.ultimate'), { recursive: true })
+    writeFileSync(
+      join(home, '.ultimate/settings.json'),
+      JSON.stringify({ sidebar: { recentConversations: 3 } }),
+    )
+    expect(await recentLimit(host)).toBe(3)
+
+    // Project settings take precedence over user settings, including 0.
+    project = { sidebar: { recentConversations: 0 } }
+    expect(await recentLimit(host)).toBe(0)
+
+    // Invalid value emits a notice once and falls back to DEFAULT_RECENT.
+    project = { sidebar: { recentConversations: -2 } }
+    expect(await recentLimit(host)).toBe(DEFAULT_RECENT)
+    expect(notices).toHaveLength(1)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+it('marks idle non-shown chats with a newer answer as unseen and seeds seen state even while busy', () => {
+  // Never opened before (seen[id] undefined) -> not unseen (prevents historical chats lighting up).
+  expect(isUnseen({ id: 10, busy: false, answerAt: 500 }, {}, 99)).toBe(false)
+
+  // Seen at 0 (switched away while first turn was running) and now idle with answerAt 500 -> unseen!
+  expect(isUnseen({ id: 10, busy: false, answerAt: 500 }, { 10: 0 }, 99)).toBe(true)
+
+  // Currently working or currently shown -> not unseen (working shows pulsing dot; shown clears it).
+  expect(isUnseen({ id: 10, busy: true, answerAt: 500 }, { 10: 0 }, 99)).toBe(false)
+  expect(isUnseen({ id: 10, busy: false, answerAt: 500 }, { 10: 0 }, 10)).toBe(false)
+
+  // Already seen at 500 -> not unseen.
+  expect(isUnseen({ id: 10, busy: false, answerAt: 500 }, { 10: 500 }, 99)).toBe(false)
+
+  // nextSeenAt: seeds 0 (or current answerAt) when viewing a busy top-level chat for the first time,
+  // leaves recorded value untouched while a follow-up turn is busy, and updates once idle.
+  expect(nextSeenAt({ busy: true, answerAt: undefined }, undefined)).toBe(0)
+  expect(nextSeenAt({ busy: true, answerAt: 500 }, 500)).toBeUndefined()
+  expect(nextSeenAt({ busy: false, answerAt: 900 }, 500)).toBe(900)
+  expect(nextSeenAt({ busy: false, answerAt: 900 }, 900)).toBeUndefined()
+  expect(
+    nextSeenAt({ busy: false, answerAt: 900, parentConversationId: 1 }, undefined),
+  ).toBeUndefined()
+})

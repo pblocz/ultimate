@@ -1,6 +1,67 @@
 /** Ordinary conversations: created as chats, not branches, subagents, side chats or internal records. Browser-safe. */
 import type { ConversationSummary } from '@ultimate/shared/protocol.ts'
 
+/** Default number of recent ordinary conversations shown above the folded Conversations section. */
+export const DEFAULT_RECENT = 5
+
+/** Read the configured recent conversations limit from a settings object, or `undefined` when unset. */
+export function configuredRecent(settings: Record<string, unknown> | undefined): unknown {
+  if (!settings || typeof settings !== 'object') return undefined
+  const sidebar =
+    settings.sidebar && typeof settings.sidebar === 'object' && !Array.isArray(settings.sidebar)
+      ? (settings.sidebar as Record<string, unknown>)
+      : undefined
+  if (sidebar && Object.hasOwn(sidebar, 'recentConversations')) return sidebar.recentConversations
+  if (sidebar && Object.hasOwn(sidebar, 'recent')) return sidebar.recent
+  if (Object.hasOwn(settings, 'recentConversations')) return settings.recentConversations
+  return undefined
+}
+
+/** Valid recent conversations count: a non-negative integer (`0` puts all chats into the folded section). */
+export const validRecent = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0
+
+/**
+ * Divide sorted ordinary conversations into the `recent` ones shown directly below New conversation and the older
+ * `overflow` ones tucked into the folded Conversations section.
+ */
+export function splitChats<T>(list: readonly T[], maxRecent = DEFAULT_RECENT) {
+  const limit = validRecent(maxRecent) ? maxRecent : DEFAULT_RECENT
+  return {
+    recent: list.slice(0, limit),
+    overflow: list.slice(limit),
+  }
+}
+
+/**
+ * Whether a conversation has an answer newer than what the user has seen (`ext.conversations.seen`), while idle and
+ * not currently shown.
+ */
+export function isUnseen(
+  conversation: Pick<ConversationSummary, 'id' | 'busy' | 'answerAt'>,
+  seen: Readonly<Record<string, number>>,
+  shownId: number | undefined,
+): boolean {
+  if (conversation.busy || conversation.id === shownId) return false
+  const recorded = seen[conversation.id]
+  return recorded !== undefined && (conversation.answerAt ?? 0) > recorded
+}
+
+/**
+ * The `answerAt` timestamp to record in `ext.conversations.seen` for the currently shown top-level conversation, or
+ * `undefined` when nothing needs updating. While busy, seeds `answerAt ?? 0` when not yet recorded so switching away
+ * before a chat's first turn finishes still marks the reply unseen when it arrives.
+ */
+export function nextSeenAt(
+  conversation: Pick<ConversationSummary, 'busy' | 'answerAt' | 'parentConversationId'> | undefined,
+  recorded: number | undefined,
+): number | undefined {
+  if (!conversation || conversation.parentConversationId !== undefined) return undefined
+  const answerAt = conversation.answerAt ?? 0
+  if (!conversation.busy) return recorded === answerAt ? undefined : answerAt
+  return recorded === undefined ? answerAt : undefined
+}
+
 /** A conversation the user created as a chat; the shared create operation marks it with the `chat` label. */
 export const isChat = (conversation: ConversationSummary) =>
   conversation.label === 'chat' &&

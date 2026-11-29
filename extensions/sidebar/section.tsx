@@ -13,24 +13,32 @@ export function Section({
   label,
   count,
   rule,
+  defaultOpen = true,
+  indicator,
   children,
 }: {
   id: string
   label: string
   count: number
   rule?: boolean
+  defaultOpen?: boolean
+  indicator?: 'working' | 'unseen'
   children: ReactNode
 }) {
   const [closed, setClosed] = useSidebarState<string[]>('closedSections', [])
-  const open = !closed.includes(id)
+  const [opened, setOpened] = useSidebarState<string[]>('openSections', [])
+  const open = defaultOpen ? !closed.includes(id) : opened.includes(id)
   return (
     <Collapsible
       aria-label={label}
       className={cn('flex flex-col gap-px', rule && 'mb-1 border-b border-border/60 pb-1')}
       data-sidebar-section={id}
-      onOpenChange={(next) =>
-        setClosed((previous) => [...previous.filter((key) => key !== id), ...(next ? [] : [id])])
-      }
+      onOpenChange={(next) => {
+        if (defaultOpen)
+          setClosed((previous) => [...previous.filter((key) => key !== id), ...(next ? [] : [id])])
+        else
+          setOpened((previous) => [...previous.filter((key) => key !== id), ...(next ? [id] : [])])
+      }}
       open={open}
     >
       <CollapsibleTrigger
@@ -40,6 +48,18 @@ export function Section({
         <ChevronRightIcon className="size-3 transition-transform group-data-[state=open]/section:rotate-90" />
         {label}
         <span className="text-muted-foreground/60 tabular-nums">{count}</span>
+        {!open && indicator && (
+          <span
+            aria-label={indicator === 'working' ? 'Working' : 'New answer'}
+            className={cn(
+              'ml-0.5 size-1.5 shrink-0 rounded-full',
+              indicator === 'working' ? 'animate-pulse-dot bg-brand' : 'bg-amber-400',
+            )}
+            data-status={indicator === 'working' ? 'working' : 'waiting'}
+            role="img"
+            title={indicator === 'working' ? 'Working' : 'New answer'}
+          />
+        )}
       </CollapsibleTrigger>
       <CollapsibleContent className="flex flex-col gap-px">{children}</CollapsibleContent>
     </Collapsible>
