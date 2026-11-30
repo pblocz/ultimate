@@ -44,7 +44,7 @@ Tool activity uses the same hints as Nanobot: the tool and its main argument, sh
 | `/thinking [level]`                 | Show or change the thinking level.                                                                             |
 | `/persona [name]`                   | Show or change the persona. Use `none` to remove the selection.                                                |
 | `/followup <text>`                  | Wait for the active run to finish.                                                                             |
-| `/restart`                         | Restart the shared Ultimate host. Requires the supervisor (`pnpm start`).                                       |
+| `/restart`                          | Restart the shared Ultimate host. Requires the supervisor (`pnpm start`).                                      |
 | `/help`                             | Show available commands.                                                                                       |
 
 Plain text steers a busy conversation. An idle conversation starts a turn for plain text or a follow-up. These commands do not change standing addresses or the web selection.
