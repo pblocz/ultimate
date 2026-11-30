@@ -71,6 +71,12 @@ const { userHome, home } = (() => {
     return process.exit(1)
   }
 })()
+const defaultWaitMs = 60000
+const requestedPrepareTimeout = process.env.ULTIMATE_PREPARE_TIMEOUT_MS
+const prepareTimeoutMs =
+  requestedPrepareTimeout === undefined ? defaultWaitMs : Number(requestedPrepareTimeout)
+if (!Number.isInteger(prepareTimeoutMs) || prepareTimeoutMs < 1 || prepareTimeoutMs > 2147483647)
+  throw new Error('ULTIMATE_PREPARE_TIMEOUT_MS must be an integer from 1 to 2147483647')
 const requestedPort = values.port ?? process.env.ULTIMATE_PORT
 if (requestedPort !== undefined && (!/^\d+$/.test(requestedPort) || Number(requestedPort) > 65535))
   throw new Error('Invalid port')
@@ -166,7 +172,7 @@ function wait(
   core: Core,
   type: ChildMessage['type'],
   requestId?: string,
-  timeout = 60000,
+  timeout = defaultWaitMs,
 ): Promise<ChildMessage> {
   return new Promise((resolve, reject) => {
     const finish = (error?: Error, message?: ChildMessage) => {
@@ -303,7 +309,7 @@ async function checkTypes() {
   if (code !== 0) throw new Error(output || `Type check exited ${code}`)
 }
 async function prepare(core: Core) {
-  await wait(core, 'prepared')
+  await wait(core, 'prepared', undefined, prepareTimeoutMs)
 }
 function handleSwap(core: Core, message: Extract<ChildMessage, { type: 'swap' }>) {
   void swap(core, message.requestId, message.build).catch((error: unknown) =>
