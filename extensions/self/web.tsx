@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
+  api,
   bundle,
   cn,
   defineWebExtension,
@@ -372,6 +373,17 @@ function Updated() {
 
 export default defineWebExtension({
   tools: { restart: RestartCall },
+  commands: [
+    {
+      id: 'self.restart',
+      title: 'Restart Ultimate',
+      group: 'Ultimate',
+      // A refusal or a failed type check rejects, which the palette reports as a notice.
+      run: async () => {
+        await api.restart()
+      },
+    },
+  ],
   slots: {
     // Discovery order puts `self` before `status-line`: the item sits just left of `live · gen N`.
     'statusline.right': [
