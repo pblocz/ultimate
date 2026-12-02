@@ -9,8 +9,11 @@ import {
 import type { ConversationId, Tx } from '@earendil-works/pi-durable'
 import type { ActionContext } from '@ultimate/server/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
+import { OnConclude } from '@ultimate/ext/conversations/api.ts'
+import { isOpen, isOwed } from '@ultimate/lib/message-state.ts'
 import { Standing, SubagentsApi } from '@ultimate/ext/subagents/api.ts'
 import { Messages, MessagesApi, MessagesWorkflow } from './api.ts'
+import { QuestionAnswered } from './parked.ts'
 import { gist, openQuestion, openQuestionsNote } from './questions.ts'
 import { messageTools } from './tools.ts'
 import { callerOf } from './caller.ts'
@@ -149,13 +152,71 @@ export const actions = {
     }
   },
 }
+async function prepareConclude(
+  host: ExtensionHost,
+  tx: Tx,
+  ids: readonly ConversationId[],
+  concluded: ReadonlySet<ConversationId>,
+) {
+  const log = await tx.doc(Messages, ROOT_CONVERSATION_ID)
+  const targets = new Set<number>(ids)
+  const open = log.messages.filter(
+    (m) =>
+      isOpen(m) &&
+      ((typeof m.from === 'number' && targets.has(m.from)) ||
+        (typeof m.to === 'number' && targets.has(m.to))),
+  )
+  const notes: { from: number; to: number; text: string }[] = []
+  for (const message of open) {
+    if (
+      typeof message.to === 'number' &&
+      targets.has(message.to) &&
+      typeof message.from === 'number' &&
+      !concluded.has(message.from as ConversationId) &&
+      (await tx.conversation(message.from as ConversationId))
+    )
+      notes.push({
+        from: message.to,
+        to: message.from,
+        text: `#${message.to} concluded without an answer to message ${message.id}.`,
+      })
+  }
+  return async () => {
+    // A document write only: a system card's waiting task sees it through its watch. A signal here, a task write,
+    // would break the reads that follow in the conclusion's transaction.
+    for (const message of open) message.state = 'unanswered'
+    for (const note of notes) {
+      const message = await append(tx, { ...note, reply: false, state: 'sent' })
+      await tx.createTask(
+        delivery(host),
+        {
+          message,
+          steer: false,
+          note: true,
+          fromLabel: `#${note.from}`,
+          toLabel: `#${note.to}`,
+        },
+        {
+          conversationId: ROOT_CONVERSATION_ID,
+          ownership: { kind: 'conversation' },
+          background: true,
+        },
+      )
+    }
+  }
+}
+
 export default function messages(host: ExtensionHost) {
   host.need(SubagentsApi)
+  host.implement(OnConclude, {
+    prepare: (tx, ids, concluded) => prepareConclude(host, tx, ids, concluded),
+  })
   host.implement(MessagesApi, {
+    questionAnswered: QuestionAnswered,
     answer: (messageId, text, ctx, device, via) =>
       answer(host, messageId, text, ctx, { device, via }),
     dispatch: (from, input, ctx, options) => send(host, from, input, ctx, options),
-    append: (tx, input) => append(tx, input, host.want(MessagesWorkflow)),
+    append,
     notify: async (conversation, input, ctx) => {
       await conversation.submit(
         {
@@ -196,13 +257,32 @@ export default function messages(host: ExtensionHost) {
     hooks: [
       hook(GenerationTask, {
         // Pi upstream: @earendil-works/pi-durable@1.6.0 provides the patched transactional beforeInput hook.
-        beforeInput: async (_input, api) =>
-          openQuestionsNote(
-            api.tx,
-            api.conversationId,
-            Date.now(),
-            await host.want(MessagesWorkflow)?.questionContext(api.tx, api.conversationId),
-          ),
+        beforeInput: async (_input, { tx, conversationId }) => {
+          const now = Date.now()
+          const questions = await openQuestionsNote(
+            tx,
+            conversationId,
+            now,
+            await host.want(MessagesWorkflow)?.questionContext(tx, conversationId),
+          )
+          const owed = (await tx.doc(Messages, ROOT_CONVERSATION_ID)).messages.filter(
+            (m) => m.to === conversationId && typeof m.from === 'number' && isOwed(m),
+          )
+          if (!owed.length) return questions
+          const text = `Open agent messages you still owe an answer. Use agent_message with to and re:\n${owed
+            .map((m) => `- to: '#${m.from}', re: ${m.id}: ${gist(m)}`)
+            .join('\n')}`
+          return {
+            entries: [
+              ...(questions?.entries ?? []),
+              {
+                kind: 'board.open',
+                data: { ids: owed.map((m) => m.id) },
+                model: [{ role: 'user' as const, content: text, timestamp: now }],
+              },
+            ],
+          }
+        },
       }),
     ],
     sections: [
@@ -210,11 +290,14 @@ export default function messages(host: ExtensionHost) {
         if (!input.agent.tools.some((tool) => tool.name === 'agent_message')) return undefined
         const parent = await parentOf(host, input.conversationId, ctx)
         if (parent !== undefined)
-          return `Use agent_message only to update #${parent}, the conversation that started you, while you work; your final answer reaches it anyway. One-way updates (reply: false) reach #${parent} as notes it reads with its next input; ask with reply: true when you need its answer to continue.`
+          return `Your final answer reaches your parent #${parent} through the subagent reporter. Use agent_message only to contact your parent. Set reply: false to leave it a passive update. When a message expects a reply, answer with agent_message {to: '#${parent}', re: id, text}. Your final answer does not close that message.`
         const workflow = host.want(MessagesWorkflow)
-        if (workflow) return workflow.instructions(input.conversationId, ctx)
+        const protocol =
+          'Use agent_message {to, text} with #id or @name to wake another conversation and ask for a reply. Use reply: false to inform or steer without expecting a reply. Messages to your own subagents default to reply: false. reply: true (the default) needs a recipient that can answer with agent_message. A recipient without agent_message rejects such a message, so use reply: false for it. Answer an open message with agent_message {to, re: id, text}. This closes the message and does not end your turn. Your final answer stays in your conversation. Use note {to, text} to leave context without waking anyone.'
+        if (workflow)
+          return `${protocol}\n${await workflow.instructions(input.conversationId, ctx)}`
         const agents = await host.need(SubagentsApi).residents(ctx)
-        return `Use agent_message to contact #id or @name. Messages wake their recipient; its answer returns as a reply and wakes you. End your turn instead of waiting. A one-way message (reply: false) gets no answer; use reply: true when you need one. Inputs identify their sender; answer here to reply automatically. An agent_message to an agent you still owe an answer becomes that answer and ends your run; use it only to attach images.\n${agents.map((a) => `@${a.name} — ${a.description}`).join('\n')}`
+        return `${protocol}\n${agents.map((a) => `@${a.name}: ${a.description}`).join('\n')}`
       }),
     ],
     tools: messageTools(host),

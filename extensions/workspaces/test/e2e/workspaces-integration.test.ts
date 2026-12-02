@@ -1,3 +1,4 @@
+import { awaitWithContext } from '@earendil-works/chord/context'
 import { fauxProvider } from '@earendil-works/pi-ai/providers/faux'
 import { cp, mkdir, readdir, readFile, writeFile, access, realpath, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -25,15 +26,17 @@ import { git } from 'ultimate-project-git-support/run'
 import { setup } from '../../setup.ts'
 import type { LanderEntry, WorkspaceIndex } from '../../types.ts'
 import { createLander, landerCheckout, landerPath } from '../../lander.ts'
-import { CheckRan, SubmissionFailed, SubmissionLanded } from '../../api.ts'
+import { Branches, CheckRan, SubmissionFailed, SubmissionLanded } from '../../api.ts'
 import lineage, { leaveNote, startBranch } from '@ultimate/ext/lineage/server.ts'
 import { LineageApi, Roots } from '@ultimate/ext/lineage/api.ts'
 import {
+  default as conversationsExtension,
   actions as conversationActions,
   concludeIn,
+  order as conversationsOrder,
   subject,
 } from '@ultimate/ext/conversations/server.ts'
-import { ConversationsApi } from '@ultimate/ext/conversations/api.ts'
+import { ConversationsApi, OnConclude, Previews } from '@ultimate/ext/conversations/api.ts'
 import { PersonaApplication } from '@ultimate/shared/persona-application.ts'
 import { createConversationHost } from '@ultimate/server/conversation-host.ts'
 import type { ConversationsService } from '@ultimate/ext/conversations/api.ts'
@@ -46,6 +49,9 @@ import { Messages, MessagesApi } from '@ultimate/ext/messages/api.ts'
 import { Started } from '@ultimate/ext/messages/api.ts'
 import promptExtension, { order as promptOrder } from '@ultimate/ext/prompt/server.ts'
 import subagents from '@ultimate/ext/subagents/server.ts'
+import watchdog from '@ultimate/ext/watchdog/server.ts'
+import { openQuestion } from '@ultimate/lib/message-state.ts'
+import { updateSettings, userSettingsPath } from '@ultimate/lib/settings.ts'
 import { Subagents } from '@ultimate/ext/subagents/api.ts'
 import { seedTally, temp, until } from '@ultimate/test/helpers.ts'
 
@@ -152,6 +158,10 @@ async function fixture(
       concluded: async () => new Set<ConversationId>(),
       subject: async () => ({}),
       summaryModel: async () => undefined,
+      concludeIn: async (_tx, _ids, options) => {
+        await options?.beforeWrite?.(false)
+        return false
+      },
       requestSummary: async () => {},
     }),
   )
@@ -963,16 +973,16 @@ async function rootNotes(f: Awaited<ReturnType<typeof fixture>>) {
   return view.entries.filter((entry) => entry.kind === 'lineage.note')
 }
 
-it.concurrent('emits one landed event and notes the root once, across a replayed report and a reopen', async () => {
+it.concurrent('emits one landed event and notes the root once, across replayed delivery and a reopen', async () => {
   const f = await lander({})
   f.prepared.registry.install(lineage(f.host))
   const task = createLander(f.host, Workspaces, (_source, operation) => operation(), {
     starter: async () => undefined,
-    working: async () => false,
-    conclude: async () => {},
+    conclude: async () => false,
+    stop: async () => {},
     release: async () => [],
   })
-  const report = task.definition.phases.report
+  const deliver = task.definition.phases.deliver
   let replays = 0
   f.prepared.registry.install(
     defineExtension({
@@ -986,12 +996,11 @@ it.concurrent('emits one landed event and notes the root once, across a replayed
             ...task.definition,
             phases: {
               ...task.definition.phases,
-              report: async (...args: Parameters<typeof report>) => {
-                const [current, runtime, ctx] = args
-                // Simulate resuming the persisted report checkpoint after its deliveries, before advancing.
-                await report(current, { ...runtime, commit: async () => undefined }, ctx)
+              deliver: async (...[current, runtime, ctx]: Parameters<typeof deliver>) => {
+                // Deliver on the saved decision but leave its checkpoint for replay.
+                await deliver(current, { ...runtime, commit: async () => undefined }, ctx)
                 replays++
-                await report(current, runtime, ctx)
+                await deliver(current, runtime, ctx)
               },
             },
           },
@@ -1187,9 +1196,8 @@ it.concurrent('lets an ownerless history fork submit its own workspace', async (
   await f.service.ready(fork.id, context)
   await commit((await f.service.get(fork.id, context))!.path, 'branch.txt')
   const result = await f.call(fork.id, 'workspace', { action: 'submit', divergence: 'None' })
-  expect(JSON.stringify(result)).toContain('position')
-  const [report] = await submitted(f, fork.id)
-  expect(report).toContain('landed as')
+  expect(JSON.stringify(result)).toContain('Landed')
+  expect(await submitted(f, fork.id)).toHaveLength(0)
   expect(await readFile(join(f.projectRoot, 'branch.txt'), 'utf8')).toBe('branch.txt')
 })
 it.concurrent('lands and reports a submission without a lineage provider', async () => {
@@ -1229,14 +1237,7 @@ const concludedIds = async (f: Awaited<ReturnType<typeof fixture>>) =>
 /** A lander fixture with the real message branches provider, conclude and release. */
 async function concluding() {
   const f = await lander({}, undefined, true)
-  f.host.implement(
-    ConversationsApi,
-    conversations({
-      concluded: async () => new Set<ConversationId>(),
-      subject: async () => ({}),
-      concludeIn: (tx, ids) => concludeIn(f.host, tx, ids),
-    }),
-  )
+  f.prepared.registry.install(conversationsExtension(f.host))
   f.prepared.registry.install(lineage(f.host))
   const id = await f.create()
   await f.service.ready(id, context)
@@ -1251,7 +1252,7 @@ it.concurrent('notes a clean landing without a branch run, concludes and release
   const { f, id } = await concluding()
   const workspace = (await f.service.get(id, context))!
   const task = f.service.Lander
-  const report = task.definition.phases.report
+  const deliver = task.definition.phases.deliver
   let replays = 0
   f.prepared.registry.install(
     defineExtension({
@@ -1265,23 +1266,11 @@ it.concurrent('notes a clean landing without a branch run, concludes and release
             ...task.definition,
             phases: {
               ...task.definition.phases,
-              report: async (...args: Parameters<typeof report>) => {
-                const [current, runtime, ctx] = args
-                // Commit conclusion and deliver the starter's input, but replay the report checkpoint.
-                await report(
-                  current,
-                  {
-                    ...runtime,
-                    commit: (change, caller) =>
-                      runtime.commit(async (...values) => {
-                        await change(...values)
-                        return undefined
-                      }, caller),
-                  },
-                  ctx,
-                )
+              deliver: async (...[current, runtime, ctx]: Parameters<typeof deliver>) => {
+                // The report decision is durable; repeat its deliveries before advancing.
+                await deliver(current, { ...runtime, commit: async () => undefined }, ctx)
                 replays++
-                await report(current, runtime, ctx)
+                await deliver(current, runtime, ctx)
               },
             },
           },
@@ -1321,35 +1310,562 @@ it.concurrent('notes a clean landing without a branch run, concludes and release
   await f.reopen()
   await checkReports()
 })
-it.concurrent('keeps a landed branch and its checkout while a reply is under way and tells its starter', async () => {
+it.concurrent('wakes the starter once with the card when stopping the landed branch fails, and moves on', async () => {
   const { f, id } = await concluding()
-  await f.opened.harness.commit(async (tx) => {
-    const log = await tx.doc(Messages, ROOT_CONVERSATION_ID)
-    log.messages.push({
-      id: log.next++,
-      from: id,
-      to: ROOT_CONVERSATION_ID,
-      text: 'Review this?',
-      at: 1,
-      reply: true,
-      state: 'sent',
-    })
-  }, context)
-  await f.service.submit(id, 'None', context)
-  await submitted(f, id)
-  await f.opened.root.waitForIdle(context)
-  expect(await concludedIds(f)).not.toContain(id)
-  const workspace = (await f.service.get(id, context))!
-  expect(workspace.state).toBe('ready')
-  await access(workspace.path)
+  f.host.implement(Previews, {
+    stop: async () => {
+      throw new Error('test previews failed')
+    },
+  })
+  const { id: submission } = await f.service.submit(id, 'None', context)
+  const notices = () => f.notice.mock.calls.map(([message]) => message)
+  await until(() => notices().some((message) => message.startsWith(`Stopping #${id}`)))
+  expect(notices()).toContain(`Stopping #${id} after landing failed: Error: test previews failed`)
+  // Only the `next` phase removes the lander, once the queue is empty.
+  await until(
+    async () =>
+      Object.keys(
+        (await f.opened.harness.snapshot(Workspaces, ROOT_CONVERSATION_ID, context))!.landers,
+      ).length === 0,
+  )
+  expect(await concludedIds(f)).toContain(id)
   const reports = (await f.opened.root.context(context)).entries.filter(
     (entry) => entry.kind === 'workspaces.lander-report',
   )
   expect(reports).toHaveLength(1)
-  expect(JSON.stringify(reports[0].model)).toContain(
-    `#${id} still has work under way; it reports when it stops.`,
-  )
+  expect(JSON.stringify(reports[0].model)).toContain(`#${id} is concluded.`)
+  expect(
+    await f.opened.harness.commit(
+      (tx) => tx.submissionByRequest(ROOT_CONVERSATION_ID, `lander:${submission}`),
+      context,
+    ),
+  ).toMatchObject({ type: 'input' })
 })
+/**
+ * A `concluding()` branch with the real watchdog's stale card open ("Conclude #id …?"), and the user text of every
+ * model request since.
+ */
+async function staleCard() {
+  const { f, id } = await concluding()
+  // As in the server: the conversations hooks run after the watchdog's.
+  f.prepared.extensionOrders.set('conversations', conversationsOrder)
+  // The fixture host has no release hook; the watchdog's failure watch stops with the fixture.
+  f.prepared.registry.install(watchdog({ ...f.host, onRelease: () => {} }))
+  await updateSettings(userSettingsPath(f.prepared.userHome), (value) => {
+    value.watchdog = { quietMinutes: 0.001, staleHours: 0.00001 }
+  })
+  const inputs: string[] = []
+  const route: FauxResponseFactory = (transcript) => {
+    f.prepared.faux!.appendResponses([route])
+    for (const message of transcript.messages)
+      if (message.role === 'user') inputs.push(JSON.stringify(message.content))
+    return fauxAssistantMessage('finished')
+  }
+  f.prepared.faux!.setResponses([route])
+  const branch = (await f.opened.harness.conversation(id, context))!
+  await (await branch.submit({ type: 'input', content: 'Work' }, context)).wait(context)
+  const card = async () =>
+    (await f.opened.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context))!.messages.find(
+      (m) => m.from === id && m.to === 'user' && m.parked?.system,
+    )
+  await until(async () => {
+    const open = await card()
+    return !!open && openQuestion(open)
+  })
+  const { text, parked } = (await card())!
+  expect(text).toBe(`Conclude #${id} Untitled?`)
+  return { f, id, branch, card, text, watch: parked!.task, inputs }
+}
+/** Log an open message to the branch after its card, as one that arrived while the card waits; no input wakes it. */
+const owedAfterCard = (f: Awaited<ReturnType<typeof fixture>>, id: ConversationId) =>
+  f.opened.harness.commit(
+    async (tx) =>
+      (
+        await f.host.need(MessagesApi).append(tx, {
+          from: ROOT_CONVERSATION_ID,
+          to: id,
+          text: 'Can you reply?',
+          reply: true,
+          state: 'delivered',
+        })
+      ).id,
+    context,
+  )
+const stateOf = async (f: Awaited<ReturnType<typeof fixture>>, message: number) =>
+  (await f.opened.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context))!.messages.find(
+    (m) => m.id === message,
+  )?.state
+
+it.concurrent.each(['user input', 'agent_message'])(
+  'places a %s to a branch with an open stale card, starts its run and dismisses the card',
+  async (kind) => {
+    const { f, id, branch, card, text, watch, inputs } = await staleCard()
+    const content = `Go on after the ${kind}`
+    if (kind === 'user input')
+      await (await branch.submit({ type: 'input', content }, context)).wait(context)
+    else
+      await f.host
+        .need(MessagesApi)
+        .dispatch(ROOT_CONVERSATION_ID, { to: `#${id}`, text: content, reply: false }, context)
+    await until(() => inputs.some((input) => input.includes(content)))
+    await branch.waitForIdle(context)
+    expect((await card())!.state).toBe('dismissed')
+    expect(await f.opened.harness.waitForTask(watch, context)).toMatchObject({
+      state: { status: 'terminal', outcome: { status: 'completed' } },
+    })
+    expect(await concludedIds(f)).not.toContain(id)
+    // The card is the user's cleanup ask, not the branch's question.
+    expect(inputs.filter((input) => input.includes(text))).toEqual([])
+  },
+)
+it.concurrent('concludes a branch with an open stale card through the Conclude action', async () => {
+  const { f, id, card, watch } = await staleCard()
+  const owed = await owedAfterCard(f, id)
+  await f.host.need(ConversationsApi).conclude([id], {}, context)
+  expect(await concludedIds(f)).toContain(id)
+  expect(await stateOf(f, owed)).toBe('unanswered')
+  expect(openQuestion((await card())!)).toBe(false)
+  expect((await f.opened.harness.waitForTask(watch, context)).state.status).toBe('terminal')
+})
+it.concurrent('concludes a branch on a Yes to its stale card, stops its tree but not the watchdog, and wakes nobody', async () => {
+  const { f, id, card, text, watch, inputs } = await staleCard()
+  const workspace = (await f.service.get(id, context))!
+  // A clean checkout: nothing uncommitted or unlanded, so the release rules remove it.
+  await git(workspace.path, 'reset', '--hard', 'main')
+  // Non-waking bookkeeping exercises tree cleanup. Real active branch work must block Yes.
+  const Hold = defineTask<null, { phase: 'wait' | 'done' }, null>({
+    name: 'test.stale-hold',
+    version: 1,
+    initial: () => ({ phase: 'wait' }),
+    phases: {
+      wait: (_task, runtime, ctx) =>
+        runtime.sleepUntil(Number.MAX_SAFE_INTEGER, { phase: 'done' }, ctx),
+      done: (_task, runtime, ctx) =>
+        runtime.commit(
+          () => ({ status: 'terminal', outcome: { status: 'completed', result: null } }),
+          ctx,
+        ),
+    },
+    abort: (_task, runtime, ctx) =>
+      runtime.commit(() => ({ status: 'terminal', outcome: { status: 'aborted' } }), ctx),
+  })
+  f.prepared.registry.install(defineExtension({ name: 'test-stale-hold', tasks: [Hold] }))
+  const hold = await f.opened.harness.commit(async (tx) => {
+    const owner = await tx.createTask(Hold, null, {
+      conversationId: id,
+      ownership: { kind: 'conversation' },
+      background: true,
+    })
+    const child = await tx.createConversation({ ownership: { kind: 'task', taskId: owner } })
+    return tx.createTask(Hold, null, {
+      conversationId: child.id,
+      ownership: { kind: 'conversation' },
+      background: true,
+    })
+  }, context)
+  f.opened.harness.resume()
+  const owed = await owedAfterCard(f, id)
+  const asked = await f.opened.harness.commit(
+    async (tx) =>
+      (
+        await f.host.need(MessagesApi).append(tx, {
+          from: id,
+          to: ROOT_CONVERSATION_ID,
+          text: 'Which one?',
+          reply: true,
+          state: 'delivered',
+        })
+      ).id,
+    context,
+  )
+  // The watchdog's quiet note may still be running in the starter; only what follows the answer counts.
+  await f.opened.root.waitForIdle(context)
+  const rootBefore = (await f.opened.root.context(context)).entries
+  const { id: cardId } = (await card())!
+  await f.host.need(MessagesApi).answer(cardId, 'Yes', context)
+  expect(await f.opened.harness.waitForTask(watch, context)).toMatchObject({
+    state: { status: 'terminal', outcome: { status: 'completed' } },
+  })
+  expect(await f.opened.harness.waitForTask(hold, context)).toMatchObject({
+    state: { status: 'terminal', outcome: { status: 'aborted' } },
+  })
+  expect(await concludedIds(f)).toContain(id)
+  expect(openQuestion((await card())!)).toBe(false)
+  expect(await stateOf(f, owed)).toBe('unanswered')
+  expect(await stateOf(f, asked)).toBe('unanswered')
+  expect((await f.service.get(id, context))!.state).toBe('removed')
+  await expect(access(workspace.path)).rejects.toThrow('ENOENT')
+  await f.opened.harness.waitForIdle(context)
+  const added = (await f.opened.root.context(context)).entries.slice(rootBefore.length)
+  expect(added.filter((entry) => entry.kind === 'pi.assistant')).toEqual([])
+  expect(JSON.stringify(added)).not.toContain(text)
+  expect(JSON.stringify(added)).not.toContain(`message ${cardId}`)
+  // The card is the user's cleanup ask, not the branch's question.
+  expect(inputs.filter((input) => input.includes(text))).toEqual([])
+})
+it.concurrent('lands a branch with an open stale card, closes the card and wakes the starter', async () => {
+  const { f, id, card, watch } = await staleCard()
+  const owed = await owedAfterCard(f, id)
+  const { id: submission } = await f.service.submit(id, 'None', context)
+  expect(await submitted(f, id)).toHaveLength(1)
+  expect(await concludedIds(f)).toContain(id)
+  expect(await stateOf(f, owed)).toBe('unanswered')
+  expect(openQuestion((await card())!)).toBe(false)
+  expect((await f.opened.harness.waitForTask(watch, context)).state.status).toBe('terminal')
+  expect(
+    await f.opened.harness.commit(
+      (tx) => tx.submissionByRequest(ROOT_CONVERSATION_ID, `lander:${submission}`),
+      context,
+    ),
+  ).toMatchObject({ type: 'input' })
+})
+it.concurrent('concludes a parked submitter, closes its records, and wakes its starter once', async () => {
+  const { f, id } = await concluding()
+  const gate = join(f.directory, 'allow-landing')
+  f.host.projectSettings = async () => ({
+    lander: { checks: [`until test -f '${gate}'; do sleep 0.02; done`] },
+  })
+  await f.opened.harness.commit(async (tx) => {
+    const log = await tx.doc(Messages, ROOT_CONVERSATION_ID)
+    for (const [from, to] of [
+      [id, ROOT_CONVERSATION_ID],
+      [ROOT_CONVERSATION_ID, id],
+    ])
+      log.messages.push({
+        id: log.next++,
+        from,
+        to,
+        text: 'Review this?',
+        at: 1,
+        reply: true,
+        state: 'delivered',
+      })
+  }, context)
+  const result = f.call(id, 'workspace', { action: 'submit', divergence: 'None' })
+  try {
+    await parkedSubmit(f, id)
+    expect(await concludedIds(f)).not.toContain(id)
+  } finally {
+    await writeFile(gate, '')
+  }
+  const toolResult = await result
+  const sha = await git(f.projectRoot, 'rev-parse', 'HEAD')
+  expect(toolResult).toMatchObject({
+    content: [{ type: 'text', text: `Landed \`${sha}\`. You are concluded.` }],
+  })
+  expect(await submitted(f, id)).toHaveLength(0)
+  await f.opened.root.waitForIdle(context)
+  expect(await concludedIds(f)).toContain(id)
+  await until(async () => (await f.service.get(id, context))?.state === 'removed')
+  expect((await messageLog(f)).filter((m) => m.reply).map((m) => m.state)).toEqual([
+    'unanswered',
+    'unanswered',
+  ])
+  const reports = (await f.opened.root.context(context)).entries.filter(
+    (entry) => entry.kind === 'workspaces.lander-report',
+  )
+  expect(reports).toHaveLength(1)
+  expect(JSON.stringify(reports[0].model)).toContain(`#${id} is concluded.`)
+})
+async function parkedSubmit(f: Awaited<ReturnType<typeof fixture>>, id: ConversationId) {
+  await until(async () =>
+    (await f.opened.harness.inspect(context)).tasks.some(
+      ({ record }) =>
+        record.conversationId === id &&
+        record.kind === 'pi.tool' &&
+        record.state.status === 'sleeping',
+    ),
+  )
+}
+it.concurrent('a user input queued during submit resumes the concluded branch', async () => {
+  const { f, id } = await concluding()
+  const gate = join(f.directory, 'allow-landing-with-follow-up')
+  f.host.projectSettings = async () => ({
+    lander: { checks: [`until test -f '${gate}'; do sleep 0.02; done`] },
+  })
+  const branch = (await f.opened.harness.conversation(id, context))!
+  const result = f.call(id, 'workspace', { action: 'submit', divergence: 'None' })
+  const queued = async () => {
+    await parkedSubmit(f, id)
+    const followUp = await branch.submit(
+      { type: 'input', content: 'Next request', whenBusy: 'followUp' },
+      context,
+    )
+    expect((await followUp.status(context)).status).toBe('queued')
+    return followUp
+  }
+  const followUp = await queued().finally(() => writeFile(gate, ''))
+  expect(JSON.stringify(await result)).toContain('You are concluded.')
+  expect(await followUp.wait(context)).toMatchObject({ status: 'done' })
+  expect(await submitted(f, id)).toHaveLength(0)
+  expect(await concludedIds(f)).not.toContain(id)
+  expect((await f.service.get(id, context))!.state).toBe('ready')
+})
+
+it.concurrent('returns a failed landing to the parked submit call in the same turn', async () => {
+  const { f, id } = await concluding()
+  const gate = join(f.directory, 'allow-failure')
+  f.host.projectSettings = async () => ({
+    lander: { checks: [`until test -f '${gate}'; do sleep 0.02; done; exit 1`] },
+  })
+  const result = f.call(id, 'workspace', { action: 'submit', divergence: 'None' })
+  try {
+    await parkedSubmit(f, id)
+  } finally {
+    await writeFile(gate, '')
+  }
+  expect(JSON.stringify(await result)).toContain('was not landed: check failed twice')
+  expect(await submitted(f, id)).toHaveLength(0)
+  const branch = (await f.opened.harness.conversation(id, context))!
+  expect((await branch.context(context)).messages.at(-1)?.role).toBe('assistant')
+  expect(await concludedIds(f)).not.toContain(id)
+  expect(
+    (await f.opened.root.context(context)).entries.filter(
+      (entry) => entry.kind === 'workspaces.lander-report',
+    ),
+  ).toHaveLength(0)
+})
+
+it.concurrent('rejects a second same-tip submit while the first still waits for the landing', async () => {
+  const { f, id } = await concluding()
+  const gate = join(f.directory, 'allow-original-landing')
+  f.host.projectSettings = async () => ({
+    lander: { checks: [`until test -f '${gate}'; do sleep 0.02; done`] },
+  })
+  const first = f.call(id, 'workspace', { action: 'submit', divergence: 'None' })
+  const queue = async () =>
+    (await f.opened.harness.snapshot(Workspaces, ROOT_CONVERSATION_ID, context))!.queue
+  try {
+    await parkedSubmit(f, id)
+    const [original] = await queue()
+    const wait = original.wait!
+    const firstTask = (await f.opened.harness.getTask(wait.task, context))!
+    // A second turn would normally queue behind the first. Exercise concurrent admission directly.
+    await expect(
+      f.service.submit(id, 'None', context, { ...wait, task: firstTask.owner!, key: 'other-call' }),
+    ).rejects.toThrow('Another workspace submit call is still waiting for this tip to land.')
+    expect(await f.service.submit(id, 'None', context, wait)).toMatchObject({ id: original.id })
+    const entries = await queue()
+    expect(entries.map((entry) => ({ id: entry.id, wait: entry.wait }))).toEqual([
+      { id: original.id, wait },
+    ])
+  } finally {
+    await writeFile(gate, '')
+  }
+  expect(JSON.stringify(await first)).toContain('You are concluded.')
+  expect(await submitted(f, id)).toHaveLength(0)
+  expect(await f.host.eventLog.recent({ events: [SubmissionLanded] })).toHaveLength(1)
+})
+
+it.concurrent.each(['live', 'stopped', 'expired', 'reopened'] as const)(
+  'assigns a same-tip result through the report window (%s)',
+  async (mode) => {
+    const { f, id } = await concluding()
+    const extension = workspaceExtension(f.host)
+    const task = f.service.Lander
+    const phases = task.definition.phases
+    const reached = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    let firstCall = true
+    let reportAttempts = 0
+    f.prepared.registry.install(
+      defineExtension({
+        ...extension,
+        tools: extension.tools?.map((tool) => {
+          if (mode !== 'expired' || tool.name !== 'workspace') return tool
+          return {
+            ...tool,
+            execute(args, api, ctx) {
+              if (!firstCall) return tool.execute(args, api, ctx)
+              firstCall = false
+              // Keep Pi's real signal expiry, but shorten only this submit's 30-minute wait.
+              return tool.execute(args, { ...api, now: () => Date.now() - 30 * 60_000 + 500 }, ctx)
+            },
+          }
+        }),
+        tasks: [
+          ...extension.tasks!.filter((item) => item.definition.name !== task.definition.name),
+          {
+            definition: {
+              ...task.definition,
+              phases: {
+                ...phases,
+                report: async (...[current, runtime, ctx]: Parameters<typeof phases.report>) => {
+                  reportAttempts++
+                  reached.resolve()
+                  await awaitWithContext(release.promise, ctx)
+                  await phases.report(current, runtime, ctx)
+                },
+              },
+            },
+          },
+        ],
+      }),
+    )
+    const branch = (await f.opened.harness.conversation(id, context))!
+    const args = { action: 'submit', divergence: 'None' }
+    const first = f.call(id, 'workspace', args)
+    let receiver = first
+    const index = async () =>
+      (await f.opened.harness.snapshot(Workspaces, ROOT_CONVERSATION_ID, context))!
+    const submitting = () =>
+      f.opened.harness.commit((tx) => f.host.need(Branches).submitting(tx, id), context)
+    let submission: string
+    try {
+      await reached.promise
+      const [entry] = (await index()).queue
+      submission = entry.id
+      expect(entry.step).toBe('reporting')
+      expect((await index()).results[submission]).toBeUndefined()
+      expect(await submitting()).toBe(true)
+      const contend = async () => {
+        await parkedSubmit(f, id)
+        const wait = entry.wait!
+        const tool = (await f.opened.harness.getTask(wait.task, context))!
+        await expect(
+          f.service.submit(id, 'None', context, { ...wait, task: tool.owner!, key: 'other-call' }),
+        ).rejects.toThrow('Another workspace submit call is still waiting for this tip to land.')
+      }
+      const expire = async () => {
+        expect(JSON.stringify(await first)).toContain('Still landing; the result arrives as input.')
+      }
+      if (mode === 'live') await contend()
+      else {
+        if (mode === 'expired') await expire()
+        else {
+          await parkedSubmit(f, id)
+          await branch.abort(context)
+          await first
+          // A replacement lander must also resume the report, not merge or emit the outcome again.
+          if (mode === 'stopped') {
+            const landerId = (await index()).landers[entry.source] as TaskId
+            await f.opened.harness.abortTask(landerId, context)
+            await f.opened.harness.waitForTask(landerId, context)
+          } else await f.reopen()
+        }
+        receiver = f.call(id, 'workspace', args)
+        await parkedSubmit(f, id)
+      }
+      const [current, ...rest] = (await index()).queue
+      expect(rest).toEqual([])
+      expect(current.id).toBe(submission)
+      expect(current.wait?.task === entry.wait?.task).toBe(mode === 'live')
+      expect(await submitting()).toBe(true)
+      if (mode === 'stopped' || mode === 'reopened') await until(() => reportAttempts === 2)
+    } finally {
+      release.resolve()
+    }
+    expect(JSON.stringify(await receiver)).toContain('You are concluded.')
+    expect(await submitting()).toBe(false)
+    expect((await index()).results[submission]).toMatchObject({ outcome: 'landed' })
+    expect(await submitted(f, id)).toHaveLength(0)
+    expect(
+      (await f.host.eventLog.recent({ events: [SubmissionLanded] })).map(
+        (event) => event.data.submission,
+      ),
+    ).toEqual([submission])
+  },
+)
+
+it.concurrent('a submit after Stop takes the landing result for the same tip', async () => {
+  const { f, id } = await concluding()
+  const gate = join(f.directory, 'allow-resubmitted-landing')
+  f.host.projectSettings = async () => ({
+    lander: { checks: [`until test -f '${gate}'; do sleep 0.02; done`] },
+  })
+  const branch = (await f.opened.harness.conversation(id, context))!
+  const args = { action: 'submit', divergence: 'None' }
+  const first = f.call(id, 'workspace', args)
+  const queue = async () =>
+    (await f.opened.harness.snapshot(Workspaces, ROOT_CONVERSATION_ID, context))!.queue
+  let second: ReturnType<typeof f.call> | undefined
+  try {
+    await parkedSubmit(f, id)
+    const [original] = await queue()
+    await branch.abort(context)
+    await first
+    second = f.call(id, 'workspace', args)
+    await parkedSubmit(f, id)
+    const entries = await queue()
+    expect(entries).toHaveLength(1)
+    expect(entries[0].id).toBe(original.id)
+    expect(entries[0].wait?.task).not.toBe(original.wait?.task)
+    expect(entries[0].wait?.key).not.toBe(original.wait?.key)
+  } finally {
+    await writeFile(gate, '')
+  }
+  expect(JSON.stringify(await second)).toContain('You are concluded.')
+  expect(await submitted(f, id)).toHaveLength(0)
+})
+
+it.concurrent('parks and concludes a chat with an isolated persona and no starter', async () => {
+  const f = await lander({})
+  f.prepared.registry.install(conversationsExtension(f.host))
+  const backend = await createConversationHost(f.prepared, f.opened, {
+    configurationServices: () => ({
+      persona: f.host.want(PersonaApplication),
+      summaries: setAutomaticSummaries,
+    }),
+  })
+  backend.openAdmission()
+  const gate = join(f.directory, 'allow-chat-landing')
+  try {
+    const { id: created } = await backend.channelHost.conversations.create({ definition: 'worker' })
+    const id = created as ConversationId
+    await f.service.ready(id, context)
+    await commit((await f.service.get(id, context))!.path, 'persona.txt')
+    f.host.projectSettings = async () => ({
+      lander: { checks: [`until test -f '${gate}'; do sleep 0.02; done`] },
+    })
+    expect((await f.opened.harness.snapshot(Started, id, context))?.by).toBeUndefined()
+    const result = f.call(id, 'workspace', { action: 'submit', divergence: 'None' })
+    await parkedSubmit(f, id)
+    await writeFile(gate, '')
+    expect(JSON.stringify(await result)).toContain('You are concluded.')
+    expect(await submitted(f, id)).toHaveLength(0)
+    expect(await concludedIds(f)).toContain(id)
+    expect(
+      (await f.opened.root.context(context)).entries.filter(
+        (entry) => entry.kind === 'workspaces.lander-report',
+      ),
+    ).toHaveLength(0)
+  } finally {
+    await writeFile(gate, '')
+    await backend.close()
+  }
+})
+
+it.concurrent('retains the pending report and rolls back its signal and conclusion if a listener rejects', async () => {
+  const { f, id } = await concluding()
+  f.host.implement(OnConclude, {
+    prepare: async () => async () => {
+      throw new Error('test listener rejected')
+    },
+  })
+  const branch = (await f.opened.harness.conversation(id, context))!
+  const result = f.call(id, 'workspace', { action: 'submit', divergence: 'None' })
+  try {
+    await parkedSubmit(f, id)
+    const task = (await f.opened.harness.snapshot(Workspaces, ROOT_CONVERSATION_ID, context))!
+      .landers[(await f.service.get(id, context))!.source] as TaskId
+    expect(await f.opened.harness.waitForTask(task, context)).toMatchObject({
+      state: {
+        status: 'terminal',
+        outcome: { status: 'faulted', error: { message: 'test listener rejected' } },
+      },
+    })
+    expect(await concludedIds(f)).not.toContain(id)
+    const index = (await f.opened.harness.snapshot(Workspaces, ROOT_CONVERSATION_ID, context))!
+    expect(index.queue).toHaveLength(1)
+    expect(index.queue[0].report?.outcome.outcome).toBe('landed')
+    expect(index.results[index.queue[0].id]).toBeUndefined()
+    await parkedSubmit(f, id)
+  } finally {
+    await branch.abort(context)
+    await result
+  }
+})
+
 it.concurrent('wakes only the submitter on a failed landing and leaves it open', async () => {
   const { f, id } = await concluding()
   f.host.projectSettings = async () => ({ lander: { checks: ['exit 1'] } })
@@ -1436,8 +1952,7 @@ it.concurrent('lands two submissions in order onto a moved target and reports bo
   await commit(one.path, 'one.txt')
   await commit(two.path, 'two.txt')
   await commit(f.projectRoot, 'moved.txt')
-  const submittedFirst = await f.call(first, 'workspace', { action: 'submit', divergence: 'None' })
-  expect(JSON.stringify(submittedFirst)).toContain('position')
+  await f.service.submit(first, 'None', context)
   await f.service.submit(second, 'None', context)
   const [reportOne] = await submitted(f, first)
   const [reportTwo] = await submitted(f, second)

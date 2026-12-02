@@ -1,4 +1,10 @@
-import { until } from '@ultimate/test/helpers.ts'
+import { updateSettings, userSettingsPath } from '@ultimate/lib/settings.ts'
+import { Branches } from '@ultimate/ext/workspaces/api.ts'
+import { MessagesApi, Started } from '@ultimate/ext/messages/api.ts'
+import type { MessagesService } from '@ultimate/ext/messages/api.ts'
+import messagesExtension from '@ultimate/ext/messages/server.ts'
+import { concludeIn } from '@ultimate/ext/conversations/server.ts'
+import { temp, until } from '@ultimate/test/helpers.ts'
 import { BACKGROUND_CONTEXT as context, awaitWithContext } from '@earendil-works/chord/context'
 import { createModels } from '@earendil-works/pi-ai/models'
 import { obj } from '@earendil-works/pi-schema'
@@ -25,8 +31,9 @@ import type {
   TaskId,
   Task,
   ToolExecutionApi,
+  Tx,
 } from '@earendil-works/pi-durable'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import watchdog, { diagnose, RETRY_DELAYS_MS } from '../server.ts'
 import { idleNote } from '../idle.ts'
 import type { WatchdogService } from '../api.ts'
@@ -79,6 +86,7 @@ async function fixture(
     before?: boolean
   },
 ) {
+  const userHome = await temp()
   let now = 1_000_000
   const registry = createRegistry()
   const models = createModels()
@@ -99,11 +107,14 @@ async function fixture(
   const notices: string[] = []
   let service: WatchdogService | undefined
   let configured = true
+  let messages: MessagesService
+  const services = new Map<string, unknown>()
   const host = {
     implement: (_api: unknown, implementation: WatchdogService) => {
       service = implementation
     },
     harness: () => harness,
+    userHome,
     metadata: Metadata,
     notice: (text: string) => notices.push(text),
     onOpen: (callback: () => Promise<void>) => onOpen.push(callback),
@@ -111,16 +122,40 @@ async function fixture(
     onRelease: () => {},
     scanSubmissions: (...args: Parameters<MemoryStorage['scanSubmissions']>) =>
       storage.scanSubmissions(...args),
+    doc: () => undefined,
+    emit: async () => {},
     need: (api: { name: string }) => {
+      if (api.name === MessagesApi.name) return messages
       if (api.name === SubagentsApi.name)
         return { defaultConversation: () => Promise.resolve(configured ? ultimate : undefined) }
-      return api.name === 'conversations' ? { concludedIn } : { doc: Workspaces }
+      return api.name === 'conversations'
+        ? {
+            concludedIn,
+            concludeIn: (tx: Tx, ids: ConversationId[]) => concludeIn(host, tx, ids),
+            stopConcluded: async () => {},
+          }
+        : { doc: Workspaces }
     },
     want: (api: { name: string }) =>
-      api.name === SubagentsWorkflow.name && configured
+      services.get(api.name) ??
+      (api.name === SubagentsWorkflow.name && configured
         ? { coordinatorName: () => 'ultimate' }
-        : undefined,
+        : undefined),
   } as unknown as ExtensionHost
+  const messagesBackend = messagesExtension({
+    ...host,
+    implement: (api, implementation) => {
+      services.set(api.name, implementation)
+    },
+  })
+  messages = services.get(MessagesApi.name) as MessagesService
+  services.set(Branches.name, {
+    working: async () => false,
+    submitting: async (tx: Tx, id: ConversationId) =>
+      (await tx.doc(Workspaces, ROOT_CONVERSATION_ID)).queue.some(
+        (item) => item.conversationId === id,
+      ),
+  })
   const original = watchdog(host)
   const backend = {
     ...original,
@@ -253,6 +288,12 @@ async function fixture(
     },
     root,
     registry,
+    messages,
+    installMessages: () => registry.install(messagesBackend),
+    settings: () =>
+      updateSettings(userSettingsPath(userHome), (value) => {
+        value.watchdog = { quietMinutes: 1, staleHours: 1 }
+      }),
     host,
     failures: (since: number) => service!.failures(since),
     withoutDefault: () => {
@@ -663,7 +704,7 @@ it('recognizes pi-ai retryable errors, and leaves a conversation that somebody r
   f.release()
 })
 
-it('lets reply:true board messages report their own failures, including during recovery', async () => {
+it('reports failures of reply-expected message runs during recovery', async () => {
   const f = await fixture((transcript) =>
     inputText(transcript) === 'fail' ? error() : fauxAssistantMessage('ok'),
   )
@@ -682,9 +723,9 @@ it('lets reply:true board messages report their own failures, including during r
   await f.detach()
   await (await f.submit(branch, 'fail', 'board:7')).wait(context)
   await f.reopen()
-  await f.harness.waitForIdle(context)
-  expect(await f.entries()).toHaveLength(0)
-  expect(await f.tasks()).toHaveLength(0)
+  await until(async () => (await f.entries()).length === 1)
+  expect((await f.entries())[0].data).toMatchObject({ conversation: branch, retried: false })
+  expect(await f.tasks()).toHaveLength(1)
 })
 
 it('reports a faulted message delivery to its sender, once', async () => {
@@ -880,8 +921,14 @@ it('recovers no-model failures separately from earlier reply-expecting inputs an
   await (await f.submit(branch, 'retry', 'watchdog-retry:fixture')).wait(context)
   await (await f.submit(branch, 'manual')).wait(context)
   await f.reopen()
-  await until(async () => (await f.entries()).length === 2)
-  expect((await f.entries()).map((entry) => entry.data)).toEqual([
+  await until(async () => (await f.entries()).length === 3)
+  expect(
+    (await f.entries())
+      .map((entry) => entry.data)
+      .filter(
+        (data) => (data as { error?: string }).error === 'Model missing/missing is not available',
+      ),
+  ).toEqual([
     {
       conversation: branch,
       title: 'Missing provider',
@@ -897,7 +944,7 @@ it('recovers no-model failures separately from earlier reply-expecting inputs an
       retried: false,
     },
   ])
-  expect(await f.tasks()).toHaveLength(2)
+  expect(await f.tasks()).toHaveLength(3)
 })
 
 it('injects idle changes before @ultimate inputs only, never as a system section', async () => {
@@ -1181,4 +1228,317 @@ it('reports a branch idle after 30 minutes, and one awaiting a reply only after 
     ids.fresh,
     ids.asking,
   ])
+})
+
+async function quietBranch(f: Awaited<ReturnType<typeof fixture>>, title = 'Quiet branch') {
+  await f.settings()
+  const branch = await f.conversation(title)
+  await f.harness.commit(async (tx) => {
+    ;(await tx.doc(Started, branch)).by = f.ultimate
+  }, context)
+  return branch
+}
+
+const quietTasks = (f: Awaited<ReturnType<typeof fixture>>, conversationId: ConversationId) =>
+  f.harness.commit(
+    async (tx) => (await tx.scanTasks({ conversationId, kind: 'watchdog.quiet' }, 20)).items,
+    context,
+  )
+const messageLog = (f: Awaited<ReturnType<typeof fixture>>) =>
+  f.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context).then((log) => log?.messages ?? [])
+
+it('wakes the starter once after quiet, including across restart, and cancels superseded checks', async () => {
+  const f = await fixture()
+  const id = await quietBranch(f)
+  await f.submit(id, 'first')
+  await until(async () =>
+    (await quietTasks(f, id)).some((task) => task.state.status === 'sleeping'),
+  )
+  f.advance(30_000)
+  await f.submit(id, 'the latest input')
+  await until(
+    async () =>
+      (await quietTasks(f, id)).filter((task) => task.state.status === 'sleeping').length === 2,
+  )
+  await f.reopen()
+  f.advance(29_999)
+  expect(await f.entries(f.ultimate, 'watchdog.quiet')).toHaveLength(0)
+  f.advance(30_001)
+  await until(async () => (await f.entries(f.ultimate, 'watchdog.quiet')).length === 1)
+  expect((await f.entries(f.ultimate, 'watchdog.quiet'))[0].data).toMatchObject({
+    text: `#${id} is quiet for 1 min. The last input came from the user.`,
+  })
+  await f.reopen()
+  expect(await f.entries(f.ultimate, 'watchdog.quiet')).toHaveLength(1)
+})
+
+it.each(['Yes', 'dismiss', 'movement'])(
+  'settles one stale confirmation (%s) without answering in a branch run',
+  async (decision) => {
+    const f = await fixture()
+    const id = await quietBranch(f)
+    await f.submit(id, 'do some work')
+    await until(async () =>
+      (await quietTasks(f, id)).some((task) => task.state.status === 'sleeping'),
+    )
+    f.advance(3_600_000)
+    await until(async () => (await messageLog(f)).some((m) => m.from === id && m.to === 'user'))
+    await f.reopen()
+    const [card] = (await messageLog(f)).filter((m) => m.from === id && m.to === 'user')
+    expect(card.questions).toEqual([
+      { kind: 'confirm', ref: '1', text: `Conclude #${id} Quiet branch?` },
+    ])
+    const other = await f.conversation('Other agent')
+    const records = await f.harness.commit(async (tx) => {
+      const incoming = await f.messages.append(tx, {
+        from: other,
+        to: id,
+        text: 'Can you reply?',
+        reply: true,
+        state: 'delivered',
+      })
+      const outgoing = await f.messages.append(tx, {
+        from: id,
+        to: other,
+        text: 'Any news?',
+        reply: true,
+        state: 'delivered',
+      })
+      return [incoming.id, outgoing.id]
+    }, context)
+    if (decision === 'movement') await f.submit(id, 'keep working')
+    else if (decision === 'dismiss') await f.messages.dismiss(card.id, context)
+    else await f.messages.answer(card.id, `1. ${card.questions![0].text}: ${decision}`, context)
+    await until(
+      async () =>
+        (await messageLog(f)).find((message) => message.id === card.id)?.state ===
+        (decision === 'Yes' ? 'answered' : 'dismissed'),
+    )
+    await until(async () =>
+      (await quietTasks(f, id)).some((task) => task.state.status === 'terminal'),
+    )
+    expect((await f.harness.commit(concludedIn, context)).has(id)).toBe(decision === 'Yes')
+    expect((await messageLog(f)).filter((m) => records.includes(m.id)).map((m) => m.state)).toEqual(
+      Array(2).fill(decision === 'Yes' ? 'unanswered' : 'delivered'),
+    )
+    expect(await f.entries(id, 'pi.user')).toHaveLength(decision === 'movement' ? 2 : 1)
+    if (decision === 'dismiss') f.advance(3_600_000)
+    expect((await messageLog(f)).filter((m) => m.from === id && m.to === 'user')).toHaveLength(1)
+  },
+)
+
+it('closes a stale card and ends its waiter when Pi continues without placing input', async () => {
+  const f = await fixture()
+  const id = await quietBranch(f)
+  const branch = (await f.harness.conversation(id, context))!
+  const open = async () =>
+    (await messageLog(f)).filter(
+      (m) => m.from === id && m.parked?.system && m.state === 'delivered',
+    )
+  await f.submit(id, 'finish some work')
+  await until(async () => (await quietTasks(f, id)).some((t) => t.state.status === 'sleeping'))
+  f.advance(3_600_000)
+  await until(async () => (await open()).length === 1)
+  const [old] = await open()
+  const continuation = await branch.submit({ type: 'continue' }, context)
+  expect(await continuation.wait(context)).toMatchObject({ status: 'unanswered' })
+  expect(await f.harness.waitForTask(old.parked!.task, context)).toMatchObject({
+    state: { status: 'terminal', outcome: { status: 'completed' } },
+  })
+  expect((await messageLog(f)).find((m) => m.id === old.id)?.state).toBe('dismissed')
+  expect(await open()).toEqual([])
+  await expect(f.messages.answer(old.id, 'Yes', context)).rejects.toThrow('no longer open')
+  expect(await f.entries(id, 'pi.user')).toHaveLength(1)
+
+  await f.submit(id, 'do some more work')
+  await until(async () => (await quietTasks(f, id)).some((t) => t.state.status === 'sleeping'))
+  f.advance(3_600_000)
+  await until(async () => (await open()).length === 1)
+  expect((await open())[0].id).not.toBe(old.id)
+  expect((await f.harness.commit(concludedIn, context)).has(id)).toBe(false)
+})
+
+it('starts a full new stale period on No and asks once after restart without waking either model', async () => {
+  const f = await fixture()
+  const id = await quietBranch(f)
+  const cards = async () => (await messageLog(f)).filter((m) => m.from === id && m.parked?.system)
+  await f.submit(id, 'do some work')
+  await until(async () => (await quietTasks(f, id)).some((t) => t.state.status === 'sleeping'))
+  f.advance(3_600_000)
+  await until(async () => (await cards()).length === 1)
+  const [old] = await cards()
+  const starterWakes = (await f.entries(f.ultimate, 'watchdog.quiet')).length
+  f.advance(600_000)
+  const answeredAt = f.now()
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(answeredAt)
+  try {
+    await f.messages.answer(old.id, 'No', context)
+  } finally {
+    clock.mockRestore()
+  }
+  const due = answeredAt + 3_600_000
+  await until(async () =>
+    (await quietTasks(f, id)).some((t) => t.state.status === 'sleeping' && t.state.until === due),
+  )
+  await f.reopen()
+  f.advance(3_599_999)
+  expect(await cards()).toHaveLength(1)
+  f.advance(1)
+  await until(async () => (await cards()).length === 2)
+  expect((await cards()).map((m) => m.state)).toEqual(['answered', 'delivered'])
+  expect((await f.harness.commit(concludedIn, context)).has(id)).toBe(false)
+  expect(await f.entries(id, 'pi.user')).toHaveLength(1)
+  expect(await f.entries(f.ultimate, 'watchdog.quiet')).toHaveLength(starterWakes)
+})
+
+it('defers stale confirmation while a landing is pending and ignores Yes if one starts', async () => {
+  const f = await fixture()
+  const id = await quietBranch(f)
+  const landing = (pending: boolean) =>
+    f.harness.commit(async (tx) => {
+      const index = await tx.doc(Workspaces, ROOT_CONVERSATION_ID)
+      index.queue = pending ? [{ conversationId: id } as never] : []
+    }, context)
+  const cards = async () => (await messageLog(f)).filter((m) => m.from === id && m.parked?.system)
+  const deferred = () => {
+    const untilAt = f.now() + 60_000
+    return until(async () =>
+      (await quietTasks(f, id)).some(
+        (t) => t.state.status === 'sleeping' && t.state.until === untilAt,
+      ),
+    )
+  }
+  await landing(true)
+  await f.submit(id, 'do some work')
+  await until(async () => (await quietTasks(f, id)).some((t) => t.state.status === 'sleeping'))
+  f.advance(3_600_000)
+  await deferred()
+  f.advance(60_000)
+  await deferred()
+  expect(await cards()).toEqual([])
+
+  await landing(false)
+  f.advance(60_000)
+  await until(async () => (await cards()).length === 1)
+  await landing(true)
+  await f.messages.answer((await cards())[0].id, 'Yes', context)
+  await deferred()
+  expect((await f.harness.commit(concludedIn, context)).has(id)).toBe(false)
+  expect(await f.entries(id, 'pi.user')).toHaveLength(1)
+})
+
+it.each(['chat', 'subagent', 'concluded sender'])(
+  'nudges %s once, then closes the record and delivery after a second miss',
+  async (kind) => {
+    const f = await fixture()
+    f.installMessages()
+    await f.settings()
+    const sender = await f.conversation('Sender')
+    const recipient = await f.conversation('Recipient', kind === 'subagent' ? sender : undefined)
+    const message = await f.messages.dispatch(
+      sender,
+      { to: `#${recipient}`, text: 'Will you answer?', reply: true },
+      context,
+    )
+    const delivery = async () =>
+      f.harness.commit(
+        async (tx) => (await tx.scanTasks({ kind: 'board.delivery' }, 1)).items[0],
+        context,
+      )
+    await until(
+      async () => (await messageLog(f)).find((m) => m.id === message)?.state === 'delivered',
+    )
+    await until(async () =>
+      (await quietTasks(f, recipient)).some((t) => t.state.status === 'sleeping'),
+    )
+    f.advance(30_000)
+    await f.submit(recipient, 'New input before the quiet period ends')
+    await until(
+      async () =>
+        (await quietTasks(f, recipient)).filter((t) => t.state.status === 'sleeping').length === 2,
+    )
+    await f.reopen()
+    f.advance(59_999)
+    expect(await f.entries(recipient, 'watchdog.quiet')).toHaveLength(0)
+    f.advance(1)
+    await until(async () => (await f.entries(recipient, 'watchdog.quiet')).length === 1)
+    expect((await messageLog(f)).find((m) => m.id === message)).toMatchObject({
+      nudged: 1,
+      state: 'delivered',
+    })
+    expect((await delivery()).state.status).not.toBe('terminal')
+    if (kind === 'concluded sender')
+      await f.harness.commit(async (tx) => {
+        const ui = await tx.doc(UiState, ROOT_CONVERSATION_ID)
+        ui['ext.conversations.concluded'] = [sender]
+      }, context)
+    await until(
+      async () =>
+        (await quietTasks(f, recipient)).length === 3 &&
+        (await quietTasks(f, recipient)).some((t) => t.state.status === 'sleeping'),
+    )
+    await f.reopen()
+    f.advance(60_000)
+    await until(async () => (await delivery()).state.status === 'terminal')
+    expect((await messageLog(f)).find((m) => m.id === message)?.state).toBe('unanswered')
+    if (kind !== 'concluded sender')
+      await until(async () => (await f.entries(sender, 'watchdog.quiet')).length === 1)
+    expect(await f.entries(sender, 'watchdog.quiet')).toHaveLength(
+      kind === 'concluded sender' ? 0 : 1,
+    )
+    expect(await f.entries(recipient, 'watchdog.quiet')).toHaveLength(1)
+  },
+)
+
+it('does not nudge a recipient while a branch started after the message arrived remains open', async () => {
+  const f = await fixture()
+  f.installMessages()
+  await f.settings()
+  const sender = await f.conversation('Sender')
+  const recipient = await f.conversation('Recipient')
+  const message = await f.messages.dispatch(
+    sender,
+    { to: `#${recipient}`, text: 'Delegate this', reply: true },
+    context,
+  )
+  await until(
+    async () => (await messageLog(f)).find((m) => m.id === message)?.state === 'delivered',
+  )
+  const branch = await f.conversation('Delegated')
+  await f.harness.commit(async (tx) => {
+    const started = await tx.doc(Started, branch)
+    started.by = recipient
+    started.at = Math.max(Date.now(), f.now()) + 1
+  }, context)
+  await until(async () =>
+    (await quietTasks(f, recipient)).some((t) => t.state.status === 'sleeping'),
+  )
+  f.advance(60_000)
+  await until(async () =>
+    (await quietTasks(f, recipient)).every((t) => t.state.status === 'terminal'),
+  )
+  expect(await f.entries(recipient, 'watchdog.quiet')).toHaveLength(0)
+  expect((await messageLog(f)).find((m) => m.id === message)?.nudged).toBeUndefined()
+  await f.harness.commit((tx) => concludeIn(f.host, tx, [branch]), context)
+  await f.submit(recipient, 'The delegated work ended.')
+  await until(async () =>
+    (await quietTasks(f, recipient)).some((t) => t.state.status === 'sleeping'),
+  )
+  f.advance(60_000)
+  await until(async () => (await f.entries(recipient, 'watchdog.quiet')).length === 1)
+})
+
+it('ends a parked confirmation when the branch is concluded elsewhere', async () => {
+  const f = await fixture()
+  const branch = await quietBranch(f)
+  await f.submit(branch, 'answer once')
+  await until(async () => (await quietTasks(f, branch)).some((t) => t.state.status === 'sleeping'))
+  f.advance(3_600_000)
+  await until(async () => (await messageLog(f)).some((m) => m.from === branch && m.to === 'user'))
+  await f.harness.commit((tx) => concludeIn(f.host, tx, [branch]), context)
+  await until(async () => (await quietTasks(f, branch)).every((t) => t.state.status === 'terminal'))
+  expect((await messageLog(f)).find((m) => m.from === branch && m.to === 'user')?.state).toBe(
+    'unanswered',
+  )
+  expect(await f.entries(branch, 'pi.user')).toHaveLength(1)
 })

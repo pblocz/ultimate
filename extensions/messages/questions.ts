@@ -149,7 +149,8 @@ export async function openQuestionsNote(
   context: { all?: boolean; settleHint?: string } = {},
 ) {
   const open = (await tx.doc(Messages, ROOT_CONVERSATION_ID)).messages.filter(
-    (m) => openQuestion(m) && (context.all || m.from === conversationId),
+    // A system card, such as the watchdog's stale check, is the user's cleanup ask, not the agent's question.
+    (m) => openQuestion(m) && !m.parked?.system && (context.all || m.from === conversationId),
   )
   if (!open.length) return undefined
   const asker = (m: Message) => (m.from === conversationId ? '' : ` from #${m.from}`)

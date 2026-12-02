@@ -74,8 +74,7 @@ function onboarding(project: string): FauxResponseFactory {
       return fauxAssistantMessage('The first memories are written. What should we do first?')
     if (
       last.role === 'user' &&
-      since.some((message) => message.role === 'toolResult' && message.toolName === 'remember') &&
-      !said.startsWith('Reply from')
+      since.some((message) => message.role === 'toolResult' && message.toolName === 'remember')
     )
       return call('branch', { root: 1, prompt: said, isolated: false })
     return fauxAssistantMessage('Waiting.')
@@ -164,26 +163,15 @@ it('onboards once per root with facts, choices, reading, first memories and a co
       { type: 'input', content: 'Explore a first feature' },
       context,
     )
-    await server.harness.waitForIdle(context)
-    await until(async () => {
-      const log = await server.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context)
-      return (
-        log?.messages.some(
-          (message) =>
-            message.from === id &&
-            message.text === 'Explore a first feature' &&
-            typeof message.to === 'number',
-        ) ?? false
+    const branchMessage = async () =>
+      (await server.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context))?.messages.find(
+        (message) => message.from === id && message.text === 'Explore a first feature',
       )
-    })
+    await until(async () => (await branchMessage())?.state === 'delivered')
     // The first branch makes the root a tally and starts from the memory brief.
-    const branch = (await server.harness.snapshot(
-      Messages,
-      ROOT_CONVERSATION_ID,
-      context,
-    ))!.messages.find(
-      (message) => message.from === id && message.text === 'Explore a first feature',
-    )!.to as ConversationId
+    const task = (await branchMessage())!
+    expect(task.reply).toBe(false)
+    const branch = task.to as ConversationId
     expect(
       (await server.harness.snapshot(Tally, ROOT_CONVERSATION_ID, context))?.since,
     ).toBeDefined()
@@ -237,21 +225,18 @@ it("starts the first branch on Get ready's model and thinking level, not on the 
     expect(await ultimate.agent(context)).toMatchObject(chosen)
     expect(await server.harness.snapshot(Family, id, context)).toEqual({ name: 'default' })
     await ultimate.submit({ type: 'input', content: 'Build it' }, context)
-    await server.harness.waitForIdle(context)
-    const branch = (await server.harness.snapshot(
-      Messages,
-      ROOT_CONVERSATION_ID,
-      context,
-    ))!.messages.find((message) => message.from === id && message.text === 'Build it')!
-      .to as ConversationId
-    expect(
-      await (await server.harness.conversation(branch, context))!.agent(context),
-    ).toMatchObject(chosen)
-    expect(await server.harness.snapshot(Family, branch, context)).toEqual({ name: 'default' })
+    const branchMessage = async () =>
+      (await server.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context))?.messages.find(
+        (message) => message.from === id && message.text === 'Build it',
+      )
+    await until(async () => (await branchMessage())?.state === 'delivered')
+    const idOfBranch = (await branchMessage())!.to as ConversationId
+    const branch = (await server.harness.conversation(idOfBranch, context))!
+    expect(await branch.agent(context)).toMatchObject(chosen)
+    expect(await server.harness.snapshot(Family, branch.id, context)).toEqual({ name: 'default' })
     // What it ran on, from its answer rather than its configuration.
-    const ran = (
-      await (await server.harness.conversation(branch, context))!.context(context)
-    ).entries
+    await branch.waitForIdle(context)
+    const ran = (await branch.context(context)).entries
       .flatMap((entry) => entry.model ?? [])
       .find((message) => message.role === 'assistant')
     expect(ran).toMatchObject({ model: 'chosen', thinkingLevel: 'high' })

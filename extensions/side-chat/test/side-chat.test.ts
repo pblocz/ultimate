@@ -365,6 +365,16 @@ describe('side chats', () => {
     )!
     expect(note.data).toMatchObject({ from: f.main, text: 'a note' })
     await f.call(side, 'agent_message', { to: `#${target.id}`, text: 'one question', reply: true })
+    const question = (await f.server.harness.snapshot(
+      Messages,
+      ROOT_CONVERSATION_ID,
+      context,
+    ))!.messages.find((message) => message.text === 'one question')!
+    await f.call(target.id, 'agent_message', {
+      to: `#${f.main}`,
+      text: 'one answer',
+      re: question.id,
+    })
     await until(async () => {
       const board = (await f.server.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context))!
       return board.messages.some((message) => message.from === target.id && message.to === f.main)
@@ -485,14 +495,13 @@ describe('side chats', () => {
       root: ROOT_CONVERSATION_ID,
       isolated: false,
     })
-    await until(async () =>
-      (await f.server.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context))!.messages.some(
-        (message) => message.text === 'bounded work',
-      ),
-    )
-    const board = (await f.server.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context))!
-    const message = board.messages.find((sent) => sent.text === 'bounded work')!
-    expect(message.from).toBe(f.main)
+    const branchMessage = async () =>
+      (await f.server.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context))?.messages.find(
+        (sent) => sent.text === 'bounded work',
+      )
+    await until(async () => (await branchMessage())?.state === 'delivered')
+    const message = (await branchMessage())!
+    expect(message).toMatchObject({ from: f.main, reply: false })
     const started = defineDoc<{ by?: number }>({
       kind: 'board.started',
       version: 1,
@@ -510,7 +519,9 @@ describe('side chats', () => {
       (await entries(f.server, f.main)).some(
         (entry) =>
           entry.kind === 'lineage.note' &&
-          (entry.data as { source?: string })?.source === 'finished',
+          (entry.data as { source?: string; text?: string })?.source === 'finished' &&
+          (entry.data as { text?: string }).text?.includes('bounded work') &&
+          entry.input !== true,
       ),
     )
     const tasks = await f.server.harness.commit(

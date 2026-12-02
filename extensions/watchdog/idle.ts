@@ -17,6 +17,10 @@ const Seen = defineDoc<{ key?: string }>({
   initial: () => ({}),
 })
 
+export function lastActivity({ inputAt, answerAt }: { inputAt?: number; answerAt?: number }) {
+  return inputAt === undefined ? answerAt : Math.max(inputAt, answerAt ?? inputAt)
+}
+
 export async function idleNote(
   tx: Tx,
   host: ExtensionHost,
@@ -59,12 +63,7 @@ export async function idleNote(
     if (conversation.owner || excluded.has(conversation.id)) continue
     if (!(await tx.doc(Branch, conversation.id)).branch) continue
     const metadata = await tx.doc(host.metadata, conversation.id)
-    const age =
-      now -
-      Math.max(
-        metadata.inputAt ?? metadata.answerAt ?? now,
-        metadata.answerAt ?? metadata.inputAt ?? now,
-      )
+    const age = now - (lastActivity(metadata) ?? now)
     const limit = waiting.has(conversation.id) ? 2 * 3_600_000 : 30 * 60_000
     if (age <= limit || (await working(conversation.id))) continue
     idle.push({

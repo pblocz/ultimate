@@ -41,6 +41,9 @@ export default defineWebExtension({
   entries: {
     'watchdog.failure': FailureCard,
     'watchdog.standing-failure': FailureCard,
+    'watchdog.quiet': ({ entry }) => (
+      <p className="text-sm text-muted-foreground">{(entry.data as { text: string }).text}</p>
+    ),
     'watchdog.idle': ({ entry }) => (
       <p className="whitespace-pre-line font-mono text-[11px] text-muted-foreground">
         {(entry.data as { text: string }).text}

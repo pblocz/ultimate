@@ -98,7 +98,7 @@ it.concurrent('re-armed on an idle target, waits for its next answer instead of 
   expect(delivered[1].data).toMatchObject({ from: other.id, text: 'echo Second' })
 })
 
-it.concurrent('does not repeat an answer the caller already received as a reply', async () => {
+it.concurrent('notifies the caller of a local answer after an explicit agent reply', async () => {
   const { server } = await notifyFixture()
   const other = await second(server)
   await ask(
@@ -106,18 +106,16 @@ it.concurrent('does not repeat an answer the caller already received as a reply'
     ROOT_CONVERSATION_ID,
     `SEND ${JSON.stringify({ to: `#${other.id}`, text: 'Dry run' })}`,
   )
-  await until(async () => (await kinds(server, ROOT_CONVERSATION_ID)).includes('board.reply'))
   await other.waitForIdle(context)
-  await server.root.waitForIdle(context)
-
-  await ask(server, ROOT_CONVERSATION_ID, `NOTIFY ${JSON.stringify({ id: other.id })}`)
-  await server.root.waitForIdle(context)
-  expect(await kinds(server, ROOT_CONVERSATION_ID)).not.toContain('lineage.finished')
-  expect(await pendingNotifies(server)).toHaveLength(1)
-
-  // Its next answer is new to the caller: that one is delivered.
+  await ask(
+    server,
+    other.id,
+    `SEND ${JSON.stringify({ to: `#${ROOT_CONVERSATION_ID}`, re: 1, text: 'Dry run done' })}`,
+  )
+  await until(async () => (await kinds(server, ROOT_CONVERSATION_ID)).includes('board.reply'))
   await ask(server, other.id, 'Published')
-  await until(async () => (await pendingNotifies(server)).length === 0)
+  await ask(server, ROOT_CONVERSATION_ID, `NOTIFY ${JSON.stringify({ id: other.id })}`)
+  await until(async () => (await kinds(server, ROOT_CONVERSATION_ID)).includes('lineage.finished'))
   const finished = (await server.root.context(context)).entries.filter(
     (entry) => entry.kind === 'lineage.finished',
   )

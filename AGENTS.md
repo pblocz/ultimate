@@ -27,12 +27,12 @@ A project is a forest of conversation trees, like commit histories.
   Its row in the coding workflow's project tree, below the ordinary conversations (on phones, the top-bar **@ultimate**
   button), opens it; its messages and questions to you appear in that transcript. Roots and branches are not created by
   hand. **New conversation** creates an ordinary chat, which shares the workspace files but not the history.
-- **Branches ask you in their own conversation.** A coordinator sends its decisions to @ultimate, which weighs in
-  (its picks, or deciding itself on a hands-off goal); the branch then asks you with a card there. @ultimate's
-  conversation shows a pointer to it, and your answer reaches @ultimate as a note.
-- **Coordinators carry the work.** A branch is the conversation; the coordinator is the agent that runs it, so the UI
-  labels it `branch · coordinator`. A branch plans, decides and verifies; subagents are for bounded execution and
-  reconnaissance, and the lander is the final gate on main.
+- **Branches ask you in their own conversation.** A coordinator asks @ultimate for a weigh-in with `agent_message`.
+  @ultimate answers with `agent_message {re}`. The branch then asks you on a card. @ultimate sees a pointer and gets a
+  passive note when you answer or type in the branch. A final answer stays in its conversation.
+- **Coordinators carry the work.** The branch is the conversation; the coordinator is the agent that runs it. The
+  coordinator plans, decides and verifies. It uses subagents for bounded tasks and leaves its starter a `note` with
+  the report before it calls `workspace submit`. The lander is the final gate on main.
 - **Zoom out when you need to.** Read any root or sibling with codemode `ultimate.entries(id)` and
   `ultimate.search()`; commits name the conversation that made them (`Ultimate-Conversation` trailer).
 - **Talk across the tree without waking anyone.** `note` leaves context in another conversation for its next turn;
@@ -40,9 +40,10 @@ A project is a forest of conversation trees, like commit histories.
   (older updates collapse when needed), then new target commits, overlaps first.
 - **State divergence.** Reports and `workspace submit` say how the result differs from the task as given: new
   agreements, a different approach or changed scope. Say "None" when it matches.
-- **Conclude** a conversation when its work is done; it stays readable and can be resumed. A branch whose submission
-  lands is concluded by the landing, unless work is still under way (a subagent, a reply it waits for, queued input),
-  and whoever started it wakes with the landing card. A failed submission wakes the branch to fix it and submit again.
+- **Conclude.** A branch that finishes without a landing calls `conclude {text, wake: true}` to wake its starter with
+  the result. `workspace submit` waits up to 30 minutes. A landing concludes the branch and wakes the starter with a
+  card. A failure returns to the waiting call or, if it ended, arrives as input. Conclusion stops other work. The
+  conversation stays readable, and a later input resumes it. The watchdog asks you before concluding a stale branch.
 - **UI polish lands when the user says so.** For small look-and-feel work (an animation, a loading state, spacing,
   a card), run preview rounds (the `ui-preview-round` skill) and do not `workspace submit` until the user has clicked
   around and approved it. Larger UI features and anything with behaviour behind it land as usual.

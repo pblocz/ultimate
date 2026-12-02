@@ -625,13 +625,16 @@ it.concurrent('conclude merges concurrent additions, deduplicates ids and return
     harness: () => server.harness,
     doc: () => undefined,
     metadata: Metadata,
-    want: () => ({
-      release: async (ids: number[]) => {
-        released.push(ids)
-        return kept
-      },
-      stop: async () => [],
-    }),
+    want: ({ name }: { name: string }) =>
+      name === 'conversations.on-conclude'
+        ? undefined
+        : {
+            release: async (ids: number[]) => {
+              released.push(ids)
+              return kept
+            },
+            stop: async () => [],
+          },
   } as unknown as ExtensionHost
   const ctx = {
     host,

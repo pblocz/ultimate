@@ -1,6 +1,6 @@
 import type { Context } from '@earendil-works/chord/context'
-import { bool, obj, opt, str } from '@earendil-works/pi-schema'
-import { defineTool, LiveDoc, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
+import { bool, int, obj, opt, str } from '@earendil-works/pi-schema'
+import { defineTool, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { ToolExecutionApi } from '@earendil-works/pi-durable'
 import { actingAs } from '@ultimate/lib/acting-as.ts'
 import { imagesParameter } from '@ultimate/lib/entries.ts'
@@ -34,7 +34,6 @@ export function messageTools(host: ExtensionHost) {
       if (sent?.re !== undefined)
         return {
           output: [{ type: 'text' as const, text: `Sent as your answer to message ${sent.re}.` }],
-          control: { terminate: true as const },
         }
       if (from !== api.conversationId && input.reply !== false && sent)
         await host.want(MessagesWorkflow)?.sideChatMessage({
@@ -46,22 +45,13 @@ export function messageTools(host: ExtensionHost) {
         })
       return { output }
     }
-    // End the turn unless it still owes a read reply or report. Nested Codemode calls never end it.
-    const inputs =
-      (await host.harness().snapshot(LiveDoc, api.conversationId, ctx))?.run?.inputs ?? []
-    const read = (
-      await Promise.all(
-        inputs.map(async (s) => (await host.harness().submission(s, ctx))?.status(ctx)),
-      )
-    ).flatMap((s) => (s?.type === 'input' && s.entry !== undefined ? [s.entry] : []))
     const owed = await host
       .harness()
       .commit(
         async (tx) =>
           (await tx.doc(Messages, ROOT_CONVERSATION_ID)).messages.some(
             (m) => m.to === api.conversationId && isOwed(m),
-          ) ||
-          (await host.want(MessagesWorkflow)?.awaitsReport(tx, api.conversationId, read)) === true,
+          ),
         ctx,
       )
     return { output, ...(owed ? {} : { control: { terminate: true as const } }) }
@@ -70,11 +60,12 @@ export function messageTools(host: ExtensionHost) {
     defineTool({
       name: 'agent_message',
       description:
-        'Send to another conversation by #id or @name. A busy recipient gets it after its current run, or during it with steer: true. Use reply: false for a one-way message. Use images to forward images from this conversation. If you owe the recipient an answer, a reply-expected message becomes that answer and ends your turn.',
+        'Send to another conversation by #id or @name. A busy recipient gets it after its current run, or during it with steer: true. Use re with the ID of an open message from the recipient to answer it. Otherwise this starts a new message and expects an explicit reply by default, except when messaging your own subagent. reply: true (the default) needs a recipient that can answer with agent_message. A recipient without agent_message rejects such a message, so use reply: false for it. Use reply: false when you expect no reply. Your final answer stays local. Use images to forward images from this conversation.',
       parameters: obj({
         ...common,
         to: str({ pattern: '^(#[0-9]+|@[^\\s]+)$' }),
         reply: opt(bool()),
+        re: opt(int({ minimum: 1 })),
         steer: opt(bool()),
       }),
       // The call receipt commits with the board record.
@@ -84,7 +75,7 @@ export function messageTools(host: ExtensionHost) {
     defineTool({
       name: 'report_user',
       description:
-        'Write a one-way update to the user in this conversation. This does not ask for an answer. Use a normal final answer for a normal chat reply.',
+        'Write an update to the user in this conversation. This does not ask for an answer. Use a normal final answer for a normal chat reply.',
       parameters: obj(common),
       // The call receipt commits with the report.
       replay: 'safe',

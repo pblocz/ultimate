@@ -81,8 +81,7 @@ and `MemoryChip` open it on one memory.
 A root's first memories are written by @ultimate during onboarding with `remember`. Later, a review branch @ultimate
 starts reads the memory, the project context, old conversations, the code and `git log`, and fact-checks each memory:
 still true, outdated (with evidence) or contradicted by a later decision. It proposes new ones with their source and
-date. It never writes: it returns add, update and delete ops, each with a one-line reason, as a `Decisions:` block.
-@ultimate weighs in, the review branch asks the user, and @ultimate applies the chosen ops with one `remember` batch.
+date. It never writes memory. It sends a `Decisions:` block with `conclude {text, wake: true}`. List the add, update and delete ops, each with a short reason. @ultimate weighs in and asks the user which changes to apply. It applies the chosen ops with one `remember` batch.
 
 ## Go back
 
@@ -114,7 +113,7 @@ folds what was set aside into **N steps set aside · show**.
 
 - `branch({ from, prompt, at?, title?, images?, isolated?, model?, thinkingLevel?, deliver?, by?, receipt? }, ctx)` →
   `{ id }`. `receipt: { taskId, callId }` makes it replay-safe. `deliver: false` leaves the first input to the caller
-  (messages sends a reply-enabled message). `by` attributes the tally's branch node to that caller.
+  (the branch tool sends a message with `reply: false`). `by` attributes the tally's branch node to that caller.
 - `rootOf(id, ctx)`: the tree root, or undefined outside any tree.
 - `leaveNote(to, text, source?)` writes without waking; `'root'` needs `source.from`.
 - `remember(root, ops, ctx)`: one memory batch; `memoryBrief(id, ctx)` and `memoriesOf(id, ctx)` read the brief and

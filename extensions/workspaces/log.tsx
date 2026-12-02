@@ -484,7 +484,8 @@ export function WorkspaceCall({ call }: { call: ToolCallView }) {
   const duration = useToolDuration(call)
   const action = typeof call.args.action === 'string' ? call.args.action : ''
   const result = call.status === 'done' ? parse(call.output) : undefined
-  const submitted = action === 'submit' ? (result as SubmitResult | undefined) : undefined
+  const submitted =
+    action === 'submit' ? ((call.details ?? result) as SubmitResult | undefined) : undefined
   const state = useSubmission(submitted?.id)
   // Open while it is queued or lands, closed once it ends, unless toggled.
   const [open, setOpen] = useState<boolean>()
@@ -532,7 +533,7 @@ export function WorkspaceCall({ call }: { call: ToolCallView }) {
         )}
         <ToolOutput
           isError={call.status === 'error'}
-          output={submitted ? submitted.text : call.output}
+          output={submitted && !call.details ? submitted.text : call.output}
         />
       </ToolContent>
     </Tool>

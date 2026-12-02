@@ -1,25 +1,15 @@
-/**
- * The `board.delivery` task: it places a message in its recipient, then returns the answer as a reply. A background
- * task of the root conversation. Request ids `board:<id>` and `board-reply:<id>` deduplicate placement across reopen;
- * recording the answer, appending its reply and advancing the checkpoint commit together, so a placed input awaiting
- * its answer and a recorded answer awaiting delivery both survive a restart without a duplicate reply. One-way inputs
- * also wait for their answer (kept in `answer`, the state stays `delivered`); notes complete once placed.
- */
+/** Place an agent message, watch its open record, or deliver an explicit reply. */
 import type { Context } from '@earendil-works/chord/context'
 import { awaitWithContext } from '@earendil-works/chord/context'
-import {
-  AssistantEntry,
-  InboxDoc,
-  defineTask,
-  ROOT_CONVERSATION_ID,
-} from '@earendil-works/pi-durable'
+import { InboxDoc, defineTask, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { ConversationId } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { Standing, SubagentsApi } from '@ultimate/ext/subagents/api.ts'
-import { Messages, MessagesWorkflow } from './api.ts'
+import { Messages } from './api.ts'
 import type { Message } from './api.ts'
 import { imagesOf } from '@ultimate/lib/entries.ts'
-import { append, terminal } from './log.ts'
+import { terminal } from './log.ts'
+import { isOpen } from '@ultimate/lib/message-state.ts'
 import { remoteLabel } from './addresses.ts'
 
 export type DeliveryInput = {
@@ -28,7 +18,7 @@ export type DeliveryInput = {
   note: boolean
   fromLabel: string
   toLabel: string
-  /** An answer from another Ultimate, admitted before cross-instance messages were removed: the reply phase delivers it. */
+  /** A recorded answer to deliver through the reply phase. */
   reply?: { message: Message; failed: boolean; stopped?: boolean }
 }
 
@@ -46,14 +36,13 @@ export function delivery(host: ExtensionHost) {
   return defineTask<
     DeliveryInput,
     | { phase: 'deliver' }
+    | { phase: 'open' }
     /** `stopped`: the recipient's run was stopped before it answered; `failed` is set too, as for any non-answer. */
     | {
         phase: 'reply'
         message: Message
         failed: boolean
         stopped?: boolean
-        /** `servesLine` for the starter reading a branch's reply, decided with the reply. */
-        serves?: string
       },
     null
   >({
@@ -80,23 +69,21 @@ export function delivery(host: ExtensionHost) {
             reply: m.reply,
             // The question an answer answers, kept with the entry: the log it is in drops old messages.
             ...(m.re !== undefined ? { re: m.re } : {}),
-            ...(m.routed !== undefined ? { routed: true } : {}),
-            ...(m.echo ? { echo: true } : {}),
             delivery: task.input.note ? 'note' : task.input.steer ? 'steer' : 'followUp',
             ...(images.length ? { images: images.length } : {}),
             ...(m.remote ? { remote: m.remote } : {}),
           },
         }
-        // A replayed delivery places its first body again by request id.
-        const serves = await host
-          .harness()
-          .commit((tx) => host.want(MessagesWorkflow)?.servesLine(tx, m.from, m.to) ?? '', ctx)
         // The user's answer names the message it answers, so one among several open cards is never guessed.
         const answering =
           m.from === 'user' && m.re !== undefined ? `Answer to message ${m.re}:\n` : ''
+        const expected =
+          m.reply && typeof m.from === 'number'
+            ? `\n${task.input.fromLabel} expects a reply to message ${m.id}. Answer with \`agent_message {re: ${m.id}}\`.`
+            : ''
         const body = task.input.note
-          ? `Note from ${task.input.fromLabel} (one-way update, no answer goes back):\n${m.text}${serves}`
-          : `Message from ${task.input.fromLabel}${m.from === 'remote' ? " (another project's Ultimate, not the user)" : ''}:\n${answering}${m.text}${m.reply ? `\nAnswer here; your answer is sent to ${task.input.fromLabel} automatically. Do not use message to reply.` : `\nOne-way message: ${task.input.fromLabel} expects no answer, and your answer here is not sent to it. If it needs to hear from you, message it.`}${serves}`
+          ? `Note from ${task.input.fromLabel}:\n${m.text}${expected}`
+          : `Message from ${task.input.fromLabel}${m.from === 'remote' ? " (another project's Ultimate, not the user)" : ''}:\n${answering}${m.text}${expected}`
         const content = images.length ? [{ type: 'text' as const, text: body }, ...images] : body
         const requestId = `board:${m.id}`
         const placing = task.input.note
@@ -126,7 +113,7 @@ export function delivery(host: ExtensionHost) {
             const stored = (await tx.doc(Messages, ROOT_CONVERSATION_ID)).messages.find(
               (item) => item.id === m.id,
             )
-            if (stored) {
+            if (stored?.state === 'sent') {
               stored.state = 'failed'
               stored.error = error
             }
@@ -173,79 +160,31 @@ export function delivery(host: ExtensionHost) {
             if ('entry' in placement && placement.entry !== undefined)
               stored.entry = placement.entry
           }
-          if (task.input.note) return terminal
-          return undefined
+          return stored && isOpen(stored)
+            ? { status: 'running', checkpoint: { phase: 'open' } }
+            : terminal
         }, ctx)
-        if (task.input.note) return
-        const settled = await receipt.wait(ctx)
-        await runtime.commit(async (tx) => {
-          const answer =
-            settled.status === 'done' && settled.type === 'input' ? settled.answer : undefined
-          const original = (await tx.doc(Messages, ROOT_CONVERSATION_ID)).messages.find(
-            (item) => item.id === m.id,
-          )
-          if (!m.reply) {
-            if (original && answer !== undefined) original.answer = answer
-            return terminal
-          }
-          // The recipient answered with a message; its final answer stays where it is.
-          if (original?.state === 'answered') return terminal
-          const model =
-            answer === undefined ? undefined : (await tx.entry(AssistantEntry, answer))?.model?.[0]
-          const text =
-            model?.role === 'assistant'
-              ? model.content.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('')
-              : ''
-          const failed =
-            !text.trim() ||
-            model?.role !== 'assistant' ||
-            model.stopReason === 'error' ||
-            model.stopReason === 'aborted'
-          // A Stop (the run or its queued input aborted) is not a crash: the sender is told it was stopped.
-          const stopped =
-            failed &&
-            ((settled.status === 'unanswered' && settled.reason === 'aborted') ||
-              (model?.role === 'assistant' && model.stopReason === 'aborted'))
-          const error = stopped
-            ? 'was stopped by the user before it answered'
-            : failed
-              ? `ended its turn without an answer (${settled.status === 'unanswered' ? settled.reason : settled.status})`
-              : undefined
-          const state = stopped ? 'stopped' : failed ? 'failed' : undefined
-          if (original) {
-            original.state = state ?? 'answered'
-            if (answer !== undefined) original.answer = answer
-            if (error !== undefined) original.error = error
-            if ('entry' in settled && settled.entry !== undefined) original.entry = settled.entry
-          }
-          const response = await append(
-            tx,
-            {
-              from: m.to,
-              to: m.from,
-              text: error ?? text,
-              reply: false,
-              re: m.id,
-              state: state ?? 'sent',
-              ...(answer ? { answer } : {}),
-              ...(error ? { error } : {}),
-              ...(m.remote ? { remote: m.remote } : {}),
-            },
-            host.want(MessagesWorkflow),
-          )
-          const line =
-            (await host.want(MessagesWorkflow)?.servesLine(tx, response.from, response.to)) ?? ''
-          return {
-            status: 'running',
-            checkpoint: {
-              phase: 'reply',
-              message: response,
-              failed,
-              ...(stopped ? { stopped } : {}),
-              ...(line ? { serves: line } : {}),
-            },
-          }
-        }, ctx)
+      },
+      open: async (task, runtime, ctx) => {
+        const log = (await runtime.watchDoc(Messages, ROOT_CONVERSATION_ID, ctx))!
+        let wake!: () => void
+        const closed = new Promise<void>((done) => {
+          wake = done
+        })
+        const inspect = (value: typeof log.value) => {
+          const message = value?.messages.find((item) => item.id === task.input.message.id)
+          if (!message || !isOpen(message)) wake()
+        }
+        log.start(async (call) => {
+          if (call.kind === 'value') inspect(call.value)
+        })
+        try {
+          inspect(log.value)
+          await awaitWithContext(closed, ctx)
+        } finally {
+          await log.stop()
+        }
+        await runtime.commit(() => terminal, ctx)
       },
       reply: async (task, runtime, ctx) => {
         const { message: m, failed, stopped } = task.state.checkpoint
@@ -285,7 +224,7 @@ export function delivery(host: ExtensionHost) {
               ...(m.remote ? { remote: m.remote } : {}),
             },
           }
-          const body = `Reply from ${task.input.toLabel} to your message ${m.re}${stopped ? ' (stopped)' : failed ? ' (failed)' : ''}:\n${m.text}${task.state.checkpoint.serves ?? ''}`
+          const body = `Reply from ${task.input.toLabel} to your message ${m.re}${stopped ? ' (stopped)' : failed ? ' (failed)' : ''}:\n${m.text}`
           const content = images.length ? [{ type: 'text' as const, text: body }, ...images] : body
           await sender?.submit(
             {

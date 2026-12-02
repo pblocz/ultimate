@@ -9,15 +9,13 @@ import type { ConversationHandle, ConversationId, EntryId, Tx } from '@earendil-
 import { defineApi } from '@ultimate/shared/extension-api.ts'
 import type { Device } from '@ultimate/shared/events.ts'
 import { MessagesDoc } from './refs.ts'
-import type { Parked } from './parked.ts'
+import type { Parked, QuestionAnswered } from './parked.ts'
 import type { Question, Remote, Via } from './refs.ts'
 import type { send } from './send.ts'
 import type { DeliveryInput } from './delivery.ts'
 
-/** The request a branch serves when its starter still owes an answer. */
-export type Serves = { message: number; from: number | 'remote'; remote?: Remote }
-/** Branch ownership and the last generation observed by its report task. Stored as before. */
-export const Started = defineDoc<{ by?: number; yielded?: number; serves?: Serves }>({
+/** Branch ownership and start time. */
+export const Started = defineDoc<{ by?: number; at?: number }>({
   kind: 'board.started',
   checkpointWhen: () => false,
   version: 1,
@@ -36,8 +34,9 @@ export type Message = {
   text: string
   at: number
   reply: boolean
+  nudged?: number
   re?: number
-  state: 'sent' | 'delivered' | 'answered' | 'dismissed' | 'failed' | 'stopped'
+  state: 'sent' | 'delivered' | 'answered' | 'dismissed' | 'failed' | 'stopped' | 'unanswered'
   entry?: EntryId
   answer?: EntryId
   error?: string
@@ -45,14 +44,6 @@ export type Message = {
   call?: string
   /** Images forwarded with it: the sender's entry that holds them, attached to the recipient's input on delivery. */
   images?: { entry: EntryId; count: number }
-  /** A branch's final answer routed to its starter after it stopped with nothing under way: it awaits the starter. */
-  report?: true
-  /** A branch's reply to its starter: it awaits the starter's answer, routed down to it. */
-  awaits?: true
-  /** The starter's final answer to a branch's report or reply, routed to that branch: the answer's entry. */
-  routed?: EntryId
-  /** A branch's report answering routed answers only: the starter's answer to it stays local. */
-  echo?: true
   /** The other project's Ultimate a `remote` side names. */
   remote?: Remote
   /** The questions a reply-expected message to the user asks, answered on its card. */
@@ -77,6 +68,8 @@ export const Messages = defineDoc<{ messages: Message[]; next: number }>({
 })
 
 export type MessagesService = {
+  /** The signal for a task waiting on a user question it posted. */
+  questionAnswered: typeof QuestionAnswered
   /**
    * Reply `text` from the user to open message `messageId`, from browser `device`; returns the reply's message
    * id. Records a `user.input` event.
@@ -143,10 +136,6 @@ export type MessagesWorkflowService = {
   primary(tx: Tx): Promise<ConversationId | undefined>
   /** Whether this conversation holds the workflow's branch or standing coordinator permission. */
   canMessageUser(tx: Tx, from: ConversationId): Promise<boolean>
-  /** The workflow starter, distinct from a child's direct parent. */
-  starter(id: number | 'user', ctx: Context): Promise<number | undefined>
-  /** A branch reply still needs its starter's answer. */
-  replyAwaits(tx: Tx, from: number, to: Message['to']): Promise<boolean>
   /** The existing full-app message instructions, including branch rules. */
   instructions(id: ConversationId, ctx: Context): Promise<string>
   /** Record the existing note when a side chat sends a message for its parent. */
@@ -157,12 +146,8 @@ export type MessagesWorkflowService = {
     text: string
     requestId: string
   }): Promise<void>
-  /** A branch report that this run read still needs an answer. */
-  awaitsReport(tx: Tx, id: ConversationId, read: number[]): Promise<boolean>
   /** Apply workflow-only recipient rules, such as refusing input to a read-only tally. */
   validateRecipient(tx: Tx, id: ConversationId): Promise<void>
-  /** Extra context about the request a branch serves; empty outside that workflow relationship. */
-  servesLine(tx: Tx, from: Message['from'], to: Message['to']): Promise<string>
   /** Whether this conversation sees all user questions and the instruction for settling them. */
   questionContext(tx: Tx, id: ConversationId): Promise<{ all: boolean; settleHint?: string }>
   /** Publish workflow facts about a new message in its admission transaction. */

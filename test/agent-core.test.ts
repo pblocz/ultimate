@@ -53,10 +53,31 @@ const answer = (request: Parameters<FauxResponseFactory>[0]) => {
       [fauxToolCall('write', { path: 'child.txt', content: 'Child shared output' })],
       { stopReason: 'toolUse' },
     )
+  const question =
+    /^Message from #(\d+)[^\n]*:\nOrdinary question\n.*agent_message \{re: (\d+)\}/.exec(user)
+  if (question)
+    return fauxAssistantMessage(
+      [
+        fauxToolCall('agent_message', {
+          to: `#${question[1]}`,
+          re: Number(question[2]),
+          text: 'Ordinary reply',
+        }),
+      ],
+      { stopReason: 'toolUse' },
+    )
   const to = /^SEND (.+)$/.exec(user)?.[1]
   if (to)
     return fauxAssistantMessage(
-      [fauxToolCall('agent_message', { to, text: 'Ordinary question', reply: true })],
+      [fauxToolCall('agent_message', { to, text: 'Ordinary question' })],
+      {
+        stopReason: 'toolUse',
+      },
+    )
+  const informed = /^INFORM (.+)$/.exec(user)?.[1]
+  if (informed)
+    return fauxAssistantMessage(
+      [fauxToolCall('agent_message', { to: informed, text: 'Ordinary notice', reply: false })],
       { stopReason: 'toolUse' },
     )
   return fauxAssistantMessage(`Answer: ${user}`)
@@ -250,13 +271,27 @@ it('keeps histories separate while file tools, child agents and messages share t
       (item) => item.type === 'other' && item.kind === 'board.reply',
     ),
   )
+  // `neutral` lists its tools without agent_message, so it cannot answer: a message expecting a reply fails.
   await submit(channel, left.id, 'SEND @neutral')
-  await until(
-    async () =>
-      (await history(channel, left.id)).filter(
-        (item) => item.type === 'other' && item.kind === 'board.reply',
-      ).length === 2,
+  expect(await historyText(channel, left.id)).toMatch(
+    /#\d+ \(@neutral\) cannot answer messages: it has no agent_message tool\. Send with reply: false if you need no answer\./,
   )
+  await submit(channel, left.id, 'INFORM @neutral')
+  await until(async () => {
+    for (const conversation of await channel.conversations.list())
+      if (
+        new RegExp(`Answer: Message from #${left.id}[^\\n]*:\\nOrdinary notice`).test(
+          await historyText(channel, conversation.id),
+        )
+      )
+        return true
+    return false
+  })
+  expect(
+    (await history(channel, left.id)).filter(
+      (item) => item.type === 'other' && item.kind === 'board.reply',
+    ),
+  ).toHaveLength(1)
   await expect(access(join(f.workspace, '.git'))).rejects.toThrow('ENOENT')
   expect(f.extensions.catalogue().missing).toEqual([])
 })

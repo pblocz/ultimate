@@ -145,7 +145,13 @@ async function fixture(
         harness: () => opened!.harness,
         metadata: Metadata,
         implement: () => {},
-        need: idleNeed,
+        need: (api: Parameters<typeof idleNeed>[0]) =>
+          api.name === 'conversations'
+            ? (new Proxy(idleNeed(api) as object, {
+                get: (target, key) =>
+                  key === 'concludedIn' ? async () => new Set() : Reflect.get(target, key),
+              }) as never)
+            : idleNeed(api),
         want: () => undefined,
         notice: (message: string) => errors.push(message),
         onOpen: (callback: () => Promise<void>) => {
@@ -989,14 +995,14 @@ describe('turns without an answer', () => {
       `Subagent ${other} ended its turn without an answer. Message it to continue.`,
     )
   })
-  it('wakes an idle parent with the answer to its one-way message, never to a reply-expecting one', async () => {
+  it('wakes an idle parent with final answers to both kinds of follow-up message', async () => {
     const f = await fixture()
     await call(f.opened, { action: 'start', agent: 'scout', task: 'Ready', background: true })
     await until(async () => (await reports(f.opened)).length === 1)
     await f.opened.harness.waitForIdle(context)
     const [child] = await children(f.opened)
     const handle = (await f.opened.harness.conversation(child.conversationId, context))!
-    // What message delivery submits: a two-way message gets a reply, a one-way one nothing.
+    // What message delivery submits after a follow-up from the parent.
     const deliver = async (id: number, reply: boolean, content: string) =>
       (
         await handle.submit(
@@ -1012,11 +1018,12 @@ describe('turns without an answer', () => {
         )
       ).wait(context)
     await deliver(1, true, 'Question')
-    await f.opened.harness.waitForIdle(context)
-    expect(await reports(f.opened)).toHaveLength(1)
-    await deliver(2, false, 'Rebase and report')
     await until(async () => (await reports(f.opened)).length === 2)
-    expect((await reports(f.opened))[1].model?.[0]).toMatchObject({
+    expect(JSON.stringify((await reports(f.opened))[1].model)).toContain('Child: Question')
+    await f.opened.harness.waitForIdle(context)
+    await deliver(2, false, 'Rebase and report')
+    await until(async () => (await reports(f.opened)).length === 3)
+    expect((await reports(f.opened))[2].model?.[0]).toMatchObject({
       content: `[subagent ${child.conversationId} (scout) answered] Returned model: faux/faux-1\nChild: Rebase and report`,
     })
     // The report started a parent run, which answered it.

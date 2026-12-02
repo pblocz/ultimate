@@ -931,16 +931,13 @@ export default function subagents(
       const childActions = Object.values(state.actions).filter(
         (candidate) => candidate.conversationId === submission.conversationId,
       )
-      // A one-way message from the parent, or its reply to the child's own question, has no
-      // reporter and no reply: without this, the answer it starts never reaches the parent,
-      // which stays idle. A pending reporter whose input was answered in the same run delivers
-      // that answer itself.
+      // Follow-ups from the parent have no reporter action. An existing reporter
+      // whose input was answered in the same run delivers that answer itself.
       const input = await tx.entry(submission.entry)
-      const message = input?.data as { from?: unknown; reply?: unknown } | undefined
+      const message = input?.data as { from?: unknown } | undefined
       let messaged =
         message?.from === parent &&
-        ((input?.kind === 'board.message' && message.reply === false) ||
-          input?.kind === 'board.reply')
+        (input?.kind === 'board.message' || input?.kind === 'board.reply')
       for (const action of childActions) {
         if (!messaged || action.status !== undefined) continue
         const sibling = await tx.submissionByRequest(
@@ -949,7 +946,7 @@ export default function subagents(
         )
         if (sibling?.status === 'done' && sibling.answer === submission.answer) messaged = false
       }
-      // Watchdog continuations also answer failed one-way messages, which have no reporter action.
+      // Watchdog continuations also answer failed messages, which have no reporter action.
       if (!messaged && !submission.requestId?.startsWith('watchdog-retry:')) {
         const action = childActions.at(-1)
         const interrupted = action?.status === 'interrupted'
@@ -1277,6 +1274,8 @@ export default function subagents(
                   title: shortTitle(text),
                   ...(args.agent ? {} : { adhoc: true as const }),
                   excludeTools: definition.tools?.includes('subagent') ? [] : ['subagent'],
+                  // A subagent can message its parent, whatever its definition lists.
+                  grantTools: ['agent_message'],
                   excludeExtensions: definition.tools?.includes('subagent') ? [] : ['subagents'],
                   ...(forkAt === undefined
                     ? {}

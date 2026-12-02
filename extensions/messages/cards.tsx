@@ -233,6 +233,7 @@ export function Bubble({
     (status === 'sending' && !writing) ||
     status === 'failed' ||
     status === 'stopped' ||
+    status === 'no reply' ||
     status === 'dismissed'
   // Prose on the page under a name line; what mounts beneath the text shares one quiet card.
   return (
@@ -387,7 +388,7 @@ export function StretchSummary({ rows, steps, working, entries }: CompactSummary
     0,
   )
   const counted = rows.filter(
-    (row) => backgroundRow(row, log) !== 'hidden' && row.entry.kind !== 'pi.system',
+    (row) => backgroundRow(row) !== 'hidden' && row.entry.kind !== 'pi.system',
   )
   const shas = [
     ...new Set(counted.flatMap((row) => (landed(row.entry) ? [landedSha(row.entry)] : []))),
@@ -395,7 +396,7 @@ export function StretchSummary({ rows, steps, working, entries }: CompactSummary
   const reloaded = counted.some((row) => row.entry.kind === 'prompt.build')
   const who = [
     ...new Set(
-      counted.flatMap((row) => (backgroundRow(row, log) === true ? counterparts(row, log) : [])),
+      counted.flatMap((row) => (backgroundRow(row) === true ? counterparts(row, log) : [])),
     ),
   ].filter((id) => id !== 'lander')
   const count = counted.length
@@ -563,13 +564,15 @@ export function BranchCall({ call, core }: { call: ToolCallView; core: ReactNode
   const state =
     id === undefined
       ? 'starting'
-      : message?.state === 'failed'
-        ? 'failed'
-        : message?.state === 'stopped'
-          ? 'stopped by the user'
-          : message?.state === 'answered'
-            ? 'reported back'
-            : 'working'
+      : message?.state === 'unanswered'
+        ? 'no reply'
+        : message?.state === 'failed'
+          ? 'failed'
+          : message?.state === 'stopped'
+            ? 'stopped by the user'
+            : message?.state === 'answered'
+              ? 'reported back'
+              : 'working'
   return (
     <Fold
       card={call.id}

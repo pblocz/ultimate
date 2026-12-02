@@ -22,7 +22,6 @@ import type {
 } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { rateLimited } from '@ultimate/lib/rate-limit.ts'
-import { Messages } from '@ultimate/ext/messages/api.ts'
 import type { Message } from '@ultimate/ext/messages/api.ts'
 import {
   Standing,
@@ -31,6 +30,7 @@ import {
   SubagentsWorkflow,
 } from '@ultimate/ext/subagents/api.ts'
 import { idleNote } from './idle.ts'
+import { quietWatch } from './quiet.ts'
 import { WatchdogApi } from './api.ts'
 import type { ReportedFailure } from './api.ts'
 import type { Failure } from './refs.ts'
@@ -434,16 +434,6 @@ export default function watchdog(host: ExtensionHost) {
           (inputs !== undefined || (input.entry > info.lower && input.entry <= info.upper)),
       )
       receipts.tasks[String(task.id)] = true
-      const messages = (await tx.doc(Messages, ROOT_CONVERSATION_ID)).messages
-      if (
-        runInputs.some((input) => {
-          const match = /^board:(\d+)$/.exec(input.requestId ?? '')
-          return (
-            match && messages.some((message) => message.id === Number(match[1]) && message.reply)
-          )
-        })
-      )
-        return
       const child = (await tx.conversation(task.conversationId))!
       // A failure must not open a new resident or run an agent that was not in use.
       const recipient =
@@ -545,12 +535,18 @@ export default function watchdog(host: ExtensionHost) {
       }
     }, context)
   })
+  const quiet = quietWatch(host)
   return defineExtension({
     name: 'watchdog',
-    tasks: [Watchdog],
+    tasks: [Watchdog, quiet.task],
     hooks: [
       hook(GenerationTask, {
+        onYield: async (_answer, api, ctx) => {
+          await quiet.schedule(api.conversationId, api.taskId, ctx)
+          return undefined
+        },
         beforeInput: async (_input, { tx, conversationId }) => {
+          await quiet.input(tx, conversationId)
           const coordinator = host.want(SubagentsWorkflow)?.coordinatorName?.()
           const standing = await tx.doc(Standing, ROOT_CONVERSATION_ID)
           if (

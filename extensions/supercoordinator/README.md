@@ -26,6 +26,11 @@ events carry IDs and an outcome, not text. The reactor reads the bounded message
 pruned, the note names only the message ID and the outcome. A note is a passive write. It does not start or steer a
 model turn. Without a bound coordinator, the reactor writes nothing and creates no conversation.
 
+### User input in a branch
+
+When the user types directly in a branch, its starter gets a passive note: “The user wrote in #id.” Inputs that
+share a run share one note. It goes to the recorded starter, not necessarily to @ultimate, and starts no turn.
+
 ## Automation escalation alerts
 
 The reactor matches `automations.escalated` by name, so this extension loads without the Automations folder. For each

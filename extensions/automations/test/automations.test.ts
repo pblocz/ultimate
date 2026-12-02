@@ -382,7 +382,7 @@ it('keeps subagent for a definition that lists it, as subagent start does', asyn
     const child = (await f.opened.harness.conversation(run.conversationId!, context))!
     return (await child.agent(context)).tools.map((t) => t.name)
   }
-  expect(await tools('delegator')).toEqual(['hold', 'subagent'])
+  expect(await tools('delegator')).toEqual(['agent_message', 'hold', 'subagent'])
   expect(await tools('inheritor')).not.toContain('subagent')
 })
 

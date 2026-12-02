@@ -1,6 +1,6 @@
 /** The `branch` tool: start a lineage branch and send it its first message. */
 import { bool, num, obj, opt, str } from '@earendil-works/pi-schema'
-import { configure, defineTool, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
+import { AgentDoc, configure, defineTool, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { ConversationId } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import {
@@ -14,16 +14,17 @@ import { Family } from '@ultimate/ext/models/api.ts'
 import { readFamilies } from '@ultimate/lib/families-settings.ts'
 import { LineageApi, Roots } from '@ultimate/ext/lineage/api.ts'
 import { actingAs } from '@ultimate/lib/acting-as.ts'
-import { Messages, MessagesApi, Started } from '@ultimate/ext/messages/api.ts'
+import { MessagesApi, Started } from '@ultimate/ext/messages/api.ts'
 import { imagesParameter } from '@ultimate/lib/entries.ts'
-import { isOwed } from '@ultimate/lib/message-state.ts'
+
+const workflowTools = ['conclude', 'agent_message', 'note', 'workspace']
 
 export const branchTool = (host: ExtensionHost) =>
   defineTool({
     name: 'branch',
     deferred: true,
     description:
-      "Start a lineage branch. Its answer returns to you as a reply. Give it a title: one short line naming the work (at most 60 characters), shown in the sidebar and the tally until its summary renames it; without one, the prompt's first 80 characters name it. family names a model family the coordinator runs on instead of its own.",
+      "Start a lineage branch. The branch messages you when it needs you, and concludes with a result. Give it a title: one short line naming the work (at most 60 characters), shown in the sidebar and the tally until its summary renames it; without one, the prompt's first 80 characters name it. family names a model family the coordinator runs on instead of its own.",
     parameters: obj({
       prompt: str({ minLength: 1 }),
       title: opt(str({ minLength: 1, maxLength: 60 })),
@@ -86,29 +87,26 @@ export const branchTool = (host: ExtensionHost) =>
           },
           ctx,
         )
-        // The fork has no input yet. Its instructions come from the definition; its tools stay inherited, plus the
-        // deferred ones the definition names (an overlay's `addTools: [debug]`).
+        // The fork has no input yet. Set the definition's instructions and deferred tools before delivery.
         await host.harness().commit(async (tx) => {
           await configure(tx, branch.id, {
             instructions: coordinator.instructions,
-            ...(modelTools && 'add' in modelTools && modelTools.add?.length ? { modelTools } : {}),
+            modelTools,
           })
           ;(await tx.doc(host.metadata, branch.id)).label = 'coordinator'
           ;(await tx.doc(Family, branch.id)).name = definitionFamily(coordinator, change)
+          const agent = await tx.doc(AgentDoc, branch.id)
+          const filter = agent.modelTools
+          // An exact list selects all offered tools. An add list only loads deferred tools.
+          agent.modelTools = Array.isArray(filter)
+            ? [...new Set([...filter, ...workflowTools])]
+            : {
+                remove: filter?.remove?.filter((name) => !workflowTools.includes(name)) ?? [],
+                add: [...new Set([...(filter?.add ?? []), 'conclude'])],
+              }
           const started = await tx.doc(Started, branch.id)
           started.by = from
-          // An agent's request the starter still owes an answer (send.ts's test for what is owed) is what the branch
-          // works on: its result reaches that agent once it is concluded (route.ts). Without the link, a result routed
-          // to a concluded branch reached no one (danielgriesser.com #13859/15161, @writer's briefing).
-          const owed = (await tx.doc(Messages, ROOT_CONVERSATION_ID)).messages.findLast(
-            (m) => m.to === from && m.from !== 'user' && isOwed(m),
-          )
-          if (owed && owed.from !== 'user')
-            started.serves = {
-              message: owed.id,
-              from: owed.from,
-              ...(owed.remote ? { remote: owed.remote } : {}),
-            }
+          started.at ??= Date.now()
         }, ctx)
         id = await api.memo('branch-id', branch.id, ctx)
       }
@@ -117,7 +115,7 @@ export const branchTool = (host: ExtensionHost) =>
         {
           to: `#${id}`,
           text: input.prompt,
-          reply: true,
+          reply: false,
           ...(input.images === undefined ? {} : { images: input.images }),
           imagesFrom: api.conversationId,
         },

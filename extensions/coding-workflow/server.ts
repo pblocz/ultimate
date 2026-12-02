@@ -1,14 +1,7 @@
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import type { Context } from '@earendil-works/chord/context'
-import {
-  defineExtension,
-  GenerationTask,
-  hook,
-  LiveDoc,
-  ROOT_CONVERSATION_ID,
-  section,
-} from '@earendil-works/pi-durable'
-import type { ConversationId, GenerationResult, TaskId, Tx } from '@earendil-works/pi-durable'
+import { defineExtension, LiveDoc, ROOT_CONVERSATION_ID, section } from '@earendil-works/pi-durable'
+import type { ConversationId, Tx } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { actingAs } from '@ultimate/lib/acting-as.ts'
 import { LineageApi } from '@ultimate/ext/lineage/api.ts'
@@ -17,11 +10,12 @@ import { OnboardingWorkflow } from '@ultimate/ext/onboarding/api.ts'
 import { SubagentsApi } from '@ultimate/ext/subagents/api.ts'
 import { Branches, WorkspacesApi } from '@ultimate/ext/workspaces/api.ts'
 import { branchTool } from './branch.ts'
+import { concludeTool } from './conclude.ts'
 import { conductSections } from './conduct.ts'
-import { servesLine, starterOf } from './addresses.ts'
+import { starterOf } from './addresses.ts'
 import { onboardingWorkflow } from './onboarding.ts'
 import { posted } from './posted.ts'
-import { reported, route, working } from './route.ts'
+import { route, working } from './route.ts'
 
 /** The user's actual input that started the current run, retained as the settlement source. */
 async function runInput(host: ExtensionHost, id: ConversationId, ctx: Context) {
@@ -46,11 +40,10 @@ export default function codingWorkflow(host: ExtensionHost) {
   host.implement(Branches, {
     starter: (id, ctx) => starterOf(host, id, ctx),
     working: (tx, id) => working(tx, id),
+    submitting: (tx, id) => host.need(WorkspacesApi).submitting(tx, id),
   })
   host.implement(MessagesWorkflow, {
     primary: async (tx) => (await coordinatorOf(BACKGROUND_CONTEXT, tx))?.id,
-    starter: (id, ctx) => starterOf(host, id, ctx),
-    replyAwaits: async (tx, from, to) => (await tx.doc(Started, from as ConversationId)).by === to,
     canMessageUser: async (tx, from) =>
       (await coordinatorOf(BACKGROUND_CONTEXT, tx))?.id === from ||
       (await tx.doc(Started, from)).by !== undefined,
@@ -64,7 +57,6 @@ export default function codingWorkflow(host: ExtensionHost) {
           throw new Error(`#${id} is a tally and takes no inputs; use note instead`)
       }
     },
-    servesLine,
     questionContext: async (tx, id) => {
       const all = (await coordinatorOf(BACKGROUND_CONTEXT, tx))?.id === id
       return {
@@ -106,24 +98,23 @@ export default function codingWorkflow(host: ExtensionHost) {
       const upward =
         starter === undefined
           ? ''
-          : ` #${starter} started you: when you stop with nothing under way (no subagent, landing or reply pending), your final answer goes to it and wakes it; while work is under way it arrives as a note, and so do your one-way messages to it.`
-      return `Use agent_message to contact #id or @name. ${allowed} can ask_user and report_user. Ordinary chats can ask_user when Questions is enabled. Messages wake their recipient; its answer returns as a reply and wakes you. After an agent_message, end your turn instead of waiting. ask_user is different: the call waits and returns the user's answer as its result. A one-way message (reply: false) gets no answer; use reply: true when you need one. Inputs identify their sender; answer here to reply automatically. An agent_message to an agent you still owe an answer becomes that answer and ends your run; use it only to attach images.${upward}\n${agents.map((a) => `@${a.name} — ${a.description}`).join('\n')}`
+          : ` #${starter} started you. Ask it for a decision with agent_message, then end your turn. Before workspace submit, leave it a note with your report. The landing card wakes your starter. If you finish without a landing, use conclude {text, wake: true} to send your result and end the branch. Concluding stops your other work. A later message resumes you.`
+      return `${allowed} can ask_user and report_user. Ordinary chats can ask_user when Questions is enabled. The ask_user call waits for the user's answer and returns it as its result. An agent_message with reply: true (the default) needs a recipient that can answer with agent_message. A recipient without agent_message rejects it, so use reply: false for it.${upward}\n${agents.map((a) => `@${a.name}: ${a.description}`).join('\n')}`
     },
     sideChatMessage: async (input) => {
       await host
         .need(LineageApi)
         .leaveNote(
           input.from,
-          `Side chat #${input.conversation} messaged #${input.to} (reply comes here): ${input.text.split('\n')[0].slice(0, 160)}`,
+          `Side chat #${input.conversation} messaged #${input.to} (any explicit reply goes to this conversation): ${input.text.split('\n')[0].slice(0, 160)}`,
           { from: input.conversation, requestId: input.requestId },
         )
     },
-    awaitsReport: async (tx, id, read) => (await reported(host, tx, id, read)).branches.length > 0,
   })
   return defineExtension({
     name: 'coding-workflow',
-    tasks: [route(host)],
-    tools: [branchTool(host)],
+    tasks: [route()],
+    tools: [branchTool(host), concludeTool(host)],
     sections: [
       // Ordinary chats and the conversations that work for them keep the neutral prompt.
       ...conductSections(host),
@@ -133,37 +124,6 @@ export default function codingWorkflow(host: ExtensionHost) {
           ? `For coding work, build, verify, and report. Put project-specific tools, panels, agents, and skills in ${input.env?.cwd ?? input.agent.cwd ?? host.projectRoot}/.ultimate/, and personal ones in ~/.ultimate/.`
           : undefined,
       ),
-    ],
-    hooks: [
-      hook(GenerationTask, {
-        onYield: async (_answer, api, ctx) => {
-          let by = (await api.snapshot(Started, api.conversationId, ctx))?.by
-          const down = by === undefined && (await coordinatorOf(ctx))?.id === api.conversationId
-          if (down) by = api.conversationId
-          if (by === undefined) return undefined
-          await host.harness().commit(async (tx) => {
-            // Record one observer for each generation in the same transaction as the task.
-            const started = await tx.doc(Started, api.conversationId)
-            if (started.yielded !== undefined && started.yielded >= api.taskId) return
-            started.yielded = api.taskId
-            await tx.createTask(
-              route(host),
-              {
-                generation: api.taskId as TaskId<GenerationResult>,
-                inputs: [...((await tx.doc(LiveDoc, api.conversationId)).run?.inputs ?? [])],
-                by,
-                ...(down ? { down } : {}),
-              },
-              {
-                ownership: { kind: 'conversation' },
-                conversationId: api.conversationId,
-                background: true,
-              },
-            )
-          }, ctx)
-          return undefined
-        },
-      }),
     ],
   })
 }

@@ -8,7 +8,7 @@
  */
 import { defineSignal } from '@earendil-works/pi-durable'
 import type { TaskId } from '@earendil-works/pi-durable'
-import { arr, obj, opt, str } from '@earendil-works/pi-schema'
+import { arr, num, obj, opt, str } from '@earendil-works/pi-schema'
 import { strEnum } from '@ultimate/lib/schema.ts'
 import type { Question } from './refs.ts'
 
@@ -66,6 +66,7 @@ export const QuestionAnswered = defineSignal({
   schema: obj({
     outcome: strEnum(['answered', 'dismissed']),
     text: str(),
+    at: opt(num()),
     answers: arr(
       obj({
         ref: opt(str()),
@@ -78,7 +79,7 @@ export const QuestionAnswered = defineSignal({
 })
 
 /** The park marker on the question's message: the call waiting on it, its signal key, and when that wait gives up. */
-export type Parked = { task: TaskId; signalKey: string; deadline: number }
+export type Parked = { task: TaskId; signalKey: string; deadline: number; system?: true }
 
 /** A whole card's answer, as the message records it while the answer commits. */
 export const answerOf = (

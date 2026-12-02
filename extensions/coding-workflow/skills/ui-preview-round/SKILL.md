@@ -7,7 +7,7 @@ description: Run a preview round for UI work that lands only with the user's app
 
 UI polish lands only when the user approved it on a running preview. Checks, a review or your own screenshots are not
 approval, and one approval covers one round. On a hands-off goal @ultimate approves in the user's place, from your
-screenshots: send them with the request.
+screenshots. Send them with `agent_message` and wait for an explicit `agent_message {re}` reply. Otherwise ask the user on your `ask_user` card.
 
 1. **Commit the round** in your branch. A preview runs your checkout as it is on disk; committing keeps each round
    recoverable.
@@ -24,4 +24,4 @@ screenshots: send them with the request.
    (approve as is, or change something).
 6. **Iterate**: each change is a new commit and a new round; keep the same preview running.
 7. **On approval**: remove anything only the preview needed, `instance stop`, then `workspace submit` with the
-   divergence. Report the landing in your final answer.
+   divergence. Leave your starter a `note` with your report before submitting. The landing card wakes your starter.

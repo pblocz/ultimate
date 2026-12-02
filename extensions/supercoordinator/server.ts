@@ -5,6 +5,7 @@ import { SubagentsApi, SubagentsWorkflow } from '@ultimate/ext/subagents/api.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { subscribeToEscalations } from './escalations.ts'
 import { notice } from './notice.ts'
+import { subscribeToBranchInput } from './user-input.ts'
 import { subscribeToBranchQuestions } from './questions.ts'
 
 const name = 'ultimate'
@@ -44,6 +45,6 @@ export default function supercoordinator(host: ExtensionHost) {
   subscribeToBranchQuestions(host)
   return defineExtension({
     name: 'supercoordinator',
-    tasks: [notice(host), subscribeToEscalations(host)],
+    tasks: [notice(host), subscribeToEscalations(host), subscribeToBranchInput(host)],
   })
 }

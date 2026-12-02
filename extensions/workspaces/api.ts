@@ -13,6 +13,8 @@ type Implementation = ReturnType<typeof workspaces>
 export type WorkspaceService = {
   /** The worktree of conversation `id` (path, branch, target, state), or undefined when it has none. */
   get: Implementation['get']
+  /** Inside `tx`: whether a submission still has a result to assign for `id`. */
+  submitting: Implementation['submitting']
   /** Give conversation `id` a new worktree of `cwd`'s repository inside `tx`; throws when `cwd` cannot be isolated. */
   create: Implementation['create']
   /** Fast-forward the worktree of `id`'s owner to the worktree tip of subagent `id`; returns what landed. */
@@ -36,8 +38,10 @@ export type { LandedData } from './refs.ts'
 export type BranchesService = {
   /** The conversation that started branch `id`, which hears that its submission landed. */
   starter(id: ConversationId, ctx: Context): Promise<number | undefined>
-  /** Inside `tx`: whether branch `id` has work of its own that will wake it again, so a landing leaves it open. */
+  /** Inside `tx`: whether branch `id` has work of its own that will wake it. */
   working(tx: Tx, id: ConversationId): Promise<boolean>
+  /** Inside `tx`: whether a submission is queued, landing or reporting for `id`. */
+  submitting(tx: Tx, id: ConversationId): Promise<boolean>
 }
 /** What a landing asks about the branch it landed; messages provides it. `want` it. */
 export const Branches = defineApi<BranchesService>()('workspaces.branches')

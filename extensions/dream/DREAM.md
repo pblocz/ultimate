@@ -7,7 +7,7 @@ The user decides each proposal with @ultimate; approved ones become ordinary bra
 @ultimate prepares a fresh chapter and the user falls asleep into it. Nothing changes code, memory or storage by
 itself.
 
-A dream is ordinary work: one branch, its answer, the user's decisions, ordinary branches for what they approve. There
+A dream is ordinary work: one branch, its proposals, the user's decisions, ordinary branches for what they approve. There
 is no session to track. Dream's actions, called with codemode `ultimate.action('dream', name, args)`: `prepare
 {chapter, learned, handoff}` and `stats` (tool numbers from the trace, no model). The trace keeps only about the last
 7 days, so `stats` and `ultimate.trace` see only that window, and `stats` counts only tool calls; older failures and
@@ -40,8 +40,8 @@ Then end your turn with one line to the user. Other work may keep running: the d
 
 ### Decide
 
-The dream branch answers with its journal and its proposals as a `Decisions:` block. Weigh in like on any branch's
-decisions: answer "ask the user" with your picks, and the dream branch asks them in its own conversation, the three
+The dream branch sends its journal and a `Decisions:` block with `agent_message`. Answer with
+`agent_message {re}`. Say "ask the user" with your picks, and the dream branch asks them in its own conversation, the three
 learned lines first; at night they wait for the morning. Their answer reaches you as a note. Only during a hands-off
 goal do you decide them in the user's place ("decided"): decide each as the user would (keep what is evidenced and
 small; skip what is risky or vague), with one line on why. For each approved one:
@@ -85,7 +85,7 @@ You coordinate the dream. You change nothing: no code, no memory, no settings. Y
 1. Run the six passes in parallel, each as a `dream-pass` subagent (background), with its pass name, the handoff and
    the brief below.
 2. Check each report against its evidence; drop what does not hold up.
-3. Answer @ultimate with the journal and the proposals:
+3. Send the journal and the proposals to your starter with `agent_message`, then end your turn:
    - three `learned` lines in Ultimate's own voice ("I learned…", "I keep…", "I'd like…");
    - the journal: one short section per pass, with its evidence;
    - each proposed change once: an id (a slug), its pass, a one-line title saying what changes, size (S/M/L), risk,
@@ -94,9 +94,7 @@ You coordinate the dream. You change nothing: no code, no memory, no settings. Y
    - a proposed name for the next chapter;
    - the proposals as one `Decisions:` block, one numbered item per proposal (`(a) do it; (b) skip.`), each naming its
      id, then `My picks:`.
-4. When @ultimate answers "ask the user", ask them with one card (`ask_user {text, questions}`), the three
-   learned lines first in its text and @ultimate's picks marked `recommended`; the call returns the answer, and @ultimate
-   reads it too. Report it in one line.
+4. When @ultimate replies "ask the user", use one `ask_user {text, questions}` card. Put the three learned lines first and mark its picks `recommended`. The call returns the answer. If @ultimate replies "decided", use that decision instead. Finish with `conclude {text, wake: true}`. Say which proposals were approved.
 
 ### The passes
 
@@ -105,24 +103,24 @@ Every pass starts from @ultimate's handoff in its brief, then reads with codemod
 `#conversation/entry`, a trace error, a commit or `path:line`. Conversation summaries and abstracts (in the root's
 tally, `ultimate.entries(<root>)`) are the cheap way in; open a conversation only where they point at something.
 
-- **memory** — distil the project memory: memories that are outdated, contradicted, duplicated or too vague; lessons
+- **memory**: distil the project memory: memories that are outdated, contradicted, duplicated or too vague; lessons
   that later conversations taught but nobody remembered. Output add/update/delete ops, each with reason and evidence
   (the memory review in extensions/lineage/README.md). Never drop or weaken the memory about the user.
-- **failures** — what failed often: `watchdog.failure` cards, tool and action errors in the trace, retries, reactor
+- **failures**: what failed often: `watchdog.failure` cards, tool and action errors in the trace, retries, reactor
   failures, lander rejections, runs the user had to stop. Group by cause; for the top ones propose a fix.
-- **tools** — `stats` gives calls, failures, mean duration and enabled tools never called. Explain the numbers: why a
+- **tools**: `stats` gives calls, failures, mean duration and enabled tools never called. Explain the numbers: why a
   tool fails, which are slow, which unused ones should be taught or removed, what agents did by hand that a tool
   should do.
-- **corrections** — what the user had to say more than once, corrections of the agents' work, and the wishes: what
+- **corrections**: what the user had to say more than once, corrections of the agents' work, and the wishes: what
   Ultimate itself would like to have or be able to do, from friction seen in old conversations.
-- **codify** — memories that should stop depending on being remembered and become how the harness works. For each
+- **codify**: memories that should stop depending on being remembered and become how the harness works. For each
   candidate propose one of: code (a behaviour or default), a lint rule or check (only enforcement the user asked for;
   `no-guards` keeps most rules in prompts), agent definitions or docs (an instruction rather than a project fact), a
   skill (a multi-step procedure agents repeat across conversations but need only sometimes: clone `skills/`, the
   project's `.ultimate/skills/` or the user's `~/.ultimate/skills/`), or stays a memory (context about the project or
   the user). Say the memory delete or update that follows once it is codified. Also check the skills that exist: one
   that is stale, duplicated or never read gets an update or removal proposal.
-- **project** — what Ultimate could do better in this project's own work. Read the root's tally (abstracts and
+- **project**: what Ultimate could do better in this project's own work. Read the root's tally (abstracts and
   landings), the project's conversations and `git log`, and look for what repeats: steps agents did by hand again and
   again (the same commands, checks, lookups, setup), what the user asked for more than once, and where branches got
   stuck on something specific to the project (dev server, test data, environment, deploy). Each proposal says what

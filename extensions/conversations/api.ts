@@ -5,7 +5,7 @@
 import type { Context } from '@earendil-works/chord/context'
 import type { AssistantMessage } from '@earendil-works/pi-ai'
 import { defineDoc } from '@earendil-works/pi-durable'
-import type { ConversationId, Tx } from '@earendil-works/pi-durable'
+import type { ConversationId, TaskId, Tx } from '@earendil-works/pi-durable'
 import { defineApi } from '@ultimate/shared/extension-api.ts'
 import { ContextDoc, MarksDoc } from './refs.ts'
 import type { AgentMarkStyle, ContextUsage } from './refs.ts'
@@ -26,10 +26,38 @@ export type ConversationsService = {
   /** Read concluded conversations inside an existing transaction, including its pending changes. */
   concludedIn(tx: Tx): Promise<Set<ConversationId>>
   /**
-   * Conclude top-level conversations `ids` inside `tx`, as the Conclude action does before it frees their resources
-   * through `Release`; throws for unknown and owned conversations, roots and standing agents.
+   * Conclude `ids`, stop their trees and previews, and release clean checkouts. `keep` and `callerTool` name
+   * the generation and its calling tool to spare; release then waits for the generation in a background task.
+   * The legacy action passes `from`; when it is inside the tree, no tasks are stopped. Queued inputs of
+   * the top-level conversations are never withdrawn. Returns the stopped conversations, previews and kept work.
+   * Rejects for invalid targets or a failed stop or release; the conclusion commit is not undone by a later failure.
    */
-  concludeIn(tx: Tx, ids: ConversationId[]): Promise<void>
+  conclude(
+    ids: ConversationId[],
+    options: { keep?: TaskId; callerTool?: TaskId; from?: number },
+    ctx: Context,
+  ): Promise<{
+    concluded: ConversationId[]
+    stopped: number[]
+    previews: string[]
+    kept: KeptWork[]
+  }>
+  /**
+   * Conclude top-level conversations `ids` inside `tx`, as the Conclude action does before it frees their resources
+   * through `Release`; throws for unknown and owned conversations. With `beforeWrite`, roots and standing
+   * agents return false instead of throwing. The callback runs after validation and before conclusion writes.
+   */
+  concludeIn(
+    tx: Tx,
+    ids: ConversationId[],
+    options?: { beforeWrite?: (concluded: boolean) => Promise<void> },
+  ): Promise<boolean>
+  /** Finish a committed conclusion. Do not stop work admitted after `through`, if supplied. */
+  stopConcluded(
+    ids: ConversationId[],
+    options: { keep?: TaskId; callerTool?: TaskId; through?: TaskId },
+    ctx: Context,
+  ): Promise<void>
   /** The summary model to ask now, from settings; undefined while none is valid and available. */
   summaryModel(): Promise<SummaryModel | undefined>
   /** The summary model with why: the configured one, a fallback for a default without a login, or why none runs. */
@@ -61,6 +89,18 @@ export type ConversationsService = {
    */
   generatedTitle(tx: Tx, id: ConversationId, title: string): Promise<void>
 }
+/**
+ * Prepare a conclusion listener's reads before the first table write. Its returned function stages changes
+ * after conclusion in the same transaction. A rejection at either point rolls the transaction back.
+ */
+export const OnConclude = defineApi<{
+  prepare(
+    tx: Tx,
+    ids: readonly ConversationId[],
+    concluded: ReadonlySet<ConversationId>,
+  ): Promise<() => Promise<void>>
+}>()('conversations.on-conclude')
+
 export type TreesService = {
   /** The root of the tree conversation `id` belongs to, or undefined outside any tree. */
   rootOf(id: number, ctx: Context): Promise<number | undefined>

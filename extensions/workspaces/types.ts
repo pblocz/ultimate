@@ -1,3 +1,4 @@
+import type { SubmitWait } from './parked.ts'
 import type { ConversationSubject } from '@ultimate/ext/conversations/types.ts'
 
 /** The worktree attached to a conversation. */
@@ -21,6 +22,7 @@ export type QueueEntry = {
   /** Latest submitting conversation entry when submit was called. */
   at: number
   divergence: string
+  wait?: SubmitWait
   state: 'queued' | 'landing'
   subject?: ConversationSubject
   step?: string
@@ -28,6 +30,8 @@ export type QueueEntry = {
   steps: LanderStep[]
   /** What its fast-forward landed: recorded with it, so any later lander task pushes and reports that. */
   landed?: Landed
+  /** Git and checks are finished; the lander has not assigned the result yet. */
+  report?: { text: string; outcome: LanderOutcome }
 }
 /** A submission's landing: the target moved from `base` to `sha`, which brought `commits` and `paths`. */
 export type Landed = {

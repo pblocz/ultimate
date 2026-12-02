@@ -7,7 +7,7 @@ import {
   fauxToolCall,
 } from '@earendil-works/pi-ai/providers/faux'
 import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
-import { configure, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
+import { configure, LiveDoc, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { ConversationId } from '@earendil-works/pi-durable'
 import { context } from '../server/harness.ts'
 import { Metadata } from '../server/metadata.ts'
@@ -16,7 +16,16 @@ import { Branch, Roots } from '../extensions/lineage/api.ts'
 import { rootOf } from '../extensions/lineage/server.ts'
 import { Standing } from '../extensions/subagents/api.ts'
 import { parseDefinition } from '../lib/agents.ts'
-import { fauxServer, seedTally, sourceCopy, temp, removeTemp, until, post } from './helpers.ts'
+import {
+  fauxServer,
+  seedTally,
+  sourceCopy,
+  temp,
+  removeTemp,
+  until,
+  post,
+  held,
+} from './helpers.ts'
 
 type Server = Awaited<ReturnType<typeof fauxServer>>
 // The tests below run concurrently in one worker thread, so each test's time includes the server starts of up to four
@@ -69,12 +78,27 @@ async function fixture(onRequest?: (text: string, home: string) => Promise<void>
       faux: fauxProvider({ models: [{ id: 'faux-1' }, { id: 'faux-think', reasoning: true }] }),
     })
     servers.push(server)
-    const route: FauxResponseFactory = async (transcript) => {
+    const route: FauxResponseFactory = async (transcript, ...args) => {
       server.host.faux!.appendResponses([route])
       const last = transcript.messages.findLast((message) => message.role !== 'system')!
       const text = textOf(last.content)
       requests.push(text)
       await onRequest?.(text, home)
+      const question =
+        /^Message from #(\d+)[^\n]*:\n(Roll(?: after edit)?)\n.*agent_message \{re: (\d+)\}/.exec(
+          text,
+        )
+      if (last.role === 'user' && question)
+        return fauxAssistantMessage(
+          [
+            fauxToolCall('agent_message', {
+              to: `#${question[1]}`,
+              re: Number(question[3]),
+              text: `Ready: ${question[2]}`,
+            }),
+          ],
+          { stopReason: 'toolUse' },
+        )
       if (last.role === 'user' && text.startsWith('BRANCH '))
         return fauxAssistantMessage([fauxToolCall('branch', JSON.parse(text.slice(7)))], {
           stopReason: 'toolUse',
@@ -83,6 +107,24 @@ async function fixture(onRequest?: (text: string, home: string) => Promise<void>
         return fauxAssistantMessage([fauxToolCall('codemode', { code: text.slice(5) })], {
           stopReason: 'toolUse',
         })
+      if (last.role === 'user' && text.startsWith('CONCLUDE '))
+        return fauxAssistantMessage([fauxToolCall('conclude', JSON.parse(text.slice(9)))], {
+          stopReason: 'toolUse',
+        })
+      if (last.role === 'user' && text === 'Start a scout')
+        return fauxAssistantMessage(
+          [
+            fauxToolCall('subagent', {
+              action: 'start',
+              agent: 'worker',
+              isolate: 'none',
+              background: true,
+              task: 'Hold the scout',
+            }),
+          ],
+          { stopReason: 'toolUse' },
+        )
+      if (last.role === 'user' && text.includes('Hold the scout')) return held(transcript, ...args)
       if (last.role === 'user' && text.startsWith('SEND '))
         return fauxAssistantMessage([fauxToolCall('agent_message', JSON.parse(text.slice(5)))], {
           stopReason: 'toolUse',
@@ -188,9 +230,7 @@ it.concurrent('ships a resident Ultimate definition with valid tools; standing a
   ).not.toContain('branch')
 })
 
-// Regression: a branch @ultimate started through codemode's lineage action got a plain prompt, so its answer never
-// reached @ultimate. The action is gone; agents start branches with the `branch` tool.
-it.concurrent('has no lineage action that starts a branch without routing its answer', async () => {
+it.concurrent('does not expose a lineage action that starts a branch', async () => {
   const f = await fixture()
   await seedTally(f.server.harness)
   const ultimate = await f.subagents.standing('ultimate', context)
@@ -210,7 +250,7 @@ it.concurrent('has no lineage action that starts a branch without routing its an
   ).toBe(false)
 })
 
-it.concurrent('starts a lineage branch with a message input and caller attribution, returns its answer, and selects roots', async () => {
+it.concurrent('starts a lineage branch with a one-way task, keeps its answer local, and selects roots', async () => {
   const f = await fixture()
   await seedTally(f.server.harness)
   const ultimate = await f.subagents.standing('ultimate', context)
@@ -231,15 +271,28 @@ it.concurrent('starts a lineage branch with a message input and caller attributi
   )
   const message = (await log(f.server)).find((m) => m.text === 'Explore the task')!
   const branch = message.to as ConversationId
-  await until(async () =>
-    (await entries(f.server, ultimate)).some((entry) => entry.kind === 'board.reply'),
+  await until(
+    async () => (await log(f.server)).find((m) => m.id === message.id)?.state === 'delivered',
   )
+  await f.server.harness.waitForIdle(context)
+  expect(message.reply).toBe(false)
+  const branchEntries = await entries(f.server, branch)
+  const answer = branchEntries.findLast((entry) => entry.kind === 'pi.assistant')
+  expect(answer?.model?.[0].content).toEqual([
+    { type: 'text', text: expect.stringMatching(/^Answer: Message from .*:\nExplore the task$/) },
+  ])
+  expect((await log(f.server)).filter((m) => m.from === branch)).toEqual([])
+  const starterEntries = await entries(f.server, ultimate)
+  expect(
+    starterEntries.some((entry) => entry.kind === 'board.reply' || entry.kind === 'board.message'),
+  ).toBe(false)
+  expect(JSON.stringify(starterEntries)).not.toContain('Answer: Message from')
   expect(await f.server.harness.snapshot(Branch, branch, context)).toMatchObject({
     branch: { from: 1, intent: 'Explore the task' },
   })
-  expect(
-    (await entries(f.server, branch)).filter((entry) => entry.kind === 'board.message'),
-  ).toMatchObject([{ data: { from: ultimate, text: 'Explore the task', reply: true } }])
+  expect(branchEntries.filter((entry) => entry.kind === 'board.message')).toMatchObject([
+    { input: true, data: { from: ultimate, text: 'Explore the task', reply: false } },
+  ])
   expect(await f.server.harness.snapshot(Metadata, branch, context)).toMatchObject({
     title: 'Explore the task',
     label: 'coordinator',
@@ -329,29 +382,181 @@ it.concurrent('starts a lineage branch with a message input and caller attributi
   expect(overridden.tools.map((tool) => tool.name)).toEqual(
     configured.tools.map((tool) => tool.name).filter((name) => name !== 'debug'),
   )
-  // The branch's later run (woken by its child's reply) routes its answer to its starter as a note.
-  await until(async () =>
-    (await log(f.server)).some(
-      (m) =>
-        m.from === branch &&
-        m.to === ultimate &&
-        m.text === `Tool result: Branch #${sameTree.to} started; message ${sameTree.id} sent.`,
-    ),
-  )
-  await until(async () =>
-    (await entries(f.server, ultimate)).some((entry) =>
-      JSON.stringify(entry).includes(`Branch #${sameTree.to} started`),
-    ),
-  )
   await f.server.harness.commit(async (tx) => {
     ;(await tx.doc(Roots, ROOT_CONVERSATION_ID)).roots = []
   }, context)
   await ask(f.server, ultimate, 'BRANCH ' + JSON.stringify({ prompt: 'No roots', isolated: false }))
-  // The refusal is a tool result in @ultimate's transcript; a note may join the same request after it.
   await until(async () =>
     (await entries(f.server, ultimate)).some((entry) =>
       JSON.stringify(entry).includes('Choose a root. Roots: (none)'),
     ),
+  )
+})
+
+it.concurrent.each(['denyTools: [agent_message, note, workspace]', 'tools: [read]'])(
+  'offers the workflow tools to a branch with %s',
+  async (tools) => {
+    const f = await fixture()
+    await seedTally(f.server.harness)
+    const ultimate = await f.subagents.standing('ultimate', context)
+    await writeFile(
+      join(f.home, '.ultimate/agents/coordinator.md'),
+      `---\nname: coordinator\n${tools}\n---\nUse the project procedure.`,
+    )
+    await ask(f.server, ultimate, 'BRANCH ' + JSON.stringify({ prompt: 'Review', isolated: false }))
+    const message = (await log(f.server)).find((m) => m.text === 'Review')!
+    const branch = (await f.server.harness.conversation(message.to as ConversationId, context))!
+    const offered = (await branch.agent(context)).tools.map((tool) => tool.name)
+    expect(offered).toContain('agent_message')
+    expect(offered).toContain('note')
+    expect(offered).toContain('workspace')
+    expect(offered).toContain('conclude')
+    expect((await f.server.root.agent(context)).tools.map((tool) => tool.name)).not.toContain(
+      'conclude',
+    )
+  },
+)
+
+async function startConcludeBranch(
+  f: Awaited<ReturnType<typeof fixture>>,
+  starter: ConversationId,
+) {
+  await seedTally(f.server.harness)
+  await ask(f.server, starter, 'BRANCH ' + JSON.stringify({ prompt: 'Research', isolated: false }))
+  const id = (await log(f.server)).find((m) => m.text === 'Research')!.to as ConversationId
+  const branch = (await f.server.harness.conversation(id, context))!
+  await until(async () => (await log(f.server)).some((m) => m.to === id && m.state === 'delivered'))
+  await branch.waitForIdle(context)
+  return branch
+}
+
+it.concurrent.each(['action', 'tool'] as const)(
+  'closes both directions on conclude by %s, without waking the sender for the unanswered note',
+  async (path) => {
+    const f = await fixture(undefined, false)
+    const starter = await f.subagents.standing('ultimate', context)
+    const branch = await startConcludeBranch(f, starter)
+    const send = (from: ConversationId, to: ConversationId, text: string, reply = true) =>
+      ask(f.server, from, 'SEND ' + JSON.stringify({ to: `#${to}`, text, reply }))
+    await send(starter, branch.id, 'Any leads?')
+    await send(branch.id, starter, 'Any constraints?')
+    await until(async () =>
+      (await log(f.server))
+        .filter((m) => m.reply && (m.to === branch.id || m.from === branch.id))
+        .every((m) => m.state === 'delivered'),
+    )
+    await f.server.harness.waitForIdle(context)
+    const runs = (await entries(f.server, starter)).filter((e) => e.kind === 'pi.assistant').length
+    const incoming = (await log(f.server)).find((m) => m.text === 'Any leads?')!
+    const concluded = async () =>
+      (await f.server.host.uiState(context))['ext.conversations.concluded']
+    let status = 200
+    if (path === 'action') {
+      const res = await post(f.server, '/api/extensions/conversations/actions/conclude', {
+        args: { ids: [branch.id] },
+      })
+      status = res.status
+    } else {
+      await ask(f.server, branch.id, 'CONCLUDE {"text":"Results are ready","wake":true}')
+      await until(() => f.requests.some((text) => text.includes('\nResults are ready')))
+    }
+    expect(status).toBe(200)
+    expect(await concluded()).toContain(branch.id)
+    expect(
+      (await log(f.server))
+        .filter((m) => m.reply && (m.from === branch.id || m.to === branch.id))
+        .map((m) => m.state),
+    ).toEqual(['unanswered', 'unanswered'])
+    const notice = `#${branch.id} concluded without an answer to message ${incoming.id}.`
+    await until(async () =>
+      (await entries(f.server, starter)).some(
+        (e) => e.kind === 'board.message' && JSON.stringify(e.data).includes(notice),
+      ),
+    )
+    await f.server.harness.waitForIdle(context)
+    const starterEntries = await entries(f.server, starter)
+    expect(
+      starterEntries.find(
+        (e) => e.kind === 'board.message' && JSON.stringify(e.data).includes(notice),
+      )?.input,
+    ).not.toBe(true)
+    expect(starterEntries.filter((e) => e.kind === 'pi.assistant')).toHaveLength(
+      runs + (path === 'tool' ? 1 : 0),
+    )
+    const result = expect.objectContaining({ from: branch.id, to: starter, reply: false })
+    expect((await log(f.server)).filter((m) => m.text === 'Results are ready')).toEqual(
+      path === 'tool' ? [result] : [],
+    )
+    await send(starter, branch.id, 'Continue the research', false)
+    await until(() => f.requests.some((text) => text.includes('\nContinue the research')))
+    expect(await concluded()).not.toContain(branch.id)
+  },
+)
+
+it.concurrent('refuses workspace submit from Codemode before queuing', async () => {
+  const f = await fixture()
+  const id = f.server.root.id
+  await ask(
+    f.server,
+    id,
+    'CODE return await tools.workspace({action:"submit", divergence:"None"});',
+  )
+  expect(JSON.stringify(await entries(f.server, id))).toContain(
+    'a Codemode script cannot wait for the landing',
+  )
+})
+
+it.concurrent('conclude stops subagents but keeps its turn and the queued branch input', async () => {
+  const entered = Promise.withResolvers<void>()
+  const proceed = Promise.withResolvers<void>()
+  const f = await fixture(async (text) => {
+    if (text === 'CONCLUDE {}') {
+      entered.resolve()
+      await proceed.promise
+    }
+  }, false)
+  const starter = await f.subagents.standing('ultimate', context)
+  const branch = await startConcludeBranch(f, starter)
+  await ask(f.server, branch.id, 'Start a scout')
+  const run = async (id: ConversationId) =>
+    (await f.server.harness.snapshot(LiveDoc, id, context))?.run
+  const child = () =>
+    f.server.conversations().find((item) => item.parentConversationId === branch.id)?.id as
+      | ConversationId
+      | undefined
+  await until(async () => Boolean(child() && (await run(child()!))))
+  const closing = await branch.submit({ type: 'input', content: 'CONCLUDE {}' }, context)
+  await entered.promise
+  let followUp
+  let ownedInput
+  try {
+    const owned = (await f.server.harness.conversation(child()!, context))!
+    ownedInput = await owned.submit(
+      { type: 'input', content: 'Do not run this', whenBusy: 'followUp' },
+      context,
+    )
+    followUp = await branch.submit(
+      { type: 'input', content: 'Queued branch input', whenBusy: 'followUp' },
+      context,
+    )
+    expect((await followUp.status(context)).status).toBe('queued')
+    expect((await ownedInput.status(context)).status).toBe('queued')
+  } finally {
+    proceed.resolve()
+  }
+  expect(await closing.wait(context)).toMatchObject({ status: 'done' })
+  expect(await followUp.wait(context)).toMatchObject({ status: 'done' })
+  expect(await ownedInput.wait(context)).toMatchObject({ status: 'unanswered', reason: 'aborted' })
+  expect(await run(child()!)).toBeUndefined()
+  expect(
+    (await entries(f.server, branch.id))
+      .filter((e) => e.kind === 'pi.tool-result')
+      .map((e) => JSON.stringify(e)),
+  ).toContainEqual(expect.stringContaining('Branch concluded.'))
+  expect(f.requests).toContain('Queued branch input')
+  expect(f.requests).not.toContain('Do not run this')
+  expect((await f.server.host.uiState(context))['ext.conversations.concluded']).not.toContain(
+    branch.id,
   )
 })
 
@@ -368,7 +573,10 @@ it.concurrent('refreshes standing definitions for numeric-address deliveries', a
     'SEND ' + JSON.stringify({ to: `#${dice}`, text: 'Fresh delivery' }),
   )
   await until(async () =>
-    (await log(f.server)).some((m) => m.from === dice && m.text.includes('Fresh delivery')),
+    (await entries(f.server, dice)).some(
+      (entry) =>
+        entry.kind === 'board.message' && JSON.stringify(entry.data).includes('Fresh delivery'),
+    ),
   )
   expect(await (await f.server.harness.conversation(dice, context))!.agent(context)).toMatchObject({
     instructions: 'Edited numeric recipient.',
@@ -376,7 +584,7 @@ it.concurrent('refreshes standing definitions for numeric-address deliveries', a
   await f.server.harness.waitForIdle(context)
 })
 
-it.concurrent('refreshes standing definitions before delivering automatic replies', async () => {
+it.concurrent('refreshes standing definitions before delivering explicit replies', async () => {
   const f = await fixture(async (text, home) => {
     if (text.startsWith('Message from') && text.includes('\nRoll after edit\n'))
       await writeFile(

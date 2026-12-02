@@ -35,6 +35,8 @@ import {
 } from './refs.ts'
 import { githubRepo } from 'ultimate-project-git-support/github'
 import { sweepChecks } from './lander.ts'
+import { LandingResult, parked, Submitted } from './parked.ts'
+import type { SubmitPark } from './parked.ts'
 import { Workspaces, workspaces } from './workspaces.ts'
 import { workspaceChildOperations, workspaceNotReady, workspacePersona } from './subagents.ts'
 import { PersonaApplication } from '@ultimate/shared/persona-application.ts'
@@ -243,7 +245,7 @@ export default function workspaceExtension(host: ExtensionHost) {
       defineTool({
         name: 'workspace',
         description:
-          'Inspect your workspace and source tips, or submit your clean, verified tip to the lander (submit requires divergence from the original request).',
+          'Inspect your workspace and source tips, or submit your clean, verified tip (requires divergence from the original request). Submit when your work is done. The call waits for the landing. A landing concludes you and stops your work in flight: subagents, reporters, and previews. A failure returns here.',
         parameters: obj({
           action: strEnum(['status', 'submit']),
           divergence: opt(
@@ -253,24 +255,54 @@ export default function workspaceExtension(host: ExtensionHost) {
             }),
           ),
         }),
+        // Status only reads; submit commits a receipt with its queue entry and resumes from the same park.
+        replay: 'safe',
         async execute({ action, divergence }, api, caller) {
           if (action === 'status')
             return finish({
               conversationId: api.conversationId,
               workspace: await service.info(api.conversationId, caller),
             })
-          await api.commit(async (tx) => {
-            const row = await tx.conversation(api.conversationId)
-            if (
-              !row ||
-              row.owner ||
-              Object.values(
-                (await tx.doc(Workspaces, ROOT_CONVERSATION_ID)).landerConversations,
-              ).includes(api.conversationId)
+          if (api.callId.includes('/'))
+            throw new Error(
+              'Call workspace submit directly; a Codemode script cannot wait for the landing',
             )
-              throw new Error(`Only a top-level main conversation can ${action} its own workspace`)
-          }, caller)
-          return finish(await service.submit(api.conversationId, divergence ?? '', caller))
+          const checkpoint = api.checkpoint as SubmitPark | undefined
+          if (checkpoint) {
+            const { wait, submitted } = checkpoint
+            const state = await api.readSignal(LandingResult, wait.key, caller)
+            if (state === undefined) return parked(checkpoint)
+            if ('expired' in state)
+              return {
+                output: [
+                  { type: 'text' as const, text: 'Still landing; the result arrives as input.' },
+                ],
+                details: submitted,
+                control: { terminate: true },
+              }
+            const result = state.value
+            const text = result.sha
+              ? `Landed \`${result.sha}\`.${result.concluded ? ' You are concluded.' : ''}`
+              : result.text
+            return {
+              output: [{ type: 'text' as const, text }],
+              details: submitted,
+              ...(result.concluded ? { control: { terminate: true } } : {}),
+            }
+          }
+          const receipt = await host.harness().snapshot(Submitted, api.taskId, caller)
+          if (receipt?.park) {
+            await api.details(receipt.park.submitted, caller)
+            return parked(receipt.park)
+          }
+          const wait = {
+            task: api.taskId,
+            key: `${api.taskId}:${api.callId}`,
+            until: api.now() + 30 * 60_000,
+          }
+          const submitted = await service.submit(api.conversationId, divergence ?? '', caller, wait)
+          await api.details(submitted, caller)
+          return parked({ wait, submitted })
         },
       }),
     ],
@@ -286,7 +318,7 @@ export default function workspaceExtension(host: ExtensionHost) {
           .commit((tx) => tx.conversation(input.conversationId), caller)
         if (row?.owner)
           return `${head} You are a subagent: commit your verified work in this worktree and report the commit to your owner, who lands it. Only a top-level conversation can \`workspace submit\`.`
-        return `${head} Finish with \`workspace submit\` once your tip is committed and verified: the lander merges it into ${own.target} with whatever landed meanwhile, runs the project's checks, fast-forwards ${own.target} and pushes when configured; keep working meanwhile and do not merge ${own.target} yourself first. A failure comes back to you as a message: fix it and submit again. A landing reaches whoever started you as its card, and concludes you unless other work is still under way.`
+        return `${head} Commit and verify your work before workspace submit. If you have a starter, leave it a note with your report first. The lander merges into ${own.target}, runs the checks, and pushes when configured. Do not merge ${own.target} yourself first. The call waits up to 30 minutes. If it fails, fix the cause and submit again. A landing concludes you and stops your other work. If you have a starter, the landing card wakes it.`
       }),
     ],
   })

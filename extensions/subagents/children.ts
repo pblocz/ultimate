@@ -58,6 +58,8 @@ export async function createChild(
     fork?: { conversationId: ConversationId; at: EntryId }
     cwd?: string
     excludeTools?: string[]
+    /** Tools the child gets even when its definition's `tools` list does not name them. */
+    grantTools?: string[]
     excludeExtensions?: string[]
     model?: { provider: string; modelId: string }
     thinking?: ModelThinkingLevel

@@ -199,8 +199,16 @@ export function definitionFamily(
 }
 
 /**
+ * Tools that let a conversation start another conversation, and the tool it then gets to message it. A definition that
+ * can start a branch or a subagent gets `agent_message` even when its `tools` list does not name it.
+ */
+const startingTools = ['branch', 'subagent']
+const messageTool = 'agent_message'
+
+/**
  * The agent change a definition makes over `parent`: the explicit model, else the definition's pin when it has a login
- * here, else the parent's. In a preview, its model replaces every other choice.
+ * here, else the parent's. In a preview, its model replaces every other choice. `grantTools` are offered even when the
+ * definition's `tools` list does not name them. `excludeTools` and `denyTools` remove any tool, also a granted one.
  */
 export function definitionAgent(
   definition: AgentDefinition | undefined,
@@ -209,10 +217,12 @@ export function definitionAgent(
   {
     excludeTools: excluded = [],
     excludeExtensions = [],
+    grantTools = [],
     model: overrideModel,
     thinking: overrideThinking,
   }: {
     excludeTools?: string[]
+    grantTools?: string[]
     excludeExtensions?: string[]
     model?: { provider: string; modelId: string }
     thinking?: ModelThinkingLevel
@@ -232,17 +242,20 @@ export function definitionAgent(
     ...new Map([...parent.tools, ...parent.deferred].map((tool) => [tool.name, tool])).values(),
   ]
   const named = [...(definition?.tools ?? []), ...(definition?.addTools ?? [])]
+  const offers = (name: string, granted: string[]) =>
+    !excludeTools.includes(name) &&
+    (!definition?.tools || definition.tools.includes(name) || granted.includes(name))
+  const starts = tools.some(
+    (tool) => startingTools.includes(tool.name) && offers(tool.name, grantTools),
+  )
+  const granted = starts ? [...grantTools, messageTool] : grantTools
   return {
     modelTools: {
       add: tools.filter(
         (tool) => tool.deferred && !excludeTools.includes(tool.name) && named.includes(tool.name),
       ),
     },
-    tools: tools.filter(
-      (tool) =>
-        !excludeTools.includes(tool.name) &&
-        (!definition?.tools || definition.tools.includes(tool.name)),
-    ),
+    tools: tools.filter((tool) => offers(tool.name, granted)),
     extensions: parent.extensions.filter(
       (extension) => !excludeExtensions.includes(extension.name),
     ),

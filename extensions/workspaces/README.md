@@ -118,8 +118,7 @@ full log in `ultimate.lander` entries and refuses every input.
 
 `workspace submit` requires a non-empty `divergence` string: how the delivered result differs from the original
 request (new agreements, different approach or library, changed scope), or "None" when it matches. It queues a
-top-level main's clean tip in the root document's `queue` and returns its position and lander conversation at once;
-the main keeps working. The submission saves `divergence` and `at`, the submitter's latest visible entry at submit
+top-level main's clean tip in the root document's `queue`. The card shows its position and lander conversation while the tool waits for the result. The submission saves `divergence` and `at`, the submitter's latest visible entry at submit
 time, as a breadcrumb. One `workspaces.lander` task per source checkout (`landers`) processes that source's entries
 in order.
 
@@ -134,8 +133,8 @@ sees them: `queued`, `started`, each step, each check with `passed`, `failed` or
 with `sha`, `commits`, `paths`, `flaky`, `pushed`, or `failed` with `reason` and the `output` tail). Each line is
 committed with the task state change or doc update it describes; a check result is logged right after the check
 runs, so a crash before its memo logs the rerun too. The same commits record each step as `{ step, at, check? }` in
-the queue entry's `steps`; when the submission ends, its steps, outcome, tip and target move into the root document's
-`results` (the latest 50).
+the queue entry's `steps`. The queue keeps the submission while the lander assigns the result. In that commit the
+entry leaves the queue and its steps, outcome, tip and target move into `results` (the latest 50).
 
 The submitter follows the lander in its own transcript, from that document. The `workspace submit` card shows
 `submit · <tip> → <target>` and a status chip (`queued #2`, the current step with a spinner, `Landed <sha> · pushed`,
@@ -187,23 +186,23 @@ lander's sidebar row shows the feature it lands or landed last.
 6. Records `landed`, emitting `workspaces.landed` in the same commit, then reports (request id `lander:<submission>`
    for each write): the landed commit and commits, flaky checks, whether it pushed, "Needs restart." for `server/`,
    `shared/`, `patches/` or `pnpm-lock.yaml` changes to the running clone (`needsRestart` in `lib/layers.ts`), and the lander conversation id for the full log.
-   - A failure is a waking input to the submitter (a `workspaces.lander-report` entry): it fixes the cause in its
-     workspace and submits again.
-   - A landing is the end of the branch's work. The report is a note in the submitter, which starts no run. In one
-     commit the submitter is concluded unless work is still under way: messages' `underway` (a run or queued input, a
-     busy subagent, a reply-enabled message of its own still open, a pending notify or subagent report), through the
-     `workspaces.branches` extension point that `coding-workflow` provides. Then the conversation that started the branch
-     (`starter`, from the same extension point) wakes with the same card, saying whether the branch is concluded or
-     still has work under way (which then reports when it stops, as any branch does). Last, a concluded branch's
-     checkout is released. A root or standing agent refuses concluding and stays open. Any later input resumes a
-     concluded branch.
+   - Leave your starter a passive `note` with your report before submitting. `workspace submit` waits up to 30 minutes. A failure returns to the waiting call; if the call stopped or timed
+     out, the failure is a waking input instead. On timeout the tool ends the turn. Fix the cause in the workspace and submit again.
+     A second submit of the same tip cannot take the first call's place while it can still receive the result. After Stop
+     or timeout, a new call can take over the same landing.
+   - A landing concludes the submitter, including an isolated chat with no starter, in the same commit as the signal to the waiting call. The call shows the
+     result and ends the turn. Without a waiting call, the lander leaves a passive card in the submitter instead.
+     The lander stops the submitter's other work and releases its clean checkout after the waiting turn ends.
+     The starter, if any, wakes with the landing card. Roots and standing agents stay open. A later input resumes
+     a concluded conversation, including an input queued while the call waited.
 
 Settings (`.ultimate/settings.json`): `"lander": { "checks": ["pnpm check", [{ "command": "pnpm test", "timeout": 180 }, "pnpm test:e2e"]], "push": "origin" }`;
 both are optional. Anything that must follow every landing (a deploy, a notification) is an automation on the
 `workspaces.landed` event.
 
 Each attempt starts from a reset checkout, and the integrated commit is memoized after the checks, so a crash resumes
-safely. Failed submissions are dropped from the queue after their report.
+safely. If a lander stops after recording an outcome, the next lander assigns the recorded result without rerunning
+Git or checks. A same-tip submit can take over the wait until the report decision commits.
 
 The fast-forward records `landed: { sha, base, commits, paths, flaky }` on the queue entry in the same commit as the
 workspace's `landed`. A lander task that ends after that and before its report, for example one faulted because a

@@ -62,8 +62,18 @@ export function recoveryModel(pending: boolean): FauxResponseFactory {
             once: true,
           }),
         )
+      if (user === 'PENDING_CHILD') return fauxAssistantMessage('CHILD_RECOVERED')
+      const question =
+        /^Message from #(\d+)[^\n]*:\nPENDING_QUESTION\n.*agent_message \{re: (\d+)\}/.exec(user)!
       return fauxAssistantMessage(
-        user === 'PENDING_CHILD' ? 'CHILD_RECOVERED' : 'MESSAGE_RECOVERED',
+        [
+          fauxToolCall('agent_message', {
+            to: `#${question[1]}`,
+            re: Number(question[2]),
+            text: 'MESSAGE_RECOVERED',
+          }),
+        ],
+        { stopReason: 'toolUse' },
       )
     }
     if (user === 'SCHEDULE_RECOVERY') return fauxAssistantMessage('SCHEDULE_RECOVERED')

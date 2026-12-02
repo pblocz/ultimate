@@ -24,9 +24,7 @@ export const waitingOnUser = (log: MessagesData) => log.messages.filter(openQues
  *   asks the user to act: for the primary agent (@ultimate) any question open with the user, for any other
  *   non-subagent conversation one of its own; views that can keep showing the work (a pulsing mark) do;
  * - `working`: it runs, or has input queued;
- * - `awaiting`: a conversation that is no subagent asked the primary agent (a branch asking @ultimate) and waits for
- *   the answer, or reported to it and has not heard from it since; a subagent's questions go to its parent, which
- *   answers them in its own run;
+ * - `awaiting`: a non-subagent has an open reply-expected message to the primary agent (@ultimate);
  * - `done`: a subagent answered, and its answer went to its parent;
  * - `failed`: its latest input ended without an answer;
  * - `idle`: everything else.
@@ -51,8 +49,6 @@ export function conversationState(
     parked?: boolean
     /** The primary agent's conversation, which a branch's open question waits on. */
     primary?: number
-    /** Since when it counts as concluded (`useConcludedSince`): its reports from before then await nothing. */
-    concludedSince?: number
   },
   log: MessagesData,
 ): ConversationState {
@@ -67,45 +63,12 @@ export function conversationState(
   if (conversation.busy || runState === 'working' || runState === 'queued') return 'working'
   if (
     kind !== 'subagent' &&
-    awaitsPrimary(id, conversation.primary, log, () => conversation.concludedSince)
+    log.messages.some((m) => m.from === id && m.to === conversation.primary && isOpen(m))
   )
     return 'awaiting'
   if (runState === 'error') return 'failed'
   if (kind === 'subagent' && runState === 'answered') return 'done'
   return 'idle'
-}
-
-/** Whether conversation `id` waits on the primary agent: a reply-enabled message to it is open, or a report is pending. */
-function awaitsPrimary(
-  id: number,
-  primary: number | undefined,
-  log: MessagesData,
-  concludedSince: (id: number) => number | undefined,
-) {
-  if (primary === undefined) return false
-  return (
-    log.messages.some((m) => m.from === id && m.to === primary && isOpen(m)) ||
-    pendingReport(log.messages, id, primary, concludedSince) !== undefined
-  )
-}
-
-/**
- * The report `from` left with `to` that `to` has not taken up: `from`'s latest report (a routed final answer after it
- * stopped with nothing under way) or reply that awaits `to` (`awaits`), unless `to` messaged `from` since, or `from`
- * was concluded after sending it. One rule for both sides: `from` shows as awaiting `to`, and `to` owes it.
- */
-export function pendingReport(
-  messages: readonly Message[],
-  from: number | 'user' | 'remote',
-  to: number | 'user' | 'remote',
-  concludedSince: (id: number) => number | undefined,
-) {
-  let pending: Message | undefined
-  for (const m of messages)
-    if (m.from === from && m.to === to) {
-      if ((m.report || m.awaits) && !settled(m, concludedSince)) pending = m
-    } else if (m.from === to && m.to === from) pending = undefined
-  return pending
 }
 
 /** A state in the sidebar's and System's lower-case words; `waiting` counts what waits on you. */
@@ -174,17 +137,16 @@ const backgroundKinds = new Set([
 
 /**
  * Whether a row of @ultimate's compact transcript is background, the traffic between agents that folds into groups: messages and
- * replies from other conversations, notes, reports and landings, branches it starts, messages it sends them, and the
- * answers that went back to them. What the user says and what @ultimate says to the user is the conversation itself; so is any
- * kind not named here, so nothing new hides by default.
+ * replies from other conversations, notes, reports and landings, branches it starts, and messages it sends them.
+ * User inputs and final answers stay in the thread.
  */
-export function backgroundRow(
-  {
-    entry,
-    calls,
-  }: { entry: EntryRecord; calls: readonly { id: string; name: string; arguments: unknown }[] },
-  log: Readonly<MessagesData> | null | undefined,
-): boolean | 'hidden' {
+export function backgroundRow({
+  entry,
+  calls,
+}: {
+  entry: EntryRecord
+  calls: readonly { id: string; name: string; arguments: unknown }[]
+}): boolean | 'hidden' {
   if (hiddenKinds.has(entry.kind)) return 'hidden'
   if (landed(entry)) return false
   if (backgroundKinds.has(entry.kind)) return true
@@ -192,17 +154,11 @@ export function backgroundRow(
     return (entry.data as { from?: unknown } | undefined)?.from !== 'user'
   const message = entry.model?.[0]
   if (entry.kind !== 'pi.assistant' || message?.role !== 'assistant') return false
-  if (calls.length)
-    return calls.every((call) => call.name === 'branch' || call.name === 'agent_message')
-  if (message.stopReason !== 'stop') return false
-  if (routedTo(log?.messages ?? [], entry).length) return true
-  const answered = answeredMessages(log?.messages ?? [], entry.conversationId, entry.id)
-  return answered.length > 0 && answered.every((m) => m.reply && m.from !== 'user')
+  return (
+    calls.length > 0 &&
+    calls.every((call) => call.name === 'branch' || call.name === 'agent_message')
+  )
 }
-
-/** The branches a final answer went down to (`board.route`): an answer to them, not to the user. */
-const routedTo = (messages: readonly Message[], entry: EntryRecord) =>
-  messages.filter((m) => m.from === entry.conversationId && m.routed === entry.id)
 
 /**
  * Whether a row of @ultimate's compact transcript is the conversation itself, what the user reads: their inputs, @ultimate's
@@ -219,7 +175,7 @@ export function threadRow(
   if (entry.kind === 'pi.user') return true
   if (entry.kind === 'board.message' || entry.kind === 'board.reply')
     return (entry.data as { from?: unknown } | undefined)?.from === 'user'
-  if (entry.kind !== 'pi.assistant' || backgroundRow(row, log) !== false) return false
+  if (entry.kind !== 'pi.assistant' || backgroundRow(row) !== false) return false
   if (calls.length)
     return calls.some(
       (call) =>
@@ -289,47 +245,25 @@ export function counterparts(
       const to = /^#(\d+)$/.exec(String((call.arguments as { to?: unknown } | undefined)?.to))
       return to ? [Number(to[1])] : []
     })
-  return [
-    ...answeredMessages(log.messages, entry.conversationId, entry.id).flatMap((m) => idOf(m.from)),
-    ...routedTo(log.messages, entry).flatMap((m) => idOf(m.to)),
-  ]
+  return answeredMessages(log.messages, entry.conversationId, entry.id).flatMap((m) => idOf(m.from))
 }
 
 /** The user's answer to a question they were asked, once it has one. */
 export const answerTo = (messages: readonly Message[], question: Message) =>
   messages.find((m) => m.from === 'user' && m.re === question.id)
 
-/**
- * A conversation's open messages: answers it waits for, what it owes (an open question, or a branch's report it has
- * neither messaged nor concluded the branch about since), and messages still on their way. `concludedSince` says since
- * when a conversation counts as concluded (`useConcludedSince`).
- */
-export function openMessages(
-  messages: readonly Message[],
-  id: number,
-  concludedSince: (id: number) => number | undefined,
-) {
-  const reporters = new Set(
-    messages.filter((m) => m.to === id && (m.report || m.awaits)).map((m) => m.from),
-  )
-  const reports = [...reporters].flatMap(
-    (from) => pendingReport(messages, from, id, concludedSince) ?? [],
-  )
+/** A conversation's open messages: answers it waits for, answers it owes, and messages still on their way. */
+export function openMessages(messages: readonly Message[], id: number) {
   return {
     waiting: messages.filter((m) => m.from === id && isOwed(m)),
-    owed: [...messages.filter((m) => m.to === id && isOwed(m)), ...reports].toSorted(
-      (a, b) => a.id - b.id,
-    ),
+    owed: messages.filter((m) => m.to === id && isOwed(m)),
     delivering: messages.filter((m) => m.from === id && m.state === 'sent'),
   }
 }
 
-/** Whether a report is settled: its sender was concluded after sending it (or is concluded now). */
-export const settled = (message: Message, concludedSince: (id: number) => number | undefined) =>
-  typeof message.from === 'number' && message.at <= (concludedSince(message.from) ?? -Infinity)
-
 /** Who waits on whom for one message; `yours` is an open question to the user. */
 export function messageStatus(message: Message) {
+  if (message.state === 'unanswered') return 'no reply'
   if (message.state === 'failed') return 'failed'
   if (message.state === 'stopped') return 'stopped'
   if (message.state === 'answered') return 'answered'
@@ -349,6 +283,7 @@ export const sentStatus = (message: Message | undefined, running: boolean) =>
 /** Where an outgoing message stands, in the sender's words; nothing once the log has dropped a sent one. */
 export function outgoingState(message: Message | undefined, toUser: boolean, running: boolean) {
   if (!message) return running ? 'sending' : undefined
+  if (message.state === 'unanswered') return 'no reply'
   if (message.state === 'failed') return 'failed'
   if (message.state === 'stopped') return 'stopped by the user'
   if (message.state === 'answered') return 'answered'

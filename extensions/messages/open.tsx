@@ -3,7 +3,6 @@ import { useState } from 'react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { formatAgo, useConversation, useDocOf, useNow, useUltimate } from '@/sdk'
 import { Address } from './cards.tsx'
-import { useConcludedSince } from '@ultimate/ext/conversations/ui.tsx'
 import { emptyMessages, openMessages } from './data.tsx'
 import { MessagesDoc } from './refs.ts'
 import type { Message } from './refs.ts'
@@ -52,12 +51,11 @@ function Section({
 export function OpenMessages() {
   const id = useConversation((conversation) => conversation.id)
   const log = useDocOf(1, MessagesDoc) ?? emptyMessages
-  const concludedSince = useConcludedSince()
   const now = useNow(30_000)
   const { switchConversation } = useUltimate()
   const [shown, setShown] = useState(false)
   if (id === undefined) return null
-  const { waiting, owed, delivering } = openMessages(log.messages, id, concludedSince)
+  const { waiting, owed, delivering } = openMessages(log.messages, id)
   const parts = [
     waiting.length && `${waiting.length} waiting`,
     owed.length && `${owed.length} owed`,

@@ -854,6 +854,58 @@ it('isolates provider errors', async () => {
   expect(fixture.generated).toHaveBeenCalledTimes(4)
 })
 
+it('conclusion stops owned work but lets a pending child reply summary finish', async () => {
+  const { server, generated } = await launch()
+  const { id } = (await post(server, '/api/conversations', {})).data as { id: ConversationId }
+  const hold = defineTask<null, { phase: 'wait' }, null>({
+    name: 'test.conclude-summary-owner',
+    version: 1,
+    initial: () => ({ phase: 'wait' }),
+    phases: {
+      wait: (_task, runtime, caller) =>
+        runtime.sleepUntil(Number.MAX_SAFE_INTEGER, { phase: 'wait' }, caller),
+    },
+    abort: (_task, runtime, caller) =>
+      runtime.commit(() => ({ status: 'terminal', outcome: { status: 'aborted' } }), caller),
+  })
+  server.host.registry.install(defineExtension({ name: 'test-conclude-summary', tasks: [hold] }))
+  const { owner: work, child: owned } = await server.harness.commit(async (tx) => {
+    const owner = await tx.createTask(hold, null, {
+      conversationId: id,
+      ownership: { kind: 'conversation' },
+      background: true,
+    })
+    const child = await tx.createConversation({ ownership: { kind: 'task', taskId: owner } })
+    return { owner, child }
+  }, context)
+  const started = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  generated.mockImplementationOnce(async (_models, _input, signal) => {
+    started.resolve()
+    await held(release.promise, signal)
+    return { activity: 'Finished the child work.', title: 'Child work', summary: 'Work is done.' }
+  })
+  server.host.faux!.setResponses([fauxAssistantMessage('Done.')])
+  const conversation = (await server.harness.conversation(owned.id, context))!
+  const submission = await conversation.submit({ type: 'input', content: 'Do some work.' }, context)
+  try {
+    expect(await submission.wait(context)).toMatchObject({ status: 'done' })
+    await started.promise
+    const result = await post(server, '/api/extensions/conversations/actions/conclude', {
+      args: { ids: [id] },
+    })
+    expect(result).toMatchObject({ status: 200 })
+    expect(await server.harness.waitForTask(work, context)).toMatchObject({
+      state: { status: 'terminal', outcome: { status: 'aborted' } },
+    })
+  } finally {
+    release.resolve()
+  }
+  const summary = () => server.harness.snapshot(Summaries, owned.id, context)
+  await until(async () => (await summary())?.assessmentStatus === 'ready')
+  expect(await summary()).toMatchObject({ activity: 'Finished the child work.' })
+})
+
 it('assesses owned children without renaming them, summarizes ownerless forks, and does not backfill', async () => {
   const fixture = await launch()
   const root = fixture.server.root

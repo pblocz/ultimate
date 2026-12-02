@@ -1,13 +1,13 @@
 /** `send()`: validating, admitting and logging a message, and starting its delivery. */
 import type { Context } from '@earendil-works/chord/context'
 import { defineDoc, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
-import type { ConversationId, EntryId, TaskId, Tx } from '@earendil-works/pi-durable'
+import type { ConversationId, TaskId, Tx } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { Messages, MessageSent, MessagesWorkflow, UserQuestionPermission } from './api.ts'
 import type { ImagesRef, Question } from './api.ts'
 import type { Via } from './refs.ts'
 import { checkQuestions, openQuestion } from './questions.ts'
-import { isOwed } from '@ultimate/lib/message-state.ts'
+import { isOpen, isOwed } from '@ultimate/lib/message-state.ts'
 import { UserInputEvent } from '@ultimate/shared/events.ts'
 import type { Device } from '@ultimate/shared/events.ts'
 import { resolveImages } from './images.ts'
@@ -42,6 +42,13 @@ async function checkParent(tx: Tx, from: number | 'user', to: string) {
   return parent
 }
 
+/** Whether conversation `id`'s model is offered `agent_message`; a deferred tool it has not loaded does not count. */
+async function offersMessageTool(host: ExtensionHost, id: number, ctx: Context) {
+  const conversation = await host.harness().conversation(id as ConversationId, ctx)
+  const agent = await conversation?.agent(ctx)
+  return !!agent?.tools.some((tool) => tool.name === 'agent_message')
+}
+
 export async function send(
   host: ExtensionHost,
   from: number | 'user',
@@ -73,19 +80,13 @@ export async function send(
      * records them as its park marker, in the commit that sends it.
      */
     parked?: { task: TaskId; deadline: number }
-    /** Place it as a note, which starts no run; by default one-way messages to the sender's starter are notes. */
+    /** Place it as a note, which starts no run; by default one-way messages from a subagent to its parent are notes. */
     note?: boolean
     device?: Device
     /** The user's answer or dismissal settled by @ultimate on their behalf, from their input `via.entry`. */
     via?: Via
     /** A trusted caller's display label, never a source of authority. */
     fromLabel?: string
-    /** A branch's final answer routed as its report: the branch shows as awaiting its starter. */
-    report?: boolean
-    /** The starter's final answer, this entry of its, routed down to the branch it answers. */
-    routed?: EntryId
-    /** A branch's report that answers routed answers only. */
-    echo?: boolean
   } = {},
 ) {
   const { taskId, callId, requestId, answerId, device, via } = options
@@ -106,7 +107,6 @@ export async function send(
   // Checked before resolving, which may create a standing agent's conversation.
   if (input.to.startsWith('@'))
     await host.harness().commit((tx) => checkParent(tx, from, input.to), ctx)
-  const starter = await workflow?.starter(from, ctx)
   if (!input.text.trim()) throw new Error('Message text must not be empty')
   if (input.questions !== undefined && (input.to !== 'user' || input.reply === false))
     throw new Error('questions go only with a reply-expected message to the user')
@@ -114,10 +114,19 @@ export async function send(
   const to = await resolve(host, input.to, from, ctx)
   const fromLabel = options.fromLabel ?? (await senderName(host, from, ctx))
   const toLabel = await senderName(host, to, ctx)
+  // Only `agent_message {re}` closes a message that expects a reply, so a recipient that is not offered the tool could
+  // never answer it. Read before the commit: the offered tools come from the registry, not from a table.
+  const answerable =
+    to === 'user' || input.re !== undefined || input.reply === false
+      ? true
+      : await offersMessageTool(host, to, ctx)
   return host.harness().commit(async (tx) => {
     const receipt = taskId === undefined ? undefined : await tx.doc(Sent, taskId)
     // Whether this transaction's answer went to a parked call, which then owes no input.
     let taken = false
+    // Whether the answer closes a system card, such as the watchdog's stale check: the user's own cleanup ask, which
+    // no agent asked, so no agent hears about its answer.
+    let system = false
     const requests =
       requestId === undefined || from === 'user'
         ? undefined
@@ -126,6 +135,15 @@ export async function send(
       return requests.ids[requestId]
     if (callId !== undefined && receipt?.ids[callId] !== undefined) return receipt.ids[callId]
     const parent = await checkParent(tx, from, input.to)
+    const ownSubagent =
+      typeof from === 'number' && typeof to === 'number' && (await parentIn(tx, to)) === from
+    const reply = input.reply ?? !ownSubagent
+    if (reply && !answerable)
+      throw new Error(
+        `${toLabel} cannot answer messages: it has no agent_message tool. Send with reply: false if you need no answer.`,
+      )
+    if (from !== 'user' && to === 'user' && input.re !== undefined)
+      throw new Error('Use re only to reply to another conversation')
     if (to === 'user') {
       if (from === 'user') throw new Error('The user cannot message themselves')
       const id = from as ConversationId
@@ -149,6 +167,7 @@ export async function send(
       )
       if (!original || !openQuestion(original))
         throw new Error('These questions are no longer open')
+      system = original.parked?.system === true
       // A parked question takes its answer as the tool call's result, not as a new input: deliver it on the call's
       // signal, committed with the answer. A call that ended or timed out takes nothing, so the input path runs.
       if (original.parked !== undefined) {
@@ -157,7 +176,10 @@ export async function send(
           original.parked.task,
           QuestionAnswered,
           original.parked.signalKey,
-          answerOf(original.questions ?? [], input.text, outcome),
+          {
+            ...answerOf(original.questions ?? [], input.text, outcome),
+            ...(system ? { at: Date.now() } : {}),
+          },
         )
         taken = delivered === 'delivered' || delivered === 'duplicate'
       }
@@ -173,75 +195,64 @@ export async function send(
       for (const m of (await tx.doc(Messages, ROOT_CONVERSATION_ID)).messages)
         if (openQuestion(m) && m.id === input.re) m.state = input.dismiss ? 'dismissed' : 'answered'
     let re = input.re
-    if (from !== 'user' && (to === 'user' || input.reply !== false)) {
+    if (from !== 'user' && to === 'user') {
       const log = await tx.doc(Messages, ROOT_CONVERSATION_ID)
-      // Only a message the agent has read is owed; one still queued is unread and gets its own turn.
       const pending = log.messages.find((m) => m.to === from && m.from === to && isOwed(m))
-      // A message to the user who is owed an answer is that answer, with its questions and images.
-      if (pending && to === 'user') {
+      if (pending) {
         pending.state = 'answered'
         re = pending.id
       }
-      // An agent messaging a sender whose message it has read and owes an answer is answering: this becomes the reply,
-      // and that message's delivery, seeing it answered, keeps the final answer local. The call's own `steer` and
-      // `reply` do not apply: an answer is one-way and returns in the reply phase.
-      else if (pending) {
-        pending.state = 'answered'
-        const response = await append(
-          tx,
-          {
-            from,
-            to,
-            text: input.text,
-            reply: false,
-            re: pending.id,
-            state: 'sent',
-            ...(callId === undefined ? {} : { call: callId }),
-            ...(images ? { images } : {}),
-          },
-          host.want(MessagesWorkflow),
-        )
-        await tx.createTask(
-          delivery(host),
-          {
-            message: pending,
-            steer: false,
-            note: false,
-            fromLabel: toLabel,
-            toLabel: fromLabel,
-            reply: { message: response, failed: false },
-          },
-          {
-            conversationId: ROOT_CONVERSATION_ID,
-            ownership: { kind: 'conversation' },
-            background: true,
-          },
-        )
-        if (receipt && callId !== undefined) receipt.ids[callId] = response.id
-        if (requests && requestId !== undefined) requests.ids[requestId] = response.id
-        return response.id
-      }
     }
-    const message = await append(
-      tx,
-      {
+    if (typeof from === 'number' && typeof to === 'number' && re !== undefined) {
+      const log = await tx.doc(Messages, ROOT_CONVERSATION_ID)
+      const pending = log.messages.find(
+        (m) => m.id === re && m.to === from && m.from === to && isOpen(m),
+      )
+      if (!pending) throw new Error(`Message ${re} is not an open message from ${toLabel} to you`)
+      pending.state = 'answered'
+      const response = await append(tx, {
         from,
         to,
         text: input.text,
-        // An answer a parked call took is no input, so it is no message that owes one: it stays the answer it is.
-        reply: taken ? false : (input.reply ?? true),
-        state: to === 'user' || taken ? 'delivered' : 'sent',
-        ...(re === undefined ? {} : { re }),
+        reply: false,
+        re: pending.id,
+        state: 'sent',
         ...(callId === undefined ? {} : { call: callId }),
         ...(images ? { images } : {}),
-        ...(questions ? { questions } : {}),
-        ...(options.report ? { report: true as const } : {}),
-        ...(options.routed !== undefined ? { routed: options.routed } : {}),
-        ...(options.echo ? { echo: true as const } : {}),
-        ...(via ? { via } : {}),
-      },
-      host.want(MessagesWorkflow),
-    )
+      })
+      await tx.createTask(
+        delivery(host),
+        {
+          message: pending,
+          steer: false,
+          note: false,
+          fromLabel: toLabel,
+          toLabel: fromLabel,
+          reply: { message: response, failed: false },
+        },
+        {
+          conversationId: ROOT_CONVERSATION_ID,
+          ownership: { kind: 'conversation' },
+          background: true,
+        },
+      )
+      if (receipt && callId !== undefined) receipt.ids[callId] = response.id
+      if (requests && requestId !== undefined) requests.ids[requestId] = response.id
+      return response.id
+    }
+    const message = await append(tx, {
+      from,
+      to,
+      text: input.text,
+      // An answer a parked call took is no input, so it is no message that owes one: it stays the answer it is.
+      reply: taken ? false : reply,
+      state: to === 'user' || taken ? 'delivered' : 'sent',
+      ...(re === undefined ? {} : { re }),
+      ...(callId === undefined ? {} : { call: callId }),
+      ...(images ? { images } : {}),
+      ...(questions ? { questions } : {}),
+      ...(via ? { via } : {}),
+    })
     // The park marker commits with the question it belongs to, so its answer never races the wait.
     if (options.parked !== undefined) {
       const stored = (await tx.doc(Messages, ROOT_CONVERSATION_ID)).messages.find(
@@ -256,7 +267,8 @@ export async function send(
       reply: message.reply,
       steer,
     })
-    await host.want(MessagesWorkflow)?.posted(tx, message, { answerId, dismiss: input.dismiss })
+    if (!system)
+      await host.want(MessagesWorkflow)?.posted(tx, message, { answerId, dismiss: input.dismiss })
     // The user's answer or dismissal is their input to the asker; the message's `entry` names it once delivered. One
     // @ultimate settled for them is not: their chat input that it came from counted already.
     if (from === 'user' && answerId !== undefined && typeof to === 'number' && !via)
@@ -273,7 +285,7 @@ export async function send(
         {
           message,
           steer,
-          note: options.note ?? ((parent ?? starter) === to && input.reply === false),
+          note: options.note ?? (parent === to && !reply),
           fromLabel,
           toLabel,
         },

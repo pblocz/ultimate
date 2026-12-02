@@ -51,8 +51,9 @@ export type Message = {
   text: string
   at: number
   reply: boolean
+  nudged?: number
   re?: number
-  state: 'sent' | 'delivered' | 'answered' | 'dismissed' | 'failed' | 'stopped'
+  state: 'sent' | 'delivered' | 'answered' | 'dismissed' | 'failed' | 'stopped' | 'unanswered'
   entry?: number
   answer?: number
   error?: string
@@ -60,14 +61,6 @@ export type Message = {
   call?: string
   /** Images forwarded with it: the sender's entry that holds them, attached to the recipient's input on delivery. */
   images?: { entry: number; count: number }
-  /** A branch's final answer routed to its starter after it stopped with nothing under way: it awaits the starter. */
-  report?: true
-  /** A branch's reply to its starter: it awaits the starter's answer, routed down to it. */
-  awaits?: true
-  /** The starter's final answer to a branch's report or reply, routed to that branch: the answer's entry. */
-  routed?: number
-  /** A branch's report answering routed answers only: the starter's answer to it stays local. */
-  echo?: true
   /** The other project's Ultimate a `remote` side names. */
   remote?: Remote
   /** The questions a reply-expected message to the user asks, answered on its card. */

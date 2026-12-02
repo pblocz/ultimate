@@ -216,58 +216,52 @@ describe("background in @ultimate's compact transcript", () => {
   const messagesLog = { messages: log, next: 5 }
 
   it('is what agents say to each other, never what you and @ultimate say', () => {
-    expect(backgroundRow(row('board.message', { from: 4 }), messagesLog)).toBe(true)
-    expect(backgroundRow(row('board.reply', { from: 'remote' }), messagesLog)).toBe(true)
-    expect(backgroundRow(row('board.message', { from: 'user' }), messagesLog)).toBe(false)
-    expect(backgroundRow(row('lineage.note', { from: 4 }), messagesLog)).toBe(true)
-    expect(backgroundRow(row('pi.user'), messagesLog)).toBe(false)
-    expect(backgroundRow(row('some.new-kind'), messagesLog)).toBe(false)
-    expect(backgroundRow(row('board.wake'), messagesLog)).toBe('hidden')
+    expect(backgroundRow(row('board.message', { from: 4 }))).toBe(true)
+    expect(backgroundRow(row('board.reply', { from: 'remote' }))).toBe(true)
+    expect(backgroundRow(row('board.message', { from: 'user' }))).toBe(false)
+    expect(backgroundRow(row('lineage.note', { from: 4 }))).toBe(true)
+    expect(backgroundRow(row('pi.user'))).toBe(false)
+    expect(backgroundRow(row('some.new-kind'))).toBe(false)
+    expect(backgroundRow(row('board.wake'))).toBe('hidden')
   })
 
   it('keeps landings in the compact transcript, and a report of a failed landing in the background', () => {
-    expect(backgroundRow(row('lineage.note', { from: 4, source: 'lander' }), messagesLog)).toBe(
+    expect(backgroundRow(row('lineage.note', { from: 4, source: 'lander' }))).toBe(false)
+    expect(backgroundRow(row('workspaces.lander-report', { outcome: { outcome: 'landed' } }))).toBe(
       false,
     )
-    expect(
-      backgroundRow(
-        row('workspaces.lander-report', { outcome: { outcome: 'landed' } }),
-        messagesLog,
-      ),
-    ).toBe(false)
-    expect(
-      backgroundRow(
-        row('workspaces.lander-report', { outcome: { outcome: 'failed' } }),
-        messagesLog,
-      ),
-    ).toBe(true)
-    expect(backgroundRow(row('lineage.note', { from: 4, source: 'main' }), messagesLog)).toBe(true)
+    expect(backgroundRow(row('workspaces.lander-report', { outcome: { outcome: 'failed' } }))).toBe(
+      true,
+    )
+    expect(backgroundRow(row('lineage.note', { from: 4, source: 'main' }))).toBe(true)
   })
 
   it('takes in branches and messages to agents, but not a message to you or an answer to you', () => {
     const branch = { id: 'b', name: 'branch', arguments: {} }
     const toAgent = { id: 'tell', name: 'agent_message', arguments: { to: '#5' } }
     const toUser = { id: 'ask', name: 'ask_user', arguments: {} }
-    expect(
-      backgroundRow(
-        row('pi.assistant', undefined, said('toolUse'), [branch, toAgent]),
-        messagesLog,
-      ),
-    ).toBe(true)
-    expect(
-      backgroundRow(
-        row('pi.assistant', undefined, said('toolUse'), [toAgent, toUser]),
-        messagesLog,
-      ),
-    ).toBe(false)
-    // The answer went back to #4, which asked.
-    expect(backgroundRow(row('pi.assistant', undefined, said('stop')), messagesLog)).toBe(true)
-    expect(
-      backgroundRow(row('pi.assistant', undefined, said('stop')), { messages: [], next: 1 }),
-    ).toBe(false)
+    expect(backgroundRow(row('pi.assistant', undefined, said('toolUse'), [branch, toAgent]))).toBe(
+      true,
+    )
+    expect(backgroundRow(row('pi.assistant', undefined, said('toolUse'), [toAgent, toUser]))).toBe(
+      false,
+    )
+    expect(backgroundRow(row('pi.assistant', undefined, said('stop')))).toBe(false)
   })
 
-  it('reads as the thread only what you and @ultimate say to each other', () => {
+  it('shows the starter’s final answer after a branch message and a user message start the same run (entry 13948)', () => {
+    const branch = row('board.message', { from: 4, reply: true })
+    const user = row('pi.user')
+    const final = row('pi.assistant', undefined, said('stop'))
+    // Old logs could link a branch's request to the final answer even when the user also spoke.
+    expect(backgroundRow(final)).toBe(false)
+    expect([branch, user, final].filter((entry) => threadRow(entry, messagesLog))).toEqual([
+      user,
+      final,
+    ])
+  })
+
+  it('keeps final answers in the thread and agent tool calls out of it', () => {
     const toUser = { id: 'ask', name: 'ask_user', arguments: {} }
     const toAgent = { id: 'tell', name: 'agent_message', arguments: { to: '#5' } }
     const empty = { messages: [], next: 1 }
@@ -278,30 +272,11 @@ describe("background in @ultimate's compact transcript", () => {
     )
     // The question card parks until its answer, so it reads as one the user answers here.
     expect(threadRow(row('pi.assistant', undefined, said('stop')), empty)).toBe(true)
-    // An answer that went back to the agent that asked, a message to an agent, a landing, a reload.
-    expect(threadRow(row('pi.assistant', undefined, said('stop')), messagesLog)).toBe(false)
     expect(threadRow(row('pi.assistant', undefined, said('toolUse'), [toAgent]), messagesLog)).toBe(
       false,
     )
     expect(threadRow(row('lineage.note', { source: 'lander' }), messagesLog)).toBe(false)
     expect(threadRow(row('prompt.build'), messagesLog)).toBe(false)
-  })
-
-  it('folds a final answer routed down to branches, naming them', () => {
-    // @ultimate's weigh-in to #477200's decisions rendered as a message to the user, above the branch's question card.
-    const routed = {
-      messages: [
-        { ...base, id: 1, from: 8, to: 7, reply: false, report: true as const },
-        { ...base, id: 2, from: 7, to: 8, reply: false, routed: 30 },
-        { ...base, id: 3, from: 7, to: 9, reply: false, routed: 30 },
-        { ...base, id: 4, from: 7, to: 6, reply: false, routed: 29 },
-      ],
-      next: 5,
-    }
-    const answer = row('pi.assistant', undefined, said('stop'))
-    expect(backgroundRow(answer, routed)).toBe(true)
-    expect(threadRow(answer, routed)).toBe(false)
-    expect(counterparts(answer, routed)).toEqual([8, 9])
   })
 
   it('names who each row was with', () => {
@@ -450,6 +425,10 @@ describe('conversation state', () => {
       'idle',
     )
     expect(conversationState(branch, messagesLog({ from: 5, to: 3, reply: false }))).toBe('idle')
+    const log = messagesLog({ from: 5, to: 3 }, { from: 3, to: 5, reply: false })
+    expect(conversationState(branch, log)).toBe('awaiting')
+    expect(openMessages(log.messages, 5).waiting).toEqual([log.messages[0]])
+    expect(openMessages(log.messages, 3).owed).toEqual([log.messages[0]])
     // A coordinator's question to its own worker waits on no one the user watches.
     expect(conversationState(branch, messagesLog({ from: 5, to: 9 }))).toBe('idle')
     // A subagent's question goes to its parent, which answers it in its own run: it never shows as awaiting.
@@ -458,48 +437,12 @@ describe('conversation state', () => {
     ).toBe('done')
   })
 
-  it('awaits the primary agent after reporting to it, until the primary agent messages it', () => {
-    const branch = { id: 5, kind: 'other' as const, runState: 'answered' as const, primary: 3 }
-    const report = { from: 5, to: 3, reply: false, report: true as const }
-    expect(conversationState(branch, messagesLog(report))).toBe('awaiting')
-    // A branch's reply awaits its answer; a standing agent's reply just answered (life's @google).
-    const reply = { from: 5, to: 3, reply: false, re: 1 }
-    expect(conversationState(branch, messagesLog({ ...reply, awaits: true }))).toBe('awaiting')
-    expect(conversationState(branch, messagesLog(reply))).toBe('idle')
-    // A note (no report) waits on nothing.
-    expect(conversationState(branch, messagesLog({ from: 5, to: 3, reply: false }))).toBe('idle')
-    expect(conversationState(branch, messagesLog(report, { from: 3, to: 5, reply: false }))).toBe(
-      'idle',
-    )
-  })
-
-  it('owes no report from a conversation concluded after it, until a newer report', () => {
-    // The bug: two landed branches, concluded by @ultimate, still showed as owed on its composer chip.
-    const report = { from: 5, to: 3, reply: false, report: true as const, at: 100 }
-    const owed = (since: number | undefined, ...more: Partial<Message>[]) =>
-      openMessages(messagesLog(report, ...more).messages, 3, (id) =>
-        id === 5 ? since : undefined,
-      ).owed.map((m) => m.id)
-    expect(owed(undefined)).toEqual([1])
-    expect(owed(Infinity)).toEqual([])
-    // Concluded at 200, then resumed: its earlier report stays settled, a newer one is owed.
-    expect(owed(200)).toEqual([])
-    expect(owed(200, { ...report, at: 300 })).toEqual([2])
-    const branch = { id: 5, kind: 'other' as const, runState: 'answered' as const, primary: 3 }
-    expect(conversationState({ ...branch, concludedSince: 200 }, messagesLog(report))).toBe('idle')
-  })
-
-  it('owes what the branch awaits: a reply that awaits its starter shows on both sides until answered', () => {
-    // Two report rules disagreed: a branch's reply showed it as awaiting @ultimate while @ultimate's chip owed nothing.
-    const reply = { from: 5, to: 3, reply: false, re: 1, awaits: true as const, at: 100 }
-    const branch = { id: 5, kind: 'other' as const, runState: 'answered' as const, primary: 3 }
-    const owed = (...more: Partial<Message>[]) =>
-      openMessages(messagesLog(reply, ...more).messages, 3, () => undefined).owed.map((m) => m.id)
-    expect(conversationState(branch, messagesLog(reply))).toBe('awaiting')
-    expect(owed()).toEqual([1])
-    const answer = { from: 3, to: 5, reply: false, at: 200 }
-    expect(conversationState(branch, messagesLog(reply, answer))).toBe('idle')
-    expect(owed(answer)).toEqual([])
+  it('shows a closed unanswered message as no reply, not waiting or owed', () => {
+    const message = messagesLog({ from: 5, to: 3, state: 'unanswered' }).messages[0]
+    expect(sentStatus(message, false)).toBe('no reply')
+    expect(outgoingState(message, false, false)).toBe('no reply')
+    expect(openMessages([message], 3).owed).toEqual([])
+    expect(openMessages([message], 5).waiting).toEqual([])
   })
 
   it('says every state in a word, so a standing row or lane never falls back to idle', () => {

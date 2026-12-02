@@ -5,19 +5,26 @@ messages, and schedules continue to work when this extension is absent.
 
 ## What it owns
 
-- The `branch` tool, coordinator selection, branch reports, and answers routed back to branches.
-- The existing `board.route` task kind, version, checkpoints, and request IDs.
+- The `branch` and `conclude` tools and coordinator selection. `conclude {text?, wake?}` ends a branch's turn and stops its work, including subagents, reporters, and previews. Text goes to the starter as a passive note unless `wake: true`. A later input resumes the branch.
+- The `board.route` drain. It finishes old pending tasks without sending text.
 - The branch question events in `shared/branch-questions.ts`. They carry IDs and an outcome, not text.
 - The `workspaces.branches` extension point that the Lander uses.
 - Permission for the standing coordinator and branches to message the user, and for the coordinator to settle questions for the user. It reads the role through `SubagentsApi.coordinator`.
 - Side-chat notes, and extra automation escalation messages when a coordinator is active.
 - The bundled `coordinator`, `worker`, `designer`, and `reviewer` definitions in `agents/`.
 
-The optional `supercoordinator` extension owns the `ultimate` persona, its standing address, the passive question notes,
-and the title-bar entry points. Without it, branches, questions, answers, and reports to the recorded starter still work.
+The optional `supercoordinator` extension owns the `ultimate` persona, its standing address, the passive question and user input notes,
+and the title-bar entry points. Without it, branches, questions, and explicit messages to the recorded starter still work.
 
 The `messages` extension keeps the web action names. Its thin handlers call `messages.workflow` only after the current
 permission checks. When the workflow is absent, these actions fail before they change state.
+
+## Branch messages
+
+`branch` starts a branch with `reply: false`. Final answers stay local. Use `agent_message` to ask for a decision and
+`agent_message {re}` to answer it. Use `note` for progress and for the report before `workspace submit`. The landing
+concludes the branch and wakes its starter with the card. Without a landing, use `conclude {text, wake: true}` to finish
+and wake the starter with the result. The watchdog can wake the starter when a branch goes quiet.
 
 ## Prompt and skills
 

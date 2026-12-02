@@ -5,12 +5,13 @@ import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
 import {
   defineDoc,
   defineExtension,
+  defineTask,
   GenerationTask,
   hook,
   ROOT_CONVERSATION_ID,
   section,
 } from '@earendil-works/pi-durable'
-import type { ConversationId, Cursor, Tx } from '@earendil-works/pi-durable'
+import type { ConversationId, Cursor, TaskId, Tx } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import type { ConversationSubject } from './types.ts'
 // oxlint-disable-next-line no-restricted-imports -- conversations publishes the core UI state document
@@ -33,7 +34,15 @@ import { Overview, overviewBehavior } from './overview.ts'
 import { activityBehavior } from './activity.ts'
 import { compactionEvents } from './compactions.ts'
 import { contextBehavior } from './context.ts'
-import { ContextUsageDoc, ConversationsApi, Marks, Previews, Release, Trees } from './api.ts'
+import {
+  ContextUsageDoc,
+  ConversationsApi,
+  Marks,
+  OnConclude,
+  Previews,
+  Release,
+  Trees,
+} from './api.ts'
 import {
   ConcludeAction,
   RenameAction,
@@ -105,7 +114,7 @@ async function topLevelId(host: ExtensionHost, args: ActionInput<{ id: number }>
  * Roots and standing agents (@ultimate, the lander, other residents) are fixed parts of the project: refuse `verb`
  * on them. Reads roots by kind, so it holds without lineage too; standing agents carry the `Fixed` flag.
  */
-async function refuseFixed(
+async function fixedReason(
   host: Pick<ExtensionHost, 'doc'>,
   tx: Tx,
   id: ConversationId,
@@ -113,9 +122,10 @@ async function refuseFixed(
 ) {
   const roots = host.doc('lineage.roots')
   const listed = roots && ((await tx.doc(roots, ROOT_CONVERSATION_ID)) as { roots?: number[] })
-  if (listed?.roots?.includes(id)) throw new Error(`#${id} is a root; roots cannot be ${verb}`)
+  if (listed?.roots?.includes(id)) return `#${id} is a root; roots cannot be ${verb}`
   if ((await tx.doc(Fixed, id)).fixed)
-    throw new Error(`#${id} is a standing agent; standing agents cannot be ${verb}`)
+    return `#${id} is a standing agent; standing agents cannot be ${verb}`
+  return undefined
 }
 
 /** Mark conversation `id` a standing agent inside `tx`, or (`false`) an ordinary conversation again. */
@@ -139,7 +149,7 @@ export const order = 100
 export const actions = {
   // An agent's call names its conversation; the browser's names only the one it shows, never the caller.
   conclude: implementAction(ConcludeAction, async (args, { host, conversationId, device }) =>
-    conclude(host, conversationIds(args), device ? undefined : conversationId),
+    conclude(host, conversationIds(args), { from: device ? undefined : conversationId }, context),
   ),
   resume: implementAction(ResumeAction, async (args, { host }) => {
     const ids = conversationIds(args)
@@ -192,33 +202,128 @@ export const actions = {
   }),
 }
 
-/**
- * Conclude top-level conversations `ids` in one transaction, stop what they and their subagents run, then free what
- * they hold. Only this explicit conclude stops work; automatic ones (a landed branch) wait until it is idle. An agent
- * concluding its own tree (`from`) is not stopped, since it would wait for itself; its worktree is then kept as busy.
- */
-async function conclude(host: ExtensionHost, ids: ConversationId[], from?: number) {
+// A kept generation is still using the checkout until its tool returns and its turn ends.
+function releaseAfterTurn(host: ExtensionHost) {
+  return defineTask<
+    { id: ConversationId; generation: TaskId },
+    { phase: 'wait' | 'release' },
+    null
+  >({
+    name: 'conversations.release-after-turn',
+    version: 1,
+    initial: () => ({ phase: 'wait' }),
+    phases: {
+      wait: async (task, runtime, ctx) => {
+        await runtime.waitForTask(task.input.generation, ctx)
+        await runtime.commit(() => ({ status: 'running', checkpoint: { phase: 'release' } }), ctx)
+      },
+      release: async (task, runtime, ctx) => {
+        const { id } = task.input
+        const concluded = await host.harness().commit(concludedIn, ctx)
+        if (concluded.has(id)) await host.want(Release)?.release([id], ctx)
+        await runtime.commit(
+          () => ({ status: 'terminal', outcome: { status: 'completed', result: null } }),
+          ctx,
+        )
+      },
+    },
+    abort: (_task, runtime, ctx) =>
+      runtime.commit(() => ({ status: 'terminal', outcome: { status: 'aborted' } }), ctx),
+  })
+}
+
+async function conclude(
+  host: ExtensionHost,
+  ids: ConversationId[],
+  { keep, callerTool, from }: { keep?: TaskId; callerTool?: TaskId; from?: number },
+  ctx: Context,
+) {
   const harness = host.harness()
-  const { tree, inside } = await harness.commit(async (tx) => {
-    await concludeIn(host, tx, ids)
+  const tree = await harness.commit(async (tx) => {
     const owned = await ownedTree(tx, ids)
-    return { tree: owned, inside: from !== undefined && owned.has(from as ConversationId) }
-  }, context)
-  const stopped: number[] = []
-  if (!inside) {
-    const busy = new Set(
-      (await harness.inspect(context)).tasks.flatMap(({ record: task }) =>
-        task.conversationId !== undefined && !task.background ? [task.conversationId] : [],
-      ),
-    )
-    stopped.push(...[...tree].filter((id) => busy.has(id)).toSorted((a, b) => a - b))
-    // Background too: a subagent hangs off a background anchor, and its reporter is background work.
-    for (const id of ids)
-      await (await harness.conversation(id, context))?.abort(context, { background: true })
-  }
-  const previews = (await host.want(Previews)?.stop([...tree], context)) ?? []
-  const kept = (await host.want(Release)?.release(ids, context)) ?? []
+    await concludeIn(host, tx, ids)
+    if (keep !== undefined) await scheduleRelease(host, tx, ids, keep)
+    return owned
+  }, ctx)
+  return finishConclusion(host, ids, tree, { keep, callerTool, from }, ctx)
+}
+
+async function finishConclusion(
+  host: ExtensionHost,
+  ids: ConversationId[],
+  tree: Set<ConversationId>,
+  {
+    keep,
+    callerTool,
+    through,
+    from,
+  }: {
+    keep?: TaskId
+    callerTool?: TaskId
+    through?: TaskId
+    from?: number
+  },
+  ctx: Context,
+) {
+  const harness = host.harness()
+  const inside = from !== undefined && tree.has(from as ConversationId)
+  const stopped = inside ? [] : await stopTree(harness, ids, tree, keep, callerTool, through, ctx)
+  const previews = (await host.want(Previews)?.stop([...tree], ctx)) ?? []
+  const kept = keep === undefined ? ((await host.want(Release)?.release(ids, ctx)) ?? []) : []
   return { concluded: ids, stopped, previews, kept }
+}
+
+async function scheduleRelease(host: ExtensionHost, tx: Tx, ids: ConversationId[], keep: TaskId) {
+  if (!host.want(Release)) return
+  for (const id of ids)
+    await tx.createTask(
+      releaseAfterTurn(host),
+      { id, generation: keep },
+      {
+        conversationId: ROOT_CONVERSATION_ID,
+        ownership: { kind: 'conversation' },
+        background: true,
+      },
+    )
+}
+
+async function stopTree(
+  harness: ReturnType<ExtensionHost['harness']>,
+  ids: ConversationId[],
+  tree: Set<ConversationId>,
+  keep: TaskId | undefined,
+  callerTool: TaskId | undefined,
+  through: TaskId | undefined,
+  ctx: Context,
+) {
+  const tasks = (await harness.inspect(ctx)).tasks
+    .map(({ record: task }) => task)
+    .filter(
+      (task) =>
+        tree.has(task.conversationId) &&
+        task.id !== keep &&
+        task.id !== callerTool &&
+        task.kind !== 'conversations.summary' &&
+        (through === undefined || task.id <= through),
+    )
+  // Withdraw owned inputs before aborting their runs. A top-level input instead resumes its conversation.
+  await Promise.all(
+    [...tree]
+      .filter((id) => !ids.includes(id))
+      .map(async (id) => {
+        // The explicit task list below stops background work but leaves summaries alone.
+        await (await harness.conversation(id, ctx))?.abort(ctx)
+      }),
+  )
+  await Promise.all(
+    tasks.map(async ({ id }) => {
+      await harness.abortTask(id, ctx)
+      await harness.waitForTask(id, ctx)
+    }),
+  )
+  return [
+    ...new Set(tasks.filter((task) => !task.background).map((task) => task.conversationId)),
+  ].toSorted((a, b) => a - b)
 }
 /** `ids` and every conversation they own, transitively (subagents and theirs). */
 async function ownedTree(tx: Tx, ids: ConversationId[]) {
@@ -243,18 +348,29 @@ async function ownedTree(tx: Tx, ids: ConversationId[]) {
   return tree
 }
 /** Add top-level conversations `ids` to the concluded list inside `tx`; throws for unknown, owned or fixed ones. */
-export async function concludeIn(host: Pick<ExtensionHost, 'doc'>, tx: Tx, ids: ConversationId[]) {
+export async function concludeIn(
+  host: Pick<ExtensionHost, 'doc' | 'want'>,
+  tx: Tx,
+  ids: ConversationId[],
+  { beforeWrite }: { beforeWrite?: (concluded: boolean) => Promise<void> } = {},
+) {
   for (const id of ids) {
     const found = await tx.conversation(id)
     if (!found) throw new Error(`Unknown conversation ${id}`)
     if (found.owner) throw new Error(`Conversation ${id} is owned, not a top-level conversation`)
-    await refuseFixed(host, tx, id, 'concluded')
+    const reason = await fixedReason(host, tx, id, 'concluded')
+    if (reason) {
+      if (!beforeWrite) throw new Error(reason)
+      await beforeWrite(false)
+      return false
+    }
   }
+  const concluded = await concludedIn(tx)
+  for (const id of ids) concluded.add(id)
+  const close = await host.want(OnConclude)?.prepare(tx, ids, concluded)
+  await beforeWrite?.(true)
   const ui = await tx.doc(UiState, ROOT_CONVERSATION_ID)
-  const previous = ui['ext.conversations.concluded']
-  ui['ext.conversations.concluded'] = [
-    ...new Set([...(Array.isArray(previous) ? previous : []), ...ids]),
-  ]
+  ui['ext.conversations.concluded'] = [...concluded]
   // When each was last concluded, kept on resume: a report from before it stays settled (messages' open.tsx).
   const at = ui['ext.conversations.concludedAt']
   const now = Date.now()
@@ -262,6 +378,8 @@ export async function concludeIn(host: Pick<ExtensionHost, 'doc'>, tx: Tx, ids: 
     ...(at && typeof at === 'object' && !Array.isArray(at) ? at : {}),
     ...Object.fromEntries(ids.map((id) => [id, now])),
   }
+  await close?.()
+  return true
 }
 
 function conversationIds(args: ActionInput<{ ids: number[] }>): ConversationId[] {
@@ -332,9 +450,20 @@ export default (host: ExtensionHost) => {
   host.want(Trees)
   host.want(Release)
   host.want(Previews)
+  host.want(OnConclude)
   host.implement(ConversationsApi, {
     subject: (id, caller) => subject(host, id, caller),
-    concludeIn: (tx, ids) => concludeIn(host, tx, ids),
+    conclude: (ids, options, ctx) => conclude(host, ids, options, ctx),
+    concludeIn: (tx, ids, options) => concludeIn(host, tx, ids, options),
+    stopConcluded: async (ids, options, ctx) => {
+      const tree = await host.harness().commit((tx) => ownedTree(tx, ids), ctx)
+      await finishConclusion(host, ids, tree, options, ctx)
+      const { keep } = options
+      if (keep !== undefined) {
+        await host.harness().commit((tx) => scheduleRelease(host, tx, ids, keep), ctx)
+        host.harness().resume()
+      }
+    },
     concludedIn,
     summaryModel: () => summaryModel(host),
     summaryModelStatus: () => summaryModelStatus(host),
@@ -364,6 +493,7 @@ export default (host: ExtensionHost) => {
   return defineExtension({
     name: 'conversations',
     ...summaries,
+    tasks: [...summaries.tasks, releaseAfterTurn(host)],
     hooks: [
       ...summaries.hooks,
       // Pi upstream: @earendil-works/pi-durable@1.6.0 — patched transactional beforeInput hook. Drop when Pi ships input-placement hooks.

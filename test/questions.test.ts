@@ -117,6 +117,10 @@ async function fixture(coding = true) {
     const text = typeof last.content === 'string' ? last.content : ''
     observed.push(text)
     await heard?.(text)
+    if (last.role === 'user' && text.startsWith('AGENT '))
+      return fauxAssistantMessage([fauxToolCall('agent_message', JSON.parse(text.slice(6)))], {
+        stopReason: 'toolUse',
+      })
     if (last.role === 'user' && text.startsWith('SEND '))
       return fauxAssistantMessage([fauxToolCall('ask_user', JSON.parse(text.slice(5)))], {
         stopReason: 'toolUse',
@@ -128,14 +132,19 @@ async function fixture(coding = true) {
   hosts.push(opened)
   for (const fn of openers) await fn()
   const log = async () => (await opened.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context))!
-  // Settled: every event reacted to and every task done, deliveries included.
+  // Settled: all events handled and all tasks done except delivered messages waiting for explicit replies.
   const settled = () =>
     until(
       async () =>
         (await events.settled()) &&
         (await opened.harness.commit(
           async (tx) =>
-            (await tx.scanTasks({}, 1000)).items.every((task) => task.state.status === 'terminal'),
+            (await tx.scanTasks({}, 1000)).items.every(
+              (task) =>
+                task.state.status === 'terminal' ||
+                (task.kind === 'board.delivery' &&
+                  (task.state as { checkpoint?: { phase?: string } }).checkpoint?.phase === 'open'),
+            ),
           context,
         )),
     )
@@ -444,7 +453,7 @@ describe('questions on a message', () => {
     const { message } = await f.post(id, { text: 'Decide these.', questions: decisions })
     await f.type(
       f.opened.root.id,
-      `SEND ${JSON.stringify({ to: `#${id}`, text: 'Unrelated update' })}`,
+      `AGENT ${JSON.stringify({ to: `#${id}`, text: 'Unrelated update', reply: false })}`,
     )
     await f.settled()
     expect((await f.log()).messages.find((m) => m.id === message!.id)?.state).toBe('delivered')

@@ -8,13 +8,13 @@ The default conversation uses the primary sender colour. Old answers retain the 
 
 Three tools send messages. Each returns the message ID at once. There is no `message` tool.
 
-| Tool            | Arguments                                     | Use                                                                                          |
-| --------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `agent_message` | `{ to, text, reply?: true, steer?, images? }` | Send to another conversation. Address it as `#123` or as a standing agent `@name`.           |
-| `ask_user`      | `{ text, questions, images?, timeout? }`      | Ask the user structured questions; the call parks and resumes with the answer as its result. |
-| `report_user`   | `{ text, images? }`                           | Write a one-way update to the user. It opens no question and starts no Inbox item.           |
+| Tool            | Arguments                                    | Use                                                                                          |
+| --------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `agent_message` | `{ to, text, reply?, re?, steer?, images? }` | Send to another conversation. Address it as `#123` or as a standing agent `@name`.           |
+| `ask_user`      | `{ text, questions, images?, timeout? }`     | Ask the user structured questions; the call parks and resumes with the answer as its result. |
+| `report_user`   | `{ text, images? }`                          | Write a one-way update to the user. It opens no question and starts no Inbox item.           |
 
-Use a normal final answer for a normal chat reply. Automatic branch reports and landing cards keep their own routes.
+A final answer stays in its conversation. Subagents still report their final answers to their parents.
 
 - **Who may message whom.** `send.ts` checks permission in the admission transaction, also for Codemode calls.
   - The active standing coordinator and branches can use `ask_user` and `report_user`. `coding-workflow` supplies
@@ -30,11 +30,14 @@ Use a normal final answer for a normal chat reply. Automatic branch reports and 
 - **Delivery.** An idle recipient wakes. A busy one gets a follow-up after its current run, or steering with
   `steer: true`. With `coding-workflow`, steering stays the default for @ultimate's messages. A message to a concluded
   conversation resumes it.
-- **Answers.** With `reply` (the default) the recipient's final answer returns as a `board.reply`, steering the sender;
-  an unanswered input returns a `failed` reply, or `stopped` when a person pressed Stop. Answer directly instead of
-  messaging the sender: a reply-enabled message back to a sender whose message you have read and owe becomes that
-  answer and ends your run. A message still queued is unread and never owed. `reply: false` is one-way: it wakes the
-  recipient and returns nothing.
+- **Answers.** `reply: true` is the default except from a parent to its own subagent. It records an expected reply.
+  The recipient answers with `agent_message {to, re: id, text}`. This closes the record, wakes the sender with
+  `board.reply`, and does not end the recipient's turn. A message without `re` starts a new exchange. Use `reply: false`
+  to send without recording an expected reply. `reply: true` (the default) needs a recipient that can answer with
+  `agent_message`. A recipient that is not offered `agent_message` (for example a resident or persona chat whose `tools`
+  list leaves it out) rejects such a message: `send()` fails and logs nothing. Use `reply: false` for it. A subagent's
+  `reply: false` message to its parent is a passive note.
+  An open record can also end without a reply, for example at conclusion or after two quiet periods.
 - **Images.** `images` forwards images from the sender's own conversation: `'latest'` takes the newest entry with
   images in the current turn (its input, or a tool result such as a screenshot since) and fails when there is none; an
   entry id names an older one. At most `maxImages`, each at most
@@ -81,41 +84,22 @@ fallbacks below cover a card whose call is gone.
   call `ask_user`; an owned conversation (a side chat, an automation run, a subagent) cannot, so it cannot park. Nothing
   ends a park but the answer, the dismissal, the timeout and Stop. An automated unblock is not built yet.
 
-### Coding workflow notes and reports
+### Branch messages
 
-The optional [coding workflow](../coding-workflow/README.md) supplies the branch rules below. Ordinary child notes stay
-in `messages`.
+A branch and its starter exchange text with `agent_message`, `note`, and `conclude`. A `reply: false` message from a
+branch wakes its starter. `note` leaves progress for the next run without waking the starter. Before `workspace submit`,
+leave a note with the report. The landing card wakes the starter. Without a landing, `conclude {text, wake: true}` sends
+the result and ends the branch. A branch shows `awaiting @ultimate` while its reply-expected message to @ultimate is open.
 
-**A one-way message to the conversation that started you is a note, and stopping with nothing under way is your
-report.**
-
-- **Notes.** A one-way message from a subagent to its parent, or from a branch to its starter (`board.started`), is
-  written with `delivery: 'note'`: it starts no run; the recipient reads it with its next request.
-- **Reports.** After each run of a branch, its final answer goes to its starter, unless it already returned as a reply.
-  When nothing of the branch is under way (no run, queued input, busy subagent, pending submission or open
-  reply-enabled message), it goes as a one-way message with `report: true`, which wakes the starter; otherwise as a
-  note, since the branch will run again. A landing concludes the branch and wakes the starter itself, asking through
-  the `workspaces.branches` point that `coding-workflow` provides (`starter`, `underway`).
-- **Answers back down.** The primary agent's final answer goes to each branch whose reply or report was an input of
-  that run (not concluded, not messaged in the run) with `routed: true`, so a weigh-in reaches the branch. The run's
-  other inputs (the user's, another Ultimate's, a card) neither receive it nor keep it from a branch.
-- **Results to the asker.** A branch started while its starter owed an agent an answer records it as `serves`; once the
-  branch is concluded, the starter's final answer goes to that agent instead, another project's Ultimate included.
-- **Everything else wakes:** reply-enabled messages and one-way messages from anyone who is not the recipient's child or
-  branch.
-
-Routing cannot loop: an answer to a routed answer is an `echo` and routes no further. A branch whose latest report or
-reply came after @ultimate's latest message to it shows as `awaiting @ultimate`, as does one with a reply-enabled
-message to @ultimate open; @ultimate messaging or concluding it clears that.
+The `beforeInput` hook lists delivered agent messages that still need an answer, next to the open questions to the user.
+It does not change the system prompt. The watchdog nudges for overdue replies and closes records after a second miss.
 
 ### Messages to the user
 
 `ask_user` and `report_user` write a message to `user`. The message shows in the sender's transcript and starts no run.
-`ask_user` parks until the answer (see above). `report_user` is one-way, and for @ultimate it is its answer: the run
-ends without restating it, unless a reply-enabled message it has read is still open or a branch whose reply or report
-the run read still waits for its answer: the run goes on to its final answer, which routing sends there. While a user's
-message it has read is open, @ultimate's message to the user answers it and, with `questions`, stays open itself, so it
-can ask one card after another.
+`ask_user` parks until the answer (see above). `report_user` sends an update without expecting an answer. It ends the
+turn unless there is a delivered message still owed a reply. Answer that message explicitly with `agent_message {re}`.
+When @ultimate reads an open message from the user, a message to the user still records the answer.
 
 An `ask_user` message stays open, and its sender shows as awaiting reply, until the user answers that
 message: a Reply with `re` (the answer card or a typed Reply). The delivered input reads `Answer to message N:` before
@@ -138,13 +122,12 @@ orchestrator, not a coding worker. Model-facing text names standing senders `#12
 
 `branch { prompt, title?, root?, isolated?: true, images? }` (deferred; offered to definitions that name it) starts a
 lineage branch from the explicit root, else the caller's tree root, else the only root, and sends the prompt as a
-reply-enabled first message; it returns the branch and message ids. `title` (one line, at most 60 characters) names it
+`reply: false` first message; it returns the branch and message ids. `title` (one line, at most 60 characters) names it
 until its summary does. The branch runs the `coordinator` definition (instructions, pinned model and thinking when its
 provider has a login, else the default model) with the caller's tools, labelled `coordinator`, and its caller is
 recorded in `board.started`.
 
-A branch's decisions go to @ultimate first, which weighs in; the branch then asks the user with a reply-expected message
-with `questions` in its own conversation. Reports that need no answer use `reply: false`.
+A branch asks its starter for a decision with `agent_message`. The starter answers with `agent_message {re}`. The branch can then use `ask_user` in its own conversation.
 
 ## Messages from other Ultimates
 
@@ -158,7 +141,7 @@ accent. An answer still owed to such a message fails with a notice in the log, a
 `Messages` (kind `board`, version 1) is exported on `ROOT_CONVERSATION_ID` as `{ messages: Message[]; next: number }`;
 the log keeps the newest 300 items, and transcripts retain delivered inputs. `Message` is in `api.ts`: `from` and `to`
 are a conversation id, `'user'` or, in old messages, `'remote'`; `state` is `sent`, `delivered`, `answered`, `dismissed`, `failed` or
-`stopped`; `re`, `entry`, `answer`, `error`, `via`, `remote`, `report`, `questions` and `call` are optional.
+`stopped` or `unanswered`; `re`, `entry`, `answer`, `error`, `via`, `remote`, `questions` and `call` are optional.
 
 - `board.message` data: `{ id, from, text, reply, delivery: 'steer' | 'followUp' | 'note', images?, remote? }`.
 - `board.reply` data: `{ id, re, from, text, failed, stopped?, images? }`; `stopped` also sets `failed`.
@@ -175,7 +158,7 @@ are a conversation id, `'user'` or, in old messages, `'remote'`; `state` is `sen
   messages.
 
 There is no user posting action: users type in a conversation or answer a card. `host.want(MessagesApi)` (`api.ts`)
-exposes `send`, a one-way message from a conversation, and `answer`, the user's reply to an open message.
+exposes `send` for messages from a conversation, and `answer` for the user's reply to a question.
 
 ## Files
 
@@ -183,8 +166,8 @@ Server side, imported in one direction (`log`, `images`, `addresses`, `questions
 
 - `server.ts`: wiring: the prompt section, hooks, thin actions and `MessagesApi`.
 - `tools.ts`: the `agent_message`, `ask_user`, and `report_user` tools.
-- `send.ts`: `send()`, validation, receipts, and turning a message to a sender you owe into that answer.
-- `delivery.ts`: the `board.delivery` task, its `deliver` and `reply` phases.
+- `send.ts`: `send()`, validation, receipts, and matching explicit agent replies.
+- `delivery.ts`: the `board.delivery` task, its `deliver`, `open`, and `reply` phases.
 - `addresses.ts`: resolving `to`, sender names, and a subagent's parent.
 - `images.ts`, `questions.ts`, `log.ts`: forwarded images, questions and the `board.open` line, the bounded log.
 
@@ -197,10 +180,9 @@ passive `board.notice` task. Both use `messages.workflow` or `MessagesApi`; gene
 
 There is no Messages surface: everything renders in transcripts. Every sender has a stable accent (`accent.tsx`).
 
-- **Cards:** typed messages and replies render as compact cards with Source / Return navigation, showing reply or
-  one-way and the delivery mode. An `agent_message`, `ask_user`, or `report_user` call renders as an outgoing card with its live state; a `branch` call as a
-  branch-start card. Final answers name where they went, or "not sent".
+- **Cards:** typed messages and replies render as compact cards with Source / Return navigation, showing whether a reply is expected and the delivery mode. An `agent_message`, `ask_user`, or `report_user` call renders as an outgoing card with its live state; a `branch` call as a
+  branch-start card.
 - **Compact mode** (@ultimate's conversation): tool calls and thinking fold into “worked · N steps” rows, while
   messages, branch starts, workspace outcomes, setup cards and answers stay. Its messages to you are bubbles in its
   accent with the answer card beneath; one sent from codemode is a bubble too, under a quiet “sent with codemode” line.
-  An answer routed back to branches folds to “replied to #id”.
+  Final answers stay visible, even in a turn that also reads an agent message.

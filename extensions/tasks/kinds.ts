@@ -47,6 +47,7 @@ const chores: Record<string, string> = {
   'lineage.memorize': 'Distilling memories',
   'lineage.rewind': 'Rewinding',
   'workspaces.prepare': 'Preparing a worktree for',
+  'watchdog.quiet': 'Checking for quiet in',
   'watchdog.failure': 'Reporting a failed run of',
   'goal.reminder': 'Updating the goal reminder',
   'goal.deliver': 'Delivering a goal card',
@@ -75,6 +76,8 @@ export function meaning(
     case 'pi.generation':
       return { group: 'running', text: 'Turn' }
     case 'pi.tool':
+      if (facts?.tool === 'workspace' && task.state.status === 'sleeping')
+        return { group: 'landing', text: 'Waiting for the landing', until: sleeping }
       return { group: 'running', text: facts?.tool ?? 'Tool call' }
     case 'board.delivery': {
       const m = facts?.message
@@ -86,7 +89,7 @@ export function meaning(
         return { group: 'waiting', text: 'Leaving a note for', who: m.to, by: m.from, detail }
       if (messageState === 'sent')
         return { group: 'waiting', text: 'Delivering to', who: m.to, by: m.from, detail }
-      // Placed: a reply-enabled message waits for the answer, a one-way one stays until the turn it joined ends.
+      // Placed: a reply-enabled message waits for an explicit answer.
       return m.reply
         ? { group: 'waiting', text: 'Waiting on', who: m.to, by: m.from, detail }
         : { group: 'waiting', text: 'Delivered to', who: m.to, by: m.from, detail }
@@ -99,6 +102,10 @@ export function meaning(
       return phase === 'wait'
         ? { group: 'waiting', text: 'Watching until it finishes', who: facts?.conversation }
         : { group: 'background', text: 'Telling that it finished', who: facts?.conversation }
+    case 'conversations.release-after-turn':
+      return phase === 'wait'
+        ? { group: 'waiting', text: 'Waiting to release a checkout' }
+        : { group: 'background', text: 'Releasing a checkout' }
     case 'workspaces.lander':
       return { group: 'landing', text: 'Landing', who: facts?.conversation, detail: phase }
     case 'ultimate.automation-scheduler':

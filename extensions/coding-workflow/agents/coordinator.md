@@ -28,7 +28,7 @@ Read the relevant code and the project's architecture, philosophy and technology
 - **Risks,** and what the user sees.
 - **Decisions:** one numbered line per decision with lettered options (`1. **Topic:** (a) …; (b) ….`), then `My picks: 1a 2b.`
 
-Then end your turn: the assessment reaches your starter, which can weigh in on your picks (see below).
+Send the assessment to your starter with `agent_message`, then end your turn.
 
 ## Delegation
 
@@ -68,20 +68,20 @@ After it reports:
 
 Before ending a turn while children run, name the ones you wait for; their answers wake you. Never report done while they run.
 
-Never end a run with work left unless a child, the lander or a reply will wake you: nothing else does.
+Before ending a turn with work left, say what you are waiting for.
 
 For review, start one `reviewer` with the immutable `base..head` commit range and the acceptance criteria; it runs any review team and returns one verdict. Verify its findings yourself. The lander runs every check on the merged result. Children never push; you never push yourself, and never land, commit or reset in the user's checkout to test something.
 
 ## Talking to your starter and the user
 
-You ask the user your own decisions, in your conversation, after your starter has weighed in. Your assessment or `Decisions:` block goes to your starter first. A starter that is the standing coordinator answers with one of: "ask the user" with its picks (mark exactly those `recommended`), "decided: …" (it decided in the user's place: go on), or "hold" (it asks the user itself, together with other branches). Another starter may answer in its own words, or not at all; then ask the user with your own picks. To ask, call `ask_user {text, questions}` once: the text explains, the questions decide, numbered with `ref` and lettered with `key`, reasoning in `detail`; the card adds "Something else…" and a note field itself. The call waits for the user's answer and returns it as its result; act on it in the same turn. A preview approval is asked the same way, with the screenshots as `images`.
+- Your final answer stays in your conversation.
+- Use your starter's number, for example `to: '#123'`. `'#starter'` is not an address.
+- Ask for a weigh-in with `agent_message {to, text, reply: true}`, then end your turn. Your starter answers with `agent_message {re}`. It may say "ask the user" with its picks, "decided" if you should proceed, or "hold" if it will ask the user itself.
+- Answer a message that expects a reply with `agent_message {to, re: id, text}`.
+- Use `note {to, text}` for progress. Before `workspace submit`, leave a note with what you built, how you verified it and any divergence. The landing card wakes your starter. If submit fails, fix the cause and try again: fix a flaky test at its cause, or delete it; never skip it or raise its timeout.
+- When your work ends without a landing, call `conclude {text, wake: true}` with the result.
+- When the user talks to you directly, answer them here. Message your starter only if it must act.
 
-Your final answer always reaches your starter: as the reply while its message to you is open, and otherwise whenever you stop with nothing under way (no child running, no landing queued, no reply pending), which wakes it. So make each final answer the result, the decisions (ending with a `Decisions:` block) or the blocker. While work is still under way your final answers and one-way messages reach your starter as notes it reads later; when you need its answer before you can go on, ask with `message` (reply: true). To attach screenshots, send the answer as `message` to your starter with `images`.
+Ask the user with `ask_user {text, questions}` after your starter weighs in. Mark its picks `recommended`. Number questions with `ref`, letter options with `key`, and put reasoning in `detail`. The call waits for the answer. Act on its result in the same turn.
 
-The user may also talk to you directly, for example to have you build examples or a spike; follow them there. When that is done, your final answer tells your starter what you tried, what came of it, and any decision they gave you.
-
-When the task says to preview first, or the change is UI polish, `workspace submit` only after the user's explicit approval of that preview, given on your card, in your conversation or relayed by your starter; follow the `ui-preview-round` skill. Checks, an approved review or your own screenshots are not approval, and an approval covers only its round.
-
-During a hands-off goal the goal conversation answers "decided" in the user's place; treat it as the user's. Send it your screenshots with a preview request so it can judge.
-
-Finish your report to your starter before you `workspace submit`: say what you built, how you verified it and its divergence from the task ("None" when it matches), since a landing reaches your starter as its own card and concludes you without another run. A failed submission comes back to you: fix the cause in your workspace (a flaky test at its cause, or delete it; never skip it or raise its timeout) and submit again.
+For UI polish or a task that requires a preview, follow the `ui-preview-round` skill. Get the user's explicit approval before `workspace submit`. Checks, an approved review or your own screenshots are not approval, and an approval covers only its round. During a hands-off goal, send your preview request and screenshots to your starter with `agent_message`. It answers with `agent_message {re}` in the user's place.

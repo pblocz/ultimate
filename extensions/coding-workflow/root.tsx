@@ -16,7 +16,6 @@ import {
   AgentMark,
   ConversationPhase,
   FeatureTag,
-  useConcludedSince,
   useOverview,
 } from '@ultimate/ext/conversations/ui.tsx'
 import type { Landing } from './landings.ts'
@@ -61,7 +60,6 @@ function useBranchState(
   const log = useDocOf(1, MessagesDoc) ?? emptyMessages
   const runState = useOverview()[conversation.id]?.runState
   const primary = useCoordinator()?.id
-  const concludedSince = useConcludedSince()(conversation.id)
   const queued = index.queue.find((item) => item.conversationId === conversation.id)
   if (queued?.state === 'landing') return { label: 'landing', tone: 'success' } as const
   if (queued) return { label: 'submitted', tone: 'success' } as const
@@ -69,7 +67,7 @@ function useBranchState(
   if (parked) return { label: 'paused', tone: 'paused' } as const
   // The sidebar's one conversation state; `working` also counts its subagents' runs.
   const state = conversationState(
-    { id: conversation.id, kind: 'other', runState, busy: working, primary, concludedSince },
+    { id: conversation.id, kind: 'other', runState, busy: working, primary },
     log,
   )
   if (state === 'working')

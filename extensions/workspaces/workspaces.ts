@@ -18,6 +18,8 @@ import { needsRestart as restartNeeded } from '@ultimate/lib/layers.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { ConversationsApi } from '@ultimate/ext/conversations/api.ts'
 import { Branches } from './api.ts'
+import { Submitted } from './parked.ts'
+import type { SubmitWait } from './parked.ts'
 import { WorkspacesDoc } from './refs.ts'
 import { setup } from './setup.ts'
 import {
@@ -28,7 +30,7 @@ import {
   treeName,
   treePath,
 } from './tree.ts'
-import { contains, createLander, landerCheckout, landerPath, log } from './lander.ts'
+import { contains, createLander, landerCheckout, landerPath, legacyReport, log } from './lander.ts'
 import type {
   LandResult,
   SubmitResult,
@@ -75,11 +77,13 @@ export const Workspaces = defineDoc<WorkspaceIndex>({
  * set, so a fault of a task outside it is the previous code's.
  */
 const started = new Set<number>()
-/** Whether `source` has no live lander task: none recorded, or one that ended (finished, faulted, aborted). */
-async function landerIdle(tx: Tx, index: WorkspaceIndex, source: string) {
+/** The lander task for `source` if it can still process submissions. */
+async function activeLander(tx: Tx, index: WorkspaceIndex, source: string) {
   const running = index.landers[source]
   const live = running === undefined ? undefined : await tx.task(running as TaskId)
-  return !live || live.state.status === 'terminal' || live.state.status === 'completing'
+  return live && live.state.status !== 'terminal' && live.state.status !== 'completing'
+    ? live
+    : undefined
 }
 type Host = Pick<
   ExtensionHost,
@@ -211,11 +215,12 @@ export function workspaces(host: Host) {
   )
   const Lander = createLander(host, Workspaces, serial, {
     starter: async (id, context) => host.want(Branches)?.starter(id, context),
-    working: async (tx, id) => (await host.want(Branches)?.working(tx, id)) ?? false,
-    conclude: (tx, id) => host.need(ConversationsApi).concludeIn(tx, [id]),
+    conclude: (tx, id, beforeWrite) =>
+      host.need(ConversationsApi).concludeIn(tx, [id], { beforeWrite }),
+    stop: (id, options, ctx) => host.need(ConversationsApi).stopConcluded([id], options, ctx),
     release: (id, context) => release([id], context),
   })
-  /** Start the lander task of `source` in its lander conversation. Call only after `landerIdle`, before any write. */
+  /** Start the lander task of `source` in its lander conversation. Call only after checking `activeLander`, before any write. */
   const startLander = async (tx: Tx, index: WorkspaceIndex, source: string) => {
     // Not background: the task is the lander conversation's work, so it shows as working while it lands.
     index.landers[source] = await tx.createTask(
@@ -298,7 +303,8 @@ export function workspaces(host: Host) {
         (source) => index.landerConversations[source] !== undefined,
       )
       const stopped: string[] = []
-      for (const source of sources) if (await landerIdle(tx, index, source)) stopped.push(source)
+      for (const source of sources)
+        if (!(await activeLander(tx, index, source))) stopped.push(source)
       for (const source of stopped) {
         for (const item of index.queue)
           if (item.source === source) {
@@ -796,6 +802,7 @@ export function workspaces(host: Host) {
     id: ConversationId,
     divergence: string,
     context: Context,
+    wait?: SubmitWait,
   ): Promise<SubmitResult> {
     if (!divergence?.trim())
       throw new Error(
@@ -813,6 +820,8 @@ export function workspaces(host: Host) {
     const path = await landerPath(host.home, workspace.source, await host.projectSettings())
     const subject = await host.need(ConversationsApi).subject(id, context)
     const result = await host.harness().commit(async (tx) => {
+      const receipt = wait && (await tx.doc(Submitted, wait.task))
+      if (receipt?.park && receipt.park.wait.key === wait?.key) return { ...receipt.park.submitted }
       const row = await tx.conversation(id)
       if (!row || row.owner)
         throw new Error('Only a top-level main conversation submits its own workspace')
@@ -820,39 +829,64 @@ export function workspaces(host: Host) {
       if (at === undefined)
         throw new Error('Submitting requires a conversation entry for its breadcrumb')
       const index = await tx.doc(Workspaces, ROOT_CONVERSATION_ID)
+      if (Object.values(index.landerConversations).includes(id))
+        throw new Error('Only a top-level main conversation submits its own workspace')
       const { source, target } = index.items[String(id)]
       // Reads first: a transaction cannot read tables after its first write.
-      const stopped = await landerIdle(tx, index, source)
-      const lander = await ensureLander(tx, index, source, target, path)
+      const running = await activeLander(tx, index, source)
+      const legacy = legacyReport(source, running?.state.checkpoint)
       const queued = index.queue.find(
-        (item) => item.conversationId === id && item.tip === tip && item.state === 'queued',
+        (item) =>
+          item.conversationId === id &&
+          item.tip === tip &&
+          (item.report || item.state === 'queued' || wait !== undefined),
       )
-      const entry = queued ?? {
-        id: `${id}-${tip.slice(0, 7)}-${Date.now().toString(36)}`,
-        conversationId: id,
-        source,
-        target,
-        tip,
-        at,
-        divergence,
-        state: 'queued' as const,
-        ...(subject ? { subject } : {}),
-        steps: [],
+      const resumed =
+        !queued && legacy?.conversationId === id && legacy.tip === tip ? legacy : undefined
+      const previous = (queued ?? resumed)?.wait
+      if (wait && previous && (previous.task !== wait.task || previous.key !== wait.key)) {
+        const tool = await tx.task(previous.task)
+        if (
+          tool &&
+          !tool.abortRequested &&
+          tool.state.status !== 'terminal' &&
+          tool.state.status !== 'completing' &&
+          Date.now() < previous.until
+        )
+          throw new Error('Another workspace submit call is still waiting for this tip to land.')
       }
-      if (!queued) {
+      const lander = await ensureLander(tx, index, source, target, path)
+      const entry = queued ??
+        resumed ?? {
+          id: `${id}-${tip.slice(0, 7)}-${Date.now().toString(36)}`,
+          conversationId: id,
+          source,
+          target,
+          tip,
+          at,
+          divergence,
+          state: 'queued' as const,
+          ...(subject ? { subject } : {}),
+          steps: [],
+        }
+      if (wait) entry.wait = wait
+      if (resumed) index.queue.unshift(resumed)
+      else if (!queued) {
         await log(tx, lander, entry, { step: 'queued' })
         index.queue.push(entry)
       }
-      if (stopped) await startLander(tx, index, source)
+      if (!running) await startLander(tx, index, source)
       const position = index.queue
         .filter((item) => item.source === source)
         .findIndex((item) => item.id === entry.id)
-      return {
+      const submitted = {
         id: entry.id,
         position: position + 1,
         lander,
-        text: `Submitted ${tip.slice(0, 7)} as ${entry.id}, position ${position + 1} in the ${target} queue. A failure comes back here; a landing reaches whoever started you and concludes you unless work is still under way. Log: lander conversation #${lander}.`,
+        text: `Submitted ${tip.slice(0, 7)} as ${entry.id}, position ${position + 1} in the ${target} queue. A failure returns to the waiting call or arrives as input if the call ended. A landing concludes you and wakes your starter, if any, with the landing card. Log: lander conversation #${lander}.`,
       }
+      if (receipt && wait) receipt.park = { wait, submitted }
+      return submitted
     }, context)
     host.harness().resume()
     return result
@@ -1000,6 +1034,14 @@ export function workspaces(host: Host) {
     unavailable,
     land,
     submit,
+    submitting: async (tx: Tx, id: ConversationId) => {
+      const index = await tx.doc(Workspaces, ROOT_CONVERSATION_ID)
+      if (index.queue.some((item) => item.conversationId === id)) return true
+      const source = index.items[String(id)]?.source
+      if (!source) return false
+      const lander = await activeLander(tx, index, source)
+      return legacyReport(source, lander?.state.checkpoint)?.conversationId === id
+    },
     pending,
     progress,
     release,

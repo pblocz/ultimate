@@ -7,14 +7,21 @@ import { copyJson } from '@earendil-works/chord/json'
 import type { Context } from '@earendil-works/chord/context'
 import type { JsonObject } from '@earendil-works/pi-durable'
 import { withAbortSignal } from '@earendil-works/chord/context'
-import { defineEntry, defineTask, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
-import type { ConversationDocToken, ConversationId, Tx } from '@earendil-works/pi-durable'
+import {
+  defineEntry,
+  defineTask,
+  GenerationTask,
+  ROOT_CONVERSATION_ID,
+} from '@earendil-works/pi-durable'
+import type { ConversationDocToken, ConversationId, TaskId, Tx } from '@earendil-works/pi-durable'
 import { git } from 'ultimate-project-git-support/run'
 import { needsRestart as restartNeeded } from '@ultimate/lib/layers.ts'
 import { runGroup, sweepPidFiles } from '@ultimate/lib/process-group.ts'
 import { landingWeight } from 'ultimate-project-git-support/token-weight'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { CheckRan, SubmissionFailed, SubmissionLanded } from './api.ts'
+import { LandingResult } from './parked.ts'
+import type { SubmitWait } from './parked.ts'
 import { setup } from './setup.ts'
 import { addCheckout, treePath } from './tree.ts'
 import type { Landed, LanderEntry, LanderOutcome, QueueEntry, WorkspaceIndex } from './types.ts'
@@ -309,14 +316,9 @@ type State =
   | { phase: 'next' }
   /** A rejected push integrates again once. */
   | { phase: 'land'; id: string; attempt: number; pushRetried?: boolean }
-  | {
-      phase: 'report'
-      id: string
-      conversationId: number
-      text: string
-      outcome: WorkspaceIndex['results'][string]
-    }
-  /** The landing's decision, made once: tell `starter` (waking it only when the branch `concluded`), then release it. */
+  | { phase: 'report'; id: string }
+  | LegacyReport
+  /** The committed decision and the work that was live before the branch could resume. */
   | {
       phase: 'deliver'
       id: string
@@ -325,20 +327,64 @@ type State =
       outcome: WorkspaceIndex['results'][string]
       concluded: boolean
       starter?: number
+      taken?: boolean
+      keep?: TaskId
+      callerTool?: TaskId
+      through?: TaskId
     }
   /** A landed branch concluded in the report's last commit: free its checkout. */
   | { phase: 'release'; conversationId: number }
+
+/** Version 1 report checkpoints written before the queue retained the pending result. */
+type LegacyReport = {
+  phase: 'report'
+  id: string
+  conversationId: number
+  text: string
+  outcome: WorkspaceIndex['results'][string]
+  wait?: SubmitWait
+}
+export function legacyReport(source: string, checkpoint: unknown): QueueEntry | undefined {
+  const saved = checkpoint as Partial<LegacyReport> | undefined
+  if (saved?.phase !== 'report' || !saved.outcome || saved.conversationId === undefined)
+    return undefined
+  const { id, conversationId, text, outcome, wait } = saved as LegacyReport
+  const { tip, target, at, divergence, steps, subject } = outcome
+  return {
+    id,
+    conversationId,
+    source,
+    tip,
+    target,
+    at,
+    divergence,
+    steps,
+    state: 'landing',
+    step: 'reporting',
+    ...(subject ? { subject } : {}),
+    ...(wait ? { wait } : {}),
+    report: { text, outcome },
+  }
+}
 
 export function createLander(
   host: Host,
   Workspaces: ConversationDocToken<WorkspaceIndex>,
   /** Serializes source checkout writes with synchronous landing. */
   serial: <T>(source: string, operation: () => Promise<T>) => Promise<T>,
-  /** What a landing needs from the rest of Ultimate: who started a branch, whether it has work under way, conclude, release. */
+  /** Who started the branch, and how to conclude it and stop its work. */
   after: {
     starter: (id: ConversationId, context: Context) => Promise<number | undefined>
-    working: (tx: Tx, id: ConversationId) => Promise<boolean>
-    conclude: (tx: Tx, id: ConversationId) => Promise<void>
+    conclude: (
+      tx: Tx,
+      id: ConversationId,
+      beforeWrite: (concluded: boolean) => Promise<void>,
+    ) => Promise<boolean>
+    stop: (
+      id: ConversationId,
+      options: { keep?: TaskId; callerTool?: TaskId; through?: TaskId },
+      context: Context,
+    ) => Promise<void>
     release: (id: ConversationId, context: Context) => Promise<unknown>
   },
   limits: CheckLimits = checkLimits,
@@ -366,6 +412,10 @@ export function createLander(
             return { status: 'terminal', outcome: { status: 'completed', result: null } }
           }
           entry.state = 'landing'
+          if (entry.report) {
+            entry.step = 'reporting'
+            return { status: 'running', checkpoint: { phase: 'report', id: entry.id } }
+          }
           await log(tx, runtime.conversationId, entry, { step: 'started' })
           return { status: 'running', checkpoint: { phase: 'land', id: entry.id, attempt: 1 } }
         }, context),
@@ -417,25 +467,17 @@ export function createLander(
                 ms: Math.round(ran.ms),
               })
           }, context)
-        /** Record the outcome, log it and report it to the submitter, in one commit. */
+        /** Save the outcome with the queue entry until report assigns it to the current waiter. */
         const finish = (text: string, outcome: LanderOutcome) =>
           runtime.commit(async (tx) => {
             const draft = await tx.doc(Workspaces, ROOT_CONVERSATION_ID)
-            const steps = draft.queue.find((item) => item.id === id)!.steps
-            draft.queue = draft.queue.filter((item) => item.id !== id)
-            if (outcome.sha) draft.items[String(entry.conversationId)].landed = outcome.sha
-            draft.results[id] = {
-              ...outcome,
-              at: entry.at,
-              divergence: entry.divergence,
-              target: entry.target,
-              tip: entry.tip,
-              lander: runtime.conversationId,
-              steps,
-              conversationId: entry.conversationId,
-              ...(entry.subject ? { subject: entry.subject } : {}),
+            const saved = draft.queue.find((item) => item.id === id)!
+            saved.step = 'reporting'
+            saved.report = {
+              outcome,
+              text: `[lander] Submission ${id} (#${entry.conversationId}, ${entry.tip.slice(0, 7)}) ${text}\nLog: lander conversation #${runtime.conversationId}.`,
             }
-            for (const old of Object.keys(draft.results).slice(0, -kept)) delete draft.results[old]
+            if (outcome.sha) draft.items[String(entry.conversationId)].landed = outcome.sha
             await log(tx, runtime.conversationId, entry, outcome)
             if (outcome.outcome === 'failed')
               await host.emit(tx, SubmissionFailed, {
@@ -473,13 +515,7 @@ export function createLander(
             }
             return {
               status: 'running',
-              checkpoint: {
-                phase: 'report',
-                id,
-                conversationId: entry.conversationId,
-                outcome: draft.results[id],
-                text: `[lander] Submission ${id} (#${entry.conversationId}, ${entry.tip.slice(0, 7)}) ${text}\nLog: lander conversation #${runtime.conversationId}.`,
-              },
+              checkpoint: { phase: 'report', id },
             }
           }, context)
         const summary = (landed: Landed, sha: string, how = '') =>
@@ -803,56 +839,65 @@ export function createLander(
           return fail('it failed', failure(error))
         }
       },
-      /**
-       * A failure wakes the submitter, which fixes it and submits again. A landing is the end of the branch's work: the
-       * submitter gets the card as a note, the branch is concluded unless work is still under way, and whoever started
-       * it wakes with the same card. Each write has its request id, so a resume never sends one twice.
-       */
+      // Signal before concluding, in the same commit. A failed listener rolls the signal back too.
       report: async (task, runtime, context) => {
-        const { id, conversationId, text, outcome } = task.state.checkpoint
-        const branch = conversationId as ConversationId
-        const entry = { kind: LanderReportEntry, data: { id, outcome } }
-        const next = { status: 'running', checkpoint: { phase: 'next' } } as const
-        if (outcome.outcome === 'failed') {
-          await (
-            await runtime.conversation(branch, context)
-          )?.submit(
-            {
-              type: 'input',
-              content: text,
-              entry,
-              whenBusy: 'followUp',
-              requestId: `lander:${id}`,
-            },
-            context,
-          )
-          await runtime.commit(() => next, context)
-          return
-        }
-        await (
-          await host.harness().conversation(branch, context)
-        )?.submit(
-          {
-            type: 'write',
-            requestId: `lander:${id}`,
-            entry: { ...entry, model: [{ role: 'user', content: text, timestamp: Date.now() }] },
-          },
-          context,
-        )
-        const starter = await after.starter(branch, context)
-        // Decided once, with the conversation's state, in the commit that leaves this phase: input admitted after it
-        // resumes the branch, and a replay delivers what was decided. While this phase lasts, the branch's own report
-        // waits as a note (messages counts this phase as under way); once decided, a branch left open reports when it stops.
+        const checkpoint = task.state.checkpoint
+        const { id } = checkpoint
+        const legacy = legacyReport(task.input.source, checkpoint)
+        const saved =
+          (await runtime.snapshot(Workspaces, ROOT_CONVERSATION_ID, context))!.queue.find(
+            (item) => item.id === id,
+          ) ?? legacy
+        const branch = saved!.conversationId as ConversationId
+        const landed = saved!.report!.outcome.outcome === 'landed'
+        const starter = landed ? await after.starter(branch, context) : undefined
         await runtime.commit(async (tx) => {
-          let concluded = false
-          if (!(await after.working(tx, branch)))
-            try {
-              await after.conclude(tx, branch)
-              concluded = true
-            } catch (error) {
-              // Roots and standing agents refuse before any write; they stay open by design.
-              host.notice(`Not concluding #${branch} after landing: ${String(error)}`)
-            }
+          const index = await tx.doc(Workspaces, ROOT_CONVERSATION_ID)
+          const entry = index.queue.find((item) => item.id === id) ?? legacy!
+          const { conversationId, wait } = entry
+          const { text, outcome: facts } = entry.report!
+          const tool = wait && (await tx.task(wait.task))
+          const now = runtime.now()
+          // Queue admission commits before Pi persists the tool's park. Do not miss a very fast landing.
+          if (
+            wait &&
+            tool &&
+            now < wait.until &&
+            !tool.abortRequested &&
+            (tool.state.status === 'pending' || tool.state.status === 'running')
+          )
+            return { status: 'sleeping', until: Math.min(wait.until, now + 25), checkpoint }
+
+          const outcome = {
+            ...facts,
+            at: entry.at,
+            divergence: entry.divergence,
+            target: entry.target,
+            tip: entry.tip,
+            lander: runtime.conversationId,
+            steps: entry.steps,
+            conversationId,
+            ...(entry.subject ? { subject: entry.subject } : {}),
+          }
+          const generation = tool?.owner === undefined ? undefined : await tx.task(tool.owner)
+          // A later queued input may resume after this commit. Do not stop its new generation.
+          const through = landed
+            ? (await tx.scanTasks({ order: 'descending' }, 1)).items[0]?.id
+            : undefined
+          let taken = false
+          const signal = async (concluded: boolean) => {
+            if (!wait || now >= wait.until) return
+            const delivered = await tx.signal(wait.task, LandingResult, wait.key, {
+              text,
+              ...(landed ? { sha: outcome.sha!, concluded } : {}),
+            })
+            taken = delivered === 'delivered' || delivered === 'duplicate'
+          }
+          const concluded = landed ? await after.conclude(tx, branch, signal) : false
+          if (!landed) await signal(false)
+          index.queue = index.queue.filter((item) => item.id !== id)
+          index.results[id] = outcome
+          for (const old of Object.keys(index.results).slice(0, -kept)) delete index.results[old]
           return {
             status: 'running',
             checkpoint: {
@@ -862,40 +907,64 @@ export function createLander(
               text,
               outcome,
               concluded,
+              taken,
               ...(starter !== undefined && starter !== branch ? { starter } : {}),
+              ...(through === undefined ? {} : { through }),
+              ...(taken && generation?.kind === GenerationTask.definition.name
+                ? { keep: generation.id, callerTool: tool!.id }
+                : {}),
             },
           }
         }, context)
       },
-      // The starter wakes once when the branch's work ends: here when the landing concluded it, else with the branch's
-      // own report when it stops, so the card goes as a note.
       deliver: async (task, runtime, context) => {
-        const { id, conversationId, text, outcome, concluded, starter } = task.state.checkpoint
+        const {
+          id,
+          conversationId,
+          text,
+          outcome,
+          concluded,
+          starter,
+          taken,
+          keep,
+          callerTool,
+          through,
+        } = task.state.checkpoint
+        const branch = conversationId as ConversationId
         const entry = { kind: LanderReportEntry, data: { id, outcome } }
-        const content = `${text}\nDiverged: ${outcome.divergence}\n${concluded ? `#${conversationId} is concluded.` : `#${conversationId} still has work under way; it reports when it stops.`}`
-        if (starter !== undefined)
+        const requestId = `lander:${id}`
+        if (!taken)
           await (
-            await host.harness().conversation(starter as ConversationId, context)
+            await runtime.conversation(branch, context)
           )?.submit(
-            concluded
-              ? { type: 'input', content, entry, whenBusy: 'followUp', requestId: `lander:${id}` }
+            outcome.outcome === 'failed'
+              ? { type: 'input', content: text, entry, whenBusy: 'followUp', requestId }
               : {
                   type: 'write',
-                  requestId: `lander:${id}`,
+                  requestId,
                   entry: {
                     ...entry,
-                    model: [{ role: 'user', content, timestamp: Date.now() }],
+                    model: [{ role: 'user', content: text, timestamp: Date.now() }],
                   },
                 },
             context,
           )
-        await runtime.commit(
-          () => ({
-            status: 'running',
-            checkpoint: concluded ? { phase: 'release', conversationId } : { phase: 'next' },
-          }),
-          context,
-        )
+        if (starter !== undefined) {
+          const content = `${text}\nDiverged: ${outcome.divergence}\n${concluded ? `#${branch} is concluded.` : `#${branch} stays open.`}`
+          await (
+            await runtime.conversation(starter as ConversationId, context)
+          )?.submit({ type: 'input', content, entry, whenBusy: 'followUp', requestId }, context)
+        }
+        // After the starter's wake, so a failed or slow stop cannot keep the card from it.
+        if (concluded)
+          await after
+            .stop(branch, { keep, callerTool, through }, context)
+            .catch((error: unknown) => {
+              context.abortSignal?.throwIfAborted()
+              // The landing stands and the branch stays concluded, as for a failed release.
+              host.notice(`Stopping #${branch} after landing failed: ${String(error)}`)
+            })
+        await runtime.commit(() => ({ status: 'running', checkpoint: { phase: 'next' } }), context)
       },
       // At least once, like the Conclude action's release: it frees only what a concluded, idle branch holds.
       release: async (task, runtime, context) => {
@@ -915,6 +984,9 @@ export function createLander(
       runtime.commit(async (tx) => {
         const index = await tx.doc(Workspaces, ROOT_CONVERSATION_ID)
         if (index.landers[task.input.source] === task.id) delete index.landers[task.input.source]
+        const legacy = legacyReport(task.input.source, task.state.checkpoint)
+        if (legacy && !index.queue.some((item) => item.id === legacy.id))
+          index.queue.unshift(legacy)
         for (const item of index.queue)
           if (item.source === task.input.source) {
             item.state = 'queued'

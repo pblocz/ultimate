@@ -89,7 +89,8 @@ Fields (others are errors):
 - `thinking`: a Pi thinking level; overrides a model suffix.
 - `tools`: a YAML list, a subset of the parent's. Omitted: the parent's tools minus `subagent`. `[read, bash,
   subagent]` opts into bounded delegation. A deferred tool named here is loaded for that conversation. Tool lists
-  select tools; they are not a shell sandbox.
+  select tools; they are not a shell sandbox. A child of the `subagent` tool, and a definition whose tools include
+  `branch` or `subagent`, also get `agent_message`.
 - `denyTools`: tool names removed from `tools` or the inherited ones; unknown names are ignored.
 - `skills`: skill names to list in the prompt. Omit the field for all available skills, or set `skills: []` for none.
   An overlay replaces the list. The field does not restrict direct file access or `/skill:` commands.
