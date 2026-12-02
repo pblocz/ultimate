@@ -479,7 +479,9 @@ export default function watchdog(host: ExtensionHost) {
         (await host.harness().snapshot(Reported, ROOT_CONVERSATION_ID, context))?.failures ?? []
       ).filter((failure) => failure.at >= since),
   })
+  const quiet = quietWatch(host)
   host.onOpen(async () => {
+    await quiet.stopSuperseded(context)
     unsubscribe?.()
     unsubscribe = onCommit(host.harness(), (publication) => {
       const inputs = publication.changes.flatMap((change) =>
@@ -535,7 +537,6 @@ export default function watchdog(host: ExtensionHost) {
       }
     }, context)
   })
-  const quiet = quietWatch(host)
   return defineExtension({
     name: 'watchdog',
     tasks: [Watchdog, quiet.task],

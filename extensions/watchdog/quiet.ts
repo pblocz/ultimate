@@ -62,6 +62,20 @@ type Checkpoint =
   | { phase: 'answer'; ended: number; card: number; stale?: number }
   | { phase: 'conclude'; through: TaskId }
 
+// These phases hold a wake or cleanup that was already committed and must finish.
+function canStopQuiet(record: {
+  abortRequested?: boolean
+  state: { status: string; checkpoint?: unknown }
+}) {
+  const phase = (record.state.checkpoint as Checkpoint | undefined)?.phase
+  return (
+    !record.abortRequested &&
+    record.state.status !== 'terminal' &&
+    phase !== 'wake' &&
+    phase !== 'conclude'
+  )
+}
+
 async function watchdogSettings(host: ExtensionHost) {
   const settings = (await readSettings(userSettingsPath(host.userHome))).watchdog
   return settings && typeof settings === 'object' && !Array.isArray(settings) ? settings : {}
@@ -174,6 +188,7 @@ export function quietWatch(host: ExtensionHost) {
           if (checkpoint.phase !== 'check') return terminal
           const { ended, quiet, stale } = checkpoint
           const id = input.conversation
+          if ((await tx.doc(Receipt, id)).task !== runtime.taskId) return terminal
           if (await moved(tx, input, ended, runtime.now())) return terminal
           const starter = (await tx.doc(Started, id)).by as ConversationId | undefined
           const messages = await ledger(tx)
@@ -260,9 +275,16 @@ export function quietWatch(host: ExtensionHost) {
             if (message) message.nudged = 1
           }, ctx)
         }
-        if (branch)
-          await runtime.sleepUntil(ended + stale * HOUR, { phase: 'stale', ended, stale }, ctx)
-        else await runtime.commit(() => terminal, ctx)
+        await runtime.commit(async (tx) => {
+          // A superseded wake must send what it committed, but it must not sleep again.
+          if (!branch || (await tx.doc(Receipt, input.conversation)).task !== runtime.taskId)
+            return terminal
+          return {
+            status: 'sleeping',
+            until: ended + stale * HOUR,
+            checkpoint: { phase: 'stale', ended, stale },
+          }
+        }, ctx)
       },
       stale: ({ input, state: { checkpoint } }, runtime, ctx) =>
         runtime.commit(async (tx) => {
@@ -391,13 +413,33 @@ export function quietWatch(host: ExtensionHost) {
   })
   return {
     task,
-    schedule: (id: ConversationId, generation: TaskId, ctx: Context) =>
-      host.harness().commit(async (tx) => {
+    stopSuperseded: async (ctx: Context) => {
+      const harness = host.harness()
+      const tasks = (await harness.inspect(ctx)).tasks.filter(
+        ({ record }) => record.kind === task.definition.name && canStopQuiet(record),
+      )
+      const superseded = await harness.commit(async (tx) => {
+        const ids: TaskId[] = []
+        for (const { record } of tasks) {
+          const current = await tx.task(record.id)
+          if (!current || !canStopQuiet(current)) continue
+          const receipt = await tx.doc(Receipt, current.conversationId)
+          if (receipt.task !== current.id) ids.push(current.id)
+        }
+        return ids
+      }, ctx)
+      for (const id of superseded) await harness.abortTask(id, ctx)
+    },
+    schedule: async (id: ConversationId, generation: TaskId, ctx: Context) => {
+      const harness = host.harness()
+      const replaced = await harness.commit(async (tx) => {
         const record = await tx.conversation(id)
-        if (!record || (await conversations().concludedIn(tx)).has(id)) return
-        if (record.owner && !(await ledger(tx)).some((m) => m.to === id && isOpen(m))) return
+        if (!record || (await conversations().concludedIn(tx)).has(id)) return undefined
+        if (record.owner && !(await ledger(tx)).some((m) => m.to === id && isOpen(m)))
+          return undefined
         const receipt = await tx.doc(Receipt, id)
-        if (receipt.generation !== undefined && receipt.generation >= generation) return
+        if (receipt.generation !== undefined && receipt.generation >= generation) return undefined
+        const old = receipt.task === undefined ? undefined : await tx.task(receipt.task)
         if (receipt.card !== undefined) await dismiss(tx, id, receipt.card)
         receipt.generation = generation
         const lastSubmission = (await tx.doc(LiveDoc, id)).run?.inputs.at(-1)
@@ -415,7 +457,10 @@ export function quietWatch(host: ExtensionHost) {
             background: true,
           },
         )
-      }, ctx),
+        return old && canStopQuiet(old) ? old.id : undefined
+      }, ctx)
+      if (replaced !== undefined) await harness.abortTask(replaced, ctx)
+    },
     // Runs in `beforeInput`: documents only. A task write here makes the later hooks' table reads fail.
     input: async (tx: Tx, id: ConversationId) => {
       const receipt = await tx.doc(Receipt, id)

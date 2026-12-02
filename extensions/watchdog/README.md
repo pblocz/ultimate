@@ -10,7 +10,9 @@ The `watchdog.idle` input note is only for @ultimate and only when its set of br
 
 Watchdog keeps the last 20 reported failures (`watchdog.reported` on the root, written with each report, including @ultimate's own) and serves them through `WatchdogApi.failures(since)`, newest first; the `status` extension reports them.
 
-After a successful run, `watchdog.quiet` waits 30 minutes by default. A quiet branch with no pending work, landing,
+After a successful run, `watchdog.quiet` waits 30 minutes by default. A new run replaces the previous quiet check.
+The old task stops unless it must finish a committed wake or conclusion. On open, the watchdog also stops
+superseded tasks left from earlier runs. A quiet branch with no pending work, landing,
 or open outbound message wakes its starter once per run. If the last input came from the user, the wake says so. A recipient that owes an answer gets one nudge, including a child
 explicitly asked to reply. A second quiet period without an answer marks the record `unanswered` and notifies its sender, unless
 that sender is concluded. An open branch created after the message arrived defers this check for its starter.

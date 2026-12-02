@@ -36,6 +36,7 @@ import type {
 import { afterEach, expect, it, vi } from 'vitest'
 import watchdog, { diagnose, RETRY_DELAYS_MS } from '../server.ts'
 import { idleNote } from '../idle.ts'
+import { quietWatch } from '../quiet.ts'
 import type { WatchdogService } from '../api.ts'
 import { Messages } from '@ultimate/ext/messages/api.ts'
 import { Branch } from '@ultimate/ext/lineage/api.ts'
@@ -80,7 +81,7 @@ async function fixture(
   respond?: FauxResponseFactory,
   install = true,
   effectGate?: {
-    phase: 'retry' | 'report'
+    phase: 'retry' | 'report' | 'wake'
     entered: boolean
     promise: Promise<void>
     before?: boolean
@@ -160,10 +161,10 @@ async function fixture(
   const backend = {
     ...original,
     tasks: original.tasks!.map((registered) => {
-      if (!effectGate) return registered
+      if (!effectGate || !(effectGate.phase in registered.definition.phases)) return registered
       const task = registered as Task<
         null,
-        { phase: 'wait' } | { phase: 'retry' } | { phase: 'report' },
+        { phase: 'wait' } | { phase: 'retry' } | { phase: 'report' } | { phase: 'wake' },
         null,
         object
       >
@@ -182,17 +183,22 @@ async function fixture(
                 {
                   ...runtime,
                   conversation: async (...args) => {
+                    const pause = async () => {
+                      if (!effectGate.entered) {
+                        effectGate.entered = true
+                        await awaitWithContext(effectGate.promise, ctx)
+                      }
+                    }
                     const handle = (await runtime.conversation(...args))!
+                    // Wake submits inside a transaction. Pause before it opens so a new run can commit.
+                    if (phase === 'wake') {
+                      await pause()
+                      return handle
+                    }
                     return new Proxy(handle, {
                       get(target, key) {
                         if (key !== 'submit') return Reflect.get(target, key)
                         return async (...input: Parameters<typeof handle.submit>) => {
-                          const pause = async () => {
-                            if (!effectGate.entered) {
-                              effectGate.entered = true
-                              await awaitWithContext(effectGate.promise, ctx)
-                            }
-                          }
                           if (effectGate.before) await pause()
                           const receipt = await handle.submit(...input)
                           if (!effectGate.before) await pause()
@@ -1247,6 +1253,81 @@ const quietTasks = (f: Awaited<ReturnType<typeof fixture>>, conversationId: Conv
 const messageLog = (f: Awaited<ReturnType<typeof fixture>>) =>
   f.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context).then((log) => log?.messages ?? [])
 
+const quietPhase = (task: { state: { checkpoint?: unknown } }) =>
+  (task.state.checkpoint as { phase: string } | undefined)?.phase
+
+it('keeps only the newest quiet task after ten branch runs', async () => {
+  const f = await fixture()
+  const id = await quietBranch(f)
+  for (let run = 1; run <= 10; run++) await (await f.submit(id, `run ${run}`)).wait(context)
+  const tasks = await quietTasks(f, id)
+  expect(tasks).toHaveLength(10)
+  const newest = tasks.reduce((a, b) => (a.id > b.id ? a : b))
+  for (const task of tasks.filter((t) => t.id !== newest.id)) {
+    expect((await f.harness.waitForTask(task.id, context)).state.outcome.status).toBe('aborted')
+  }
+  expect(
+    (await quietTasks(f, id)).filter((t) => t.state.status !== 'terminal').map((t) => t.id),
+  ).toEqual([newest.id])
+})
+
+it('ends the old quiet task and dismisses its open card after another run', async () => {
+  const f = await fixture()
+  const id = await quietBranch(f)
+  await (await f.submit(id, 'first')).wait(context)
+  f.advance(3_600_000)
+  await until(async () => (await messageLog(f)).some((m) => m.from === id && m.parked?.system))
+  const card = (await messageLog(f)).find((m) => m.from === id && m.parked?.system)!
+  await (await f.submit(id, 'new work')).wait(context)
+  expect((await f.harness.waitForTask(card.parked!.task, context)).state.status).toBe('terminal')
+  expect((await messageLog(f)).find((m) => m.id === card.id)?.state).toBe('dismissed')
+})
+
+it('lets a superseded wake send its committed notice without returning to sleep', async () => {
+  const release = Promise.withResolvers<void>()
+  const gate = { phase: 'wake' as const, entered: false, promise: release.promise }
+  const f = await fixture(undefined, true, gate)
+  const id = await quietBranch(f)
+  await (await f.submit(id, 'first')).wait(context)
+  await until(async () => (await quietTasks(f, id)).some((t) => t.state.status === 'sleeping'))
+  const [old] = await quietTasks(f, id)
+  try {
+    f.advance(60_000)
+    await until(() => gate.entered)
+    await (await f.submit(id, 'new work')).wait(context)
+    const record = await f.harness.getTask(old.id, context)
+    expect(record?.abortRequested).toBeFalsy()
+    expect(quietPhase(record!)).toBe('wake')
+  } finally {
+    release.resolve()
+  }
+  expect((await f.harness.waitForTask(old.id, context)).state.outcome.status).toBe('completed')
+  await until(async () => (await f.entries(f.ultimate, 'watchdog.quiet')).length === 1)
+})
+
+it('stops an untracked quiet sleeper on open and retains the current one', async () => {
+  const f = await fixture()
+  const id = await quietBranch(f)
+  await (await f.submit(id, 'current run')).wait(context)
+  await until(async () => (await quietTasks(f, id)).some((t) => t.state.status === 'sleeping'))
+  const [current] = await quietTasks(f, id)
+  const task = quietWatch(f.host).task
+  const older = await f.harness.commit(
+    (tx) =>
+      tx.createTask(task, current.input as Parameters<typeof task.definition.initial>[0], {
+        conversationId: id,
+        ownership: { kind: 'conversation' },
+        background: true,
+      }),
+    context,
+  )
+  f.harness.resume()
+  await until(async () => (await f.harness.getTask(older, context))?.state.status === 'sleeping')
+  await f.reopen()
+  expect((await f.harness.waitForTask(older, context)).state.outcome.status).toBe('aborted')
+  expect((await f.harness.getTask(current.id, context))?.state.status).toBe('sleeping')
+})
+
 it('wakes the starter once after quiet, including across restart, and cancels superseded checks', async () => {
   const f = await fixture()
   const id = await quietBranch(f)
@@ -1258,7 +1339,8 @@ it('wakes the starter once after quiet, including across restart, and cancels su
   await f.submit(id, 'the latest input')
   await until(
     async () =>
-      (await quietTasks(f, id)).filter((task) => task.state.status === 'sleeping').length === 2,
+      (await quietTasks(f, id)).filter((task) => task.state.status === 'terminal').length === 1 &&
+      (await quietTasks(f, id)).filter((task) => task.state.status === 'sleeping').length === 1,
   )
   await f.reopen()
   f.advance(29_999)
@@ -1455,7 +1537,9 @@ it.each(['chat', 'subagent', 'concluded sender'])(
     await f.submit(recipient, 'New input before the quiet period ends')
     await until(
       async () =>
-        (await quietTasks(f, recipient)).filter((t) => t.state.status === 'sleeping').length === 2,
+        (await quietTasks(f, recipient)).filter((t) => t.state.status === 'terminal').length ===
+          1 &&
+        (await quietTasks(f, recipient)).filter((t) => t.state.status === 'sleeping').length === 1,
     )
     await f.reopen()
     f.advance(59_999)
