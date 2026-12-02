@@ -24,7 +24,7 @@ export const branchTool = (host: ExtensionHost) =>
     name: 'branch',
     deferred: true,
     description:
-      "Start a lineage branch. The branch messages you when it needs you, and concludes with a result. Give it a title: one short line naming the work (at most 60 characters), shown in the sidebar and the tally until its summary renames it; without one, the prompt's first 80 characters name it. family names a model family the coordinator runs on instead of its own.",
+      "Start a lineage branch. The branch messages you when it needs you, and concludes with a result. To follow up on a branch's work, also after it concluded, message it instead: a message resumes it with its context. Give it a title: one short line naming the work (at most 60 characters), shown in the sidebar and the tally until its summary renames it; without one, the prompt's first 80 characters name it. family names a model family the coordinator runs on instead of its own.",
     parameters: obj({
       prompt: str({ minLength: 1 }),
       title: opt(str({ minLength: 1, maxLength: 60 })),

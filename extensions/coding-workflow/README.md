@@ -5,7 +5,7 @@ messages, and schedules continue to work when this extension is absent.
 
 ## What it owns
 
-- The `branch` and `conclude` tools and coordinator selection. `conclude {text?, wake?}` ends a branch's turn and stops its work, including subagents, reporters, and previews. Text goes to the starter as a passive note unless `wake: true`. A later input resumes the branch.
+- The `branch` and `conclude` tools and coordinator selection. `conclude {text?, wake?}` ends a branch's turn and stops its work, including subagents, reporters, and previews. Text goes to the starter as a passive note unless `wake: true`. A later input resumes the branch. To follow up on a concluded branch's work, the starter messages it instead of starting a new branch.
 - The `board.route` drain. It finishes old pending tasks without sending text.
 - The branch question events in `shared/branch-questions.ts`. They carry IDs and an outcome, not text.
 - The `workspaces.branches` extension point that the Lander uses.

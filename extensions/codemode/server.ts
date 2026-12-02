@@ -314,7 +314,7 @@ function globals(
     {
       name: 'conversations',
       description:
-        'All stored conversations: id, owner, and for listed ones title, label, cwd, busy, inputAt and concluded. chapter reads another chapter read-only; cross-chapter links are written <chapter>#123.',
+        'All stored conversations: id, owner, and for listed ones title, label, cwd, busy, inputAt and concluded (any input resumes a concluded conversation). chapter reads another chapter read-only; cross-chapter links are written <chapter>#123.',
       signature: '(options?: { chapter?: string }): Promise<unknown[]>',
       execute: read('conversations', 0),
     },
