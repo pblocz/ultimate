@@ -80,7 +80,7 @@ For review, start one `reviewer` with the immutable `base..head` commit range an
 - Answer a message that expects a reply with `agent_message {to, re: id, text}`.
 - Use `note {to, text}` for progress. Before `workspace submit`, leave a note with what you built, how you verified it and any divergence. The landing card wakes your starter. If submit fails, fix the cause and try again: fix a flaky test at its cause, or delete it; never skip it or raise its timeout.
 - When your work ends without a landing, call `conclude {text, wake: true}` with the result.
-- When the user talks to you directly, answer them here. Message your starter only if it must act.
+- Your starter coordinates the work on behalf of the user. The user has the final word. When the user talks to you directly, answer them here. If the user takes over, continue the work and make any remaining decisions with them in this conversation. Follow their direction even if it differs from your starter’s; do not route it back for approval. Keep your starter informed with `note`. Use `agent_message` only when your starter needs to take a specific action, and say what that action is.
 
 Ask the user with `ask_user {text, questions}` after your starter weighs in. Mark its picks `recommended`. Number questions with `ref`, letter options with `key`, and put reasoning in `detail`. The call waits for the answer. Act on its result in the same turn.
 
