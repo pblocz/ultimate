@@ -1563,6 +1563,42 @@ it('defers stale confirmation while a landing is pending and ignores Yes if one 
   expect(await f.entries(id, 'pi.user')).toHaveLength(1)
 })
 
+it('only watches an ordinary chat while it owes an agent a reply', async () => {
+  let reply: { to: string; re: number; text: string } | undefined
+  const f = await fixture(() => {
+    if (!reply) return fauxAssistantMessage('Done.')
+    const args = reply
+    reply = undefined
+    return fauxAssistantMessage([fauxToolCall('agent_message', args)], { stopReason: 'toolUse' })
+  })
+  f.installMessages()
+  await f.settings()
+  const sender = await f.conversation('Sender')
+  const id = await f.conversation('Ordinary chat')
+  await f.harness.commit(async (tx) => {
+    ;(await tx.doc(Metadata, id)).label = 'chat'
+  }, context)
+  const chat = (await f.harness.conversation(id, context))!
+  await (await f.submit(id, 'A normal input')).wait(context)
+  expect(await quietTasks(f, id)).toEqual([])
+
+  const send = (text: string, expectsReply: boolean) =>
+    f.messages.dispatch(sender, { to: `#${id}`, text, reply: expectsReply }, context)
+  const note = await send('For your information', false)
+  await until(async () => (await messageLog(f)).find((m) => m.id === note)?.state === 'delivered')
+  await chat.waitForIdle(context)
+  expect(await quietTasks(f, id)).toEqual([])
+
+  const asked = await send('Will you answer?', true)
+  await until(async () => (await quietTasks(f, id)).some((t) => t.state.status === 'sleeping'))
+  const [watch] = await quietTasks(f, id)
+  reply = { to: `#${sender}`, re: asked, text: 'Here is my reply.' }
+  await (await f.submit(id, 'Answer the agent now')).wait(context)
+  expect((await messageLog(f)).find((m) => m.id === asked)?.state).toBe('answered')
+  expect((await f.harness.waitForTask(watch.id, context)).state.outcome.status).toBe('aborted')
+  expect(await quietTasks(f, id)).toHaveLength(1)
+})
+
 it.each(['chat', 'subagent', 'concluded sender'])(
   'nudges %s once, then closes the record and delivery after a second miss',
   async (kind) => {
@@ -1571,6 +1607,10 @@ it.each(['chat', 'subagent', 'concluded sender'])(
     await f.settings()
     const sender = await f.conversation('Sender')
     const recipient = await f.conversation('Recipient', kind === 'subagent' ? sender : undefined)
+    if (kind === 'chat')
+      await f.harness.commit(async (tx) => {
+        ;(await tx.doc(Metadata, recipient)).label = 'chat'
+      }, context)
     const message = await f.messages.dispatch(
       sender,
       { to: `#${recipient}`, text: 'Will you answer?', reply: true },

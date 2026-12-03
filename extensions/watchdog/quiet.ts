@@ -87,6 +87,8 @@ async function watchdogSettings(host: ExtensionHost) {
 }
 
 const ledger = async (tx: Tx) => (await tx.doc(Messages, ROOT_CONVERSATION_ID)).messages
+const owedBy = (id: ConversationId, message: Message) =>
+  message.to === id && typeof message.from === 'number' && isOwed(message)
 
 async function lastInput(tx: Tx, conversationId: ConversationId) {
   let cursor: Cursor | undefined
@@ -220,7 +222,7 @@ export function quietWatch(host: ExtensionHost) {
           const owed = await delegated(
             tx,
             id,
-            messages.filter((m) => m.to === id && typeof m.from === 'number' && isOwed(m)),
+            messages.filter((m) => owedBy(id, m)),
             concluded,
           )
           const wakes: Wake[] = []
@@ -500,6 +502,19 @@ export function quietWatch(host: ExtensionHost) {
           return undefined
         const receipt = await tx.doc(Receipt, id)
         if (receipt.generation !== undefined && receipt.generation >= generation) return undefined
+        if (
+          !record.owner &&
+          !record.parent &&
+          (await tx.doc(host.metadata, id)).label === 'chat' &&
+          !(await tx.doc(Branch, id)).branch &&
+          !(await ledger(tx)).some((message) => owedBy(id, message))
+        ) {
+          if (receipt.task === undefined) return undefined
+          const old = await tx.task(receipt.task)
+          receipt.generation = generation
+          delete receipt.task
+          return old && canStopQuiet(old) ? old.id : undefined
+        }
         const lastSubmission = (await tx.doc(LiveDoc, id)).run?.inputs.at(-1)
         return replace(
           tx,
