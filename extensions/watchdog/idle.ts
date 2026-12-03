@@ -1,7 +1,7 @@
 import { defineDoc, LiveDoc, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { ConversationId, Cursor, Tx } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
-import { ConversationsApi } from '@ultimate/ext/conversations/api.ts'
+import { ConversationsApi, Resumed } from '@ultimate/ext/conversations/api.ts'
 import { Branch } from '@ultimate/ext/lineage/api.ts'
 import { Messages } from '@ultimate/ext/messages/api.ts'
 import { isOpen } from '@ultimate/lib/message-state.ts'
@@ -58,12 +58,15 @@ export async function idleNote(
     return false
   }
   const idle = []
+  const resumed = (await tx.doc(Resumed, ROOT_CONVERSATION_ID)).at
   // Branches are ownerless, so subagents are skipped before any document read: this runs before every @ultimate input.
   for (const conversation of conversations) {
     if (conversation.owner || excluded.has(conversation.id)) continue
     if (!(await tx.doc(Branch, conversation.id)).branch) continue
     const metadata = await tx.doc(host.metadata, conversation.id)
-    const age = now - (lastActivity(metadata) ?? now)
+    const activity = lastActivity(metadata)
+    const resume = resumed[conversation.id]
+    const age = now - Math.max(activity ?? resume ?? now, resume ?? activity ?? now)
     const limit = waiting.has(conversation.id) ? 2 * 3_600_000 : 30 * 60_000
     if (age <= limit || (await working(conversation.id))) continue
     idle.push({

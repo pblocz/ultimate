@@ -4,6 +4,7 @@ import { MessagesApi, Started } from '@ultimate/ext/messages/api.ts'
 import type { MessagesService } from '@ultimate/ext/messages/api.ts'
 import messagesExtension from '@ultimate/ext/messages/server.ts'
 import { concludeIn } from '@ultimate/ext/conversations/server.ts'
+import { Resumed } from '@ultimate/ext/conversations/api.ts'
 import { temp, until } from '@ultimate/test/helpers.ts'
 import { BACKGROUND_CONTEXT as context, awaitWithContext } from '@earendil-works/chord/context'
 import { createModels } from '@earendil-works/pi-ai/models'
@@ -1256,6 +1257,55 @@ const messageLog = (f: Awaited<ReturnType<typeof fixture>>) =>
 const quietPhase = (task: { state: { checkpoint?: unknown } }) =>
   (task.state.checkpoint as { phase: string } | undefined)?.phase
 
+it('recovers a committed resume across restart and checks quiet from the resume time', async () => {
+  const f = await fixture()
+  const id = await quietBranch(f)
+  await f.detach()
+  await f.harness.commit(async (tx) => {
+    ;(await tx.doc(Branch, id)).branch = { from: ROOT_CONVERSATION_ID, at: 0, intent: 'test' }
+    ;(await tx.doc(Resumed, ROOT_CONVERSATION_ID)).at[id] = f.now()
+  }, context)
+  expect(await quietTasks(f, id)).toHaveLength(0)
+  await f.reopen()
+  await until(async () =>
+    (await quietTasks(f, id)).some((task) => task.state.status === 'sleeping'),
+  )
+  const [watch] = await quietTasks(f, id)
+  expect(watch.state).toMatchObject({ status: 'sleeping', until: f.now() + 60_000 })
+  await f.reopen()
+  f.advance(60_000)
+  await until(async () => (await f.entries(f.ultimate, 'watchdog.quiet')).length === 1)
+  expect(await quietTasks(f, id)).toHaveLength(1)
+})
+
+it('defers a resumed branch’s quiet check while its first turn is still running', async () => {
+  const reply = Promise.withResolvers<ReturnType<typeof fauxAssistantMessage>>()
+  const f = await fixture(() => reply.promise)
+  const id = await quietBranch(f)
+  await f.harness.commit(async (tx) => {
+    ;(await tx.doc(Branch, id)).branch = { from: ROOT_CONVERSATION_ID, at: 0, intent: 'test' }
+    ;(await tx.doc(Resumed, ROOT_CONVERSATION_ID)).at[id] = f.now()
+  }, context)
+  try {
+    const turn = await f.submit(id, 'still working')
+    await until(async () =>
+      (await quietTasks(f, id)).some((task) => task.state.status === 'sleeping'),
+    )
+    const [watch] = await quietTasks(f, id)
+    f.advance(60_000)
+    await until(async () => {
+      const state = (await f.harness.getTask(watch.id, context))?.state
+      return state?.status === 'sleeping' && state.until === f.now() + 60_000
+    })
+    expect(await f.entries(f.ultimate, 'watchdog.quiet')).toHaveLength(0)
+    reply.resolve(fauxAssistantMessage('Done.'))
+    await turn.wait(context)
+    expect((await f.harness.waitForTask(watch.id, context)).state.outcome.status).toBe('aborted')
+  } finally {
+    reply.resolve(fauxAssistantMessage('Done.'))
+  }
+})
+
 it('keeps only the newest quiet task after ten branch runs', async () => {
   const f = await fixture()
   const id = await quietBranch(f)
@@ -1314,11 +1364,15 @@ it('stops an untracked quiet sleeper on open and retains the current one', async
   const task = quietWatch(f.host).task
   const older = await f.harness.commit(
     (tx) =>
-      tx.createTask(task, current.input as Parameters<typeof task.definition.initial>[0], {
-        conversationId: id,
-        ownership: { kind: 'conversation' },
-        background: true,
-      }),
+      tx.createTask(
+        task,
+        current.input as unknown as Parameters<typeof task.definition.initial>[0],
+        {
+          conversationId: id,
+          ownership: { kind: 'conversation' },
+          background: true,
+        },
+      ),
     context,
   )
   f.harness.resume()

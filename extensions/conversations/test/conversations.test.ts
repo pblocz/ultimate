@@ -34,7 +34,7 @@ afterAll(async () => {
 })
 
 /** A faux server whose project also enables subagents (for an owned child). */
-async function launch() {
+async function launch(enable: string[] = []) {
   const home = await temp('ultimate-conversations-')
   const projectRoot = join(home, 'project')
   await mkdir(join(projectRoot, '.ultimate'), { recursive: true })
@@ -42,7 +42,7 @@ async function launch() {
     join(projectRoot, '.ultimate/settings.json'),
     JSON.stringify({
       summaryModel: 'unavailable/test',
-      extensions: { enable: ['subagents'] },
+      extensions: { enable: ['subagents', ...enable] },
     }),
   )
   const server = await fauxServer({
@@ -774,4 +774,57 @@ it.concurrent('resume removes concluded ancestors and leaves unrelated ids alone
     data: { result: { resumed: [parent, child.id] } },
   })
   expect((await server.host.uiState(context))['ext.conversations.concluded']).toEqual([unrelated])
+})
+
+it.concurrent('re-arms the quiet watch on sidebar and input resume, then stops it on conclusion', async () => {
+  const { server, create, action } = await launch(['watchdog', 'messages', 'workspaces'])
+  const id = await create()
+  await server.harness.commit(async (tx) => {
+    ;(await tx.doc(Branch, id)).branch = { from: ROOT_CONVERSATION_ID, at: 0, intent: 'test' }
+  }, context)
+  const tasks = () =>
+    server.harness.commit(
+      async (tx) => (await tx.scanTasks({ conversationId: id, kind: 'watchdog.quiet' }, 20)).items,
+      context,
+    )
+  const sleeping = async () => {
+    await until(
+      async () => (await tasks()).filter((task) => task.state.status !== 'terminal').length === 1,
+    )
+    return (await tasks()).find((task) => task.state.status !== 'terminal')!
+  }
+  const reply = Promise.withResolvers<ReturnType<typeof fauxAssistantMessage>>()
+  try {
+    expect(await action('conclude', { ids: [id] })).toMatchObject({ status: 200 })
+    expect(await action('resume', { ids: [id] })).toMatchObject({
+      status: 200,
+      data: { result: { resumed: [id] } },
+    })
+    const sidebarWatch = await sleeping()
+    expect(sidebarWatch.input).toMatchObject({ resumedAt: expect.any(Number) })
+    expect(await action('resume', { ids: [id] })).toMatchObject({
+      status: 200,
+      data: { result: { resumed: [] } },
+    })
+    expect(await tasks()).toHaveLength(1)
+    expect(await action('conclude', { ids: [id] })).toMatchObject({ status: 200 })
+    expect((await server.harness.waitForTask(sidebarWatch.id, context)).state.outcome.status).toBe(
+      'aborted',
+    )
+
+    server.host.faux!.setResponses([() => reply.promise])
+    const branch = (await server.harness.conversation(id, context))!
+    const turn = await branch.submit({ type: 'input', content: 'Continue' }, context)
+    const inputWatch = await sleeping()
+    expect(inputWatch.input).toMatchObject({ resumedAt: expect.any(Number) })
+    expect(inputWatch.id).not.toBe(sidebarWatch.id)
+    reply.resolve(fauxAssistantMessage('Done.'))
+    await turn.wait(context)
+    expect((await server.harness.waitForTask(inputWatch.id, context)).state.outcome.status).toBe(
+      'aborted',
+    )
+    expect((await sleeping()).input).toMatchObject({ generation: expect.any(Number) })
+  } finally {
+    reply.resolve(fauxAssistantMessage('Done.'))
+  }
 })

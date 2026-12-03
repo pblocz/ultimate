@@ -23,6 +23,7 @@ import type {
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { rateLimited } from '@ultimate/lib/rate-limit.ts'
 import type { Message } from '@ultimate/ext/messages/api.ts'
+import { Resumed } from '@ultimate/ext/conversations/api.ts'
 import {
   Standing,
   Subagents,
@@ -483,7 +484,27 @@ export default function watchdog(host: ExtensionHost) {
   host.onOpen(async () => {
     await quiet.stopSuperseded(context)
     unsubscribe?.()
+    const seen = new Map<string, number>()
+    const rearm = (at: Readonly<Record<string, number>>) => {
+      for (const [id, resumedAt] of Object.entries(at)) {
+        if ((seen.get(id) ?? 0) >= resumedAt) continue
+        seen.set(id, resumedAt)
+        recovery = recovery
+          .then(() => quiet.rearm(Number(id) as ConversationId, resumedAt, context))
+          .catch((error: unknown) =>
+            host.notice(`Watchdog could not re-arm #${id}: ${String(error)}`),
+          )
+      }
+    }
     unsubscribe = onCommit(host.harness(), (publication) => {
+      for (const change of publication.changes)
+        if (
+          change.type === 'document' &&
+          change.kind === 'change' &&
+          change.record.kind === Resumed.definition.kind &&
+          change.conversationId === ROOT_CONVERSATION_ID
+        )
+          rearm(change.value.at as Record<string, number>)
       const inputs = publication.changes.flatMap((change) =>
         change.type === 'submission' && failedInput(change.value) ? [change.value] : [],
       )
@@ -499,6 +520,9 @@ export default function watchdog(host: ExtensionHost) {
           .catch((error: unknown) => host.notice(`Watchdog recovery failed: ${String(error)}`))
       }
     })
+    // A restart between the resume commit and the arm commit is recovered from the same marker.
+    const resumed = await host.harness().snapshot(Resumed, ROOT_CONVERSATION_ID, context)
+    if (resumed) rearm(resumed.at)
     const tasks = await host.harness().commit(async (tx) => {
       const receipts = await tx.doc(Receipts, ROOT_CONVERSATION_ID)
       if (receipts.highWater === undefined) {

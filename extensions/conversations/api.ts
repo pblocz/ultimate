@@ -173,6 +173,16 @@ export const Marks = defineDoc<Record<string, AgentMarkStyle>>({
   fork: 'initial',
   initial: () => ({}),
 })
+/** On the root: when each conversation last left Concluded. Written with the transition, never on ordinary input. */
+export const Resumed = defineDoc<{ at: Record<string, number> }>({
+  kind: 'conversations.resumed',
+  checkpointWhen: () => false,
+  version: 1,
+  scope: 'conversation',
+  history: 'latest',
+  fork: 'initial',
+  initial: () => ({ at: {} }),
+})
 /** Conversation subjects and the summary model; core, so `need` it. */
 export const ConversationsApi = defineApi<ConversationsService>()('conversations')
 export const tier = 'core'

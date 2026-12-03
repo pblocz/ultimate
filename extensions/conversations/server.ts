@@ -41,6 +41,7 @@ import {
   OnConclude,
   Previews,
   Release,
+  Resumed,
   Trees,
 } from './api.ts'
 import {
@@ -63,7 +64,7 @@ const Fixed = defineDoc<{ fixed?: true }>({
   initial: () => ({}),
 })
 
-export const docs = [Summaries, Overview, Fixed, ContextUsageDoc, Marks]
+export const docs = [Summaries, Overview, Fixed, ContextUsageDoc, Marks, Resumed]
 
 /**
  * Whether the conversation stored its identity, with the context head it saw then. A fork starts without (`initial`):
@@ -239,13 +240,21 @@ async function conclude(
   ctx: Context,
 ) {
   const harness = host.harness()
-  const tree = await harness.commit(async (tx) => {
-    const owned = await ownedTree(tx, ids)
+  const stop = await harness.commit(async (tx) => {
+    const tree = await ownedTree(tx, ids)
+    // Like the lander, stop only work that existed before this conclusion. An input can resume the branch meanwhile.
+    const through = (await tx.scanTasks({ order: 'descending' }, 1)).items[0]?.id
     await concludeIn(host, tx, ids)
     if (keep !== undefined) await scheduleRelease(host, tx, ids, keep)
-    return owned
+    return { tree, through }
   }, ctx)
-  return finishConclusion(host, ids, tree, { keep, callerTool, from }, ctx)
+  return finishConclusion(
+    host,
+    ids,
+    stop.tree,
+    { keep, callerTool, from, through: stop.through },
+    ctx,
+  )
 }
 
 async function finishConclusion(
@@ -415,10 +424,15 @@ async function resumeIn(tx: Tx, ids: ConversationId[]) {
         (id): id is number => typeof id === 'number' && ancestors.has(id as ConversationId),
       )
     : []
-  if (removed.length)
+  if (removed.length) {
     ui['ext.conversations.concluded'] = (previous as JsonValue[]).filter(
       (id) => !ancestors.has(id as ConversationId),
     )
+    // beforeInput can stage documents but not table writes (including event log entries).
+    const resumed = await tx.doc(Resumed, ROOT_CONVERSATION_ID)
+    const now = Date.now()
+    for (const id of removed) resumed.at[id] = Math.max(now, (resumed.at[id] ?? 0) + 1)
+  }
   return removed
 }
 

@@ -16,7 +16,8 @@ import type {
   TaskId,
   Tx,
 } from '@earendil-works/pi-durable'
-import { ConversationsApi } from '@ultimate/ext/conversations/api.ts'
+import { ConversationsApi, Resumed } from '@ultimate/ext/conversations/api.ts'
+import { Branch } from '@ultimate/ext/lineage/api.ts'
 import { Messages, MessagesApi, Started } from '@ultimate/ext/messages/api.ts'
 import type { Message } from '@ultimate/ext/messages/api.ts'
 import { Branches } from '@ultimate/ext/workspaces/api.ts'
@@ -26,7 +27,12 @@ import { readSettings, userSettingsPath } from '@ultimate/lib/settings.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { lastActivity } from './idle.ts'
 
-const Receipt = defineDoc<{ generation?: TaskId; task?: TaskId; card?: number }>({
+const Receipt = defineDoc<{
+  generation?: TaskId
+  task?: TaskId
+  card?: number
+  resumedAt?: number
+}>({
   kind: 'watchdog.quiet-receipt',
   version: 1,
   scope: 'conversation',
@@ -49,17 +55,16 @@ type Wake = {
   skipConcluded?: true
   nudge?: number
 }
-type Input = {
-  conversation: ConversationId
-  generation: TaskId<GenerationResult>
-  lastSubmission?: SubmissionId
-}
+type Input = { conversation: ConversationId } & (
+  | { generation: TaskId<GenerationResult>; lastSubmission?: SubmissionId; resumedAt?: never }
+  | { resumedAt: number; generation?: never; lastSubmission?: never }
+)
 type Checkpoint =
   | { phase: 'settle' }
   | { phase: 'check'; ended: number; quiet: number; stale: number }
   | { phase: 'wake'; ended: number; stale: number; wakes: Wake[]; branch: boolean }
   | { phase: 'stale'; ended: number; stale?: number }
-  | { phase: 'answer'; ended: number; card: number; stale?: number }
+  | { phase: 'answer'; ended: number; card: number; stale?: number; generation?: TaskId }
   | { phase: 'conclude'; through: TaskId }
 
 // These phases hold a wake or cleanup that was already committed and must finish.
@@ -134,11 +139,14 @@ export function quietWatch(host: ExtensionHost) {
         1,
       )
     ).items[0]?.id
-  const moved = async (tx: Tx, input: Input, ended: number, now: number) => {
-    const id = input.conversation
-    if ((await conversations().concludedIn(tx)).has(id)) return true
-    if ((await newestGeneration(tx, id)) !== input.generation || (await tx.doc(LiveDoc, id)).run)
-      return true
+  const resumedAt = async (tx: Tx, id: ConversationId) =>
+    (await tx.doc(Resumed, ROOT_CONVERSATION_ID)).at[id]
+  const current = async (tx: Tx, id: ConversationId, task: TaskId) => {
+    const receipt = await tx.doc(Receipt, id)
+    return receipt.task === task && receipt.resumedAt === (await resumedAt(tx, id))
+  }
+  const busy = async (tx: Tx, id: ConversationId) => {
+    if ((await tx.doc(LiveDoc, id)).run) return true
     for (const item of (await tx.doc(InboxDoc, id)).items) {
       const queued = await tx.submission(item.id)
       if (
@@ -148,8 +156,14 @@ export function quietWatch(host: ExtensionHost) {
       )
         return true
     }
-    const metadata = await tx.doc(host.metadata, id)
-    const activity = lastActivity(metadata)
+    return false
+  }
+  const moved = async (tx: Tx, input: Input, ended: number, now: number) => {
+    const id = input.conversation
+    if ((await conversations().concludedIn(tx)).has(id)) return true
+    if (input.resumedAt !== undefined) return (await resumedAt(tx, id)) !== input.resumedAt
+    if ((await newestGeneration(tx, id)) !== input.generation || (await busy(tx, id))) return true
+    const activity = lastActivity(await tx.doc(host.metadata, id))
     return activity !== undefined && activity > ended && activity <= now
   }
   const active = async (tx: Tx, id: ConversationId) => {
@@ -168,15 +182,19 @@ export function quietWatch(host: ExtensionHost) {
     initial: () => ({ phase: 'settle' }),
     phases: {
       settle: async ({ input }, runtime, ctx) => {
-        const { state } = await runtime.waitForTask(input.generation, ctx)
-        if (state.outcome.status !== 'completed') {
-          await runtime.commit(() => terminal, ctx)
-          return
+        let ended = input.resumedAt
+        if (input.generation !== undefined) {
+          const { state } = await runtime.waitForTask(input.generation, ctx)
+          if (state.outcome.status !== 'completed') {
+            await runtime.commit(() => terminal, ctx)
+            return
+          }
+          ended = (await runtime.getTask(input.generation, ctx))?.endedAt ?? runtime.now()
         }
         const values = await watchdogSettings(host)
         const quiet = period(values.quietMinutes, 30)
         const stale = period(values.staleHours, 48)
-        const ended = (await runtime.getTask(input.generation, ctx))?.endedAt ?? runtime.now()
+        ended ??= runtime.now()
         await runtime.sleepUntil(
           ended + quiet * MINUTE,
           { phase: 'check', ended, quiet, stale },
@@ -188,8 +206,14 @@ export function quietWatch(host: ExtensionHost) {
           if (checkpoint.phase !== 'check') return terminal
           const { ended, quiet, stale } = checkpoint
           const id = input.conversation
-          if ((await tx.doc(Receipt, id)).task !== runtime.taskId) return terminal
+          if (!(await current(tx, id, runtime.taskId))) return terminal
           if (await moved(tx, input, ended, runtime.now())) return terminal
+          if (input.resumedAt !== undefined && ((await busy(tx, id)) || (await active(tx, id))))
+            return {
+              status: 'sleeping',
+              checkpoint,
+              until: runtime.now() + Math.max(quiet * MINUTE, RECHECK),
+            }
           const starter = (await tx.doc(Started, id)).by as ConversationId | undefined
           const messages = await ledger(tx)
           const concluded = await conversations().concludedIn(tx)
@@ -213,11 +237,12 @@ export function quietWatch(host: ExtensionHost) {
                 ? undefined
                 : await tx.submission(input.lastSubmission)
             const user =
+              input.resumedAt === undefined &&
               (await lastInput(tx, id))?.kind === 'pi.user' &&
               !last?.requestId?.startsWith('watchdog-retry:')
             wakes.push({
               to: starter,
-              requestId: `watchdog-quiet:${input.generation}`,
+              requestId: `watchdog-quiet:${input.generation ?? `resume:${id}:${input.resumedAt}`}`,
               text: `#${id} is quiet for ${quiet} min.${user ? ' The last input came from the user.' : ''}`,
             })
           }
@@ -253,6 +278,8 @@ export function quietWatch(host: ExtensionHost) {
           const target = await runtime.conversation(wake.to, ctx)
           if (!target) continue
           await runtime.commit(async (tx) => {
+            if (input.resumedAt !== undefined && (await moved(tx, input, ended, runtime.now())))
+              return
             if (wake.skipConcluded && (await conversations().concludedIn(tx)).has(wake.to)) return
             const message =
               wake.nudge === undefined
@@ -277,8 +304,7 @@ export function quietWatch(host: ExtensionHost) {
         }
         await runtime.commit(async (tx) => {
           // A superseded wake must send what it committed, but it must not sleep again.
-          if (!branch || (await tx.doc(Receipt, input.conversation)).task !== runtime.taskId)
-            return terminal
+          if (!branch || !(await current(tx, input.conversation, runtime.taskId))) return terminal
           return {
             status: 'sleeping',
             until: ended + stale * HOUR,
@@ -292,14 +318,15 @@ export function quietWatch(host: ExtensionHost) {
           const { ended } = checkpoint
           const id = input.conversation
           if (await moved(tx, input, ended, runtime.now())) return terminal
+          if (!(await current(tx, id, runtime.taskId))) return terminal
           const receipt = await tx.doc(Receipt, id)
-          if (receipt.task !== runtime.taskId) return terminal
-          if (await active(tx, id))
+          if ((input.resumedAt !== undefined && (await busy(tx, id))) || (await active(tx, id)))
             return {
               status: 'sleeping',
               checkpoint,
               until: runtime.now() + RECHECK,
             }
+          const generation = input.generation ?? (await newestGeneration(tx, id))
           const metadata = await tx.doc(host.metadata, id)
           const text = `Conclude #${id} ${metadata.title ?? 'Untitled'}?`
           const log = await tx.doc(Messages, ROOT_CONVERSATION_ID)
@@ -321,7 +348,12 @@ export function quietWatch(host: ExtensionHost) {
           receipt.card = message.id
           return {
             status: 'running',
-            checkpoint: { ...checkpoint, phase: 'answer', card: message.id },
+            checkpoint: {
+              ...checkpoint,
+              phase: 'answer',
+              card: message.id,
+              ...(generation === undefined ? {} : { generation }),
+            },
           }
         }, ctx),
       // Watch the card rather than parking on the answer alone: input and conclusion can close it
@@ -334,7 +366,10 @@ export function quietWatch(host: ExtensionHost) {
         const closed = Promise.withResolvers<void>()
         const superseded = () =>
           runtime.commit(async (tx) => {
-            if ((await newestGeneration(tx, input.conversation)) !== input.generation)
+            if (
+              (await newestGeneration(tx, input.conversation)) !==
+              (input.generation ?? checkpoint.generation)
+            )
               closed.resolve()
           }, ctx)
         const inspect = (value: typeof log.value) => {
@@ -369,7 +404,7 @@ export function quietWatch(host: ExtensionHost) {
         await runtime.commit(async (tx) => {
           const id = input.conversation
           const receipt = await tx.doc(Receipt, id)
-          if (receipt.task !== runtime.taskId || receipt.card !== card) return terminal
+          if (receipt.card !== card || !(await current(tx, id, runtime.taskId))) return terminal
           await dismiss(tx, id, card)
           if (choice !== 'yes' && choice !== 'no') return terminal
           const now = runtime.now()
@@ -377,7 +412,7 @@ export function quietWatch(host: ExtensionHost) {
           const due =
             choice === 'no' && stale !== undefined
               ? (answer?.at ?? now) + stale * HOUR
-              : (await active(tx, id))
+              : (input.resumedAt !== undefined && (await busy(tx, id))) || (await active(tx, id))
                 ? now + RECHECK
                 : undefined
           if (due !== undefined)
@@ -411,8 +446,34 @@ export function quietWatch(host: ExtensionHost) {
         return { status: 'terminal', outcome: { status: 'aborted' } }
       }, ctx),
   })
+  const replace = async (tx: Tx, input: Input, at: number | undefined) => {
+    const id = input.conversation
+    const receipt = await tx.doc(Receipt, id)
+    const old = receipt.task === undefined ? undefined : await tx.task(receipt.task)
+    if (receipt.card !== undefined) await dismiss(tx, id, receipt.card)
+    if (input.generation !== undefined) receipt.generation = input.generation
+    if (at !== undefined) receipt.resumedAt = at
+    receipt.task = await tx.createTask(task, input, {
+      // Concluding the conversation can stop its watchdog and dismiss its card.
+      conversationId: id,
+      ownership: { kind: 'conversation' },
+      background: true,
+    })
+    return old && canStopQuiet(old) ? old.id : undefined
+  }
   return {
     task,
+    rearm: async (id: ConversationId, at: number, ctx: Context) => {
+      const harness = host.harness()
+      const replaced = await harness.commit(async (tx) => {
+        if ((await resumedAt(tx, id)) !== at || (await conversations().concludedIn(tx)).has(id))
+          return undefined
+        if (!(await tx.doc(Branch, id)).branch || (await tx.doc(Receipt, id)).resumedAt === at)
+          return undefined
+        return replace(tx, { conversation: id, resumedAt: at }, at)
+      }, ctx)
+      if (replaced !== undefined) await harness.abortTask(replaced, ctx)
+    },
     stopSuperseded: async (ctx: Context) => {
       const harness = host.harness()
       const tasks = (await harness.inspect(ctx)).tasks.filter(
@@ -421,10 +482,10 @@ export function quietWatch(host: ExtensionHost) {
       const superseded = await harness.commit(async (tx) => {
         const ids: TaskId[] = []
         for (const { record } of tasks) {
-          const current = await tx.task(record.id)
-          if (!current || !canStopQuiet(current)) continue
-          const receipt = await tx.doc(Receipt, current.conversationId)
-          if (receipt.task !== current.id) ids.push(current.id)
+          const saved = await tx.task(record.id)
+          if (!saved || !canStopQuiet(saved)) continue
+          const receipt = await tx.doc(Receipt, saved.conversationId)
+          if (receipt.task !== saved.id) ids.push(saved.id)
         }
         return ids
       }, ctx)
@@ -439,25 +500,16 @@ export function quietWatch(host: ExtensionHost) {
           return undefined
         const receipt = await tx.doc(Receipt, id)
         if (receipt.generation !== undefined && receipt.generation >= generation) return undefined
-        const old = receipt.task === undefined ? undefined : await tx.task(receipt.task)
-        if (receipt.card !== undefined) await dismiss(tx, id, receipt.card)
-        receipt.generation = generation
         const lastSubmission = (await tx.doc(LiveDoc, id)).run?.inputs.at(-1)
-        receipt.task = await tx.createTask(
-          task,
+        return replace(
+          tx,
           {
             conversation: id,
             generation: generation as TaskId<GenerationResult>,
             ...(lastSubmission === undefined ? {} : { lastSubmission }),
           },
-          {
-            // Concluding the conversation can stop its watchdog and dismiss its card.
-            conversationId: id,
-            ownership: { kind: 'conversation' },
-            background: true,
-          },
+          await resumedAt(tx, id),
         )
-        return old && canStopQuiet(old) ? old.id : undefined
       }, ctx)
       if (replaced !== undefined) await harness.abortTask(replaced, ctx)
     },
