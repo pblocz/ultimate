@@ -247,7 +247,7 @@ export function ModelPicker() {
               No model matches. Log in to a provider to see its models.
             </CommandEmpty>
             {override && (
-              <CommandGroup heading={override.label}>
+              <CommandGroup heading={`For ${override.label}`}>
                 <CommandItem
                   className="gap-2 py-1 font-mono text-[12px]"
                   onSelect={() => {

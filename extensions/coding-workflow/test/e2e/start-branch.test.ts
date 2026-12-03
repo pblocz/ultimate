@@ -136,5 +136,9 @@ it('refuses an empty request, another conversation, and an unknown family, start
   expect((await f.action('branchDefaults', { family: 'nope' })).data.result.error).toMatch(
     /Unknown family: nope/,
   )
+  // A thinking level the branch's model does not support is refused, never clamped behind the user's back.
+  expect(
+    (await f.action('startBranch', { text: 'Work', thinkingLevel: 'max' })).data.error,
+  ).toMatch(/does not support thinking level max/)
   expect(await count()).toBe(before)
 })
