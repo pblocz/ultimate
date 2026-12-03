@@ -692,6 +692,8 @@ export type BranchInput = PromptInput & {
   deliver?: false
   by?: number
   receipt?: { taskId: TaskId; callId: string }
+  /** Configures the new branch in its forking commit, before its first input: the caller's agent, say. */
+  setup?: (tx: Tx, id: ConversationId) => Promise<void>
 }
 
 /** Per manual compaction of @ultimate, keyed by its task: the wake-up task its hook created, so a replay creates none. */
@@ -838,6 +840,7 @@ async function forkBranch(
     intent: prompt,
     ...(brief ? { brief: true } : {}),
   }
+  await input.setup?.(tx, fork.id)
   // The reset starts the branch's model context here, before its prompt: the tally it forked stays in storage.
   if (brief)
     await tx.appendEntry(fork.id, {

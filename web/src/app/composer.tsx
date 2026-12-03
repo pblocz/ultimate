@@ -35,9 +35,11 @@ import { touchKeyboard, useViewport } from '../sdk/viewport.ts'
 import { createPortal } from 'react-dom'
 import { useStatusTarget } from './status-target.ts'
 import { imageMimeTypes, type ModelsResponse } from '../../../shared/protocol.ts'
-import { ExtensionBoundary, Provided, Slot } from './boundary.tsx'
+import { AllProvided, ExtensionBoundary, Provided, Slot } from './boundary.tsx'
 import { composerRenderers, inboxRenderer } from '../sdk/registry.ts'
-import { FileUpload } from '../sdk/types.ts'
+import { ComposerModes, FileUpload } from '../sdk/types.ts'
+import type { ComposerMode } from '../sdk/types.ts'
+import { composerModes, cyclesMode, nextMode } from './composer-modes.ts'
 import { column } from './layout.ts'
 import { splitAttachments, withAttachments } from './attachments.ts'
 import { storeFiles, storedFiles, storeImages, storedImages } from './draft-images.ts'
@@ -282,13 +284,126 @@ function UploadBridge({ value, set }: { value: Upload; set: (value: Upload) => v
   return null
 }
 
+/** The mode the composer of `conversation` sends in while a provider offers it; undefined is Normal. */
+export function useComposerMode(conversation: number | undefined) {
+  return useSyncExternalStore(
+    (listener) => composerModes.subscribe(conversation, listener),
+    () => composerModes.view(conversation).mode?.id,
+  )
+}
+
+/**
+ * The mode switch above the editor: Normal and every offered mode, chosen by click or by Tab in the editor. It hands the
+ * offered modes to the editor beside it, so providers coming and going never remount the editor.
+ */
+function ModeSwitch({
+  conversation,
+  dock,
+  offered,
+}: {
+  conversation: number | undefined
+  dock?: boolean
+  offered: readonly (ComposerMode | undefined)[]
+}) {
+  // A legacy redirect owns the editor: the switch would name a place Send does not go.
+  const legacy = useContext(ComposerTargetContext)
+  const modes = legacy ? [] : offered.filter((mode): mode is ComposerMode => mode !== undefined)
+  useEffect(() => composerModes.offer(conversation, modes))
+  useEffect(() => () => composerModes.offer(conversation, []), [conversation])
+  const view = useSyncExternalStore(
+    (listener) => composerModes.subscribe(conversation, listener),
+    () => composerModes.view(conversation),
+  )
+  if (modes.length === 0 && !view.missing) return null
+  const sorted = modes.toSorted((a, b) => (a.order ?? 0) - (b.order ?? 0))
+  const chosen = sorted.find((mode) => mode.id === view.selected)
+  const next = sorted.find((mode) => mode.id === nextMode(view.selected, view.ids))
+  const asides = sorted.flatMap((mode) => (mode.aside ? [mode.aside] : []))
+  const segments = [{ id: undefined, label: 'Normal', icon: undefined }, ...sorted]
+  return (
+    <div
+      className={cn(column(dock), 'flex items-center justify-between gap-2 pb-1.5')}
+      data-composer-mode={view.selected ?? 'normal'}
+      data-ui="composer-modes"
+    >
+      <span aria-live="polite" className="sr-only">
+        {view.missing
+          ? `${view.missing} is not available here`
+          : `Sends to ${chosen?.label ?? 'this conversation'}`}
+      </span>
+      <div
+        className="flex min-w-0 items-center gap-3 font-mono text-[11px] text-muted-foreground/70"
+        data-ui="composer-mode-hint"
+      >
+        {view.missing ? (
+          <span className="truncate text-error">
+            {view.missing} is not available here · choose where to send
+          </span>
+        ) : asides.length > 0 ? (
+          asides
+        ) : (
+          <span className="truncate pointer-coarse:hidden">
+            {chosen && (
+              <>
+                <span className="text-brand">↵</span> {chosen.hint} ·{' '}
+              </>
+            )}
+            <Kbd>Tab</Kbd> {next ? next.label.toLowerCase() : 'back to normal'}
+          </span>
+        )}
+      </div>
+      <div
+        aria-label="Composer sends to · Tab switches"
+        className="flex h-5 shrink-0 items-center rounded-full bg-muted/60 p-0.5 font-mono text-[10.5px]"
+        role="group"
+      >
+        {segments.map((segment) => {
+          const on = segment.id === view.selected
+          const Icon = segment.icon
+          return (
+            <button
+              aria-pressed={on}
+              className={cn(
+                'flex h-4 cursor-pointer items-center gap-1 rounded-full px-2.5 whitespace-nowrap transition-colors outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default',
+                on ? 'bg-background shadow-xs' : 'text-muted-foreground/70 hover:text-foreground',
+                on && segment.id !== undefined
+                  ? 'text-brand ring-1 ring-brand/40'
+                  : on && 'text-foreground',
+              )}
+              data-composer-mode-option={segment.id ?? 'normal'}
+              disabled={view.sending}
+              key={segment.id ?? 'normal'}
+              onClick={() => {
+                composerModes.select(conversation, segment.id)
+                document
+                  .querySelector<HTMLTextAreaElement>(
+                    `textarea[data-conversation="${conversation}"]`,
+                  )
+                  ?.focus()
+              }}
+              type="button"
+            >
+              {Icon && <Icon className="size-2.5" />}
+              {segment.label}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 function ConversationComposer({ dock }: { dock?: boolean }) {
   const [upload, setUpload] = useState<Upload>()
+  const id = useConversation((conversation) => conversation.id)
   return (
     <>
       <Provided input={null} point={FileUpload}>
         {(value) => <UploadBridge set={setUpload} value={value} />}
       </Provided>
+      <AllProvided input={{ conversation: id, dock: !!dock }} point={ComposerModes}>
+        {(offered) => <ModeSwitch conversation={id} dock={dock} offered={offered} />}
+      </AllProvided>
       <ComposerEditor dock={dock} upload={upload} />
     </>
   )
@@ -298,7 +413,13 @@ function ComposerEditor({ dock, upload }: { dock?: boolean; upload: Upload }) {
   const { id, agent, busy, loading, inbox } = useConversation()
   const queued = inbox.filter((item) => item.mode !== 'write')
   const scoped = useContext(ConversationIdContext)
-  const target = useContext(ComposerTargetContext)
+  const legacy = useContext(ComposerTargetContext)
+  const modes = useSyncExternalStore(
+    (listener) => composerModes.subscribe(id, listener),
+    () => composerModes.view(id),
+  )
+  const mode = legacy ? undefined : modes.mode
+  const target = legacy ?? mode
   // On a phone the shown conversation's status line folds into the status line: one row of chrome less.
   const statusTarget = useStatusTarget()
   const phone = useViewport() === 'phone'
@@ -374,7 +495,11 @@ function ComposerEditor({ dock, upload }: { dock?: boolean; upload: Upload }) {
         ...current,
       ])
   }
-  const blocked = loading ? undefined : blockedBy(agent, models)
+  const blocked = loading
+    ? undefined
+    : !legacy && modes.missing
+      ? `${modes.missing} is not available here: choose where to send`
+      : (mode?.blocked ?? (mode?.ownModel ? undefined : blockedBy(agent, models)))
   const empty = !text.trim() && images.length === 0 && files.length === 0
 
   async function send(whenBusy?: 'steer' | 'followUp') {
@@ -393,21 +518,33 @@ function ComposerEditor({ dock, upload }: { dock?: boolean; upload: Upload }) {
       setError('Images stay here: remove them to send elsewhere')
       return
     }
+    if (mode && !mode.files && files.length) {
+      setError(`Files stay here: remove them to send to ${mode.label}`)
+      return
+    }
+    // The destination as it is now: a mode changing while it sends never redirects this draft.
+    const destination = legacy ?? (mode ? composerModes.mode(id) : undefined)
     draft.set({ sending: true, error: undefined })
-    const mode = busy ? (whenBusy ?? 'steer') : undefined
+    if (mode) composerModes.sending(id, true)
+    const queue = busy ? (whenBusy ?? 'steer') : undefined
     let input = { text: withAttachments(text.trim(), files), images }
     let previous: typeof input | undefined
     try {
-      if (target) await target.send(input.text)
-      else {
+      if (destination) {
+        await destination.send(input.text)
+        if (mode) {
+          composerModes.sending(id, false)
+          composerModes.select(id, undefined)
+        }
+      } else {
         // A steer queued behind another joins it as one: the run reads a single steer at its next boundary.
-        previous = mode === 'steer' ? await withdrawQueuedSteer(api, id, inbox) : undefined
+        previous = queue === 'steer' ? await withdrawQueuedSteer(api, id, inbox) : undefined
         if (previous) input = mergedSteer(previous, input)
         // Sending means following the run from here, wherever the reader had scrolled to.
         events.emit('ultimate:sent', { conversationId: id })
         await api.submit(
           input.text,
-          mode,
+          queue,
           id,
           input.images.map(({ data, mimeType }) => ({ data, mimeType })),
         )
@@ -426,6 +563,7 @@ function ComposerEditor({ dock, upload }: { dock?: boolean; upload: Upload }) {
       setError(errorMessage(failure))
     } finally {
       draft.set({ sending: false })
+      if (mode) composerModes.sending(id, false)
     }
   }
   /** ↑ on the first line brings every queued input back into the editor to edit and send again. */
@@ -443,6 +581,23 @@ function ComposerEditor({ dock, upload }: { dock?: boolean; upload: Upload }) {
     }
   }
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === 'Tab' && !legacy && modes.ids.length > 0 && !sending) {
+      const popup = event.currentTarget.getAttribute('aria-expanded') === 'true'
+      const pressed = {
+        key: event.key,
+        shiftKey: event.shiftKey,
+        altKey: event.altKey,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        isComposing: event.nativeEvent.isComposing,
+        defaultPrevented: event.isDefaultPrevented(),
+      }
+      if (cyclesMode(pressed, popup)) {
+        event.preventDefault()
+        composerModes.select(id, nextMode(modes.selected, modes.ids))
+        return
+      }
+    }
     if (event.nativeEvent.isComposing) return
     if (event.key === 'ArrowUp' && !target && queued.length > 0) {
       const { value, selectionStart } = event.currentTarget
@@ -466,7 +621,12 @@ function ComposerEditor({ dock, upload }: { dock?: boolean; upload: Upload }) {
     <div
       data-composer-target={scoped === undefined ? 'conversation' : 'scope'}
       data-ui="composer"
-      className={cn(column(dock), 'pb-2')}
+      className={cn(
+        column(dock),
+        'pb-2 [&_form]:transition-[border-color] [&_form]:duration-300',
+        mode &&
+          '[&_form]:border-dashed [&_form]:border-brand/60 [&_form]:focus-within:border-brand/80',
+      )}
     >
       <Inbox items={inbox} />
       <PromptInput

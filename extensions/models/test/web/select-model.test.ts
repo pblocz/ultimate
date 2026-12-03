@@ -4,7 +4,10 @@ const configure = vi.fn<(change: object, id?: number) => Promise<{ ok: true }>>(
   ok: true,
 }))
 const action = vi.fn<() => Promise<null>>(async () => null)
-vi.mock('@/sdk', () => ({ api: { configure, action } }))
+vi.mock('@/sdk', () => ({
+  api: { configure, action },
+  definePoint: (point: string) => ({ point }),
+}))
 const { selectModel } = await import('../../state.tsx')
 
 it('records a direct model choice in one configure request, without a separate family write', async () => {

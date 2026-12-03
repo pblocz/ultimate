@@ -1,5 +1,5 @@
 import { BrainIcon, CheckIcon, ChevronDownIcon, CpuIcon } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Kbd } from '@/components/ui/kbd'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -10,6 +10,8 @@ import {
   errorMessage,
   getConversation,
   getState,
+  Provided,
+  useConversation,
   useDialog,
   useTranscript,
   useUltimate,
@@ -19,30 +21,58 @@ import { LoginDialog } from './login.tsx'
 import { familyTitle } from '@ultimate/lib/families.ts'
 import { agentsPanel, FamilyDot, familyOf, useFamilies } from './families.tsx'
 import { ModelPicker } from './picker.tsx'
-import { nextThinking, openLogin, openPicker, thinkingDialog, useCurrentModel } from './state.tsx'
-import type { ThinkingLevel } from './state.tsx'
+import {
+  ModelTargetPoint,
+  nextThinking,
+  openLogin,
+  openPicker,
+  setTarget,
+  targetOf,
+  thinkingDialog,
+  useCurrentModel,
+} from './state.tsx'
+import type { ModelTarget, ThinkingLevel } from './state.tsx'
 import { switchAt } from './switches.ts'
 import type { Fallback } from './refs.ts'
 
 const toolbarButton =
   'flex h-7 max-w-56 shrink-0 items-center gap-1.5 rounded-md px-2 font-mono text-[11.5px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground'
 
+/** Hands the target another extension provides for conversation `id`'s controls to them, the picker and Shift+Tab. */
+function TargetBridge({ id, target }: { id: number | undefined; target: ModelTarget | undefined }) {
+  useEffect(() => setTarget(id, target))
+  useEffect(() => () => setTarget(id, undefined), [id])
+  return null
+}
+
+/** In the toolbar, beside the controls it retargets; it shows nothing. */
+function TargetSync() {
+  const id = useConversation((conversation) => conversation.id)
+  return (
+    <Provided input={id} point={ModelTargetPoint}>
+      {(target) => <TargetBridge id={id} target={target} />}
+    </Provided>
+  )
+}
+
 function ModelButton() {
-  const { ref, thinking, family: recorded, loading } = useCurrentModel()
+  const { ref, thinking, family: recorded, loading, override } = useCurrentModel()
   const family = familyOf(useFamilies(), ref, thinking, recorded)
   const actions = useUltimate()
   return (
     <button
-      className={cn(toolbarButton, 'min-w-0 shrink')}
+      className={cn(toolbarButton, 'min-w-0 shrink', override && 'text-brand')}
       disabled={loading}
       aria-label={loading ? 'Loading model' : undefined}
       onClick={() => openPicker(actions)}
       title={
         loading
           ? 'Loading model'
-          : ref
-            ? `${ref.modelId} · ${ref.provider} — pick a model`
-            : 'Pick a model'
+          : override
+            ? `${override.label}: pick a model family`
+            : ref
+              ? `${ref.modelId} · ${ref.provider} — pick a model`
+              : 'Pick a model'
       }
       type="button"
     >
@@ -71,7 +101,7 @@ function ModelButton() {
 }
 
 function ThinkingButton() {
-  const { id, model, thinking, loading } = useCurrentModel()
+  const { id, model, thinking, loading, override } = useCurrentModel()
   const [open, setOpen] = useDialog(thinkingDialog(id))
   const [error, setError] = useState<string>()
   if (loading)
@@ -93,6 +123,11 @@ function ThinkingButton() {
   const current = thinking ?? 'off'
   const choose = (level: ThinkingLevel) => {
     setError(undefined)
+    if (override) {
+      override.chooseThinking(level)
+      setOpen(false)
+      return
+    }
     api.configure({ thinkingLevel: level }, id).then(
       () => setOpen(false),
       (failure: unknown) => setError(errorMessage(failure)),
@@ -101,7 +136,11 @@ function ThinkingButton() {
   return (
     <Popover onOpenChange={setOpen} open={open}>
       <PopoverTrigger asChild>
-        <button className={toolbarButton} title="Thinking level (Shift+Tab cycles)" type="button">
+        <button
+          className={toolbarButton}
+          title={`${override ? `${override.label}: thinking` : 'Thinking'} level (Shift+Tab cycles)`}
+          type="button"
+        >
           <BrainIcon className={cn('size-3.5 shrink-0', current !== 'off' && 'text-brand')} />
           <span className={current !== 'off' ? 'text-foreground/85' : undefined}>{current}</span>
           <ChevronDownIcon className="size-3 shrink-0 opacity-60 @max-md:hidden" />
@@ -229,7 +268,10 @@ function FellBack({ entry }: { entry: EntryRecord }) {
 
 export default defineWebExtension({
   entries: { 'pi.assistant': Switched, 'models.fallback': FellBack },
-  slots: { 'composer.toolbar': [ModelButton, ThinkingButton], overlay: [ModelPicker, LoginDialog] },
+  slots: {
+    'composer.toolbar': [ModelButton, ThinkingButton, TargetSync],
+    overlay: [ModelPicker, LoginDialog],
+  },
   commands: [
     {
       id: 'model.families',
@@ -257,12 +299,15 @@ export default defineWebExtension({
       run: async (context) => {
         const { agent, loading } = getConversation(context.conversationId)
         if (loading) return undefined
-        const ref = agent.model
-        const thinking = agent.thinkingLevel
+        // A composer targeting another's settings, such as a branch about to start, cycles those.
+        const override = targetOf(context.conversationId)
+        const ref = override ? override.ref : agent.model
+        const thinking = override ? override.thinking : agent.thinkingLevel
         const model = getState().models?.models.find(
           (candidate) => candidate.provider === ref?.provider && candidate.id === ref.modelId,
         )
         if (!model?.reasoning) return undefined
+        if (override) return override.chooseThinking(nextThinking(thinking, model))
         return api.configure(
           { thinkingLevel: nextThinking(thinking, model) },
           context.conversationId,

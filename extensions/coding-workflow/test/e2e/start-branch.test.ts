@@ -1,0 +1,140 @@
+import { execFileSync } from 'node:child_process'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { fauxAssistantMessage } from '@earendil-works/pi-ai/providers/faux'
+import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
+import { AgentDoc, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
+import type { ConversationId } from '@earendil-works/pi-durable'
+import { afterEach, beforeAll, expect, it } from 'vitest'
+import { context } from '@ultimate/server/harness.ts'
+import { Metadata } from '@ultimate/server/metadata.ts'
+import { Branch, Roots } from '@ultimate/ext/lineage/api.ts'
+import { Started } from '@ultimate/ext/messages/api.ts'
+import { fauxServer, post, seedTally, sourceCopy, temp, until } from '@ultimate/test/helpers.ts'
+
+let ultimateRoot: string
+beforeAll(async () => {
+  ultimateRoot = await sourceCopy(await temp())
+})
+const servers: Awaited<ReturnType<typeof fauxServer>>[] = []
+afterEach(async () => {
+  await Promise.all(servers.splice(0).map((server) => server.close()))
+})
+
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync('git', args, { cwd, env: { ...process.env, GIT_CONFIG_COUNT: '0' } })
+
+const textOf = (content: unknown) =>
+  typeof content === 'string'
+    ? content
+    : ((content ?? []) as { type: string; text?: string }[])
+        .flatMap((part) => (part.type === 'text' ? [part.text!] : []))
+        .join('')
+
+async function fixture() {
+  const home = await temp('ultimate-start-branch-')
+  const projectRoot = join(home, 'project')
+  await mkdir(projectRoot)
+  git(projectRoot, 'init', '-q', '-b', 'main')
+  git(projectRoot, 'config', 'user.email', 'test@example.com')
+  git(projectRoot, 'config', 'user.name', 'Test')
+  await writeFile(join(projectRoot, 'README.md'), 'base\n')
+  git(projectRoot, 'add', '.')
+  git(projectRoot, 'commit', '-qm', 'base')
+  const server = await fauxServer({ ultimateRoot, home, userHome: home, projectRoot })
+  servers.push(server)
+  // Every run answers at once.
+  const route: FauxResponseFactory = () => {
+    server.host.faux!.appendResponses([route])
+    return fauxAssistantMessage('ok')
+  }
+  server.host.faux!.setResponses([route])
+  // The project's one tree, which branches fork from.
+  await seedTally(server.harness)
+  await server.harness.commit(async (tx) => {
+    ;(await tx.doc(Roots, ROOT_CONVERSATION_ID)).roots = [ROOT_CONVERSATION_ID]
+  }, context)
+  const standing = await post(server, '/api/extensions/subagents/actions/standing', {
+    args: { name: 'ultimate' },
+  })
+  expect(standing.status).toBe(200)
+  const main = standing.data.result as number
+  const action = (name: string, args: unknown, conversationId = main) =>
+    post(server, `/api/extensions/coding-workflow/actions/${name}`, { args, conversationId })
+  const users = (id: number) =>
+    server.harness.commit(
+      async (tx) =>
+        (
+          await tx.scanEntries({ conversationId: id as ConversationId, order: 'ascending' }, 1000)
+        ).items
+          .filter((entry) => entry.kind === 'pi.user')
+          .map((entry) => textOf(entry.model?.[0]?.content)),
+      context,
+    )
+  return { server, main, action, users, projectRoot }
+}
+
+it('starts an isolated coordinator branch with the user’s request as its first input', async () => {
+  const f = await fixture()
+  const before = await f.users(f.main)
+
+  const defaults = await f.action('branchDefaults', {})
+  expect(defaults.status).toBe(200)
+  expect(defaults.data.result.error).toBeUndefined()
+  expect(defaults.data.result.model).toBeDefined()
+
+  const started = await f.action('startBranch', { text: '  Build the export button  ' })
+  expect(started.status).toBe(200)
+  const id = started.data.result.id as number
+  // The request is admitted when the action answers, not only scheduled: an input sent right after it follows it.
+  const admitted = await f.server.harness.commit(
+    async (tx) => (await tx.submissionByRequest(id as ConversationId, 'lineage:prompt'))?.type,
+    context,
+  )
+  expect(admitted).toBe('input')
+  const after = await (await f.server.harness.conversation(id as ConversationId, context))!.submit(
+    { type: 'input', content: 'And a test' },
+    context,
+  )
+  await after.wait(context)
+  await until(async () => (await f.users(id)).length === 2)
+  expect(await f.users(id)).toEqual(['Build the export button', 'And a test'])
+
+  const state = await f.server.harness.commit(
+    async (tx) => ({
+      by: (await tx.doc(Started, id as ConversationId)).by,
+      intent: (await tx.doc(Branch, id as ConversationId)).branch?.intent,
+      label: (await tx.doc(Metadata, id as ConversationId)).label,
+      instructions: (await tx.doc(AgentDoc, id as ConversationId)).instructions,
+    }),
+    context,
+  )
+  // A coordinator started on behalf of @ultimate, which hears its decisions and landing, in its own checkout.
+  expect(state.by).toBe(f.main)
+  expect(state.intent).toBe('Build the export button')
+  expect(state.label).toBe('coordinator')
+  expect(state.instructions).toContain('You coordinate one feature for the user.')
+  const branch = (await f.server.harness.conversation(id as ConversationId, context))!
+  await branch.waitForIdle(context)
+  const cwd = (await branch.agent(context)).cwd!
+  expect(cwd).not.toBe(f.projectRoot)
+  expect(git(f.projectRoot, 'worktree', 'list').toString()).toContain(cwd)
+  // @ultimate took no turn for it.
+  expect(await f.users(f.main)).toEqual(before)
+})
+
+it('refuses an empty request, another conversation, and an unknown family, starting nothing', async () => {
+  const f = await fixture()
+  const count = async () =>
+    (await f.server.harness.commit((tx) => tx.scanConversations({}, 1000), context)).items.length
+  const before = await count()
+  expect((await f.action('startBranch', { text: '   ' })).data.error).toMatch(/what the branch/)
+  expect((await f.action('startBranch', { text: 'Work' }, 1)).data.error).toMatch(/from @ultimate/)
+  expect((await f.action('startBranch', { text: 'Work', family: 'nope' })).data.error).toMatch(
+    /Unknown family: nope/,
+  )
+  expect((await f.action('branchDefaults', { family: 'nope' })).data.result.error).toMatch(
+    /Unknown family: nope/,
+  )
+  expect(await count()).toBe(before)
+})

@@ -1,0 +1,89 @@
+/** Branches the user starts from @ultimate's composer, as the `branch` tool starts them, without @ultimate's turn. */
+import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
+import type { ModelThinkingLevel } from '@earendil-works/pi-ai'
+import type { ExtensionHost } from '@ultimate/server/extensions.ts'
+import { implementAction } from '@ultimate/lib/actions.ts'
+import { definitionFamily } from '@ultimate/lib/agents.ts'
+import { LineageApi } from '@ultimate/ext/lineage/api.ts'
+import { SubagentsApi } from '@ultimate/ext/subagents/api.ts'
+import { branchRoot, configureCoordinator, coordinatorOf } from './branch.ts'
+import { BranchDefaultsAction, StartBranchAction } from './refs.ts'
+import type { BranchSettings } from './refs.ts'
+
+/** The choices in `args`, checked: each absent or a nonempty string. */
+function settings(args: unknown) {
+  const given = args && typeof args === 'object' ? (args as Record<string, unknown>) : {}
+  const read = (name: keyof BranchSettings) => {
+    const value = given[name]
+    if (value === undefined || value === null) return undefined
+    if (typeof value !== 'string' || !value) throw new Error(`Expected ${name} to be a name`)
+    return value
+  }
+  const family = read('family')
+  const thinkingLevel = read('thinkingLevel') as ModelThinkingLevel | undefined
+  return { ...(family ? { family } : {}), ...(thinkingLevel ? { thinkingLevel } : {}) }
+}
+
+/** The root a branch of the standing coordinator `from` forks; only the standing coordinator starts one here. */
+async function rootFor(host: ExtensionHost, from: number | undefined) {
+  const coordinator = await host.need(SubagentsApi).coordinator(context)
+  if (from === undefined || coordinator?.id === undefined || coordinator.id !== from)
+    throw new Error(
+      `Start a branch from ${coordinator ? `@${coordinator.name}` : 'the standing coordinator'}'s composer`,
+    )
+  return branchRoot(host, from, context)
+}
+
+export const actions = {
+  branchDefaults: implementAction(BranchDefaultsAction, async (args, { host, conversationId }) => {
+    try {
+      const resolved = await coordinatorOf(
+        host,
+        await rootFor(host, conversationId),
+        context,
+        settings(args),
+      )
+      const { model, thinkingLevel } = resolved.change
+      return {
+        family: definitionFamily(resolved.coordinator, resolved.change),
+        ...(model ? { model: { provider: model.provider, modelId: model.modelId } } : {}),
+        ...(thinkingLevel ? { thinkingLevel } : {}),
+      }
+    } catch (failure) {
+      return { family: null, error: failure instanceof Error ? failure.message : String(failure) }
+    }
+  }),
+  startBranch: implementAction(StartBranchAction, async (args, { host, conversationId }) => {
+    const text =
+      args && typeof args === 'object' && !Array.isArray(args) && typeof args.text === 'string'
+        ? args.text.trim()
+        : ''
+    if (!text) throw new Error('Write what the branch should do')
+    const root = await rootFor(host, conversationId)
+    const from = conversationId!
+    const resolved = await coordinatorOf(host, root, context, settings(args))
+    const { model, thinkingLevel } = resolved.change
+    // The forking commit makes it a coordinator, reserves its checkout, and schedules its first input.
+    const { id } = await host.need(LineageApi).branch(
+      {
+        from: root,
+        prompt: text,
+        isolated: true,
+        by: from,
+        ...(model ? { model } : {}),
+        ...(thinkingLevel ? { thinkingLevel } : {}),
+        setup: (tx, branch) => configureCoordinator(host, tx, branch, resolved, from),
+      },
+      context,
+    )
+    // Admit that input now, under the request id its delivery uses, so the branch opens with it first.
+    await (await host.harness().conversation(id, context))!.submit(
+      { type: 'input', content: text, requestId: 'lineage:prompt' },
+      context,
+    )
+    return { id }
+  }),
+}
+
+/** Only the user starts a branch from the composer; agents have the `branch` tool. */
+export const userActions = ['startBranch']

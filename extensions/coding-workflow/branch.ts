@@ -1,7 +1,9 @@
 /** The `branch` tool: start a lineage branch and send it its first message. */
+import type { Context } from '@earendil-works/chord/context'
+import type { ModelThinkingLevel } from '@earendil-works/pi-ai'
 import { bool, num, obj, opt, str } from '@earendil-works/pi-schema'
 import { AgentDoc, configure, defineTool, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
-import type { ConversationId } from '@earendil-works/pi-durable'
+import type { ConversationId, Tx } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import {
   definitionAgent,
@@ -18,6 +20,93 @@ import { MessagesApi, Started } from '@ultimate/ext/messages/api.ts'
 import { imagesParameter } from '@ultimate/lib/entries.ts'
 
 const workflowTools = ['conclude', 'agent_message', 'note', 'workspace']
+
+/** The root a branch started from conversation `from` forks: `root` when given, else its tree's, else the only one. */
+export async function branchRoot(
+  host: ExtensionHost,
+  from: number,
+  ctx: Context,
+  root?: number,
+): Promise<number> {
+  const roots = (await host.harness().snapshot(Roots, ROOT_CONVERSATION_ID, ctx))?.roots ?? []
+  const found =
+    root ??
+    (await host.need(LineageApi).rootOf(from, ctx)) ??
+    (roots.length === 1 ? roots[0] : undefined)
+  if (found === undefined || !roots.includes(found))
+    throw new Error(
+      `Choose a root. Roots: ${roots.map((candidate) => `#${candidate}`).join(', ') || '(none)'}`,
+    )
+  return found
+}
+
+/**
+ * The coordinator a branch of `root` starts as, on `family`'s model and thinking instead of its own when given, and on
+ * `thinkingLevel` when given, which its model must support.
+ */
+export async function coordinatorOf(
+  host: ExtensionHost,
+  root: number,
+  ctx: Context,
+  { family, thinkingLevel }: { family?: string; thinkingLevel?: ModelThinkingLevel } = {},
+) {
+  const { definitions } = await discoverAgents(host, host.modelRuntime)
+  const definition = definitions.find((candidate) => candidate.name === 'coordinator')
+  if (!definition) throw new Error('Missing coordinator definition')
+  const coordinator =
+    family === undefined
+      ? definition
+      : onFamily(
+          definition,
+          family,
+          await readFamilies(host.userHome, host.projectRoot, undefined, host.projectAccess),
+          host.modelRuntime.getAvailableSnapshot(),
+        )
+  // The model and thinking level the definition pins when its provider has a login here, thinking clamped to what the
+  // model supports; without one, the current default model and thinking level, never what the root last stored.
+  const rootAgent = await (await host.harness().conversation(root as ConversationId, ctx))!.agent(
+    ctx,
+  )
+  const change = definitionAgent(
+    coordinator,
+    { ...rootAgent, ...(await hostDefault(host)) },
+    host.modelRuntime,
+    thinkingLevel === undefined ? {} : { thinking: thinkingLevel },
+  )
+  if (thinkingLevel !== undefined && change.thinkingLevel !== thinkingLevel)
+    throw new Error(
+      `${change.model ? `${change.model.provider}/${change.model.modelId}` : 'The model'} does not support thinking level ${thinkingLevel}`,
+    )
+  return { coordinator, change }
+}
+
+/** Make new branch `id` a coordinator started by `by`, in the caller's transaction, before its first input. */
+export async function configureCoordinator(
+  host: ExtensionHost,
+  tx: Tx,
+  id: ConversationId,
+  { coordinator, change }: Awaited<ReturnType<typeof coordinatorOf>>,
+  by: number,
+) {
+  await configure(tx, id, {
+    instructions: coordinator.instructions,
+    modelTools: change.modelTools,
+  })
+  ;(await tx.doc(host.metadata, id)).label = 'coordinator'
+  ;(await tx.doc(Family, id)).name = definitionFamily(coordinator, change)
+  const agent = await tx.doc(AgentDoc, id)
+  const filter = agent.modelTools
+  // An exact list selects all offered tools. An add list only loads deferred tools.
+  agent.modelTools = Array.isArray(filter)
+    ? [...new Set([...filter, ...workflowTools])]
+    : {
+        remove: filter?.remove?.filter((name) => !workflowTools.includes(name)) ?? [],
+        add: [...new Set([...(filter?.add ?? []), 'conclude'])],
+      }
+  const started = await tx.doc(Started, id)
+  started.by = by
+  started.at ??= Date.now()
+}
 
 export const branchTool = (host: ExtensionHost) =>
   defineTool({
@@ -40,39 +129,14 @@ export const branchTool = (host: ExtensionHost) =>
       let id = await api.memo<number>('branch-id', ctx)
       if (id === undefined) {
         const lineage = host.need(LineageApi)
-        const roots = (await host.harness().snapshot(Roots, ROOT_CONVERSATION_ID, ctx))?.roots ?? []
-        const root =
-          input.root ??
-          (await lineage.rootOf(api.conversationId, ctx)) ??
-          (roots.length === 1 ? roots[0] : undefined)
-        if (root === undefined || !roots.includes(root))
-          throw new Error(
-            `Choose a root. Roots: ${roots.map((candidate) => `#${candidate}`).join(', ') || '(none)'}`,
-          )
-        const { definitions } = await discoverAgents(host, host.modelRuntime)
-        const definition = definitions.find((candidate) => candidate.name === 'coordinator')
-        if (!definition) throw new Error('Missing coordinator definition')
-        const coordinator =
-          input.family === undefined
-            ? definition
-            : onFamily(
-                definition,
-                input.family,
-                await readFamilies(host.userHome, host.projectRoot, undefined, host.projectAccess),
-                host.modelRuntime.getAvailableSnapshot(),
-              )
-        // The model and thinking level the definition pins when its provider has a login here, thinking clamped to
-        // what the model supports; without one, the current default model and thinking level, never what the root
-        // last stored.
-        const rootAgent = await (await host
-          .harness()
-          .conversation(root as ConversationId, ctx))!.agent(ctx)
-        const change = definitionAgent(
-          coordinator,
-          { ...rootAgent, ...(await hostDefault(host)) },
-          host.modelRuntime,
+        const root = await branchRoot(host, api.conversationId, ctx, input.root)
+        const resolved = await coordinatorOf(
+          host,
+          root,
+          ctx,
+          input.family === undefined ? {} : { family: input.family },
         )
-        const { model, thinkingLevel, modelTools } = change
+        const { model, thinkingLevel } = resolved.change
         const branch = await lineage.branch(
           {
             from: root,
@@ -88,26 +152,9 @@ export const branchTool = (host: ExtensionHost) =>
           ctx,
         )
         // The fork has no input yet. Set the definition's instructions and deferred tools before delivery.
-        await host.harness().commit(async (tx) => {
-          await configure(tx, branch.id, {
-            instructions: coordinator.instructions,
-            modelTools,
-          })
-          ;(await tx.doc(host.metadata, branch.id)).label = 'coordinator'
-          ;(await tx.doc(Family, branch.id)).name = definitionFamily(coordinator, change)
-          const agent = await tx.doc(AgentDoc, branch.id)
-          const filter = agent.modelTools
-          // An exact list selects all offered tools. An add list only loads deferred tools.
-          agent.modelTools = Array.isArray(filter)
-            ? [...new Set([...filter, ...workflowTools])]
-            : {
-                remove: filter?.remove?.filter((name) => !workflowTools.includes(name)) ?? [],
-                add: [...new Set([...(filter?.add ?? []), 'conclude'])],
-              }
-          const started = await tx.doc(Started, branch.id)
-          started.by = from
-          started.at ??= Date.now()
-        }, ctx)
+        await host
+          .harness()
+          .commit((tx) => configureCoordinator(host, tx, branch.id, resolved, from), ctx)
         id = await api.memo('branch-id', branch.id, ctx)
       }
       const message = await host.need(MessagesApi).dispatch(

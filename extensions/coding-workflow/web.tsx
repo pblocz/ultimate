@@ -1,5 +1,7 @@
 /** The coding project tree, branch rows, and coding onboarding. */
-import { defineWebExtension } from '@/sdk'
+import { ComposerModes, defineWebExtension, provide } from '@/sdk'
+import { ModelTargetPoint } from '@ultimate/ext/models/ui.tsx'
+import { useBranchMode, useBranchTarget } from './branchmode.tsx'
 import {
   NoGit,
   onboardingCommands,
@@ -17,6 +19,10 @@ export default defineWebExtension({
     overlay: [Seen],
     'statusline.right': [{ component: NoGit, phone: true, order: -1 }],
   },
-  provides: onboardingProvides,
+  provides: [
+    ...onboardingProvides,
+    provide(ComposerModes, useBranchMode),
+    provide(ModelTargetPoint, useBranchTarget),
+  ],
   commands: onboardingCommands,
 })

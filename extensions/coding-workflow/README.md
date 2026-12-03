@@ -12,6 +12,14 @@ messages, and schedules continue to work when this extension is absent.
 - Permission for the standing coordinator and branches to message the user, and for the coordinator to settle questions for the user. It reads the role through `SubagentsApi.coordinator`.
 - Side-chat notes, and extra automation escalation messages when a coordinator is active.
 - The bundled `coordinator`, `worker`, `designer`, and `reviewer` definitions in `agents/`.
+- The Branch composer mode (`branchmode.tsx`): in the standing coordinator's own composer, the core's mode switch offers
+  Branch after Normal and Side chat. Enter calls the user-only `startBranch {text, family?, thinkingLevel?}`
+  (`start.ts`): it starts an isolated coordinator branch of the coordinator's tree, as the `branch` tool does
+  (`coordinatorOf`, `configureCoordinator` in `branch.ts`), configured in the forking commit through lineage's `setup`,
+  with the text as the user's own first input, and answers once that input is admitted; the composer then opens it.
+  `Started.by` is the coordinator, which hears the branch's questions and landing. While Branch is chosen, the model
+  and thinking controls show what `branchDefaults` resolves (the coordinator's family, or the one chosen) and change it
+  for that draft only, through models' `ModelTargetPoint`; @ultimate's own settings stay as they are.
 
 The optional `supercoordinator` extension owns the `ultimate` persona, its standing address, the passive question and user input notes,
 and the title-bar entry points. Without it, branches, questions, and explicit messages to the recorded starter still work.

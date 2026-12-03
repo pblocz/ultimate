@@ -4,6 +4,7 @@
  */
 export {
   attention,
+  ComposerModes,
   ConversationKind,
   defineWebExtension,
   definePoint,
@@ -25,6 +26,7 @@ export type {
   CompactDocs,
   CommandContribution,
   CodeBlockRenderer,
+  ComposerMode,
   ComposerRenderer,
   Contribution,
   DocumentContribution,
@@ -76,7 +78,13 @@ export { useTranscriptScroll } from '../app/transcript.tsx'
 export { AllProvided, Provided, Rendered } from '../app/boundary.tsx'
 export { ConversationScope } from './conversation-scope.tsx'
 /** Sends what the composer inside it submits somewhere else, such as a new side chat; see `composer` renderers. */
-export { Composer, ComposerRedirect, fillComposer, insertIntoComposer } from '../app/composer.tsx'
+export {
+  Composer,
+  ComposerRedirect,
+  fillComposer,
+  insertIntoComposer,
+  useComposerMode,
+} from '../app/composer.tsx'
 export type { ComposerTarget } from '../app/composer.tsx'
 export { api, bundle, switched } from './client.ts'
 export { ActionError } from './api.ts'

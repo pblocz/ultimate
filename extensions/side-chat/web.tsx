@@ -9,16 +9,15 @@ import {
   Trash2Icon,
 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import type { KeyboardEvent, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { MessageResponse } from '@/components/ai/message'
 import { Button } from '@/components/ui/button'
-import { Kbd } from '@/components/ui/kbd'
 import {
   api,
   Card,
   cn,
   column,
-  ComposerRedirect,
+  ComposerModes,
   Conversation,
   ConversationScope,
   defineWebExtension,
@@ -29,34 +28,21 @@ import {
   useConversations,
   useDoc,
   useDocOf,
+  useComposerMode,
   useUltimate,
   useViewport,
 } from '@/sdk'
-import type { ComposerTarget } from '@/sdk'
+import type { ComposerMode } from '@/sdk'
 import { useDefaultConversation } from '@ultimate/ext/subagents/ui.tsx'
 import { UnderUltimate, Unlisted } from '@ultimate/ext/sidebar/ui.tsx'
-import { createEndings, endings, frontSide, openSides, togglesSideMode } from './logic.ts'
+import { createEndings, endings, frontSide, openSides } from './logic.ts'
 import { DiscardAction, InjectAction, OpenAction, SideChatDoc, SideChatsDoc } from './refs.ts'
 import type { SideChatAutomation, SideChatIndex, SideChatSummary } from './refs.ts'
 import { useSideChatFront as useFront } from './ui.tsx'
 
 // ---- state ---------------------------------------------------------------------------------------------------------
 
-/** Whether @ultimate's composer forks a side chat on Enter; this tab's own, back to normal once one opened. */
-let sideMode = false
-const listeners = new Set<() => void>()
-const setSide = (value: boolean) => {
-  sideMode = value
-  for (const listener of listeners) listener()
-}
-const useSideMode = () =>
-  useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener)
-      return () => void listeners.delete(listener)
-    },
-    () => sideMode,
-  )
+const sideMode = 'side-chat'
 
 /** Each side chat's ending in flight and its last failure. */
 const sideEndings = createEndings(errorMessage)
@@ -72,133 +58,68 @@ const ease = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
 const duration = 420
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
-// ---- composer: Tab toggles, Enter forks ----------------------------------------------------------------------------
+// ---- composer: the Side chat mode, and main covered while one is in front ------------------------------------------
 
-function ModeSwitch({ on, onToggle, label }: { on: boolean; onToggle: () => void; label: string }) {
-  return (
-    <button
-      aria-label={`Composer sends to ${on ? 'a new side chat' : label} · Tab switches`}
-      aria-pressed={on}
-      data-ui="side-chat-switch"
-      className="relative flex h-5 cursor-pointer items-center rounded-full bg-muted/60 p-0.5 font-mono text-[10.5px] outline-none focus-visible:ring-1 focus-visible:ring-ring"
-      onClick={onToggle}
-      type="button"
-    >
-      <span
-        aria-hidden
-        className={cn(
-          'absolute top-0.5 bottom-0.5 left-0.5 w-[4.75rem] rounded-full bg-background shadow-xs transition-transform duration-300 motion-reduce:transition-none',
-          on && 'translate-x-[4.75rem] ring-1 ring-brand/40',
-        )}
-        style={{ transitionTimingFunction: ease }}
-      />
-      <span
-        className={cn(
-          'relative z-10 w-[4.75rem] text-center whitespace-nowrap transition-colors',
-          on ? 'text-muted-foreground/70' : 'text-foreground',
-        )}
-      >
-        Normal
-      </span>
-      <span
-        className={cn(
-          'relative z-10 flex w-[4.75rem] items-center justify-center gap-1 whitespace-nowrap transition-colors',
-          on ? 'text-brand' : 'text-muted-foreground/70',
-        )}
-      >
-        <GitForkIcon className="size-2.5" />
-        Side chat
-      </span>
-    </button>
-  )
+/**
+ * The Side chat mode of @ultimate's own composer (not a side chat's: one level only): Enter forks a side chat with the
+ * draft and brings it to the front. Its side chats still open wait beside the mode switch.
+ */
+function useSideChatMode({
+  conversation,
+  dock,
+}: {
+  conversation: number | undefined
+  dock: boolean
+}): ComposerMode | undefined {
+  const { main, index, label } = useMain()
+  const [front, setFront] = useFront()
+  if (conversation === undefined || conversation !== main || dock) return undefined
+  const shown = frontSide(front, index)
+  const parked = openSides(index).filter((item) => item.id !== shown?.id)
+  return {
+    id: sideMode,
+    label: 'Side chat',
+    icon: GitForkIcon,
+    order: 10,
+    placeholder: `Ask on the side (${label} keeps running)…`,
+    hint: 'forks @ultimate',
+    files: true,
+    aside: parked.length
+      ? parked.map((item) => (
+          <button
+            className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-sm text-muted-foreground hover:text-foreground"
+            key={item.id}
+            onClick={() => setFront(item.id)}
+            title="Bring this side chat back to the front"
+            type="button"
+          >
+            <GitForkIcon className="size-3 text-brand" />
+            Side chat · {formatTime(item.openedAt)}
+            <span className="text-brand">show</span>
+          </button>
+        ))
+      : undefined,
+    send: async (text) => {
+      const opened = await api.action(OpenAction, { text }, { conversationId: main })
+      setFront(opened.id)
+    },
+  }
 }
 
-/** Wraps @ultimate's composer: the mode switch above it, and Enter forking a side chat while it is on. */
+/** Wraps @ultimate's composer: covered, with the way back, while a side chat is in front. */
 function SideComposer({ core, dock }: { core: ReactNode; dock?: boolean }) {
   const id = useConversation((conversation) => conversation.id)
-  const { main, index, label } = useMain()
+  const { main, index } = useMain()
   // Keep the editor in the same tree position while the standing conversation's document arrives.
   const active = id !== undefined && id === main && !dock
-  const on = useSideMode() && active
+  const on = useComposerMode(id) === sideMode && active
   const [front, setFront] = useFront()
   const shown = active ? frontSide(front, index) : undefined
-  const parked = openSides(index).filter((item) => item.id !== shown?.id)
-  const target: ComposerTarget | undefined = on
-    ? {
-        placeholder: `Ask on the side (${label} keeps running)…`,
-        send: async (text) => {
-          const opened = await api.action(OpenAction, { text }, { conversationId: main })
-          setSide(false)
-          setFront(opened.id)
-        },
-      }
-    : undefined
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!active || !(event.target instanceof HTMLTextAreaElement)) return
-    const popup = event.target.getAttribute('aria-expanded') === 'true'
-    const key = { ...event, isComposing: event.nativeEvent.isComposing }
-    if (!togglesSideMode(key, { conversation: id, ultimate: main, popup })) return
-    event.preventDefault()
-    setSide(!on)
-  }
   return (
-    <div
-      className="relative"
-      data-side-mode={active ? (on ? 'side' : 'normal') : undefined}
-      onKeyDownCapture={onKeyDown}
-    >
+    <div className="relative" data-side-mode={active ? (on ? 'side' : 'normal') : undefined}>
       {/* Covered by a side chat in front, main's composer and its controls take no focus, typing or clicks. */}
       <div data-main-composer={active || undefined} inert={!!shown}>
-        <div
-          className={cn(column(), 'flex items-center justify-between gap-2 pb-1.5')}
-          hidden={!active}
-        >
-          <div
-            className="flex min-w-0 items-center gap-3 font-mono text-[11px] text-muted-foreground/70"
-            data-ui="side-chat-hint"
-          >
-            {parked.map((item) => (
-              <button
-                className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-sm text-muted-foreground hover:text-foreground"
-                key={item.id}
-                onClick={() => setFront(item.id)}
-                title="Bring this side chat back to the front"
-                type="button"
-              >
-                <GitForkIcon className="size-3 text-brand" />
-                Side chat · {formatTime(item.openedAt)}
-                <span className="text-brand">show</span>
-              </button>
-            ))}
-            {parked.length === 0 && (
-              <span className="truncate pointer-coarse:hidden">
-                {on ? (
-                  <>
-                    <span className="text-brand">↵</span> forks @ultimate · <Kbd>Tab</Kbd> back to
-                    normal
-                  </>
-                ) : (
-                  <>
-                    <Kbd>Tab</Kbd> side chat
-                  </>
-                )}
-              </span>
-            )}
-          </div>
-          <ModeSwitch label={label} on={on} onToggle={() => setSide(!on)} />
-        </div>
-        <div
-          className={cn(
-            'relative transition-[padding] duration-300 motion-reduce:transition-none',
-            on ? 'sm:pl-6' : 'pl-0',
-            '[&_form]:transition-[border-color] [&_form]:duration-300',
-            on &&
-              '[&_form]:border-dashed [&_form]:border-brand/60 [&_form]:focus-within:border-brand/80',
-          )}
-          style={{ transitionTimingFunction: ease }}
-        >
-          <ComposerRedirect to={target}>{core}</ComposerRedirect>
-        </div>
+        {core}
       </div>
       {shown && <MainBlocked onBack={() => setFront(null)} />}
     </div>
@@ -593,5 +514,9 @@ export default defineWebExtension({
   composer: SideComposer,
   slots: { 'conversation.overlay': [Stage] },
   entries: { 'sidechat.summary': SummaryCard, 'sidechat.automation': AutomationNote },
-  provides: [provide(UnderUltimate, useSideRows), provide(Unlisted, useSideIds)],
+  provides: [
+    provide(UnderUltimate, useSideRows),
+    provide(Unlisted, useSideIds),
+    provide(ComposerModes, useSideChatMode),
+  ],
 })

@@ -17,6 +17,8 @@ import { onboardingWorkflow } from './onboarding.ts'
 import { posted } from './posted.ts'
 import { route, working } from './route.ts'
 
+export { actions, userActions } from './start.ts'
+
 /** The user's actual input that started the current run, retained as the settlement source. */
 async function runInput(host: ExtensionHost, id: ConversationId, ctx: Context) {
   const run = (await host.harness().snapshot(LiveDoc, id, ctx))?.run

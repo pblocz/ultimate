@@ -259,21 +259,15 @@ it('makes main’s composer inert while a side chat is in front, with Back to ma
 
   uiState.set('ext.side-chat.front', 82)
   html = render()
-  // Main's mode switch and composer (with its toolbar) sit in the inert subtree...
+  // Main's composer (the core, with its mode switch and toolbar) sits in the inert subtree...
   const inert = html.indexOf('<div data-main-composer="true" inert="">')
-  const toggle = html.indexOf('Composer sends to @ultimate')
   const textarea = html.indexOf('id="composer-input"')
   const overlay = html.indexOf('<div class="absolute inset-0')
   const back = html.indexOf('Back to main')
   expect(inert).toBeGreaterThan(-1)
-  expect([inert < toggle, toggle < textarea, textarea < overlay, overlay < back]).toEqual([
-    true,
-    true,
-    true,
-    true,
-  ])
+  expect([inert < textarea, textarea < overlay, overlay < back]).toEqual([true, true, true])
   // ...which closes before the overlay opens, so Back to main stays focusable and clickable.
-  expect(html.slice(textarea, overlay)).toBe('id="composer-input"></textarea></div></div>')
+  expect(html.slice(textarea, overlay)).toBe('id="composer-input"></textarea></div>')
 
   // Back to main brings main forward again: nothing is inert.
   uiState.set('ext.side-chat.front', null)

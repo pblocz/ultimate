@@ -1,5 +1,13 @@
 import { useSyncExternalStore } from 'react'
-import { api, getConversation, useConversation, useDocOf, useModels, useStore } from '@/sdk'
+import {
+  api,
+  definePoint,
+  getConversation,
+  useConversation,
+  useDocOf,
+  useModels,
+  useStore,
+} from '@/sdk'
 import type { ModelsResponse, UltimateActions } from '@/sdk'
 import { FamilyDoc } from './refs.ts'
 
@@ -16,16 +24,63 @@ export const dialogs = {
 export const thinkingDialog = (id: number | undefined) => `models.thinking.${id}`
 
 /**
+ * Settings the model and thinking controls of a conversation's composer show and change instead of the conversation's
+ * own, such as those of a branch the composer is about to start. They offer families, not single models.
+ */
+export interface ModelTarget {
+  /** Whose settings they are, for titles: `the new branch`. */
+  label: string
+  /** The picker's choice that clears the target's choices: `Coordinator default`. */
+  defaultLabel: string
+  ref?: { provider: string; modelId: string }
+  thinking?: ThinkingLevel
+  family?: string | null
+  loading?: boolean
+  /** A family by name, or undefined for the default one. */
+  chooseFamily: (name: string | undefined) => void
+  chooseThinking: (level: ThinkingLevel) => void
+}
+/** The target of conversation `id`'s controls while another extension provides one (`coding-workflow`: Branch). */
+export const ModelTargetPoint = definePoint<number | undefined, ModelTarget | undefined>(
+  'models.target',
+)
+
+/** Each conversation's current target, as its toolbar's provider last returned it. */
+const targets = new Map<number | undefined, { target: ModelTarget; key: string }>()
+const overrideListeners = new Set<() => void>()
+export const targetOf = (id: number | undefined) => targets.get(id)?.target
+/** Keep `target` for conversation `id`; listeners hear only of changes they show, not of each provider render. */
+export function setTarget(id: number | undefined, target: ModelTarget | undefined) {
+  const key = JSON.stringify(target ?? null)
+  const changed = (targets.get(id)?.key ?? 'null') !== key
+  if (target) targets.set(id, { target, key })
+  else targets.delete(id)
+  if (changed) for (const listener of overrideListeners) listener()
+}
+function useTargetOf(id: number | undefined) {
+  return useSyncExternalStore(
+    (listener) => {
+      overrideListeners.add(listener)
+      return () => void overrideListeners.delete(listener)
+    },
+    () => targets.get(id)?.key,
+  )
+    ? targetOf(id)
+    : undefined
+}
+
+/**
  * The scoped (or shown) conversation's model, thinking and recorded family, or those of `target`, and its id to
- * configure.
+ * configure; while another extension targets its controls elsewhere, that target's (`override`).
  */
 export function useCurrentModel(target?: number) {
   const own = useConversation()
   const other = useStore(() => (target === undefined ? undefined : getConversation(target)))
   const { id, agent, loading } = other ?? own
   const models = useModels()
-  const family = useDocOf(id, FamilyDoc)?.name
-  const ref = agent.model
+  const recorded = useDocOf(id, FamilyDoc)?.name
+  const override = useTargetOf(id)
+  const ref = override ? override.ref : agent.model
   const model = models?.models.find(
     (candidate) => candidate.provider === ref?.provider && candidate.id === ref.modelId,
   )
@@ -33,10 +88,11 @@ export function useCurrentModel(target?: number) {
     id,
     ref,
     model,
-    thinking: agent.thinkingLevel,
-    family,
+    thinking: override ? override.thinking : agent.thinkingLevel,
+    family: override ? override.family : recorded,
     models,
-    loading,
+    loading: loading || !!override?.loading,
+    override,
   }
 }
 

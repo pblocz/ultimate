@@ -1,6 +1,7 @@
 import {
   BrainIcon,
   CheckIcon,
+  CircleDotIcon,
   KeyRoundIcon,
   LayersIcon,
   LogInIcon,
@@ -110,6 +111,7 @@ export function ModelPicker() {
     family: recorded,
     models,
     loading,
+    override,
   } = useCurrentModel(usePickerTarget())
   const families = useFamilies()
   const [query, setQuery] = useState('')
@@ -123,7 +125,8 @@ export function ModelPicker() {
   )
   const groups = useMemo(() => {
     const terms = query.toLowerCase().split(/\s+/).filter(Boolean)
-    const all = models?.models ?? []
+    // Another's settings take a family, not a single model.
+    const all = override ? [] : (models?.models ?? [])
     // Without a query: what can run now. With one: everything that matches, runnable and direct matches first
     // (`claude-opus-4-8` before a reseller's `eu.anthropic.claude-opus-4-8`). A Claude model Claude Code also offers
     // lists it before the paid Anthropic API even while logged out, so Enter never picks the paid one by accident.
@@ -143,7 +146,7 @@ export function ModelPicker() {
       .toSorted((a, b) => rank(a) - rank(b))
       .slice(0, LIMIT)
     return [...Map.groupBy(found, (model) => model.provider)]
-  }, [models, query])
+  }, [models, query, override])
   const current = familyOf(families, ref, thinking, recorded)
   const shownFamilies = (families?.families ?? []).filter((family) => {
     const haystack = `${family.name} ${runsOn(family) ?? ''} ${thinkingOf(family) ?? ''}`
@@ -178,6 +181,11 @@ export function ModelPicker() {
     if (loading) return
     if (model && !model.available) return choose(model)
     setError(undefined)
+    if (override) {
+      override.chooseFamily(family.name)
+      notePick()
+      return setOpen(false)
+    }
     // The server resolves the preset and records it with the model in one transaction.
     api.configure({ preset: family.name }, id).then(
       () => {
@@ -204,7 +212,9 @@ export function ModelPicker() {
         className="top-[16%] translate-y-0 gap-0 overflow-hidden p-0 font-mono sm:max-w-2xl"
         showCloseButton={false}
       >
-        <DialogTitle className="sr-only">Pick a model</DialogTitle>
+        <DialogTitle className="sr-only">
+          {override ? `Pick a model family for ${override.label}` : 'Pick a model'}
+        </DialogTitle>
         <DialogDescription className="sr-only">
           Search models by provider, id, or name. Unavailable Claude Code models open external
           setup; other models you are not logged in for open the login.
@@ -225,13 +235,37 @@ export function ModelPicker() {
           <CommandInput
             className="text-[13px]"
             onValueChange={setQuery}
-            placeholder={`Search ${total.toLocaleString()} models…`}
+            placeholder={
+              override
+                ? `Search families for ${override.label}…`
+                : `Search ${total.toLocaleString()} models…`
+            }
             value={query}
           />
           <CommandList className="max-h-[55vh]">
             <CommandEmpty className="py-6 text-center text-[12px] text-muted-foreground">
               No model matches. Log in to a provider to see its models.
             </CommandEmpty>
+            {override && (
+              <CommandGroup heading={override.label}>
+                <CommandItem
+                  className="gap-2 py-1 font-mono text-[12px]"
+                  onSelect={() => {
+                    override.chooseFamily(undefined)
+                    setOpen(false)
+                  }}
+                  value="family/default"
+                >
+                  <CircleDotIcon className="size-3.5 text-muted-foreground" />
+                  <span className="shrink-0 font-sans text-foreground">
+                    {override.defaultLabel}
+                  </span>
+                  <span className="ml-auto truncate pl-3 text-[11px] text-muted-foreground">
+                    clears the family and thinking chosen here
+                  </span>
+                </CommandItem>
+              </CommandGroup>
+            )}
             {shownFamilies.length > 0 && (
               <CommandGroup heading="Model presets">
                 {shownFamilies.map((family) => (

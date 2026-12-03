@@ -301,6 +301,43 @@ export const FileUpload = definePoint<
   { upload: (file: File) => Promise<string>; maxBytes: number; keptMs: number } | undefined
 >('ultimate.fileUpload')
 
+/**
+ * A place the composer can send to instead of its conversation, such as a new side chat (`side-chat`) or a new branch
+ * (`coding-workflow`). Each mode is one segment of the composer's mode switch, after Normal; a bare Tab in the editor
+ * cycles Normal and the modes in `order`, and the editor shows the chosen mode's `placeholder`. Send gives `send` the
+ * draft's text; on success the draft clears and the composer goes back to Normal. On failure the draft, the mode and
+ * the error stay. Inline images never go along; uploaded files go along as their paths only with `files`.
+ */
+export interface ComposerMode {
+  /** Stable id, starting with the extension's name. */
+  id: string
+  label: string
+  icon?: ComponentType<{ className?: string }>
+  /** Place after Normal, lowest first. */
+  order?: number
+  placeholder: string
+  /** What Enter does while the mode is chosen, after `↵`: `forks @ultimate`. */
+  hint: string
+  /** Shown left of the switch whichever mode is chosen, such as side chats to bring back. */
+  aside?: ReactNode
+  /** Uploaded files go along as their paths; without it Send refuses a draft with files. */
+  files?: boolean
+  /** The mode runs its own model: the conversation's missing model does not stop Send. */
+  ownModel?: boolean
+  /** Why Send is off in this mode. */
+  blocked?: string
+  send: (text: string) => Promise<unknown>
+}
+/**
+ * The modes the composer of `conversation` offers; each extension returns its mode or undefined where it does not
+ * apply. `dock` is the phone's dock composer. Without any mode, the composer shows no switch. A legacy
+ * `ComposerRedirect` around the composer hides the switch while it redirects.
+ */
+export const ComposerModes = definePoint<
+  { conversation: number | undefined; dock: boolean },
+  ComposerMode | undefined
+>('ultimate.composerModes')
+
 /** What a facet provides for a point: `useValue` is a hook, run once per `<Provided>` with its input. */
 export interface Provision {
   point: string

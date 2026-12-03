@@ -1,37 +1,6 @@
 /** Side chat decisions the web facet makes, pure for tests. Browser-safe. */
 import type { SideChat, SideChatIndex } from './refs.ts'
 
-/** What a composer key event carries for the Tab toggle. */
-export interface TabKey {
-  key: string
-  shiftKey: boolean
-  altKey: boolean
-  ctrlKey: boolean
-  metaKey: boolean
-  isComposing: boolean
-}
-
-/**
- * Whether Tab toggles side chat mode: a bare Tab, typed in @ultimate's own composer (not a side chat's: one level only),
- * while no autocomplete or mention popup claims the key. Shift+Tab stays the thinking level.
- */
-export function togglesSideMode(
-  event: TabKey,
-  where: { conversation?: number; ultimate?: number; popup: boolean },
-) {
-  return (
-    event.key === 'Tab' &&
-    !event.shiftKey &&
-    !event.altKey &&
-    !event.ctrlKey &&
-    !event.metaKey &&
-    !event.isComposing &&
-    !where.popup &&
-    where.conversation !== undefined &&
-    where.conversation === where.ultimate
-  )
-}
-
 /** Side chats still open, oldest first: ended ones went back to main as a summary or were thrown away. */
 export const openSides = (index: SideChatIndex | undefined) =>
   (index?.sides ?? []).filter((side) => side.ended === undefined)
