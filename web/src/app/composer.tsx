@@ -308,13 +308,13 @@ function ModeSwitch({
   // A legacy redirect owns the editor: the switch would name a place Send does not go.
   const legacy = useContext(ComposerTargetContext)
   const modes = legacy ? [] : offered.filter((mode): mode is ComposerMode => mode !== undefined)
+  // Offered on each render; an unmount keeps the last offer, so coming back never flashes a chosen mode as missing.
   useEffect(() => composerModes.offer(conversation, modes))
-  useEffect(() => () => composerModes.offer(conversation, []), [conversation])
   const view = useSyncExternalStore(
     (listener) => composerModes.subscribe(conversation, listener),
     () => composerModes.view(conversation),
   )
-  if (modes.length === 0 && !view.missing) return null
+  if (legacy || (modes.length === 0 && !view.missing)) return null
   const sorted = modes.toSorted((a, b) => (a.order ?? 0) - (b.order ?? 0))
   const chosen = sorted.find((mode) => mode.id === view.selected)
   const next = sorted.find((mode) => mode.id === nextMode(view.selected, view.ids))
@@ -525,7 +525,8 @@ function ComposerEditor({ dock, upload }: { dock?: boolean; upload: Upload }) {
     // The destination as it is now: a mode changing while it sends never redirects this draft.
     const destination = legacy ?? (mode ? composerModes.mode(id) : undefined)
     draft.set({ sending: true, error: undefined })
-    if (mode) composerModes.sending(id, true)
+    // Any send locks the switch, so a click while Normal sends never changes what the composer shows mid-send.
+    composerModes.sending(id, true)
     const queue = busy ? (whenBusy ?? 'steer') : undefined
     let input = { text: withAttachments(text.trim(), files), images }
     let previous: typeof input | undefined
@@ -563,7 +564,7 @@ function ComposerEditor({ dock, upload }: { dock?: boolean; upload: Upload }) {
       setError(errorMessage(failure))
     } finally {
       draft.set({ sending: false })
-      if (mode) composerModes.sending(id, false)
+      composerModes.sending(id, false)
     }
   }
   /** ↑ on the first line brings every queued input back into the editor to edit and send again. */

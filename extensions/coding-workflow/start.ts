@@ -77,10 +77,18 @@ export const actions = {
       context,
     )
     // Admit that input now, under the request id its delivery uses, so the branch opens with it first.
-    await (await host.harness().conversation(id, context))!.submit(
-      { type: 'input', content: text, requestId: 'lineage:prompt' },
-      context,
-    )
+    try {
+      await (await host.harness().conversation(id, context))!.submit(
+        { type: 'input', content: text, requestId: 'lineage:prompt' },
+        context,
+      )
+    } catch (failure) {
+      // The branch exists and its delivery still runs: name it, so a retry does not start a second one.
+      throw new Error(
+        `Branch #${id} started, but its first input is not confirmed yet: open it from the sidebar instead of sending again`,
+        { cause: failure },
+      )
+    }
     return { id }
   }),
 }
