@@ -34,12 +34,7 @@ export type QueueEntry = {
   report?: { text: string; outcome: LanderOutcome }
 }
 /** A submodule's landing: its `target` branch in the source moved from `base` to `sha`, as the superproject's target does. */
-export type LandedSubmodule = {
-  path: string
-  target: string
-  base: string
-  sha: string
-}
+export type LandedSubmodule = { path: string; target: string; base: string; sha: string }
 /** A submission's landing: the target moved from `base` to `sha`, which brought `commits` and `paths`. */
 export type Landed = {
   sha: string
@@ -141,11 +136,7 @@ export type WorkspaceStats = Record<Workspace['state'], number> & {
   dirty: number
 }
 /** Disk the worktrees directory takes: every checkout's blocks, and on btrfs the blocks they share counted once. */
-export type WorkspaceDisk = {
-  bytes: number | null
-  real: number | null
-  at: number
-}
+export type WorkspaceDisk = { bytes: number | null; real: number | null; at: number }
 export type LandResult = {
   text: string
   landed?: string
@@ -154,9 +145,4 @@ export type LandResult = {
   files?: { path: string; added: number; removed: number }[]
   needsRestart?: boolean
 }
-export type SubmitResult = {
-  text: string
-  id: string
-  position: number
-  lander: number
-}
+export type SubmitResult = { text: string; id: string; position: number; lander: number }

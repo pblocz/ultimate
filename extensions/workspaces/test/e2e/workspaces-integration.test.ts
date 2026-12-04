@@ -3378,7 +3378,7 @@ it.concurrent('fails a submission whose submodule conflicts with the moved remot
   await f.service.submit(id, 'None', context)
   const [report] = await submitted(f, id)
   expect(report).toContain(
-    'was not landed: origin/main conflicts with local main of submodule src in:',
+    'was not landed: origin/main conflicts with the submitted submodule src in:',
   )
   expect(report).toContain('src/app.txt')
   expect(await git(inside, 'rev-parse', 'main')).toBe(before.inside)
@@ -3419,4 +3419,58 @@ it.concurrent('resumes a landing interrupted between its fast-forwards and its p
   expect(await git(bare, 'rev-parse', 'main')).toBe(landed)
   const steps = (await outcomeOf(f, submission)).steps.map((row) => row.step)
   expect(steps.slice(steps.lastIndexOf('started'))).toEqual(['started', 'pushing to origin'])
+})
+
+it.concurrent('lands on top of a source submodule branch that is ahead of the wrapper pointer, never moving it back', async () => {
+  const { paths, inside } = await withSubmodule()
+  const f = await lander({}, paths)
+  const { id, tip } = await changeSubmodule(f, { 'new.txt': 'new' })
+  // The source's submodule branch has a commit the wrapper does not point to; the submission is built from the old pointer.
+  const ahead = await commit(inside, 'ahead.txt')
+  await f.service.submit(id, 'None', context)
+  const [report] = await submitted(f, id)
+  expect(report).toContain('landed as')
+  const landed = await git(inside, 'rev-parse', 'main')
+  for (const parent of [ahead, tip])
+    await git(inside, 'merge-base', '--is-ancestor', parent, landed)
+  expect(await git(paths.projectRoot, 'rev-parse', 'main:src')).toBe(landed)
+  expect(await git(paths.projectRoot, 'status', '--porcelain')).toBe('')
+  expect(await readFile(join(inside, 'ahead.txt'), 'utf8')).toBe('ahead.txt')
+  expect(await readFile(join(inside, 'new.txt'), 'utf8')).toBe('new')
+})
+it.concurrent('lands a wrapper-only submission whose submodule has no remote, and leaves the submodule alone', async () => {
+  const { paths, inside } = await withSubmodule()
+  const f = await lander({ push: 'origin' }, paths)
+  await git(inside, 'remote', 'remove', 'origin')
+  const before = await git(inside, 'rev-parse', 'main')
+  const id = await f.create()
+  await f.service.ready(id, context)
+  await commit((await f.service.get(id, context))!.path, 'wrapper-only.txt')
+  await f.service.submit(id, 'None', context)
+  const [report] = await submitted(f, id)
+  expect(report).toContain('landed as')
+  expect(report).toContain('Pushed to origin/main.')
+  expect(await git(inside, 'rev-parse', 'main')).toBe(before)
+})
+it.concurrent('keeps a checkout whose submodule has a stash or a tag only it holds', async () => {
+  const { paths } = await withSubmodule()
+  const f = await fixture([], paths)
+  const id = await f.create()
+  await f.service.ready(id, context)
+  const inside = join((await f.service.get(id, context))!.path, 'src')
+  await writeFile(join(inside, 'app.txt'), 'stashed')
+  await git(inside, 'stash')
+  expect(await f.service.release([id], context)).toEqual([
+    { id, uncommitted: 0, unlanded: expect.any(Number) },
+  ])
+  expect((await f.service.progress([id], context))[0].unlanded).toBeGreaterThan(0)
+  await git(inside, 'stash', 'drop')
+  // A tag on a commit no branch has.
+  await git(inside, 'checkout', '-q', '--detach')
+  const lone = await commit(inside, 'lone.txt')
+  await git(inside, 'tag', 'lone', lone)
+  await git(inside, 'checkout', '-q', (await f.service.get(id, context))!.branch)
+  await git(inside, 'reflog', 'expire', '--expire=now', '--all')
+  expect((await f.service.release([id], context))[0]).toMatchObject({ id })
+  expect((await f.service.get(id, context))!.state).toBe('ready')
 })

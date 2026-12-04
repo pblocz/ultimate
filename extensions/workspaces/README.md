@@ -189,7 +189,10 @@ lander's sidebar row shows the feature it lands or landed last.
    like the superproject's.
 2. Merges the submitted tip. Each submodule then goes to the merged pointer, taken from the source's submodule
    repository; a pointer missing there fails the submission naming the submodule and commit, so setup and checks run on
-   the merged submodule code. A conflict aborts the merge and reports the conflicting paths to the submitter.
+   the merged submodule code. Only a submodule the submission changes is
+   touched: its source target branch, when the merged pointer lacks it, is merged in first (as the lander starts from the
+   local target for the superproject), so the fast-forward only moves a branch forward. A refused fast-forward puts each
+   moved submodule back. A conflict aborts the merge and reports the conflicting paths to the submitter.
 3. Runs `lander.checks` in order. Each check is stopped after 2 minutes without output or 10 minutes total, or at
    its own `timeout` (seconds, which also caps the no-output limit), killing its whole process group. Watchdog
    failures name the limit that fired, the failed test lines seen so far (vitest's `FAIL`/`×` lines, kept even when

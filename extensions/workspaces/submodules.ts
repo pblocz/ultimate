@@ -45,8 +45,8 @@ export async function refuseNested(source: string) {
  * repository: no network, objects borrowed with `--reference`, `origin` pointed back at the real remote. With
  * `workspace`, each submodule is put on its branch: for a recreated checkout (`preserve`) at the branch the source's
  * submodule repository already has, when it contains the pointer, else at the pointer. Without it HEAD stays detached
- * at the pointer. A submodule the source has not initialized stays empty; one the checkout has initialized already is
- * left as it is, so a resumed prepare is safe.
+ * at the pointer. A submodule the source has not initialized stays empty. One the checkout has initialized already is
+ * not cloned again, so a resumed prepare is safe; it still gets its remote and, unless it is on the branch, its branch.
  */
 export async function populate(
   source: string,
@@ -55,25 +55,31 @@ export async function populate(
 ) {
   const done = new Set((await submodules(path)).map((sub) => sub.path))
   for (const sub of await submodules(source)) {
-    if (done.has(sub.path)) continue
     const origin = await gitDir(source, sub.path)
-    await git(
-      slow(path),
-      '-c',
-      'protocol.file.allow=always',
-      '-c',
-      `submodule.${sub.name}.url=${origin}`,
-      'submodule',
-      'update',
-      '--init',
-      '--reference',
-      origin,
-      '--',
-      sub.path,
-    )
     const inside = join(path, sub.path)
+    if (!done.has(sub.path))
+      await git(
+        slow(path),
+        '-c',
+        'protocol.file.allow=always',
+        '-c',
+        `submodule.${sub.name}.url=${origin}`,
+        'submodule',
+        'update',
+        '--init',
+        '--reference',
+        origin,
+        '--',
+        sub.path,
+      )
     await git(inside, 'remote', 'set-url', 'origin', sub.url)
     if (!workspace) continue
+    // A prepare that stopped after its clone: the branch, with the work it holds, stays as it is.
+    if ((await branchOf(inside)) === workspace.branch) continue
+    if (await hasBranch(inside, workspace.branch)) {
+      await git(inside, 'checkout', '-q', workspace.branch)
+      continue
+    }
     const pointer = await git(path, 'rev-parse', `HEAD:${sub.path}`)
     const kept = workspace.preserve
       ? await git(
@@ -110,8 +116,9 @@ export async function uncommitted(path: string, subs: Submodule[], all = false) 
 }
 
 /**
- * The commits on the HEAD or a local branch of each submodule that the source's submodule repository does not have (the
- * checkout borrows its objects, so the source's refs are its alternate refs). Those of the workspace `branch` do not
+ * The commits on the HEAD, a local branch, a local tag or a stash of each submodule that the source's submodule
+ * repository does not have (the checkout borrows its objects, so the source's refs are its alternate refs; a worktree's
+ * submodule repository is private, so its stash and tags are lost with it). Those of the workspace `branch` do not
  * count when given: `keep` saves them in the source, as the superproject's branch stays there.
  */
 export async function unlanded(path: string, subs: Submodule[], branch = '') {
@@ -119,6 +126,10 @@ export async function unlanded(path: string, subs: Submodule[], branch = '') {
   for (const sub of subs) {
     const inside = join(path, sub.path)
     const own = branch && (await hasBranch(inside, branch)) ? [`refs/heads/${branch}`] : []
+    // Every stash entry, not only the newest: older ones are reachable from the stash reflog alone.
+    const stashes = lines(
+      await git(inside, 'reflog', 'show', '--format=%H', 'refs/stash').catch(() => ''),
+    )
     count += Number(
       await git(
         inside,
@@ -126,6 +137,8 @@ export async function unlanded(path: string, subs: Submodule[], branch = '') {
         '--count',
         'HEAD',
         '--branches',
+        '--tags',
+        ...stashes,
         '--not',
         '--alternate-refs',
         ...own,
@@ -220,12 +233,14 @@ export async function checkPointers(source: string, path: string, branch: string
   }
 }
 
+const lines = (text: string) => text.split('\n').filter(Boolean)
+
 /** The commit the superproject commit `rev` of `cwd` records for the submodule `path`, or '' when it records none. */
 export const pointerAt = (cwd: string, rev: string, path: string) =>
   git(cwd, 'rev-parse', '--verify', '--quiet', `${rev}:${path}`).catch(() => '')
 
 /** Whether the repository `cwd` has the commit `sha`. */
-const hasCommit = (cwd: string, sha: string) =>
+export const hasCommit = (cwd: string, sha: string) =>
   git(cwd, 'cat-file', '-e', `${sha}^{commit}`).then(
     () => true,
     () => false,
@@ -259,24 +274,32 @@ export async function atPointers(source: string, path: string) {
   }
 }
 
-/**
- * Fast-forward the branch `target` of the repository `cwd` from `old` to `sha`, taken from `from` first when given: in the
- * checkout that has the branch checked out, so its files follow it, else by moving the ref from `old`. Throws when
- * git refuses.
- */
-export async function fastForward(
-  cwd: string,
-  target: string,
-  old: string,
-  sha: string,
-  from = '',
-) {
-  if (from) await git(slow(cwd), 'fetch', '-q', from, sha)
-  const worktree = (await git(cwd, 'worktree', 'list', '--porcelain'))
+/** Bring the commit `sha` of the repository `from` into the repository `cwd`, unless it has it. */
+export async function fetchCommit(cwd: string, from: string, sha: string) {
+  if (!(await hasCommit(cwd, sha))) await git(slow(cwd), 'fetch', '-q', from, sha)
+}
+
+/** The checkout of the repository `cwd` that has the branch `target` checked out, or '' when none has. */
+const checkedOutAt = async (cwd: string, target: string) =>
+  (await git(cwd, 'worktree', 'list', '--porcelain'))
     .split('\n\n')
     .map((record) => record.split('\n'))
     .find((record) => record.includes(`branch refs/heads/${target}`))?.[0]
-    .slice('worktree '.length)
+    .slice('worktree '.length) ?? ''
+
+/**
+ * Fast-forward the branch `target` of the repository `cwd` from `old` to `sha`, which it must have: in the checkout that
+ * has the branch checked out, so its files follow it, else by moving the ref from `old`. Throws when git refuses.
+ */
+export async function fastForward(cwd: string, target: string, old: string, sha: string) {
+  const worktree = await checkedOutAt(cwd, target)
   if (worktree) await git(worktree, 'merge', '-q', '--ff-only', sha)
   else await git(cwd, 'update-ref', `refs/heads/${target}`, sha, old)
+}
+
+/** Undo `fastForward`: the branch goes back from `sha` to `old`, keeping local changes (`reset --keep` refuses to lose them). */
+export async function rewind(cwd: string, target: string, old: string, sha: string) {
+  const worktree = await checkedOutAt(cwd, target)
+  if (worktree) await git(worktree, 'reset', '-q', '--keep', old)
+  else await git(cwd, 'update-ref', `refs/heads/${target}`, old, sha)
 }
