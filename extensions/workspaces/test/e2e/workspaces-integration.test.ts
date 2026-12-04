@@ -3250,6 +3250,28 @@ it.concurrent('a conversation whose checkout is gone can still message', async (
 // Commits in the submodule's repositories need an identity, and `git submodule add` of a local URL the file protocol.
 process.env.GIT_AUTHOR_NAME = process.env.GIT_COMMITTER_NAME = 'Test'
 process.env.GIT_AUTHOR_EMAIL = process.env.GIT_COMMITTER_EMAIL = 'test@example.com'
+/** Run `run` with the environment's git identity removed and a global identity of someone else in its place. */
+async function withGlobalIdentity<T>(run: () => Promise<T>) {
+  const file = join(await temp('ultimate-identity-'), 'gitconfig')
+  await writeFile(file, '[user]\n\tname = Global Person\n\temail = global@example.com\n')
+  const keys = [
+    'GIT_AUTHOR_NAME',
+    'GIT_AUTHOR_EMAIL',
+    'GIT_COMMITTER_NAME',
+    'GIT_COMMITTER_EMAIL',
+    'GIT_CONFIG_GLOBAL',
+  ]
+  const saved = keys.map((key) => [key, process.env[key]] as const)
+  for (const key of keys) delete process.env[key]
+  process.env.GIT_CONFIG_GLOBAL = file
+  try {
+    return await run()
+  } finally {
+    for (const [key, value] of saved)
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+  }
+}
 /** A project whose `src` is a submodule (remote `sub.git`, on `main`) and whose own remote `origin` is `remote.git`. */
 async function withSubmodule() {
   const paths = await repository()
@@ -3362,6 +3384,24 @@ it.concurrent('merges a moved remote target of the submodule and lands on top of
   expect(await git(paths.projectRoot, 'rev-parse', 'main:src')).toBe(merged)
   expect(await git(bare, 'rev-parse', 'main')).toBe(
     await git(paths.projectRoot, 'rev-parse', 'main'),
+  )
+})
+it("merges in the lander's submodule with the identity of the source's submodule, not the global one", async () => {
+  const { paths, sub, inside } = await withSubmodule()
+  await git(inside, 'config', 'user.name', 'Source Person')
+  await git(inside, 'config', 'user.email', 'source@example.com')
+  const f = await lander({ push: 'origin' }, paths)
+  const { id } = await changeSubmodule(f, { 'new.txt': 'new' })
+  await pushRemoteChange(paths, sub, 'remote.txt', 'remote')
+  await withGlobalIdentity(async () => {
+    await f.service.submit(id, 'None', context)
+    expect((await submitted(f, id))[0]).toContain('landed as')
+  })
+  // The submodule's target merged the remote one: a merge commit made in the lander's checkout of the submodule.
+  const merged = await git(inside, 'rev-parse', 'main')
+  expect(await git(inside, 'rev-list', '--parents', '-n', '1', merged)).toMatch(/^\w+ \w+ \w+$/)
+  expect(await git(inside, 'log', '-1', '--format=%an <%ae> | %cn <%ce>', merged)).toBe(
+    'Source Person <source@example.com> | Source Person <source@example.com>',
   )
 })
 it.concurrent('fails a submission whose submodule conflicts with the moved remote target, and moves nothing', async () => {

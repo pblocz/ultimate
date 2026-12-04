@@ -41,12 +41,27 @@ export async function refuseNested(source: string) {
 }
 
 /**
+ * Give the submodule checkout `inside` the commit identity the source's submodule repository `from` resolves, as its own
+ * local config: a checkout's git directory is private, so it does not read the local config of the source's, and its
+ * commits and merges would take the global identity. A value the checkout has set locally stays; none is set when the
+ * source resolves none.
+ */
+async function inheritIdentity(from: string, inside: string) {
+  for (const key of ['user.name', 'user.email']) {
+    if (await git(inside, 'config', '--local', '--get', key).catch(() => '')) continue
+    const value = await git(from, 'config', '--get', key).catch(() => '')
+    if (value) await git(inside, 'config', key, value)
+  }
+}
+
+/**
  * Populate each submodule the `source` has initialized in the new checkout `path`, from the source's submodule
  * repository: no network, objects borrowed with `--reference`, `origin` pointed back at the real remote. With
  * `workspace`, each submodule is put on its branch: for a recreated checkout (`preserve`) at the branch the source's
  * submodule repository already has, when it contains the pointer, else at the pointer. Without it HEAD stays detached
  * at the pointer. A submodule the source has not initialized stays empty. One the checkout has initialized already is
  * not cloned again, so a resumed prepare is safe; it still gets its remote and, unless it is on the branch, its branch.
+ * Each gets the commit identity of the source's submodule repository (see `inheritIdentity`).
  */
 export async function populate(
   source: string,
@@ -73,6 +88,7 @@ export async function populate(
         sub.path,
       )
     await git(inside, 'remote', 'set-url', 'origin', sub.url)
+    await inheritIdentity(join(source, sub.path), inside)
     if (!workspace) continue
     // A prepare that stopped after its clone: the branch, with the work it holds, stays as it is.
     if ((await branchOf(inside)) === workspace.branch) continue

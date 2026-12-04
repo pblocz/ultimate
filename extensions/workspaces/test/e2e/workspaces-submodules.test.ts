@@ -105,6 +105,28 @@ async function commit(path: string, name = 'change.txt') {
   await git(path, 'commit', '-q', '-m', name)
   return git(path, 'rev-parse', 'HEAD')
 }
+/** Run `run` with the environment's git identity removed and a global identity of someone else in its place. */
+async function withGlobalIdentity<T>(run: () => Promise<T>) {
+  const file = join(await temp('ultimate-identity-'), 'gitconfig')
+  await writeFile(file, '[user]\n\tname = Global Person\n\temail = global@example.com\n')
+  const keys = [
+    'GIT_AUTHOR_NAME',
+    'GIT_AUTHOR_EMAIL',
+    'GIT_COMMITTER_NAME',
+    'GIT_COMMITTER_EMAIL',
+    'GIT_CONFIG_GLOBAL',
+  ]
+  const saved = keys.map((key) => [key, process.env[key]] as const)
+  for (const key of keys) delete process.env[key]
+  process.env.GIT_CONFIG_GLOBAL = file
+  try {
+    return await run()
+  } finally {
+    for (const [key, value] of saved)
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+  }
+}
 const submoduleConfig = (source: string) => git(source, 'config', '--get-regexp', '^submodule\\.')
 const clean = (path: string) =>
   git(path, 'status', '--porcelain', '--untracked-files=all', '--ignore-submodules=none')
@@ -198,4 +220,18 @@ it('refuses to submit while the submodule tip is not the committed pointer, and 
     `Submodule src is committed at ${bumped.slice(0, 12)}`,
   )
   expect((await f.index()).queue).toHaveLength(0)
+})
+
+it("commits in the submodule checkout with the identity of the source's submodule, not the global one", async () => {
+  const f = await fixture()
+  await git(f.sub, 'config', 'user.name', 'Source Person')
+  await git(f.sub, 'config', 'user.email', 'source@example.com')
+  await withGlobalIdentity(async () => {
+    const { workspace } = await f.create()
+    const inside = join(workspace.path, 'src')
+    await commit(inside, 'mine.txt')
+    expect(await git(inside, 'log', '-1', '--format=%an <%ae> | %cn <%ce>')).toBe(
+      'Source Person <source@example.com> | Source Person <source@example.com>',
+    )
+  })
 })
