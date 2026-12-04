@@ -99,7 +99,7 @@ submodule is refused). Preparation runs `git submodule update --init --reference
 repository, so it needs no network and borrows its objects, points `origin` back at the `.gitmodules` URL, and puts the
 submodule on the workspace branch (a recreated checkout starts at the branch the source's submodule repository kept, when
 it contains the pointer); it runs before `setup`, so setup commands see the code. Status counts a submodule's uncommitted
-files (untracked included) and its commits on HEAD or local branches that the source's submodule repository lacks.
+files (untracked included) and its commits on HEAD or local branches that the source's submodule repository lacks. A submodule stash or local tag counts as unlanded work too, so release keeps the checkout (the sidebar count is the commits they hold, more than one per stash).
 Release first fetches the submodule's workspace branch into the source's submodule repository as the branch of the same
 name, then runs the clean check in the superproject and in each submodule and refuses with a reason if it fails; only
 then does it run `git worktree remove --force`, which Git requires for a worktree with submodules (never

@@ -690,23 +690,6 @@ export function createLander(
             if (!merged) {
               await step('preparing')
               const base = await git(path, 'rev-parse', 'HEAD')
-              // The submodules this submission changes, with where each one's target stands in the source now: a landing
-              // moves it from there, or retries. A submodule it leaves alone is not touched, fetched or required.
-              const forked = await git(path, 'merge-base', base, entry.tip).catch(() => base)
-              const started: SubBase[] = []
-              for (const sub of await submodules(path)) {
-                const submitted = await pointerAt(path, entry.tip, sub.path)
-                if (!submitted || submitted === (await pointerAt(path, forked, sub.path))) continue
-                const inside = join(source, sub.path)
-                const branch = await branchOf(inside)
-                started.push({
-                  path: sub.path,
-                  target: branch,
-                  base: branch ? await git(inside, 'rev-parse', `refs/heads/${branch}`) : '',
-                })
-              }
-              /** The commit of each submodule's remote target, fetched into the lander's submodule. */
-              const remoteTips = new Map<string, string>()
               /** Merge `commit` into the checkout; true when it conflicted and the submission failed. */
               const merge = async (
                 commit: string,
@@ -725,6 +708,40 @@ export function createLander(
                   return true
                 }
               }
+              // The remote target of the superproject, when it is ahead: fetched first, so the submodules it changes
+              // are known before anything merges.
+              let remoteTip = ''
+              if (
+                settings.push &&
+                (await remote(path, signal, 'ls-remote', settings.push, `refs/heads/${target}`))
+              ) {
+                await remote(path, signal, 'fetch', '-q', settings.push, target)
+                const fetched = await git(path, 'rev-parse', 'FETCH_HEAD')
+                if (!(await contains(path, fetched, 'HEAD'))) remoteTip = fetched
+              }
+              // The submodules this landing changes: those whose pointer the submitted tip or the remote target
+              // changes, with where each one's target stands in the source now (a landing moves it from there, or
+              // retries). A submodule neither of them touches is not fetched, merged or required to have a remote.
+              const started: SubBase[] = []
+              for (const sub of await submodules(path)) {
+                let changes = false
+                for (const side of [entry.tip, ...(remoteTip ? [remoteTip] : [])]) {
+                  const forked = await git(path, 'merge-base', base, side).catch(() => base)
+                  const pointer = await pointerAt(path, side, sub.path)
+                  if (pointer && pointer !== (await pointerAt(path, forked, sub.path)))
+                    changes = true
+                }
+                if (!changes) continue
+                const inside = join(source, sub.path)
+                const branch = await branchOf(inside)
+                started.push({
+                  path: sub.path,
+                  target: branch,
+                  base: branch ? await git(inside, 'rev-parse', `refs/heads/${branch}`) : '',
+                })
+              }
+              /** The commit of each submodule's remote target, fetched into the lander's submodule. */
+              const remoteTips = new Map<string, string>()
               if (settings.push) {
                 // Fetched first, so the pointer merges below can see its commits. The submodule's remote is the one the
                 // source's submodule has under the same name.
@@ -741,24 +758,18 @@ export function createLander(
                     remoteTips.set(sub.path, await git(inside, 'rev-parse', 'FETCH_HEAD'))
                   }
                 }
+              }
+              if (remoteTip) {
+                await step(`merging ${settings.push}/${target}`)
                 if (
-                  await remote(path, signal, 'ls-remote', settings.push, `refs/heads/${target}`)
-                ) {
-                  await remote(path, signal, 'fetch', '-q', settings.push, target)
-                  const fetched = await git(path, 'rev-parse', 'FETCH_HEAD')
-                  if (!(await contains(path, fetched, 'HEAD'))) {
-                    await step(`merging ${settings.push}/${target}`)
-                    if (
-                      await merge(
-                        fetched,
-                        `Merge ${settings.push}/${target}`,
-                        `${settings.push}/${target} conflicts with local ${target} in`,
-                        `Reconcile ${settings.push}/${target} with local ${target}, then submit again.`,
-                      )
-                    )
-                      return
-                  }
-                }
+                  await merge(
+                    remoteTip,
+                    `Merge ${settings.push}/${target}`,
+                    `${settings.push}/${target} conflicts with local ${target} in`,
+                    `Reconcile ${settings.push}/${target} with local ${target}, then submit again.`,
+                  )
+                )
+                  return
               }
               await step('merging')
               if (
@@ -1001,10 +1012,11 @@ export function createLander(
             }
             for (const sub of changed) {
               try {
-                if ((await git(inside(sub), 'rev-parse', `refs/heads/${sub.target}`)) !== sub.sha) {
+                // A replay finds the submodule already at its commit, moved by the attempt that crashed: it still
+                // goes back if the superproject refuses.
+                if ((await git(inside(sub), 'rev-parse', `refs/heads/${sub.target}`)) !== sub.sha)
                   await fastForward(inside(sub), sub.target, sub.base, sub.sha)
-                  moves.push(sub)
-                }
+                moves.push(sub)
               } catch (error) {
                 refused = { path: sub.path, sha: sub.sha, reason: failure(error) + (await undo()) }
                 return false
