@@ -8,6 +8,8 @@ import { basename, dirname, isAbsolute, join } from 'node:path'
 import type { JsonObject } from '@earendil-works/pi-durable'
 import { exec } from '@ultimate/lib/exec.ts'
 import { git } from 'ultimate-project-git-support/run'
+import { submodules } from 'ultimate-project-git-support/submodules'
+import { populate, protect, refuseNested } from './submodules.ts'
 
 /** A configured command may fetch, build or register the tree: allow it more than git's 30 seconds. */
 const commandTimeout = 300_000
@@ -92,8 +94,28 @@ async function listed(source: string, path: string) {
  * creates the worktree (for tooling that owns worktree creation), it must leave a worktree of `source` registered at
  * `path`, and git then checks `checkout` out there. When either step fails, the half-made checkout is cleared so the
  * command can run again: callers create only at a path they found free.
+ *
+ * With `workspace`, each top-level submodule the source has initialized is then populated and put on the workspace
+ * branch (see `populate`); a source with a nested submodule is refused before anything is created.
  */
 export async function addCheckout(
+  settings: JsonObject,
+  source: string,
+  path: string,
+  name: string,
+  checkout: string[],
+  workspace?: { branch: string; preserve: boolean },
+) {
+  if (workspace) await refuseNested(source)
+  await createCheckout(settings, source, path, name, checkout)
+  if (!workspace) return
+  await populate(source, path, workspace).catch(async (error) => {
+    // The checkout was never handed out: clear it so the preparation can run again.
+    await clearCheckout(source, path).catch(() => undefined)
+    throw error
+  })
+}
+async function createCheckout(
   settings: JsonObject,
   source: string,
   path: string,
@@ -132,21 +154,43 @@ export async function clearCheckout(source: string, path: string) {
 }
 
 /**
+ * `git worktree remove` for `path`. Git always refuses a worktree with initialized submodules, so for one the clean check
+ * runs first (see `protect`; it also keeps the workspace `branch` of each submodule in `source`) and `--force` only skips
+ * that refusal. Never `git submodule deinit`: in a worktree it deletes the source's `submodule.<name>.*` config.
+ */
+export async function removeWorktree(source: string, path: string, branch = '') {
+  const subs = await submodules(path)
+  if (!subs.length) {
+    await git(source, 'worktree', 'remove', path)
+    return
+  }
+  await protect(source, path, subs, branch)
+  await git(source, 'worktree', 'remove', '--force', path)
+}
+
+/**
  * Remove the checkout `path`: `git worktree remove`, which refuses modified or untracked files, or the configured
- * `isolates.worktree.remove`, run only after the same check and required to leave `path` unregistered.
+ * `isolates.worktree.remove`, run only after the same check and required to leave `path` unregistered. A checkout with
+ * initialized submodules is checked in them too, and the workspace `branch` of each is kept in the source first.
  */
 export async function removeCheckout(
   settings: JsonObject,
   source: string,
   path: string,
   name: string,
+  branch = '',
 ) {
   const { remove } = layout(settings)
   if (remove === undefined) {
-    await git(source, 'worktree', 'remove', path)
+    await removeWorktree(source, path, branch)
     return
   }
-  if (await git(path, 'status', '--porcelain', '--untracked-files=all'))
+  const subs = await submodules(path)
+  if (subs.length)
+    await protect(source, path, subs, branch).catch((error: Error) => {
+      throw new Error(`${error.message}; isolates.worktree.remove was not run`, { cause: error })
+    })
+  else if (await git(path, 'status', '--porcelain', '--untracked-files=all'))
     throw new Error(
       `'${path}' contains modified or untracked files; isolates.worktree.remove was not run`,
     )

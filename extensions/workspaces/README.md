@@ -91,6 +91,19 @@ from the checkout, so a descendant resumed during the batch keeps its source anc
 its source parent's `ready` state and folder in the transaction that starts preparation; otherwise it readies the
 parent and retries. Source queues are acquired ancestor-first for that decision and filesystem recovery.
 Git writes are serialized per source and removal is never forced.
+
+**Submodules.** The rules for the superproject apply to each top-level submodule the source has initialized (a nested
+submodule is refused). Preparation runs `git submodule update --init --reference` from the source's submodule
+repository, so it needs no network and borrows its objects, points `origin` back at the `.gitmodules` URL, and puts the
+submodule on the workspace branch (a recreated checkout starts at the branch the source's submodule repository kept, when
+it contains the pointer); it runs before `setup`, so setup commands see the code. Status counts a submodule's uncommitted
+files (untracked included) and its commits on HEAD or local branches that the source's submodule repository lacks.
+Release first fetches the submodule's workspace branch into the source's submodule repository as the branch of the same
+name, then runs the clean check in the superproject and in each submodule and refuses with a reason if it fails; only
+then does it run `git worktree remove --force`, which Git requires for a worktree with submodules (never
+`git submodule deinit`, which deletes the source's shared `submodule.<name>.*` config). A merged submodule workspace branch
+is deleted when the source's checked-out submodule branch contains it. `submit` keeps the branch the same way and refuses
+when a changed submodule's committed pointer is not that branch's tip; a wrapper-only change submits as before.
 Release atomically checks run admission and marks the record `removed` before deleting the folder. Requests wait
 on that same source queue before checking the record and recreating. Reconciliation and recreation finish
 interrupted removals; newly found work at risk is kept and the checkout returns to `ready`. Refused removals report `reason` and

@@ -14,6 +14,8 @@ import type { ConversationId, Cursor, TaskId, Tx } from '@earendil-works/pi-dura
 import { exec } from '@ultimate/lib/exec.ts'
 import { git } from 'ultimate-project-git-support/run'
 import { isolatable } from 'ultimate-project-git-support/checkout'
+import { submodules } from 'ultimate-project-git-support/submodules'
+import type { Submodule } from 'ultimate-project-git-support/submodules'
 import { needsRestart as restartNeeded } from '@ultimate/lib/layers.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { ConversationsApi } from '@ultimate/ext/conversations/api.ts'
@@ -27,9 +29,11 @@ import {
   clearCheckout,
   hasAddCommand,
   removeCheckout,
+  removeWorktree,
   treeName,
   treePath,
 } from './tree.ts'
+import { dropMerged, populate, checkPointers, uncommitted, unlanded } from './submodules.ts'
 import { contains, createLander, landerCheckout, landerPath, legacyReport, log } from './lander.ts'
 import type {
   LandResult,
@@ -101,23 +105,31 @@ type Host = Pick<
   | 'notice'
   | 'emit'
 >
+/** The uncommitted files of a checkout; with submodules, also theirs (see `uncommitted`). */
+async function uncommittedCount(path: string, subs: Submodule[]) {
+  const lines = subs.length
+    ? await uncommitted(path, subs)
+    : await git(path, 'status', '--porcelain')
+  return (Array.isArray(lines) ? lines : lines.split('\n').filter(Boolean)).length
+}
 async function changes(
   id: ConversationId,
   workspace: WorkspaceIndex['items'][string],
 ): Promise<KeptWork> {
+  const subs = await submodules(workspace.path)
   return {
     id,
-    uncommitted: (await git(workspace.path, 'status', '--porcelain')).split('\n').filter(Boolean)
-      .length,
-    unlanded: Number(
-      await git(
-        workspace.path,
-        'rev-list',
-        '--count',
-        `${workspace.target}..${workspace.branch}`,
-        `${workspace.target}..HEAD`,
-      ),
-    ),
+    uncommitted: await uncommittedCount(workspace.path, subs),
+    unlanded:
+      Number(
+        await git(
+          workspace.path,
+          'rev-list',
+          '--count',
+          `${workspace.target}..${workspace.branch}`,
+          `${workspace.target}..HEAD`,
+        ),
+      ) + (await unlanded(workspace.path, subs)),
   }
 }
 async function onDisk(path: string) {
@@ -132,7 +144,8 @@ async function onDisk(path: string) {
 /**
  * The work only a checkout folder holds, which removing it would lose: uncommitted changes, and commits on its HEAD that
  * neither its branch nor the target has (detached work). Commits on its branch stay in the source with the branch, and
- * recreating the checkout checks that branch out again. A folder Git no longer lists as a worktree (ignored files left
+ * recreating the checkout checks that branch out again. The same holds inside each initialized submodule: commits on
+ * its HEAD or other local branches that the source's submodule repository lacks count. A folder Git no longer lists as a worktree (ignored files left
  * after `git worktree remove`) is not a repository to inspect, and holds none.
  */
 async function atRisk(
@@ -142,21 +155,23 @@ async function atRisk(
   const branch = (await git(workspace.path, 'branch', '--list', workspace.branch))
     ? [workspace.branch]
     : []
+  const subs = await submodules(workspace.path)
   return {
     id,
-    uncommitted: (await git(workspace.path, 'status', '--porcelain')).split('\n').filter(Boolean)
-      .length,
-    unlanded: Number(
-      await git(
-        workspace.path,
-        'rev-list',
-        '--count',
-        'HEAD',
-        '--not',
-        workspace.target,
-        ...branch,
-      ),
-    ),
+    uncommitted: await uncommittedCount(workspace.path, subs),
+    // A submodule's workspace branch is kept in the source's submodule repository before removal, so it stays out.
+    unlanded:
+      Number(
+        await git(
+          workspace.path,
+          'rev-list',
+          '--count',
+          'HEAD',
+          '--not',
+          workspace.target,
+          ...branch,
+        ),
+      ) + (await unlanded(workspace.path, subs, workspace.branch)),
   }
 }
 const held = (
@@ -360,6 +375,11 @@ export function workspaces(host: Host) {
                 !registered.split('\n').includes(`branch refs/heads/${workspace.branch}`)
               )
                 throw new Error(`Workspace path already exists: ${workspace.path}`)
+              // A crash after the worktree was added may have left its submodules empty.
+              await populate(workspace.source, workspace.path, {
+                branch: workspace.branch,
+                preserve: Boolean(task.input.preserve),
+              })
             } else {
               if (
                 await lstat(workspace.path).catch((error: NodeJS.ErrnoException) => {
@@ -387,6 +407,7 @@ export function workspaces(host: Host) {
                 task.input.preserve
                   ? [workspace.branch]
                   : [task.input.reset ? '-B' : '-b', workspace.branch, workspace.base],
+                { branch: workspace.branch, preserve: Boolean(task.input.preserve) },
               )
             }
           })
@@ -420,6 +441,7 @@ export function workspaces(host: Host) {
                   workspace.source,
                   workspace.path,
                   treeName(workspace.branch),
+                  workspace.branch,
                 ).catch(
                   // Best-effort rollback: the preparation error is recorded below and must not be replaced.
                   () => undefined,
@@ -554,12 +576,14 @@ export function workspaces(host: Host) {
           }, context)
           return item
         }
-        // Never force: Git refuses uncommitted changes made since the status check.
+        // Never force: Git refuses uncommitted changes made since the status check; with submodules the same check runs
+        // inside each of them before the one `--force` Git needs for them.
         await removeCheckout(
           await host.projectSettings(),
           workspace.source,
           workspace.path,
           treeName(workspace.branch),
+          workspace.branch,
         )
       } else if (await onDisk(workspace.path)) {
         // A process left running in the released checkout (a dev server) can re-create ignored state there; any
@@ -581,6 +605,7 @@ export function workspaces(host: Host) {
         )
         if (merged) await git(workspace.source, 'branch', '-D', workspace.branch)
       }
+      await dropMerged(workspace.source, workspace.branch)
       return undefined
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
@@ -719,9 +744,10 @@ export function workspaces(host: Host) {
           kept.push(path)
           return
         }
-        await git(source, 'worktree', 'remove', path)
+        await removeWorktree(source, path, branch)
         if (branch && (await contains(source, branch, target)))
           await git(source, 'branch', '-D', branch)
+        if (branch) await dropMerged(source, branch)
       })
     }
     if (kept.length)
@@ -812,6 +838,9 @@ export function workspaces(host: Host) {
     const workspace = await get(id, context)
     if (!workspace) throw new Error('Conversation has no workspace')
     if (workspace.state !== 'ready') throw new Error(`Workspace is ${workspace.state}`)
+    // Before the dirty check, whose message would hide an unbumped pointer, and before anything is queued or a parked
+    // receipt returned: a changed submodule's branch is kept in the source and its tip must be the committed pointer.
+    await checkPointers(workspace.source, workspace.path, workspace.branch, workspace.target)
     const dirty = await git(workspace.path, 'status', '--porcelain')
     if (dirty) throw new Error(`Worktree is dirty:\n${dirty}`)
     if ((await git(workspace.path, 'symbolic-ref', '--short', 'HEAD')) !== workspace.branch)
@@ -1117,6 +1146,7 @@ export function workspaces(host: Host) {
             workspace.source,
             workspace.path,
             treeName(workspace.branch),
+            workspace.branch,
           )
         await host.harness().commit(async (tx) => {
           ;(await tx.doc(Workspaces, ROOT_CONVERSATION_ID)).items[String(id)].state = 'removed'

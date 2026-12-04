@@ -8,6 +8,7 @@
     "./github": "./github.ts",
     "./backup-identity": "./backup-identity.ts",
     "./token-weight": "./token-weight.ts",
-    "./reset-report": "./reset-report.ts"
+    "./reset-report": "./reset-report.ts",
+    "./submodules": "./submodules.ts"
   }
 }
