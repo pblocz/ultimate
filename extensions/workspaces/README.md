@@ -76,7 +76,9 @@ statistics over every checkout, read-only: landing goes through agents. Concludi
 `github` returns `https://github.com/<owner>/<repo>` of the project's `origin`, or null off GitHub; landing cards and
 the root row link commit ranges with it.
 The service's `land(id)` fast-forwards a worker's source (its owner's checkout) to the worker's clean tip, for
-`subagent land`; it refuses moved or diverged targets and never rebases or pushes. The only way to the project's
+`subagent land`; it refuses moved or diverged targets and never rebases or pushes. A top-level submodule the worker
+moved is fast-forwarded first, in the owner's submodule (clean, on a branch, the worker's commits fetched into its
+repository), then the superproject; the result's `paths` and `files` include `<path>/…` entries. The only way to the project's
 target branch is `workspace submit`.
 `progress {ids}` (at most 100) reports `{id, uncommitted, unlanded}` for every ready worktree among `ids`, without
 their subagents, for the sidebar's in-flight rows.
@@ -180,7 +182,14 @@ lander's sidebar row shows the feature it lands or landed last.
 
 1. Resets its own detached checkout, `<home>/lander/<hash of source>`, to the target branch tip. `isolates.worktree.setup`
    runs once when the checkout is created. With `lander.push`, it fetches the remote branch and merges it when it is ahead.
-2. Merges the submitted tip. A conflict aborts the merge and reports the conflicting paths to the submitter.
+   Each top-level submodule the source has initialized gets the same: populated on every attempt (so an older lander
+   checkout gains it), reset, detached at its pointer and cleaned. With `lander.push`, the submodule's remote target (its
+   `lander.push` remote, the branch checked out in the source's submodule) is fetched and merged into the lander's
+   submodule when the merged pointer lacks it; the merge commit becomes the pointer, and a conflict fails the submission
+   like the superproject's.
+2. Merges the submitted tip. Each submodule then goes to the merged pointer, taken from the source's submodule
+   repository; a pointer missing there fails the submission naming the submodule and commit, so setup and checks run on
+   the merged submodule code. A conflict aborts the merge and reports the conflicting paths to the submitter.
 3. Runs `lander.checks` in order. Each check is stopped after 2 minutes without output or 10 minutes total, or at
    its own `timeout` (seconds, which also caps the no-output limit), killing its whole process group. Watchdog
    failures name the limit that fired, the failed test lines seen so far (vitest's `FAIL`/`×` lines, kept even when
@@ -194,11 +203,15 @@ lander's sidebar row shows the feature it lands or landed last.
    A failed run's log entry keeps its output tail as `output` (not in `steps`), under a collapsed "Output" in the
    lander's log, so a check that then passed as flaky can still be diagnosed.
 4. Fast-forwards the target branch in the source checkout (`merge --ff-only` when it is checked out). If the target
-   moved meanwhile it starts again, at most three attempts.
-5. With `lander.push`, pushes the target branch (never forced); a rejection integrates again once, then is reported.
+   (or a changed submodule's target) moved meanwhile it starts again, at most three attempts. Each changed submodule's
+   target branch is fast-forwarded first, in the source's submodule, by the same rule; a refusal (for example local
+   changes) fails the submission, names the submodules that already moved, and pushes nothing.
+5. With `lander.push`, pushes each changed submodule's target to its `lander.push` remote, then the target branch (never
+   forced), after both fast-forwards; a rejection integrates again once, then is reported.
 6. Records `landed`, emitting `workspaces.landed` in the same commit, then reports (request id `lander:<submission>`
    for each write): the landed commit and commits, flaky checks, whether it pushed, "Needs restart." for `server/`,
-   `shared/`, `patches/` or `pnpm-lock.yaml` changes to the running clone (`needsRestart` in `lib/layers.ts`), and the lander conversation id for the full log.
+   `shared/`, `patches/` or `pnpm-lock.yaml` changes to the running clone (`needsRestart` in `lib/layers.ts`; also for a submodule
+   that is the running clone, by its own paths), the changed submodules' paths as `<path>/…`, and the lander conversation id for the full log.
    - Leave your starter a passive `note` with your report before submitting. `workspace submit` waits up to 30 minutes. A failure returns to the waiting call; if the call stopped or timed
      out, the failure is a waking input instead. On timeout the tool ends the turn. Fix the cause in the workspace and submit again.
      A second submit of the same tip cannot take the first call's place while it can still receive the result. After Stop
@@ -217,10 +230,10 @@ Each attempt starts from a reset checkout, and the integrated commit is memoized
 safely. If a lander stops after recording an outcome, the next lander assigns the recorded result without rerunning
 Git or checks. A same-tip submit can take over the wait until the report decision commits.
 
-The fast-forward records `landed: { sha, base, commits, paths, flaky }` on the queue entry in the same commit as the
+The fast-forward records `landed: { sha, base, commits, paths, flaky, submodules? }` (`submodules`: `{ path, target, base, sha }` of each moved submodule, left out when none) on the queue entry in the same commit as the
 workspace's `landed`. A lander task that ends after that and before its report, for example one faulted because a
 reload of this extension changed the Workspaces document, loses its memos but not that record: whichever task picks
-the entry next skips merging and checks, pushes exactly `landed.sha` when the target still contains it, and reports
+the entry next skips merging and checks, pushes exactly `landed.sha` (and each recorded submodule `sha`) when the target still contains it, and reports
 the original landing. "Nothing new to land" means the tip was already in the target before this submission.
 
 The extension restarts a lander for every source whose queue holds submissions while its task is missing or ended:

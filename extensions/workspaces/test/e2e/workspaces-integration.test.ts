@@ -2258,11 +2258,14 @@ async function withRemote() {
   return { paths, bare }
 }
 /** Hold the lander's pushes from the project checkout with a pre-push hook until `release`. */
-async function holdPush(f: Awaited<ReturnType<typeof fixture>>) {
+async function holdPush(
+  f: Awaited<ReturnType<typeof fixture>>,
+  hooks = join(f.projectRoot, '.git/hooks'),
+) {
   const started = join(f.directory, 'push-started')
   const gate = join(f.directory, 'push-gate')
   await writeFile(
-    join(f.projectRoot, '.git/hooks/pre-push'),
+    join(hooks, 'pre-push'),
     `#!/bin/sh\ncat >/dev/null\ntouch '${started}'\nwhile [ ! -f '${gate}' ]; do sleep 0.02; done\n`,
     { mode: 0o755 },
   )
@@ -3242,4 +3245,178 @@ it.concurrent('a conversation whose checkout is gone can still message', async (
   expect(sent?.role === 'toolResult' && sent.isError).toBe(false)
   expect(JSON.stringify(sent)).toContain('Message 1 sent.')
   expect(f.writes).toBe(0)
+})
+
+// Commits in the submodule's repositories need an identity, and `git submodule add` of a local URL the file protocol.
+process.env.GIT_AUTHOR_NAME = process.env.GIT_COMMITTER_NAME = 'Test'
+process.env.GIT_AUTHOR_EMAIL = process.env.GIT_COMMITTER_EMAIL = 'test@example.com'
+/** A project whose `src` is a submodule (remote `sub.git`, on `main`) and whose own remote `origin` is `remote.git`. */
+async function withSubmodule() {
+  const paths = await repository()
+  const sub = join(paths.directory, 'sub.git')
+  const seed = join(paths.directory, 'sub-seed')
+  await git(paths.directory, 'init', '-q', '--bare', '-b', 'main', sub)
+  await git(paths.directory, 'clone', '-q', sub, seed)
+  await writeFile(join(seed, 'app.txt'), 'one')
+  await git(seed, 'add', '.')
+  await git(seed, 'commit', '-qm', 'sub')
+  await git(seed, 'push', '-q', 'origin', 'HEAD:main')
+  await git(
+    paths.projectRoot,
+    '-c',
+    'protocol.file.allow=always',
+    'submodule',
+    'add',
+    '-q',
+    '-b',
+    'main',
+    sub,
+    'src',
+  )
+  await git(paths.projectRoot, 'commit', '-qm', 'add src')
+  const bare = join(paths.directory, 'remote.git')
+  await git(paths.directory, 'init', '-q', '--bare', '-b', 'main', bare)
+  await git(paths.projectRoot, 'remote', 'add', 'origin', bare)
+  await git(paths.projectRoot, 'push', '-q', 'origin', 'main')
+  return { paths, sub, bare, inside: join(paths.projectRoot, 'src') }
+}
+/** A workspace of `f` whose submodule has `files` committed, and whose commit bumps the pointer to it. */
+async function changeSubmodule(
+  f: Awaited<ReturnType<typeof fixture>>,
+  files: Record<string, string>,
+) {
+  const id = await f.create()
+  await f.service.ready(id, context)
+  const workspace = (await f.service.get(id, context))!
+  const inside = join(workspace.path, 'src')
+  for (const [name, text] of Object.entries(files)) {
+    await mkdir(join(inside, name, '..'), { recursive: true })
+    await writeFile(join(inside, name), text)
+  }
+  await git(inside, 'add', '.')
+  await git(inside, 'commit', '-qm', 'submodule change')
+  await git(workspace.path, 'add', 'src')
+  await git(workspace.path, 'commit', '-qm', 'bump src')
+  return { id, tip: await git(inside, 'rev-parse', 'HEAD') }
+}
+/** The index's outcome of submission `id`. */
+const outcomeOf = async (f: Awaited<ReturnType<typeof fixture>>, id: string) =>
+  (await f.opened.harness.snapshot(Workspaces, ROOT_CONVERSATION_ID, context))!.results[id]
+it.concurrent('lands a submodule change: checks it, fast-forwards the source and pushes both remotes', async () => {
+  const { paths, sub, bare, inside } = await withSubmodule()
+  const f = await lander({ push: 'origin', checks: ['test -f src/new.txt'] }, paths)
+  const { id, tip } = await changeSubmodule(f, { 'new.txt': 'new' })
+  const { id: submission } = await f.service.submit(id, 'None', context)
+  const [report] = await submitted(f, id)
+  expect(report).toContain('landed as')
+  expect(report).toContain('Pushed src to origin/main.')
+  // The check saw the merged submodule code; then the source's submodule branch, both remotes and the pointer moved.
+  expect(await git(inside, 'rev-parse', 'main')).toBe(tip)
+  expect(await git(sub, 'rev-parse', 'main')).toBe(tip)
+  expect(await readFile(join(inside, 'new.txt'), 'utf8')).toBe('new')
+  const landed = await git(paths.projectRoot, 'rev-parse', 'main')
+  expect(await git(bare, 'rev-parse', 'main')).toBe(landed)
+  expect(await git(paths.projectRoot, 'rev-parse', 'main:src')).toBe(tip)
+  expect(await git(paths.projectRoot, 'status', '--porcelain')).toBe('')
+  expect((await outcomeOf(f, submission)).paths).toContain('src/new.txt')
+})
+it.concurrent('needs a restart when the landing changes server code of a submodule that is the running Ultimate', async () => {
+  const { paths, inside } = await withSubmodule()
+  const f = await lander({}, paths)
+  Object.assign(f.host, { ultimateRoot: inside })
+  const { id } = await changeSubmodule(f, { 'server/x.ts': 'x' })
+  const { id: submission } = await f.service.submit(id, 'None', context)
+  const [report] = await submitted(f, id)
+  expect(report).toContain('Needs restart.')
+  expect(await outcomeOf(f, submission)).toMatchObject({ needsRestart: true })
+})
+it.concurrent('does not ask for a restart for a submodule that is not the running Ultimate', async () => {
+  const { paths } = await withSubmodule()
+  const f = await lander({}, paths)
+  const { id } = await changeSubmodule(f, { 'server/x.ts': 'x' })
+  await f.service.submit(id, 'None', context)
+  expect((await submitted(f, id))[0]).not.toContain('Needs restart.')
+})
+async function pushRemoteChange(f: { directory: string }, sub: string, name: string, text: string) {
+  const other = join(f.directory, `other-${name}`)
+  await git(f.directory, 'clone', '-q', sub, other)
+  await writeFile(join(other, name), text)
+  await git(other, 'add', '.')
+  await git(other, 'commit', '-qm', `remote ${name}`)
+  await git(other, 'push', '-q', 'origin', 'main')
+  return git(other, 'rev-parse', 'HEAD')
+}
+it.concurrent('merges a moved remote target of the submodule and lands on top of it', async () => {
+  const { paths, sub, bare, inside } = await withSubmodule()
+  const f = await lander({ push: 'origin' }, paths)
+  const { id, tip } = await changeSubmodule(f, { 'new.txt': 'new' })
+  const remoteTip = await pushRemoteChange(paths, sub, 'remote.txt', 'remote')
+  await f.service.submit(id, 'None', context)
+  const [report] = await submitted(f, id)
+  expect(report).toContain('landed as')
+  const merged = await git(inside, 'rev-parse', 'main')
+  for (const parent of [tip, remoteTip])
+    await git(inside, 'merge-base', '--is-ancestor', parent, merged)
+  expect(await readFile(join(inside, 'remote.txt'), 'utf8')).toBe('remote')
+  expect(await git(sub, 'rev-parse', 'main')).toBe(merged)
+  expect(await git(paths.projectRoot, 'rev-parse', 'main:src')).toBe(merged)
+  expect(await git(bare, 'rev-parse', 'main')).toBe(
+    await git(paths.projectRoot, 'rev-parse', 'main'),
+  )
+})
+it.concurrent('fails a submission whose submodule conflicts with the moved remote target, and moves nothing', async () => {
+  const { paths, sub, bare, inside } = await withSubmodule()
+  const f = await lander({ push: 'origin' }, paths)
+  const { id } = await changeSubmodule(f, { 'app.txt': 'workspace' })
+  await pushRemoteChange(paths, sub, 'app.txt', 'remote')
+  const before = {
+    inside: await git(inside, 'rev-parse', 'main'),
+    sub: await git(sub, 'rev-parse', 'main'),
+    bare: await git(bare, 'rev-parse', 'main'),
+    root: await git(paths.projectRoot, 'rev-parse', 'main'),
+  }
+  await f.service.submit(id, 'None', context)
+  const [report] = await submitted(f, id)
+  expect(report).toContain(
+    'was not landed: origin/main conflicts with local main of submodule src in:',
+  )
+  expect(report).toContain('src/app.txt')
+  expect(await git(inside, 'rev-parse', 'main')).toBe(before.inside)
+  expect(await git(paths.projectRoot, 'rev-parse', 'main')).toBe(before.root)
+  expect(await git(bare, 'rev-parse', 'main')).toBe(before.bare)
+  // The submodule's remote is the one the test moved, and nothing was pushed to it.
+  expect(await git(sub, 'rev-parse', 'main')).not.toBe(before.inside)
+})
+it.concurrent('resumes a landing interrupted between its fast-forwards and its pushes: each remote ends at the landed commits', async () => {
+  const { paths, sub, bare, inside } = await withSubmodule()
+  const f = await lander({ push: 'origin' }, paths)
+  const { id, tip } = await changeSubmodule(f, { 'new.txt': 'new' })
+  // The submodule is pushed first: hold that push, after both fast-forwards.
+  const push = await holdPush(f, join(paths.projectRoot, '.git/modules/src/hooks'))
+  const { id: submission } = await f.service.submit(id, 'None', context)
+  await push.started()
+  const index = () => f.opened.harness.snapshot(Workspaces, ROOT_CONVERSATION_ID, context)
+  const landed = await git(paths.projectRoot, 'rev-parse', 'main')
+  expect((await index())!.queue[0].landed).toMatchObject({
+    sha: landed,
+    submodules: [{ path: 'src', target: 'main', sha: tip }],
+  })
+  expect(await git(inside, 'rev-parse', 'main')).toBe(tip)
+  const first = Object.values((await index())!.landers)[0] as TaskId
+  await f.opened.harness.abortTask(first, context)
+  await until(
+    async () =>
+      (await f.opened.harness.commit((tx) => tx.task(first), context))!.state.status === 'terminal',
+  )
+  await push.release()
+  expect(await git(sub, 'rev-parse', 'main')).not.toBe(tip)
+  expect(await git(bare, 'rev-parse', 'main')).not.toBe(landed)
+  await f.reopen()
+  const [report] = await submitted(f, id)
+  expect(report).toContain(`landed as ${landed.slice(0, 7)} on main.`)
+  expect(report).toContain('Pushed src to origin/main.')
+  expect(await git(sub, 'rev-parse', 'main')).toBe(tip)
+  expect(await git(bare, 'rev-parse', 'main')).toBe(landed)
+  const steps = (await outcomeOf(f, submission)).steps.map((row) => row.step)
+  expect(steps.slice(steps.lastIndexOf('started'))).toEqual(['started', 'pushing to origin'])
 })

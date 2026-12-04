@@ -219,3 +219,64 @@ export async function checkPointers(source: string, path: string, branch: string
       )
   }
 }
+
+/** The commit the superproject commit `rev` of `cwd` records for the submodule `path`, or '' when it records none. */
+export const pointerAt = (cwd: string, rev: string, path: string) =>
+  git(cwd, 'rev-parse', '--verify', '--quiet', `${rev}:${path}`).catch(() => '')
+
+/** Whether the repository `cwd` has the commit `sha`. */
+const hasCommit = (cwd: string, sha: string) =>
+  git(cwd, 'cat-file', '-e', `${sha}^{commit}`).then(
+    () => true,
+    () => false,
+  )
+
+/** The URL of the remote `name` of the submodule `path` in `source`, or '' when it has no such remote. */
+export const remoteUrl = (source: string, path: string, name: string) =>
+  git(join(source, path), 'remote', 'get-url', name).catch(() => '')
+
+/**
+ * Put each submodule of the lander checkout `path` at the pointer its HEAD records, the way the superproject is put at
+ * the target tip: reset, detached checkout, clean (ignored files such as installs stay). The commit is fetched from the
+ * source's submodule repository when the checkout lacks it; one that is in neither throws, naming the submodule and commit.
+ */
+export async function atPointers(source: string, path: string) {
+  for (const sub of await submodules(path)) {
+    const inside = join(path, sub.path)
+    const pointer = await git(path, 'rev-parse', `HEAD:${sub.path}`)
+    await git(inside, 'reset', '--hard', '-q')
+    if (!(await hasCommit(inside, pointer)))
+      await git(slow(inside), 'fetch', '-q', await gitDir(source, sub.path), pointer).catch(
+        // The commit is not in the source either: the check below names it.
+        () => undefined,
+      )
+    if (!(await hasCommit(inside, pointer)))
+      throw new Error(
+        `Submodule ${sub.path} is merged to ${pointer}, which is not in its repository in ${source}; commit the work on the workspace branch of ${sub.path} and submit again`,
+      )
+    await git(inside, 'checkout', '-q', '--detach', '--force', pointer)
+    await git(inside, 'clean', '-fdq')
+  }
+}
+
+/**
+ * Fast-forward the branch `target` of the repository `cwd` from `old` to `sha`, taken from `from` first when given: in the
+ * checkout that has the branch checked out, so its files follow it, else by moving the ref from `old`. Throws when
+ * git refuses.
+ */
+export async function fastForward(
+  cwd: string,
+  target: string,
+  old: string,
+  sha: string,
+  from = '',
+) {
+  if (from) await git(slow(cwd), 'fetch', '-q', from, sha)
+  const worktree = (await git(cwd, 'worktree', 'list', '--porcelain'))
+    .split('\n\n')
+    .map((record) => record.split('\n'))
+    .find((record) => record.includes(`branch refs/heads/${target}`))?.[0]
+    .slice('worktree '.length)
+  if (worktree) await git(worktree, 'merge', '-q', '--ff-only', sha)
+  else await git(cwd, 'update-ref', `refs/heads/${target}`, sha, old)
+}

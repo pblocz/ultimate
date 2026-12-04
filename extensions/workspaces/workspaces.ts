@@ -33,7 +33,16 @@ import {
   treeName,
   treePath,
 } from './tree.ts'
-import { dropMerged, populate, checkPointers, uncommitted, unlanded } from './submodules.ts'
+import {
+  branchOf,
+  checkPointers,
+  dropMerged,
+  keep,
+  pointerAt,
+  populate,
+  uncommitted,
+  unlanded,
+} from './submodules.ts'
 import { contains, createLander, landerCheckout, landerPath, legacyReport, log } from './lander.ts'
 import type {
   LandResult,
@@ -805,9 +814,58 @@ export function workspaces(host: Host) {
             const [added, removed, path] = line.split('\t')
             return { path, added: Number(added) || 0, removed: Number(removed) || 0 }
           })
-        const needsRestart =
-          (await realpath(source)) === (await realpath(host.ultimateRoot)) &&
-          restartNeeded(files.map((file) => file.path))
+        // Each submodule the worker moved: its commits come into the owner's submodule repository, which then fast-forwards
+        // as the owner's superproject does. Every check comes before anything moves.
+        const moves: { path: string; inside: string; old: string; pointer: string }[] = []
+        for (const sub of await submodules(workspace.path)) {
+          const pointer = await pointerAt(workspace.path, tip, sub.path)
+          const old = await pointerAt(source, 'HEAD', sub.path)
+          if (!pointer || pointer === old) continue
+          const inside = join(source, sub.path)
+          await keep(source, workspace.path, [sub], workspace.branch)
+          if (!(await branchOf(inside)))
+            throw new Error(
+              `Submodule ${sub.path} is not on a branch; check one out in ${inside} first`,
+            )
+          const sdirty = await git(inside, 'status', '--porcelain')
+          if (sdirty) throw new Error(`Submodule ${sub.path} is dirty:\n${sdirty}`)
+          const here = await git(inside, 'rev-parse', 'HEAD')
+          if (here !== pointer && !(await contains(inside, here, pointer)))
+            throw new Error(
+              `Target moved or diverged in submodule ${sub.path}; update the workspace onto it and verify again`,
+            )
+          moves.push({ path: sub.path, inside, old, pointer })
+        }
+        const needsRestartIn = async (paths: string[]) => {
+          const root = await realpath(host.ultimateRoot)
+          if ((await realpath(source)) === root && restartNeeded(paths)) return true
+          for (const move of moves)
+            if (
+              (await realpath(move.inside)) === root &&
+              restartNeeded(
+                paths
+                  .filter((path) => path.startsWith(`${move.path}/`))
+                  .map((path) => path.slice(move.path.length + 1)),
+              )
+            )
+              return true
+          return false
+        }
+        for (const move of moves)
+          for (const line of (
+            await git(move.inside, 'diff', '--numstat', '--no-renames', move.old, move.pointer)
+          )
+            .split('\n')
+            .filter(Boolean)) {
+            const [added, removed, path] = line.split('\t')
+            files.push({
+              path: `${move.path}/${path}`,
+              added: Number(added) || 0,
+              removed: Number(removed) || 0,
+            })
+          }
+        const needsRestart = await needsRestartIn(files.map((file) => file.path))
+        for (const move of moves) await git(move.inside, 'merge', '-q', '--ff-only', move.pointer)
         await git(source, 'merge', '--ff-only', tip)
         result = {
           text: `Landed commits:\n${commits.join('\n')}\nChanged files:\n${files.map((file) => `${file.path} +${file.added} -${file.removed}`).join('\n')}${needsRestart ? '\nNeeds restart.' : ''}`,
