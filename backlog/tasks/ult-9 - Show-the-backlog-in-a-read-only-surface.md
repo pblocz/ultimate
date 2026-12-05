@@ -1,9 +1,11 @@
 ---
 id: ULT-9
 title: Show the backlog in a read-only surface
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@ultimate'
 created_date: '2026-12-05T19:35:45Z'
+updated_date: '2026-12-05T19:36:14Z'
 labels:
   - ui
   - ledger
