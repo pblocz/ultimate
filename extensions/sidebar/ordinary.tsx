@@ -12,6 +12,7 @@ import {
   useTasks,
   useUiState,
   useUltimate,
+  useViewport,
 } from '@/sdk'
 import type { ConversationSummary } from '@/sdk'
 import { useOverview } from '@ultimate/ext/conversations/ui.tsx'
@@ -45,6 +46,8 @@ export function OrdinaryConversations() {
 }
 
 function ChatList({ parked }: { parked?: ReadonlySet<number> }) {
+  // Opening a chat closes the phone overlay on the first click. Use its menu for Rename there.
+  const docked = useViewport() !== 'phone'
   const conversations = useConversations()
   const overview = useOverview()
   const log = useDocOf(1, MessagesDoc) ?? emptyMessages
@@ -98,6 +101,7 @@ function ChatList({ parked }: { parked?: ReadonlySet<number> }) {
   const renderRow = (conversation: ConversationSummary) => (
     <OrdinaryRow
       conversation={conversation}
+      docked={docked}
       key={conversation.id}
       log={log}
       now={now}

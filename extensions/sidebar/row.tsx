@@ -24,6 +24,7 @@ export function OrdinaryRow({
   log,
   primary,
   parked,
+  docked,
   shown,
   unseen,
   now,
@@ -34,6 +35,7 @@ export function OrdinaryRow({
   log: MessagesData
   primary?: number
   parked?: boolean
+  docked: boolean
   shown: boolean
   unseen: boolean
   now: number
@@ -72,7 +74,7 @@ export function OrdinaryRow({
           data-conversation={id}
           data-ui="ordinary-row"
           onClick={onOpen}
-          onDoubleClick={rename}
+          onDoubleClick={docked ? rename : undefined}
           ref={row}
           tabIndex={editing ? -1 : undefined}
           type="button"
@@ -81,7 +83,7 @@ export function OrdinaryRow({
             <StateMark
               state={state}
               unseen={unseen}
-              unseenTone="bg-amber-400"
+              unseenTone="amber"
               working={state === 'working' ? 'self' : undefined}
             />
             <span
@@ -144,7 +146,11 @@ export function OrdinaryRow({
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger
             aria-label="Conversation actions"
-            className="invisible absolute top-1 right-1 flex size-5 cursor-pointer items-center justify-center rounded-sm text-muted-foreground outline-none group-focus-within:visible group-hover:visible pointer-coarse:visible hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring data-[state=open]:visible data-[state=open]:bg-sidebar-accent data-[state=open]:text-foreground"
+            className={cn(
+              'absolute top-1 right-1 flex size-5 cursor-pointer items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring data-[state=open]:bg-sidebar-accent data-[state=open]:text-foreground',
+              docked &&
+                'invisible group-focus-within:visible group-hover:visible pointer-coarse:visible data-[state=open]:visible',
+            )}
           >
             <EllipsisIcon className="size-3.5" />
           </DropdownMenuTrigger>

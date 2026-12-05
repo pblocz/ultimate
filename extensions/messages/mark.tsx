@@ -32,12 +32,12 @@ export function StateMark({
   working,
   unseen,
   state,
-  unseenTone = 'bg-brand',
+  unseenTone = 'brand',
 }: {
   working?: 'self' | 'subagents'
   unseen: boolean
   state?: ConversationState
-  unseenTone?: string
+  unseenTone?: 'amber' | 'brand'
 }) {
   const shown = !working && state && isSettledState(state) ? state : undefined
   const label = working
@@ -72,10 +72,10 @@ export function StateMark({
                 <span
                   className={cn(
                     'size-1.5 rounded-full',
-                    working ? 'bg-brand' : unseenTone,
+                    !working && unseenTone === 'amber' ? 'bg-amber-400' : 'bg-brand',
                     working && 'animate-pulse-dot',
                   )}
-                  data-status={working ? 'working' : 'idle'}
+                  data-status={working ? 'working' : unseenTone === 'amber' ? 'waiting' : 'idle'}
                 />
               )}
             </span>

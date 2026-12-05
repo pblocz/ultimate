@@ -20,6 +20,7 @@ const render = (props: Partial<Parameters<typeof OrdinaryRow>[0]> = {}) =>
       children: createElement(OrdinaryRow, {
         conversation: { id: 10, busy: false, title: 'Plan a trip', answerAt: 1_000 },
         log: { next: 1, messages: [] },
+        docked: true,
         now: 7_201_000,
         shown: false,
         unseen: false,
@@ -61,6 +62,7 @@ it('keeps an idle chat quiet even when its unseen reply has activity to show', (
   expect(html).toContain('2h')
   expect(html).toContain('New answer')
   expect(html).toContain('bg-amber-400')
+  expect(html).toContain('data-status="waiting"')
   expect(html).not.toContain('Listed three routes')
   expect(html).not.toContain('>idle<')
 })

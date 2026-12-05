@@ -221,6 +221,10 @@ it('creates and uses two independent persona chats on different presets without 
   await titleInput.fill('Shared note reader')
   await titleInput.press('Enter')
   await currentRow.getByText('Shared note reader').waitFor()
+  await currentRow.dblclick()
+  await titleInput.fill('Cancelled title')
+  await titleInput.press('Escape')
+  await currentRow.getByText('Shared note reader').waitFor()
 
   const composer = page.locator(`#app [data-ui="composer"] textarea[data-conversation="${right}"]`)
   await composer.fill('Read the skill')
@@ -286,6 +290,22 @@ it('creates and uses two independent persona chats on different presets without 
   expect(
     (await server.harness.snapshot(Standing, ROOT_CONVERSATION_ID, context))?.ultimate,
   ).toBeUndefined()
+
+  // A narrow window keeps Rename in the overlay's menu without delaying normal navigation.
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Toggle sidebar' }).click()
+  const sidebar = page.getByRole('navigation', { name: 'Ordinary conversations' })
+  await sidebar.getByRole('button', { name: 'Conversation actions' }).first().click()
+  await page.getByRole('menuitem', { name: 'Rename' }).click()
+  await titleInput.fill('Renamed in overlay')
+  await titleInput.press('Enter')
+  await currentRow.getByText('Renamed in overlay').waitFor()
+  await sidebar.locator(`[data-ui="ordinary-row"][data-conversation="${left}"]`).click()
+  await until(() => shown() === String(left))
+  await page
+    .locator('[inert] nav[aria-label="Ordinary conversations"]')
+    .waitFor({ state: 'attached' })
 })
 
 async function choosePersona(page: Page) {

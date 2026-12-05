@@ -17,7 +17,7 @@ and conversation overview determine whether a chat is working. The message board
 The row does not list the chat's subagents.
 
 Hover over a row to read its full title and summary history, most recent first. Use the `…` menu to rename the
-chat or compact its context. You can also double-click the row to rename it. The shown row has
+chat or compact its context. When the sidebar is docked, you can also double-click the row to rename it. The shown row has
 `aria-current="page"`. Beside another surface (such as Memory), no row is marked.
 **New conversation** runs `ultimate.new` to create a chat and show it.
 
