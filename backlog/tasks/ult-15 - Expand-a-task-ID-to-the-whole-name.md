@@ -1,10 +1,10 @@
 ---
 id: ULT-15
 title: Expand a task ID to the whole name
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-05T21:10:53Z'
-updated_date: '2026-12-05T21:42:39Z'
+updated_date: '2026-12-05T22:23:53Z'
 labels:
   - ui
   - ledger
@@ -25,17 +25,17 @@ A task ID written in a message, such as ULT-15, should show the task's title and
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A task ID written in a message shows that task's title and one label beside the ID, in the same quiet style as a conversation mention.
-- [ ] #2 A task ID that names no task stays its plain text.
-- [ ] #3 Selecting the mention opens that task in the Backlog surface.
-- [ ] #4 The mention appears in Markdown messages and in text shown verbatim, and never inside code, an inline code span or an existing link.
+- [x] #1 A task ID written in a message shows that task's title and one label beside the ID, in the same quiet style as a conversation mention.
+- [x] #2 A task ID that names no task stays its plain text.
+- [x] #3 Selecting the mention opens that task in the Backlog surface.
+- [x] #4 The mention appears in Markdown messages and in text shown verbatim, and never inside code, an inline code span or an existing link.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -55,4 +55,16 @@ A task ID written in a message, such as ULT-15, should show the task's title and
 Research (conversation #8512): the chat already renders #123 as a chip, and that is the model. Mentions are found by remarkMentions in web/src/components/ai/mentions.ts, which makes a #conversation-<id> link; MessageResponse and MentionText in web/src/components/ai/message.tsx apply it; extensions/conversations/mention.tsx renders the chip with FeatureTag, the title and a gray #id, and opens the conversation on click. An unknown id returns core and stays its text. A web extension can contribute only a link renderer, so the core needs the rule that turns a task token into a link. The ledger prefix comes from backlog/config.yml (task_prefix: ULT), and core must not hard-code it.
 
 Replaced the first criteria (they were about the board, which already shows the title; that was the wrong reading).
+
+Built and landed as d827447e in /repo/src. Core: mentions.ts adds taskMentionPattern, taskMentionHref and parseTaskMention, splitMentions returns {href, text} parts for both kinds, and remarkMentions makes a #task-<id> link; message.tsx gives a task mention its text as core, so an ID the ledger does not hold renders as written. Extension: extensions/backlog/mention.tsx renders the chip from the board action, and web.tsx registers it as the link renderer.
+
+Decision on the label: the chip shows the task's first label in the board card's own tag style, then the title, then the gray ID. The task type is not shown, since the board read carries labels, not the type.
+
+Evidence: pnpm check passes. test/web/mentions.test.ts covers the pattern (paths, URLs and longer words stay text) and the remark pass (code, inline code and links keep their text). extensions/backlog/test/web/mention.test.ts renders the chip: label, title, ID, case-insensitive match, and an unknown ID as its text. extensions/backlog/test/e2e/mentions.test.ts drives a browser against a temp ledger: a sent message shows one chip with ui, the title and TASK-1, ZZZ-9 stays text, and a click opens the task detail on the Backlog surface with no console errors. 462 tests in test/web, conversations, backlog and limits pass.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+A task ID written in a message renders as the task's chip: its first label, its title and the gray ID, the shape a conversation mention has, and a click opens the task on the Backlog surface. It works in Markdown messages and in text shown verbatim, an ID the ledger does not hold keeps its plain text, and code, inline code and existing links are never rewritten. The ledger's prefix is not hard-coded in the core: the backlog extension decides which ID exists. Landed as d827447e.
+<!-- SECTION:FINAL_SUMMARY:END -->
