@@ -192,8 +192,8 @@ async function ask(
       ...(thinking && thinking !== 'off' ? { reasoning: thinking } : {}),
       maxTokens: Math.min(ASK_TOKENS, model.maxTokens || ASK_TOKENS),
       signal,
-      // A session-scoped provider (opencode-go) refuses a request without this id, and the other two options keep
-      // the call out of the chat's continuation and cache.
+      // A session-scoped provider (opencode-go) refuses a request without this id. The other two are the options the
+      // summary path pairs with it (`summary.ts:286`), so this one-shot call does not continue the chat's thread.
       ...(sessionId && { sessionId, disableContinuation: true, cacheRetention: 'none' as const }),
     },
   )

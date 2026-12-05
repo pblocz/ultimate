@@ -17,7 +17,6 @@ it('carries the conversation session on the pre-compaction summary', async () =>
   try {
     const id = ROOT_CONVERSATION_ID
     await seedTally(server.harness)
-    await server.harness.commit((tx) => tx.doc(ProviderDoc, id), context)
     const session = (await server.harness.snapshot(ProviderDoc, id, context))!.sessionId
     await server.harness.commit(async (tx) => {
       for (let n = 0; n < 8; n++)
