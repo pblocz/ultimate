@@ -1,6 +1,11 @@
 ---
 name: branch-work
-description: Procedure to delegate long, interactive work through a branch, for coding, research, or other tasks. It covers the brief, steering, waiting, assessment, delegation, and the report. Use as the standing agent before you start, brief, or steer a branch. Use as a branch coordinator before assessment, delegation, or submission, and on watchdog.failure. Do not use for a small task that you do yourself.
+description: >
+  Guidance for running a branch for coding, research, or other work.
+  Use as the standing agent before you start, brief, or steer a branch.
+  Use as the coordinator when you start or resume work in a branch.
+  Use the recovery section on watchdog.failure.
+  Do not use for small tasks done directly outside a branch.
 ---
 
 # Branch work
