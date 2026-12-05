@@ -22,6 +22,19 @@ Use a short title. State the size, goal, the user's words, constraints, and the 
 
 A small, clear task in a branch needs focused work and checks, not an epic or a team. For a feature, an open question, or an exploration, assess before you do the work, unless the user asked you to start without an assessment.
 
+## One stream of work per branch
+
+A branch holds one stream of work: one subject, its plan, its review, and the work that grows from them. Give the branch work only when its context helps that work, and keep it going while each next step builds on what it already holds. Do not add a second stream, whatever the user asks inside that branch.
+
+A follow-up belongs to the stream when the branch's context makes it better: a plan, a review of that plan, its implementation, a fix, a detail, a question about that work, or a decision on it. Other work is a new branch, or a task the starter handles itself, even when the branch could answer it.
+
+Ask one question: does this branch's context make this work better? If not, it is another stream.
+
+When a request for other work arrives in a running branch:
+
+- The branch names it as outside its scope, and does not take it.
+- The starter answers it in the root, or starts a separate branch for it.
+
 ## Assess
 
 Read the sources that apply: project instructions, documents, data, or code. Support claims with references, measurements, or command results. Give a one-line verdict. State the size and why, your recommendation, one simpler alternative, and the risks and effects on the user. Number the open decisions, letter their options, and state your picks.
