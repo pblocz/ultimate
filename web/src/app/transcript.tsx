@@ -170,7 +170,12 @@ export function Transcript({ dock }: { dock?: boolean }) {
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <Conversation className="min-h-0" contextRef={stick} key={id} resize="instant">
-        <ConversationContent className={cn(column(dock), 'gap-3 pt-6 pb-10')} data-ui="transcript">
+        {/* Never sideways: a sideways swipe on the transcript opens a drawer (`useDrawerDrag`). */}
+        <ConversationContent
+          className={cn(column(dock), 'gap-3 pt-6 pb-10')}
+          data-ui="transcript"
+          scrollClassName="overflow-x-hidden overflow-y-auto"
+        >
           <TranscriptEntries />
         </ConversationContent>
         <ConversationScrollButton />

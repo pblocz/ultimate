@@ -8,8 +8,8 @@ import {
   PanelRightOpenIcon,
   PlusIcon,
 } from 'lucide-react'
-import { useContext, useLayoutEffect, useRef, useState } from 'react'
-import type { PointerEvent, ReactNode, TouchEvent } from 'react'
+import { useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import type { PointerEvent, ReactNode, RefObject } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -36,6 +36,8 @@ import { overlays, useViewport } from '../sdk/viewport.ts'
 import { ExtensionBoundary, Slot } from './boundary.tsx'
 import { Composer } from './composer.tsx'
 import { setStatusTarget } from './status-target.ts'
+import { blocked, decide, settle, speed } from './swipe.ts'
+import type { Sample } from './swipe.ts'
 import { IconButton } from './header.tsx'
 import { useSurfaceId } from './surface.ts'
 import { Transcript } from './transcript.tsx'
@@ -162,71 +164,185 @@ function useMountRegion(region: 'sidebar' | 'panels') {
   useLayoutEffect(() => layout.mount(region), [region])
 }
 
+/** One touch that may become a drawer drag. */
+interface Drag {
+  x: number
+  y: number
+  at: number
+  /** The sign of the finger's sideways travel that completes the drag: 1 or -1. */
+  towards: number
+  open: boolean
+  width: number
+  /** Where the finger was when the touch became a swipe; the drawer follows it from there. */
+  from?: number
+  samples: Sample[]
+}
+
+/**
+ * The drawer drag of an `Overlay`: shut, a sideways swipe on the shown surface's `main` towards the drawer's far side
+ * opens it; open, a swipe on the drawer or the strip beside it towards its edge closes it. The drawer follows the
+ * finger, and a release opens or closes it (`settle`) or springs back. Native passive listeners on the document: a
+ * scroll never waits for them, and touches in portals (menus, dialogs) are not the drawer's. While the drawer follows
+ * a finger, returns its `offset` from where it rests, in px, and how far open it is (`shown`, 0 to 1).
+ */
+function useDrawerDrag({
+  side,
+  open,
+  panel,
+  shade,
+  onDrag,
+  onOpen,
+  onClose,
+}: {
+  side: 'left' | 'right'
+  open: boolean
+  panel: RefObject<HTMLElement | null>
+  shade: RefObject<HTMLElement | null>
+  onDrag: () => void
+  onOpen: () => void
+  onClose: () => void
+}) {
+  const [follow, setFollow] = useState<{ offset: number; shown: number }>()
+  const touch = useRef<Drag>(undefined)
+  const inward = side === 'left' ? 1 : -1
+  const cancel = () => {
+    touch.current = undefined
+    setFollow(undefined)
+  }
+
+  const start = useEffectEvent((event: globalThis.TouchEvent) => {
+    cancel()
+    const target = event.target
+    const aside = panel.current
+    if (event.touches.length !== 1 || !(target instanceof Element) || !aside) return
+    const mine = aside.contains(target) || !!shade.current?.contains(target)
+    const root = open ? (mine ? aside.parentElement : undefined) : target.closest('#app main')
+    if (!root || blocked(target, root)) return
+    const { clientX: x, clientY: y } = event.touches[0]
+    touch.current = {
+      x,
+      y,
+      at: event.timeStamp,
+      towards: open ? -inward : inward,
+      open,
+      width: aside.offsetWidth,
+      samples: [],
+    }
+  })
+  const move = useEffectEvent((event: globalThis.TouchEvent) => {
+    const drag = touch.current
+    if (!drag) return
+    if (event.touches.length !== 1) return cancel()
+    const { clientX: x, clientY: y } = event.touches[0]
+    if (drag.from === undefined) {
+      const decision = decide({ dx: x - drag.x, dy: y - drag.y, ms: event.timeStamp - drag.at })
+      if (decision === undefined) return
+      if (decision !== 'swipe' || Math.sign(x - drag.x) !== drag.towards) return cancel()
+      drag.from = x
+      onDrag()
+    }
+    drag.samples.push({ x, at: event.timeStamp })
+    if (drag.samples.length > 8) drag.samples.shift()
+    const travel = Math.min(Math.max((x - drag.from) * drag.towards, 0), drag.width)
+    const part = travel / (drag.width || 1)
+    setFollow({ offset: travel * drag.towards, shown: drag.open ? 1 - part : part })
+  })
+  const end = useEffectEvent((event: globalThis.TouchEvent) => {
+    const drag = touch.current
+    cancel()
+    if (drag?.from === undefined || event.type === 'touchcancel') return
+    const x = event.changedTouches[0]?.clientX ?? drag.samples.at(-1)?.x ?? drag.from
+    const travel = (x - drag.from) * drag.towards
+    if (!settle({ travel, velocity: speed(drag.samples) * drag.towards })) return
+    if (!drag.open) {
+      // The keyboard would stay up over the drawer.
+      const focused = document.activeElement
+      if (focused instanceof HTMLElement && focused.closest('input, textarea, [contenteditable]'))
+        focused.blur()
+      onOpen()
+    } else onClose()
+  })
+
+  useEffect(() => {
+    const options = { passive: true }
+    document.addEventListener('touchstart', start, options)
+    document.addEventListener('touchmove', move, options)
+    document.addEventListener('touchend', end, options)
+    document.addEventListener('touchcancel', end, options)
+    return () => {
+      document.removeEventListener('touchstart', start)
+      document.removeEventListener('touchmove', move)
+      document.removeEventListener('touchend', end)
+      document.removeEventListener('touchcancel', end)
+    }
+  }, [])
+
+  return follow
+}
+
 /**
  * A region over the conversation, sliding in from `side` at most of the window's width; the strip of conversation
- * beside it closes it on a tap, and so does a swipe towards its edge. Its content stays mounted once it has opened.
+ * beside it closes it on a tap. A sideways swipe opens and closes it (`useDrawerDrag`). Its content mounts when it
+ * first opens, or when a swipe starts to open it, and then stays mounted.
  */
 function Overlay({
   side,
   open,
+  onOpen,
   onClose,
   className,
   children,
 }: {
   side: 'left' | 'right'
   open: boolean
+  onOpen: () => void
   onClose: () => void
   className?: string
   children: ReactNode
 }) {
   const [opened, setOpened] = useState(open)
   if (open && !opened) setOpened(true)
-  const [drag, setDrag] = useState<number>()
-  const touch = useRef<{ x: number; y: number; swipe?: boolean }>(undefined)
-  const sign = side === 'left' ? -1 : 1
-
-  const start = (event: TouchEvent) => {
-    const { clientX: x, clientY: y } = event.touches[0]
-    touch.current = { x, y }
-  }
-  const move = (event: TouchEvent) => {
-    const from = touch.current
-    if (!from) return
-    const dx = event.touches[0].clientX - from.x
-    const dy = event.touches[0].clientY - from.y
-    // The first clear movement decides between a swipe and a scroll.
-    if (from.swipe === undefined && Math.hypot(dx, dy) > 8) from.swipe = Math.abs(dx) > Math.abs(dy)
-    if (from.swipe) setDrag(Math.max(0, dx * sign) * sign)
-  }
-  const end = () => {
-    if (drag !== undefined && Math.abs(drag) > 64) onClose()
-    touch.current = undefined
-    setDrag(undefined)
-  }
+  const panel = useRef<HTMLElement>(null)
+  const shade = useRef<HTMLDivElement>(null)
+  const follow = useDrawerDrag({
+    side,
+    open,
+    panel,
+    shade,
+    onDrag: () => setOpened(true),
+    onOpen,
+    onClose,
+  })
+  const dragging = follow !== undefined
 
   return (
-    <div className={cn('fixed inset-0 z-40', !open && 'pointer-events-none')} inert={!open}>
+    <div
+      className={cn('fixed inset-0 z-40', !open && 'pointer-events-none')}
+      data-ui={`drawer-${side}`}
+      inert={!open}
+    >
       <div
         aria-hidden
         className={cn(
           'absolute inset-0 bg-black/50 transition-opacity duration-300',
           open ? 'opacity-100' : 'opacity-0',
+          dragging && 'transition-none',
         )}
         onClick={onClose}
+        ref={shade}
+        style={follow && { opacity: follow.shown }}
       />
       <aside
         className={cn(
           'absolute inset-y-0 flex w-[85%] max-w-[26rem] flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-2xl shadow-black/40 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
           side === 'left' ? 'left-0 border-r' : 'right-0 border-l',
           !open && (side === 'left' ? '-translate-x-full' : 'translate-x-full'),
-          drag !== undefined && 'transition-none',
+          dragging && 'transition-none',
           className,
         )}
-        onTouchCancel={end}
-        onTouchEnd={end}
-        onTouchMove={move}
-        onTouchStart={start}
-        style={drag ? { transform: `translateX(${drag}px)` } : undefined}
+        ref={panel}
+        // Over the class's `translate`, from where the drawer rests.
+        style={follow && { transform: `translateX(${follow.offset}px)` }}
       >
         {opened && children}
       </aside>
@@ -251,7 +367,13 @@ export function Sidebar() {
   const look = 'overflow-y-auto border-sidebar-border bg-sidebar text-sidebar-foreground'
   if (overlays('sidebar', viewport))
     return (
-      <Overlay className={look} onClose={actions.toggleSidebar} open={open} side="left">
+      <Overlay
+        className={look}
+        onClose={actions.toggleSidebar}
+        onOpen={actions.toggleSidebar}
+        open={open}
+        side="left"
+      >
         <Slot name="sidebar" />
       </Overlay>
     )
@@ -443,6 +565,7 @@ export function Panels() {
       <Overlay
         className="border-border/70 bg-sidebar"
         onClose={actions.closePanel}
+        onOpen={() => actions.openPanel()}
         open={open}
         side="right"
       >
