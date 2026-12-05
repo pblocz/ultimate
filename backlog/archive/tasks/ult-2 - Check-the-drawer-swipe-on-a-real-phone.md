@@ -4,6 +4,7 @@ title: Check the drawer swipe on a real phone
 status: To Do
 assignee: []
 created_date: '2026-12-05T18:37:22Z'
+updated_date: '2026-12-05T18:52:17Z'
 labels:
   - phone
 dependencies: []
@@ -32,3 +33,9 @@ The swipe landed and works in the running app, but three behaviours were never e
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Removed: the user did not ask for this task. The untested phone cases it described stay recorded in ULT-1's final summary. Archived so it leaves the board while the reason stays.
+<!-- SECTION:NOTES:END -->

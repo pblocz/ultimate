@@ -4,6 +4,7 @@ title: Show the project ledger in the right panel
 status: To Do
 assignee: []
 created_date: '2026-12-05T18:37:23Z'
+updated_date: '2026-12-05T18:46:56Z'
 labels:
   - ui
   - ledger
@@ -33,3 +34,9 @@ The ledger is markdown in /repo/src/backlog, so reading it today means watching 
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Rejected by the user: they never asked for a side panel for the ledger. The browser board stays unexposed because it is unauthenticated, and a panel is not wanted. Archived so it leaves the board while the reason stays.
+<!-- SECTION:NOTES:END -->

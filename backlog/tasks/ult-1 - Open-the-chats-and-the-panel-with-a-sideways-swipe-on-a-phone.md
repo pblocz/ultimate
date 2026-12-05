@@ -4,7 +4,7 @@ title: Open the chats and the panel with a sideways swipe on a phone
 status: Done
 assignee: []
 created_date: '2026-12-05T18:37:08Z'
-updated_date: '2026-12-05T18:37:08Z'
+updated_date: '2026-12-05T18:52:17Z'
 labels:
   - ui
   - phone
@@ -45,5 +45,5 @@ Decision: swipe from anywhere, not an edge zone; the user rejected the edge. Ris
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-A sideways swipe anywhere on the conversation opens the chats (rightwards) and the right panel (leftwards), and follows the finger; the existing drag closes them. The rules live in web/src/app/swipe.ts: DECIDE 12 px, twice as sideways as vertical, COMMIT 64 px, FLICK 0.5 px/ms, LONG_PRESS 350 ms, plus blocked() for inputs, the composer, sideways scrollers, a live selection and open popovers. Verified: pnpm check, test/web (322), test/e2e/swipe-web.test.ts 3/3, test/e2e/ordinary-web.test.ts. Not verified: accidental opens during a fast scroll and Android gesture navigation, which are ULT-2. Landed in ulti-agent-main as e51bbba9.
+A sideways swipe anywhere on the conversation opens the chats (rightwards) and the right panel (leftwards), and follows the finger; the existing drag closes them. The rules live in web/src/app/swipe.ts: DECIDE 12 px, twice as sideways as vertical, COMMIT 64 px, FLICK 0.5 px/ms, LONG_PRESS 350 ms, plus blocked() for inputs, the composer, sideways scrollers, a live selection and open popovers. Verified: pnpm check, test/web (322), test/e2e/swipe-web.test.ts 3/3, test/e2e/ordinary-web.test.ts. Not verified on a real phone: accidental opens during a fast scroll, and Android gesture navigation. Landed in ulti-agent-main as e51bbba9.
 <!-- SECTION:FINAL_SUMMARY:END -->
