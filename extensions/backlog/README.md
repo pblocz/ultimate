@@ -1,4 +1,4 @@
-Browse the project's Backlog.md tasks and milestone progress without changing the ledger.
+Browse the project's Backlog.md tasks and milestone progress, and write the ledger through the Backlog CLI with a commit in the checkout that holds it.
 
 # Backlog
 
@@ -12,4 +12,43 @@ The Ultimate host needs the `backlog` executable and an existing ledger. The def
 }
 ```
 
-The surface checks for changes every two seconds while it is visible. It calls the CLI again only when the ledger files change. The extension does not start the Backlog.md web server or run commands that modify the ledger.
+The surface checks for changes every two seconds while it is visible. It calls the CLI again only when the ledger files change. The surface never writes the ledger.
+
+## Where the ledger is
+
+One rule decides where a read or a write runs. The extension resolves the ledger folder from `backlog.root`, then asks git which checkout holds it. When that checkout is a linked worktree, the extension takes the main worktree from `git worktree list --porcelain` and carries the ledger's path relative to the worktree across to it. A conversation that works in a worktree therefore reads and writes the main checkout's ledger, and the worktree stays clean. For a submodule, git names the main worktree by its git directory, so the extension reads the working tree from that repository's `core.worktree`.
+
+The `location` action reports `ledger`, `checkout` and `branch` for the current project, so you can see where a write will land.
+
+## Writing through the tool
+
+The `backlog` agent tool is the only way an agent writes the ledger. Its actions are:
+
+- `create {title, description?, labels?, priority?, milestone?, parent?, deps?}` starts a task in the default status.
+- `edit {id, status?, assignee?, notes?, plan?, acceptanceCriteria?}` appends `notes`, replaces `plan`, and adds `acceptanceCriteria`.
+- `close {id, summary, checkAcceptance?, checkDefinitionOfDone?}` writes the final summary, checks the items it names by their 1-based index, and moves the task to the last configured status.
+
+Every write runs the Backlog CLI in the located ledger folder, so the CLI is the only writer of ledger files. The extension then commits in the checkout that holds the ledger, on that checkout's branch, with a message that says what changed:
+
+```
+Ledger: create ULT-11 - <title>
+Ledger: edit ULT-10 - status In Progress
+Ledger: close ULT-10
+```
+
+Two things happen instead of a commit:
+
+- Nothing changed in the ledger folder: the write reports that it has nothing to commit.
+- The checkout cannot commit: the write fails before the CLI runs when git knows no checkout for the ledger, or when that checkout is on a detached HEAD. The message names the checkout and says what to do.
+
+Only the ledger folder is committed, so pending changes of other paths stay as they are. `autoCommit` stays off in the ledger's `backlog/config.yml`: the extension commits, not the CLI.
+
+## Reading from an agent
+
+The read actions take no ledger write:
+
+- `board` returns the status columns, the tasks and the milestone progress.
+- `task` takes a task ID and returns its description, acceptance criteria, definition of done, plan, notes, comments and summary.
+- `location` returns where the ledger is, which checkout holds it and on which branch a write commits.
+
+An agent calls them in codemode, for example `ultimate.action('backlog', 'task', 'ULT-10')`.

@@ -1,8 +1,25 @@
-import { mkdir, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+// fast-test-reason: a ledger write is committed in a real git checkout, so these tests make real temporary repositories and real linked worktrees. The Backlog CLI itself is scripted.
+import { execFile } from 'node:child_process'
+import type { ExecFileOptions } from 'node:child_process'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { join, relative } from 'node:path'
+import { promisify } from 'node:util'
+import type { Context } from '@earendil-works/chord/context'
+import type { ToolExecutionApi } from '@earendil-works/pi-durable'
+import { exec } from '@ultimate/lib/exec.ts'
 import { temp } from '@ultimate/test/helpers.ts'
 import { describe, expect, it, vi } from 'vitest'
-import { actions } from '../server.ts'
+import { actions, backlogTool } from '../server.ts'
+
+vi.mock('@ultimate/lib/exec.ts', async (original) => ({
+  ...(await original<typeof import('@ultimate/lib/exec.ts')>()),
+  exec: vi.fn<typeof exec>(),
+}))
+
+const git = async (cwd: string, ...args: string[]) => {
+  const { stdout } = await promisify(execFile)('git', args, { cwd, encoding: 'utf8' })
+  return stdout
+}
 
 const summary = {
   id: 'WORK-1.2',
@@ -26,8 +43,50 @@ const detail = {
   dependencies: ['WORK-1.1'],
   subtasks: [],
 }
+const reads: Record<string, string> = {
+  'task list --json': JSON.stringify({ kind: 'task-list', tasks: [summary] }),
+  'config get statuses': 'Ready, Building, Done\n',
+  'milestone list --show-completed --plain':
+    'Active milestones (1):\n  m-2: First: read only (1/3 done)\n\nCompleted milestones (1):\n  m-1: Setup (2/2 done)\n',
+  'task view WORK-1.2 --json': JSON.stringify({
+    kind: 'task-view',
+    task: { ...detail, path: 'ledger/private-path.md' },
+  }),
+}
 
-type Context = Parameters<(typeof actions)['board']>[1]
+const LEDGER = 'backlog'
+const TASK = 'work-1.2 - Open-the-board.md'
+
+/** What the Backlog CLI says and does beyond the reads above: a write changes the ledger folder it runs in. */
+type Script = (args: readonly string[], cwd: string) => string | Promise<string>
+
+/** Runs what the extension runs: git for real in the checkout it was given, and the scripted Backlog CLI. */
+function runner(script?: Script) {
+  return async (
+    command: string,
+    args: readonly string[] = [],
+    options?: ExecFileOptions,
+  ): Promise<{ stdout: string; stderr: string }> => {
+    const cwd = options?.cwd
+    if (typeof cwd !== 'string') throw new Error(`Expected a working directory for ${command}`)
+    if (command === 'git') return { stdout: await git(cwd, ...args), stderr: '' }
+    expect(command).toBe('backlog')
+    const key = args.join(' ')
+    const stdout = reads[key] ?? (await script?.(args, cwd))
+    if (stdout === undefined) throw new Error(`Unexpected CLI command: ${key}`)
+    return { stdout, stderr: '' }
+  }
+}
+
+const cliCalls = (fake: { mock: { calls: unknown[][] } }) =>
+  fake.mock.calls.filter(([command]) => command === 'backlog')
+
+type ActionContext = Parameters<(typeof actions)['board']>[1]
+
+/** An action context whose commands run as a host runs them. */
+function actionContext(host: ActionContext['host'], run = runner()): ActionContext {
+  return { exec: vi.fn<ActionContext['exec']>(run), signal: new AbortController().signal, host }
+}
 
 async function fixture(
   settings: 'default' | 'relative' | 'absolute' = 'default',
@@ -42,34 +101,81 @@ async function fixture(
     await writeFile(join(cwd, 'config.yml'), 'statuses: [Ready, Building, Done]\n')
     await writeFile(file, 'task')
   }
-  const exec = vi.fn<Context['exec']>(async (command, args, options) => {
-    expect(command).toBe('backlog')
-    expect(options?.cwd).toBe(cwd)
-    const output: Record<string, string> = {
-      'task list --json': JSON.stringify({ kind: 'task-list', tasks: [summary] }),
-      'config get statuses': 'Ready, Building, Done\n',
-      'milestone list --show-completed --plain':
-        'Active milestones (1):\n  m-2: First: read only (1/3 done)\n\nCompleted milestones (1):\n  m-1: Setup (2/2 done)\n',
-      'task view WORK-1.2 --json': JSON.stringify({
-        kind: 'task-view',
-        task: { ...detail, path: 'ledger/private-path.md' },
-      }),
-    }
-    const stdout = output[args.join(' ')]
-    if (stdout === undefined) throw new Error(`Unexpected CLI command: ${args.join(' ')}`)
-    return { stdout, stderr: '' }
-  })
-  const ctx: Context = {
-    exec,
+  const commands = vi.fn<ActionContext['exec']>(runner())
+  const ctx: ActionContext = {
+    exec: commands,
     signal: new AbortController().signal,
     host: {
       projectRoot,
-      projectSettings: async (): ReturnType<Context['host']['projectSettings']> =>
-        settings === 'default' ? {} : { backlog: { root: settings === 'absolute' ? cwd : folder } },
+      projectSettings: async (): ReturnType<ActionContext['host']['projectSettings']> =>
+        settings === 'default'
+          ? {}
+          : { backlog: { root: settings === 'absolute' ? cwd : folder } },
     },
   }
-  return { ctx, exec, file }
+  return { ctx, exec: commands, file }
 }
+
+/** A repository with a ledger that holds one committed task. */
+async function repository() {
+  const root = await temp()
+  await git(root, 'init', '--quiet', '--initial-branch=main')
+  await git(root, 'config', 'user.name', 'Test')
+  await git(root, 'config', 'user.email', 'test@example.com')
+  return root
+}
+
+async function ledgerIn(root: string) {
+  const dir = join(root, LEDGER)
+  await mkdir(join(dir, 'tasks'), { recursive: true })
+  await writeFile(
+    join(dir, 'config.yml'),
+    'statuses: ["To Do", "In Progress", Done"]\nauto_commit: false\n',
+  )
+  await writeFile(join(dir, 'tasks', TASK), 'The task.\n')
+  await git(root, 'add', '-A')
+  await git(root, 'commit', '--quiet', '-m', 'Initial')
+  return dir
+}
+
+/** The tool as the running host installs it, for a project root and the scripted CLI. */
+function tool(projectRoot: string) {
+  const host = {
+    projectRoot,
+    projectSettings: async (): Promise<{ backlog: { root: string } }> => ({
+      backlog: { root: LEDGER },
+    }),
+  }
+  const registration = backlogTool(host)
+  return async (args: Parameters<typeof registration.execute>[0]) => {
+    const result = await registration.execute(args, {} as ToolExecutionApi, {
+      abortSignal: undefined,
+    } as unknown as Context)
+    const output = result.output?.[0]
+    return { text: output && 'text' in output ? output.text : '' }
+  }
+}
+
+const subject = async (root: string) => (await git(root, 'log', '-1', '--pretty=%s')).trim()
+const shortHead = async (root: string) => (await git(root, 'rev-parse', '--short', 'HEAD')).trim()
+const status = async (root: string) => (await git(root, 'status', '--porcelain')).trim()
+
+/** The writes the task needs: the CLI writes the ledger files, so the script does too. */
+const writeTask: Script = async (args, cwd) => {
+  if (args[0] === 'task' && args[1] === 'create') {
+    await writeFile(join(cwd, 'tasks', 'work-2 - A-new-task.md'), 'A new task.\n')
+    return 'Created task WORK-2\nFile: tasks/work-2 - A-new-task.md\n'
+  }
+  if (args[0] === 'task' && args[1] === 'edit') {
+    const file = join(cwd, 'tasks', TASK)
+    await writeFile(file, `${await readFile(file, 'utf8')}\n${args.slice(3).join(' ')}\n`)
+    return `Updated task ${args[2]}\n`
+  }
+  throw new Error(`Unexpected CLI command: ${args.join(' ')}`)
+}
+
+/** A CLI that reports an edit and leaves every file as it was. */
+const noChange: Script = () => 'Updated task WORK-1.2\n'
 
 describe('Backlog reads', () => {
   it('keeps the configured order and includes active and completed milestone progress', async () => {
@@ -88,21 +194,42 @@ describe('Backlog reads', () => {
   })
 
   it('skips the CLI for an unchanged ledger and detects an in-place task edit', async () => {
-    const { ctx, exec, file } = await fixture()
+    const { ctx, exec: fake, file } = await fixture()
     const before = await actions.board(null, ctx)
     expect(await actions.board(null, ctx)).toEqual(before)
-    expect(exec).toHaveBeenCalledTimes(3)
+    expect(cliCalls(fake)).toHaveLength(3)
     await writeFile(file, 'task after edit')
     const after = await actions.board(null, ctx)
     expect(after).not.toEqual(before)
-    expect(exec).toHaveBeenCalledTimes(6)
+    expect(cliCalls(fake)).toHaveLength(6)
   })
 
   it('returns the selected subtask and no local source path', async () => {
-    const { ctx, exec } = await fixture('absolute')
+    const { ctx, exec: fake } = await fixture('absolute')
     expect(await actions.task('WORK-1.2', ctx)).toEqual({ state: 'ready', data: detail })
     expect(() => actions.task('--help', ctx)).toThrow('Expected a Backlog task ID')
-    expect(exec).toHaveBeenCalledTimes(1)
+    expect(cliCalls(fake)).toHaveLength(1)
+  })
+
+  it('reports where the ledger is from the project setting, absolute or project-relative', async () => {
+    const root = await repository()
+    const dir = await ledgerIn(root)
+    const source = {
+      projectRoot: root,
+      projectSettings: async () => ({ backlog: { root: dir } }),
+    } as unknown as ActionContext['host']
+    expect(await actions.location(null, actionContext(source))).toEqual({
+      ledger: dir,
+      checkout: root,
+      branch: 'main',
+    })
+
+    const projectRelative = await fixture('relative')
+    expect(await actions.location(null, projectRelative.ctx)).toEqual({
+      ledger: join(projectRelative.ctx.host.projectRoot, 'planning/backlog'),
+      checkout: null,
+      branch: null,
+    })
   })
 
   it('distinguishes an empty ledger from a missing ledger, missing CLI, and CLI failure', async () => {
@@ -110,15 +237,15 @@ describe('Backlog reads', () => {
     await expect(actions.board(null, absent.ctx)).resolves.toMatchObject({
       state: 'missing-ledger',
     })
-    expect(absent.exec).not.toHaveBeenCalled()
+    expect(cliCalls(absent.exec)).toHaveLength(0)
 
-    const { ctx, exec } = await fixture()
-    exec.mockRejectedValue(Object.assign(new Error('spawn backlog ENOENT'), { code: 'ENOENT' }))
+    const { ctx, exec: fake } = await fixture()
+    fake.mockRejectedValue(Object.assign(new Error('spawn backlog ENOENT'), { code: 'ENOENT' }))
     await expect(actions.board(null, ctx)).resolves.toMatchObject({ state: 'missing-cli' })
-    exec.mockRejectedValue(new Error('exit 1'))
+    fake.mockRejectedValue(new Error('exit 1'))
     await expect(actions.board(null, ctx)).resolves.toMatchObject({ state: 'failed' })
 
-    exec.mockImplementation(async (_command, [group]) => ({
+    fake.mockImplementation(async (_command, [group]) => ({
       stdout:
         group === 'task'
           ? '{"kind":"task-list","tasks":[]}'
@@ -131,5 +258,144 @@ describe('Backlog reads', () => {
       state: 'ready',
       data: { tasks: [], milestones: [] },
     })
+  })
+})
+
+describe('Backlog writes', () => {
+  it('writes a task created in a linked worktree into the main checkout, committed on its branch', async () => {
+    const main = await repository()
+    const dir = await ledgerIn(main)
+    const linked = join(await temp(), 'linked')
+    await git(main, 'worktree', 'add', '--quiet', '-b', 'work', linked)
+
+    vi.mocked(exec).mockImplementation(runner(writeTask))
+    const { text } = await tool(linked)({
+      action: 'create',
+      title: 'A new task',
+      labels: ['ledger'],
+    })
+
+    // The ledger is the main checkout's, and the write committed there on its branch.
+    expect(await readFile(join(dir, 'tasks', 'work-2 - A-new-task.md'), 'utf8')).toBe(
+      'A new task.\n',
+    )
+    await expect(
+      readFile(join(linked, LEDGER, 'tasks', 'work-2 - A-new-task.md'), 'utf8'),
+    ).rejects.toThrow(/ENOENT/)
+    expect(await subject(main)).toBe('Ledger: create WORK-2')
+    expect(await git(main, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('main\n')
+    // The main checkout and the worktree it was written from are both clean, and the result says where it went.
+    expect(await status(main)).toBe('')
+    expect(await status(linked)).toBe('')
+    expect(text).toBe(
+      `Ledger: create WORK-2 in ${dir}; committed ${await shortHead(main)} in ${main} on main.`,
+    )
+  })
+
+  it('writes to a main worktree that git names by its git directory, as a submodule does', async () => {
+    const grader = await temp()
+    const main = join(await temp(), 'main')
+    await mkdir(main)
+    await git(main, 'init', '--quiet', '--separate-git-dir', join(grader, 'git'), '--initial-branch', 'main')
+    // A repository whose git directory holds the working tree elsewhere is a submodule, and git names its main
+    // worktree by the git directory. Its own config is then the only place that says where the working tree is.
+    await git(grader, '--git-dir', join(grader, 'git'), 'config', 'core.worktree', relative(join(grader, 'git'), main))
+    await git(main, 'config', 'user.name', 'Test')
+    await git(main, 'config', 'user.email', 'test@example.com')
+    const dir = await ledgerIn(main)
+    const linked = join(await temp(), 'linked')
+    await git(main, 'worktree', 'add', '--quiet', '-b', 'work', linked)
+
+    vi.mocked(exec).mockImplementation(runner(writeTask))
+    const { text } = await tool(linked)({ action: 'create', title: 'A new task' })
+
+    expect(await readFile(join(dir, 'tasks', 'work-2 - A-new-task.md'), 'utf8')).toBe('A new task.\n')
+    expect(await subject(main)).toBe('Ledger: create WORK-2')
+    expect(await git(main, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('main\n')
+    expect(await status(main)).toBe('')
+    expect(await status(linked)).toBe('')
+    expect(text).toBe(
+      `Ledger: create WORK-2 in ${dir}; committed ${await shortHead(main)} in ${main} on main.`,
+    )
+  })
+
+  it('commits an edit and a close with a message that says what changed', async () => {
+    const root = await repository()
+    await ledgerIn(root)
+    vi.mocked(exec).mockImplementation(runner(writeTask))
+    const call = tool(root)
+
+    const edited = await call({
+      action: 'edit',
+      id: 'WORK-1.2',
+      status: 'In Progress',
+      notes: 'Started.',
+    })
+    expect(edited.text).toContain('Ledger: edit WORK-1.2 - status In Progress, notes')
+    expect(await subject(root)).toBe('Ledger: edit WORK-1.2 - status In Progress, notes')
+
+    const closed = await call({
+      action: 'close',
+      id: 'WORK-1.2',
+      summary: 'Shipped.',
+      checkAcceptance: [1],
+      checkDefinitionOfDone: [1, 3],
+    })
+    expect(closed.text).toContain('Ledger: close WORK-1.2')
+    expect(await subject(root)).toBe('Ledger: close WORK-1.2')
+    // The close moves the task to the last configured status and checks the given items by index.
+    const file = await readFile(join(root, LEDGER, 'tasks', TASK), 'utf8')
+    expect(file).toContain(
+      '-s Done --final-summary Shipped. --check-ac 1 --check-dod 1 --check-dod 3',
+    )
+    expect(await status(root)).toBe('')
+  })
+
+  it('refuses a write when the checkout that holds the ledger is on a detached HEAD', async () => {
+    const root = await repository()
+    const dir = await ledgerIn(root)
+    await git(root, 'checkout', '--quiet', '--detach')
+    const script = vi.fn<Script>(writeTask)
+    vi.mocked(exec).mockImplementation(runner(script))
+
+    await expect(tool(root)({ action: 'edit', id: 'WORK-1.2', status: 'Done' })).rejects.toThrow(
+      `${root} holds the ledger on a detached HEAD, so the write cannot be committed on a branch. Check out a branch there (\`git -C ${root} switch <branch>\`) and run the write again.`,
+    )
+    // Nothing ran, so the ledger and the checkout are as they were.
+    expect(script).not.toHaveBeenCalled()
+    expect(await readFile(join(dir, 'tasks', TASK), 'utf8')).toBe('The task.\n')
+    expect(await status(root)).toBe('')
+  })
+
+  it('reports a write that leaves the ledger as it was, without a commit', async () => {
+    const root = await repository()
+    await ledgerIn(root)
+    vi.mocked(exec).mockImplementation(runner(noChange))
+    const head = (await git(root, 'rev-parse', 'HEAD')).trim()
+
+    const { text } = await tool(root)({ action: 'edit', id: 'WORK-1.2', status: 'In Progress' })
+    expect(text).toBe(
+      `Ledger: edit WORK-1.2 - status In Progress in ${join(root, LEDGER)}; nothing new to commit in ${root} on main.`,
+    )
+    expect((await git(root, 'rev-parse', 'HEAD')).trim()).toBe(head)
+  })
+
+  it('rejects a write that names no change, and a task without a usable argument', async () => {
+    const root = await repository()
+    await ledgerIn(root)
+    const call = tool(root)
+    await expect(call({ action: 'edit', id: 'WORK-1.2' })).rejects.toThrow(
+      'An edit needs one of status, assignee, notes, plan or acceptanceCriteria',
+    )
+    await expect(call({ action: 'create' })).rejects.toThrow('title is a non-empty text value')
+    await expect(call({ action: 'close', id: 'WORK-1.2' })).rejects.toThrow(
+      'summary is a non-empty text value',
+    )
+    await expect(call({ action: 'edit', id: '../etc', status: 'Done' })).rejects.toThrow(
+      'Expected a Backlog task ID',
+    )
+    await expect(call({ action: 'create', title: '--help' })).rejects.toThrow(
+      'title must not start with "-"',
+    )
   })
 })

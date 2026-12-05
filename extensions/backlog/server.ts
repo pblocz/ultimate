@@ -1,29 +1,168 @@
 import { createHash } from 'node:crypto'
-import { readdir, stat } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
-import { defineExtension } from '@earendil-works/pi-durable'
+import { readdir, realpath, stat } from 'node:fs/promises'
+import { join, relative, resolve } from 'node:path'
+import { defineExtension, defineTool } from '@earendil-works/pi-durable'
+import { arr, int, obj, opt, str } from '@earendil-works/pi-schema'
 import { implementAction } from '@ultimate/lib/actions.ts'
+import { exec } from '@ultimate/lib/exec.ts'
+import { strEnum } from '@ultimate/lib/schema.ts'
 import type { ActionContext } from '@ultimate/server/actions.ts'
-import { BoardAction, TaskAction } from './refs.ts'
-import type { Board, Milestone, ReadError, ReadResult, TaskDetail, TaskSummary } from './refs.ts'
+import type { ExtensionHost } from '@ultimate/server/extensions.ts'
+import { BoardAction, LocationAction, TaskAction } from './refs.ts'
+import type {
+  Board,
+  LedgerLocation,
+  Milestone,
+  ReadError,
+  ReadResult,
+  TaskDetail,
+  TaskSummary,
+} from './refs.ts'
 
-export default defineExtension({ name: 'backlog' })
-
+type Host = Pick<ExtensionHost, 'projectRoot' | 'projectSettings'>
 type Context = Pick<ActionContext, 'exec' | 'signal'> & {
   host: Pick<ActionContext['host'], 'projectRoot' | 'projectSettings'>
 }
+
+/** Runs a program without a shell and returns its standard output. The Backlog CLI and git both go through it. */
+type Run = (command: string, args: string[], cwd: string) => Promise<string>
+
+/** What a read or a write works from: the project settings, and a way to run the CLI and git. */
+type Source = { host: Host; run: Run; signal?: AbortSignal }
+
+/** The ledger folder, and the checkout that holds it: where a write is committed. */
+type Ledger = {
+  /** The ledger's folder in the main worktree, so a linked worktree writes the main checkout's ledger. */
+  root: string
+  /** The checkout that holds `root`; null when git knows no checkout that holds it. */
+  checkout: string | null
+  /** The branch of `checkout`; null on a detached HEAD or without a known checkout. */
+  branch: string | null
+}
+
+const TIMEOUT = 30_000
+const MAX_BUFFER = 4 * 1024 * 1024
 
 const codeOf = (error: unknown) =>
   error instanceof Error ? (error as NodeJS.ErrnoException).code : undefined
 const missing = (error: unknown) => ['ENOENT', 'ENOTDIR'].includes(codeOf(error) ?? '')
 
-async function ledgerRoot(ctx: Context) {
-  const settings = (await ctx.host.projectSettings()).backlog
-  const root = settings && typeof settings === 'object' && !Array.isArray(settings) && settings.root
-  return resolve(ctx.host.projectRoot, typeof root === 'string' && root.trim() ? root : 'backlog')
+/** The CLI's own last words, for a message that says why it failed. */
+function reasonOf(error: unknown) {
+  const stderr = (error as { stderr?: unknown } | null)?.stderr
+  const text =
+    (typeof stderr === 'string' && stderr.trim()) ||
+    (error instanceof Error ? error.message : '')
+  return text.trim().split(/\r?\n/).slice(-3).join(' ').slice(0, 300)
 }
 
-class ReadFailure extends Error {
+/** The ledger folder from `backlog.root`, resolved against the project root: `backlog/` when unset. */
+async function configuredRoot(host: Host) {
+  const settings = (await host.projectSettings()).backlog
+  const root =
+    settings && typeof settings === 'object' && !Array.isArray(settings) && settings.root
+      ? settings.root
+      : undefined
+  return resolve(host.projectRoot, typeof root === 'string' && root.trim() ? root : 'backlog')
+}
+
+/** The path git reported, resolved so that it compares with the ledger's own resolved path. */
+async function canonical(path: string) {
+  try {
+    return await realpath(path)
+  } catch {
+    // A path that does not exist cannot hold the ledger, so comparing it as given is enough.
+    return path
+  }
+}
+
+/** The worktrees of the repository that holds `dir`, main worktree first; empty when git knows none. */
+async function worktrees(run: Run, dir: string) {
+  let stdout: string
+  try {
+    stdout = await run('git', ['worktree', 'list', '--porcelain'], dir)
+  } catch {
+    // No git, or no repository: reads still work in place, and a write says it cannot commit.
+    return []
+  }
+  const found: { path: string; branch: string | null }[] = []
+  for (const line of stdout.split(/\r?\n/)) {
+    if (line.startsWith('worktree ')) {
+      found.push({ path: line.slice('worktree '.length), branch: null })
+    } else if (line.startsWith('branch refs/heads/')) {
+      const current = found.at(-1)
+      if (current) current.branch = line.slice('branch refs/heads/'.length)
+    }
+  }
+  return found
+}
+
+/** The checkout that holds `dir`: its working tree, its branch, and whether it is the main worktree. */
+type Checkout = { tree: string; branch: string | null; main: boolean }
+
+async function checkoutOf(run: Run, dir: string): Promise<Checkout | null> {
+  let paths: string
+  try {
+    paths = await run('git', ['rev-parse', '--show-toplevel', '--git-dir', '--git-common-dir'], dir)
+  } catch {
+    // No git, or no checkout that holds the ledger: reads still work in place, and a write says it cannot commit.
+    return null
+  }
+  const [tree = '', gitDir = '', commonDir = ''] = paths.trim().split(/\r?\n/)
+  // A linked worktree keeps its own git directory; the main worktree shares the repository's one.
+  const main = (await canonical(resolve(dir, gitDir))) === (await canonical(resolve(dir, commonDir)))
+  return { tree: resolve(dir, tree), branch: await branchOf(run, dir), main }
+}
+
+/** The branch the checkout at `dir` has checked out; null on a detached HEAD. */
+async function branchOf(run: Run, dir: string) {
+  try {
+    return (await run('git', ['symbolic-ref', '--short', '--quiet', 'HEAD'], dir)).trim() || null
+  } catch {
+    // A detached HEAD names no branch, and a write there has nowhere to commit.
+    return null
+  }
+}
+
+/** The main worktree: the one git names first, and its branch. */
+async function mainWorktree(run: Run, dir: string) {
+  const [first] = await worktrees(run, dir)
+  if (!first) return null
+  const path = await canonical(first.path)
+  if (await maybeStat(join(path, '.git'))) return { tree: path, branch: first.branch }
+  // git names a submodule's main worktree by its git directory, whose own config says where the working tree is.
+  try {
+    const configured = (
+      await run('git', ['--git-dir', path, 'config', '--get', 'core.worktree'], dir)
+    ).trim()
+    if (!configured) return null
+    return { tree: await canonical(resolve(path, configured)), branch: first.branch }
+  } catch {
+    // No git directory there, and no configured working tree: git named no usable checkout.
+    return null
+  }
+}
+
+/**
+ * Where the ledger is, and which checkout holds it. A ledger inside a linked worktree moves to the copy in the main
+ * worktree, with the same path relative to the checkout: the worktree stays clean and the ledger stays one ledger.
+ */
+async function locate(run: Run, host: Host): Promise<Ledger> {
+  const root = await canonical(await configuredRoot(host))
+  const here = await checkoutOf(run, root)
+  if (!here) return { root, checkout: null, branch: null }
+  if (here.main) return { root, checkout: here.tree, branch: here.branch }
+  const main = await mainWorktree(run, root)
+  if (!main) return { root, checkout: null, branch: null }
+  return {
+    root: resolve(main.tree, relative(here.tree, root)),
+    checkout: main.tree,
+    branch: main.branch,
+  }
+}
+
+/** A failure with a message the surface can show: a missing ledger, a missing CLI, or a CLI that failed. */
+class Failure extends Error {
   readonly state: ReadError['state']
 
   constructor(state: ReadError['state'], message: string) {
@@ -44,7 +183,7 @@ async function maybeStat(path: string) {
 async function ledgerConfig(root: string) {
   const config = await maybeStat(join(root, 'config.yml'))
   if (!config?.isFile()) {
-    throw new ReadFailure(
+    throw new Failure(
       'missing-ledger',
       'No Backlog ledger found. Set backlog.root to the folder that contains config.yml.',
     )
@@ -52,28 +191,33 @@ async function ledgerConfig(root: string) {
   return config
 }
 
-async function cli(ctx: Context, cwd: string, ...args: string[]) {
+async function cli(source: Source, cwd: string, ...args: string[]) {
   try {
-    return (await ctx.exec('backlog', args, { cwd, timeout: 5000 })).stdout
+    return await source.run('backlog', args, cwd)
   } catch (error) {
-    ctx.signal.throwIfAborted()
+    source.signal?.throwIfAborted()
     if (codeOf(error) === 'ENOENT') {
-      throw new ReadFailure(
+      throw new Failure(
         'missing-cli',
         'Backlog CLI not found. Install Backlog.md on the Ultimate host.',
       )
     }
-    throw new ReadFailure('failed', `The Backlog CLI could not run “backlog ${args.join(' ')}”.`)
+    throw new Failure(
+      'failed',
+      `The Backlog CLI could not run “backlog ${args.join(' ')}”. ${reasonOf(error)}`.trim(),
+    )
   }
 }
 
-async function read<T>(ctx: Context, load: (root: string) => Promise<T>): Promise<ReadResult<T>> {
+async function read<T>(
+  source: Source,
+  load: (ledger: Ledger) => Promise<T>,
+): Promise<ReadResult<T>> {
   try {
-    const data = await load(await ledgerRoot(ctx))
+    const data = await load(await locate(source.run, source.host))
     return { state: 'ready', data }
   } catch (error) {
-    ctx.signal.throwIfAborted()
-    if (error instanceof ReadFailure) return { state: error.state, message: error.message }
+    if (error instanceof Failure) return { state: error.state, message: error.message }
     return {
       state: 'failed',
       message: 'Could not read the ledger. Check its files and the Backlog CLI output.',
@@ -150,15 +294,23 @@ function milestonesOf(stdout: string): Milestone[] {
 
 let cached: Board | undefined
 
+const actionSource = (ctx: Context): Source => ({
+  host: ctx.host,
+  signal: ctx.signal,
+  run: async (command, args, cwd) =>
+    (await ctx.exec(command, args, { cwd, timeout: TIMEOUT })).stdout,
+})
+
 export const actions = {
-  [BoardAction.name]: implementAction(BoardAction, (_args, ctx: Context) =>
-    read(ctx, async (root) => {
+  [BoardAction.name]: implementAction(BoardAction, (_args, ctx: Context) => {
+    const source = actionSource(ctx)
+    return read(source, async ({ root }) => {
       const revision = await revisionOf(root)
       if (cached?.revision === revision) return cached
       const [list, order, milestones] = await Promise.all([
-        cli(ctx, root, 'task', 'list', '--json'),
-        cli(ctx, root, 'config', 'get', 'statuses'),
-        cli(ctx, root, 'milestone', 'list', '--show-completed', '--plain'),
+        cli(source, root, 'task', 'list', '--json'),
+        cli(source, root, 'config', 'get', 'statuses'),
+        cli(source, root, 'milestone', 'list', '--show-completed', '--plain'),
       ])
       const { kind, tasks } = JSON.parse(list) as { kind: string; tasks: TaskSummary[] }
       if (kind !== 'task-list' || !Array.isArray(tasks))
@@ -169,19 +321,20 @@ export const actions = {
       const statuses = [...new Set([...configured, ...summaries.map(({ status }) => status)])]
       cached = { revision, statuses, tasks: summaries, milestones: milestonesOf(milestones) }
       return cached
-    }),
-  ),
+    })
+  }),
 
   [TaskAction.name]: implementAction(TaskAction, (id, ctx: Context) => {
     if (typeof id !== 'string' || !/^[a-z0-9][a-z0-9_-]*-\d+(?:\.\d+)*$/i.test(id)) {
       throw new Error('Expected a Backlog task ID')
     }
-    return read(ctx, async (root): Promise<TaskDetail> => {
+    const source = actionSource(ctx)
+    return read(source, async ({ root }): Promise<TaskDetail> => {
       await ledgerConfig(root)
-      const stdout = await cli(ctx, root, 'task', 'view', id, '--json')
+      const stdout = await cli(source, root, 'task', 'view', id, '--json')
       const { kind, task } = JSON.parse(stdout) as { kind: string; task: TaskDetail }
       if (kind !== 'task-view' || task?.id.toLowerCase() !== id.toLowerCase()) {
-        throw new ReadFailure('failed', 'The Backlog CLI did not return the selected task.')
+        throw new Failure('failed', 'The Backlog CLI did not return the selected task.')
       }
       const {
         description,
@@ -208,4 +361,241 @@ export const actions = {
       }
     })
   }),
+
+  [LocationAction.name]: implementAction(LocationAction, async (_args, ctx: Context) => {
+    const { root, checkout, branch } = await locate(actionSource(ctx).run, ctx.host)
+    return { ledger: root, checkout, branch } satisfies LedgerLocation
+  }),
+}
+
+const TASK_ID = /^[a-z0-9][a-z0-9_-]*-\d+(?:\.\d+)*$/i
+/** An argument that the CLI reads as one: a value that starts with `-` would be taken for an option. */
+const value = (text: unknown, field: string) => {
+  if (typeof text !== 'string' || !text.trim())
+    throw new Error(`${field} is a non-empty text value`)
+  if (text.startsWith('-')) throw new Error(`${field} must not start with "-"`)
+  return text
+}
+const taskId = (id: unknown) => {
+  if (typeof id !== 'string' || !TASK_ID.test(id)) throw new Error('Expected a Backlog task ID')
+  return id
+}
+const items = (values: unknown) =>
+  values === undefined || values === null ? [] : Array.isArray(values) ? values : [values]
+/** A list of text values, each one the CLI reads as one value. */
+const list = (values: unknown, field: string) => items(values).map((item) => value(item, field))
+/** A list of 1-based indexes, as the CLI checks acceptance criteria and definition of done items. */
+const indexes = (values: unknown, field: string) =>
+  items(values).map((item) => {
+    if (typeof item !== 'number' || !Number.isInteger(item) || item < 1)
+      throw new Error(`${field} must be whole numbers from 1`)
+    return String(item)
+  })
+
+export type WriteResult = {
+  /** The commit subject, and so what the write recorded. */
+  subject: string
+  /** The ledger folder that was written: the main checkout's copy of it. */
+  ledger: string
+  checkout: string
+  branch: string
+  /** The commit the write made; null when the ledger had nothing new to commit. */
+  commit: string | null
+}
+
+type WriteRequest = {
+  /** The Backlog CLI arguments after `backlog`, built once the ledger is located. */
+  command: (ledger: Ledger) => string[] | Promise<string[]>
+  /** The commit subject: what changed, such as `Ledger: close ULT-10`. */
+  subject: (stdout: string) => string
+}
+
+/**
+ * Write the ledger through the Backlog CLI, then commit in the checkout that holds it, on that checkout's branch.
+ * The ledger is the CLI's to write: this function never touches a ledger file, and commits only the ledger's folder.
+ */
+async function write(source: Source, request: WriteRequest): Promise<WriteResult> {
+  const { root, checkout, branch } = await locate(source.run, source.host)
+  if (!checkout) {
+    throw new Error(
+      `A ledger write is committed in the checkout that holds the ledger, and git found none for ${root}. Run \`git worktree list\` there, or set backlog.root to a ledger inside a git checkout.`,
+    )
+  }
+  if (!branch) {
+    throw new Error(
+      `${checkout} holds the ledger on a detached HEAD, so the write cannot be committed on a branch. Check out a branch there (\`git -C ${checkout} switch <branch>\`) and run the write again.`,
+    )
+  }
+  await ledgerConfig(root)
+  const stdout = await cli(source, root, ...(await request.command({ root, checkout, branch })))
+  const subject = request.subject(stdout)
+  const paths = relative(checkout, root) || '.'
+  await source.run('git', ['add', '-A', '--', paths], checkout)
+  const changed = (await source.run('git', ['status', '--porcelain', '--', paths], checkout)).trim()
+  const result: WriteResult = {
+    subject,
+    ledger: root,
+    checkout,
+    branch,
+    commit: null,
+  }
+  if (!changed) return result
+  try {
+    await source.run('git', ['commit', '-m', subject, '--', paths], checkout)
+  } catch (error) {
+    throw new Error(
+      `The ledger is written in ${root}, but git could not commit it in ${checkout}: ${reasonOf(error)}`,
+      { cause: error },
+    )
+  }
+  result.commit = (await source.run('git', ['rev-parse', '--short', 'HEAD'], checkout)).trim()
+  return result
+}
+
+const describe = ({ subject, ledger, checkout, branch, commit }: WriteResult) =>
+  commit
+    ? `${subject} in ${ledger}; committed ${commit} in ${checkout} on ${branch}.`
+    : `${subject} in ${ledger}; nothing new to commit in ${checkout} on ${branch}.`
+
+/** The tool's answer to the model: one line that says what was written, and where. */
+const answer = (result: WriteResult) => ({
+  output: [{ type: 'text' as const, text: describe(result) }],
+})
+
+/** What each write action needs, in the words the tool tells the model. */
+const WRITE_ACTIONS = ['create', 'edit', 'close'] as const
+
+/** A source for work that runs outside an action: the tool runs its commands itself, with the run's own signal. */
+const toolSource = (host: Host, signal?: AbortSignal): Source => ({
+  host,
+  signal,
+  run: async (command, args, cwd) =>
+    (
+      await exec(command, args, {
+        cwd,
+        timeout: TIMEOUT,
+        maxBuffer: MAX_BUFFER,
+        signal,
+      })
+    ).stdout,
+})
+
+export function backlogTool(host: Host) {
+  return defineTool({
+    name: 'backlog',
+    description: `Create, edit or close a task in the project's Backlog.md ledger. This is the only way to write the ledger: a write runs the Backlog CLI in the checkout that holds the ledger, then commits there on that checkout's branch, so a conversation in a worktree writes the main checkout. Read the ledger with the backlog actions board and task (codemode: ultimate.action('backlog', 'task', 'ULT-1')) and the location action for where it lives. create {title, description?, labels?, priority?, milestone?, parent?, deps?}. edit {id, status?, assignee?, notes?, plan?, acceptanceCriteria?}: notes are appended, plan replaces, acceptanceCriteria are added. close {id, summary, checkAcceptance?, checkDefinitionOfDone?} writes the final summary and moves the task to the last configured status; the acceptance criteria and the definition of done are checked by their 1-based index. The commit message says what changed, such as "Ledger: close ULT-10".`,
+    parameters: obj({
+      action: strEnum(WRITE_ACTIONS),
+      id: opt(str({ description: 'Task ID, such as ULT-10. Required by edit and close.' })),
+      title: opt(str({ description: 'Task title. Required by create.' })),
+      description: opt(str({ description: 'Why the task exists, in the requester’s words.' })),
+      labels: opt(arr(str(), { description: 'Task labels.' })),
+      priority: opt(str({ description: 'A configured priority, such as High.' })),
+      milestone: opt(str({ description: 'Milestone ID or title.' })),
+      parent: opt(str({ description: 'Parent task ID, for a subtask.' })),
+      deps: opt(arr(str(), { description: 'Task IDs this task needs first.' })),
+      status: opt(str({ description: 'A configured status, such as In Progress.' })),
+      assignee: opt(str({ description: 'Owner, such as @ultimate.' })),
+      notes: opt(str({ description: 'Appended to the implementation notes.' })),
+      plan: opt(str({ description: 'Replaces the implementation plan.' })),
+      acceptanceCriteria: opt(
+        arr(str(), { description: 'Added as acceptance criteria, one line each.' }),
+      ),
+      summary: opt(str({ description: 'Final summary. Required by close.' })),
+      checkAcceptance: opt(
+        arr(int({ minimum: 1 }), { description: '1-based indexes of criteria to check.' }),
+      ),
+      checkDefinitionOfDone: opt(
+        arr(int({ minimum: 1 }), { description: '1-based indexes of items to check.' }),
+      ),
+    }),
+    // Not replay safe (the default): a rerun would write the ledger again.
+    async execute(args, _api, context) {
+      const source = toolSource(host, context.abortSignal)
+      const { action } = args
+      if (action === 'create') {
+        const title = value(args.title, 'title')
+        const deps = list(args.deps, 'deps')
+        const result = await write(source, {
+          command: () => [
+            'task',
+            'create',
+            title,
+            ...(args.description ? ['-d', value(args.description, 'description')] : []),
+            ...list(args.labels, 'labels').flatMap((label) => ['-l', label]),
+            ...(args.priority ? ['--priority', value(args.priority, 'priority')] : []),
+            ...(args.milestone ? ['-m', value(args.milestone, 'milestone')] : []),
+            ...(args.parent ? ['-p', taskId(args.parent)] : []),
+            ...(deps.length ? ['--dep', deps.join(',')] : []),
+          ],
+          subject: (stdout) =>
+            `Ledger: create ${/(?:Created|Updated) task (\S+)/.exec(stdout)?.[1] ?? title}`,
+        })
+        return answer(result)
+      }
+      const id = taskId(args.id)
+      if (action === 'close') {
+        const summary = value(args.summary, 'summary')
+        const checkAcceptance = indexes(args.checkAcceptance, 'checkAcceptance')
+        const checkDone = indexes(args.checkDefinitionOfDone, 'checkDefinitionOfDone')
+        const result = await write(source, {
+          command: async (ledger) => {
+            // The task closes into the last configured status, which is the ledger's final one.
+            const statuses = (await cli(source, ledger.root, 'config', 'get', 'statuses'))
+              .trim()
+              .split(/,\s*/)
+              .filter(Boolean)
+            const final = statuses.at(-1)
+            if (!final) throw new Error('The Backlog configuration lists no statuses.')
+            return [
+              'task',
+              'edit',
+              id,
+              '-s',
+              final,
+              '--final-summary',
+              summary,
+              ...checkAcceptance.flatMap((index) => ['--check-ac', index]),
+              ...checkDone.flatMap((index) => ['--check-dod', index]),
+            ]
+          },
+          subject: () => `Ledger: close ${id}`,
+        })
+        return answer(result)
+      }
+      const notes = args.notes === undefined ? undefined : value(args.notes, 'notes')
+      const plan = args.plan === undefined ? undefined : value(args.plan, 'plan')
+      const status = args.status === undefined ? undefined : value(args.status, 'status')
+      const assignee = args.assignee === undefined ? undefined : value(args.assignee, 'assignee')
+      const criteria = list(args.acceptanceCriteria, 'acceptanceCriteria')
+      if (!notes && !plan && !status && !assignee && !criteria.length) {
+        throw new Error('An edit needs one of status, assignee, notes, plan or acceptanceCriteria')
+      }
+      const changed = [
+        status ? `status ${status}` : '',
+        assignee ? `assignee ${assignee}` : '',
+        notes ? 'notes' : '',
+        plan ? 'plan' : '',
+        criteria.length ? 'acceptance criteria' : '',
+      ].filter(Boolean)
+      const result = await write(source, {
+        command: () => [
+          'task',
+          'edit',
+          id,
+          ...(status ? ['-s', status] : []),
+          ...(assignee ? ['-a', assignee] : []),
+          ...(notes ? ['--append-notes', notes] : []),
+          ...(plan ? ['--plan', plan] : []),
+          ...criteria.flatMap((criterion) => ['--ac', criterion]),
+        ],
+        subject: () => `Ledger: edit ${id} - ${changed.join(', ')}`,
+      })
+      return answer(result)
+    },
+  })
+}
+
+export default function backlogExtension(host: Host) {
+  return defineExtension({ name: 'backlog', tools: [backlogTool(host)] })
 }
