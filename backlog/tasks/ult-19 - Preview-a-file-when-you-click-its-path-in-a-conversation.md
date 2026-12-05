@@ -4,6 +4,7 @@ title: Preview a file when you click its path in a conversation
 status: To Do
 assignee: []
 created_date: '2026-12-05T23:31:41Z'
+updated_date: '2026-12-05T23:43:20Z'
 labels:
   - feature
   - ui
@@ -28,3 +29,9 @@ Starting point: `web/src/components/ai/message.tsx` renders message text and inl
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Pointer found while filing: `web/src/components/file-chip.tsx` already draws a chip for a file by name and MIME type, with icons for image, audio, video, archive, spreadsheet and code. The click target for a preview may be this chip as well as a raw path in message text. `web/src` still has no code that opens a file.
+<!-- SECTION:NOTES:END -->
