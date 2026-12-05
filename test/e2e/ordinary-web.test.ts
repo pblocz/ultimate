@@ -224,6 +224,7 @@ it('creates and uses two independent persona chats on different presets without 
   await currentRow.dblclick()
   await titleInput.fill('Cancelled title')
   await titleInput.press('Escape')
+  await titleInput.waitFor({ state: 'detached' })
   await currentRow.getByText('Shared note reader').waitFor()
 
   const composer = page.locator(`#app [data-ui="composer"] textarea[data-conversation="${right}"]`)
