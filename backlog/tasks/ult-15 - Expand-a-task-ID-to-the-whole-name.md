@@ -4,7 +4,7 @@ title: Expand a task ID to the whole name
 status: Done
 assignee: []
 created_date: '2026-12-05T21:10:53Z'
-updated_date: '2026-12-05T22:23:53Z'
+updated_date: '2026-12-05T22:36:13Z'
 labels:
   - ui
   - ledger
@@ -29,6 +29,10 @@ A task ID written in a message, such as ULT-15, should show the task's title and
 - [x] #2 A task ID that names no task stays its plain text.
 - [x] #3 Selecting the mention opens that task in the Backlog surface.
 - [x] #4 The mention appears in Markdown messages and in text shown verbatim, and never inside code, an inline code span or an existing link.
+- [ ] #5 A task ID written in a message shows that task's title and one label beside the ID, in the same quiet style as a conversation mention.
+- [ ] #6 A task ID that names no task stays its plain text.
+- [ ] #7 Selecting the mention opens that task in the Backlog surface.
+- [ ] #8 The mention appears in Markdown messages, in text shown verbatim, and in an inline code span that holds nothing but the ID. A fenced code block and an existing link keep their text.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -61,6 +65,8 @@ Built and landed as d827447e in /repo/src. Core: mentions.ts adds taskMentionPat
 Decision on the label: the chip shows the task's first label in the board card's own tag style, then the title, then the gray ID. The task type is not shown, since the board read carries labels, not the type.
 
 Evidence: pnpm check passes. test/web/mentions.test.ts covers the pattern (paths, URLs and longer words stay text) and the remark pass (code, inline code and links keep their text). extensions/backlog/test/web/mention.test.ts renders the chip: label, title, ID, case-insensitive match, and an unknown ID as its text. extensions/backlog/test/e2e/mentions.test.ts drives a browser against a temp ledger: a sent message shows one chip with ui, the title and TASK-1, ZZZ-9 stays text, and a click opens the task detail on the Backlog surface with no console errors. 462 tests in test/web, conversations, backlog and limits pass.
+
+Follow-up from the user after the first landing (screenshot at conversation #8512): a task ID written as inline code stayed its code, so the same ID showed a chip in one line and plain code in the next. An agent writes task IDs as inline code, so that is the common case. Fixed in 3502920a: the core exports taskIdOf(text) for a whole span, and the backlog extension registers TaskInlineCode as its inlineCode renderer, which renders the same TaskChip. Criterion 4 now says so. Evidence: taskIdOf unit cases, a render test of the code chip (a code span with more than an ID keeps its code), and the e2e run, whose faux answer writes the ID as inline code and finds the chip inside that turn. pnpm check passes, and 443 tests pass in test/web, backlog and conversations.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
