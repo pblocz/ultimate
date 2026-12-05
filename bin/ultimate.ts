@@ -18,17 +18,26 @@ import { dashboard } from './dashboard.ts'
 
 const ultimateRoot = resolvePath(fileURLToPath(new URL('..', import.meta.url)))
 const { values, positionals } = parseArgs({
-  options: { port: { type: 'string' }, 'no-open': { type: 'boolean' } },
+  options: {
+    host: { type: 'string' },
+    port: { type: 'string' },
+    'no-open': { type: 'boolean' },
+  },
   allowPositionals: true,
 })
-if (positionals.length > 1) throw new Error('Usage: ultimate [dir] [--port N] [--no-open]')
+if (positionals.length > 1)
+  throw new Error('Usage: ultimate [dir] [--host ADDRESS] [--port N] [--no-open]')
+const host = values.host ?? process.env.ULTIMATE_HOST ?? '127.0.0.1'
+if (!host.trim()) throw new Error('Invalid host')
+const browserHost = host === '0.0.0.0' ? '127.0.0.1' : host === '::' ? '::1' : host
+const authority = browserHost.includes(':') ? `[${browserHost}]` : browserHost
 const opening = !values['no-open'] && process.env.ULTIMATE_NO_OPEN !== '1'
 const available = (name: string) =>
   process.env.PATH?.split(':').some((path) => existsSync(join(path, name)))
 /** Opens a chromeless app window, like an installed web app, in the first Chrome-family browser; else a tab. */
 function openWindow(port: number) {
-  const app = `http://ultimate.localhost:${port}`
-  const tab = `http://127.0.0.1:${port}`
+  const tab = `http://${authority}:${port}`
+  const app = browserHost === '127.0.0.1' ? `http://ultimate.localhost:${port}` : tab
   let command = process.platform === 'darwin' ? 'open' : 'xdg-open'
   let args = [tab]
   if (process.platform === 'darwin') {
@@ -237,6 +246,7 @@ function boot(previousBuild?: BuildInfo): Core {
       ULTIMATE_PROJECT: projectRoot,
       ULTIMATE_SUPERVISED: '1',
       ULTIMATE_GENERATION: String(++generation),
+      ULTIMATE_HOST: host,
       // Without a requested or found port, the child's web channel looks for a free one from 4747.
       ...(port === undefined ? {} : { ULTIMATE_PORT: String(port) }),
       ...(previousBuild ? { ULTIMATE_PREVIOUS_BUILD: JSON.stringify(previousBuild) } : {}),

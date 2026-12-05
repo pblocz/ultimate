@@ -17,13 +17,13 @@ import { createRoutes } from './routes.ts'
 const frameAncestors =
   "frame-ancestors 'self' http://127.0.0.1:* http://localhost:* http://*.localhost:*"
 
-/** Listen on `first`, or with `scan` on the next free port after it; the bound port. */
-async function listen(server: Server, first: number, scan: boolean) {
+/** Listen on `host` and `first`, or with `scan` on the next free port after it; the bound port. */
+async function listen(server: Server, host: string, first: number, scan: boolean) {
   for (let port = first; ; port++) {
     try {
       await new Promise<void>((resolve, reject) => {
         server.once('error', reject)
-        server.listen(port, '127.0.0.1', () => {
+        server.listen(port, host, () => {
           server.off('error', reject)
           resolve()
         })
@@ -48,11 +48,15 @@ type Shared = {
 type Facet = { disposed: boolean }
 
 /**
- * The browser channel: its own HTTP listener on loopback, the browser API, the event stream and the bundle. It listens
+ * The browser channel: its own HTTP listener, the browser API, the event stream and the bundle. It listens
  * while storage is open and stops on release, so the next core binds the same port; when off, nothing listens. A
  * reloaded facet takes the listener over, so a reload drops no connection.
  */
 export default async function web(host: ExtensionHost) {
+  const address = process.env.ULTIMATE_HOST ?? '127.0.0.1'
+  if (!address.trim()) throw new Error('Invalid host')
+  const browserHost = address === '0.0.0.0' ? '127.0.0.1' : address === '::' ? '::1' : address
+  const authority = browserHost.includes(':') ? `[${browserHost}]` : browserHost
   const runtime = host.webChannel()
   const shared = host.resource('web.listener', (): Shared => ({}))
   const facet: Facet = { disposed: false }
@@ -135,18 +139,23 @@ export default async function web(host: ExtensionHost) {
       })
       const first = shared.port ?? runtime.port.first
       try {
-        const port = await listen(server, first, shared.port === undefined && runtime.port.scan)
+        const port = await listen(
+          server,
+          address,
+          first,
+          shared.port === undefined && runtime.port.scan,
+        )
         shared.listener = { server, port }
         shared.port = port
       } catch (error) {
         // The runtime goes on without a browser; the notice says why.
-        notice(`The web channel cannot listen on 127.0.0.1:${first}: ${String(error)}`)
+        notice(`The web channel cannot listen on ${address}:${first}: ${String(error)}`)
         return
       }
     }
     routes = createRoutes(host, runtime, String(shared.listener.port))
     shared.handle = handle
-    runtime.endpoint(`http://127.0.0.1:${shared.listener.port}`)
+    runtime.endpoint(`http://${authority}:${shared.listener.port}`)
   }
   /** Release the port: on a release for the next core, and when the web channel is turned off or removed. */
   async function stop() {

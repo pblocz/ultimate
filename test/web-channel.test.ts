@@ -1,8 +1,8 @@
-import { createServer } from 'node:net'
+import { createServer, Server } from 'node:net'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fauxAssistantMessage } from '@earendil-works/pi-ai/providers/faux'
-import { expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { context } from '../server/harness.ts'
 import type { ServerEvents } from '../shared/protocol.ts'
 import { prepareFauxServer, until } from './helpers.ts'
@@ -16,6 +16,26 @@ const free = (port: number) =>
     probe.listen(port, '127.0.0.1', () => probe.close(() => resolve(true)))
   })
 const models = async (url: string) => (await fetch(`${url}/api/models`)).status
+
+afterEach(() => vi.unstubAllEnvs())
+
+it.each([
+  { host: undefined, bound: '127.0.0.1', browser: '127.0.0.1', status: 200 },
+  { host: '0.0.0.0', bound: '0.0.0.0', browser: '127.0.0.1', status: 200 },
+  { host: '127.0.0.2', bound: '127.0.0.2', browser: '127.0.0.2', status: 403 },
+])('binds $bound and publishes $browser without changing access rules', async (test) => {
+  vi.stubEnv('ULTIMATE_HOST', test.host)
+  const listen = vi.spyOn(Server.prototype, 'listen')
+  const { server } = await fixture()
+  const listener = listen.mock.contexts.find((candidate): candidate is Server => {
+    if (!(candidate instanceof Server)) return false
+    const address = candidate.address()
+    return typeof address === 'object' && address?.port === server.port
+  })
+  expect(listener?.address()).toMatchObject({ address: test.bound, port: server.port })
+  expect(server.url).toBe(`http://${test.browser}:${server.port}`)
+  expect(await models(server.url)).toBe(test.status)
+})
 
 it('listens when enabled, releases the port on a live disable and binds it again on enable', async () => {
   const { server, options } = await fixture()

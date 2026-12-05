@@ -1,4 +1,4 @@
-The browser channel: an HTTP listener on loopback that serves the web UI, the browser API and the event stream.
+The browser channel: an HTTP listener that serves the web UI, the browser API and the event stream.
 
 Enabled by default. The core starts no listener of its own: with `web` off, Ultimate runs with no open port, and other
 channels reach conversations through `ChannelHost`. Turn it off with `"extensions": { "disable": ["web"] }` in
@@ -6,7 +6,11 @@ settings; the change applies live, and turning it on again binds the same port.
 
 ## Port and lifecycle
 
-The listener binds `127.0.0.1` on `--port` or `ULTIMATE_PORT`, else 4747. Under the supervisor with no port requested,
+The listener binds `127.0.0.1` by default. `--host ADDRESS` or `ULTIMATE_HOST` selects another address; the flag takes
+priority. Use `0.0.0.0` for all IPv4 interfaces. This changes only the listener, not the access rules. Wildcard addresses
+publish a loopback URL for the local browser; remote clients use the machine's address.
+
+The port comes from `--port` or `ULTIMATE_PORT`, else 4747. Under the supervisor with no port requested,
 it takes the first free port from 4747, and every later core binds that port again, so the URL stays across swaps and
 restarts. It listens once storage is open (`onOpen`) and stops on release, before the next core opens. A connection
 can fail during that handoff; the page reconnects and reloads its saved state. If it cannot listen, a notice says why
