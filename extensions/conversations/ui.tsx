@@ -1,7 +1,8 @@
 /**
  * Conversations for other extensions' browser code: references to conversations with their features, agent marks,
- * the primary agent, which conversations a conclusion hides, the overview document and the conversation actions, and
- * the points where optional extensions describe a conversation (its working phase, its plan task).
+ * a row's summary history on hover, the primary agent, which conversations a conclusion hides, the overview document
+ * and the conversation actions, and the points where optional extensions describe a conversation (its working phase,
+ * its plan task).
  */
 import type { ReactNode } from 'react'
 import { definePoint, useUiState } from '@/sdk'
@@ -33,6 +34,7 @@ export const ConversationEpic = definePoint<
 export { ConversationRef, FeatureTag, useOverview, useStandingName } from './feature.tsx'
 export { AgentMark, AgentTitle, useAgentTitle } from './marks.tsx'
 export type { Presence } from './marks.tsx'
+export { SummaryHistory } from './summaries.tsx'
 export { hiddenConversationIds } from './visible.tsx'
 
 /**

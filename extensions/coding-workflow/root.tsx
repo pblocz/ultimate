@@ -16,12 +16,12 @@ import {
   AgentMark,
   ConversationPhase,
   FeatureTag,
+  SummaryHistory,
   useOverview,
 } from '@ultimate/ext/conversations/ui.tsx'
 import type { Landing } from './landings.ts'
 import { RowMenu, saveTitle } from './rows.tsx'
 import { Section } from './section.tsx'
-import { SummaryHistory } from './summaries.tsx'
 import { useShell } from '@ultimate/ext/sidebar/ui.tsx'
 import { workOf } from './work.ts'
 import type { Work } from './work.ts'

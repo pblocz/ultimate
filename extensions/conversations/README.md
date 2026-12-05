@@ -13,6 +13,7 @@ conversations it configures (see the [subagents README](../subagents/README.md))
 The sidebar, its rows and the phone title bar's @ultimate button live in the [sidebar](../sidebar/README.md) extension, which
 reads this extension's overview, titles and actions. `ui.tsx` declares the points it renders for optional extensions:
 `ConversationPhase` (a working conversation's phase) and `ConversationTask` (the plan task a child works on).
+`summaries.tsx` holds `SummaryHistory`, the popover a row opens on hover to read its summary history.
 
 ## Server facet
 

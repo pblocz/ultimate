@@ -183,6 +183,8 @@ passive `board.notice` task. Both use `messages.workflow` or `MessagesApi`; gene
 ## UI
 
 There is no Messages surface: everything renders in transcripts. Every sender has a stable accent (`accent.tsx`).
+A row elsewhere shows the conversation state with `mark.tsx`'s `StateMark` and `settledState`: one icon or dot per
+state, and the words a row's state line uses.
 
 - **Cards:** typed messages and replies render as compact cards with Source / Return navigation, showing whether a reply is expected and the delivery mode. An `agent_message`, `ask_user`, or `report_user` call renders as an outgoing card with its live state; a `branch` call as a
   branch-start card.

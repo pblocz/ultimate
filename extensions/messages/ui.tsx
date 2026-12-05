@@ -1,6 +1,7 @@
 /**
  * Messages for other extensions' browser code: its document and sent event, what waits on the user's answer, the
- * pieces a message card is drawn from, and the point where an optional extension adds to a message (its answer card).
+ * pieces a message card is drawn from, a row's state mark, and the point where an optional extension adds to a message
+ * (its answer card).
  */
 export {
   conversationState,
@@ -16,4 +17,6 @@ export type { ConversationState } from './data.tsx'
 export { MessagesDoc, MessageSent } from './refs.ts'
 export { accentOf } from './accent.tsx'
 export { Address, Body, Bubble, MessageImages, useAccentOf } from './cards.tsx'
+export { isSettledState, settledState, StateMark } from './mark.tsx'
+export type { SettledState } from './mark.tsx'
 export { AgentName, MessageAnswers } from './points.tsx'

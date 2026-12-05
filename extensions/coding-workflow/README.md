@@ -90,7 +90,7 @@ walkthrough command and the `onboarding.start` entry card. These keep their stor
 - Through `messages`: the Lander's name (`AgentName`).
 
 The tree below is this extension's `sidebar.tsx` and the files it uses (`rows.tsx`, `root.tsx`, `landed.tsx`,
-`lander.tsx`, `landings.ts`, `listed.ts`, `summaries.tsx`, `section.tsx`, `work.ts`, `ultimate.tsx`). The coordinator's
+`lander.tsx`, `landings.ts`, `listed.ts`, `section.tsx`, `work.ts`, `ultimate.tsx`). The coordinator's
 row appears only while `supercoordinator` provides the role. Rows under
 `@ultimate`'s come from the sidebar's `sidebar.under-ultimate` point. The conversations that `sidebar.unlisted` names
 (the ordinary chats, side chats) are left out of every list here (`listed.ts`).
@@ -204,10 +204,11 @@ Conclude releases clean, fully landed checkouts, including owned subagent checko
 unlanded commits, and busy checkouts are kept.
 Info's Workspace section shows checkouts read-only.
 
-Hovering a branch's row (In flight, Earlier, Concluded) for a moment opens its summary history (`summaries.tsx`): the
-latest summary first, older ones below with their time, in a list capped in height that scrolls inside, also with ↑/↓
-while the row has focus. It reads the conversations `summaries` action only when it opens. Standing agents, roots and
-subagents have no summary, so their rows get none; touch devices have no hover and show none.
+Hovering a branch's row (In flight, Earlier, Concluded) for a moment opens its summary history (conversations'
+`SummaryHistory`, in `summaries.tsx`): the latest summary first, older ones below with their time, in a list capped in
+height that scrolls inside, also with ↑/↓ while the row has focus. It reads the conversations `summaries` action only
+when it opens. Standing agents, roots and subagents have no summary, so their rows get none; touch devices have no
+hover and show none.
 
 On hover or focus, a row's `…` menu offers Rename (inline; also on double-click; Enter or leaving the field saves,
 Escape cancels, and after either key focus returns to the row), Compact context (keeps the gist and frees context;

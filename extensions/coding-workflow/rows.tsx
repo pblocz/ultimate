@@ -1,12 +1,9 @@
 import {
   GitBranchIcon,
   CircleCheckIcon,
-  CircleHelpIcon,
-  CircleXIcon,
   EllipsisIcon,
   FileDiffIcon,
   FoldVerticalIcon,
-  PauseIcon,
   PencilIcon,
 } from 'lucide-react'
 import { useRef, useState } from 'react'
@@ -17,11 +14,18 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { api, cn, errorMessage, formatAgo, Provided, useDocOf } from '@/sdk'
 import { useShell } from '@ultimate/ext/sidebar/ui.tsx'
 import { store } from '@/sdk/client'
-import { MessagesDoc, conversationState, emptyMessages } from '@ultimate/ext/messages/ui.tsx'
+import {
+  MessagesDoc,
+  conversationState,
+  emptyMessages,
+  isSettledState,
+  settledState,
+  stateTone,
+  StateMark,
+} from '@ultimate/ext/messages/ui.tsx'
 import {
   AgentMark,
   ConversationEpic,
@@ -37,78 +41,7 @@ import { RunName } from '@ultimate/ext/subagents/ui.tsx'
 import type { WorkspaceConversation as ConversationSummary } from '@ultimate/ext/workspaces/ui.tsx'
 import type { OverviewRow } from '@ultimate/ext/conversations/types.ts'
 import type { ConversationState } from '@ultimate/ext/messages/ui.tsx'
-import { SummaryHistory } from './summaries.tsx'
-
-/** What a row's mark and state word say for each settled state; `working` and `idle` show no icon. */
-const settled = {
-  waits: {
-    label: 'Waits on you',
-    word: 'Waits on you',
-    tone: 'text-amber-700 dark:text-amber-300',
-  },
-  awaiting: {
-    label: 'Awaiting @ultimate',
-    word: 'Awaiting @ultimate',
-    tone: 'text-brand',
-  },
-  done: { label: 'Done: its answer went to its parent', word: 'Done', tone: 'text-success' },
-  failed: { label: 'Its latest run failed', word: 'Failed', tone: 'text-error' },
-  paused: { label: 'Paused: its run continues on Play', word: 'Paused', tone: 'text-warning' },
-} as const
-
-/** The leading mark: working (pulsing), a settled state's icon, an unseen answer (solid), or an empty slot that keeps titles aligned. */
-function Mark({
-  working,
-  unseen,
-  state,
-}: {
-  working?: 'self' | 'subagents'
-  unseen: boolean
-  state?: ConversationState
-}) {
-  const shown = !working && state && state in settled ? (state as keyof typeof settled) : undefined
-  const label = working
-    ? working === 'self'
-      ? 'Working'
-      : 'Subagents working'
-    : shown
-      ? settled[shown].label
-      : 'New answer'
-  return (
-    <span className="flex size-3 shrink-0 items-center justify-center">
-      {(working || unseen || shown) && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span
-              aria-label={label}
-              role="img"
-              className={cn(
-                'flex items-center justify-center',
-                shown ? settled[shown].tone : 'text-muted-foreground',
-              )}
-            >
-              {shown === 'done' ? (
-                <CircleCheckIcon className="size-3.5" />
-              ) : shown === 'awaiting' || shown === 'waits' ? (
-                <CircleHelpIcon className="size-3.5" />
-              ) : shown === 'failed' ? (
-                <CircleXIcon className="size-3.5" />
-              ) : shown === 'paused' ? (
-                <PauseIcon className="size-3" />
-              ) : (
-                <span
-                  className={cn('size-1.5 rounded-full bg-brand', working && 'animate-pulse-dot')}
-                  data-status={working ? 'working' : 'idle'}
-                />
-              )}
-            </span>
-          </TooltipTrigger>
-          <TooltipContent side="right">{label}</TooltipContent>
-        </Tooltip>
-      )}
-    </span>
-  )
-}
+import { SummaryHistory } from '@ultimate/ext/conversations/ui.tsx'
 
 type RowProps = {
   conversation: ConversationSummary
@@ -201,7 +134,7 @@ function PhasedRow({
     >
       {editing ? (
         <div className="flex h-full min-w-0 flex-1 items-center gap-1.5 pr-1 pl-1.5">
-          <Mark state={state} unseen={unseen} working={markWorking} />
+          <StateMark state={state} unseen={unseen} working={markWorking} />
           <input
             aria-label="Conversation title"
             autoFocus
@@ -238,7 +171,7 @@ function PhasedRow({
             type="button"
           >
             <span className="flex w-full min-w-0 items-center gap-1.5">
-              <Mark state={state} unseen={unseen} working={markWorking} />
+              <StateMark state={state} unseen={unseen} working={markWorking} />
               {title}
             </span>
             {hasMetadata && (
@@ -507,7 +440,7 @@ function TaskedSubagentLine({
     log,
   )
   const working = state === 'working'
-  const known = state in settled ? settled[state as keyof typeof settled] : undefined
+  const known = isSettledState(state) ? settledState[state] : undefined
   return (
     <button
       aria-current={shown ? 'true' : undefined}
@@ -529,7 +462,7 @@ function TaskedSubagentLine({
       type="button"
     >
       <span className="w-2 shrink-0 text-muted-foreground/40">└</span>
-      <Mark state={state} unseen={false} working={working ? 'self' : undefined} />
+      <StateMark state={state} unseen={false} working={working ? 'self' : undefined} />
       {task?.chip}
       <span className="min-w-0 flex-1 truncate text-foreground/75">
         <RunName id={conversation.id} label={conversation.label ?? 'agent'} />
@@ -538,7 +471,11 @@ function TaskedSubagentLine({
       <span
         className={cn(
           'shrink-0 text-[10px]',
-          working ? 'text-brand' : (known?.tone ?? 'text-muted-foreground/70'),
+          working
+            ? 'text-brand'
+            : isSettledState(state)
+              ? (stateTone[state] ?? 'text-muted-foreground/70')
+              : 'text-muted-foreground/70',
         )}
       >
         {working ? 'working' : (known?.word.toLowerCase() ?? 'idle')}
@@ -645,7 +582,7 @@ function TaskedChildRow({
       type="button"
     >
       <span className="flex w-full items-center gap-1.5">
-        <Mark state={state} unseen={false} working={working ? 'self' : undefined} />
+        <StateMark state={state} unseen={false} working={working ? 'self' : undefined} />
         {task?.chip}
         <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-foreground/80">
           <RunName id={conversation.id} label={conversation.label ?? 'Agent'} /> · #
@@ -662,16 +599,12 @@ function TaskedChildRow({
             'shrink-0 text-[10px]',
             working
               ? 'text-brand'
-              : state in settled
-                ? settled[state as keyof typeof settled].tone
+              : isSettledState(state)
+                ? (stateTone[state] ?? 'text-muted-foreground')
                 : 'text-muted-foreground',
           )}
         >
-          {working
-            ? 'Working'
-            : state in settled
-              ? settled[state as keyof typeof settled].word
-              : 'Idle'}
+          {working ? 'Working' : isSettledState(state) ? settledState[state].word : 'Idle'}
         </span>
       </span>
       <span className="line-clamp-2 pl-[18px] text-[11px] leading-relaxed break-words text-muted-foreground">
