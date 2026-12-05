@@ -4,7 +4,7 @@ title: Show Claude Code and Codex usage in the UI
 status: In Progress
 assignee: []
 created_date: '2026-12-05T20:31:16Z'
-updated_date: '2026-12-05T21:06:33Z'
+updated_date: '2026-12-05T21:28:31Z'
 labels:
   - ui
   - limits
@@ -26,10 +26,10 @@ Located for the research: /shared/extensions/opencode-go-usage (a status-line ch
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 One global status-line chip shows the highest current share used. The React popover lists each subscription and its available windows, with the percent, reading age, and reset time. On a phone the chip is in the existing overflow.
-- [ ] #2 Claude Code usage comes only from the Pi Durable response. If there is no usage diagnostic with windows, the UI does not infer a percentage.
+- [ ] #2 Claude Code usage comes from two sources: the OAuth usage API when a Claude Code token is available, and the Pi Durable response diagnostic when it carries windows. Either source is enough, and the newer reading wins. A failing, changed or unreachable API never breaks the extension: no error card, no hidden chip, no toast, and the response reading or the last good reading shows instead.
 - [ ] #3 Codex uses the existing ChatGPT OAuth login via the model runtime. The server tries on readiness and after Codex responses, at most once per ten minutes. No login means no request. The browser does not poll.
 - [ ] #4 Every page uses the same durable state on root conversation 1. Failures keep the last good reading. Readings six hours old or windows past their reset time do not trigger warnings or appear as current 0%.
-- [ ] #5 The chip warns at 80% and uses the error color at 95% or when the provider reports a limit.
+- [ ] #5 The chip warns at 80% and uses the error colour at 95% or when the provider reports a limit.
 <!-- AC:END -->
 
 ## Definition of Done
