@@ -411,8 +411,24 @@ type WriteRequest = {
 }
 
 /**
+ * The ledger paths git reports as changed in the checkout, relative to it: one per entry of `git status --porcelain`.
+ * A write stages only the paths that appear here because of it, so a change that was already pending, another
+ * conversation's untracked task, is never committed with it.
+ */
+async function changedPaths(source: Source, checkout: string, paths: string): Promise<Set<string>> {
+  const out = await source.run('git', ['status', '--porcelain', '-z', '--', paths], checkout)
+  return new Set(
+    out
+      .split('\0')
+      .filter((entry) => /^[ MADRCU?!]{2} /.test(entry))
+      .map((entry) => entry.slice(3)),
+  )
+}
+
+/**
  * Write the ledger through the Backlog CLI, then commit in the checkout that holds it, on that checkout's branch.
- * The ledger is the CLI's to write: this function never touches a ledger file, and commits only the ledger's folder.
+ * The ledger is the CLI's to write: this function never touches a ledger file, and commits only the paths the write
+ * changed, staged by name.
  */
 async function write(source: Source, request: WriteRequest): Promise<WriteResult> {
   const { root, checkout, branch } = await locate(source.run, source.host)
@@ -427,11 +443,11 @@ async function write(source: Source, request: WriteRequest): Promise<WriteResult
     )
   }
   await ledgerConfig(root)
+  const paths = relative(checkout, root) || '.'
+  const before = await changedPaths(source, checkout, paths)
   const stdout = await cli(source, root, ...(await request.command({ root, checkout, branch })))
   const subject = request.subject(stdout)
-  const paths = relative(checkout, root) || '.'
-  await source.run('git', ['add', '-A', '--', paths], checkout)
-  const changed = (await source.run('git', ['status', '--porcelain', '--', paths], checkout)).trim()
+  const touched = [...(await changedPaths(source, checkout, paths))].filter((path) => !before.has(path))
   const result: WriteResult = {
     subject,
     ledger: root,
@@ -439,9 +455,10 @@ async function write(source: Source, request: WriteRequest): Promise<WriteResult
     branch,
     commit: null,
   }
-  if (!changed) return result
+  if (!touched.length) return result
+  for (const path of touched) await source.run('git', ['add', '--', path], checkout)
   try {
-    await source.run('git', ['commit', '-m', subject, '--', paths], checkout)
+    await source.run('git', ['commit', '-m', subject, '--', ...touched], checkout)
   } catch (error) {
     throw new Error(
       `The ledger is written in ${root}, but git could not commit it in ${checkout}: ${reasonOf(error)}`,

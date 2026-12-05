@@ -292,6 +292,23 @@ describe('Backlog writes', () => {
     )
   })
 
+  it('leaves a ledger change that was already pending out of the write commit', async () => {
+    const main = await repository()
+    const dir = await ledgerIn(main)
+    // Another conversation's task, written and never committed.
+    await writeFile(join(dir, 'tasks', 'work-9 - Not-mine.md'), 'Not mine.\n')
+
+    vi.mocked(exec).mockImplementation(runner(writeTask))
+    const { text } = await tool(main)({ action: 'create', title: 'A new task' })
+
+    // The commit holds the write's own file, and the pending one stays untracked.
+    expect(await subject(main)).toBe('Ledger: create WORK-2')
+    const committed = await git(main, 'show', '--name-only', '--pretty=format:', 'HEAD')
+    expect(committed.trim().split('\n')).toEqual([`${LEDGER}/tasks/work-2 - A-new-task.md`])
+    expect(await status(main)).toContain('work-9 - Not-mine.md')
+    expect(text).toContain('committed')
+  })
+
   it('writes to a main worktree that git names by its git directory, as a submodule does', async () => {
     const grader = await temp()
     const main = join(await temp(), 'main')
