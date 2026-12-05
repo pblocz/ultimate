@@ -49,6 +49,24 @@ export function claudeReading(
   return windows.length ? { at, windows, ...(plan && { plan }) } : undefined
 }
 
+// The known OAuth shape uses percent and ISO reset times, not the diagnostic's fraction and epoch seconds.
+export function claudeApiReading(body: unknown, at: number): Reading | undefined {
+  const data = record(body)
+  const windows = ['five_hour', 'seven_day', 'seven_day_opus', 'seven_day_sonnet'].flatMap((id) => {
+    const value = record(data?.[id])
+    const used = positive(value?.utilization)
+    if (used === undefined) return []
+    const reset = value?.resets_at
+    if (reset == null) return [window(id, id, used, undefined, false)]
+    const resetsAt =
+      typeof reset === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(reset) ? Date.parse(reset) : NaN
+    return Number.isFinite(resetsAt) && resetsAt >= 0
+      ? [window(id, id, used, resetsAt / 1000, false)]
+      : []
+  })
+  return windows.length ? { at, windows } : undefined
+}
+
 function codexWindowName(seconds: number | undefined): string {
   if (seconds === 604_800) return 'seven_day'
   if (seconds === 18_000) return 'five_hour'

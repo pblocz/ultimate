@@ -7,9 +7,11 @@ import {
   ROOT_CONVERSATION_ID,
 } from '@earendil-works/pi-durable'
 import { LoginChanged } from '@ultimate/ext/models/api.ts'
+import { implementAction } from '@ultimate/lib/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
+import { fetchClaude } from './claude-usage.ts'
 import { claudeReading, codexReading } from './readings.ts'
-import { LimitsDoc } from './refs.ts'
+import { LimitsDoc, RefreshClaudeAction } from './refs.ts'
 import type { CodexError, LimitsState, Reading } from './refs.ts'
 
 const State = defineDoc<LimitsState>({
@@ -94,12 +96,34 @@ export function applyCodex(doc: LimitsState, version: number, result: Reading | 
   delete doc.codexError
 }
 
+export function applyClaude(doc: LimitsState, reading: Reading | undefined) {
+  if (reading && (!doc.claude || doc.claude.at < reading.at)) doc.claude = reading
+}
+
+const commitLimits = <T>(host: ExtensionHost, update: (state: LimitsState) => T) =>
+  host.harness().commit(async (tx) => update(await tx.doc(State, ROOT_CONVERSATION_ID)), context)
+
+async function refreshClaude(host: ExtensionHost, signal?: AbortSignal) {
+  try {
+    const reading = await fetchClaude(host.modelRuntime, Date.now, fetch, signal)
+    if (reading && !signal?.aborted) await commitLimits(host, (doc) => applyClaude(doc, reading))
+  } catch {
+    // Refresh is advisory. A failure must not surface through readiness or the UI action.
+  }
+  return null
+}
+
+export const actions = {
+  refreshClaude: implementAction(RefreshClaudeAction, (_args, { host, signal }) =>
+    refreshClaude(host, signal),
+  ),
+}
+
 export default function limits(host: ExtensionHost) {
   const hasCodexLogin = () =>
     host.modelRuntime.getProviderAuthStatus(CODEX).configured &&
     host.modelRuntime.isUsingOAuth(CODEX)
-  const commit = <T>(update: (state: LimitsState) => T) =>
-    host.harness().commit(async (tx) => update(await tx.doc(State, ROOT_CONVERSATION_ID)), context)
+  const commit = <T>(update: (state: LimitsState) => T) => commitLimits(host, update)
   const refresh = async () => {
     const version = await commit((doc) => {
       if (hasCodexLogin()) return claimCodex(doc, Date.now())
@@ -126,7 +150,10 @@ export default function limits(host: ExtensionHost) {
     clearCodex(doc)
     if (hasCodexLogin()) doc.codexLogin = true
   })
-  host.onReady(async () => record(refresh))
+  host.onReady(async () => {
+    record(refresh)
+    record(() => refreshClaude(host))
+  })
 
   return defineExtension({
     name: 'limits',
@@ -142,11 +169,7 @@ export default function limits(host: ExtensionHost) {
             'label' in status ? status.label : undefined,
           )
           if (!reading) return
-          record(() =>
-            commit((doc) => {
-              if (!doc.claude || doc.claude.at <= reading.at) doc.claude = reading
-            }),
-          )
+          record(() => commit((doc) => applyClaude(doc, reading)))
         },
       }),
     ],

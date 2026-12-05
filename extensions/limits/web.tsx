@@ -1,6 +1,8 @@
+import { useState } from 'react'
+import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { cn, defineWebExtension, formatAgo, formatTime, useDocOf, useNow } from '@/sdk'
-import { LimitsDoc } from './refs.ts'
+import { api, cn, defineWebExtension, formatAgo, formatTime, useDocOf, useNow } from '@/sdk'
+import { LimitsDoc, RefreshClaudeAction } from './refs.ts'
 import type { CodexError, LimitsState, Reading, UsageWindow } from './refs.ts'
 
 const STALE = 6 * 60 * 60_000
@@ -107,7 +109,7 @@ function Subscription({
 }: {
   name: string
   reading?: Reading
-  empty: string
+  empty?: string
   now: number
   error?: CodexError
 }) {
@@ -144,6 +146,33 @@ function Subscription({
         </p>
       )}
     </section>
+  )
+}
+
+function RefreshClaude() {
+  const [pending, setPending] = useState(false)
+  return (
+    <div className="flex justify-end px-3 py-1">
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        className="h-7 text-[11px] text-muted-foreground"
+        disabled={pending}
+        onClick={async () => {
+          setPending(true)
+          try {
+            await api.action(RefreshClaudeAction)
+          } catch {
+            // A failed refresh leaves the last reading in place and does not show a notice.
+          } finally {
+            setPending(false)
+          }
+        }}
+      >
+        Refresh Claude usage
+      </Button>
+    </div>
   )
 }
 
@@ -186,12 +215,7 @@ function Chip() {
         className="max-h-[var(--radix-popover-content-available-height)] w-72 max-w-[calc(100vw-2rem)] divide-y divide-border/70 overflow-y-auto p-0 font-mono text-[11px]"
         side="top"
       >
-        <Subscription
-          name="Claude Code"
-          reading={state.claude}
-          now={now}
-          empty="No usage reported."
-        />
+        {state.claude && <Subscription name="Claude Code" reading={state.claude} now={now} />}
         <Subscription
           name="Codex"
           reading={state.codex}
@@ -199,6 +223,7 @@ function Chip() {
           empty={state.codexLogin ? 'No usage reported yet.' : 'Sign in to Codex in Models.'}
           error={state.codexError}
         />
+        <RefreshClaude />
       </PopoverContent>
     </Popover>
   )

@@ -1,5 +1,5 @@
 /** The latest subscription readings for the status line. Browser-safe. */
-import { docRef } from '@ultimate/shared/extension-api.ts'
+import { actionRef, docRef } from '@ultimate/shared/extension-api.ts'
 
 export type UsageWindow = {
   id: string
@@ -33,3 +33,6 @@ export type LimitsState = {
 
 /** The latest subscription readings on the root conversation. Contains no credentials or account identifiers. */
 export const LimitsDoc = docRef<LimitsState>('limits.state')
+
+/** `null` → `null`: try the Claude usage API and save the reading if it is newer. */
+export const RefreshClaudeAction = actionRef<null, null>('limits', 'refreshClaude')
