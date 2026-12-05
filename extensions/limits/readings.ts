@@ -1,0 +1,88 @@
+import type { AssistantMessage } from '@earendil-works/pi-ai'
+import type { Reading, UsageWindow } from './refs.ts'
+
+const record = (value: unknown): Record<string, unknown> | undefined =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined
+
+const positive = (value: unknown): number | undefined =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
+
+function window(
+  id: string,
+  name: string,
+  used: number,
+  reset: unknown,
+  limited: boolean,
+): UsageWindow {
+  const seconds = positive(reset)
+  const resetsAt = seconds === undefined ? undefined : seconds * 1000
+  return {
+    id,
+    name,
+    used: Math.min(100, used),
+    ...(resetsAt !== undefined && resetsAt <= 8.64e15 && { resetsAt }),
+    ...((limited || used >= 100) && { limited: true as const }),
+  }
+}
+
+export function claudeReading(
+  message: Pick<AssistantMessage, 'diagnostics'>,
+  at: number,
+  label?: string,
+): Reading | undefined {
+  // Same diagnostic as HazAT/ultimate extensions/limits/readings.ts. Some CLI responses lack unifiedWindows.
+  const details = message.diagnostics?.find(
+    (item) => item.type === 'claude-code.rate-limit',
+  )?.details
+  const unified = record(details?.unifiedWindows)
+  if (!unified) return undefined
+  const windows = Object.entries(unified).flatMap(([name, data]) => {
+    const value = record(data)
+    const utilization = positive(value?.utilization)
+    return value && utilization !== undefined && /^[a-z][a-z0-9_]{0,39}$/.test(name)
+      ? [window(name, name, utilization * 100, value.resetsAt, value.status === 'rejected')]
+      : []
+  })
+  const plan = label?.match(/^Claude Code (Pro|Max|Team|Enterprise)$/i)?.[1]
+  return windows.length ? { at, windows, ...(plan && { plan }) } : undefined
+}
+
+function codexWindowName(seconds: number | undefined): string {
+  if (seconds === 604_800) return 'seven_day'
+  if (seconds === 18_000) return 'five_hour'
+  if (!seconds) return 'window'
+  if (seconds % 86_400 === 0) return `${seconds / 86_400}d`
+  if (seconds % 3600 === 0) return `${seconds / 3600}h`
+  return `${Math.ceil(seconds / 60)}m`
+}
+
+export function codexReading(body: unknown, at: number): Reading | undefined {
+  const data = record(body)
+  const rate = record(data?.rate_limit)
+  if (!rate) return undefined
+  const windows = ['primary_window', 'secondary_window'].flatMap((id) => {
+    const value = record(rate[id])
+    const used = positive(value?.used_percent)
+    return value && used !== undefined
+      ? [
+          window(
+            id,
+            codexWindowName(positive(value.limit_window_seconds)),
+            used,
+            value.reset_at,
+            false,
+          ),
+        ]
+      : []
+  })
+  if (!windows.length) return undefined
+  const plan = data?.plan_type
+  return {
+    at,
+    windows,
+    ...(typeof plan === 'string' && /^[a-zA-Z][a-zA-Z_ -]{0,39}$/.test(plan) && { plan }),
+    ...(rate.limit_reached === true && { limited: true }),
+  }
+}
