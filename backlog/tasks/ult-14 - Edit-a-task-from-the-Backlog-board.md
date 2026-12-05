@@ -4,9 +4,11 @@ title: Edit a task from the Backlog board
 status: To Do
 assignee: []
 created_date: '2026-12-05T20:34:33Z'
+updated_date: '2026-12-05T21:33:16Z'
 labels:
   - ui
   - ledger
+milestone: m-0
 dependencies: []
 priority: medium
 type: feature
