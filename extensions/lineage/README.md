@@ -13,8 +13,7 @@ documents, tools and model-facing text.
   own worktree, and gets its prompt and images as its first input. The tree root gets a one-line node,
   `#<branch> started by <caller> from #<source>/<at>: <intent>`, where the intent is the starter's `title` (one line, at
   most 60 characters) or the prompt's first 80 characters; that is also the branch's title until its summary names it.
-  The prompt itself stays in the branch, so later branches never inherit it. Agents start branches with the messages
-  extension's `branch` tool; there is no action.
+  The prompt itself stays in the branch, so later branches never inherit it. Agents start branches with the coding workflow's `branch` tool; there is no action.
 - **Tally.** `lineage.tally` on a root: `{ abstracts, tokens, briefTokens?, since? }`, each conversation's open
   abstract, the estimated tokens of the root's model context and of its memory brief, and where it became a tally. The
   sidebar's Memory row shows what a new branch starts from: "Memory · … tokens" (the brief), or "Context · … tokens"
@@ -58,7 +57,7 @@ of at most 120 characters, `body` at most 2000, `source` a `#<conversation>/<ent
 
 - **Writing.** Every write goes through `applyMemoryOps` (`memory.ts`) as an all-or-nothing batch of
   `{op:'add', slug, kind, line, body, source?}`, `{op:'update', slug, …}` and `{op:'delete', slug}`. The deferred
-  `remember {root?, ops}` tool is the standing `ultimate` agent's only (a branch could find it with `tool_search`); it
+  `remember {root?, ops}` tool is the standing `ultimate` agent's only; it
   defaults to the caller's tree root, else the project's only root. User-only `forget {root, slug}` deletes one;
   `LineageApi.remember` serves other extensions.
 - **Reading.** `memory {read?, root?}`, offered to every agent, returns the index, one
@@ -71,12 +70,20 @@ of at most 120 characters, `body` at most 2000, `source` a `#<conversation>/<ent
   near-duplicates, deletes or rewrites what the landing replaced, and merges at the cap. Without a summary model nothing
   happens; a refused answer is asked once more, then left as a notice. The landing itself never fails on it.
 
+Record durable decisions, facts, and lessons with `remember`, not with a `note` to the root. Do not copy live settings or catalogue data into memory. Include relevant memory slugs in a branch brief. If `codemode` is offered, use `ultimate.entries(root)` to read the tally when you need history.
+
+During coding onboarding, record the project's purpose, commands, architecture, and current state if project memory is available. Keep the user's instructions verbatim. Split long instructions across numbered memories if necessary. Record relevant user preferences separately. Write one batch. If a batch is refused, correct it before you retry.
+
+When `compact` is offered and the context is large or a phase ends, request compaction with any details to preserve. Then end the turn.
+
 The **Memory** surface (`MEMORY_SURFACE` in `ui.tsx`, opened from the sidebar's Memory row) shows every root's memory
 grouped into Decisions, Facts and Lessons, newest first, with a filter, the count and brief size, and the `MemoryHeader`
 point (dream's Dream button). A row expands to its body and source; its trash icon calls `forget`. `useOpenMemory(slug?)`
 and `MemoryChip` open it on one memory.
 
 ### Memory review
+
+Use this procedure when the user asks for a project memory review. Ordinary chat does not require project memory.
 
 A root's first memories are written by @ultimate during onboarding with `remember`. Later, a review branch @ultimate
 starts reads the memory, the project context, old conversations, the code and `git log`, and fact-checks each memory:

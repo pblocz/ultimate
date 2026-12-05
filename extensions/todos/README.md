@@ -13,11 +13,11 @@ and at most 300 characters. Ticking keeps the newest 50 done items and drops old
 
 ## Agents
 
-`todo {action: 'add', text, owner} | {action: 'done', id} | {action: 'list'}` belongs to @ultimate: it is deferred
-and named in `extensions/supercoordinator/agents/ultimate.md`, and any other caller is refused. A coordinator that wants something on the list
-asks @ultimate.
+`todo {action: 'add', text, owner} | {action: 'done', id} | {action: 'list'}` is deferred. Only the default conversation can use it, and its definition must make the tool available.
+The tool description owns the procedure. Record open actions here, not in Codemode working state.
+Open questions already have their own list.
 
-Whenever the open list changed since @ultimate last heard it, the input that starts its next run goes in after a
+When the open list changes, the default conversation's next run starts after a
 `todos.note` entry listing its open to-dos and the user's, by id (`No to-dos are open.` once the last one is ticked).
 An unchanged list adds nothing, and the note is never part of the system prompt, so the prompt cache holds.
 

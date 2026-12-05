@@ -81,7 +81,7 @@ export function askUserTool(host: ExtensionHost) {
   return defineTool({
     name: 'ask_user',
     description:
-      'Ask the user structured questions (top-level `text` and `questions` are both required). The tool call parks until the user answers, and the answer arrives as this tool\'s result in the same turn, so you act on it immediately instead of in a later run. Use images to attach examples if needed. Not available from Codemode scripts, which cannot wait: ask outside the script. Example: `{ text: "Context for the decision.", questions: [{ ref: "1", text: "Which path?", kind: "choice", options: [{ key: "a", label: "Fast path", detail: "Why this works.", recommended: true }, { key: "b", label: "Safe path", detail: "Tradeoff here." }] }] }`.',
+      'Ask for a decision when user input is needed. Supply both text and questions. Put key, detail, recommended, and preview on options, not on the question. Attach images when useful. The call parks and returns the answer in this turn; act on that result. Do not call it from Codemode. If the message-decisions skill is listed and readable, read it for card and reply details.',
     parameters: obj({
       text: str({ minLength: 1 }),
       images: opt(imagesParameter),

@@ -6,6 +6,10 @@ The default conversation uses the primary sender colour. Old answers retain the 
 
 ## Messaging
 
+Read [`message-decisions`](skills/message-decisions/SKILL.md) for question cards, branch decisions, and replies.
+The tool descriptions keep the call requirements. The skill holds examples and the decision procedure.
+Open questions and replies due enter as `board.open` notes, not persona text.
+
 Three tools send messages. Each returns the message ID at once. There is no `message` tool.
 
 | Tool            | Arguments                                    | Use                                                                                          |

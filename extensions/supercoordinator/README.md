@@ -14,6 +14,12 @@ This optional extension supplies the standing coordinator. Its default standing 
 - The title-bar wordmark and phone button, **Talk to @ultimate** (`subagents.ultimate`, `mod+0`), and
   **Debug with @ultimate** (`ErrorReport`).
 
+The standing persona describes a way of working. It handles small requests directly and chooses when to use branches.
+It points to the owners of optional procedures instead of including those procedures in its instructions.
+See [coding workflow](../coding-workflow/README.md), [project memory](../lineage/README.md),
+[message decisions](../messages/skills/message-decisions/SKILL.md), [Dream](../dream/DREAM.md),
+[failed-run recovery](../watchdog/README.md#recover-a-failed-run), and [maintenance](../self/README.md).
+
 ## Defaults
 
 An explicit project or user `defaultDestination` takes precedence. If neither setting exists, the active provider

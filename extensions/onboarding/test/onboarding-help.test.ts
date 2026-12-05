@@ -36,7 +36,7 @@ it('opens setup help in the standing conversation without a message', async () =
       await server.harness.waitForIdle(context)
     }
     const after = JSON.stringify((await conversation.context(context)).messages)
-    expect(after.match(/Walkthrough started: run how-ultimate-works/g)).toHaveLength(2)
+    expect(after.match(/Walkthrough started: read how-ultimate-works/g)).toHaveLength(2)
     // Dismissing Start here sticks for the project, and setup still starts afterwards (⌘K Get ready…).
     expect((await post(server, '/api/extensions/onboarding/actions/dismiss', {})).status).toBe(200)
     expect((await server.harness.snapshot(Starts, ROOT_CONVERSATION_ID, context))?.dismissed).toBe(

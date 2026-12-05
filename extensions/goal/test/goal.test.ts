@@ -203,7 +203,9 @@ it("notes the open goal on @ultimate's runs only, and lets only @ultimate keep i
   await start(tx, 'Make it fast', 0)
   expect(await before(9)).toBeUndefined()
   const note = (await before(ULTIMATE))!.entries![0]
+  expect(extension.sections ?? []).toEqual([])
   expect(note.kind).toBe('goal.note')
+  expect(note.model![0].role).toBe('user')
   expect(note.model![0].content).toContain(
     'Hands-off goal 1, granted by the user, who is away: Make it fast',
   )

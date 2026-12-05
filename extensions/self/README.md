@@ -2,7 +2,8 @@ Ultimate's awareness of its own code: the replay-safe `restart` tool requests a 
 
 Maintenance guidance is the `maintain-ultimate` skill, not an unconditional system-prompt section.
 The prompt lists its name, description, and path; the agent reads the procedure when the task needs it.
-This extension also owns `write-extension` and `verify-ui`. Disabling `self` removes all three skills from later discovery.
+Read `maintain-ultimate` to diagnose, update, or restart Ultimate. Read `write-extension` for extension changes
+and `verify-ui` for UI checks. These skills belong to `self`. Disabling `self` removes all three skills from later discovery.
 It does not erase text already present in conversation history.
 
 Call after authorized changes to `server/` or `shared/`, and after a landing that changed packages (`patches/` or `pnpm-lock.yaml`). Never call for `web/`, `extensions/`, or `agents/`: those reload without a core swap.

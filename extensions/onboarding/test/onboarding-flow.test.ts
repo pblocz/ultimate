@@ -34,7 +34,10 @@ function onboarding(project: string): FauxResponseFactory {
     const last = messages.findLast((message) => message.role !== 'system')!
     const at = messages.findIndex(
       (message) =>
-        message.role === 'user' && text(message.content).startsWith('Onboarding started.'),
+        message.role === 'user' &&
+        text(message.content).startsWith(
+          'Onboarding started: read how-ultimate-works for onboarding.start.',
+        ),
     )
     if (at < 0) return fauxAssistantMessage('Done.')
     const start = text(messages[at].content)
@@ -45,7 +48,8 @@ function onboarding(project: string): FauxResponseFactory {
     const said = text(last.content)
     if (
       last.role === 'user' &&
-      (said.startsWith('Onboarding started.') || said.startsWith('Setup choice ('))
+      (said.startsWith('Onboarding started: read how-ultimate-works for onboarding.start.') ||
+        said.startsWith('Setup choice ('))
     )
       return chosen < 3
         ? call('setup', { card: ['extensions', 'project', 'git'][chosen] })

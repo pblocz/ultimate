@@ -2178,10 +2178,8 @@ it('guides option-level fields placed on a question and preserves valid question
     "A few words; the reasoning goes in the option's `detail`.",
   )
   const askUser = messageTools({} as unknown as ExtensionHost).find((t) => t.name === 'ask_user')
-  expect(askUser?.description).toContain('kind: "choice"')
-  expect(askUser?.description).toContain('options: [{ key: "a"')
-  expect(askUser?.description).toContain('detail:')
-  expect(askUser?.description).toContain('recommended: true')
+  expect(askUser?.description).toContain('Put key, detail, recommended, and preview on options')
+  expect(askUser?.description).toContain('message-decisions')
 
   const validator = compile(questionsParameter)
   for (const [field, value] of [

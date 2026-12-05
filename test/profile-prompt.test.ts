@@ -8,7 +8,9 @@ import {
 } from '@earendil-works/pi-ai/providers/faux'
 import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
 import type { ConversationId } from '@earendil-works/pi-durable'
-import { Profile } from '../shared/conversation-configuration.ts'
+import { Family, Profile } from '../shared/conversation-configuration.ts'
+import { Subagents } from '../extensions/subagents/api.ts'
+import { writeFamilies } from '../lib/families-settings.ts'
 import { Metadata } from '../server/metadata.ts'
 import { context } from '../server/harness.ts'
 import { prepareFauxServer, sourceCopy, temp, removeTemp, until } from './helpers.ts'
@@ -64,18 +66,25 @@ export const actions = {
     await server.vite.watcher.close()
     await server.close()
   })
-  const requests: { system: string; role: string }[] = []
+  const requests: { system: string; role: string; sections: Record<string, string | null> }[] = []
   const respond: FauxResponseFactory = async (request) => {
     server.host.faux!.appendResponses([respond])
     const last = request.messages.findLast((message) => message.role !== 'system')!
+    const system = request.messages.filter((message) => message.role === 'system')
     requests.push({
-      system: JSON.stringify(request.messages.filter((message) => message.role === 'system')),
+      system: JSON.stringify(system),
+      sections: Object.assign({}, ...system.map((message) => message.sections)),
       role: last.role,
     })
     if (last.role === 'toolResult') {
       await onTool?.(file)
       return fauxAssistantMessage('Read complete')
     }
+    if (last.role === 'user' && last.content === 'START_TEST_CHILD')
+      return fauxAssistantMessage(
+        [fauxToolCall('subagent', { action: 'start', agent: 'helper', task: 'Child first turn' })],
+        { stopReason: 'toolUse' },
+      )
     if (last.role === 'user' && last.content === 'READ_FILE')
       return fauxAssistantMessage([fauxToolCall('read', { path: 'shared.txt' })], {
         stopReason: 'toolUse',
@@ -205,29 +214,70 @@ it.each(Object.keys(owned) as (keyof typeof owned)[])(
   },
 )
 
-it('keeps a child instruction snapshot while the standalone conversation picks up definition edits', async () => {
+it('refreshes shared context for standalone chats, owned children, and forks without changing configuration', async () => {
   const f = await fixture()
-  const chat = await f.create({ definition: 'helper' })
+  const { host } = f.server
+  const { harness } = f.opened
+  const guidance = join(host.userHome, '.ultimate/AGENTS.md')
+  await writeFile(guidance, 'Shared guidance A.')
+  await writeFile(f.file, definition('Persona A instructions.', 'read, write, subagent'))
+  await writeFamilies(host.userHome, host.projectRoot, {
+    families: { deliberate: { model: 'faux/faux-2', thinking: 'high' } },
+  })
+  const chat = await f.create({ definition: 'helper', preset: 'deliberate' })
   await f.ask(chat.id, 'Parent history')
-  const child = await f.opened.harness.commit(async (tx) => {
+  await f.ask(chat.id, 'START_TEST_CHILD')
+  const [child] = Object.values((await harness.snapshot(Subagents, chat.id, context))!.agents)
+  const fork = await harness.commit(async (tx) => {
     const [at] = (await tx.scanEntries({ conversationId: chat.id }, 1)).items
-    const fork = await tx.forkConversation(chat.id, at.id, { ownership: { kind: 'ownerless' } })
-    ;(await tx.doc(Profile, fork.id)).definition = 'helper'
+    const created = await tx.forkConversation(chat.id, at.id, { ownership: { kind: 'ownerless' } })
+    ;(await tx.doc(Profile, created.id)).definition = 'helper'
     // A standalone agent label allows refresh, but the fork keeps its history parent's instruction snapshot.
-    ;(await tx.doc(Metadata, fork.id)).label = 'agent'
-    return fork
+    ;(await tx.doc(Metadata, created.id)).label = 'agent'
+    return created
   }, context)
+  const scenarios = [chat.id, child.conversationId, fork.id]
+  const readState = async (id: ConversationId) => {
+    const conversation = (await harness.conversation(id, context))!
+    const agent = await conversation.agent(context)
+    return {
+      model: agent.model,
+      thinking: agent.thinkingLevel,
+      tools: agent.tools.map((tool) => tool.name),
+      profile: await harness.snapshot(Profile, id, context),
+      family: await harness.snapshot(Family, id, context),
+      history: (await conversation.entries({ order: 'ascending' }, 100, undefined, context)).items,
+    }
+  }
+  const before = await Promise.all(scenarios.map(readState))
+  expect(before[0].model).toEqual({ provider: 'faux', modelId: 'faux-2' })
+  expect(before[0].family?.name).toBe('deliberate')
+  expect(f.requests[0].sections.project_context).toContain('Shared guidance A.')
+
+  await writeFile(guidance, 'Shared guidance B.')
+  for (const [i, id] of scenarios.entries()) {
+    await f.ask(id, 'Next request with shared guidance B')
+    const { sections } = f.requests.at(-1)!
+    expect(sections.project_context).toContain('Shared guidance B.')
+    expect(sections.project_context).not.toContain('Shared guidance A.')
+    expect(sections.instructions).toContain('Persona A instructions.')
+    const after = await readState(id)
+    expect({ ...after, history: after.history.slice(0, before[i].history.length) }).toEqual(
+      before[i],
+    )
+  }
+
   await writeFile(f.file, definition('Persona B instructions.'))
-  await f.ask(child.id, 'Child turn')
-  expect(f.requests.at(-1)!.system).toContain('Persona A instructions.')
-  expect(f.requests.at(-1)!.system).not.toContain('Persona B instructions.')
-  // A fork of an ordinary chat remains outside the coding workflow, even without its parent's label.
-  expect(f.requests.at(-1)!.system).not.toContain(
-    'Understand before you change: read the relevant code',
-  )
-  expect(f.requests.at(-1)!.system).not.toContain('check `git status` before broad changes')
-  await f.ask(chat.id, 'Parent turn')
-  expect(f.requests.at(-1)!.system).toContain('Persona B instructions.')
+  for (const id of [child.conversationId, fork.id, chat.id]) {
+    await f.ask(id, 'Next request with edited persona')
+    const request = f.requests.at(-1)!
+    expect(request.sections.instructions).toContain(
+      id === chat.id ? 'Persona B instructions.' : 'Persona A instructions.',
+    )
+    // An ordinary chat and its child and fork remain outside the coding workflow.
+    expect(request.system).not.toContain('Understand before you change: read the relevant code')
+    expect(request.system).not.toContain('check `git status` before broad changes')
+  }
 })
 
 it('keeps Dream enabled without creating its automations in an ordinary instance with no primary agent', async () => {
@@ -274,4 +324,79 @@ it('keeps the effective configuration when a selected definition becomes invalid
   expect(await f.opened.harness.snapshot(Profile, chat.id, context)).toEqual({
     definition: 'helper',
   })
+})
+
+it('gives generic tool guidance without assuming a web channel', async () => {
+  const f = await fixture()
+  const chat = await f.create()
+  await f.ask(chat.id, 'Hello')
+  const tools = f.requests.at(-1)!.sections.tools
+  expect(tools).toContain('- read:')
+  expect(tools).not.toMatch(/web UI|browser|click|sidebar/i)
+})
+
+it('keeps the ordinary chat free of full coding procedures even with coding-workflow enabled', async () => {
+  const f = await fixture()
+  expect(f.server.host.registry.snapshot().extension('coding-workflow')).toBeDefined()
+  const chat = await f.create()
+  await f.ask(chat.id, 'Draft a short thank-you note')
+  const sections = f.requests.at(-1)!.sections
+  expect(sections.identity).toContain('durable agent runtime')
+  for (const key of ['instructions', 'coding_workflow', 'principles', 'shared_checkout']) {
+    expect(sections[key]).toBeUndefined()
+  }
+  expect(sections.skills).toContain('<name>how-ultimate-works</name>')
+  expect(sections.skills).not.toContain('onboarding.choice')
+})
+
+async function standingWithoutTodos() {
+  const f = await fixture(undefined, ['todos'])
+  const id = (await f.server.extensions.invoke(
+    'subagents',
+    'standing',
+    { name: 'ultimate' },
+    new AbortController().signal,
+  )) as ConversationId
+  return { ...f, id }
+}
+
+it('advertises the ultimate persona as a standing agent for research, coding, and other actions', async () => {
+  const f = await standingWithoutTodos()
+  const result = (await f.server.extensions.invoke(
+    'subagents',
+    'definitions',
+    null,
+    new AbortController().signal,
+  )) as { definitions: { name: string; description: string }[] }
+  expect(result.definitions.find(({ name }) => name === 'ultimate')?.description).toBe(
+    'Your standing agent for research, coding, and other actions. It handles small requests directly and delegates work through branches when needed.',
+  )
+})
+
+it('does not instruct the ultimate persona to call todo when todos is disabled', async () => {
+  const f = await standingWithoutTodos()
+  const agent = await (await f.opened.harness.conversation(f.id, context))!.agent(context)
+  expect(agent.tools.map(({ name }) => name)).not.toContain('todo')
+  await f.ask(f.id, 'Hello')
+  const { instructions } = f.requests.at(-1)!.sections
+  expect(instructions).toBeTruthy()
+  expect(instructions).not.toMatch(/\btodo\b\s*\{|## To-dos/i)
+})
+
+it('keeps full onboarding, memory review, question-card, goal, and Dream procedures out of ultimate instructions', async () => {
+  const f = await standingWithoutTodos()
+  await f.ask(f.id, 'Hello')
+  const { instructions } = f.requests.at(-1)!.sections
+  expect(instructions).toBeTruthy()
+  // The persona can name a skill and its trigger, but it must not repeat its steps.
+  for (const [procedure, detail] of Object.entries({
+    onboarding: /wait for each onboarding\.choice|Greet in two lines/i,
+    'memory review':
+      /ask the user which changes to apply|it returns a change set and writes nothing/i,
+    'question card': /Number the questions with `ref`|Something else…/i,
+    goal: /Start by writing its criteria|goal \{action: 'pause', reason\}/i,
+    Dream: /write your handoff into a dream branch's prompt|which puts up the Fall asleep card/i,
+  })) {
+    expect.soft(instructions, procedure).not.toMatch(detail)
+  }
 })

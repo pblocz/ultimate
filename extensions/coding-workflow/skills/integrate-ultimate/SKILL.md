@@ -1,6 +1,6 @@
 ---
 name: integrate-ultimate
-description: Integrate Ultimate into an existing project. First investigate the project and how its people work on it, then suggest a small set of project-specific extensions, surfaces, agents and settings, and build the chosen ones into <project>/.ultimate/. Use when someone wants to "use Ultimate in this project", "set up Ultimate here", asks what Ultimate could do for a repository, or wants a review team or a lander (checks and push on landing) set up for a project.
+description: Integrate Ultimate into an existing project. First investigate the project and how its people work on it, then suggest a small set of project-specific extensions, surfaces, agents and settings, and build the chosen ones into <project>/.ultimate/. Read on onboarding.start for chosen project setup, or when someone wants to "use Ultimate in this project", "set up Ultimate here", asks what Ultimate could do for a repository, or wants a review team or a lander (checks and push on landing) set up for a project.
 ---
 
 # Integrate Ultimate into a project
@@ -14,7 +14,7 @@ Work in three phases. Do not build anything before the user has chosen.
 Gather evidence, citing file:line, before forming opinions.
 
 - **Identity:**
-  - the remote and whether it is private, since that decides whether to push after building;
+  - the remote, if any, and the project’s push policy;
   - what the project is;
   - the stack and its real versions (manifests win over docs; READMEs and agent docs are often stale).
 - **How it runs:**
@@ -22,11 +22,11 @@ Gather evidence, citing file:line, before forming opinions.
   - deploy;
   - required secrets, by name only (never print or read values; read `.env` keys only by name).
 - **The domain model:** what the project's "things" are (posts, services, tickets, datasets), where they live, their states, and how they are created and changed.
-- **What Ultimate already has:** the clone's `extensions/` and the open feature pull requests (`gh pr list --repo HazAT/ultimate --label feature`). Adapting one into `.ultimate/` beats building from scratch; change the clone's core only for a clear-cut fix, since edits there conflict with every update.
+- **Built-in options:** inspect `extensions/` in the installed application. Prefer to adapt a suitable extension. Use project or user configuration when it meets the need.
 - **Existing agent assets:** `AGENTS.md`/`CLAUDE.md`, `.pi/skills/` (Ultimate loads these as-is), `.claude/`, prompts, and scripts that agents already drive. These encode the real workflow; reuse them and don't reinvent them.
 - **How people actually work:**
   - `git log` subjects;
-  - recent agent conversations or threads, if any (in Ultimate: `ultimate.projects()` and conversation search in codemode);
+  - recent agent conversations or threads, if accessible (use `ultimate.projects()` and conversation search if `codemode` is offered);
   - TODOs and docs.
 
   Note what they repeat by hand, what they check in a browser, and which steps cost money or are irreversible.
@@ -70,8 +70,7 @@ Worker reports and submissions state divergence from the task as given (agreemen
 
 - **Review team:** agent definitions, so it can live in `<project>/.ultimate/agents/` or, for every project, in
   `~/.ultimate/agents/` (a project's file wins by name). Add one `reviewer-<name>.md` per reviewer; the shipped
-  `reviewer` then starts them all in parallel and merges their reports, so never override `reviewer` itself. Each runs on a different model the
-  user is logged in to (a model family, ⌘K Model families…, or a `model` pin) and named after what it checks (`reviewer-correctness.md`, `reviewer-simplicity.md`,
+  `reviewer` then starts them all in parallel and merges their reports, so never override `reviewer` itself. Name each after what it checks (`reviewer-correctness.md`, `reviewer-simplicity.md`,
   `reviewer-architecture.md`). Details: "Review team" in
   `extensions/subagents/README.md`.
 - **Project tools or settings for a built-in agent** (@ultimate, the coordinator): never copy its definition. Add
@@ -87,9 +86,8 @@ Worker reports and submissions state divergence from the task as given (agreemen
 
 ## Worktree setup
 
-Every coordinator, worktree subagent and the lander works in a fresh `git worktree`, which has none of the
-project's ignored files: no dependencies, `.env`, database, generated files or dev-server port of its own. Always check
-this, even unasked (setup health warns while it is missing), and propose it.
+With Git isolation configured, each coordinator, worktree child, and lander works in a fresh `git worktree`, which has none of the
+project's ignored files: no dependencies, `.env`, database, generated files or dev-server port of its own. If the user wants worktrees, check this and propose the setup that is needed.
 
 - **Read:** the package managers and lockfiles, `.env.example` and how `.env` is made, the database config (driver,
   file path), generated files the build or tests need, and the dev-server scripts and their ports.
@@ -144,16 +142,16 @@ settings apply live; nothing needs a restart.
 ## 3. Build and verify
 
 - **Configuration, written directly:** `.ultimate/settings.json`; `.ultimate/README.md`, a short explainer that onboarding shows; agent definitions; skills with their small helper scripts.
-- **Extensions go to a coordinator branch** (as @ultimate, start one per picked extension with the user's words; a coordinator builds it): one folder per extension in `.ultimate/extensions/<name>/` (`server.ts`, `web.tsx`, `README.md`). Follow `extensions/README.md` in the Ultimate clone.
+- **Extensions:** do small requests directly. For larger changes, use `branch-work` if the branch workflow is available. Use one folder per extension in `.ultimate/extensions/<name>/` (`server.ts`, `web.tsx`, `README.md`). Follow `extensions/README.md` in the Ultimate clone.
   - Extensions outside the clone import what built-ins import (`@/sdk`, `@/components/…`, clone packages). Type-check them with `node <clone>/scripts/check-extension.ts` from the project; never copy one into the clone to check it.
   - Keep the project's own tooling (type check, lint, format) from scanning `.ultimate/`.
-  - A worktree's `.ultimate/` does not reach the running host. Preview it with `instance start`: a clean instance (every agent on `instance.model`) that runs the worktree as its project and loads its `.ultimate/extensions`.
+  - A worktree's `.ultimate/` does not reach the running host. If `instance` is available, use `instance start` to preview that worktree with its `.ultimate/extensions`.
 - **Verify against the real project**, not a copy of Ultimate: the preview above, or a temporary `HOME` with the project trusted (`~/.ultimate/trust.json`) and onboarding done, then `node <clone>/bin/ultimate.ts <project> --port <free> --no-open`.
   - Check the extension info for load errors.
   - Call the actions.
   - Open the surfaces in a browser and take screenshots.
   - Never spend money or deploy while verifying.
-- **Commit** in the project repository: push if it is private and the owner's policy is to push; ask first if it is public or shared.
+- **Commit** only within the task scope. Push only when the owner permits it. For a new repository, do not add a remote as part of Git setup. Exclude secrets, dependencies, and generated output from the first commit.
 - **Hand off:**
   - how to start it (`ultimate` in the folder);
   - what onboarding will ask;

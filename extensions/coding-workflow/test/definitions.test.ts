@@ -95,7 +95,7 @@ it('preserves user and project overlays on extension-owned definitions', async (
     overlays: [user, project],
     denyTools: ['instance'],
   })
-  expect(worker.instructions).toContain('Implement exactly the assigned task')
+  expect(worker.instructions).toContain('You implement one bounded task')
   expect(worker.instructions.indexOf('User addition.')).toBeLessThan(
     worker.instructions.indexOf('Project addition.'),
   )

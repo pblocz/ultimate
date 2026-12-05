@@ -41,9 +41,20 @@ It follows the existing `chat` label through ownership and history parents; it a
 Owned children get the principles but not the top-level checkout advice, as before.
 The existing `coding_workflow` section still follows the `branch` tool.
 
-This extension owns four skills: `how-ultimate-works`, `adopt-ultimate-setup`, `integrate-ultimate`, and `ui-preview-round`.
+The standing agent and the coding roles use `branch-work`, `coding-execution`, `coding-review`, and `ui-preview-round` on demand.
+The standing agent uses `how-ultimate-works` on `onboarding.start` and `walkthrough.start`.
+It uses `integrate-ultimate` and `adopt-ultimate-setup` for project setup when needed.
+Ordinary chat does not run the coding tour.
 They live under `skills/` here. Disabling the extension removes them from later discovery.
 User and trusted project skills can override them by name.
+
+Use [`branch-work`](skills/branch-work/SKILL.md) for branches for any long or interactive task: briefs, assessment, delegation, and the report. Its code-only steps cover worktree submission and UI preview.
+Use [`coding-execution`](skills/coding-execution/SKILL.md) for implementation, design, and verification.
+Use [`coding-review`](skills/coding-review/SKILL.md) for review scope, evidence, and verdicts.
+Use [`ui-preview-round`](skills/ui-preview-round/SKILL.md) for preview checks and approval.
+
+Definition tests check the overlay order and retained role text. The branch-start process tests check the instructions
+and configuration applied to a branch.
 
 ## Boundaries
 

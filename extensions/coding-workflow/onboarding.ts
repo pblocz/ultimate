@@ -6,7 +6,7 @@
 import { basename } from 'node:path'
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
 import { defineEntry, LiveDoc, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
-import type { Conversation, ConversationId, Cursor, EntryId, Tx } from '@earendil-works/pi-durable'
+import type { ConversationId, Cursor, EntryId, Tx } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { isolatable } from 'ultimate-project-git-support/checkout'
 import { LineageApi } from '@ultimate/ext/lineage/api.ts'
@@ -52,17 +52,6 @@ async function answeredSince(tx: Tx, conversationId: ConversationId, from: Entry
     cursor = page.next
   } while (cursor)
   return false
-}
-
-/** The walkthrough's model fact: @ultimate's model and context window, so beat 4 can recommend 1M+. */
-async function modelLine(host: ExtensionHost, conversation: Conversation) {
-  const ref = (await conversation.agent(context)).model
-  const model = (await host.models()).find(
-    (candidate) => candidate.provider === ref?.provider && candidate.id === ref?.modelId,
-  )
-  return model
-    ? `Model: ${model.provider}/${model.id}, context window ${model.contextWindow} tokens`
-    : 'Model: unknown'
 }
 
 export function onboardingWorkflow(host: ExtensionHost): OnboardingWorkflowService {
@@ -146,8 +135,7 @@ export function onboardingWorkflow(host: ExtensionHost): OnboardingWorkflowServi
         {
           type: 'input',
           content: [
-            'Onboarding started.',
-            await modelLine(host, conversation),
+            'Onboarding started: read how-ultimate-works for onboarding.start.',
             `Project: ${facts.project.name}`,
             `Path: ${facts.project.path}`,
             `First run: ${facts.firstRun}`,
@@ -176,7 +164,8 @@ export function onboardingWorkflow(host: ExtensionHost): OnboardingWorkflowServi
       await conversation.submit(
         {
           type: 'input',
-          content: `Walkthrough started: run how-ultimate-works, without project setup.\n${await modelLine(host, conversation)}`,
+          content:
+            'Walkthrough started: read how-ultimate-works for walkthrough.start, without project setup.',
           entry: { kind: WalkthroughEntry.kind, data: {} },
           whenBusy: 'followUp',
         },

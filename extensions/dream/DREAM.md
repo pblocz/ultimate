@@ -17,6 +17,8 @@ model errors are found in conversation entries.
 
 ### Start
 
+Before you start, check that you can use the branch workflow. Before preparation, check that `codemode` exposes the Dream action. If a required capability is missing, report the limit.
+
 A dream starts when it is asked for, all the same way:
 
 - the user tells you to dream ("start dreaming", "let's dream", "time for a dream");
@@ -126,7 +128,6 @@ tally, `ultimate.entries(<root>)`) are the cheap way in; open a conversation onl
   stuck on something specific to the project (dev server, test data, environment, deploy). Each proposal says what
   happened and how often, with `#conversation/entry` or commit evidence, and what to build in `<project>/.ultimate/`:
   an extension, a surface, an agent, a skill or a setting, following the integrate-ultimate skill. Before proposing
-  something new, look for one to adapt in the clone's `extensions/` and the open feature pull requests
-  (`gh pr list --repo HazAT/ultimate --label feature`). It proposes; it builds nothing. When the project is Ultimate
+  something new, look for one to adapt in the clone's `extensions/` . It proposes; it builds nothing. When the project is Ultimate
   itself, leave Ultimate's tools and harness to the tools and codify passes and look only at the project's own work;
   say "nothing project-specific" when that is what you found.

@@ -4,7 +4,8 @@ The environment section names the effective working directory, shared workspace,
 and commands refer to the server process environment, which can be a container, not necessarily the physical host.
 These labels impose no new file-access restriction and do not require a Git checkout.
 
-The system prompt stays the same across builds, so a reload of an extension keeps the prompt cache. Instead, the input that starts a
+Build IDs stay out of the system prompt. A build that does not change prompt contributions can keep the prompt cache.
+The input that starts a
 conversation's run gets a `prompt.build` note when the build differs from the one its last run started on: "Build
 changed: <old> → <new> · generation N · changed: …". The note is decided in the commit that places the input (the
 patched `beforeInput` hook), and the `prompt.build` document records the last build each conversation saw. A new
@@ -16,6 +17,13 @@ agent definition supplies your role and instructions." The selected definition (
 It also supplies `principles` and top-level `shared_checkout` advice outside ordinary chat trees.
 A `chat` label on a conversation or its ownership/history ancestor keeps that conversation outside those two sections.
 The generic prompt no longer supplies coding principles or Git commands for reload checks.
+
+`project_context` reads the Ultimate user instruction file and applicable workspace instructions on each request.
+This includes forks and owned children, whose persona instruction snapshots do not refresh. The shared user file
+can supply reduced STE rules without a file reader. The full `asd-ste100` skill loads only on demand.
+
+Use `test/prompt.test.ts` and `test/profile-prompt.test.ts` to check composition in disposable fixtures.
+Use `test/server-reload.test.ts` to check build-note placement. These checks do not measure model behavior.
 
 Skills come from enabled extensions and the existing configuration folders, with only summaries in the system prompt.
 The `self` extension supplies its maintenance guidance as the `maintain-ultimate` skill, not a `self` section.

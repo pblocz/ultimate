@@ -1,6 +1,9 @@
 Dream: a working session in which Ultimate processes what it learned, like people do while they sleep. The process,
 for @ultimate and the dream branch, is in [DREAM.md](DREAM.md); this file is the mechanics.
 
+Use [the Dream procedure](DREAM.md#for-ultimate) for `dream.requested`, `dream.ready`, or a direct Dream request.
+The procedure also covers chapter preparation. The user still makes the chapter switch.
+
 ## Flow
 
 A dream is ordinary work; code keeps only which branch is the dream, so its end can show the user Fall asleep:

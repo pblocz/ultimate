@@ -1,11 +1,11 @@
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, symlink, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { expect, it, vi } from 'vitest'
 import { context } from '../server/harness.ts'
 import { Profile } from '../extensions/subagents/api.ts'
 import { fauxServer, temp, removeTemp, until } from './helpers.ts'
 
-it('renders only enabled guidance, lists off building blocks, and adds the self skill live', async () => {
+it('renders only enabled guidance and adds the self skill live', async () => {
   const home = await temp()
   vi.stubEnv('PI_CODING_AGENT_DIR', join(home, 'pi'))
   // Pi's personal instructions and skills stay with Pi; Ultimate's come from ~/.ultimate.
@@ -55,7 +55,6 @@ it('renders only enabled guidance, lists off building blocks, and adds the self 
     const withoutSelf = await render()
     expect(withoutSelf.self).toBeUndefined()
     expect(withoutSelf.skills ?? '').not.toContain('<name>maintain-ultimate</name>')
-    expect(withoutSelf.building_blocks).toContain('- self:')
 
     await writeFile(settings, '{}')
     server.vite.watcher.emit('change', settings)
@@ -69,9 +68,6 @@ it('renders only enabled guidance, lists off building blocks, and adds the self 
     expect(withSelf.self_awareness).not.toContain('git log')
     expect(withSelf.building_blocks).not.toContain('work checkout')
     expect(withSelf.principles).toBeUndefined()
-    // Only the default-off built-ins are left to list.
-    expect(withSelf.building_blocks).not.toContain('- self:')
-    expect(withSelf.building_blocks).toContain('- sounds:')
 
     const checkout = join(home, 'isolated-work')
     await mkdir(checkout)
@@ -118,6 +114,114 @@ it('renders only enabled guidance, lists off building blocks, and adds the self 
     expect(await listed('none')).toBeUndefined()
   } finally {
     await server.close()
+    await removeTemp(home)
+  }
+})
+
+async function renderPrompt(server: Awaited<ReturnType<typeof fauxServer>>, key: string) {
+  const section = server.host.registry
+    .snapshot()
+    .extension('prompt')!
+    .sections!.find((entry) => entry.key === key)!
+  return section.render(
+    {
+      conversationId: server.root.id,
+      agent: await server.root.agent(context),
+      read: server.harness,
+    } as unknown as Parameters<typeof section.render>[0],
+    context,
+  )
+}
+
+it('renders linked shared AGENTS.md from the Ultimate user directory once with workspace instructions', async () => {
+  const home = await temp()
+  const projectRoot = join(home, 'workspace')
+  const shared = join(home, 'shared')
+  const userDir = join(home, '.ultimate')
+  const guidance = 'Shared test guidance. Read the `asd-ste100` skill for the full guide.'
+  try {
+    for (const dir of [projectRoot, shared, userDir]) await mkdir(dir)
+    await writeFile(join(shared, 'AGENTS.md'), guidance)
+    await symlink(join(shared, 'AGENTS.md'), join(userDir, 'AGENTS.md'))
+    await writeFile(join(projectRoot, 'AGENTS.md'), 'Workspace test guidance.')
+    const server = await fauxServer({
+      ultimateRoot: resolve('.'),
+      projectRoot,
+      userHome: home,
+      home: join(home, 'state'),
+    })
+    try {
+      const projectContext = await renderPrompt(server, 'project_context')
+      expect(projectContext?.split(guidance)).toHaveLength(2)
+      expect(projectContext).toContain('Workspace test guidance.')
+    } finally {
+      await server.close()
+    }
+  } finally {
+    await removeTemp(home)
+  }
+})
+
+it('lists the asd-ste100 skill from the shared skills link without loading its body', async () => {
+  const home = await temp()
+  const projectRoot = join(home, 'workspace')
+  const sharedSkills = join(home, 'shared/skills')
+  const userDir = join(home, '.ultimate')
+  const body = 'Full technical English procedure body marker.'
+  try {
+    await mkdir(projectRoot)
+    await mkdir(userDir)
+    await mkdir(join(sharedSkills, 'asd-ste100'), { recursive: true })
+    await writeFile(
+      join(sharedSkills, 'asd-ste100/SKILL.md'),
+      `---\nname: asd-ste100\ndescription: Read before writing documentation or long prose.\n---\n${body}\n`,
+    )
+    await symlink(sharedSkills, join(userDir, 'skills'))
+    const server = await fauxServer({
+      ultimateRoot: resolve('.'),
+      projectRoot,
+      userHome: home,
+      home: join(home, 'state'),
+    })
+    try {
+      const skills = await renderPrompt(server, 'skills')
+      expect(skills).toContain('<name>asd-ste100</name>')
+      expect(skills).toContain('Read before writing documentation or long prose.')
+      expect(skills).not.toContain(body)
+    } finally {
+      await server.close()
+    }
+  } finally {
+    await removeTemp(home)
+  }
+})
+
+it('uses a short capability discovery pointer instead of listing disabled building blocks', async () => {
+  const home = await temp()
+  const projectRoot = join(home, 'workspace')
+  try {
+    await mkdir(join(projectRoot, '.ultimate'), { recursive: true })
+    await writeFile(
+      join(projectRoot, '.ultimate/settings.json'),
+      JSON.stringify({ extensions: { disable: ['self', 'sounds', 'codemode'] } }),
+    )
+    const server = await fauxServer({
+      ultimateRoot: resolve('.'),
+      projectRoot,
+      userHome: home,
+      home: join(home, 'state'),
+    })
+    try {
+      const blocks = await renderPrompt(server, 'building_blocks')
+      expect(blocks).toBeTruthy()
+      expect.soft(blocks).not.toMatch(/^\s*- (self|sounds):/m)
+      expect.soft(blocks).not.toMatch(/\bcodemode\b|ultimate\.extensions\(/i)
+      expect.soft(blocks).toMatch(/\S+\.md\b/)
+      expect.soft(blocks!.length).toBeLessThan(600)
+    } finally {
+      await server.close()
+    }
+  } finally {
     await removeTemp(home)
   }
 })

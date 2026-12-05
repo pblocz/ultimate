@@ -1,5 +1,12 @@
 Durable schedules, domain events, context thresholds and supervised scripts, with actions that start prompt runs or wake subscribed conversations. One `automation` tool and session ledger; requires core `subagents` and `messages`. Ordinary triggers and notifications do not load script support. Scripts use tokens for setup and repair, not waiting; prompt runs cost tokens on every fire.
 
+## Choose an automation
+
+If a request needs a reminder, subscribe the intended conversation. If each trigger needs fresh work, supply a prompt. If a condition needs an external check, use a watched script. When the temporary watch ends, remove it. Do not create a watch for an active goal that already has its own reminder.
+
+The `automation` tool describes the choices and operations. This document holds trigger syntax and repair steps.
+The system section shows enabled trigger summaries. Use `automation list`, `runs`, or `log` for details.
+
 ## Triggers
 
 Exactly one per automation:

@@ -60,7 +60,7 @@ export function messageTools(host: ExtensionHost) {
     defineTool({
       name: 'agent_message',
       description:
-        'Send to another conversation by #id or @name. A busy recipient gets it after its current run, or during it with steer: true. Use re with the ID of an open message from the recipient to answer it. Otherwise this starts a new message and expects an explicit reply by default, except when messaging your own subagent. reply: true (the default) needs a recipient that can answer with agent_message. A recipient without agent_message rejects such a message, so use reply: false for it. Use reply: false when you expect no reply. Your final answer stays local. Use images to forward images from this conversation.',
+        'Send to #id or @name. When you answer an open message from the recipient, set re to its ID. A busy recipient gets a follow-up unless steer: true. A new message expects a reply by default, except to your own child. Set reply: false when no answer is needed or the recipient cannot use agent_message. Forward only images from this conversation. Your final answer stays local.',
       parameters: obj({
         ...common,
         to: str({ pattern: '^(#[0-9]+|@[^\\s]+)$' }),
@@ -75,7 +75,7 @@ export function messageTools(host: ExtensionHost) {
     defineTool({
       name: 'report_user',
       description:
-        'Write an update to the user in this conversation. This does not ask for an answer. Use a normal final answer for a normal chat reply.',
+        'When you need a separate update, write it to the user in this conversation. Do not ask a question or repeat the update in your final answer. Use a normal final answer for a normal reply.',
       parameters: obj(common),
       // The call receipt commits with the report.
       replay: 'safe',

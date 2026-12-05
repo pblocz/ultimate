@@ -259,7 +259,7 @@ export default function prompt(host: ExtensionHost) {
                 '- IMPORTANT: never use bash to read or change files when a dedicated tool does it. Read with read, not cat, head, tail or sed -n. Change files with edit, not sed -i, perl, awk or a python or node script. Create files with write, not a heredoc, echo or printf redirect. The person reviews your work through these tools: edit and write show each change as a diff, a script in bash hides it, and edit refuses text that does not match exactly once where a script silently changes nothing. A rename across a few files is one edit call per file. Only output a program generates (formatters, codegen, package managers) or a mechanical change across many files goes through bash.',
               ]
             : []),
-          '- You talk to the person through a web UI that renders Markdown: short paragraphs, lists, fenced code with a language, and file paths in backticks.',
+          "- Give the result first. Use short paragraphs and lists when helpful. If the format matters, follow the user's requested format.",
         ].join('\n')
       }),
       section('project_context', (input) =>
@@ -290,28 +290,12 @@ export default function prompt(host: ExtensionHost) {
       }),
       // Empty, not undefined, when nothing is off: the slot keeps its place, so coming back patches only this section
       // (Pi re-sends every section when one would land out of order, #573861).
-      section(
-        'building_blocks',
-        () => {
-          const off = host.extensions().filter((extension) => !extension.enabled)
-          if (!off.length) return ''
-          return [
-            '<building_blocks>',
-            `Available but off building blocks live in ${host.ultimateRoot}/extensions/:`,
-            ...off.map((extension) => {
-              const sentence = extension.readme
-                ?.trim()
-                .split(/(?<=[.!?])\s/)[0]
-                ?.replace(/\s+/g, ' ')
-              return `- ${extension.name}: ${sentence ?? ''}`
-            }),
-            'Enable names with "extensions": { "enable": [...] } in ~/.ultimate/settings.json (this machine) or <project>/.ultimate/settings.json (the host project). Changes apply live with no restart.',
-            `The running host uses ${host.projectRoot}/.ultimate/settings.json and ${host.projectRoot}/.ultimate/extensions/; editing copies of them in another directory does not change the host's configuration or hot-reload its extensions.`,
-            '</building_blocks>',
-          ].join('\n')
-        },
-        { tag: false },
-      ),
+      section('building_blocks', (input) => {
+        if (!host.extensions().some((extension) => !extension.enabled)) return ''
+        const names = new Set((input.agent.tools ?? []).map((tool) => tool.name))
+        if (!names.has('read') && !names.has('bash')) return ''
+        return `For questions about available extensions or how to enable or configure them, read ${join(host.ultimateRoot, 'docs/settings.md')} and ${join(host.ultimateRoot, 'extensions/README.md')}. Check the running host's user and shared workspace settings, not a worktree copy.`
+      }),
       section('environment', (input) => {
         const cwd = input.env?.cwd ?? input.agent.cwd ?? host.projectRoot
         const os = process.platform === 'darwin' ? 'macOS' : process.platform

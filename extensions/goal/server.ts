@@ -346,7 +346,7 @@ export default function goalExtension(host: ExtensionHost) {
         name: 'goal',
         deferred: true,
         description:
-          "The hands-off goal the user put you on (only while one is open; the goal note names it): criteria {criteria: [...]} writes what done means, each checkable; decide {question, picked, reason, conversation?, images?} records a decision you took instead of asking the user (images: \"latest\" or an entry id of your conversation with screenshots you judged); met {n} / failed {n} mark criterion n; finish {outcome: 'met' | 'blocked', summary} ends the goal and leaves the report card; pause {reason} when you are truly blocked on the user stops the 30-minute goal reminder and shows them what you wait on, resume turns it back on once you can go on.",
+          "Use only while the goal note grants authority. At the start, set checkable criteria. When you decide within scope instead of asking, record decide {question, picked, reason, conversation?, images?}; images is 'latest' or an entry ID of this conversation. When you check a criterion, record met or failed with its index n. Finish with outcome 'met' or 'blocked' and a summary. Pause with a reason only when blocked on the user; resume when you can continue.",
         parameters: obj({
           action: strEnum(['criteria', 'decide', 'met', 'failed', 'finish', 'pause', 'resume']),
           criteria: opt(arr(str())),

@@ -5,13 +5,12 @@ description: Check a UI change in Ultimate by looking at it with the screenshot 
 
 # Look at the change
 
-Never claim a UI change works without an image of it.
+For visual checks, use `screenshot` or `browser` only if offered. If the project has another approved route, use it and report the evidence. Do not claim an unobserved result.
 
 ## Where to look
 
 - `web/` and built-in `extensions/` changes in the host's own checkout reload in the running host: omit `url`.
-- A worktree, a branch or a project `.ultimate/extensions/` change does not reach the host: start a preview of the
-  checkout (`instance start`) and pass its URL. `server/` or `shared/` changes need a fresh preview.
+- A worktree, a branch or a project `.ultimate/extensions/` change does not reach the host: use the coordinator’s preview or the project’s approved preview route. If the role can start previews and has `instance`, it can use `instance start`. `server/` or `shared/` changes need a fresh preview.
 
 ## How
 
@@ -29,10 +28,7 @@ Never claim a UI change works without an image of it.
   included), `{until: {entry: 'pi.tool-result'}}` or `{until: {event: 'workspaces.landed', where: {…}}}` when that
   appears. A timeout says what was still busy. `conversation: <id>` targets another conversation. Click and fill only
   when the interaction itself is under test; never a fixed `wait <ms>`.
-- Set up state (model, thinking, Play/Pause, abort) through the page's SDK in one `eval`, or curl the preview's HTTP
-  API, not by clicking menus: `{eval: "window.ultimate.api.configure({model: {provider: 'openai-codex', modelId:
-  'gpt-6.1-sol'}}, 2)"}`. Also `api.abort(id)`, `api.compact(undefined, id)`, `api.action({extension: 'pause', name:
-  'play'}, null)`; `extensions/browser/README.md` has the rest.
+- If a flow needs a preset or run state, use the project’s approved test configuration. See `extensions/browser/README.md` for preview interfaces.
 - `where` matches only fields the event carries, and events never carry text: after a send, match
   `{event: 'user.input', where: {conversation: <id>, kind: 'prompt'}}`, not the prompt. Each event's fields are in
   `extensions/browser/README.md` and its `defineEvent`. Tool calls live inside `pi.assistant`; there is no

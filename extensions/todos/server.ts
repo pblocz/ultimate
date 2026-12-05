@@ -204,7 +204,7 @@ export default function todosExtension(host: ExtensionHost) {
         name: 'todo',
         deferred: true,
         description:
-          "The project's to-dos, owned by you ('ultimate') or the user ('user'): add {text, owner}, done {id}, list. Keep open loops here, not in codemode store; the user sees and ticks them in the To-dos panel, and their open questions already show there, so never add a to-do for a question.",
+          "Record an open action with add {text, owner}: 'ultimate' for your work or 'user' for theirs. When it is complete, use done {id}; use list to check open items. Do not copy an open question or keep user-facing to-dos in codemode store.",
         parameters: obj({
           action: strEnum(['add', 'done', 'list']),
           text: opt(str()),

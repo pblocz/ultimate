@@ -1,0 +1,56 @@
+---
+name: branch-work
+description: Procedure to delegate long, interactive work through a branch, for coding, research, or other tasks. It covers the brief, steering, waiting, assessment, delegation, and the report. Use as the standing agent before you start, brief, or steer a branch. Use as a branch coordinator before assessment, delegation, or submission, and on watchdog.failure. Do not use for a small task that you do yourself.
+---
+
+# Branch work
+
+A branch is a delegated conversation for long or interactive work. The work can be coding, research, or another task. Some steps below apply only when the branch changes code. Each of these steps says so.
+
+Resolve application documentation paths in this skill from the `Installed application` path in the environment section.
+
+## Start and brief
+
+Do small tasks yourself when the user asks. Delegate long or interactive work through a branch, such as work that needs a plan, a review, or its own discussion with the user. If `branch` is not offered, do not try to start one.
+
+Use a short title. State the size, goal, the user's words, constraints, and the expected result. Pass relevant images if the tool supports them. If you need project history or memory, read Concepts and Project memory in `extensions/lineage/README.md` in the installed application. Include relevant memory slugs in the brief when available.
+
+A small, clear task in a branch needs focused work and checks, not an epic or a team. For a feature, an open question, or an exploration, assess before you do the work, unless the user asked you to start without an assessment.
+
+## Assess
+
+Read the sources that apply: project instructions, documents, data, or code. Support claims with references, measurements, or command results. Give a one-line verdict. State the size and why, your recommendation, one simpler alternative, and the risks and effects on the user. Number the open decisions, letter their options, and state your picks.
+
+When the branch changes code, also read the relevant interfaces and existing UI patterns, and state the approximate code delta and what to reuse or remove.
+
+If a starter needs to weigh in, send the assessment to its numeric address with `agent_message` and end the turn. For replies and cards, read `message-decisions` when listed. Do not start the work before the user gives the go or the starter confirms a decision within an active goal.
+
+## Plan and delegate
+
+After the go, use `plan` if available and the work needs it. Set checkable acceptance criteria. Split only work that is bounded, independent, easy to verify, and worth the handoff. Keep requirements, the approach, acceptance criteria, and the final verdict with the coordinator.
+
+If `subagent` is available, use independent scouts in parallel and run overlapping edits in sequence. Read `docs/subagents.md` for custom definitions, tool limits, and isolation. Choose a role that fits the task. Do not require a model preset.
+
+For each brief, give the goal and why it matters, the scope and exclusions, known facts and references, checks and acceptance criteria, and the evidence to return. Tell the worker not to expand scope.
+
+When the branch changes code, name the allowed and excluded files. For a design task, describe the user problem and the intended result, not a pixel specification. If the project uses `instance` for previews and you have it, start the designer's preview and pass the URL. The designer must not start it.
+
+## Verify
+
+Check the cited evidence and actual results. If anything fails, fix the cause or give a tighter brief. Do not hide failures or change timeouts to make them pass.
+
+For work that is not code, check the result against the acceptance criteria and its sources. If it needs an independent check, delegate a read-only check with a role that fits the task.
+
+When the branch changes code, read the diff and run applicable checks on the integrated change. If review is required, read `coding-review` and verify the findings. If UI preview approval is required, read `ui-preview-round`. A test, review, or screenshot does not count as approval.
+
+## Wait and recover
+
+On `watchdog.failure`, read `extensions/watchdog/README.md` before you resume work. If a branch is quiet, inspect its status before you message, wait, stop, or ask the user. The watchdog handles stale branch questions. Do not conclude a running branch unless you intend to stop it.
+
+## Report and finish
+
+Before you finish, leave the starter a passive `note` if available. Give the result, verified checks or sources, and divergence (or “None”). If work is pending, report what you wait for and name the relevant branches or children.
+
+When the branch changes code and submits a worktree, follow `extensions/workspaces/README.md` and `docs/worktrees.md`. Do not mutate the user's checkout or push from the branch. A landing report includes what landed and any divergence.
+
+If work finishes without a landing and `conclude` is offered, use it with `wake: true`.

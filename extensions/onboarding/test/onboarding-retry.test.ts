@@ -37,7 +37,9 @@ it('starts onboarding once a model appears after a start that failed without one
     expect([a.data.result, b.data.result]).toEqual([{ id }, { id }])
     await server.harness.waitForIdle(context)
     expect(requests).toHaveLength(1)
-    expect(requests[0]).toContain('Onboarding started.')
+    expect(requests[0]).toContain(
+      'Onboarding started: read how-ultimate-works for onboarding.start.',
+    )
     const entries = (await ultimate.context(context)).entries
     expect(entries.filter((entry) => entry.kind === 'onboarding.start')).toHaveLength(1)
     expect(entries.at(-1)?.model?.[0]).toMatchObject({ role: 'assistant' })

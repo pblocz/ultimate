@@ -113,7 +113,7 @@ it('starts an isolated coordinator branch with the user’s request as its first
   expect(state.by).toBe(f.main)
   expect(state.intent).toBe('Build the export button')
   expect(state.label).toBe('coordinator')
-  expect(state.instructions).toContain('You coordinate one feature for the user.')
+  expect(state.instructions).toContain('You coordinate one branch: a delegated task for the user')
   const branch = (await f.server.harness.conversation(id as ConversationId, context))!
   await branch.waitForIdle(context)
   const cwd = (await branch.agent(context)).cwd!

@@ -25,3 +25,7 @@ concluding the branch ends the wait.
 
 Set `"watchdog": { "quietMinutes": 30, "staleHours": 48 }` in `~/.ultimate/settings.json` to change these delays.
 The settings do not change the existing `watchdog.idle` note.
+
+## Recover a failed run
+
+On `watchdog.failure`, inspect the named conversation and last step. Use its transcript, or `ultimate.entries(id)` if `codemode` is available. Before you retry an interrupted action, check whether it already took effect. Resume with a message only if the result and cause are clear enough to continue. If the user must act, explain what is needed. Do not start a duplicate run while a continuation is pending.
