@@ -4,6 +4,10 @@ Browse the project's Backlog.md tasks and milestone progress, and write the ledg
 
 Open **Backlog** from the surface switcher or run **Open Backlog** in the command palette. Select a task to see its details. The conversation dock is available on wide screens. On narrow screens, use the surface switcher to return to Agent.
 
+## Task IDs in messages
+
+A task ID written in a message, such as `ULT-15` or `ULT-2.1`, shows as a chip with that task's first label, its title and its ID. Select the chip to open the task on the Backlog surface. An ID the ledger does not hold stays its plain text. The chip reads the board, so it follows a retitled task within a minute.
+
 The Ultimate host needs the `backlog` executable and an existing ledger. The default ledger is `backlog/` in the project. To use a different ledger, set `backlog.root` in the trusted project's `.ultimate/settings.json`. Use an absolute path or a path relative to the project. Point it to the Backlog.md `backlog/` directory that contains `config.yml`.
 
 ```json

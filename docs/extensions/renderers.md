@@ -47,7 +47,9 @@ renderers, link renderers compose in discovery order behind error boundaries tha
 for links you leave alone. A link still streaming never reaches them. `instance` renders links to its previews as chips
 that open in the window. `MessageResponse` also turns `#id` and `#id/entry` mentions (three or more digits, outside
 code and links) into `#conversation-<id>[-<entry>]` links, and `MentionText` does the same for plain text;
-`conversations` renders those of known conversations as their feature chip, others stay text.
+`conversations` renders those of known conversations as their feature chip, others stay text. It turns a task-shaped ID
+such as `ULT-15`, `ULT-2.1` or `work-7` into a `#task-<id>` link in the same way, and `backlog` renders one that the
+ledger holds as the task's label, title and ID, which opens the task; an ID the ledger does not hold stays text.
 
 ```tsx
 link: ({ href, children, core }) =>

@@ -22,6 +22,7 @@ import {
   useExtensionUiState,
   useUltimate,
 } from '@/sdk'
+import { TaskMentionLink } from './mention.tsx'
 import { BoardAction, TaskAction } from './refs.ts'
 import type { Board, ChecklistItem, Milestone, ReadError, TaskSummary } from './refs.ts'
 
@@ -507,6 +508,7 @@ function Backlog() {
 }
 
 export default defineWebExtension({
+  link: TaskMentionLink,
   surfaces: [
     {
       id: 'backlog',

@@ -21,7 +21,7 @@ import {
   linkRenderers,
 } from '../../sdk/registry.ts'
 import { codePlugin } from './code-block.tsx'
-import { mentionHref, parseMention, remarkMentions, splitMentions } from './mentions.ts'
+import { parseMention, parseTaskMention, remarkMentions, splitMentions } from './mentions.ts'
 
 export type MessageProps = HTMLAttributes<HTMLDivElement> & { from: 'user' | 'assistant' }
 
@@ -53,8 +53,9 @@ const CoreLink = defaultComponents.a
 function Link(props: ComponentProps<'a'> & ExtraProps) {
   const renderers = linkRenderers(useExtensions())
   const { href, children } = props
-  // A `#id` mention stays its text unless a renderer knows the conversation.
-  const core = href && parseMention(href) ? <>{children}</> : <CoreLink {...props} />
+  // A `#id` or `ULT-1` mention stays its text unless a renderer knows the conversation or the task.
+  const known = href && (parseMention(href) ?? parseTaskMention(href))
+  const core = known ? <>{children}</> : <CoreLink {...props} />
   // Streamdown marks a link whose Markdown is still streaming.
   if (!href || href === 'streamdown:incomplete-link') return core
   return renderers.reduce<ReactNode>(
@@ -76,7 +77,7 @@ function Link(props: ComponentProps<'a'> & ExtraProps) {
 }
 
 /**
- * Plain text with its `#id` mentions rendered as Markdown mentions are (conversation chips), for text shown verbatim
+ * Plain text with its mentions rendered as Markdown mentions are (conversation and task chips), for text shown verbatim
  * rather than as Markdown: prompts, abstracts, divergences.
  */
 export function MentionText({ text }: { text: string }) {
@@ -85,7 +86,7 @@ export function MentionText({ text }: { text: string }) {
       part
     ) : (
       // oxlint-disable-next-line react/no-array-index-key -- Mention positions in split text; mentions may repeat.
-      <Link href={mentionHref(part.conversation, part.entry)} key={index}>
+      <Link href={part.href} key={index}>
         {part.text}
       </Link>
     ),
