@@ -49,7 +49,7 @@ it('shows a task ID in a message as its chip, and opens the task from it', async
     await server.vite.watcher.close()
     await server.close()
   })
-  server.host.faux!.setResponses([fauxAssistantMessage('Noted.')])
+  server.host.faux!.setResponses([fauxAssistantMessage('Done. See `TASK-1` for the task.')])
   await server.go()
   const url = server.url!
   const browser = await chromium.launch({
@@ -75,17 +75,22 @@ it('shows a task ID in a message as its chip, and opens the task from it', async
   await composer.fill('Review TASK-1 and ZZZ-9.')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
 
-  const chip = page.locator('[data-task-mention="TASK-1"]')
-  await chip.waitFor()
-  const text = await chip.innerText()
+  const chips = page.locator('[data-task-mention="TASK-1"]')
+  await chips.first().waitFor()
+  const text = await chips.first().innerText()
   expect(text).toContain('ui')
   expect(text).toContain('Ship the chip')
   expect(text).toContain('TASK-1')
-  // An ID the ledger does not hold keeps its text, so only the real one is a chip.
-  expect(await page.locator('[data-task-mention]').count()).toBe(1)
-  expect(await page.getByText('ZZZ-9', { exact: false }).count()).toBeGreaterThan(0)
+  // The answer writes the same ID as inline code, which shows the chip too.
+  await page.getByText('Done. See').waitFor()
+  const asked = page.locator('[data-entry-id]').filter({ hasText: 'ZZZ-9' })
+  const answer = page.locator('[data-entry-id]').filter({ hasText: 'Done. See' })
+  // One chip in each turn; an ID the ledger does not hold keeps its text.
+  expect(await asked.locator('[data-task-mention="TASK-1"]').count()).toBe(1)
+  expect(await asked.getByText('ZZZ-9', { exact: false }).count()).toBeGreaterThan(0)
+  expect(await answer.locator('[data-task-mention="TASK-1"]').count()).toBe(1)
 
-  await chip.click()
+  await chips.first().click()
   await page.getByRole('heading', { name: 'Ship the chip', level: 1 }).waitFor()
   await page.getByRole('button', { name: 'Back to board' }).waitFor()
   expect(errors).toEqual([])

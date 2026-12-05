@@ -6,7 +6,7 @@ Open **Backlog** from the surface switcher or run **Open Backlog** in the comman
 
 ## Task IDs in messages
 
-A task ID written in a message, such as `ULT-15` or `ULT-2.1`, shows as a chip with that task's first label, its title and its ID. Select the chip to open the task on the Backlog surface. An ID the ledger does not hold stays its plain text. The chip reads the board, so it follows a retitled task within a minute.
+A task ID written in a message, such as `ULT-15` or `ULT-2.1`, shows as a chip with that task's first label, its title and its ID. It works in running text and as inline code, since both a person and an agent write the ID that way. Select the chip to open the task on the Backlog surface. An ID the ledger does not hold stays its plain text, and a code span that holds anything besides an ID keeps its code. The chip reads the board, so it follows a retitled task within a minute.
 
 The Ultimate host needs the `backlog` executable and an existing ledger. The default ledger is `backlog/` in the project. To use a different ledger, set `backlog.root` in the trusted project's `.ultimate/settings.json`. Use an absolute path or a path relative to the project. Point it to the Backlog.md `backlog/` directory that contains `config.yml`.
 

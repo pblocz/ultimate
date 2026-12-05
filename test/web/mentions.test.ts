@@ -7,6 +7,7 @@ import {
   parseTaskMention,
   remarkMentions,
   splitMentions,
+  taskIdOf,
   taskMentionHref,
 } from '../../web/src/components/ai/mentions.ts'
 
@@ -67,6 +68,14 @@ it('round-trips a task mention through its href', () => {
   expect(parseTaskMention(taskMentionHref('ULT-2.1'))).toBe('ULT-2.1')
   expect(parseTaskMention(mentionHref('157029'))).toBeUndefined()
   expect(parseTaskMention('https://example.com/?task=ULT-15')).toBeUndefined()
+})
+
+it('reads a whole inline code span as a task ID, and nothing else', () => {
+  expect(taskIdOf('ULT-15')).toBe('ULT-15')
+  expect(taskIdOf('ULT-2.1')).toBe('ULT-2.1')
+  expect(taskIdOf('backlog task view ULT-15')).toBeUndefined()
+  expect(taskIdOf('ULT-15s')).toBeUndefined()
+  expect(taskIdOf('#157029')).toBeUndefined()
 })
 
 type Node = { type: string; value?: string; url?: string; children?: Node[] }

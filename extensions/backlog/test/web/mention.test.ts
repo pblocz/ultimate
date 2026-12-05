@@ -33,12 +33,15 @@ vi.mock('@/sdk', () => ({
   useExtensionUiState: () => [null, () => {}],
   useUltimate: () => ({ showSurface: () => {} }),
 }))
-const { TaskMentionLink } = await import('../../mention.tsx')
+const { TaskInlineCode, TaskMentionLink } = await import('../../mention.tsx')
 
 const render = (id: string) =>
   renderToStaticMarkup(
     createElement(TaskMentionLink, { href: taskMentionHref(id), children: id, core: id }),
   )
+
+const renderCode = (code: string) =>
+  renderToStaticMarkup(createElement(TaskInlineCode, { code, core: createElement('code', null, code) }))
 
 it('renders a known task as its label, title and ID', () => {
   const chip = render('ULT-15')
@@ -55,4 +58,12 @@ it('matches the ID whatever its case, and shows an unlabelled task without a lab
 
 it('leaves an ID the ledger does not hold as its text', () => {
   expect(render('ZZZ-9')).toBe('ZZZ-9')
+})
+
+it('renders an inline code span that is one task ID as the same chip', () => {
+  const chip = renderCode('ULT-15')
+  expect(chip).toContain('data-task-mention="ULT-15"')
+  expect(chip).toContain('Expand a task ID to the whole name')
+  expect(renderCode('ULT-15s')).toBe('<code>ULT-15s</code>')
+  expect(renderCode('backlog task view ULT-15')).toBe('<code>backlog task view ULT-15</code>')
 })

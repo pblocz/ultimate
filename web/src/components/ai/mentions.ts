@@ -6,12 +6,22 @@
 export const mentionPattern = /(?<![\w/#&])#(\d{3,})(?:\/(\d+))?(?![\w/])/g
 
 /**
- * `ULT-15` and `ULT-2.1` in running text: a task, by the shape of its ID. The prefix and the number belong to the
- * project's ledger, which alone knows which IDs exist, so the core only makes the link and an extension decides. Never
- * part of a word, a path or another ID; an ID the ledger lacks stays its text.
+ * The shape of a task ID: a short lettered prefix, a hyphen and a number, with dots for a subtask. The prefix and the
+ * number belong to the project's ledger, which alone knows which IDs exist, so the core only makes the link or names the
+ * code, and an extension decides.
  */
-export const taskMentionPattern =
-  /(?<![\w/#&.-])([A-Za-z][A-Za-z0-9]{0,9}-\d+(?:\.\d+)*)(?![\w/-])/g
+const taskIdSource = '[A-Za-z][A-Za-z0-9]{0,9}-\\d+(?:\\.\\d+)*'
+
+/**
+ * `ULT-15` and `ULT-2.1` in running text: never part of a word, a path or another ID. An ID the ledger lacks stays its
+ * text.
+ */
+export const taskMentionPattern = new RegExp(`(?<![\\w/#&.-])(${taskIdSource})(?![\\w/-])`, 'g')
+
+/** The whole text as a task ID, or undefined: an inline code span a person wrote for a task shows the same chip. */
+export function taskIdOf(text: string) {
+  return new RegExp(`^(${taskIdSource})$`).exec(text)?.[1]
+}
 
 /**
  * The link a mention becomes in Markdown; the conversations extension's `link` renderer turns it into a chip. A bare

@@ -67,6 +67,9 @@ inlineCode: ({ code, core }) =>
   code.startsWith('src/') ? <button onClick={() => open(code)}>{core}</button> : core
 ```
 
+`backlog` reads a span that holds nothing but a task ID, such as `ULT-15`, as that task's chip, the same one its `link`
+renderer shows; the core offers `taskIdOf(code)` for the check. A span with anything else in it keeps its code.
+
 ## Code block renderers
 
 `codeBlocks` renders the fenced code blocks of one language in Markdown that `MessageResponse` shows, keyed by the
