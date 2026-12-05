@@ -4,9 +4,11 @@ title: Show Claude Code and Codex usage in the UI
 status: To Do
 assignee: []
 created_date: '2026-12-05T20:31:16Z'
+updated_date: '2026-12-05T20:31:51Z'
 labels:
   - ui
   - limits
+milestone: m-2
 dependencies: []
 priority: medium
 type: feature
