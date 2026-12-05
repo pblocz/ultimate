@@ -1,87 +1,35 @@
 import { PlusIcon } from 'lucide-react'
 import { useEffect, useMemo } from 'react'
 import {
-  cn,
-  formatAgo,
+  ParkedRuns,
+  Provided,
   useAction,
   useConversations,
+  useDocOf,
   useNow,
   useStore,
   useSystem,
+  useTasks,
   useUiState,
   useUltimate,
 } from '@/sdk'
 import type { ConversationSummary } from '@/sdk'
-import { chats, DEFAULT_RECENT, isUnseen, landing, nextSeenAt, splitChats } from './chats.ts'
+import { useOverview } from '@ultimate/ext/conversations/ui.tsx'
+import { emptyMessages, MessagesDoc } from '@ultimate/ext/messages/ui.tsx'
+import { useCoordinator } from '@ultimate/ext/subagents/ui.tsx'
+import {
+  chatBusy,
+  chats,
+  DEFAULT_RECENT,
+  isUnseen,
+  landing,
+  nextSeenAt,
+  splitChats,
+} from './chats.ts'
 import { ConfigAction } from './refs.ts'
+import { OrdinaryRow } from './row.tsx'
 import { Section } from './section.tsx'
 import { useShell, useSidebarState } from './state.tsx'
-
-/** One ordinary conversation row in the sidebar: busy/unseen dot, title and relative activity age. */
-function OrdinaryRow({
-  conversation,
-  shown,
-  unseen,
-  now,
-  onOpen,
-}: {
-  conversation: ConversationSummary
-  shown: boolean
-  unseen: boolean
-  now: number
-  onOpen: () => void
-}) {
-  const latest = Math.max(conversation.inputAt ?? 0, conversation.answerAt ?? 0)
-  const dotLabel = conversation.busy ? 'Working' : unseen ? 'New answer' : undefined
-  return (
-    <button
-      aria-current={shown ? 'page' : undefined}
-      className={cn(
-        'mx-2 flex h-7 min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-left outline-none focus-visible:ring-1 focus-visible:ring-ring',
-        shown ? 'bg-sidebar-accent' : 'hover:bg-sidebar-accent/50',
-      )}
-      data-conversation={conversation.id}
-      data-ui="ordinary-row"
-      onClick={onOpen}
-      type="button"
-    >
-      <span
-        aria-label={dotLabel}
-        className={cn(
-          'size-1.5 shrink-0 rounded-full',
-          conversation.busy
-            ? 'animate-pulse-dot bg-brand'
-            : unseen
-              ? 'bg-amber-400'
-              : 'bg-transparent',
-        )}
-        data-status={conversation.busy ? 'working' : unseen ? 'waiting' : undefined}
-        role={dotLabel ? 'img' : undefined}
-        title={dotLabel}
-      />
-      <span
-        className={cn(
-          'min-w-0 flex-1 truncate text-[13px]',
-          conversation.title
-            ? shown
-              ? 'text-foreground'
-              : 'text-foreground/85'
-            : 'text-muted-foreground',
-        )}
-      >
-        {conversation.title ?? 'Untitled conversation'}
-      </span>
-      {latest > 0 && (
-        <span
-          className="shrink-0 font-mono text-[10.5px] text-muted-foreground/80"
-          title={new Date(latest).toLocaleString()}
-        >
-          {formatAgo(latest, now)}
-        </span>
-      )}
-    </button>
-  )
-}
 
 /**
  * The ordinary conversation list at the sidebar's bottom: New conversation, the most recent chats directly below it
@@ -89,15 +37,46 @@ function OrdinaryRow({
  * "Conversations" section.
  */
 export function OrdinaryConversations() {
+  return (
+    <Provided input={null} point={ParkedRuns}>
+      {(parked) => <ChatList parked={parked} />}
+    </Provided>
+  )
+}
+
+function ChatList({ parked }: { parked?: ReadonlySet<number> }) {
   const conversations = useConversations()
-  const list = chats(conversations)
+  const overview = useOverview()
+  const log = useDocOf(1, MessagesDoc) ?? emptyMessages
+  const primary = useCoordinator()?.id
+  const tasks = useTasks()
+  const foreground = useMemo(
+    () =>
+      new Set<number>(
+        Object.values(tasks?.tasks ?? {})
+          .filter((task) => !task.background)
+          .map((task) => task.conversationId),
+      ),
+    [tasks],
+  )
+  const list = useMemo(
+    () =>
+      chats(conversations).map((chat) => {
+        const busy = chatBusy(chat.id, overview[chat.id]?.runState, foreground, parked)
+        return busy === chat.busy ? chat : { ...chat, busy }
+      }),
+    [conversations, overview, foreground, parked],
+  )
   const actions = useShell()
   // Beside another surface (Memory) no conversation shows, so no row is highlighted.
   const shownConversation = useStore((state) => state.view?.conversation.id ?? state.requested)
   const shownId = actions.surface === 'agent' ? shownConversation : undefined
   const [seen, setSeen] = useSidebarState<Record<string, number>>('seen', {})
   const shownSummary =
-    shownId === undefined ? undefined : conversations.find((item) => item.id === shownId)
+    shownId === undefined
+      ? undefined
+      : (list.find((item) => item.id === shownId) ??
+        conversations.find((item) => item.id === shownId))
   const seenUpdate = shownId === undefined ? undefined : nextSeenAt(shownSummary, seen[shownId])
   useEffect(() => {
     if (shownId === undefined || seenUpdate === undefined) return
@@ -116,6 +95,20 @@ export function OrdinaryConversations() {
     : overflow.some((chat) => isUnseen(chat, seen, shownId))
       ? 'unseen'
       : undefined
+  const renderRow = (conversation: ConversationSummary) => (
+    <OrdinaryRow
+      conversation={conversation}
+      key={conversation.id}
+      log={log}
+      now={now}
+      onOpen={() => actions.switchConversation(conversation.id)}
+      overview={overview[conversation.id]}
+      parked={parked?.has(conversation.id)}
+      primary={primary}
+      shown={conversation.id === shownId}
+      unseen={isUnseen(conversation, seen, shownId)}
+    />
+  )
   return (
     <nav
       aria-label="Ordinary conversations"
@@ -133,16 +126,7 @@ export function OrdinaryConversations() {
         <p className="px-4 py-1 text-[12px] text-muted-foreground">No conversations yet.</p>
       ) : (
         <>
-          {recent.map((conversation) => (
-            <OrdinaryRow
-              conversation={conversation}
-              key={conversation.id}
-              now={now}
-              onOpen={() => actions.switchConversation(conversation.id)}
-              shown={conversation.id === shownId}
-              unseen={isUnseen(conversation, seen, shownId)}
-            />
-          ))}
+          {recent.map(renderRow)}
           {overflow.length > 0 && (
             <Section
               count={overflow.length}
@@ -151,16 +135,7 @@ export function OrdinaryConversations() {
               indicator={overflowIndicator}
               label="Conversations"
             >
-              {overflow.map((conversation) => (
-                <OrdinaryRow
-                  conversation={conversation}
-                  key={conversation.id}
-                  now={now}
-                  onOpen={() => actions.switchConversation(conversation.id)}
-                  shown={conversation.id === shownId}
-                  unseen={isUnseen(conversation, seen, shownId)}
-                />
-              ))}
+              {overflow.map(renderRow)}
             </Section>
           )}
         </>

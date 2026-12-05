@@ -5,6 +5,7 @@ import type { JsonObject } from '@earendil-works/pi-durable'
 import type { ConversationSummary } from '@ultimate/shared/protocol.ts'
 import { expect, it } from 'vitest'
 import {
+  chatBusy,
   chats,
   configuredRecent,
   DEFAULT_RECENT,
@@ -79,6 +80,19 @@ it('reads recentConversations from project settings over user settings and falls
   } finally {
     rmSync(home, { recursive: true, force: true })
   }
+})
+
+it('follows the live run instead of a lagging chat summary when marking new answers', () => {
+  const chat = { id: 10, busy: true, answerAt: 500 }
+  const foreground = new Set([10])
+  const seen = { 10: 0 }
+  expect(
+    isUnseen({ ...chat, busy: chatBusy(10, 'answered', foreground, undefined) }, seen, 9),
+  ).toBe(false)
+  foreground.clear()
+  expect(
+    isUnseen({ ...chat, busy: chatBusy(10, 'answered', foreground, undefined) }, seen, 9),
+  ).toBe(true)
 })
 
 it('marks idle non-shown chats with a newer answer as unseen and seeds seen state even while busy', () => {

@@ -1,6 +1,6 @@
 The Agent surface's sidebar: the ordinary conversation list with **New conversation**, and the points that let other
-extensions add sections to the sidebar. It depends on no other extension. The coding workflow's project tree is a
-separate section of the `sidebar` slot (`extensions/coding-workflow/README.md`).
+extensions add sections to the sidebar. It depends only on core extensions. The optional coding workflow's project
+tree is a separate section of the `sidebar` slot (`extensions/coding-workflow/README.md`).
 
 ## Ordinary conversations
 
@@ -10,18 +10,22 @@ the user created as chats (`isChat`, `chats.ts`): the shared create operation ma
 chat has no parent and is not a branch. Branches, subagents, side chats, standing agents and internal records do not
 show here. The latest activity (input or answer) comes first; empty new chats sort by their creation order.
 
-Each row has a dot that pulses while the conversation works and turns solid (`New answer`) when a reply finished while
-you were viewing another conversation (`isUnseen`, `nextSeenAt` in `chats.ts`, tracked in `ext.conversations.seen` and
-seeded even if you switch away while a new chat's first turn is still busy), its title (`Untitled conversation` until
-it has one) and the age of its latest activity. The shown row is marked with `aria-current="page"`; beside another
-surface (Memory) no row is marked. **New conversation** above the list runs the `ultimate.new` command: it creates a
-chat and shows it.
+An idle row shows the chat title and the age of its latest input or answer. A solid amber dot marks a new answer
+in a chat you are not viewing. The sidebar tracks which answers you have seen in `ext.conversations.seen`.
+Other states add a second line with the state, the last reply's activity if available, and the age. The task graph
+and conversation overview determine whether a chat is working. The message board supplies open questions.
+The row does not list the chat's subagents.
+
+Hover over a row to read its full title and summary history, most recent first. Use the `…` menu to rename the
+chat or compact its context. You can also double-click the row to rename it. The shown row has
+`aria-current="page"`. Beside another surface (such as Memory), no row is marked.
+**New conversation** runs `ultimate.new` to create a chat and show it.
 
 Directly under **New conversation**, the most recent chats appear unfolded (up to 5 by default, `DEFAULT_RECENT` in
 `chats.ts`). Any older chats overflow into a collapsible **Conversations** header with the overflow count (`Section`,
 `section.tsx`, `defaultOpen={false}`): folded by default, its open state kept per user in
-`ext.conversations.openSections`, hidden when there is no overflow, and showing a pulsing or solid brand dot on the
-folded header when an overflow chat works or has an unread answer.
+`ext.conversations.openSections`, hidden when there is no overflow, and showing a pulsing dot on the folded header when an overflow chat is working.
+An amber dot marks an unread answer.
 
 Set `"sidebar": { "recentConversations": 5 }` (or top-level `"recentConversations": 5`) in `~/.ultimate/settings.json`
 or `<project>/.ultimate/settings.json` (project over user; `0` folds all chats into **Conversations**). The `sidebar`

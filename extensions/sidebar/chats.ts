@@ -1,5 +1,6 @@
 /** Ordinary conversations: created as chats, not branches, subagents, side chats or internal records. Browser-safe. */
 import type { ConversationSummary } from '@ultimate/shared/protocol.ts'
+import type { OverviewRow } from '@ultimate/ext/conversations/types.ts'
 
 /** Default number of recent ordinary conversations shown above the folded Conversations section. */
 export const DEFAULT_RECENT = 5
@@ -32,6 +33,14 @@ export function splitChats<T>(list: readonly T[], maxRecent = DEFAULT_RECENT) {
     overflow: list.slice(limit),
   }
 }
+
+/** The task graph and overview follow the run. The timestamp and title list can lag. */
+export const chatBusy = (
+  id: number,
+  runState: OverviewRow['runState'] | undefined,
+  foreground: ReadonlySet<number>,
+  parked: ReadonlySet<number> | undefined,
+) => !parked?.has(id) && (foreground.has(id) || runState === 'working' || runState === 'queued')
 
 /**
  * Whether a conversation has an answer newer than what the user has seen (`ext.conversations.seen`), while idle and

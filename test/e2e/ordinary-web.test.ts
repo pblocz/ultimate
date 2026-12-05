@@ -201,10 +201,26 @@ it('creates and uses two independent persona chats on different presets without 
   await page.reload()
   await page.locator('#app [data-ui="composer"] textarea').waitFor()
   expect(new URL(page.url()).searchParams.get('conversation')).toBe(String(right))
-  await page
-    .locator(`#app [data-ui="ordinary-row"][data-conversation="${right}"][aria-current="page"]`)
-    .waitFor()
+  const currentRow = page.locator(
+    `#app [data-ui="ordinary-row"][data-conversation="${right}"][aria-current="page"]`,
+  )
+  await currentRow.waitFor()
   await page.locator(`#app [data-ui="ordinary-row"][data-conversation="${left}"]`).waitFor()
+
+  // History and row actions also work without the optional coding extensions.
+  await currentRow.hover()
+  const history = page.locator(`[data-summary-history="${right}"]`)
+  await history.getByText('No summary yet').waitFor()
+  await currentRow.focus()
+  await page.keyboard.press('Tab')
+  await page.locator('button[aria-label="Conversation actions"]:focus').waitFor()
+  await page.keyboard.press('Enter')
+  await page.getByRole('menuitem', { name: 'Compact context' }).waitFor()
+  await page.getByRole('menuitem', { name: 'Rename' }).click()
+  const titleInput = page.getByRole('textbox', { name: 'Conversation title' })
+  await titleInput.fill('Shared note reader')
+  await titleInput.press('Enter')
+  await currentRow.getByText('Shared note reader').waitFor()
 
   const composer = page.locator(`#app [data-ui="composer"] textarea[data-conversation="${right}"]`)
   await composer.fill('Read the skill')
