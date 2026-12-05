@@ -1,6 +1,7 @@
 Shows Claude Code and Codex subscription usage in one status-line chip with a popover on click.
 
 - **Claude Code:** Pi Durable supplies the windows through the `claude-code.rate-limit` diagnostic on model responses. The server also tries `https://api.anthropic.com/api/oauth/usage` on readiness and when you select **Refresh Claude usage**. It uses only a Pi runtime OAuth login for a provider that serves Claude models at the Anthropic API origin. An API key or a Claude Code CLI login alone does not supply this OAuth token. Either source is enough. The newer reading wins. A refresh failure does not change the last reading or show an error.
+- **API assumptions:** The `anthropic-beta: oauth-2025-04-20` header is a guess based on a third-party client. No live call has verified the header or the response format.
 - **Action:** `limits.refreshClaude` takes `null` and returns `null`. It requests one refresh, then saves a newer valid reading if it finds one.
 - **Codex:** The server uses the model runtime's existing ChatGPT OAuth login to read `chatgpt.com/backend-api/wham/usage`. It tries on host readiness and after a Codex response, at most once every ten minutes. It makes no request without a login. No credentials or account identifiers go to the browser or the usage document.
 - **State:** The latest readings are shared on root conversation 1. The browser does not poll the providers. If a refresh fails, the last good reading and its age stay visible. A Codex login change clears the previous reading.

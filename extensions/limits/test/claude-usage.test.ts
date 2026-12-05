@@ -46,6 +46,29 @@ it('uses the Pi OAuth token of a direct Claude provider and saves only normalize
   })
 })
 
+it('uses the Anthropic origin when the built-in provider has no base URL', async () => {
+  const pi = runtime()
+  const [direct] = pi.getProviders()
+  pi.getProviders.mockReturnValue([{ ...direct, id: 'anthropic', baseUrl: undefined }])
+  const request = vi.fn<typeof fetch>().mockResolvedValue(Response.json(usage))
+  expect(await fetchClaude(pi, () => now, request)).toEqual(claudeApiReading(usage, now))
+  expect(pi.getAuth).toHaveBeenCalledWith('anthropic', { signal: expect.any(AbortSignal) })
+  expect(request).toHaveBeenCalledTimes(1)
+})
+
+it.each([
+  { id: 'anthropic', baseUrl: 'https://gateway.invalid' },
+  { id: 'direct-claude', baseUrl: undefined },
+])('does not assume the Anthropic origin for $id with URL $baseUrl', async (provider) => {
+  const pi = runtime()
+  const [direct] = pi.getProviders()
+  pi.getProviders.mockReturnValue([{ ...direct, ...provider }])
+  const request = vi.fn<typeof fetch>()
+  expect(await fetchClaude(pi, () => now, request)).toBeUndefined()
+  expect(pi.getAuth).not.toHaveBeenCalled()
+  expect(request).not.toHaveBeenCalled()
+})
+
 it('does not send requests without a configured direct Claude OAuth login', async () => {
   const pi = runtime()
   const [direct] = pi.getProviders()

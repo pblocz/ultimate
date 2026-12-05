@@ -48,11 +48,12 @@ export async function fetchClaude(
   }
   try {
     const providers = runtime.getProviders().filter(({ id, baseUrl }) => {
-      // A gateway can list Claude models, but its OAuth token is not meant for Anthropic.
+      // Only the built-in has a known default. A configured gateway URL must still be checked.
+      const url = baseUrl ?? (id === 'anthropic' ? ORIGIN : undefined)
       return (
-        baseUrl &&
-        URL.canParse(baseUrl) &&
-        new URL(baseUrl).origin === ORIGIN &&
+        url !== undefined &&
+        URL.canParse(url) &&
+        new URL(url).origin === ORIGIN &&
         runtime.getModels(id).some((model) => /^claude-/i.test(model.id))
       )
     })
