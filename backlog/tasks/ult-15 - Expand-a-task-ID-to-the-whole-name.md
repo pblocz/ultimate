@@ -4,7 +4,7 @@ title: Expand a task ID to the whole name
 status: To Do
 assignee: []
 created_date: '2026-12-05T21:10:53Z'
-updated_date: '2026-12-05T21:34:14Z'
+updated_date: '2026-12-05T21:42:39Z'
 labels:
   - ui
   - ledger
@@ -18,15 +18,17 @@ ordinal: 15000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The user's words: add a task to expand a task ID to the whole name.
+The user's words: add a task to expand a task ID to the whole name. Then: the goal is to expand task IDs in the chat, as when you link another chat, that it shows its name and label (conversation #8512).
+
+A task ID written in a message, such as ULT-15, should show the task's title and its label, the way a #123 mention shows the conversation feature tag and title, and it should open the task.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Every place in the Backlog surface that shows a task ID also gives that task's title: the card, the detail header, the dependency list and the subtask list.
-- [ ] #2 The title comes from the board data the surface already holds, so an expansion makes no extra CLI call.
-- [ ] #3 A task ID that the ledger does not hold shows the ID alone, with no invented title.
-- [ ] #4 The ID stays readable as an ID. No place replaces the ID with the title.
+- [ ] #1 A task ID written in a message shows that task's title and one label beside the ID, in the same quiet style as a conversation mention.
+- [ ] #2 A task ID that names no task stays its plain text.
+- [ ] #3 Selecting the mention opens that task in the Backlog surface.
+- [ ] #4 The mention appears in Markdown messages and in text shown verbatim, and never inside code, an inline code span or an existing link.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -39,17 +41,18 @@ The user's words: add a task to expand a task ID to the whole name.
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-1. Decide the trigger for the expansion, from the three options: the title shows inline, on hover, or on click. The card and the detail header already show the ID and the title together, so this step covers the lists that show bare IDs.
-2. Read the task titles from the board data that the surface already holds, so an expansion makes no extra CLI call.
-3. Show the title in the dependency list and the subtask list of the task detail. Keep the ID readable in each row.
-4. Keep the ID alone where the ledger holds no such task, and add no fallback title.
-5. Verify in the running board: a task with a dependency and a subtask shows both titles, and the card and the detail header still match.
+1. Copy the conversation mention, which is the model the user named. Read web/src/components/ai/mentions.ts (remarkMentions turns #123 into a #conversation-<id> link), MessageResponse and MentionText in web/src/components/ai/message.tsx, and the chip in extensions/conversations/mention.tsx (feature tag, title, gray #id, a click that opens it).
+2. Teach the core to write a task reference as a link. Core does not know the ledger prefix, so it matches a task-shaped token (an upper-case word, a hyphen and a number) and makes a #task-<ID> link. The backlog extension decides whether the token is really a task, as the conversations extension does for #id.
+3. Add a link renderer to extensions/backlog/web.tsx. It resolves the token against the board it already reads, and renders the label and the title in the same quiet style as the conversation chip. A token that names no task returns core, so its text stays as written.
+4. Decide the label to show, one word like the conversation feature tag: the task type (feature) or one of its labels. Recommend the type, since a task can carry several labels.
+5. Cover both Markdown messages and text shown verbatim, and keep the reference out of code, inline code and existing links.
+6. Verify in the running app: a message with a real task ID shows the name and the label, a made-up ID stays text, and a click opens the task in the Backlog surface.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Research for the criteria (conversation #8512): the card shows the ID and the title (extensions/backlog/web.tsx:171-176), and the detail header shows the ID and then the title (web.tsx:325-336). The task detail renders the dependency list and the subtask list as bare IDs joined with commas (web.tsx:404-412). Those two rows are the place where a person sees an ID and no name.
+Research (conversation #8512): the chat already renders #123 as a chip, and that is the model. Mentions are found by remarkMentions in web/src/components/ai/mentions.ts, which makes a #conversation-<id> link; MessageResponse and MentionText in web/src/components/ai/message.tsx apply it; extensions/conversations/mention.tsx renders the chip with FeatureTag, the title and a gray #id, and opens the conversation on click. An unknown id returns core and stays its text. A web extension can contribute only a link renderer, so the core needs the rule that turns a task token into a link. The ledger prefix comes from backlog/config.yml (task_prefix: ULT), and core must not hard-code it.
 
-Open design question, not decided: what triggers the expansion. Inline title, hover, or click. The plan decides it in step 1.
+Replaced the first criteria (they were about the board, which already shows the title; that was the wrong reading).
 <!-- SECTION:NOTES:END -->
