@@ -4,6 +4,7 @@ title: Explore an automated workflow around ledger tasks
 status: To Do
 assignee: []
 created_date: '2026-12-05T19:23:03Z'
+updated_date: '2026-12-06T14:04:37Z'
 labels:
   - ledger
   - automations
@@ -24,3 +25,9 @@ The user's words: explore potentially having some kind of automated workflow aro
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+ULT-34 (scoped task workflow, #17425) is the first concrete part of this exploration: statuses, refinement, branch-task link and a landing audit.
+<!-- SECTION:NOTES:END -->

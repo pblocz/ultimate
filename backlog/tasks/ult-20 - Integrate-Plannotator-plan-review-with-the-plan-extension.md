@@ -4,6 +4,7 @@ title: Integrate Plannotator plan review with the plan extension
 status: To Do
 assignee: []
 created_date: '2026-12-05T23:45:52Z'
+updated_date: '2026-12-06T14:04:37Z'
 labels:
   - spike
   - tooling
@@ -36,3 +37,9 @@ Suggested first slice: a spike that installs the extension against a disposable 
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+ULT-34.3 (refinement skill) ends with an approval ask; Plannotator may later give a better approval surface (#17425).
+<!-- SECTION:NOTES:END -->

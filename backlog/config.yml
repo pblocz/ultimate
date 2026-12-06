@@ -6,6 +6,7 @@ definition_of_done:
   - Docs updated
   - Final summary written
 labels: []
+types: ["bug", "feature", "enhancement", "task", "chore", "docs", "spike", "epic"]
 date_format: "yyyy-mm-dd"
 max_column_width: 20
 auto_open_browser: false
