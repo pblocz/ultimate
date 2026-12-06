@@ -4,7 +4,7 @@ title: Let extensions add optional parameters to a branch start
 status: To implement
 assignee: []
 created_date: '2026-12-06T14:04:20Z'
-updated_date: '2026-12-06T22:27:00Z'
+updated_date: '2026-12-06T22:27:05Z'
 labels:
   - workflow
 milestone: m-0
@@ -123,4 +123,6 @@ Rejected: a one-provider `implement` point: the user wants several extensions to
 Rejected: a provider list in the host (`server/`): not needed; a registration point in `coding-workflow` uses existing host features.
 Rejected: typed keys in a rebuilt tool schema: `parse` already checks each value; the text on `settings` tells the model the meaning.
 Rejected: a `started` hook after the commit: not durable on a crash; the durable event replaces it.
+
+Correction: the approval date is 2026-12-06, not 2026-12-07.
 <!-- SECTION:NOTES:END -->
