@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@ultimate'
 created_date: '2026-12-06T02:23:41Z'
-updated_date: '2026-12-06T03:16:36Z'
+updated_date: '2026-12-06T03:22:10Z'
 labels:
   - skills
   - extension
@@ -58,20 +58,20 @@ Starting point: docs/settings.md, the Skills section, which describes the list a
 
 A boolean `always` in `SKILL.md` frontmatter. `always: true` loads the body; a missing key or `always: false` keeps the skill on demand. No alias and no settings list. The mark travels with the skill through the existing scopes and overrides, so `projectSkills()` stays the only loader and nothing is on by default.
 
-- `server/skills.ts`: `ScopedSkill` gains `always?: { tokens: number }`, read from the winning `SKILL.md` frontmatter with `parseFrontmatter` (one more read of the file Pi read; the same read gives the token estimate, characters ÷ 4). `always: true` with `disable-model-invocation: true` loads nothing and adds a warning to `skillDiagnostics`.
-- `extensions/prompt/server.ts`, the `skills` section: after Pi's list, one line says the bodies follow and need no read, then the `<skill>` block of every listed skill with `always: true`. The persona's Skills filter (`definitionSkills`) narrows the list and the bodies alike. No file reader tool in the agent, no section: the same rule as the list.
+- `server/skills.ts`: `ScopedSkill` gains `always?: { tokens: number }`, read from the winning `SKILL.md` frontmatter with `parseFrontmatter` (one more read of the file Pi read; the same read gives the token estimate, characters ÷ 4). `always: true` with `disable-model-invocation: true` loads nothing and adds a warning to `skillDiagnostics`. The working directory's `.pi/skills` layer keeps listing and answering `/skill:` without trust, while a body it marks `always` waits for the project's trust, because that text enters the system prompt.
+- `extensions/prompt/server.ts`, the `skills` section: the on-demand list holds the skills without the mark, then one line sends the reader to it, then one line introduces every marked skill whose `<skill>` block follows. A marked body needs no file reader, so it loads for an agent without one, and such an agent keeps the list hidden. The persona's Skills filter (`definitionSkills`) narrows the list and the bodies alike.
 - `lib/skills.ts`: `skillBody()` and `skillBlock()`, shared by `/skill:` in `server/skills.ts` and the always path, because an extension cannot import `server/`. `docs/pi-upstream.md` moves its Pi coupling entry here.
 - `server/system.ts`, `shared/protocol.ts`: `always?: { tokens: number }` on a skill.
 - `extensions/info/web.tsx`: the row tag `· always ~N`, next to `· manual`.
 - `extensions/subagents/fields.tsx`: the Skills hint says "skills in its prompt", because the field now governs the bodies too.
-- `docs/settings.md` and `extensions/prompt/README.md`: the mark, its cost, the conflict rule, the persona filter, the next-request reload. No bundled skill is marked; the user marks `asd-ste100` in `~/.ultimate/skills/` if they want it.
+- `docs/settings.md` and `extensions/prompt/README.md`: the mark, its cost, the conflict rule, the persona filter, the trust rule for the working directory, and the next-request reload. No bundled skill is marked; the user marks `asd-ste100` in `~/.ultimate/skills/` if they want it.
 
 ## Steps
 
-1. `server/skills.ts`: the mark, the token estimate, the conflict diagnostic, `lib/skills.ts` for the shared block.
+1. `server/skills.ts`: the mark, the token estimate, the conflict diagnostic, the trust rule, `lib/skills.ts` for the shared block.
 2. `extensions/prompt/server.ts`: the always bodies inside the `skills` section.
 3. Protocol, `system.ts`, Info row tag, persona hint text.
-4. Tests: `test/skills.test.ts` (marked, `always: false`, unmarked, a later skill with `always: false` overriding a marked one, the conflict diagnostic, `/skill:` still working) and `test/prompt.test.ts` (body present, body absent, persona filter, a mark changed on disk reaching the next request without a restart).
+4. Tests: `test/skills.test.ts` (marked, `always: false`, unmarked, a later skill with `always: false` overriding a marked one, the conflict diagnostic, `/skill:` still working, an untrusted `.pi/skills` mark) and `test/prompt.test.ts` (body present, body absent, persona filter, no reader tool, a mark changed on disk reaching the next request without a restart).
 5. `docs/settings.md`, `extensions/prompt/README.md`, `docs/pi-upstream.md`.
 
 ## Verification
@@ -91,4 +91,11 @@ User decision: use a boolean `always` field in `SKILL.md` frontmatter. `always: 
 Correction, 2026-12-06: criteria 1 and 2 below say `always-load: true`. The user settled the key as the boolean `always` (`always: true`, `always: false`, or no key), with no alias. The backlog tool can add a criterion but cannot replace one, so this note carries the correction rather than a duplicate criterion. The plan above and the code use `always`.
 
 Implemented on branch `ult-25-always-skill`, commit `6383635a`, worktree `/home/node/worktrees/ult-25-always-skill`. `pnpm check` passes; `test/skills.test.ts`, `test/prompt.test.ts` and `test/profile-prompt.test.ts` pass (22 tests). The Info row was seen in a headless browser: `house-style user · always ~14`, next to `quiet user` with no tag. `workspace submit` is unavailable to this branch: conversation #13809 has no workspace record because the project cannot be isolated, so the branch's commit is not landed. The full `pnpm test` run has 10 to 13 files timing out in this container; a baseline worktree at `ulti-agent-main` reproduces the same files with the same "Test timed out in 30000ms" errors, and each failing file passes when run alone.
+
+Review fixes, 2026-12-06, commit `4f34b77d` on `ult-25-always-skill` (after `6383635a`):
+
+1. An agent without a `read` or `bash` tool lost the whole `skills` section, so a marked body vanished with the on-demand list. The body now loads for such an agent too, and the on-demand list stays hidden because that agent can open no skill file. The list carries the on-demand skills only, so no skill is both listed for a read and stated as already present; the read instruction names "one of these skills".
+2. The working directory's `.pi/skills` loads before the project's trust decision. That was harmless while those skills were only listed and run by hand, but a body that enters the system prompt is project-controlled text. A `.pi/skills` mark now waits for trust, through `bodyNeedsTrust` in the layer list; the skill keeps its listing, its `/skill:` body and its overrides. User and extension skills are unchanged, and the project's own `.ultimate/skills` and `.agents/skills` load only when trusted as before.
+
+Verified: `pnpm check` passes; `test/skills.test.ts`, `test/prompt.test.ts` and `test/profile-prompt.test.ts` pass (23 tests), including a persona without tools that still carries the body and an untrusted `.pi/skills` mark that cannot inject text. The host was not restarted and the personal STE skill was not changed.
 <!-- SECTION:NOTES:END -->
