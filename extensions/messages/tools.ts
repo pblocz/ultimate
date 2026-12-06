@@ -82,7 +82,7 @@ export function messageTools(host: ExtensionHost) {
     defineTool({
       name: 'report_user',
       description:
-        'When you need a separate update, write it to the user in this conversation. Do not ask a question or repeat the update in your final answer. Use a normal final answer for a normal reply.',
+        'When you need a separate update, write it to the user in this conversation. It ends your turn. Do not ask a question or repeat the update in your final answer. Use a normal final answer for a normal reply.',
       parameters: obj(common),
       // The call receipt commits with the report.
       replay: 'safe',

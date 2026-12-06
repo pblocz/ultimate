@@ -82,4 +82,4 @@ The skill writes the refined spec into the plan field, and the criteria into the
 
 ## The refinement review
 
-The extension ships the `refinement-review` agent in `agents/`. The skill starts it with `subagent` before the approval ask. It reads the draft as the implementer, cannot ask anyone, and returns only the questions where a wrong guess would change what gets built, sorted into answered by the project, settled by any careful implementer, and open for the user. The skill settles the first two and brings the last to the user in one round.
+The extension ships the `refinement-review` agent in `agents/`. The skill starts it with `subagent` before the approval ask. It reads the draft as the implementer, cannot ask anyone, and returns only the questions where a wrong guess would change what gets built, sorted into two piles: answered by the project, with its source, and a decision for the user. The skill shows each answer as the context of an ask, and asks the user each decision on its own, one at a time.
