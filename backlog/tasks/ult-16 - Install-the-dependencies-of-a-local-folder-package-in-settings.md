@@ -4,7 +4,7 @@ title: Install the dependencies of a local folder package in settings
 status: In Progress
 assignee: []
 created_date: '2026-12-05T22:47:59Z'
-updated_date: '2026-12-06T02:43:23Z'
+updated_date: '2026-12-06T02:56:32Z'
 labels:
   - enhancement
 dependencies: []
@@ -32,6 +32,7 @@ The change: the local branch installs a package's dependencies the same way the 
 - [ ] #4 A folder that exists but whose install fails leaves the package out of the manager's list, and the notice names the source and the last lines of the output.
 - [ ] #5 `docs/extensions/places.md` states that a local folder package installs its dependencies, and names the Pi divergence.
 - [ ] #6 `pnpm check` and the focused test pass, and one real install into a temporary folder leaves `node_modules/`.
+- [ ] #7 If a listed local package folder is missing at discovery and later appears, Ultimate installs its runtime dependencies and loads its extensions without a settings change. This also works outside the default watch roots.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -78,4 +79,6 @@ After landing, outside this task, in the stack checkout `/repo`: add the ddgs-se
 The user approved implementation in #12647. ULT-25 changes how skill text loads into conversations. It does not change extension package installs and is not a dependency of ULT-16.
 
 Implementation is ready for integration on branch `ult-16-local-packages`, commit `0b24800ee6d9f48d7d75dcc838e2b9bbac029087`. `pnpm check` and all 10 focused tests passed. Real npm and pnpm installs in a temporary folder installed the runtime dependency, omitted the dev dependency, and did not write to the parent workspace. The tests also cover the failure output and retry. The docs give the settings-relative example `./extensions/my-tool`; for ddgs-search in the user settings, use `./extensions/ddgs-search` or `~/.ultimate/extensions/ddgs-search` (not `~/ultimate/...` above). Keep the task In Progress until the change lands.
+
+The user's answer 4a to question card 68 also requires an install attempt when a listed folder first appears. This supersedes the earlier note that excluded a watch. Commit `492839ad1733396705f021e9225f12db163ca88f` uses `watchRoots` for the exact missing paths from the package list, without a scan of unlisted extension folders. The new end-to-end test passed: a listed package under a missing parent outside the watch roots appeared after start, installed its runtime dependency, and loaded without a settings change. `pnpm check`, the 10 focused tests, and real npm/pnpm smoke installs passed. The package end-to-end file had six passes and one existing test hit its 60-second limit during concurrent checks. That existing test passed on an isolated rerun without a timeout change.
 <!-- SECTION:NOTES:END -->
