@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
-import { readdir, realpath, stat } from 'node:fs/promises'
-import { join, relative, resolve } from 'node:path'
+import { readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises'
+import { dirname, join, relative, resolve } from 'node:path'
 import { defineExtension, defineTool } from '@earendil-works/pi-durable'
 import { arr, int, obj, opt, str } from '@earendil-works/pi-schema'
 import { implementAction } from '@ultimate/lib/actions.ts'
@@ -8,6 +8,7 @@ import { exec } from '@ultimate/lib/exec.ts'
 import { strEnum } from '@ultimate/lib/schema.ts'
 import type { ActionContext } from '@ultimate/server/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
+import { isMap, isScalar, parseDocument } from 'yaml'
 import {
   AddMilestoneAction,
   ArchiveTaskAction,
@@ -218,6 +219,70 @@ async function cli(source: Source, cwd: string, ...args: string[]) {
   }
 }
 
+type TaskRecord = TaskDetail & { path: string; parentTaskId?: string | null }
+
+async function viewTask(source: Source, root: string, id: string): Promise<TaskRecord> {
+  const stdout = await cli(source, root, 'task', 'view', id, '--json')
+  const { kind, task } = JSON.parse(stdout) as { kind: string; task?: TaskRecord }
+  if (kind !== 'task-view' || task?.id?.toLowerCase() !== id.toLowerCase()) {
+    throw new Failure('failed', `The Backlog CLI did not return task ${id}.`)
+  }
+  return task
+}
+
+async function checkedParent(source: Source, root: string, id: string, parent: string) {
+  const seen = new Set([id.toLowerCase()])
+  let next: string | null | undefined = parent
+  let parentId = parent
+  while (next) {
+    const key = next.toLowerCase()
+    if (seen.has(key)) {
+      throw new Error(`Parent ${parent} would give task ${id} a circular parent chain.`)
+    }
+    seen.add(key)
+    const task = await viewTask(source, root, taskId(next))
+    if (next === parent) parentId = task.id
+    next = task.parentTaskId
+  }
+  return parentId
+}
+
+async function writeParent(source: Source, root: string, id: string, parent: string) {
+  const task = await viewTask(source, root, id)
+  const path = resolve(dirname(root), task.path)
+  if (dirname(path) !== join(root, 'tasks') || (await realpath(path)) !== path) {
+    throw new Error(`The Backlog CLI returned a path outside the task files for ${id}.`)
+  }
+  const text = await readFile(path, 'utf8')
+  const header = /^---(\r?\n)([\s\S]*?)^---[ \t]*(?:\r?\n|$)/m.exec(text)
+  if (!header || header.index !== 0) throw new Error(`Task ${id} has no YAML frontmatter.`)
+  const [, newline, yaml] = header
+  const doc = parseDocument(yaml)
+  if (doc.errors.length || !isMap(doc.contents) || doc.contents.flow) {
+    throw new Error(
+      `Task ${id} has invalid YAML frontmatter. ${doc.errors[0]?.message ?? ''}`.trim(),
+    )
+  }
+  const key = 'parent_task_id'
+  const previous = doc.get(key, true)
+  if (isScalar(previous) && previous.value === parent) return
+  doc.set(key, parent)
+  const serialized = doc.toString()
+  const updated = parseDocument(serialized).get(key, true)
+  if (!isScalar(updated) || !updated.range)
+    throw new Error(`Could not serialize the parent for ${id}.`)
+  const scalar = serialized.slice(updated.range[0], updated.range[1])
+  // Backlog.md 1.57.4 cannot edit a parent (#35626). Use YAML node ranges so only this field changes, not the
+  // formatting of other fields or the task body.
+  const range = isScalar(previous) ? previous.range : undefined
+  if (previous !== undefined && !range) throw new Error(`Task ${id} has an invalid parent field.`)
+  const changed = range
+    ? `${yaml.slice(0, range[0])}${range[0] === range[1] ? ` ${scalar} ` : scalar}${yaml.slice(range[1])}`
+    : `${yaml}${key}: ${scalar}${newline}`
+  const start = 3 + newline.length
+  await writeFile(path, `${text.slice(0, start)}${changed}${text.slice(start + yaml.length)}`)
+}
+
 async function read<T>(
   source: Source,
   load: (ledger: Ledger) => Promise<T>,
@@ -340,11 +405,7 @@ export const actions = {
     const source = actionSource(ctx)
     return read(source, async ({ root }): Promise<TaskDetail> => {
       await ledgerConfig(root)
-      const stdout = await cli(source, root, 'task', 'view', id, '--json')
-      const { kind, task } = JSON.parse(stdout) as { kind: string; task: TaskDetail }
-      if (kind !== 'task-view' || task?.id.toLowerCase() !== id.toLowerCase()) {
-        throw new Failure('failed', 'The Backlog CLI did not return the selected task.')
-      }
+      const task = await viewTask(source, root, id)
       const {
         description,
         acceptanceCriteria,
@@ -376,8 +437,7 @@ export const actions = {
     return { ledger: root, checkout, branch } satisfies LedgerLocation
   }),
 
-  // The four writes below run through `write` further down: the CLI stays the only writer of the ledger, and the
-  // result carries the commit subject the surface reports.
+  // The four board actions use the CLI. The result carries the commit subject the surface reports.
   [CreateTaskAction.name]: implementAction(CreateTaskAction, (args, ctx: Context) => {
     const input = fields(args)
     const title = value(input.title, 'title')
@@ -385,14 +445,15 @@ export const actions = {
     const status = maybe(input.status, 'status')
     const milestone = maybe(input.milestone, 'milestone')
     return write(actionSource(ctx), {
-      command: () => [
-        'task',
-        'create',
-        title,
-        ...(description ? ['-d', description] : []),
-        ...(status ? ['-s', status] : []),
-        ...(milestone ? ['-m', milestone] : []),
-      ],
+      run: (backlog) =>
+        backlog(
+          'task',
+          'create',
+          title,
+          ...(description ? ['-d', description] : []),
+          ...(status ? ['-s', status] : []),
+          ...(milestone ? ['-m', milestone] : []),
+        ),
       subject: (stdout) => `Ledger: create ${createdTask(stdout) ?? title}`,
       task: createdTask,
     })
@@ -402,7 +463,7 @@ export const actions = {
     const id = taskId(fields(args).id)
     return write(actionSource(ctx), {
       // The task leaves the board into the archive with its ID, its links and its record kept.
-      command: () => ['task', 'archive', id],
+      run: (backlog) => backlog('task', 'archive', id),
       subject: () => `Ledger: archive ${id}`,
     })
   }),
@@ -410,7 +471,7 @@ export const actions = {
   [AddMilestoneAction.name]: implementAction(AddMilestoneAction, (args, ctx: Context) => {
     const title = value(fields(args).title, 'title')
     return write(actionSource(ctx), {
-      command: () => ['milestone', 'add', title],
+      run: (backlog) => backlog('milestone', 'add', title),
       subject: () => `Ledger: add milestone ${title}`,
     })
   }),
@@ -419,7 +480,7 @@ export const actions = {
     const milestone = value(fields(args).milestone, 'milestone')
     return write(actionSource(ctx), {
       // `keep` leaves every task's milestone value as it is, so a task that named this milestone still names it.
-      command: () => ['milestone', 'remove', milestone, '--task-handling', 'keep'],
+      run: (backlog) => backlog('milestone', 'remove', milestone, '--task-handling', 'keep'),
       subject: () => `Ledger: remove milestone ${milestone}`,
     })
   }),
@@ -459,8 +520,8 @@ const indexes = (values: unknown, field: string) =>
   })
 
 type WriteRequest = {
-  /** The Backlog CLI arguments after `backlog`, built once the ledger is located. */
-  command: (ledger: Ledger) => string[] | Promise<string[]>
+  /** The operation inside the write queue, with the CLI bound to the located ledger. */
+  run: (backlog: (...args: string[]) => Promise<string>, root: string) => Promise<string>
   /** The commit subject: what changed, such as `Ledger: close ULT-10`. */
   subject: (stdout: string) => string
   /** The task a create made, read from the CLI's own words so the surface can open it. */
@@ -503,9 +564,8 @@ async function serial<T>(host: Host, checkout: string, operation: () => Promise<
 }
 
 /**
- * Write the ledger through the Backlog CLI, then commit in the checkout that holds it, on that checkout's branch.
- * The ledger is the CLI's to write: this function never touches a ledger file, and commits only the paths the write
- * changed, staged by name.
+ * Run the ledger write, then commit in the checkout that holds it, on that checkout's branch.
+ * Stage only the paths the write changed, by name.
  */
 async function write(source: Source, request: WriteRequest): Promise<WriteResult> {
   const { root, checkout, branch } = await locate(source.run, source.host)
@@ -525,7 +585,7 @@ async function write(source: Source, request: WriteRequest): Promise<WriteResult
   return serial(source.host, await canonical(checkout), async () => {
     const paths = relative(checkout, root) || '.'
     const before = await changedPaths(source, checkout, paths)
-    const stdout = await cli(source, root, ...(await request.command({ root, checkout, branch })))
+    const stdout = await request.run((...args) => cli(source, root, ...args), root)
     const subject = request.subject(stdout)
     const task = request.task?.(stdout)
     const touched = [...(await changedPaths(source, checkout, paths))].filter(
@@ -585,17 +645,24 @@ const toolSource = (host: Host, signal?: AbortSignal): Source => ({
 export function backlogTool(host: Host) {
   return defineTool({
     name: 'backlog',
-    description: `Create, edit or close a task in the project's Backlog.md ledger. This is how an agent writes the ledger: a write runs the Backlog CLI in the checkout that holds the ledger, then commits there on that checkout's branch, so a conversation in a worktree writes the main checkout. Read the ledger with the backlog actions board and task (codemode: ultimate.action('backlog', 'task', 'ULT-1')) and the location action for where it lives. create {title, description?, labels?, priority?, milestone?, parent?, deps?}. edit {id, status?, assignee?, notes?, plan?, acceptanceCriteria?}: notes are appended, plan replaces, acceptanceCriteria are added. close {id, summary, checkAcceptance?, checkDefinitionOfDone?} writes the final summary and moves the task to the last configured status; the acceptance criteria and the definition of done are checked by their 1-based index. The commit message says what changed, such as "Ledger: close ULT-10".`,
+    description: `Create, edit or close a task in the project's Backlog.md ledger. A write commits in the checkout that holds the ledger, so a conversation in a worktree writes the main checkout. Read the ledger with the backlog actions board and task (codemode: ultimate.action('backlog', 'task', 'ULT-1')) and the location action for where it lives. create {title, description?, type?, labels?, priority?, milestone?, parent?, deps?}. edit {id, title?, description?, type?, labels?, priority?, milestone?, parent?, deps?, status?, assignee?, notes?, plan?, acceptanceCriteria?}: labels and deps replace their lists; [] clears a list. A parent edit keeps the task ID. Notes are appended, plan replaces, and acceptanceCriteria are added. close {id, summary, checkAcceptance?, checkDefinitionOfDone?} writes the final summary and moves the task to the last configured status; the acceptance criteria and the definition of done are checked by their 1-based index. The commit message says what changed, such as "Ledger: close ULT-10".`,
     parameters: obj({
       action: strEnum(WRITE_ACTIONS),
       id: opt(str({ description: 'Task ID, such as ULT-10. Required by edit and close.' })),
       title: opt(str({ description: 'Task title. Required by create.' })),
       description: opt(str({ description: 'Why the task exists, in the requester’s words.' })),
-      labels: opt(arr(str(), { description: 'Task labels.' })),
+      type: opt(str({ description: 'A configured task type, such as epic.' })),
+      labels: opt(
+        arr(str(), { description: 'Task labels. On edit, replaces the list; [] clears it.' }),
+      ),
       priority: opt(str({ description: 'A configured priority, such as High.' })),
       milestone: opt(str({ description: 'Milestone ID or title.' })),
       parent: opt(str({ description: 'Parent task ID, for a subtask.' })),
-      deps: opt(arr(str(), { description: 'Task IDs this task needs first.' })),
+      deps: opt(
+        arr(str(), {
+          description: 'Task IDs this task needs first. On edit, replaces the list; [] clears it.',
+        }),
+      ),
       status: opt(str({ description: 'A configured status, such as In Progress.' })),
       assignee: opt(str({ description: 'Owner, such as @ultimate.' })),
       notes: opt(str({ description: 'Appended to the implementation notes.' })),
@@ -618,18 +685,21 @@ export function backlogTool(host: Host) {
       if (action === 'create') {
         const title = value(args.title, 'title')
         const deps = list(args.deps, 'deps')
+        const type = args.type === undefined ? undefined : value(args.type, 'type')
         const result = await write(source, {
-          command: () => [
-            'task',
-            'create',
-            title,
-            ...(args.description ? ['-d', value(args.description, 'description')] : []),
-            ...list(args.labels, 'labels').flatMap((label) => ['-l', label]),
-            ...(args.priority ? ['--priority', value(args.priority, 'priority')] : []),
-            ...(args.milestone ? ['-m', value(args.milestone, 'milestone')] : []),
-            ...(args.parent ? ['-p', taskId(args.parent)] : []),
-            ...(deps.length ? ['--dep', deps.join(',')] : []),
-          ],
+          run: (backlog) =>
+            backlog(
+              'task',
+              'create',
+              title,
+              ...(args.description ? ['-d', value(args.description, 'description')] : []),
+              ...(type ? ['--type', type] : []),
+              ...list(args.labels, 'labels').flatMap((label) => ['-l', label]),
+              ...(args.priority ? ['--priority', value(args.priority, 'priority')] : []),
+              ...(args.milestone ? ['-m', value(args.milestone, 'milestone')] : []),
+              ...(args.parent ? ['-p', taskId(args.parent)] : []),
+              ...(deps.length ? ['--dep', deps.join(',')] : []),
+            ),
           subject: (stdout) => `Ledger: create ${createdTask(stdout) ?? title}`,
           task: createdTask,
         })
@@ -641,15 +711,15 @@ export function backlogTool(host: Host) {
         const checkAcceptance = indexes(args.checkAcceptance, 'checkAcceptance')
         const checkDone = indexes(args.checkDefinitionOfDone, 'checkDefinitionOfDone')
         const result = await write(source, {
-          command: async (ledger) => {
+          run: async (backlog) => {
             // The task closes into the last configured status, which is the ledger's final one.
-            const statuses = (await cli(source, ledger.root, 'config', 'get', 'statuses'))
+            const statuses = (await backlog('config', 'get', 'statuses'))
               .trim()
               .split(/,\s*/)
               .filter(Boolean)
             const final = statuses.at(-1)
             if (!final) throw new Error('The Backlog configuration lists no statuses.')
-            return [
+            return backlog(
               'task',
               'edit',
               id,
@@ -659,38 +729,63 @@ export function backlogTool(host: Host) {
               summary,
               ...checkAcceptance.flatMap((index) => ['--check-ac', index]),
               ...checkDone.flatMap((index) => ['--check-dod', index]),
-            ]
+            )
           },
           subject: () => `Ledger: close ${id}`,
         })
         return answer(result)
       }
-      const notes = args.notes === undefined ? undefined : value(args.notes, 'notes')
-      const plan = args.plan === undefined ? undefined : value(args.plan, 'plan')
-      const status = args.status === undefined ? undefined : value(args.status, 'status')
-      const assignee = args.assignee === undefined ? undefined : value(args.assignee, 'assignee')
-      const criteria = list(args.acceptanceCriteria, 'acceptanceCriteria')
-      if (!notes && !plan && !status && !assignee && !criteria.length) {
-        throw new Error('An edit needs one of status, assignee, notes, plan or acceptanceCriteria')
+      const flags: string[] = []
+      const changed: string[] = []
+      const textFields = [
+        ['title', '-t'],
+        ['description', '-d'],
+        ['type', '--type'],
+        ['priority', '--priority'],
+        ['milestone', '-m'],
+        ['status', '-s', true],
+        ['assignee', '-a', true],
+        ['notes', '--append-notes'],
+        ['plan', '--plan'],
+      ] as const
+      for (const [field, flag, showValue] of textFields) {
+        if (args[field] === undefined) continue
+        const text = value(args[field], field)
+        flags.push(flag, text)
+        changed.push(showValue ? `${field} ${text}` : field)
       }
-      const changed = [
-        status ? `status ${status}` : '',
-        assignee ? `assignee ${assignee}` : '',
-        notes ? 'notes' : '',
-        plan ? 'plan' : '',
-        criteria.length ? 'acceptance criteria' : '',
-      ].filter(Boolean)
+      if (args.labels !== undefined) {
+        const labels = list(args.labels, 'labels')
+        flags.push(
+          ...(labels.length ? labels.flatMap((label) => ['-l', label]) : ['--clear-labels']),
+        )
+        changed.push('labels')
+      }
+      if (args.deps !== undefined) {
+        const deps = list(args.deps, 'deps')
+        flags.push(...(deps.length ? ['--dep', deps.join(',')] : ['--clear-deps']))
+        changed.push('deps')
+      }
+      const criteria = list(args.acceptanceCriteria, 'acceptanceCriteria')
+      if (criteria.length) {
+        flags.push(...criteria.flatMap((criterion) => ['--ac', criterion]))
+        changed.push('acceptance criteria')
+      }
+      const parent = args.parent === undefined ? undefined : taskId(value(args.parent, 'parent'))
+      if (parent) changed.push(`parent ${parent}`)
+      if (!changed.length) {
+        throw new Error(
+          'An edit needs one of title, description, type, priority, milestone, status, assignee, notes, plan, labels, deps, acceptanceCriteria or parent',
+        )
+      }
       const result = await write(source, {
-        command: () => [
-          'task',
-          'edit',
-          id,
-          ...(status ? ['-s', status] : []),
-          ...(assignee ? ['-a', assignee] : []),
-          ...(notes ? ['--append-notes', notes] : []),
-          ...(plan ? ['--plan', plan] : []),
-          ...criteria.flatMap((criterion) => ['--ac', criterion]),
-        ],
+        run: async (backlog, root) => {
+          const parentId = parent && (await checkedParent(source, root, id, parent))
+          const stdout = flags.length ? await backlog('task', 'edit', id, ...flags) : ''
+          // The CLI may have moved the file, so look up its path only after the CLI edit.
+          if (parentId) await writeParent(source, root, id, parentId)
+          return stdout
+        },
         subject: () => `Ledger: edit ${id} - ${changed.join(', ')}`,
       })
       return answer(result)
