@@ -75,9 +75,23 @@ once per repository in five minutes. The gate counts from the later of two times
 repository, and the time of this process's last attempt. A failed attempt also waits five minutes, so a broken remote
 is not retried on every read. One fetch runs per repository at a time, and a second reader waits for it.
 
-The fetch is the only write the chip makes: `git fetch --quiet <remote>`, for the remote that the upstream branch
-tracks. It writes inside the Git directory only. It writes no working tree, no index and no branch, and it runs no
-`git status`.
+A fetch runs `git fetch --quiet <remote>` for the remote that the upstream branch tracks. It writes inside the
+Git directory only. It does not change the working tree, the index, or the branch. It does not run `git status`.
+
+### Sync and merge
+
+Each row with counts has a **Sync** button. Sync waits for a fetch in that repository. It cannot run while a
+lander is landing into that repository.
+
+Sync runs `git pull --ff-only --quiet`. This permits a fast-forward but does not make a merge commit or rebase.
+If the branch is ahead after the pull, Sync runs `git -c push.default=simple push --quiet`. A failed push shows
+its Git error on the row.
+
+If the pull fails, a dialog shows Git's error. **Not now** closes the dialog. **Start a branch** starts a
+coordinator in a separate worktree of that repository. The coordinator can merge the upstream there and ask
+the user about conflicts. If the worktree is unavailable, the dialog shows the reason.
+
+`sync` and `merge` are user-only actions. Both take `{ path }`, the root of a tracked repository.
 
 ### Rows without a count
 

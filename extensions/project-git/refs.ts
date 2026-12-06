@@ -31,3 +31,11 @@ export const StateAction = actionRef<null, UpstreamState>('project-git', 'state'
 
 /** No arguments → fetch every countable tracked repository now, then read them again. */
 export const FetchAction = actionRef<null, UpstreamState>('project-git', 'fetch')
+
+export type SyncResult = { done?: string; reason?: string; ask?: boolean }
+
+/** Fast-forward a tracked repository, then push if it is ahead. A failed pull can offer a merge. */
+export const SyncAction = actionRef<{ path: string }, SyncResult>('project-git', 'sync')
+
+/** Start or open the conversation for the failed pull. */
+export const MergeAction = actionRef<{ path: string }, { id: number }>('project-git', 'merge')
