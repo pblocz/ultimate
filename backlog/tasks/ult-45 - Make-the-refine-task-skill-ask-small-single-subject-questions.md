@@ -1,9 +1,10 @@
 ---
 id: ULT-45
 title: Make the refine-task skill ask small, single-subject questions
-status: To refine
+status: Done
 assignee: []
 created_date: '2026-12-06T17:54:22Z'
+updated_date: '2026-12-06T17:57:43Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -30,7 +31,13 @@ The changes the user agreed to in #22781, to `extensions/backlog/skills/refine-t
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Commit ecf4b178 on ulti-agent-main in /repo/src (not pushed) changes extensions/backlog/skills/refine-task/SKILL.md only, with the nine changes the user agreed to in #22781: the rule for every ask (one subject, in context), a premise check in Step 1, no playback of closed decisions in Step 2, the cut question names its subject in Step 3, a stop on scope growth in Step 4 and Step 6, `call` only for process steps and facts from the code in Step 5 and Step 6, the draft only when nothing is open and the approval in the same turn in Step 7, and two rules (say a wrong finding; ask an unanswered question again). Three signal rows added. Evidence: the diff was read in full; no code or test references the skill text. DoD 1 is not checked: no repository check covers Markdown (vp check excludes it). /opt/ultimate is the same file (same inode), so the running host uses the new text.
+<!-- SECTION:FINAL_SUMMARY:END -->
