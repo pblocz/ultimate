@@ -4,9 +4,11 @@ title: Resume a limited model when its reset time arrives
 status: To Do
 assignee: []
 created_date: '2026-12-06T02:00:01Z'
+updated_date: '2026-12-06T02:02:09Z'
 labels:
   - feature
-dependencies: []
+dependencies:
+  - ULT-23
 priority: medium
 ordinal: 24000
 ---
