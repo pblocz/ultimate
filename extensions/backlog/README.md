@@ -67,3 +67,15 @@ The read actions take no ledger write:
 - `location` returns where the ledger is, which checkout holds it and on which branch a write commits.
 
 An agent calls them in codemode, for example `ultimate.action('backlog', 'task', 'ULT-10')`.
+
+## Refining an idea into a task
+
+The extension ships the `refine-task` skill in `skills/refine-task/`. It turns a task in the idea state into a task that an implementer can follow without a conversation, and it ends with one approval ask. The skill holds the Definition of Ready of ULT-34: an outcome in one sentence, non-goals as commands, numbered closed decisions, the files the work may change, a boundary diagram for more than one component, and one acceptance criterion per requirement with the check that proves it.
+
+The method follows the `brainstorming` skill of `obra/superpowers`: read the project before the first question, play the request back, lay out how the idea is cut into tasks, size the work, and gate the write on the user's click. `SKILL.md` holds the mapping.
+
+The skill writes the refined spec into the plan field, and the criteria into the acceptance criteria field, because the `backlog` tool writes those two fields and cannot yet change the description, the title or the type. The approval goes into the task: the status `To implement` when the ledger configures it, and an approval note in every case.
+
+## The refinement review
+
+The extension ships the `refinement-review` agent in `agents/`. The skill starts it with `subagent` before the approval ask. It reads the draft as the implementer, cannot ask anyone, and returns only the questions where a wrong guess would change what gets built, sorted into answered by the project, settled by any careful implementer, and open for the user. The skill settles the first two and brings the last to the user in one round.

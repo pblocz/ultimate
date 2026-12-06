@@ -1,0 +1,180 @@
+---
+name: refine-task
+description: >
+  Turn a ledger idea into a task that meets the Definition of Ready, and end with one approval ask.
+  Use when someone asks to refine a task or an idea that is already in the ledger, when a refinement
+  branch starts for a task, or when a task needs its scope, decisions and acceptance criteria before work starts.
+  Refinement reads the system, writes no code, and writes the ledger only after the user clicks approve.
+  Do not use to capture a new idea (use `ledger`), to implement a task (use `coding-execution`), to
+  review code (use `coding-review`), or to close a task.
+---
+
+# Refine a task
+
+A task in the idea state is not ready to build. Someone has to turn the idea into a scope that an implementer can follow without a conversation: what will be true, what is out of scope, which questions are closed, which files may change, and how each requirement is proved. This skill does that work, then asks for one approval. The click is the gate: nothing moves to implementation before it.
+
+The method comes from the `brainstorming` skill of `obra/superpowers`, mapped onto the ledger:
+
+| The method | Here |
+|---|---|
+| Dig into the project before the first question | Step 1: read the task, the ledger and the code |
+| Play the request back, get the why | Step 2 |
+| Lay out the approaches | Step 3: how the idea is cut into tasks |
+| Size the work | Step 4 |
+| Write the design doc | Step 5: the ledger task is the design doc |
+| The builder check | Step 6: the `refinement-review` subagent |
+| Approve the design | Step 7: the ask card |
+| Nothing is built before the approval | Step 8: one ledger write, after the click |
+
+## Step 1: Read before you ask
+
+Read the task first, with `ultimate.action('backlog', 'task', 'ULT-n')`. It holds the user's words, what was already decided, and the notes of earlier conversations. Read its parent and its dependencies too.
+
+Then read the system: the files the idea names, the code around them, the docs that describe them, and the tests that prove them. Keep reading until you can explain how the parts work today and what the change would touch.
+
+Never ask what the task, the ledger or the code already answers. Never reopen a decision that the user already closed, in the task, in its parent or in the notes.
+
+The idea state is the ledger's first configured status: `To refine` once ULT-34.1 lands, `To Do` before. Read the statuses from `ultimate.action('backlog', 'board')`. If the task already holds a plan or criteria, say so, and refine it as an update: see the criteria rule in Step 8.
+
+If the `backlog` actions are not available, read the task file with `backlog task view ULT-n --plain`. Say which one you used.
+
+## Step 2: Understand what the user wants
+
+Ask one question at a time. Use plain language and the user's own words.
+
+If the task does not say why the work matters and what success looks like, that is the first question. Ask it open, with nothing to pick from. Their answer carries the intent that your options cannot.
+
+Once the why is known, and a decision has named choices, sketch each choice with what it trades off and your pick.
+
+Play the request back as you go. Describe what you understood in about 200 words, mark each line as the user's words or your proposal with your reason, and end with "what is wrong or missing". Alternate playback and questions until the scope is settled.
+
+Process steps are your call: looking further, where to put something, how to show it. Do them and say so. Do not spend a question on them.
+
+A question is the user's when its answer changes what gets built, or changes a file or a text the user reads. Everything else is your call.
+
+The asks come in this order, and each one waits for its answer:
+
+1. The why, when the task does not hold it, and the playback.
+2. The cuts (Step 3).
+3. The open questions from the draft and the review, in one round (Step 6). One `ask_user` card can hold several questions.
+4. The approval (Step 7), always last and always alone.
+
+If no user can answer (a test run, or a conversation without `ask_user`), stop before the approval. Report the draft and the open questions, each with your recommendation. Do not mark a recommendation `user`.
+
+## Step 3: Lay out the cuts
+
+Before you write anything up, say how the idea is cut into tasks, in a message of its own. Two or three real cuts, grounded in the code you read. The axes are the components, the risk and the time. For example: one task from end to end; a first task that proves the risky part; one task per component; or the change in stages, when a later task builds a mechanism that this one only names.
+
+A cut that leaves the system broken between two tasks is not a cut. Drop it and say why.
+
+The cuts you drop and their reasons go into the task's notes in Step 8, so no later conversation proposes them again.
+
+Say what each cut costs and gains, which ones you drop and why, and which one you recommend. When the idea has one sensible cut, say so and explain why the others do not fit. Then let the user choose.
+
+A cut of two or more tasks needs the user's agreement, and each task still meets Step 5.
+
+## Step 4: Size the work
+
+Say the size in plain words, and let the user override it:
+
+- **One branch:** one outcome, one component, one set of checks, one implementer in one sitting.
+
+A component is a unit that has its own owner in the code: an extension folder, `web/`, `server/`, the ledger, a skill. Files in one component are one component, however many there are. A large but mechanical change in one component is still one branch; say the number of files, so the user can weigh the review.
+- **A split:** more than one outcome or more than one component. Go back to Step 3.
+
+If the work grows during the conversation, stop and say so. Step up the size or propose the split. Never let a task grow quietly.
+
+## Step 5: Draft the ready task
+
+Copy the shape from `assets/ready-task.md`. Every part has a job, and the user must be able to check the whole task in two minutes:
+
+- **Why**, in the user's words: the reason and what success looks like.
+- **Outcome**, in one sentence: what will be true when the work lands.
+- **Size**: one branch, or the split that the user agreed.
+- **Non-goals**, as "Do not" commands. Include the result that would make this a failure even if it works. When a sibling task owns the change, name it.
+- **Decisions**, numbered, each closing one question. Mark each `user` only when the user closed it, in the task or in this conversation, and `call` when you settled it. A recommendation that waits for the user is an open question, not a decision.
+- **Files**, one line per file or folder that the work may change, and what changes there. This is the scope; the implementer asks before touching anything else. Name the repository when it is not the one that holds the ledger. A dependency change names the manifest and the lock file.
+- **Boundary**, a small mermaid diagram, only when the work touches more than one component (Step 4). Name each box, and the arrow that carries the change between them.
+- **Acceptance criteria**, one requirement each, and with each one the check that proves it: a command, a test, or an observation on the running app. A criterion without a check is not a criterion.
+One name for each thing, from the task to the criteria. One requirement in each criterion. A criterion that holds two requirements cannot be proved.
+
+A check gives the same answer each time it runs: no count that the work itself changes, and no state that it leaves behind. Prefer "prints nothing" to "prints 33". If a check needs a tool that this machine does not have, say so in the criterion.
+
+Copy a configured value exactly as the system holds it: a status, a label, a setting key. A wrong case is a silent failure, so the criterion compares the text with its source.
+
+Write in the project's style: no em-dash, one instruction in each sentence.
+
+## Step 6: Run the refinement review
+
+Start the `refinement-review` subagent with `isolate: 'none'`, and give it the draft and the paths it needs. Its value is that it did not write the draft, so do not replace it with your own read when the tool is there:
+
+```
+subagent { agent: 'refinement-review', isolate: 'none',
+  task: 'Review this drafted task: <the draft>. The project is <path>. Its ledger is <path>.' }
+```
+
+It reads the draft as the implementer, cannot ask anyone, and returns the questions where a wrong guess would change what gets built. Sort each one:
+
+- **Answered** by the code, the docs or the ledger: write the answer into the draft, and say where you found it.
+- **Settled here:** decide it, mark the decision `call`, and say so.
+- **The user:** only they can answer it, and it changes what gets built. Bring it in one round, most important first.
+
+Run the review once per draft. When it answers `Nothing important is left`, go on.
+
+If the `subagent` tool is not available, read the draft yourself with the agent's instructions in `extensions/backlog/agents/refinement-review.md`, and say in the report that the review was not independent.
+
+## Step 7: Ask for the approval
+
+Show the draft. Write it as a message first, because the answer card is small and the user needs the whole task to judge it.
+
+Then ask with `ask_user`: one question, "Approve ULT-n as ready to implement?", with two options: approve, and change. Say in the question what the click does: it records the approval and moves the task on.
+
+The click is the approval. "Change something" sends you back to Step 5 with the user's words; the ledger still holds nothing.
+
+## Step 8: Write the ledger, once, after the click
+
+Write with the `backlog` tool, not with the CLI, so the extension commits the ledger. One `edit` carries the whole result:
+
+- `plan`: the spec block from the template, without the criteria.
+- `acceptanceCriteria`: the criteria, one entry each.
+- `status: 'To implement'` when the ledger lists that status. Read the statuses from `ultimate.action('backlog', 'board')` first; the CLI refuses a status the ledger does not configure.
+- `notes`, always, in one text:
+  - `Approved by the user on <date> in #<conversation>.`, so the task shows who approved and where, with or without the status;
+  - the cuts you dropped, each as `Rejected: <cut>: <reason>.`
+
+The `backlog` tool adds acceptance criteria and cannot remove them; the CLI can, but only the tool commits the ledger. When a criterion must change, add the corrected one and add a decision line that names the criterion it replaces. Never leave two criteria that say different things.
+
+A split writes its children with `backlog` `create`, each with `parent` set to the idea's ID, after the user agrees. The parent's plan block names the order of the children.
+
+A lasting decision, one that outlives this task, does not belong in the task. Say it, and let the user put it in `docs/` and `AGENTS.md` (ULT-34 decision 12).
+
+## Step 9: Report
+
+Report the task ID, the number of criteria, the files the work may change, and whether the task moved to `To implement` or holds the approval note. Name the decisions you settled yourself, so the user can check them. If the review found something you could not settle, name it and what it blocks.
+
+## Rules
+
+- Read the system, and write no code. No branch, no commit, no push. That includes a spike: a spike is its own task.
+- Never write the ledger before the click.
+- Never decide what only the user can decide, and never add a requirement the user did not agree to.
+- Never edit a file under `backlog/` by hand.
+- Never create an idea here. Capture belongs to the `ledger` skill.
+
+## Signals
+
+| Thought | Do instead |
+|---|---|
+| "The idea is vague, so I will write the criteria that fit" | Ask the open question about the why first. |
+| "I know what they meant" | Play it back and let them correct it. |
+| "I will add this sensible requirement" | Propose it, mark it `call`, and let them reject it. |
+| "The implementer will work out this detail" | That is a gap. Decide it or ask it now. |
+| "I will write the task and refine it later" | Nothing goes into the task before the click. |
+| "I laid out one way, and it is obvious" | Say why the other cuts do not fit, then let them choose. |
+| "It grew, but a note will do" | Stop, say so, and split or step up the size. |
+| "The review is slow, so I will skip it" | It is one subagent. Run it once. |
+
+## Reference files
+
+| File | Contents | Read when |
+|---|---|---|
+| `assets/ready-task.md` | The template of a ready task, in field order | Step 5, every refinement |
