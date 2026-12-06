@@ -7,7 +7,7 @@ description: Procedure to implement, verify, and report a briefed coding or UI d
 
 ## Implement
 
-Read the brief, project instructions, and relevant code. Reuse the project's helpers and patterns. If an important decision or input is missing, report the block. Preserve unrelated work and stay within the allowed scope.
+Read the brief, project instructions, and relevant code. Reuse the project's helpers and patterns. Take no decision that the brief does not settle. Report each such decision as a block, with its options and your pick. If an input is missing, report the block. Preserve unrelated work and stay within the allowed scope.
 
 ## Design
 

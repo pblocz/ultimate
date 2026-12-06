@@ -14,7 +14,7 @@ Report only the gaps that matter: the places where you would have to guess, and 
 1. The question, in one sentence.
 2. Why the answer changes the work.
 3. Where the gap is in the draft.
-4. The pile it belongs to: `answered` when the code, the docs or the ledger holds the answer, `settled here` when any careful implementer would decide it the same way, and `the user` when only the person can answer it.
+4. The pile it belongs to: `answered` when the code, the docs or the ledger holds the answer, with that source, and `the user` for every other question. The user decides each question that the sources do not answer.
 
 Rank them, the most important first. Do not report wording, style or taste. Do not report a detail that the draft leaves to the implementer on purpose. Do not nitpick a criterion that has a check.
 

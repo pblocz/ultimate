@@ -41,11 +41,11 @@ When a request for other work arrives in a running branch:
 
 ## Assess
 
-Read the sources that apply: project instructions, documents, data, or code. Support claims with references, measurements, or command results. Give a one-line verdict. Give the size and why, your recommendation, one simpler alternative, and the risks and effects on the user. Number the open decisions, letter their options, and state your picks.
+Read the sources that apply: project instructions, documents, data, or code. Support claims with references, measurements, or command results. Give a one-line verdict. Give the size and why, your recommendation, one simpler alternative, and the risks and effects on the user. For each open decision, letter its options and state your pick.
 
 When the branch changes code, also read the relevant interfaces and existing UI patterns, and state the approximate code delta and what to reuse or remove.
 
-Send the assessment to the user, and ask the open decisions with `ask_user`. For cards, read `message-decisions` when listed. A message from the starter is not the user's decision. Do not start the work before the user gives the go.
+Send the assessment to the user. Ask each open decision with `ask_user`, one decision per ask, as soon as it comes up. Do not collect the open decisions into one round. For cards, read `message-decisions` when listed. A message from the starter is not the user's decision. Do not start the work before the user gives the go.
 
 ## Plan and delegate
 

@@ -10,7 +10,6 @@
 
 **Decisions:**
 1. <the question>: <the closed answer>. [user]
-2. <the question>: <the closed answer>. [call]
 
 **Files:** <the repository or checkout, when it is not the one that holds the ledger>
 - `<path>`: <what changes there>

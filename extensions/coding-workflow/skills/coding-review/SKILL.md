@@ -17,4 +17,4 @@ Otherwise, when no team is configured, review alone. Do not delegate. Read the G
 
 ## Report
 
-State APPROVED or NEEDS CHANGES and the reviewed range. For a team, list each reviewer and verdict or missing status. List blocking and non-blocking findings separately. Give each finding a severity, path and line, impact, evidence, and suggested fix. Use P0 for critical failures, P1 for serious failures, P2 for concrete smaller issues, and P3 for minor non-blocking issues. Explain disagreements and gaps in verification. Use “None” for an empty section.
+State APPROVED or NEEDS CHANGES and the reviewed range. For a team, list each reviewer and verdict or missing status. List each decision in the diff that the task did not approve, with its path and line. Only the user can approve such a decision. List blocking and non-blocking findings separately. Give each finding a severity, path and line, impact, evidence, and suggested fix. Use P0 for critical failures, P1 for serious failures, P2 for concrete smaller issues, and P3 for minor non-blocking issues. Explain disagreements and gaps in verification. Use “None” for an empty section.

@@ -28,7 +28,17 @@ The method comes from the `brainstorming` skill of `obra/superpowers`, mapped on
 
 ## The rule for every ask
 
-Ask or show small pieces that the user can decide on in context. Put one subject in each ask. Each ask holds what it is about, why it matters, the options with their trade-offs, and your pick. Never collect open points in a report: a point in a report gets lost. Show the full draft only when every question is settled.
+Ask or show small pieces that the user can decide on in context. Put one subject in each ask. Each ask holds what it is about, why it matters, the options with their trade-offs, and your pick. Never collect open points in a report: a point in a report gets lost.
+
+You decide nothing yourself. These rules say how each decision gets to the user:
+
+1. Raise every decision to the user; a fact is not a decision, and it appears only as the context of an ask.
+2. If the meaning of a free-text answer is not clear, raise it, and raise each new decision that the answer creates as its own ask.
+3. Sort each finding of the `refinement-review` subagent into one of two piles: `answered`, with its source as the context of an ask, or a decision for the user.
+4. Ask the non-goals, the Files list and the acceptance criteria each as their own ask, in small batches, before the approval.
+5. Raise a decision as soon as it comes up, before you build anything on it.
+
+The draft can hold a decision that is still open. Do not show it to the user before you ask that decision.
 
 ## Step 1: Read before you ask
 
@@ -52,9 +62,7 @@ Once the why is known, and a decision has named choices, sketch each choice with
 
 Do not play back what the user already decided. Cite it in the draft instead. Ask about each of your own proposals as its own question: what it is, why, the options, and your pick. Go on until the scope is settled.
 
-Process steps are your call: looking further, where to put something, how to show it. Do them and say so. Do not spend a question on them.
-
-A question is the user's when its answer changes what gets built, or changes a file or a text the user reads. Everything else is your call.
+Where to put something and how to show it are decisions too. Ask them. A fact that the task, the ledger or the code answers is not a decision: show it as the context of the ask that it supports.
 
 The asks come in this order, and each one waits for its answer:
 
@@ -62,7 +70,10 @@ The asks come in this order, and each one waits for its answer:
 2. Your own proposals, one at a time.
 3. The cuts (Step 3).
 4. The open questions from the draft and the review, one subject in each ask (Step 6).
-5. The approval (Step 7), always last and always alone.
+5. The non-goals, the Files list and the acceptance criteria, each as its own ask, in small batches (Step 5).
+6. The approval (Step 7), always last and always alone.
+
+A decision that comes up at a later step does not wait for its place in this order. Ask it at once.
 
 If no user can answer (a test run, or a conversation without `ask_user`), stop before the approval. Report the draft and the open questions, each with your recommendation. Do not mark a recommendation `user`.
 
@@ -97,7 +108,7 @@ Copy the shape from `assets/ready-task.md`. Every part has a job, and the user m
 - **Outcome**, in one sentence: what will be true when the work lands.
 - **Size**: one branch, or the split that the user agreed.
 - **Non-goals**, as "Do not" commands. Include the result that would make this a failure even if it works. When a sibling task owns the change, name it.
-- **Decisions**, numbered, each closing one question. Mark each `user` only when the user closed it, in the task or in this conversation. A mechanism that you chose under a user decision is its own line, marked `call`. Use `call` only for process steps and for facts that the code answers. A decision that changes what gets built is never a `call`: ask it. A recommendation that waits for the user is an open question, not a decision.
+- **Decisions**, numbered, each closing one question. Mark each `user`, with the task or the conversation where the user closed it. A mechanism under a user decision is a decision too: ask it as its own question. A fact that the code answers is not a decision: put it in the context of the decision that it supports. A recommendation that waits for the user is an open question, not a decision.
 - **Files**, one line per file or folder that the work may change, and what changes there. This is the scope; the implementer asks before touching anything else. Name the repository when it is not the one that holds the ledger. A dependency change names the manifest and the lock file.
 - **Boundary**, a small mermaid diagram, only when the work touches more than one component (Step 4). Name each box, and the arrow that carries the change between them.
 - **Acceptance criteria**, one requirement each, and with each one the check that proves it: a command, a test, or an observation on the running app. A criterion without a check is not a criterion.
@@ -120,9 +131,8 @@ subagent { agent: 'refinement-review', isolate: 'none',
 
 It reads the draft as the implementer, cannot ask anyone, and returns the questions where a wrong guess would change what gets built. Sort each one:
 
-- **Answered** by the code, the docs or the ledger: write the answer into the draft, and name the source.
-- **A process step:** decide it, and mark the decision `call`.
-- **The user:** it changes what gets built. Ask each one as its own question, most important first, and wait for each answer.
+- **Answered** by the code, the docs or the ledger: write the answer into the draft, and name the source. Show it as the context of the ask that it supports.
+- **A decision for the user:** every other finding. Ask each one as its own question, most important first, and wait for each answer.
 
 If the findings grow the scope, go back to Step 4 before you ask anything else.
 
@@ -132,9 +142,11 @@ If the `subagent` tool is not available, read the draft yourself with the agent'
 
 ## Step 7: Ask for the approval
 
-Show the draft only when no question is open and every `call` in it is a process step or a fact from the code. Write it as a message first, because the answer card is small and the user needs the whole task to judge it.
+Ask for the approval only when no decision is open, and the user answered the asks of the non-goals, the Files list and the criteria.
 
-Then, in the same turn, ask with `ask_user`: one question, "Approve ULT-n as ready to implement?", with two options: approve, and change. Do not wait for the user to reply to the draft first. Say in the question what the click does: it records the approval and moves the task on.
+The approval is one `ask_user` call. Its text holds a short summary: the outcome, the size and one line for each approved decision. Its one question is "Approve ULT-n as ready to implement?", with two options: approve, and change. Say in the question what the click does: it records the approval and moves the task on.
+
+Do not send the draft or the summary in a separate message before the ask. `report_user` ends your turn, and the ask then does not go out.
 
 The click is the approval. "Change something" sends you back to Step 5 with the user's words; the ledger still holds nothing.
 
@@ -157,15 +169,15 @@ A lasting decision, one that outlives this task, does not belong in the task. Sa
 
 ## Step 9: Report
 
-Report the task ID, the number of criteria, the files the work may change, and whether the task moved to `To implement` or holds the approval note. Name the decisions you settled yourself, so the user can check them. If the review found something you could not settle, name it and what it blocks.
+Report the task ID, the number of criteria, the files the work may change, and whether the task moved to `To implement` or holds the approval note. If the review found something that the user did not answer, name it and what it blocks.
 
 ## Rules
 
 - Read the system, and write no code. No branch, no commit, no push. That includes a spike: a spike is its own task.
 - Never write the ledger before the click.
-- Never decide what only the user can decide, and never add a requirement the user did not agree to.
+- Never decide anything yourself, and never add a requirement the user did not agree to.
 - If an earlier finding of yours was wrong, say so in a short message of its own before the draft.
-- If you asked a question and got no answer, ask it again. Never close it with a call.
+- If you asked a question and got no answer, ask it again. Never close it yourself.
 - Never edit a file under `backlog/` by hand.
 - Never create an idea here. Capture belongs to the `ledger` skill.
 
@@ -175,15 +187,17 @@ Report the task ID, the number of criteria, the files the work may change, and w
 |---|---|
 | "The idea is vague, so I will write the criteria that fit" | Ask the open question about the why first. |
 | "I know what they meant" | Play it back and let them correct it. |
-| "I will add this sensible requirement" | Propose it, mark it `call`, and let them reject it. |
-| "The implementer will work out this detail" | That is a gap. Decide it or ask it now. |
+| "I will add this sensible requirement" | Propose it as its own ask, and let them reject it. |
+| "This detail is too small to ask" | It is a decision. Ask it now. |
+| "The implementer will work out this detail" | That is a gap. Ask it now. |
 | "I will write the task and refine it later" | Nothing goes into the task before the click. |
 | "I laid out one way, and it is obvious" | Say why the other cuts do not fit, then let them choose. |
 | "It grew, but a note will do" | Stop, say so, and split or step up the size. |
 | "The review is slow, so I will skip it" | It is one subagent. Run it once. |
 | "I will put the open points in one report" | Ask each one as its own question. |
-| "The review settled it, so it is a call" | If it changes what gets built, ask it. |
-| "I will show the draft and wait for a reply" | Ask the approval in the same turn. |
+| "The review settled it, so I will decide it" | If it is not answered by the code, the docs or the ledger, ask it. |
+| "I will show the draft, then ask" | Ask the approval in one `ask_user` call with the short summary in its text. |
+| "I will ask these decisions together" | Ask each one as soon as it comes up, one at a time. |
 
 ## Reference files
 
