@@ -3,10 +3,10 @@ id: ULT-50
 title: >-
   Make refinement and branch agents raise each decision to the user, one at a
   time
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-06T20:09:02Z'
-updated_date: '2026-12-06T20:47:01Z'
+updated_date: '2026-12-06T20:48:41Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -110,4 +110,6 @@ Prevention decisions, each asked alone and answered by the user in #30345:
 7. The test refinement of a dummy task uses a subagent with scripted answers: "in the end most of the adjustment here are mechanical: is the agent raising the questions before the review, is it making calls on its own, etc".
 
 Approved by the user on 2026-12-06 in #30345. Each decision, the non-goals, the Files list and the criteria were asked one at a time before the approval.
+
+Implementation branch: #33074 (ultimate/2d418b-33074).
 <!-- SECTION:NOTES:END -->
