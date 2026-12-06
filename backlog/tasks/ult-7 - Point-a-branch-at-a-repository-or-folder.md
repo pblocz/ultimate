@@ -1,10 +1,10 @@
 ---
 id: ULT-7
 title: Point a branch at a repository or folder
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-05T19:04:37Z'
-updated_date: '2026-12-05T23:38:35Z'
+updated_date: '2026-12-06T11:26:05Z'
 labels:
   - coding-workflow
   - workspaces
@@ -51,3 +51,11 @@ Risk: a branch on `src/` lands only the `src` repository, to its own target bran
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Plan approved by the user in #16080: plans/branch-on-a-folder.md in the wrapper repository (rev 2, fd8dbd1). Decisions: 1a folders inside the project, outside only when the project's `folders` setting lists them; 2 the project's settings guide every branch, another repository uses its `folders` entry and is not isolated without one, a repository's own .ultimate/ is not read (follow-up possible); 3a name the folder in result, card, lander title, queue, status line, tally line and compare links, sidebar rows unchanged; 4a a submodule branch isolates in the submodule's own repository. Added: the prompt loads user, project, then cwd AGENTS.md files, once each.
+
+Implemented in #16080 (src cada86b32..17cfdb1a7, wrapper 98db7a4..fb86640). branch { path } resolves against the project root; lineage forks with that cwd and its repository HEAD as baseline. New project setting `folders` (lib/folders-settings.ts): outside folders a branch can name, and isolates/lander of another repository; a folder's own .ultimate/ is never read. workspaces/repository.ts decides settings per repository; another repository is isolated and lands only when listed (submit and lander refuse it otherwise). Lander per repository: `@lander <folder>`, pointer-behind line for a submodule landing, LandedData.repository {folder, github} for links, project lander holds a submodule repo's serial turn while moving its branch; sweep per listed repository. Prompt reads user, project, then cwd AGENTS.md once each. One reviewer approved (P2 fixed, P3s fixed or recorded in the plan). Not done: visual check of the web text changes (no screenshot tool), a test of commit catch-up after a landing in another repository. This project needs a `folders.src` entry (copy of src/.ultimate/settings.json isolates and lander) before a branch on src/ is isolated.
+<!-- SECTION:NOTES:END -->
