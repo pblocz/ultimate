@@ -4,7 +4,7 @@ title: Show the Git state of a checkout in a status-line chip
 status: To Do
 assignee: []
 created_date: '2026-12-06T12:42:10Z'
-updated_date: '2026-12-06T15:15:58Z'
+updated_date: '2026-12-06T15:16:11Z'
 labels:
   - ui
   - git
@@ -169,4 +169,10 @@ One new extension: about 400 lines of code and 350 of test, one line in `tsconfi
 
 <!-- SECTION:NOTES:BEGIN -->
 Decision: "diverged" means commits ahead and behind the upstream branch, as editors show them ("3 commits ahead, 5 behind"), not a count of open pull requests. No GitHub API or token is needed for the count: it comes from the fetch's remote-tracking ref. An open pull request count is out of scope for ULT-28.
+
+Direction change from the user, 2026-12-06, in the refinement branch #19323: "Why would this be per conversation? The chip should be on the global bar, and it should be a global tracking of the git repo. Also, I would just do a settings for repos, so multiple repos can be tracked on the same project."
+
+The chip is therefore global. It tracks a set of repositories, not the shown conversation's checkout. A project setting `trackedRepos` adds repositories; the project's repository and the application's clone are tracked by default. This supersedes the description's line that the fetch runs in the repository of the conversation's cwd. The fetch still runs on the server, never in the browser.
+
+The settled meaning of "diverged" stays: commits ahead of and behind the upstream branch. The open pull request count stays out of scope.
 <!-- SECTION:NOTES:END -->
