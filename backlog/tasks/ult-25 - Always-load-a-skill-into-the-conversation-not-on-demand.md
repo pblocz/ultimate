@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@ultimate'
 created_date: '2026-12-06T02:23:41Z'
-updated_date: '2026-12-06T02:33:05Z'
+updated_date: '2026-12-06T02:33:19Z'
 labels:
   - skills
   - extension
@@ -84,4 +84,6 @@ Starting point: docs/settings.md, the Skills section, which describes the list a
 Started on 2026-12-06. Branch #12900 assesses the four open questions and proposes one design before it builds. No milestone fits today: m-0 is the Backlog extension, m-1 decouples coding and Git, m-2 is usage and limits, m-3 is the remote server UI. A skills milestone is the user's call.
 
 Correction: the branch is #13809, not #12900.
+
+User decision: use a boolean `always` field in `SKILL.md` frontmatter. `always: true` opts the skill in. `always: false` or no field keeps the current on-demand behavior. Do not add a settings list or a persona field to mark skills. The user recalls this field on the ASD-STE100 skill, but the current copy has no such field. Branch #13809 has this decision.
 <!-- SECTION:NOTES:END -->
