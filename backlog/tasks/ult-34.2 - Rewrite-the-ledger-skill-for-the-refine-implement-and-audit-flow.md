@@ -1,10 +1,10 @@
 ---
 id: ULT-34.2
 title: Rewrite the ledger skill for the refine, implement and audit flow
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-06T14:04:20Z'
-updated_date: '2026-12-06T19:33:15Z'
+updated_date: '2026-12-06T19:47:49Z'
 labels:
   - workflow
 milestone: m-0
@@ -38,28 +38,28 @@ Refine this task before implementation.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The skill explains the workflow from idea to close. Check: trace capture, refinement, approval, implementation, audit, and close against ULT-34 without assuming that a project mandates this workflow.
-- [ ] #2 The skill explains basic ledger use without repeating optional create fields. Check: trace read and write operations against the current tool help.
-- [ ] #3 The skill refers to `refine-task` for the Definition of Ready. Check: follow the reference and confirm the skill does not copy the format.
-- [ ] #4 The skill shows the current manual actions for planned steps. Check: trace branch start with a task ID, the manual status transition, pre-submit audit, and manual close after landing.
-- [ ] #5 The skill distinguishes planned automation from current behavior. Check: trace the board button to ULT-34.10, the branch link and status transition to ULT-34.5, the audit gate to ULT-34.7, and automatic close to ULT-34.9.
-- [ ] #6 The skill assigns the manual pre-submit audit to an independent read-only agent. Check: its instructions give separate checks for missing proof and changes outside approved scope.
-- [ ] #7 The project `AGENTS.md` states the project’s mandatory workflow. Check: trace a user idea through separate refinement, approval, implementation, audit, and close. Compare the four status names with `backlog config get statuses`.
-- [ ] #8 The project `AGENTS.md` requires direct user approval for a scope change. Check: trace the stop, the ask, and the record of the answer before work resumes.
-- [ ] #9 The project `AGENTS.md` keeps the existing placement and `plan` rules. Check: compare these rules with the old project skill.
-- [ ] #10 The project `AGENTS.md` keeps task decisions in the task and lasting decisions in `docs/` and `AGENTS.md`. Check: compare the destinations with ULT-34 decision 12.
-- [ ] #11 The project `AGENTS.md` names the CLI option for approved unsupported writes. Check: trace a request to set type `epic` to the CLI option and to ULT-34.11.
-- [ ] #12 The extension README refers to the skill. Check: follow its reference to `skills/ledger/SKILL.md`.
-- [ ] #13 The host loads `ledger` from the extension after both commits land. Check: inspect the skill path in a fresh project conversation.
-- [ ] #14 The implementation changes only the allowed paths. Check: compare both commit diffs with the Files list.
+- [x] #1 The skill explains the workflow from idea to close. Check: trace capture, refinement, approval, implementation, audit, and close against ULT-34 without assuming that a project mandates this workflow.
+- [x] #2 The skill explains basic ledger use without repeating optional create fields. Check: trace read and write operations against the current tool help.
+- [x] #3 The skill refers to `refine-task` for the Definition of Ready. Check: follow the reference and confirm the skill does not copy the format.
+- [x] #4 The skill shows the current manual actions for planned steps. Check: trace branch start with a task ID, the manual status transition, pre-submit audit, and manual close after landing.
+- [x] #5 The skill distinguishes planned automation from current behavior. Check: trace the board button to ULT-34.10, the branch link and status transition to ULT-34.5, the audit gate to ULT-34.7, and automatic close to ULT-34.9.
+- [x] #6 The skill assigns the manual pre-submit audit to an independent read-only agent. Check: its instructions give separate checks for missing proof and changes outside approved scope.
+- [x] #7 The project `AGENTS.md` states the project’s mandatory workflow. Check: trace a user idea through separate refinement, approval, implementation, audit, and close. Compare the four status names with `backlog config get statuses`.
+- [x] #8 The project `AGENTS.md` requires direct user approval for a scope change. Check: trace the stop, the ask, and the record of the answer before work resumes.
+- [x] #9 The project `AGENTS.md` keeps the existing placement and `plan` rules. Check: compare these rules with the old project skill.
+- [x] #10 The project `AGENTS.md` keeps task decisions in the task and lasting decisions in `docs/` and `AGENTS.md`. Check: compare the destinations with ULT-34 decision 12.
+- [x] #11 The project `AGENTS.md` names the CLI option for approved unsupported writes. Check: trace a request to set type `epic` to the CLI option and to ULT-34.11.
+- [x] #12 The extension README refers to the skill. Check: follow its reference to `skills/ledger/SKILL.md`.
+- [x] #13 The host loads `ledger` from the extension after both commits land. Check: inspect the skill path in a fresh project conversation.
+- [x] #14 The implementation changes only the allowed paths. Check: compare both commit diffs with the Files list.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -118,3 +118,17 @@ Rejected: repeat the optional create fields in the skill: the tool help already 
 
 Implementation branch #29000.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed from one worktree submission (#29000, submission 29000-2e41a11-mxc958sr): the source commit 62a318d9 in /repo/src and the parent commit 2e41a11 in /repo, merged by the lander as 11752669 and 8f23859. The lander fast-forwarded the submodule before the parent.
+
+The extension skill holds the workflow from idea to close. It refers to refine-task for the task format, names the manual steps and the tasks that automate them (ULT-34.5, ULT-34.7, ULT-34.9, ULT-34.10), and gives the pre-submit audit to an independent read-only subagent with separate verdicts for proof and scope. extensions/backlog/README.md refers to the skill. The project AGENTS.md holds the four-status workflow, the scope-change ask, the placement and plan rules, the destinations for decisions, and the CLI option with ULT-34.11. The project copy of the skill is deleted.
+
+Evidence:
+- CI=true pnpm check passes; CI=true pnpm test extensions/backlog/ passes with 21 tests (audit #29813, and the auditor reran them).
+- backlog config get statuses prints "To refine, To implement, In progress, Done", the same four names AGENTS.md uses.
+- /opt/ultimate/extensions/backlog/skills/ledger/SKILL.md is the same file as the landed /repo/src/extensions/backlog/skills/ledger/SKILL.md (same device and inode), and /workspace/.ultimate/skills/ledger no longer exists, so a fresh conversation loads ledger from the extension.
+- The source commit lists extensions/backlog/README.md and extensions/backlog/skills/ledger/SKILL.md. The parent commit lists the deleted project skill, AGENTS.md and the src pointer. Both match the Files list.
+<!-- SECTION:FINAL_SUMMARY:END -->
