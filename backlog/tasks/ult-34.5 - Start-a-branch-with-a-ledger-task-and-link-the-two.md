@@ -4,7 +4,7 @@ title: Start a branch with a ledger task and link the two
 status: To refine
 assignee: []
 created_date: '2026-12-06T14:04:21Z'
-updated_date: '2026-12-06T16:29:35Z'
+updated_date: '2026-12-06T22:27:40Z'
 labels:
   - workflow
 milestone: m-0
@@ -40,3 +40,9 @@ Refine this task before implementation.
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Constraint from ULT-34.4 (approved 2026-12-06, #35301): `coding-workflow` records the parsed settings in the fork transaction, then emits `coding-workflow.branch-started`. A backlog write that links a branch to a task must run in a reactor on that event, not in `parse` or `apply`. `parse` runs once for each call.
+<!-- SECTION:NOTES:END -->
