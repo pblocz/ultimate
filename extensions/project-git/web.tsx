@@ -93,8 +93,8 @@ export function Row({
 }
 
 /**
- * The popover's body: a row per tracked repository and the one button. Its own component, so a test renders it
- * without a portal. `refetch` asks the chip for the state again after a forced fetch or a sync, so the rows show
+ * The popover's body: a row per tracked repository, `Sync all` and `Fetch now`. Its own component, so a test renders
+ * it without a portal. `refetch` asks the chip for the state again after a forced fetch or a sync, so the rows show
  * its result.
  */
 export function Details({
@@ -108,11 +108,14 @@ export function Details({
   const [busy, setBusy] = useState(false)
   // The repositories whose sync runs: one at a time per row, the server joins a second click of the same one.
   const [syncing, setSyncing] = useState<readonly string[]>([])
+  const [syncingAll, setSyncingAll] = useState(false)
   const repos = state.repos
+  const counted = repos.some((repo) => repoTally(repo) !== undefined)
+  /** One repository's sync, busy on its own row; the answer says whether its pull asked, so a Sync all can stop. */
   const sync = async (repo: RepoReading) => {
     setSyncing((paths) => [...paths, repo.path])
     try {
-      await syncRepo(repo, refetch)
+      return await syncRepo(repo, refetch)
     } finally {
       setSyncing((paths) => paths.filter((path) => path !== repo.path))
     }
@@ -137,7 +140,26 @@ export function Details({
           <code>{settingsFile}</code>.
         </p>
       )}
-      <div className="flex justify-end px-3 py-1">
+      <div className="flex justify-end gap-1 px-3 py-1">
+        <Button
+          aria-label="Sync every repository"
+          className="h-7 text-[11px] text-muted-foreground"
+          data-git-sync-all
+          disabled={syncingAll || !counted}
+          onClick={async () => {
+            setSyncingAll(true)
+            try {
+              await syncAll(repos, sync)
+            } finally {
+              setSyncingAll(false)
+            }
+          }}
+          size="sm"
+          type="button"
+          variant="ghost"
+        >
+          {syncingAll ? 'Syncing…' : 'Sync all'}
+        </Button>
         <Button
           className="h-7 text-[11px] text-muted-foreground"
           disabled={busy || repos.length === 0}
@@ -200,10 +222,15 @@ export function dismissAsk() {
  * One row's Sync: the pull and the push, then the state again, so the row shows its counts or its reason. A pull
  * that does not fast-forward asks first; nothing half-merges, because an agent merges on a branch of its own.
  */
-export async function syncRepo(repo: RepoReading, refetch?: () => Promise<unknown>) {
+export async function syncRepo(
+  repo: RepoReading,
+  refetch?: () => Promise<unknown>,
+): Promise<boolean> {
+  let asked = false
   try {
     const answer = await api.action(SyncAction, { path: repo.path })
     if (answer?.ask) {
+      asked = true
       openAsk({
         name: repo.name,
         message: answer.reason ?? 'Git refused the fast-forward.',
@@ -214,6 +241,21 @@ export async function syncRepo(repo: RepoReading, refetch?: () => Promise<unknow
     // No notice: a sync that cannot run keeps the last reading, so its row still shows why.
   }
   await refetch?.()
+  return asked
+}
+
+/**
+ * A Sync all run: each repository with a count, one after another. The first pull that does not fast-forward ends it,
+ * so the one dialog it opens is about the repository that stopped the run.
+ */
+export async function syncAll(
+  repos: readonly RepoReading[],
+  sync: (repo: RepoReading) => Promise<boolean>,
+) {
+  for (const repo of repos) {
+    if (repoTally(repo) === undefined) continue
+    if (await sync(repo)) return
+  }
 }
 
 /**
