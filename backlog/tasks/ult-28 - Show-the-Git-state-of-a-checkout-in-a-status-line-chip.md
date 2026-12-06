@@ -4,7 +4,7 @@ title: Show the Git state of a checkout in a status-line chip
 status: To Do
 assignee: []
 created_date: '2026-12-06T12:42:10Z'
-updated_date: '2026-12-06T12:43:34Z'
+updated_date: '2026-12-06T12:43:38Z'
 labels:
   - ui
   - git
@@ -17,7 +17,7 @@ ordinal: 28000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The user's words: "it would be good to have a automated fetch and show how many pull requests have diverged". They ask for an automated fetch in the background and a UI chip that shows the divergence. No such task existed; ULT-7 covered branch targeting and ULT-11 added a status-line chip for model usage. Grounding: a fetch changes the user's checkout, so it must run in the repository of the conversation's cwd, on the server, not from the browser (ULT-11's rule); the chip belongs in the status line beside the existing items, with the phone overflow. A pull request count needs an authenticated GitHub request: the container has no gh and the code has no GitHub token helper, so that part needs a token or secret first.
+The user's words: "it would be good to have a automated fetch and show how many pull requests have diverged". They mean an automated fetch in the background and a chip that shows how far the checkout is from its upstream branch, the way editors show "3 commits ahead, 5 behind", not a count of open pull requests. No such task existed; ULT-7 covered branch targeting and ULT-11 added a status-line chip for model usage. Grounding: a fetch changes the user's checkout, so it must run in the repository of the conversation's cwd, on the server, not from the browser, and a checkout may have no upstream at all. The count needs no GitHub API or token: the fetch updates the remote-tracking ref. The chip belongs in the status line beside the existing items, with the phone overflow.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done
