@@ -4,6 +4,7 @@ title: Add a Sync all button to the Git chip
 status: To refine
 assignee: []
 created_date: '2026-12-06T20:55:21Z'
+updated_date: '2026-12-06T20:57:27Z'
 labels:
   - ui
   - git
@@ -29,3 +30,11 @@ Short read of the code at capture time: the code needs no new action and no serv
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Answers from the user at capture, before refinement:
+- A Sync all click that meets more than one failed fast-forward stops at the first failure. The rows before it are synced, the dialog shows that failure, and the remaining rows stay unsynced until the next click.
+- The task sits in m-3.
+<!-- SECTION:NOTES:END -->
