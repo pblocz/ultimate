@@ -4,9 +4,11 @@ title: Explore making report_user not end the turn
 status: To refine
 assignee: []
 created_date: '2026-12-06T19:27:16Z'
+updated_date: '2026-12-06T19:29:01Z'
 labels:
   - spike
   - tools
+milestone: m-4
 dependencies: []
 priority: medium
 ordinal: 60000
