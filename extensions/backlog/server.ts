@@ -8,7 +8,15 @@ import { exec } from '@ultimate/lib/exec.ts'
 import { strEnum } from '@ultimate/lib/schema.ts'
 import type { ActionContext } from '@ultimate/server/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
-import { BoardAction, LocationAction, TaskAction } from './refs.ts'
+import {
+  AddMilestoneAction,
+  ArchiveTaskAction,
+  BoardAction,
+  CreateTaskAction,
+  LocationAction,
+  RemoveMilestoneAction,
+  TaskAction,
+} from './refs.ts'
 import type {
   Board,
   LedgerLocation,
@@ -17,6 +25,7 @@ import type {
   ReadResult,
   TaskDetail,
   TaskSummary,
+  WriteResult,
 } from './refs.ts'
 
 type Host = Pick<ExtensionHost, 'projectRoot' | 'projectSettings'>
@@ -366,6 +375,54 @@ export const actions = {
     const { root, checkout, branch } = await locate(actionSource(ctx).run, ctx.host)
     return { ledger: root, checkout, branch } satisfies LedgerLocation
   }),
+
+  // The four writes below run through `write` further down: the CLI stays the only writer of the ledger, and the
+  // result carries the commit subject the surface reports.
+  [CreateTaskAction.name]: implementAction(CreateTaskAction, (args, ctx: Context) => {
+    const input = fields(args)
+    const title = value(input.title, 'title').trim()
+    const description = maybe(input.description, 'description')?.trim()
+    const status = maybe(input.status, 'status')?.trim()
+    const milestone = maybe(input.milestone, 'milestone')?.trim()
+    return write(actionSource(ctx), {
+      command: () => [
+        'task',
+        'create',
+        title,
+        ...(description ? ['-d', description] : []),
+        ...(status ? ['-s', status] : []),
+        ...(milestone ? ['-m', milestone] : []),
+      ],
+      subject: (stdout) => `Ledger: create ${createdTask(stdout) ?? title}`,
+      task: createdTask,
+    })
+  }),
+
+  [ArchiveTaskAction.name]: implementAction(ArchiveTaskAction, (args, ctx: Context) => {
+    const id = taskId(fields(args).id)
+    return write(actionSource(ctx), {
+      // The task leaves the board into the archive with its ID, its links and its record kept.
+      command: () => ['task', 'archive', id],
+      subject: () => `Ledger: archive ${id}`,
+    })
+  }),
+
+  [AddMilestoneAction.name]: implementAction(AddMilestoneAction, (args, ctx: Context) => {
+    const title = value(fields(args).title, 'title').trim()
+    return write(actionSource(ctx), {
+      command: () => ['milestone', 'add', title],
+      subject: () => `Ledger: add milestone ${title}`,
+    })
+  }),
+
+  [RemoveMilestoneAction.name]: implementAction(RemoveMilestoneAction, (args, ctx: Context) => {
+    const milestone = value(fields(args).milestone, 'milestone').trim()
+    return write(actionSource(ctx), {
+      // `keep` leaves every task's milestone value as it is, so a task that named this milestone still names it.
+      command: () => ['milestone', 'remove', milestone, '--task-handling', 'keep'],
+      subject: () => `Ledger: remove milestone ${milestone}`,
+    })
+  }),
 }
 
 const TASK_ID = /^[a-z0-9][a-z0-9_-]*-\d+(?:\.\d+)*$/i
@@ -380,6 +437,14 @@ const taskId = (id: unknown) => {
   if (typeof id !== 'string' || !TASK_ID.test(id)) throw new Error('Expected a Backlog task ID')
   return id
 }
+/** An optional argument: absent when it is missing, otherwise a value the CLI reads as one. */
+const maybe = (text: unknown, field: string) =>
+  text === undefined || text === null ? undefined : value(text, field)
+/** The arguments of an action that takes an object: untrusted JSON, read one field at a time. */
+const fields = (args: unknown): Record<string, unknown> =>
+  args && typeof args === 'object' && !Array.isArray(args) ? (args as Record<string, unknown>) : {}
+/** The task a create reported, in the CLI's own words, so the surface can open it. */
+const createdTask = (stdout: string) => /Created task (\S+)/.exec(stdout)?.[1]
 const items = (values: unknown) =>
   values === undefined || values === null ? [] : Array.isArray(values) ? values : [values]
 /** A list of text values, each one the CLI reads as one value. */
@@ -392,22 +457,13 @@ const indexes = (values: unknown, field: string) =>
     return String(item)
   })
 
-export type WriteResult = {
-  /** The commit subject, and so what the write recorded. */
-  subject: string
-  /** The ledger folder that was written: the main checkout's copy of it. */
-  ledger: string
-  checkout: string
-  branch: string
-  /** The commit the write made; null when the ledger had nothing new to commit. */
-  commit: string | null
-}
-
 type WriteRequest = {
   /** The Backlog CLI arguments after `backlog`, built once the ledger is located. */
   command: (ledger: Ledger) => string[] | Promise<string[]>
   /** The commit subject: what changed, such as `Ledger: close ULT-10`. */
   subject: (stdout: string) => string
+  /** The task a create made, read from the CLI's own words so the surface can open it. */
+  task?: (stdout: string) => string | undefined
 }
 
 /**
@@ -447,6 +503,7 @@ async function write(source: Source, request: WriteRequest): Promise<WriteResult
   const before = await changedPaths(source, checkout, paths)
   const stdout = await cli(source, root, ...(await request.command({ root, checkout, branch })))
   const subject = request.subject(stdout)
+  const task = request.task?.(stdout)
   const touched = [...(await changedPaths(source, checkout, paths))].filter((path) => !before.has(path))
   const result: WriteResult = {
     subject,
@@ -454,6 +511,7 @@ async function write(source: Source, request: WriteRequest): Promise<WriteResult
     checkout,
     branch,
     commit: null,
+    ...(task ? { task } : {}),
   }
   if (!touched.length) return result
   for (const path of touched) await source.run('git', ['add', '--', path], checkout)
@@ -500,7 +558,7 @@ const toolSource = (host: Host, signal?: AbortSignal): Source => ({
 export function backlogTool(host: Host) {
   return defineTool({
     name: 'backlog',
-    description: `Create, edit or close a task in the project's Backlog.md ledger. This is the only way to write the ledger: a write runs the Backlog CLI in the checkout that holds the ledger, then commits there on that checkout's branch, so a conversation in a worktree writes the main checkout. Read the ledger with the backlog actions board and task (codemode: ultimate.action('backlog', 'task', 'ULT-1')) and the location action for where it lives. create {title, description?, labels?, priority?, milestone?, parent?, deps?}. edit {id, status?, assignee?, notes?, plan?, acceptanceCriteria?}: notes are appended, plan replaces, acceptanceCriteria are added. close {id, summary, checkAcceptance?, checkDefinitionOfDone?} writes the final summary and moves the task to the last configured status; the acceptance criteria and the definition of done are checked by their 1-based index. The commit message says what changed, such as "Ledger: close ULT-10".`,
+    description: `Create, edit or close a task in the project's Backlog.md ledger. This is how an agent writes the ledger: a write runs the Backlog CLI in the checkout that holds the ledger, then commits there on that checkout's branch, so a conversation in a worktree writes the main checkout. Read the ledger with the backlog actions board and task (codemode: ultimate.action('backlog', 'task', 'ULT-1')) and the location action for where it lives. create {title, description?, labels?, priority?, milestone?, parent?, deps?}. edit {id, status?, assignee?, notes?, plan?, acceptanceCriteria?}: notes are appended, plan replaces, acceptanceCriteria are added. close {id, summary, checkAcceptance?, checkDefinitionOfDone?} writes the final summary and moves the task to the last configured status; the acceptance criteria and the definition of done are checked by their 1-based index. The commit message says what changed, such as "Ledger: close ULT-10".`,
     parameters: obj({
       action: strEnum(WRITE_ACTIONS),
       id: opt(str({ description: 'Task ID, such as ULT-10. Required by edit and close.' })),
@@ -545,8 +603,8 @@ export function backlogTool(host: Host) {
             ...(args.parent ? ['-p', taskId(args.parent)] : []),
             ...(deps.length ? ['--dep', deps.join(',')] : []),
           ],
-          subject: (stdout) =>
-            `Ledger: create ${/(?:Created|Updated) task (\S+)/.exec(stdout)?.[1] ?? title}`,
+          subject: (stdout) => `Ledger: create ${createdTask(stdout) ?? title}`,
+          task: createdTask,
         })
         return answer(result)
       }

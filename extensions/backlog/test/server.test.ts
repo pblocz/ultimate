@@ -1,7 +1,7 @@
 // fast-test-reason: a ledger write is committed in a real git checkout, so these tests make real temporary repositories and real linked worktrees. The Backlog CLI itself is scripted.
 import { execFile } from 'node:child_process'
 import type { ExecFileOptions } from 'node:child_process'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 import { promisify } from 'node:util'
 import type { Context } from '@earendil-works/chord/context'
@@ -10,6 +10,7 @@ import { exec } from '@ultimate/lib/exec.ts'
 import { temp } from '@ultimate/test/helpers.ts'
 import { describe, expect, it, vi } from 'vitest'
 import { actions, backlogTool } from '../server.ts'
+import type { WriteResult } from '../refs.ts'
 
 vi.mock('@ultimate/lib/exec.ts', async (original) => ({
   ...(await original<typeof import('@ultimate/lib/exec.ts')>()),
@@ -176,6 +177,50 @@ const writeTask: Script = async (args, cwd) => {
 
 /** A CLI that reports an edit and leaves every file as it was. */
 const noChange: Script = () => 'Updated task WORK-1.2\n'
+
+/** The writes the board's actions run: each one changes the ledger as the CLI does, and says so. */
+const boardWrites: Script = async (args, cwd) => {
+  const line = args.join(' ')
+  if (line === 'task create A new task -d Why it exists -s In Progress -m m-0') {
+    await writeFile(join(cwd, 'tasks', 'work-2 - A-new-task.md'), 'A new task.\n')
+    return 'Created task WORK-2\nFile: tasks/work-2 - A-new-task.md\n'
+  }
+  if (line === 'task archive WORK-1.2') {
+    // The CLI moves the task's file into the archive, and its ID stays reserved.
+    await mkdir(join(cwd, 'archive', 'tasks'), { recursive: true })
+    await writeFile(join(cwd, 'archive', 'tasks', TASK), await readFile(join(cwd, 'tasks', TASK)))
+    await rm(join(cwd, 'tasks', TASK))
+    return 'Archived task WORK-1.2\n'
+  }
+  if (line === 'milestone add Release 2') {
+    await mkdir(join(cwd, 'milestones'), { recursive: true })
+    await writeFile(join(cwd, 'milestones', 'm-3 - Release-2.md'), '# Release 2\n')
+    return 'Created milestone "Release 2" (m-3).\n'
+  }
+  if (line === 'milestone remove Release 2 --task-handling keep') {
+    await rm(join(cwd, 'milestones', 'm-3 - Release-2.md'))
+    return 'Removed milestone "Release 2" (m-3).\nKept task milestone values unchanged (taskHandling=keep).\n'
+  }
+  throw new Error(`Unexpected CLI command: ${line}`)
+}
+
+/** The host the board's actions run with: a project whose ledger is `backlog/`, as the fixture writes it. */
+const hostFor = (root: string) =>
+  ({
+    projectRoot: root,
+    projectSettings: async () => ({ backlog: { root: LEDGER } }),
+  }) as unknown as ActionContext['host']
+
+/**
+ * What a write action resolves with. The actions object infers one union for every key, so a write's own result is
+ * narrowed here, where a test reads it.
+ */
+const wrote = async (call: Promise<unknown>): Promise<WriteResult> => {
+  const result = await call
+  if (!result || typeof result !== 'object' || !('subject' in result))
+    throw new Error('Expected a write result')
+  return result as WriteResult
+}
 
 describe('Backlog reads', () => {
   it('keeps the configured order and includes active and completed milestone progress', async () => {
@@ -414,5 +459,105 @@ describe('Backlog writes', () => {
     await expect(call({ action: 'create', title: '--help' })).rejects.toThrow(
       'title must not start with "-"',
     )
+  })
+})
+
+describe('Backlog board writes', () => {
+  it('starts a task with the status and the milestone the board asked for, and reports its ID', async () => {
+    const root = await repository()
+    await ledgerIn(root)
+    const ctx = actionContext(hostFor(root), runner(boardWrites))
+
+    const result = await wrote(
+      actions.createTask(
+        {
+          title: 'A new task',
+          description: 'Why it exists',
+          status: 'In Progress',
+          milestone: 'm-0',
+        },
+        ctx,
+      ),
+    )
+
+    expect(result).toEqual({
+      ledger: join(root, LEDGER),
+      subject: 'Ledger: create WORK-2',
+      checkout: root,
+      branch: 'main',
+      commit: await shortHead(root),
+      // The surface opens the task it just created from the ID the CLI printed.
+      task: 'WORK-2',
+    })
+    expect(await subject(root)).toBe('Ledger: create WORK-2')
+    expect(await git(root, 'show', '--name-only', '--pretty=format:', 'HEAD')).toBe(
+      `${LEDGER}/tasks/work-2 - A-new-task.md\n`,
+    )
+    expect(await status(root)).toBe('')
+  })
+
+  it('archives a task in one commit that holds both the removal and the archived copy', async () => {
+    const root = await repository()
+    await ledgerIn(root)
+    const ctx = actionContext(hostFor(root), runner(boardWrites))
+
+    const result = await wrote(actions.archiveTask({ id: 'WORK-1.2' }, ctx))
+
+    expect(result.subject).toBe('Ledger: archive WORK-1.2')
+    expect(result.commit).toBe(await shortHead(root))
+    expect('task' in result).toBe(false)
+    expect(await subject(root)).toBe('Ledger: archive WORK-1.2')
+    // git reads the move as a rename unless it is told not to: the commit holds the removal and the copy.
+    const committed = await git(root, 'show', '--name-status', '--no-renames', '--pretty=format:', 'HEAD')
+    expect(committed.trim().split('\n').toSorted()).toEqual(
+      [`A\t${LEDGER}/archive/tasks/${TASK}`, `D\t${LEDGER}/tasks/${TASK}`].toSorted(),
+    )
+    expect(await status(root)).toBe('')
+  })
+
+  it('starts a milestone, then removes it with keep and leaves its tasks naming it', async () => {
+    const root = await repository()
+    await ledgerIn(root)
+    const ctx = actionContext(hostFor(root), runner(boardWrites))
+
+    const added = await wrote(actions.addMilestone({ title: 'Release 2' }, ctx))
+    expect(added.subject).toBe('Ledger: add milestone Release 2')
+    expect(await subject(root)).toBe('Ledger: add milestone Release 2')
+    expect(await readFile(join(root, LEDGER, 'milestones', 'm-3 - Release-2.md'), 'utf8')).toBe(
+      '# Release 2\n',
+    )
+
+    const removed = await wrote(actions.removeMilestone({ milestone: 'Release 2' }, ctx))
+    expect(removed.subject).toBe('Ledger: remove milestone Release 2')
+    expect(await subject(root)).toBe('Ledger: remove milestone Release 2')
+    await expect(
+      readFile(join(root, LEDGER, 'milestones', 'm-3 - Release-2.md'), 'utf8'),
+    ).rejects.toThrow(/ENOENT/)
+    // `--task-handling keep`: the script matches the whole command line, and the task is untouched.
+    expect(await readFile(join(root, LEDGER, 'tasks', TASK), 'utf8')).toBe('The task.\n')
+    expect(await status(root)).toBe('')
+  })
+
+  it('rejects a board write without a usable argument', async () => {
+    const root = await repository()
+    await ledgerIn(root)
+    const ctx = actionContext(hostFor(root), runner(boardWrites))
+    const head = (await git(root, 'rev-parse', 'HEAD')).trim()
+
+    expect(() => actions.createTask({}, ctx)).toThrow('title is a non-empty text value')
+    expect(() => actions.createTask({ title: '--help' }, ctx)).toThrow(
+      'title must not start with "-"',
+    )
+    // An action can be called with no arguments at all.
+    expect(() => actions.createTask(null, ctx)).toThrow('title is a non-empty text value')
+    expect(() => actions.createTask({ title: 'A task', status: '-s' }, ctx)).toThrow(
+      'status must not start with "-"',
+    )
+    expect(() => actions.archiveTask({ id: '../etc' }, ctx)).toThrow('Expected a Backlog task ID')
+    expect(() => actions.addMilestone({}, ctx)).toThrow('title is a non-empty text value')
+    expect(() => actions.removeMilestone({ milestone: ' ' }, ctx)).toThrow(
+      'milestone is a non-empty text value',
+    )
+    expect((await git(root, 'rev-parse', 'HEAD')).trim()).toBe(head)
   })
 })

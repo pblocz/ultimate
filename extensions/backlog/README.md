@@ -2,7 +2,7 @@ Browse the project's Backlog.md tasks and milestone progress, and write the ledg
 
 # Backlog
 
-Open **Backlog** from the surface switcher or run **Open Backlog** in the command palette. Select a task to see its details. The conversation dock is available on wide screens. On narrow screens, use the surface switcher to return to Agent.
+Open **Backlog** from the surface switcher or run **Open Backlog** in the command palette. Select a task to see its details. The board adds and removes tasks and milestones: **New task** in the toolbar starts a task, the detail view archives one, and the Milestones section starts and removes milestones. The conversation dock is available on wide screens. On narrow screens, use the surface switcher to return to Agent.
 
 ## Task IDs in messages
 
@@ -16,7 +16,7 @@ The Ultimate host needs the `backlog` executable and an existing ledger. The def
 }
 ```
 
-The surface checks for changes every two seconds while it is visible. It calls the CLI again only when the ledger files change. The surface never writes the ledger.
+The surface checks for changes every two seconds while it is visible. It calls the CLI again only when the ledger files change. A write goes through the CLI as well, and the board refreshes at once with the commit subject the write recorded. The task mention chip stays a read-only view of the board: it never writes the ledger.
 
 ## Where the ledger is
 
@@ -24,18 +24,29 @@ One rule decides where a read or a write runs. The extension resolves the ledger
 
 The `location` action reports `ledger`, `checkout` and `branch` for the current project, so you can see where a write will land.
 
+## Writing from the board
+
+The board writes through four actions in `refs.ts`. Each one calls `write()`, so the CLI stays the only writer of ledger files and each write returns the commit subject it recorded.
+
+- `createTask {title, description?, status?, milestone?}` with **New task**: `backlog task create`. The board opens the new task, using the ID the CLI printed.
+- `archiveTask {id}` with **Archive** in the detail view: `backlog task archive`. The task leaves the board, and the ledger keeps its ID, its record and its links. An archived task stays out of the board, so the surface offers no restore: `backlog task restore` in a terminal brings it back.
+- `addMilestone {title}` with **New milestone**: `backlog milestone add`.
+- `removeMilestone {milestone}` with the removal on a milestone row: `backlog milestone remove <name> --task-handling keep`. The milestone leaves the board and the ledger archives it. Its tasks stay, and each one keeps the milestone value it has, so the board shows that task's milestone ID as a reference the ledger no longer lists.
+
+A removal asks first: the confirm step names what leaves and says what stays.
+
 ## Writing through the tool
 
-The `backlog` agent tool is the only way an agent writes the ledger. Its actions are:
+An agent writes the ledger with the `backlog` tool. Its actions are:
 
 - `create {title, description?, labels?, priority?, milestone?, parent?, deps?}` starts a task in the default status.
 - `edit {id, status?, assignee?, notes?, plan?, acceptanceCriteria?}` appends `notes`, replaces `plan`, and adds `acceptanceCriteria`.
 - `close {id, summary, checkAcceptance?, checkDefinitionOfDone?}` writes the final summary, checks the items it names by their 1-based index, and moves the task to the last configured status.
 
-Every write runs the Backlog CLI in the located ledger folder, so the CLI is the only writer of ledger files. The extension then commits in the checkout that holds the ledger, on that checkout's branch, with a message that says what changed:
+Every write, from the tool or from the board, runs the Backlog CLI in the located ledger folder. The extension then commits in the checkout that holds the ledger, on that checkout's branch, with a message that says what changed:
 
 ```
-Ledger: create ULT-11 - <title>
+Ledger: create ULT-11
 Ledger: edit ULT-10 - status In Progress
 Ledger: close ULT-10
 ```

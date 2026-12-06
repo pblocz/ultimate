@@ -1,4 +1,5 @@
 import {
+  ArchiveIcon,
   ArrowDownIcon,
   ArrowLeftIcon,
   CheckIcon,
@@ -6,12 +7,15 @@ import {
   Columns3Icon,
   FlagIcon,
   ListChecksIcon,
+  PlusIcon,
+  Trash2Icon,
 } from 'lucide-react'
-import { useRef, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { MessageResponse } from '@/components/ai/message'
 import { Button } from '@/components/ui/button'
 import {
+  api,
   cn,
   Conversation,
   defineWebExtension,
@@ -22,9 +26,18 @@ import {
   useExtensionUiState,
   useUltimate,
 } from '@/sdk'
+import { store } from '@/sdk/client'
+import { Confirm, NewMilestoneDialog, NewTaskDialog, useWrite } from './actions.tsx'
 import { TaskInlineCode, TaskMentionLink } from './mention.tsx'
-import { BoardAction, TaskAction } from './refs.ts'
-import type { Board, ChecklistItem, Milestone, ReadError, TaskSummary } from './refs.ts'
+import { ArchiveTaskAction, BoardAction, RemoveMilestoneAction, TaskAction } from './refs.ts'
+import type {
+  Board,
+  ChecklistItem,
+  Milestone,
+  ReadError,
+  TaskSummary,
+  WriteResult,
+} from './refs.ts'
 
 const subscribe = (listener: () => void) => {
   document.addEventListener('visibilitychange', listener)
@@ -79,36 +92,43 @@ function ErrorNotice({ result, retry }: { result?: ReadError; retry: () => void 
   )
 }
 
-function Milestones({ items }: { items: Milestone[] }) {
+/** The milestone a task names, as the board shows it: its title, or the ID the ledger no longer lists. */
+type MilestoneRef = { label: string; missing: boolean }
+
+function milestoneOf(id: string | null, items: Milestone[]): MilestoneRef | undefined {
+  if (!id) return undefined
+  const found = items.find((item) => item.id === id)
+  return found ? { label: found.title, missing: false } : { label: id, missing: true }
+}
+
+function Milestones({
+  items,
+  onAdd,
+  onWrote,
+}: {
+  items: Milestone[]
+  onAdd: () => void
+  onWrote: (result: WriteResult) => void
+}) {
   return (
     <section aria-labelledby="backlog-milestones" className="mt-6">
-      <h2 className="section-label mb-2" id="backlog-milestones" tabIndex={-1}>
-        Milestones
-      </h2>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h2 className="section-label" id="backlog-milestones" tabIndex={-1}>
+          Milestones
+        </h2>
+        <Button onClick={onAdd} size="xs" type="button" variant="ghost">
+          <PlusIcon />
+          New milestone
+        </Button>
+      </div>
       {items.length === 0 ? (
         <p className="rounded-lg border border-border/70 bg-card/40 px-3 py-3 text-[12px] text-muted-foreground">
           No milestones yet.
         </p>
       ) : (
         <ul className="grid gap-2 @min-[36rem]:grid-cols-2 @min-[64rem]:grid-cols-3">
-          {items.map(({ id, title, done, total }) => (
-            <li
-              className="min-w-0 rounded-lg border border-border/70 bg-card/40 px-3 py-3"
-              key={id}
-            >
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="text-[13px] font-medium wrap-anywhere">{title}</span>
-                <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
-                  {done}/{total} done
-                </span>
-              </div>
-              <div aria-hidden="true" className="mt-2 h-1 overflow-hidden rounded-full bg-muted">
-                <div
-                  className="h-full rounded-full bg-brand"
-                  style={{ width: `${total ? (done / total) * 100 : 0}%` }}
-                />
-              </div>
-            </li>
+          {items.map((item) => (
+            <MilestoneRow item={item} key={item.id} onWrote={onWrote} />
           ))}
         </ul>
       )}
@@ -116,7 +136,67 @@ function Milestones({ items }: { items: Milestone[] }) {
   )
 }
 
-function TaskMeta({ task, milestone }: { task: TaskSummary; milestone?: string }) {
+/** One milestone: its progress, and the removal it offers behind the row's own confirm step. */
+function MilestoneRow({
+  item: { title, done, total },
+  onWrote,
+}: {
+  item: Milestone
+  onWrote: (result: WriteResult) => void
+}) {
+  const [confirming, setConfirming] = useState(false)
+  const { pending, failure, run } = useWrite(onWrote)
+  return (
+    <li className="group/milestone min-w-0 rounded-lg border border-border/70 bg-card/40 px-3 py-3">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-[13px] font-medium wrap-anywhere">{title}</span>
+        <span className="flex shrink-0 items-center gap-1">
+          <span className="font-mono text-[11px] text-muted-foreground">
+            {done}/{total} done
+          </span>
+          {!confirming && (
+            <button
+              aria-label={`Remove milestone ${title}`}
+              className="cursor-pointer rounded-sm p-0.5 text-muted-foreground/60 opacity-0 transition-opacity group-hover/milestone:opacity-100 pointer-coarse:opacity-100 hover:text-error focus-visible:opacity-100"
+              onClick={() => setConfirming(true)}
+              type="button"
+            >
+              <Trash2Icon className="size-3" />
+            </button>
+          )}
+        </span>
+      </div>
+      <div aria-hidden="true" className="mt-2 h-1 overflow-hidden rounded-full bg-muted">
+        <div
+          className="h-full rounded-full bg-brand"
+          style={{ width: `${total ? (done / total) * 100 : 0}%` }}
+        />
+      </div>
+      {confirming && (
+        <div className="mt-2">
+          <Confirm
+            busy="Removing…"
+            confirm="Remove"
+            failure={failure}
+            label={`Remove milestone ${title}`}
+            onCancel={() => setConfirming(false)}
+            onConfirm={() => run(() => api.action(RemoveMilestoneAction, { milestone: title }))}
+            pending={pending}
+            question={
+              <>
+                Remove <span className="font-medium">{title}</span>? It leaves the board and the
+                ledger archives it. Its tasks stay and keep the milestone name they have, so each
+                one points at a milestone the ledger no longer lists.
+              </>
+            }
+          />
+        </div>
+      )}
+    </li>
+  )
+}
+
+function TaskMeta({ task, milestone }: { task: TaskSummary; milestone?: MilestoneRef }) {
   const ac = `${task.acceptanceCriteriaCompleted}/${task.acceptanceCriteriaCount}`
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-muted-foreground">
@@ -126,9 +206,20 @@ function TaskMeta({ task, milestone }: { task: TaskSummary; milestone?: string }
         <span className="sr-only"> acceptance criteria complete</span>
       </span>
       {milestone && (
-        <span className="inline-flex min-w-0 items-start gap-1">
+        <span
+          className="inline-flex min-w-0 items-start gap-1"
+          title={milestone.missing ? `Milestone ${milestone.label} is not in the ledger` : undefined}
+        >
           <FlagIcon className="mt-0.5 size-3 shrink-0" />
-          <span className="wrap-anywhere">{milestone}</span>
+          {/* A milestone the ledger no longer lists keeps its ID, marked as the reference it is: nothing throws. */}
+          <span
+            className={cn(
+              'wrap-anywhere',
+              milestone.missing && 'underline decoration-dashed underline-offset-2 opacity-75',
+            )}
+          >
+            {milestone.label}
+          </span>
         </span>
       )}
     </span>
@@ -157,7 +248,7 @@ function Card({
   restoreFocus,
 }: {
   task: TaskSummary
-  milestone?: string
+  milestone?: MilestoneRef
   open: () => void
   restoreFocus: (button: HTMLButtonElement | null) => void
 }) {
@@ -194,17 +285,18 @@ function Card({
   )
 }
 
-const milestoneName = (id: string | null, items: Milestone[]) =>
-  id ? (items.find((item) => item.id === id)?.title ?? id) : undefined
-
 function BoardView({
   board,
   open,
   restoreFocus,
+  onAddMilestone,
+  onWrote,
 }: {
   board: Board
   open: (id: string) => void
   restoreFocus: (id: string, button: HTMLButtonElement | null) => void
+  onAddMilestone: () => void
+  onWrote: (result: WriteResult) => void
 }) {
   const { tasks, statuses, milestones } = board
   return (
@@ -237,7 +329,7 @@ function BoardView({
                     {cards.map((task) => (
                       <li className="min-w-0" key={task.id}>
                         <Card
-                          milestone={milestoneName(task.milestone, milestones)}
+                          milestone={milestoneOf(task.milestone, milestones)}
                           open={() => open(task.id)}
                           restoreFocus={(button) => restoreFocus(task.id, button)}
                           task={task}
@@ -251,7 +343,7 @@ function BoardView({
           })}
         </div>
       )}
-      <Milestones items={milestones} />
+      <Milestones items={milestones} onAdd={onAddMilestone} onWrote={onWrote} />
     </>
   )
 }
@@ -303,17 +395,21 @@ function DetailView({
   board,
   live,
   back,
+  onArchive,
 }: {
   id: string
   board?: Board
   live: boolean
   back: () => void
+  onArchive: (result: WriteResult) => void
 }) {
   const query = useAction(TaskAction, id, {
     enabled: live,
     on: board?.revision,
     onError: showErrorInline,
   })
+  const [archiving, setArchiving] = useState(false)
+  const { pending, failure, run } = useWrite(onArchive)
   const result = query.data
   const task = result?.state === 'ready' ? result.data : undefined
   const summary = task ?? board?.tasks.find((item) => item.id === id)
@@ -329,6 +425,19 @@ function DetailView({
             <span className="rounded bg-muted px-1.5 py-0.5">{summary.status}</span>
           )}
           {summary?.priority && <Priority value={summary.priority} />}
+          {summary && !archiving && (
+            <Button
+              aria-label={`Archive ${id}`}
+              className="ml-auto text-muted-foreground hover:text-error"
+              onClick={() => setArchiving(true)}
+              size="xs"
+              type="button"
+              variant="ghost"
+            >
+              <ArchiveIcon />
+              Archive
+            </Button>
+          )}
         </div>
         <h1
           className="mb-2 text-xl leading-tight font-semibold wrap-anywhere outline-none"
@@ -340,8 +449,28 @@ function DetailView({
         {summary && (
           <TaskMeta
             task={summary}
-            milestone={milestoneName(summary.milestone, board?.milestones ?? [])}
+            milestone={milestoneOf(summary.milestone, board?.milestones ?? [])}
           />
+        )}
+        {archiving && (
+          <div className="mt-3">
+            <Confirm
+              busy="Archiving…"
+              confirm="Archive"
+              failure={failure}
+              label={`Archive ${id}`}
+              onCancel={() => setArchiving(false)}
+              onConfirm={() => run(() => api.action(ArchiveTaskAction, { id }))}
+              pending={pending}
+              question={
+                <>
+                  Archive <span className="font-medium">{id}</span>? It leaves the board. The
+                  ledger keeps its ID, its record and its links, and the Backlog CLI can restore
+                  it.
+                </>
+              }
+            />
+          </div>
         )}
       </div>
       {query.error || (result && result.state !== 'ready') ? (
@@ -418,7 +547,10 @@ function Backlog() {
   const visible = useSyncExternalStore(subscribe, () => document.visibilityState === 'visible')
   const live = useUltimate().surface === 'backlog' && visible
   const [selected, setSelected] = useExtensionUiState<string | null>('selected', null)
+  const [creating, setCreating] = useState<'task' | 'milestone' | null>(null)
   const returnFocus = useRef<string | null>(null)
+  const boardHeading = useRef<HTMLHeadingElement | null>(null)
+  const backToBoard = useRef(false)
   const query = useAction(BoardAction, null, {
     enabled: live,
     every: 2000,
@@ -426,6 +558,22 @@ function Backlog() {
   })
   const result = query.data
   const board = result?.state === 'ready' ? result.data : undefined
+  // A write refreshes the board at once and reports the commit subject the write recorded.
+  const wrote = (done: WriteResult) => {
+    // oxlint-disable-next-line typescript/no-floating-promises -- a read reports failures and resolves undefined rather than rejecting.
+    void query.refetch()
+    // The subject is the write's own, so the notice says what the ledger recorded, not what the surface asked for.
+    store.notify({
+      level: 'info',
+      message: `${done.subject} - ${done.commit ? `committed ${done.commit} on ${done.branch}` : 'nothing new to commit'}`,
+    })
+  }
+  // Coming back from the detail view of a task the write removed: the board's title takes the focus its card had.
+  useEffect(() => {
+    if (selected || !backToBoard.current) return
+    backToBoard.current = false
+    boardHeading.current?.focus()
+  }, [selected])
   return (
     <>
       <Header>
@@ -445,31 +593,49 @@ function Backlog() {
                   returnFocus.current = selected
                   setSelected(null)
                 }}
+                onArchive={(done) => {
+                  returnFocus.current = null
+                  backToBoard.current = true
+                  setSelected(null)
+                  wrote(done)
+                }}
               />
             ) : (
               <>
                 <div className="mb-4 flex items-start justify-between gap-3">
                   <div>
-                    <h1 className="text-lg leading-tight font-semibold">Task board</h1>
+                    <h1
+                      className="text-lg leading-tight font-semibold outline-none"
+                      ref={boardHeading}
+                      tabIndex={-1}
+                    >
+                      Task board
+                    </h1>
                     {board && (
                       <p className="mt-1 font-mono text-[11px] text-muted-foreground">
                         {board.tasks.length} {board.tasks.length === 1 ? 'task' : 'tasks'}
                       </p>
                     )}
                   </div>
-                  <div className="flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+                  <div className="flex items-center gap-2">
                     {!!board?.milestones.length && (
                       <button
-                        className="flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 hover:bg-accent hover:text-foreground"
+                        className="flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 font-mono text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
                         onClick={showMilestones}
                         type="button"
                       >
                         Milestones <ArrowDownIcon className="size-3" />
                       </button>
                     )}
-                    <span className="rounded-md border border-border/70 px-2 py-1 whitespace-nowrap">
-                      Read only
-                    </span>
+                    <Button
+                      disabled={!board}
+                      onClick={() => setCreating('task')}
+                      size="sm"
+                      type="button"
+                    >
+                      <PlusIcon />
+                      New task
+                    </Button>
                   </div>
                 </div>
                 {query.error || (result && result.state !== 'ready') ? (
@@ -480,6 +646,8 @@ function Backlog() {
                 ) : board ? (
                   <BoardView
                     board={board}
+                    onAddMilestone={() => setCreating('milestone')}
+                    onWrote={wrote}
                     open={setSelected}
                     restoreFocus={(id, button) => {
                       if (button && returnFocus.current === id) {
@@ -502,6 +670,21 @@ function Backlog() {
           </Dock>
         </div>
       </div>
+      <NewTaskDialog
+        close={() => setCreating(null)}
+        milestones={board?.milestones ?? []}
+        onWrote={(done) => {
+          wrote(done)
+          if (done.task) setSelected(done.task)
+        }}
+        open={creating === 'task'}
+        statuses={board?.statuses ?? []}
+      />
+      <NewMilestoneDialog
+        close={() => setCreating(null)}
+        onWrote={wrote}
+        open={creating === 'milestone'}
+      />
       <StatusLine />
     </>
   )
@@ -515,7 +698,7 @@ export default defineWebExtension({
       id: 'backlog',
       title: 'Backlog',
       icon: Columns3Icon,
-      description: 'Read the task board, task details, and milestone progress',
+      description: 'Read the board and task details, and add or remove tasks and milestones',
       order: 51,
       component: Backlog,
     },
