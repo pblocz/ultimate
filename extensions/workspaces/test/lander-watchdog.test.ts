@@ -109,10 +109,7 @@ it('names the failed tests of a check that exits nonzero', async () => {
   )
 })
 
-const settings = (checks: unknown) =>
-  landerSettings({
-    projectSettings: async () => ({ lander: { checks } }) as never,
-  })
+const settings = async (checks: unknown) => landerSettings({ lander: { checks } } as never)
 
 it('reads plain commands and commands with their own timeout from settings', async () => {
   expect(

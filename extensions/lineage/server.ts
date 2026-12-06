@@ -632,7 +632,7 @@ function landingNote(landing: LandedData) {
   const more = landing.commitCount - landing.commits.length
   const text = [
     // The submit-time summary is often stale and the tally carries the abstract: the card shows it, the model does not.
-    `Landed ${landing.sha.slice(0, 7)} on ${landing.target} from #${landing.conversationId}/${landing.at} ${landing.title}${landing.feature ? ` (${landing.feature})` : ''}:`,
+    `Landed ${landing.sha.slice(0, 7)} on ${landing.target}${landing.repository ? ` in ${landing.repository.folder}` : ''} from #${landing.conversationId}/${landing.at} ${landing.title}${landing.feature ? ` (${landing.feature})` : ''}:`,
     `Diverged: ${landing.divergence}`,
     ...landing.commits.map((commit) => commit.subject),
     ...(more ? [`and ${more} more`] : []),
@@ -652,6 +652,7 @@ function landingNote(landing: LandedData) {
     ...(landing.summary ? { summary: landing.summary } : {}),
     ...(landing.feature ? { feature: landing.feature } : {}),
     ...(landing.pushed ? { pushed: landing.pushed } : {}),
+    ...(landing.repository ? { repository: landing.repository } : {}),
   }
   return { text, data }
 }
@@ -698,6 +699,8 @@ export type BranchInput = PromptInput & {
   deliver?: false
   by?: number
   receipt?: { taskId: TaskId; callId: string }
+  /** The folder the branch works in; without it, the project root. */
+  cwd?: string
   /** Configures the new branch in its forking commit, before its first input: the caller's agent, say. */
   setup?: (tx: Tx, id: ConversationId) => Promise<void>
 }
@@ -722,10 +725,10 @@ export const BranchReceipts = defineDoc<{ branches: Record<string, number> }>({
   initial: () => ({ branches: {} }),
 })
 
-/** The project checkout's tip, where new branches start. */
-function head(host: ExtensionHost) {
-  return git(host.projectRoot, 'rev-parse', 'HEAD').catch(
-    // A project without a Git HEAD can start conversations without a commit baseline.
+/** The tip of the checkout a new branch starts in: `cwd`'s repository, else the project's. */
+function head(host: ExtensionHost, cwd = host.projectRoot) {
+  return git(cwd, 'rev-parse', 'HEAD').catch(
+    // A folder without a Git HEAD can start conversations without a commit baseline.
     () => undefined,
   )
 }
@@ -760,7 +763,7 @@ function branchedText(branch: number, from: number, at: number, intent: string, 
 export async function startBranch(host: ExtensionHost, input: BranchInput, ctx: Context) {
   if (!input.prompt.trim()) throw new Error('A branch needs a prompt')
   const from = input.from as ConversationId
-  const main = await head(host)
+  const main = await head(host, input.cwd)
   const roots = await rootsOf(host, ctx)
   // A first branch needs a stored entry to fork from. An empty root becomes a tally at that entry: its history builds
   // up from branches and landings, while branches start from its memory.
@@ -825,7 +828,7 @@ async function forkBranch(
       ? undefined
       : (await hostDefault(host)).model)
   await configure(tx, fork.id, {
-    cwd: host.projectRoot,
+    cwd: input.cwd ?? host.projectRoot,
     ...(model ? { model } : {}),
     ...(input.thinkingLevel ? { thinkingLevel: input.thinkingLevel } : {}),
   })
@@ -1073,6 +1076,13 @@ async function compactTally(tx: Tx, root: number, instructions?: string) {
 }
 
 /** What `entry` of a root tells its sidebar row: a landing, note, branch, compaction or the context's start. */
+/** A landing note's repository: the folder and GitHub name of another repository than the project's. */
+const isRepository = (value: unknown): value is { folder: string; github: string | null } =>
+  !!value &&
+  typeof value === 'object' &&
+  typeof (value as { folder?: unknown }).folder === 'string' &&
+  ['string', 'object'].includes(typeof (value as { github?: unknown }).github)
+
 function rootEvent(entry: EntryRecord): RootEvent | undefined {
   const at = entry.model?.[0]?.timestamp
   const base = { entry: entry.id as number, ...(at === undefined ? {} : { at }) }
@@ -1089,6 +1099,7 @@ function rootEvent(entry: EntryRecord): RootEvent | undefined {
     feature?: unknown
     title?: unknown
     text?: unknown
+    repository?: unknown
   }
   if (entry.kind === 'pi.compaction') return { ...base, type: 'compacted' }
   if (entry.kind === 'pi.reset' && data.lineage?.tally) return { ...base, type: 'started' }
@@ -1109,6 +1120,7 @@ function rootEvent(entry: EntryRecord): RootEvent | undefined {
       sha: data.sha,
       ...(typeof data.base === 'string' ? { base: data.base } : {}),
       commits: listed + (typeof data.more === 'number' ? data.more : 0),
+      ...(isRepository(data.repository) ? { repository: data.repository } : {}),
       ...(typeof data.feature === 'string' && data.feature ? { feature: data.feature } : {}),
       ...(typeof data.title === 'string' && data.title ? { title: data.title } : {}),
       ...(from === undefined ? {} : { from }),
@@ -1123,8 +1135,9 @@ function rootEvent(entry: EntryRecord): RootEvent | undefined {
 }
 
 /**
- * Each landing's DiffsHub compare URL, `base...sha`, when the project's `origin` is on GitHub. A landing from before notes
- * recorded their base takes the landing before it, which is where the lander's serial queue left the target.
+ * Each landing's DiffsHub compare URL, `base...sha`, when its repository is on GitHub: the project's `origin`, or the
+ * repository a landing in another one recorded. A landing from before notes recorded their base takes the landing before
+ * it, which is where the lander's serial queue left the target.
  */
 async function withCompare(
   projectRoot: string,
@@ -1132,21 +1145,21 @@ async function withCompare(
   older: string | undefined,
 ): Promise<RootEvent[]> {
   if (!events.some((event) => event.type === 'landed')) return events
-  const remote = await githubRepo(projectRoot)
-  return remote ? compareLinks(remote, events, older) : events
+  return compareLinks(await githubRepo(projectRoot), events, older)
 }
 
-/** `withCompare` for a known `github.com/<owner>/<repo>`. */
+/** `withCompare` for the project's known `github.com/<owner>/<repo>`, if any. */
 export function compareLinks(
-  remote: string,
+  remote: string | undefined,
   events: RootEvent[],
   older: string | undefined,
 ): RootEvent[] {
   const landings = events.filter((event) => event.type === 'landed')
   return events.map((event) => {
     if (event.type !== 'landed') return event
+    const repo = event.repository ? event.repository.github : remote
     const base = event.base ?? landings[landings.indexOf(event) + 1]?.sha ?? older
-    return base ? { ...event, compare: compareUrl(remote, base, event.sha) } : event
+    return repo && base ? { ...event, compare: compareUrl(repo, base, event.sha) } : event
   })
 }
 

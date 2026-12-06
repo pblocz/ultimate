@@ -1,4 +1,6 @@
 /** The `branch` tool: start a lineage branch and send it its first message. */
+import { realpath, stat } from 'node:fs/promises'
+import { relative } from 'node:path'
 import type { Context } from '@earendil-works/chord/context'
 import type { ModelThinkingLevel } from '@earendil-works/pi-ai'
 import { bool, num, obj, opt, str } from '@earendil-works/pi-schema'
@@ -14,6 +16,7 @@ import {
 } from '@ultimate/lib/agents.ts'
 import { Family } from '@ultimate/ext/models/api.ts'
 import { readFamilies } from '@ultimate/lib/families-settings.ts'
+import { isWithin, readFolders, resolveFolder } from '@ultimate/lib/folders-settings.ts'
 import { LineageApi, Roots } from '@ultimate/ext/lineage/api.ts'
 import { actingAs } from '@ultimate/lib/acting-as.ts'
 import { MessagesApi, Started } from '@ultimate/ext/messages/api.ts'
@@ -27,14 +30,45 @@ import {
 
 const workflowTools = ['conclude', 'agent_message', 'note', 'workspace']
 
-/** Where a branch runs: its own checkout, or the shared folder and the reason it has none. */
-export type BranchMode = { isolated: true } | { isolated: false; reason?: string }
+/**
+ * Where a branch runs: its own checkout, or the shared folder and the reason it has none. `folder` names the folder it
+ * works in when that is not the project root: relative to the project root, absolute outside it.
+ */
+export type BranchMode = ({ isolated: true } | { isolated: false; reason?: string }) & {
+  folder?: string
+}
 
-/** A `branch` call's mode for its result and the card: `in a worktree`, or `in the shared folder: <reason>`. */
+/**
+ * A `branch` call's mode for its result and the card: `in a worktree [of <folder>]`, or
+ * `in the shared folder [<folder>]: <reason>`.
+ */
 export const modeText = (mode: BranchMode) =>
   mode.isolated
-    ? 'in a worktree'
-    : `in the shared folder${mode.reason === undefined ? '' : `: ${mode.reason}`}`
+    ? `in a worktree${mode.folder === undefined ? '' : ` of ${mode.folder}`}`
+    : `in the shared folder${mode.folder === undefined ? '' : ` ${mode.folder}`}${mode.reason === undefined ? '' : `: ${mode.reason}`}`
+
+/**
+ * The folder a branch works in: `path` resolved against the project root, else the project root. It must be a folder
+ * inside the project root, or inside a folder the project's `folders` setting lists. `folder` names it for the mode.
+ */
+export async function branchFolder(
+  host: Pick<ExtensionHost, 'projectRoot' | 'projectSettings'>,
+  path: string | undefined,
+): Promise<{ cwd: string; folder?: string }> {
+  if (path === undefined) return { cwd: host.projectRoot }
+  const cwd = await realpath(resolveFolder(host.projectRoot, path)).catch(
+    // The reason below names the path as given.
+    () => undefined,
+  )
+  if (!cwd) throw new Error(`No folder at ${path}`)
+  if (!(await stat(cwd)).isDirectory()) throw new Error(`${path} is not a folder`)
+  const root = await realpath(host.projectRoot)
+  if (isWithin(root, cwd)) return cwd === root ? { cwd } : { cwd, folder: relative(root, cwd) }
+  const folders = await readFolders(await host.projectSettings(), host.projectRoot)
+  if (![...folders.keys()].some((listed) => isWithin(listed, cwd)))
+    throw new Error(`${path} is outside the project; list it in the project's folders setting`)
+  return { cwd, folder: cwd }
+}
 
 /** The isolation a branch requires: the call's argument, then its coordinator's setting; else the provider's default. */
 export function branchRequirement(
@@ -113,6 +147,7 @@ async function applyIsolation(
   id: ConversationId,
   coordinator: Awaited<ReturnType<typeof coordinatorOf>>['coordinator'],
   requirement: string | undefined,
+  cwd: string,
   ctx: Context,
 ): Promise<BranchMode> {
   const provider = host.want(PersonaApplication)
@@ -126,7 +161,7 @@ async function applyIsolation(
     {
       kind: 'branch-start',
       definition: coordinator,
-      cwd: host.projectRoot,
+      cwd,
       instructions: coordinator.instructions,
       requirement,
     },
@@ -138,7 +173,7 @@ async function applyIsolation(
 
 /**
  * Make new branch `id` a coordinator started by `by`, in the caller's transaction, before its first input, and give it
- * the isolation `requirement` asks for.
+ * the isolation `requirement` asks for in its folder `cwd` (default: the project root).
  */
 export async function configureCoordinator(
   host: ExtensionHost,
@@ -146,7 +181,11 @@ export async function configureCoordinator(
   id: ConversationId,
   { coordinator, change }: Awaited<ReturnType<typeof coordinatorOf>>,
   by: number,
-  { requirement, ctx }: { requirement: string | undefined; ctx: Context },
+  {
+    requirement,
+    cwd = host.projectRoot,
+    ctx,
+  }: { requirement: string | undefined; cwd?: string; ctx: Context },
 ): Promise<BranchMode> {
   await configure(tx, id, {
     instructions: coordinator.instructions,
@@ -167,7 +206,7 @@ export async function configureCoordinator(
   started.by = by
   started.at ??= Date.now()
   // Last: the provider appends the checkout instructions to the definition's.
-  return applyIsolation(host, tx, id, coordinator, requirement, ctx)
+  return applyIsolation(host, tx, id, coordinator, requirement, cwd, ctx)
 }
 
 export const branchTool = (host: ExtensionHost) =>
@@ -175,12 +214,13 @@ export const branchTool = (host: ExtensionHost) =>
     name: 'branch',
     deferred: true,
     description:
-      "Start a lineage branch. The branch messages you when it needs you, and concludes with a result. To follow up on a branch's work, also after it concluded, message it instead: a message resumes it with its context. Give it a title: one short line naming the work (at most 60 characters), shown in the sidebar and the tally until its summary renames it; without one, the prompt's first 80 characters name it. family names a model family the coordinator runs on instead of its own. isolated: omit it to isolate the branch when the folder can be isolated, as the coordinator definition asks; true requires a worktree and fails without one; false gives the shared folder.",
+      "Start a lineage branch. The branch messages you when it needs you, and concludes with a result. To follow up on a branch's work, also after it concluded, message it instead: a message resumes it with its context. Give it a title: one short line naming the work (at most 60 characters), shown in the sidebar and the tally until its summary renames it; without one, the prompt's first 80 characters name it. family names a model family the coordinator runs on instead of its own. path names the folder the branch works in, relative to the project root; isolation uses that folder's repository. isolated: omit it to isolate the branch when the folder can be isolated, as the coordinator definition asks; true requires a worktree and fails without one; false gives the shared folder.",
     parameters: obj({
       prompt: str({ minLength: 1 }),
       title: opt(str({ minLength: 1, maxLength: 60 })),
       root: opt(num()),
       family: opt(str({ minLength: 1 })),
+      path: opt(str({ minLength: 1 })),
       isolated: opt(bool()),
       images: opt(imagesParameter),
     }),
@@ -201,6 +241,8 @@ export const branchTool = (host: ExtensionHost) =>
         )
         const { model, thinkingLevel } = resolved.change
         const requirement = branchRequirement(input.isolated, resolved.coordinator)
+        // A folder that is missing or not allowed fails here, before the fork.
+        const { cwd, folder } = await branchFolder(host, input.path)
         // An explicit worktree requirement fails here, before the fork; the requirements of the definition and of an
         // omitted argument are applied below, inside the forking transaction.
         checkPersonaRequirement(host.want(PersonaApplication), requirement)
@@ -216,9 +258,11 @@ export const branchTool = (host: ExtensionHost) =>
             receipt: { taskId: api.taskId, callId: api.callId },
             ...(model ? { model } : {}),
             ...(thinkingLevel ? { thinkingLevel } : {}),
+            cwd,
             setup: async (tx, forked) => {
               applied = await configureCoordinator(host, tx, forked, resolved, from, {
                 requirement,
+                cwd,
                 ctx,
               })
             },
@@ -229,7 +273,7 @@ export const branchTool = (host: ExtensionHost) =>
         applied ??= (await host.want(WorkspacesApi)?.get(branch.id, ctx))
           ? { isolated: true }
           : { isolated: false }
-        mode = await api.memo('branch-mode', modeText(applied), ctx)
+        mode = await api.memo('branch-mode', modeText({ ...applied, folder }), ctx)
         id = await api.memo('branch-id', branch.id, ctx)
       }
       const message = await host.need(MessagesApi).dispatch(

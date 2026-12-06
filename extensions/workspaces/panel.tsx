@@ -161,7 +161,9 @@ function LanderQueue() {
                 item.state === 'landing' ? 'text-brand' : 'text-muted-foreground',
               )}
             >
-              {item.state === 'landing' ? (item.step ?? 'landing') : `queued for ${item.target}`}
+              {item.state === 'landing'
+                ? (item.step ?? 'landing')
+                : `queued for ${item.target}${item.folder ? ` in ${item.folder}` : ''}`}
             </span>
           </li>
         ))}

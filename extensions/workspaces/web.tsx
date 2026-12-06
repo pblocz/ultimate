@@ -38,6 +38,7 @@ function LandingNote({ entry }: { entry: EntryRecord }) {
     more,
     pushed,
     abstract,
+    repository,
   } = entry.data as {
     from: number
     at?: number
@@ -53,8 +54,11 @@ function LandingNote({ entry }: { entry: EntryRecord }) {
     more: number
     pushed?: string
     abstract?: { at: number; text: string }
+    repository?: { folder: string; github: string | null }
   }
-  const github = useGithubRepo()
+  const project = useGithubRepo()
+  // A landing in another repository than the project's links to that repository.
+  const github = repository ? repository.github : project
   // A note from before landings recorded their base: the landing before it, where the lander's serial queue left the
   // target.
   const transcript = useTranscript()
@@ -81,6 +85,7 @@ function LandingNote({ entry }: { entry: EntryRecord }) {
           <span className="flex flex-wrap items-center gap-x-2">
             <span>
               Landed {sha.slice(0, 7)} on {target}
+              {repository ? ` in ${repository.folder}` : ''}
               {pushed ? ` · pushed to ${pushed}` : ''}
             </span>
             <CommitCount

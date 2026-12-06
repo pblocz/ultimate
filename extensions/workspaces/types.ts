@@ -11,6 +11,8 @@ export type Workspace = {
   state: 'preparing' | 'ready' | 'failed' | 'removed'
   error?: string
   landed?: string
+  /** The folder that names its repository when that is not the project's (see the project's `folders` setting). */
+  folder?: string
 }
 /** One `workspace submit`, waiting for or being processed by its source's lander. */
 export type QueueEntry = {
@@ -18,6 +20,8 @@ export type QueueEntry = {
   conversationId: number
   source: string
   target: string
+  /** The folder that names the source's repository when that is not the project's. */
+  folder?: string
   tip: string
   /** Latest submitting conversation entry when submit was called. */
   at: number

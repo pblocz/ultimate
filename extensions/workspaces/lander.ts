@@ -138,6 +138,16 @@ type Host = Pick<
   ExtensionHost,
   'home' | 'ultimateRoot' | 'harness' | 'projectSettings' | 'doc' | 'metadata' | 'notice' | 'emit'
 >
+/**
+ * The repository a lander lands in: its settings, and for another repository than the project's the folder that names
+ * it, its GitHub name, and whether it is a submodule of the project's repository, whose pointer a landing leaves behind.
+ */
+export type LanderRepository = {
+  settings: JsonObject
+  folder?: string
+  github?: string | null
+  pointer?: boolean
+}
 /** One check command, with its own total limit in seconds when set. */
 type Check = { command: string; timeout?: number }
 /** Checks run in order; an array is a group whose commands run concurrently. */
@@ -274,10 +284,9 @@ const parseCheck = (value: unknown): Check | undefined => {
   if (timeout === undefined) return { command }
   return typeof timeout === 'number' && timeout > 0 ? { command, timeout } : undefined
 }
-export const landerSettings = async (host: Pick<Host, 'projectSettings'>): Promise<Settings> => {
-  const lander = (await host.projectSettings()).lander as
-    | { checks?: unknown; push?: unknown }
-    | undefined
+/** The checks and push of a repository's `settings`: the project's, or a `folders` entry's. */
+export const landerSettings = (settings: JsonObject): Settings => {
+  const lander = settings.lander as { checks?: unknown; push?: unknown } | undefined
   const entries = lander?.checks ?? []
   const checks = Array.isArray(entries)
     ? entries.map((entry) =>
@@ -418,11 +427,19 @@ export function createLander(
       context: Context,
     ) => Promise<void>
     release: (id: ConversationId, context: Context) => Promise<unknown>
+    /** The repository of `source`, as its landing uses and reports it; without it, the project's settings. */
+    repository?: (source: string) => Promise<LanderRepository>
   },
   limits: CheckLimits = checkLimits,
 ) {
+  const repositoryOf =
+    after.repository ??
+    (async (): Promise<LanderRepository> => ({ settings: await host.projectSettings() }))
+  /** Run `operation` holding the write turn of each path in `paths`, in order. */
+  const holding = <T>(paths: string[], operation: () => Promise<T>): Promise<T> =>
+    paths.reduceRight<() => Promise<T>>((inner, path) => () => serial(path, inner), operation)()
   async function checkout(source: string, tip: string) {
-    const path = await landerCheckout(host.home, source, await host.projectSettings(), tip)
+    const path = await landerCheckout(host.home, source, (await repositoryOf(source)).settings, tip)
     // Every attempt starts from a clean checkout at the target tip; ignored files such as installs stay.
     await git(path, 'reset', '--hard', '-q')
     await git(path, 'checkout', '-q', '--detach', '--force', tip)
@@ -546,6 +563,9 @@ export function createLander(
                 commitCount: commits.length,
                 paths: (outcome.paths ?? []).slice(0, 8),
                 ...(outcome.pushed ? { pushed: outcome.pushed } : {}),
+                ...(place.folder === undefined
+                  ? {}
+                  : { repository: { folder: place.folder, github: place.github ?? null } }),
               })
             }
             return {
@@ -596,6 +616,7 @@ export function createLander(
             context,
           )
         const { source, target } = entry
+        const place = await repositoryOf(source)
         const checkContext = withAbortSignal(signal, context)
         /** Push `sha` when configured; on a rejection retry the integration once, then report it. */
         const push = async (settings: Settings, sha: string, subs: LandedSubmodule[]) => {
@@ -653,9 +674,17 @@ export function createLander(
                   .map((path) => path.slice(sub.path.length + 1)),
               )
           return finish(
-            [summary(landed, sha), pushed.text, ...(needsRestart ? ['Needs restart.'] : [])].join(
-              '\n',
-            ),
+            [
+              summary(landed, sha),
+              pushed.text,
+              ...(needsRestart ? ['Needs restart.'] : []),
+              // A submodule landed on its own: the project's pointer to it stays where it was.
+              ...(place.pointer && landed.commits.length
+                ? [
+                    `${place.folder} is now ahead of the project's pointer; commit the pointer in the project.`,
+                  ]
+                : []),
+            ].join('\n'),
             {
               ...landedOutcome(landed),
               ...(pushed.remote ? { pushed: pushed.remote } : {}),
@@ -664,7 +693,7 @@ export function createLander(
           )
         }
         try {
-          const settings = await landerSettings(host)
+          const settings = landerSettings(place.settings)
           // An earlier lander task fast-forwarded this submission and then ended (a reload or fault before its push):
           // nothing to merge or check again, push exactly what landed and report that landing.
           if (
@@ -851,7 +880,7 @@ export function createLander(
               )
             // Setup prepares the merged revision, for example installs its lockfile.
             await step('setting up')
-            await setup(source, path, await host.projectSettings(), signal)
+            await setup(source, path, place.settings, signal)
             const flaky: string[] = []
             for (const [position, group] of settings.checks.entries()) {
               const members = Array.isArray(group) ? group : [group]
@@ -963,73 +992,81 @@ export function createLander(
           let refused: { path: string; sha: string; reason: string } | undefined
           /** The submodules this attempt moves: their pointer changed, so their target branch follows it. */
           const changed = await changedSubs(source, prepared.subs ?? [], base, integrated)
-          const moved = await serial(source, async () => {
-            const current = await git(source, 'rev-parse', `refs/heads/${target}`)
-            // A replay after the fast-forward finds exactly the integrated commit; anything else moved.
-            if (current === integrated) return false
-            if (current !== base) return true
-            const inside = (sub: SubBase) => join(source, sub.path)
-            for (const sub of changed) {
-              const tip = await git(inside(sub), 'rev-parse', `refs/heads/${sub.target}`)
-              // A replay after a crash between the fast-forwards finds the submodule already at its commit.
-              if (tip !== sub.base && tip !== sub.sha) return true
-            }
-            // The landed commits come into the source's submodule repository first, so the guard can read them: a
-            // landing may only move a target forward, never back to a commit that lacks what the source has.
-            const lander = await landerPath(host.home, source, await host.projectSettings())
-            for (const sub of changed) {
-              try {
-                await fetchCommit(
-                  inside(sub),
-                  await git(join(lander, sub.path), 'rev-parse', '--absolute-git-dir'),
-                  sub.sha,
-                )
-              } catch (error) {
-                refused = { path: sub.path, sha: sub.sha, reason: failure(error) }
-                return false
+          // A submodule's branch is written under its own repository's turn too, which that repository's lander takes.
+          const moved = await holding(
+            [source, ...changed.map((sub) => join(source, sub.path))],
+            async () => {
+              const current = await git(source, 'rev-parse', `refs/heads/${target}`)
+              // A replay after the fast-forward finds exactly the integrated commit; anything else moved.
+              if (current === integrated) return false
+              if (current !== base) return true
+              const inside = (sub: SubBase) => join(source, sub.path)
+              for (const sub of changed) {
+                const tip = await git(inside(sub), 'rev-parse', `refs/heads/${sub.target}`)
+                // A replay after a crash between the fast-forwards finds the submodule already at its commit.
+                if (tip !== sub.base && tip !== sub.sha) return true
               }
-              if (!(await contains(inside(sub), sub.base, sub.sha))) {
-                refused = {
-                  path: sub.path,
-                  sha: sub.sha,
-                  reason: `${sub.target} of ${sub.path} is at ${sub.base.slice(0, 7)}, which ${sub.sha.slice(0, 7)} does not contain: the fast-forward would move it back.`,
+              // The landed commits come into the source's submodule repository first, so the guard can read them: a
+              // landing may only move a target forward, never back to a commit that lacks what the source has.
+              const lander = await landerPath(host.home, source, place.settings)
+              for (const sub of changed) {
+                try {
+                  await fetchCommit(
+                    inside(sub),
+                    await git(join(lander, sub.path), 'rev-parse', '--absolute-git-dir'),
+                    sub.sha,
+                  )
+                } catch (error) {
+                  refused = { path: sub.path, sha: sub.sha, reason: failure(error) }
+                  return false
                 }
-                return false
+                if (!(await contains(inside(sub), sub.base, sub.sha))) {
+                  refused = {
+                    path: sub.path,
+                    sha: sub.sha,
+                    reason: `${sub.target} of ${sub.path} is at ${sub.base.slice(0, 7)}, which ${sub.sha.slice(0, 7)} does not contain: the fast-forward would move it back.`,
+                  }
+                  return false
+                }
               }
-            }
-            // Submodules first: the pointer the superproject lands on then names a commit the source has.
-            const moves: typeof changed = []
-            const undo = async () => {
-              // Nothing may stay moved: put each back from its new commit, keeping local changes.
-              const stuck: string[] = []
-              for (const sub of moves.toReversed())
-                await rewind(inside(sub), sub.target, sub.base, sub.sha).catch((error: unknown) =>
-                  stuck.push(`${sub.path}: ${failure(error)}`),
-                )
-              return stuck.length
-                ? `\nCould not move back ${stuck.join('; ')} (still at its landed commit in ${source}).`
-                : ''
-            }
-            for (const sub of changed) {
+              // Submodules first: the pointer the superproject lands on then names a commit the source has.
+              const moves: typeof changed = []
+              const undo = async () => {
+                // Nothing may stay moved: put each back from its new commit, keeping local changes.
+                const stuck: string[] = []
+                for (const sub of moves.toReversed())
+                  await rewind(inside(sub), sub.target, sub.base, sub.sha).catch((error: unknown) =>
+                    stuck.push(`${sub.path}: ${failure(error)}`),
+                  )
+                return stuck.length
+                  ? `\nCould not move back ${stuck.join('; ')} (still at its landed commit in ${source}).`
+                  : ''
+              }
+              for (const sub of changed) {
+                try {
+                  // A replay finds the submodule already at its commit, moved by the attempt that crashed: it still
+                  // goes back if the superproject refuses.
+                  if ((await git(inside(sub), 'rev-parse', `refs/heads/${sub.target}`)) !== sub.sha)
+                    await fastForward(inside(sub), sub.target, sub.base, sub.sha)
+                  moves.push(sub)
+                } catch (error) {
+                  refused = {
+                    path: sub.path,
+                    sha: sub.sha,
+                    reason: failure(error) + (await undo()),
+                  }
+                  return false
+                }
+              }
               try {
-                // A replay finds the submodule already at its commit, moved by the attempt that crashed: it still
-                // goes back if the superproject refuses.
-                if ((await git(inside(sub), 'rev-parse', `refs/heads/${sub.target}`)) !== sub.sha)
-                  await fastForward(inside(sub), sub.target, sub.base, sub.sha)
-                moves.push(sub)
+                // Fast-forward the checkout that has the target checked out, so its files follow the branch.
+                await fastForward(source, target, base, integrated)
               } catch (error) {
-                refused = { path: sub.path, sha: sub.sha, reason: failure(error) + (await undo()) }
-                return false
+                refused = { path: '', sha: integrated, reason: failure(error) + (await undo()) }
               }
-            }
-            try {
-              // Fast-forward the checkout that has the target checked out, so its files follow the branch.
-              await fastForward(source, target, base, integrated)
-            } catch (error) {
-              refused = { path: '', sha: integrated, reason: failure(error) + (await undo()) }
-            }
-            return false
-          })
+              return false
+            },
+          )
           if (refused)
             return fail(
               `the checkout of ${refused.path ? `submodule ${refused.path}` : target} refused the fast-forward to ${refused.sha.slice(0, 7)}`,
