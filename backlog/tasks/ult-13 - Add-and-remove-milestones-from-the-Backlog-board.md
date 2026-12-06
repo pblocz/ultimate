@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@ultimate'
 created_date: '2026-12-05T20:34:32Z'
-updated_date: '2026-12-06T02:19:22Z'
+updated_date: '2026-12-06T02:36:43Z'
 labels:
   - ui
   - ledger
@@ -62,4 +62,10 @@ Out of scope: reassign, rename, and clearing the milestone from the tasks. The C
 Started on 2026-12-06 with ULT-12 in one branch, because both write from the same board surface and share the write plumbing. The CLI route is `backlog milestone add <name>` and `backlog milestone remove <name> --task-handling clear|keep|reassign`, so the removal asks what happens to the tasks in the milestone. The branch assesses the UI and the semantics first.
 
 Decision from the user: removing a milestone keeps its tasks as orphans. CLI: `backlog milestone remove <name> --task-handling keep`, which archives the milestone file and leaves each task's milestone value as it is. The board renders such a task without an error and drops the removed milestone from the milestones list. The confirm step says that the tasks stay and become orphans.
+
+Work is done on branch `ledger-board-writes` at 18f87fcc, a worktree at /home/node/worktrees/ledger-board-writes based on ulti-agent-main 2c5deb90. The checkout is clean and the branch is not merged: this branch cannot use `workspace submit` because its conversation has no isolated workspace ("Conversation has no workspace"), so the landing is the root's: `git -C /repo/src merge --ff-only ledger-board-writes`, then commit the `src` pointer in /repo.
+
+Checks on the rebased tip: `pnpm check` passes (1102 files formatted, no lint or type errors in 958 files, 68 extensions with no cycles). `pnpm test extensions/backlog/` passes, 20 tests, four of them new. `pnpm test:e2e extensions/backlog/` passes, 3 tests, two of them new. The web bundle built by `server/web-build.ts` holds web.tsx, refs.ts, actions.tsx and mention.tsx, holds no server.ts, and no server-only string from it.
+
+Screenshots: /home/node/ledger-board-shots/ (new-task-dialog, notice, detail-view, confirm-archive, board-after-archive, milestones, confirm-milestone, narrow-confirm, orphan-milestone).
 <!-- SECTION:NOTES:END -->
