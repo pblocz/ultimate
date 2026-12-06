@@ -1,10 +1,10 @@
 ---
 id: ULT-34.11
 title: Let the backlog tool's create and edit reach every field of a task
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-06T14:42:11Z'
-updated_date: '2026-12-06T22:23:56Z'
+updated_date: '2026-12-06T22:29:25Z'
 labels:
   - backlog
 milestone: m-0
@@ -123,4 +123,6 @@ Rejected: hold the task on an upstream Backlog.md change that adds --parent to "
 The task's description says the CLI supports a -p-style parent on "task edit". It does not; decision 1 records that.
 The user questioned adding type to "create" while reviewing the non-goals, and decided that create takes a type too (decision 5).
 The rename was made with "backlog task edit -t", because the tool cannot rename a task until this task lands.
+
+Implementation branch: #37974.
 <!-- SECTION:NOTES:END -->
