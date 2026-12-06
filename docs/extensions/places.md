@@ -39,10 +39,24 @@ A package is a folder with a `package.json`. List it in `packages` in user or pr
 - Any other entry is a local folder, used where it is. A relative path starts at the folder of the settings file.
   `~/` starts at the home folder.
 
-The manager installs a package only when its folder is missing. It never fetches an installed package again and does
-not check for updates. To update a package, remove its folder below `.ultimate/packages/`; the next start installs it.
-A package that fails to install or to read is skipped, and a notice names it. The other packages and extensions load.
-The manager tries a failed package again at the next start or settings change.
+The manager installs an npm or Git package only when its folder is missing. It does not check for updates.
+To update an npm or Git package, remove its folder below `.ultimate/packages/`. The next start installs it.
+
+Unlike Pi, Ultimate installs dependencies in a local folder that `packages` lists. It does not install
+`devDependencies`. If the folder already has `node_modules/`, the manager does not run an install command.
+The lock file selects the command:
+
+- `pnpm-lock.yaml`: `pnpm install --frozen-lockfile --prod`.
+- `package-lock.json` without `pnpm-lock.yaml`: `npm ci --omit=dev`.
+- Neither lock file: `npm install --omit=dev --no-package-lock`.
+
+For example, add `"./extensions/my-tool"` to `packages` in `~/.ultimate/settings.json` to install its dependencies.
+The folder still loads as an extension from `~/.ultimate/extensions/`. The manager does not install dependencies
+for folders that `packages` does not list.
+
+If the manager cannot install or read a package, it skips the package and shows a notice. Other packages and
+extensions load. The manager tries the package again at the next start or settings change.
+If a listed local folder or its `package.json` is missing, the manager also tries the install when it appears.
 
 The same package in user and project settings is one package: npm by name, Git by host and path without the ref, a
 local folder by its absolute path. The project entry replaces the user entry. Project packages do not install or load
@@ -53,6 +67,8 @@ The `ultimate` key of `package.json` lists the package's extension folders as pa
 ```json
 { "ultimate": { "extensions": ["./extensions/*", "!./extensions/draft"] } }
 ```
+
+If the package root is also the extension folder, use `"ultimate": { "extensions": ["."] }`.
 
 A glob does not match a folder whose name starts with `.`; an exact path can. `!pattern` excludes, `+path` adds an
 exact path back, and `-path` removes an exact path. Without the key, each folder in the package's `extensions/` folder
@@ -73,9 +89,9 @@ paths; the manager takes the one that exists:
 ```
 
 A bare import in a package extension resolves from the package first, then from the clone. Declare the packages that
-the clone provides, such as `react` and `@earendil-works/pi-durable`, as `peerDependencies`: the install does not
-install peers, so the extension uses the clone's copy. A saved file in a package folder reloads its extension, as in an
-`extensions/` folder.
+the clone provides, such as `react` and `@earendil-works/pi-durable`, as `peerDependencies`. Ultimate does not install
+peers for npm and Git sources. A local folder uses its package manager's settings for peers. A saved file in a package
+folder reloads its extension, as in an `extensions/` folder.
 
 A tool name follows the same layering: a project or user extension may override a built-in's tool (a project `bash`
 replaces coding-tools'). Two extensions of the same source may not share one: the one that loaded second fails with

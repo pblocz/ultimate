@@ -1,5 +1,17 @@
-import { expect, it } from 'vitest'
-import { parsePackageSource } from '../server/extension-packages.ts'
+import { existsSync } from 'node:fs'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { beforeEach, expect, it, vi } from 'vitest'
+import { exec } from '../lib/exec.ts'
+import { installPackages, parsePackageSource } from '../server/extension-packages.ts'
+import { temp } from './helpers.ts'
+
+vi.mock('../lib/exec.ts', () => ({ exec: vi.fn<typeof exec>() }))
+const command = vi.mocked(exec)
+
+beforeEach(() => {
+  command.mockReset().mockResolvedValue({ stdout: '', stderr: '' })
+})
 
 it('reads the npm, Git and local source forms that Pi reads', () => {
   expect(parsePackageSource('npm:@scope/tools@1.2.3')).toEqual({
@@ -48,4 +60,83 @@ it('refuses a source that names nothing installable', () => {
   ])
     expect(() => parsePackageSource(source)).toThrow(`${source}: not a Git repository source`)
   expect(() => parsePackageSource('github:team/tools')).toThrow('unknown source type')
+})
+
+async function localPackage(manifest?: object, lock?: string) {
+  const home = await temp()
+  const base = join(home, '.ultimate')
+  const root = join(base, 'extensions/tools')
+  await mkdir(root, { recursive: true })
+  if (manifest) await writeFile(join(root, 'package.json'), JSON.stringify(manifest))
+  if (lock) await writeFile(join(root, lock), '')
+  const entry = { source: './extensions/tools', base, scope: 'user' as const }
+  const install = () => installPackages([entry], { userHome: home, projectRoot: home })
+  return { entry, root, install }
+}
+
+const runtime = { dependencies: { tool: '1.0.0' }, devDependencies: { test: '2.0.0' } }
+
+it.each([
+  ['package-lock.json', 'npm', ['ci', '--omit=dev']],
+  ['pnpm-lock.yaml', 'pnpm', ['install', '--frozen-lockfile', '--prod', '--ignore-workspace']],
+  [undefined, 'npm', ['install', '--no-package-lock', '--omit=dev']],
+] as const)('installs runtime dependencies for lock file %s', async (lock, manager, args) => {
+  const { install, entry, root } = await localPackage(runtime, lock)
+  expect(await install()).toEqual({
+    installed: [{ ...entry, root }],
+    failures: [],
+    pendingLocals: [],
+  })
+  expect(command).toHaveBeenCalledExactlyOnceWith(
+    manager,
+    expect.arrayContaining(manager === 'npm' ? [...args, '--prefix', root] : [...args]),
+    expect.objectContaining({ cwd: root }),
+  )
+})
+
+it.each([undefined, { devDependencies: { test: '2.0.0' } }, { dependencies: {} }])(
+  'skips the install without runtime dependencies: %j',
+  async (manifest) => {
+    const { install, entry, root } = await localPackage(manifest)
+    expect(await install()).toEqual({
+      installed: [{ ...entry, root }],
+      failures: [],
+      pendingLocals: manifest ? [] : [{ root, path: join(root, 'package.json') }],
+    })
+    expect(command).not.toHaveBeenCalled()
+  },
+)
+
+it('leaves existing node_modules in place', async () => {
+  const { install, entry, root } = await localPackage(runtime, 'package-lock.json')
+  const modules = join(root, 'node_modules')
+  await mkdir(modules)
+  expect(await install()).toEqual({
+    installed: [{ ...entry, root }],
+    failures: [],
+    pendingLocals: [],
+  })
+  expect(command).not.toHaveBeenCalled()
+  expect(existsSync(modules)).toBe(true)
+})
+
+it('skips a failed package, reports its output tail and retries the install', async () => {
+  const { install, entry, root } = await localPackage(runtime)
+  const modules = join(root, 'node_modules')
+  command.mockImplementationOnce(async () => {
+    await mkdir(modules)
+    throw Object.assign(new Error('install failed'), { stderr: '0\n1\n2\n3\n4\n5\n' })
+  })
+  expect(await install()).toEqual({
+    installed: [],
+    failures: [{ source: entry.source, scope: entry.scope, message: '1\n2\n3\n4\n5' }],
+    pendingLocals: [],
+  })
+  expect(existsSync(modules)).toBe(false)
+  expect(await install()).toEqual({
+    installed: [{ ...entry, root }],
+    failures: [],
+    pendingLocals: [],
+  })
+  expect(command).toHaveBeenCalledTimes(2)
 })

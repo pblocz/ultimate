@@ -895,20 +895,26 @@ export async function loadExtensions(
     return entry && { name: entry.name, folder: entry.path }
   }
   /** The installed packages and the ones that failed, as the last install left them. */
-  let packages: Awaited<ReturnType<typeof installPackages>> = { installed: [], failures: [] }
+  let packages: Awaited<ReturnType<typeof installPackages>> = {
+    installed: [],
+    failures: [],
+    pendingLocals: [],
+  }
+  let refreshPendingPackages: (() => void) | undefined
   /** The installed packages whose manifest the last discovery could not read. */
   let manifestFailures: PackageFailure[] = []
   /**
-   * The extensions, after installing the missing packages when `install` is set: at start and on a settings reload,
-   * so a failed package is tried again then and not on each saved file.
+   * If `install` is set, install packages before discovery. A saved file alone does not retry a failed install.
    */
   async function discover(install = false) {
     const settings = await extensionSettings(host.projectRoot, host.userHome, host.projectAccess)
-    if (install)
+    if (install) {
       packages = await installPackages(settings.packages, {
         userHome: host.userHome,
         projectRoot: host.projectRoot,
       })
+      if (!closed) refreshPendingPackages?.()
+    }
     // Read on each discovery, so an edited manifest of a local package applies at the next reload.
     const folders: { scope: 'user' | 'project'; folders: string[] }[] = []
     manifestFailures = []
@@ -1126,7 +1132,7 @@ export async function loadExtensions(
     missingApis = missing
     await changed()
   }
-  async function reloadSettings() {
+  async function reloadSettings(packageRoot?: string) {
     const winners = await discover(true)
     await reload(
       new Set(
@@ -1138,7 +1144,9 @@ export async function loadExtensions(
               previous.enabled !== entry.enabled ||
               previous.path !== entry.path ||
               targets.get(entry.name) !== entry.target ||
-              settingsReloads.has(entry.name)
+              settingsReloads.has(entry.name) ||
+              (packageRoot &&
+                (entry.path === packageRoot || entry.path.startsWith(packageRoot + '/')))
             )
           })
           .map((entry) => entry.name),
@@ -1163,6 +1171,21 @@ export async function loadExtensions(
     },
   })
   await reload(undefined, undefined, await discover(true))
+  let stopPendingPackages: (() => void) | undefined
+  const packageAppeared = (path: string) => {
+    enqueue(async () => {
+      const pending = packages.pendingLocals.find((entry) => entry.path === path)
+      if (pending) await listing(path, () => reloadSettings(pending.root))()
+    })
+  }
+  refreshPendingPackages = () => {
+    stopPendingPackages?.()
+    const missing = packages.pendingLocals.map(({ path }) => path)
+    stopPendingPackages = watchRoots(missing, packageAppeared)
+    // A folder or manifest can appear after the install check and before its watch starts.
+    for (const path of missing) if (existsSync(path)) packageAppeared(path)
+  }
+  refreshPendingPackages()
   // A restarted Vite starts with an empty module graph, so the next change reloads every extension.
   let graphLost = false
   // Vite owns the transitive local module graph; query-string imports do not.
@@ -1219,6 +1242,9 @@ export async function loadExtensions(
     })
   }
   const onStructure = (file: string) => {
+    // Let the package watch install dependencies before a new folder also loads as a direct extension.
+    if (packages.pendingLocals.some(({ path }) => file === path || file.startsWith(path + '/')))
+      return
     const at = folderOf(file)
     if (!at) return onChange(file)
     if (inExtensionTests(`${at.name}/${file.slice(at.folder.length + 1)}`)) return
@@ -1375,6 +1401,7 @@ export async function loadExtensions(
       ready = false
       open = false
       activation++
+      stopPendingPackages?.()
       unwatch()
       await chain
       const pending = [

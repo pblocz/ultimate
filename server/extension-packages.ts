@@ -1,10 +1,11 @@
 /**
  * Install of the `packages` that settings list, for the extension manager (`extensions.ts`) and only for it. The
- * source forms, identity and install commands follow Pi's package manager (`docs/packages.md` of
- * `@earendil-works/pi-coding-agent`). Only a missing package is installed: an installed one is never fetched again.
+ * source forms, identity and remote installs follow Pi's package manager (`docs/packages.md` of
+ * `@earendil-works/pi-coding-agent`). Unlike Pi, Ultimate also installs dependencies in listed local folders.
+ * The manager does not fetch installed packages again.
  */
 import { existsSync } from 'node:fs'
-import { glob, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { glob, lstat, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import {
   basename,
   isAbsolute,
@@ -158,6 +159,55 @@ async function installGit(source: Extract<PackageSource, { type: 'git' }>, targe
   }
 }
 
+/** Install the folder's dependencies, or give the manifest path if it is not there yet. */
+async function installLocal(root: string): Promise<string | undefined> {
+  const modules = join(root, 'node_modules')
+  const hasModules = await lstat(modules).then(
+    () => true,
+    (error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw error
+      return false
+    },
+  )
+  if (hasModules) return undefined
+  const manifestPath = join(root, 'package.json')
+  const manifest: { dependencies?: Record<string, string> } | undefined = await readFile(
+    manifestPath,
+    'utf8',
+  ).then(
+    (text) => JSON.parse(text),
+    (error: NodeJS.ErrnoException) => {
+      // A folder without a manifest can load its extensions. The manager watches for the manifest.
+      if (error.code !== 'ENOENT') throw error
+      return undefined
+    },
+  )
+  if (manifest === undefined) return manifestPath
+  if (!Object.keys(manifest.dependencies ?? {}).length) return undefined
+  try {
+    if (existsSync(join(root, 'pnpm-lock.yaml'))) {
+      // Use this folder's workspace config, if present. Do not install an ancestor workspace.
+      const args = ['install', '--frozen-lockfile', '--prod']
+      if (!existsSync(join(root, 'pnpm-workspace.yaml'))) args.push('--ignore-workspace')
+      await run('pnpm', args, root)
+    } else {
+      const args = existsSync(join(root, 'package-lock.json'))
+        ? ['ci']
+        : ['install', '--no-package-lock']
+      await run('npm', [...args, '--prefix', root, '--omit=dev', '--no-audit', '--no-fund'], root)
+    }
+  } catch (error) {
+    // Remove partial output so the next start or settings change can retry.
+    await rm(modules, { recursive: true, force: true }).catch((cleanupError: unknown) => {
+      throw new Error(`${failure(error)}\nCould not remove ${modules}: ${failure(cleanupError)}`, {
+        cause: error,
+      })
+    })
+    throw error
+  }
+  return undefined
+}
+
 /**
  * Install each missing package of `entries`, one after the other, and give the folders of all that are ready. A
  * project entry replaces a user entry with the same identity. A package that fails is skipped and named in
@@ -178,6 +228,7 @@ export async function installPackages(entries: readonly PackageSetting[], roots:
     }
   }
   const installed: InstalledPackage[] = []
+  const pendingLocals: { root: string; path: string }[] = []
   for (const { entry, source } of chosen.values()) {
     const folder = packagesFolder(entry.scope, roots)
     const root =
@@ -188,7 +239,14 @@ export async function installPackages(entries: readonly PackageSetting[], roots:
           : localPath(source.path, entry.base, roots.userHome)
     try {
       if (source.type === 'local') {
-        if (!existsSync(root)) throw new Error(`${root} does not exist`)
+        if (!existsSync(root)) {
+          pendingLocals.push({ root, path: root })
+          throw new Error(`${root} does not exist`)
+        }
+        if (await isFolder(root)) {
+          const manifest = await installLocal(root)
+          if (manifest) pendingLocals.push({ root, path: manifest })
+        }
       } else if (source.type === 'npm') {
         if (!existsSync(join(root, 'package.json'))) await installNpm(source, folder)
       } else if (!existsSync(root)) await installGit(source, root)
@@ -197,7 +255,7 @@ export async function installPackages(entries: readonly PackageSetting[], roots:
       failures.push({ source: entry.source, scope: entry.scope, message: failure(error) })
     }
   }
-  return { installed, failures }
+  return { installed, failures, pendingLocals }
 }
 
 /** A `!`, `+` or `-` entry: it selects among the folders that the other entries give. */

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises'
 import { createServer as createHttpServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { basename, join, resolve } from 'node:path'
@@ -282,11 +282,9 @@ it('lists package extensions by manifest, filter and precedence, and names a bad
   const home = await temp('ultimate-packages-')
   cleanup.push(() => removeTemp(home))
   const userHome = join(home, 'user')
-  // No `ultimate` key: each folder of extensions/.
-  await localPackage(join(home, 'plain'), { name: 'plain' }, [
-    'extensions/alpha',
-    'extensions/beta',
-  ])
+  // A package without a manifest still loads the folders in extensions/.
+  await extensionFolder(join(home, 'plain/extensions/alpha'))
+  await extensionFolder(join(home, 'plain/extensions/beta'))
   // Globs and exclusions from the package root, and a path outside it.
   await localPackage(
     join(home, 'listed'),
@@ -534,6 +532,64 @@ export const actions = { edited: async () => 'edited' }
   await until(() => !record('remote-tool') && !record('local-tool'))
   expect(server.extensions.list().some((entry) => entry.name === 'local-tool')).toBe(false)
 })
+
+it.each(['complete folder', 'folder before manifest'])(
+  'installs a listed local package that appears outside the watch roots after start: %s',
+  async (arrival) => {
+    const home = await temp('ultimate-packages-')
+    cleanup.push(() => removeTemp(home))
+    const userHome = join(home, 'user')
+    const projectRoot = join(home, 'project')
+    const parent = join(home, 'outside', 'packages')
+    const local = join(parent, 'late')
+    const staged = join(home, 'staged')
+    const dependency = join(home, 'local-dependency')
+    await mkdir(dependency)
+    await writeFile(
+      join(dependency, 'package.json'),
+      '{"name":"local-dependency","version":"1.0.0"}',
+    )
+    await localPackage(
+      staged,
+      { name: 'late', dependencies: { 'local-dependency': `file:${dependency}` } },
+      ['extensions/late-tool'],
+    )
+    await mkdir(projectRoot)
+    await mkdir(join(userHome, '.ultimate'), { recursive: true })
+    await writeFile(
+      join(userHome, '.ultimate/settings.json'),
+      JSON.stringify({ packages: [local] }),
+    )
+    const server = await fauxServer({
+      ultimateRoot: resolve('.'),
+      userHome,
+      projectRoot,
+      home: join(home, 'state'),
+      faux: fauxProvider(),
+      port: 0,
+    })
+    cleanup.push(() => server.close())
+    expect(await skipped(server)).toContain(
+      `Package ${local} (user) is skipped: ${local} does not exist`,
+    )
+
+    await mkdir(parent, { recursive: true })
+    if (arrival === 'complete folder') await rename(staged, local)
+    else {
+      await mkdir(local)
+      // Wait for discovery to accept the folder without a manifest before the rest of the package arrives.
+      await until(async () => (await skipped(server)).length === 0)
+      await rename(join(staged, 'extensions'), join(local, 'extensions'))
+      await writeFile(join(local, 'package.json'), await readFile(join(staged, 'package.json')))
+    }
+    await until(
+      () =>
+        !!server.extensions.info().find((entry) => entry.name === 'late-tool')?.server?.loadedAt,
+    )
+    expect(existsSync(join(local, 'node_modules/local-dependency/package.json'))).toBe(true)
+    expect(await skipped(server)).toEqual([])
+  },
+)
 
 it('loads the extensions a template package lists from the packages it depends on', async () => {
   const home = await temp('ultimate-packages-')
