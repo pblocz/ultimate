@@ -1,10 +1,10 @@
 ---
 id: ULT-6
 title: Branches work without isolation
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-05T19:04:32Z'
-updated_date: '2026-12-06T01:16:24Z'
+updated_date: '2026-12-06T01:20:17Z'
 labels:
   - coding-workflow
   - lineage
@@ -46,9 +46,9 @@ Plan: `plans/branches-without-isolation.md` in the wrapper repository.
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -56,3 +56,9 @@ Plan: `plans/branches-without-isolation.md` in the wrapper repository.
 <!-- SECTION:NOTES:BEGIN -->
 Implemented in #13300 (src fd7ab8f00..d5788a7ef, wrapper b61175a..00a9156). Lineage only forks and wants workspaces. coding-workflow applies isolation through persona-application branch-start inside lineage's setup, in one transaction. isolated true requires a worktree and never falls back; false gives the shared folder; omitted uses the definition's setting, else the workspaces default (shared folder with the reason when the folder cannot be isolated). The tool result, card and side-chat note name the mode. Divergence: watchdog/idle.ts wants workspaces instead of needing it (2 lines). The review approved it with P3 findings only, which are fixed or recorded.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as f5f7615 on main (src fd7ab8f00..d5788a7ef), from #13300. Branching no longer needs isolation: lineage only forks and wants workspaces; coding-workflow applies isolation through ultimate.persona-application (kind branch-start) in the forking transaction. isolated: false is shared, true requires a worktree and fails before any write, omitted uses the coordinator definition, else a worktree when the folder can be isolated and the shared folder with the reason otherwise. The tool result, the branch card and the side-chat note name the mode. watchdog/idle.ts also wants workspaces now, so @ultimate works with workspaces disabled. pnpm check, the affected unit suites (357) and e2e suites (207) passed; web checked with workspaces disabled. Follow-ups: the web still warns 'Unknown extension document: ultimate.workspaces' and 404s workspaces/github with workspaces disabled; missing tests for a definition's own isolate, replay of an isolated branch, and a side chat with workspaces disabled.
+<!-- SECTION:FINAL_SUMMARY:END -->
