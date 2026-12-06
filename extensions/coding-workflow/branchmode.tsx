@@ -10,15 +10,15 @@ import type { ComposerMode } from '@/sdk'
 import type { ModelTarget } from '@ultimate/ext/models/ui.tsx'
 import { useCoordinator } from '@ultimate/ext/subagents/ui.tsx'
 import { BranchDefaultsAction, StartBranchAction } from './refs.ts'
-import type { BranchSettings } from './refs.ts'
+import type { BranchChoices } from './refs.ts'
 
 export const branchMode = 'coding-workflow.branch'
 
 /** The family and thinking level chosen for the next branch of each conversation's composer; this tab's own. */
-const chosen = new Map<number, BranchSettings>()
+const chosen = new Map<number, BranchChoices>()
 const listeners = new Set<() => void>()
-const none: BranchSettings = {}
-function choose(conversation: number, settings: BranchSettings) {
+const none: BranchChoices = {}
+function choose(conversation: number, settings: BranchChoices) {
   if (Object.keys(settings).length) chosen.set(conversation, settings)
   else chosen.delete(conversation)
   for (const listener of listeners) listener()

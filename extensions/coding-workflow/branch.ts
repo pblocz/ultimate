@@ -4,7 +4,13 @@ import { relative } from 'node:path'
 import type { Context } from '@earendil-works/chord/context'
 import type { ModelThinkingLevel } from '@earendil-works/pi-ai'
 import { bool, num, obj, opt, str } from '@earendil-works/pi-schema'
-import { AgentDoc, configure, defineTool, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
+import {
+  AgentDoc,
+  configure,
+  defineTool,
+  ROOT_CONVERSATION_ID,
+  wrapTool,
+} from '@earendil-works/pi-durable'
 import type { ConversationId, Tx } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import {
@@ -27,6 +33,8 @@ import {
   PersonaApplication,
   sharedFolderReason,
 } from '@ultimate/shared/persona-application.ts'
+import { describeSettings, parseSettings, recordSettings, settingsText } from './settings.ts'
+import type { Settings } from './settings.ts'
 
 const workflowTools = ['conclude', 'agent_message', 'note', 'workspace']
 
@@ -209,25 +217,35 @@ export async function configureCoordinator(
   return applyIsolation(host, tx, id, coordinator, requirement, cwd, ctx)
 }
 
+/** The settings a call or an action gave, or undefined for none: an absent or empty object starts without settings. */
+export const givenSettings = (settings: Settings | undefined) =>
+  settings && Object.keys(settings).length ? settings : undefined
+
+/** The `branch` tool's parameters, with `settings` described by `settingsDescription`. */
+const branchParameters = (settingsDescription: string) =>
+  obj({
+    prompt: str({ minLength: 1 }),
+    title: opt(str({ minLength: 1, maxLength: 60 })),
+    root: opt(num()),
+    family: opt(str({ minLength: 1 })),
+    path: opt(str({ minLength: 1 })),
+    isolated: opt(bool()),
+    images: opt(imagesParameter),
+    settings: opt(obj({}, { open: true, description: settingsDescription })),
+  })
+
 export const branchTool = (host: ExtensionHost) =>
   defineTool({
     name: 'branch',
     deferred: true,
     description:
-      "Start a lineage branch. The branch asks the user its decisions in its own conversation, and concludes with a result. To follow up on a branch's work, also after it concluded, message it instead: a message resumes it with its context. Give it a title: one short line naming the work (at most 60 characters), shown in the sidebar and the tally until its summary renames it; without one, the prompt's first 80 characters name it. family names a model family the coordinator runs on instead of its own. path names the folder the branch works in, relative to the project root; isolation uses that folder's repository. isolated: omit it to isolate the branch when the folder can be isolated, as the coordinator definition asks; true requires a worktree and fails without one; false gives the shared folder.",
-    parameters: obj({
-      prompt: str({ minLength: 1 }),
-      title: opt(str({ minLength: 1, maxLength: 60 })),
-      root: opt(num()),
-      family: opt(str({ minLength: 1 })),
-      path: opt(str({ minLength: 1 })),
-      isolated: opt(bool()),
-      images: opt(imagesParameter),
-    }),
+      "Start a lineage branch. The branch asks the user its decisions in its own conversation, and concludes with a result. To follow up on a branch's work, also after it concluded, message it instead: a message resumes it with its context. Give it a title: one short line naming the work (at most 60 characters), shown in the sidebar and the tally until its summary renames it; without one, the prompt's first 80 characters name it. family names a model family the coordinator runs on instead of its own. path names the folder the branch works in, relative to the project root; isolation uses that folder's repository. isolated: omit it to isolate the branch when the folder can be isolated, as the coordinator definition asks; true requires a worktree and fails without one; false gives the shared folder. settings: optional values, by key, that extensions record on the branch; its description lists them.",
+    parameters: branchParameters('No branch settings are available.'),
     // Lineage atomically deduplicates the fork; Sent deduplicates its first message.
     replay: 'safe',
     async execute(input, api, ctx) {
       const from = await actingAs(host, api.conversationId, ctx)
+      const given = givenSettings(input.settings as Settings | undefined)
       let id = await api.memo<number>('branch-id', ctx)
       let mode = await api.memo<string>('branch-mode', ctx)
       if (id === undefined) {
@@ -246,6 +264,11 @@ export const branchTool = (host: ExtensionHost) =>
         // An explicit worktree requirement fails here, before the fork; the requirements of the definition and of an
         // omitted argument are applied below, inside the forking transaction.
         checkPersonaRequirement(host.want(PersonaApplication), requirement)
+        // Parsed once for each call: a rerun after the fork reuses what the first run parsed.
+        const parsed =
+          given &&
+          ((await api.memo<Settings>('branch-settings', ctx)) ??
+            (await api.memo('branch-settings', await parseSettings(host, given, ctx), ctx)))
         let applied: BranchMode | undefined
         // The fork, its coordinator configuration, and its checkout commit together, or not at all.
         const branch = await lineage.branch(
@@ -265,6 +288,7 @@ export const branchTool = (host: ExtensionHost) =>
                 cwd,
                 ctx,
               })
+              if (parsed) await recordSettings(host, tx, forked, parsed, ctx)
             },
           },
           ctx,
@@ -304,9 +328,20 @@ export const branchTool = (host: ExtensionHost) =>
           {
             type: 'text',
             // A call recorded before the mode was memoized has none to name.
-            text: `Branch #${id} started${mode ? ` ${mode}` : ''}; message ${message} sent.`,
+            text: `Branch #${id} started${mode ? ` ${mode}` : ''}${given ? `; settings: ${settingsText(given)}` : ''}; message ${message} sent.`,
           },
         ],
       }
     },
   })
+
+/** The `branch` tool with the registered settings in its `settings` description, written on each agent resolution. */
+export function settingsWrap(host: ExtensionHost) {
+  // One schema for each text: an unchanged list keeps the schema the tool was given before.
+  let last: { text: string; parameters: ReturnType<typeof branchParameters> } | undefined
+  return wrapTool(branchTool(host), (tool) => {
+    const text = describeSettings(host)
+    if (last?.text !== text) last = { text, parameters: branchParameters(text) }
+    return { ...tool, parameters: last.parameters }
+  })
+}

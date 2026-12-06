@@ -121,6 +121,7 @@ async function fixture(
   closers.push(async () => {
     await events.stop()
   })
+  const resources = new Map<string, unknown>()
   const provider = ({ name }: { name: string }) =>
     provided.has(name)
       ? provided.get(name)
@@ -165,6 +166,11 @@ async function fixture(
     need: provider,
     onOpen: (callback: () => Promise<void>) => openers.push(callback),
     onClose: (cleanup: () => Promise<void>) => closers.push(cleanup),
+    resource: <T>(key: string, create: () => T) => {
+      if (!resources.has(key)) resources.set(key, create())
+      return resources.get(key) as T
+    },
+    onRelease: () => {},
     notice: (message: string) => {
       throw new Error(message)
     },

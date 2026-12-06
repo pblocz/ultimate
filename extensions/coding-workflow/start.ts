@@ -6,14 +6,22 @@ import { implementAction } from '@ultimate/lib/actions.ts'
 import { definitionFamily } from '@ultimate/lib/agents.ts'
 import { LineageApi } from '@ultimate/ext/lineage/api.ts'
 import { SubagentsApi } from '@ultimate/ext/subagents/api.ts'
-import { branchRequirement, branchRoot, configureCoordinator, coordinatorOf } from './branch.ts'
+import {
+  branchRequirement,
+  branchRoot,
+  configureCoordinator,
+  coordinatorOf,
+  givenSettings,
+} from './branch.ts'
 import { BranchDefaultsAction, StartBranchAction } from './refs.ts'
-import type { BranchSettings } from './refs.ts'
+import type { BranchChoices } from './refs.ts'
+import { parseSettings, recordSettings } from './settings.ts'
+import type { Settings } from './settings.ts'
 
 /** The choices in `args`, checked: each absent or a nonempty string. */
-function settings(args: unknown) {
+function choices(args: unknown) {
   const given = args && typeof args === 'object' ? (args as Record<string, unknown>) : {}
-  const read = (name: keyof BranchSettings) => {
+  const read = (name: keyof BranchChoices) => {
     const value = given[name]
     if (value === undefined || value === null) return undefined
     if (typeof value !== 'string' || !value) throw new Error(`Expected ${name} to be a name`)
@@ -41,7 +49,7 @@ export const actions = {
         host,
         await rootFor(host, conversationId),
         context,
-        settings(args),
+        choices(args),
       )
       const { model, thinkingLevel } = resolved.change
       return {
@@ -54,15 +62,18 @@ export const actions = {
     }
   }),
   startBranch: implementAction(StartBranchAction, async (args, { host, conversationId }) => {
-    const text =
-      args && typeof args === 'object' && !Array.isArray(args) && typeof args.text === 'string'
-        ? args.text.trim()
-        : ''
+    const given = args && typeof args === 'object' && !Array.isArray(args) ? args : {}
+    const text = typeof given.text === 'string' ? given.text.trim() : ''
     if (!text) throw new Error('Write what the branch should do')
+    const settings = given.settings ?? undefined
+    if (settings !== undefined && (typeof settings !== 'object' || Array.isArray(settings)))
+      throw new Error('Expected settings to be an object')
     const root = await rootFor(host, conversationId)
     const from = conversationId!
-    const resolved = await coordinatorOf(host, root, context, settings(args))
+    const resolved = await coordinatorOf(host, root, context, choices(args))
     const { model, thinkingLevel } = resolved.change
+    const asked = givenSettings(settings as Settings | undefined)
+    const parsed = asked && (await parseSettings(host, asked, context))
     // The forking commit makes it a coordinator, gives it its isolation through the persona point, and schedules its
     // first input.
     const { id } = await host.need(LineageApi).branch(
@@ -77,6 +88,7 @@ export const actions = {
             requirement: branchRequirement(undefined, resolved.coordinator),
             ctx: context,
           })
+          if (parsed) await recordSettings(host, tx, forked, parsed, context)
         },
       },
       context,

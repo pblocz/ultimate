@@ -516,6 +516,33 @@ describe('branchStarted', () => {
     expect(branchStarted('<harness>\n[error] nope\n</harness>')).toBeUndefined()
   })
 
+  it('reads the settings a branch started with, after any mode', () => {
+    expect(
+      branchStarted('Branch #12 started in a worktree; settings: task ULT-34.4; message 5 sent.'),
+    ).toEqual({ id: 12, message: 5, mode: 'isolated', settings: 'task ULT-34.4' })
+    // A reason with its own `; ` stays the reason; several keys keep their `, `.
+    expect(
+      branchStarted(
+        'Branch #12 started in the shared folder lib: lib is another repository; list it in the project\'s folders setting to isolate it; settings: task ULT-1, notes {"a":1}; message 5 sent.',
+      ),
+    ).toEqual({
+      id: 12,
+      message: 5,
+      mode: "shared in lib: lib is another repository; list it in the project's folders setting to isolate it",
+      settings: 'task ULT-1, notes {"a":1}',
+    })
+    expect(branchStarted('Branch #12 started; settings: task ULT-1; message 5 sent.')).toEqual({
+      id: 12,
+      message: 5,
+      mode: undefined,
+      settings: 'task ULT-1',
+    })
+    // Without settings, nothing is added.
+    expect(
+      Object.keys(branchStarted('Branch #12 started in a worktree; message 5 sent.')!),
+    ).not.toContain('settings')
+  })
+
   it('shows what the call asked for while its result is not in, and nothing for an omitted argument', () => {
     expect(branchAsked(true)).toBe('isolated')
     expect(branchAsked(false)).toBe('shared')
