@@ -1,10 +1,10 @@
 ---
 id: ULT-28
 title: Show the Git state of a checkout in a status-line chip
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-06T12:42:10Z'
-updated_date: '2026-12-06T16:29:34Z'
+updated_date: '2026-12-06T16:49:53Z'
 labels:
   - ui
   - git
@@ -19,6 +19,25 @@ ordinal: 28000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 The user's words: "it would be good to have a automated fetch and show how many pull requests have diverged". They mean an automated fetch in the background and a chip that shows how far the checkout is from its upstream branch, the way editors show "3 commits ahead, 5 behind", not a count of open pull requests. No such task existed; ULT-7 covered branch targeting and ULT-11 added a status-line chip for model usage. Grounding: a fetch changes the user's checkout, so it must run in the repository of the conversation's cwd, on the server, not from the browser, and a checkout may have no upstream at all. The count needs no GitHub API or token: the fetch updates the remote-tracking ref. The chip belongs in the status line beside the existing items, with the phone overflow.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The chip shows `in sync`, `N ahead`, `N behind`, `N ahead · M behind` or `no upstream`, and nothing when no repository is tracked. Check: `pnpm test extensions/project-git/test/label.test.ts` covers every case of `label.tsx`.
+- [ ] #2 The tracked set is the project folder when it is inside a repository, plus every `trackedRepos` entry resolved and deduplicated by repository root, and a project folder outside Git is ignored. Check: `pnpm test extensions/project-git/test/tracked.test.ts` covers the project folder inside a repository, the project folder outside Git, a relative entry, an absolute entry, a `~/` entry, a subfolder of a repository, two entries in one repository, a folder that is not a repository, and a setting that is not an array of strings with its one notice.
+- [ ] #3 The reading names the repository root, the branch, the upstream, both counts and the FETCH_HEAD path, and runs no `git status`. Check: `pnpm test extensions/project-git/test/state.test.ts` with a stub `git` asserts the six commands and the state for a tracked branch, no upstream, a local upstream, a detached HEAD and a folder outside Git.
+- [ ] #4 A fetch starts only when a repository's gate is older than five minutes, and one fetch runs per repository at a time. Check: `state.test.ts` sets FETCH_HEAD's mtime and an attempt record, then asserts no `fetch` for a fresh gate, one for an old gate, one for two reads that start together, and none within five minutes of a failed attempt.
+- [ ] #5 Fetch now forces a fetch of every tracked repository even with a fresh gate. Check: `state.test.ts` calls `fetch` with five seconds on the gate and asserts one `git fetch` call per countable repository.
+- [ ] #6 The fetch updates the counts of a real repository against its real remote. Check: `pnpm test:e2e extensions/project-git/test/e2e/chip.test.ts` builds two bare origins and their clones in a temporary folder, drives the two actions through a stub host whose `projectSettings()` returns the clones in `trackedRepos` and whose `projectRoot` is no repository, pushes a commit to one clone, and asserts the sums before and after the fetch.
+- [ ] #7 `state` answers from the refs and leaves the fetch running, and `fetch` answers after it. Check: the same e2e test calls `state` once and gets the count from before the fetch, then calls `fetch` and gets the count after it.
+- [ ] #8 The popover lists one row per repository with its name, path, branch, upstream, counts and age or reason, and the one button, and with nothing tracked it names `trackedRepos` and the project settings file. Check: `pnpm test extensions/project-git/test/web/chip.test.ts` renders `Details` and the chip's trigger with `renderToStaticMarkup` and a mocked `@/sdk`, as `extensions/onboarding/test/web/onboarding-statusline.test.ts` does.
+- [ ] #9 The item sits in `statusline.right` with `order: -1` and no `phone`, so a phone lists it in the ⋯ popover. Check: the same web test asserts the contribution, and a screenshot at 390 px width shows the item inside the popover, by the `verify-ui` skill.
+- [ ] #10 A failed fetch shows its reason on that repository's row, hides the age, keeps the last counts and raises no notice. Check: `state.test.ts` with a failing stub asserts the reason, the absent age, the counts and a resolved promise.
+- [ ] #11 Every change is inside `extensions/project-git`: `git diff --name-only` lists no other path. Check: the command itself, run on the branch before the commit.
+- [ ] #12 No Git enters the core: `git diff --name-only -- server shared lib web` prints nothing. Check: the command itself, run on the branch before the commit.
+- [ ] #13 The commit trailers and commit events still work: the existing `test/e2e/commit-events.test.ts` and `test/e2e/commit-trailer.test.ts` pass. Check: `pnpm test:e2e extensions/project-git/`.
+- [ ] #14 `pnpm check` passes: format, lint with the import boundaries, types, and `pnpm deps`.
+- [ ] #15 `extensions/project-git/README.md` states what the chip sums, the tracked set and `trackedRepos`, the five minute gate, the one write it makes, and the rows without a count. Check: the README section exists and names each of those.
+<!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
@@ -195,4 +214,13 @@ Correction, 2026-12-06, from #19323 after the standing agent read the plan again
 Consequence for this installation: `/workspace` sits on a mount with no repository of its own, so the chip renders nothing here until `/repo/src` is added to `trackedRepos`.
 
 The earlier notes paragraph that names "the project's repository and the application's clone ... by default" is superseded by this one. The paragraphs that the chip is global and that "diverged" means commits ahead of and behind the upstream branch stand.
+
+Approved by the user on 2026-12-06 in #19323.
+
+Rejected: a new `extensions/upstream` folder: the user asked why not the extension that already handles Git, and `extensions/project-git` already owns Git for the user's repositories and already runs the wrapper the chip needs.
+Rejected: the chip inside `update`: its subject is the application clone, and its state drives installs and restarts.
+Rejected: the chip inside `workspaces`: its subject is conversation checkouts and the lander.
+Rejected: a chip per shown conversation: the user requires one global bar over the project folder and the configured folders.
+Rejected: a Git helper in `lib/`: the core holds no feature Git, and the only Git there clones an extension package.
+Rejected: editing `tsconfig.web.json` and `docs/settings.md`: the extension is plug and play, so every change stays in its folder and the README documents the setting.
 <!-- SECTION:NOTES:END -->
