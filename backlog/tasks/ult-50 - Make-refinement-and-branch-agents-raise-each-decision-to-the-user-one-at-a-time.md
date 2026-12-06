@@ -3,10 +3,10 @@ id: ULT-50
 title: >-
   Make refinement and branch agents raise each decision to the user, one at a
   time
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-06T20:09:02Z'
-updated_date: '2026-12-06T20:25:19Z'
+updated_date: '2026-12-06T20:47:01Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -36,6 +36,21 @@ Causes found in #30345:
 - ULT-45 closed after a diff review only.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 `refine-task` SKILL.md and `assets/ready-task.md` hold no `call` marker. Check: `grep -nE '`call`|\[call\]|your call'` on both files prints nothing.
+- [ ] #2 `refine-task` SKILL.md holds one sentence for each of decisions 1 to 5. Check: quote each sentence.
+- [ ] #3 No file in `extensions/backlog` holds `settled here`. Check: `grep -rn 'settled here' extensions/backlog` prints nothing.
+- [ ] #4 Steps 2 and 5 of the `ledger` skill each hold the rule that the agent raises each decision to the user, one at a time, as soon as it comes up. Check: quote them.
+- [ ] #5 The Assess section of `branch-work` asks one decision per ask, as soon as it comes up. Check: quote it.
+- [ ] #6 `coding-execution` makes a worker report each decision that the brief does not settle. Check: quote it.
+- [ ] #7 `coding-review` lists each decision in the diff that the task did not approve. Check: quote it.
+- [ ] #8 The `report_user` description holds "It ends your turn." Check: `grep -n 'It ends your turn' extensions/messages/tools.ts`, and `pnpm test extensions/messages/` passes.
+- [ ] #9 The diff changes only the eight files in the plan. Check: `git diff --name-only <base>..HEAD`.
+- [ ] #10 `pnpm check` passes. Check: `pnpm check`.
+- [ ] #11 A test agent refines a dummy task in a throwaway ledger in a temporary folder, and the real ledger stays untouched. A second subagent answers each ask from a script. It passes when each ask holds one decision, each draft decision was asked before the review, the draft holds no `call`, and the approval is one ask that comes last. Check: the conversation IDs of both agents, with the asks counted.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -43,6 +58,44 @@ Causes found in #30345:
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+**Why:** The user's words: "The goal of this is to give one decision or call at a time so it can be reviewed." In #28449 and #27520 the agents decided what gets built without the user, and the user had to find those decisions in a wall of text.
+
+**Outcome:** Refinement and branch agents raise each of their decisions to the user, one at a time, as soon as it comes up.
+
+**Size:** One branch, eight files in three extensions (backlog, coding-workflow, messages), in `/repo/src`. User decisions 1a and 6b in #30345.
+
+**Non-goals:**
+- Do not change what `report_user` does. Only its description changes. ULT-49 owns the behavior.
+- Do not change the divergence text of `workspace submit`. ULT-34.8 lists it.
+- Do not add a code gate that enforces the rules, for example a check in the `backlog` tool.
+- Do not change the `ask_user` tool or the project `AGENTS.md`.
+- Do not refine or change ULT-29 again.
+
+**Decisions:** (all user, #30345)
+1. The agent raises every decision. A fact is not a decision: it appears only as the context of an ask.
+2. If the meaning of a free-text answer is not clear, the agent raises it. Each new decision that a free-text answer creates is its own ask.
+3. `refinement-review.md` has two piles: `answered` (with its source, used as the context of an ask) and a decision for the user. `settled here` is removed.
+4. The non-goals, the Files list and the acceptance criteria are each their own ask, in small batches. The approval is then one `ask_user` call whose text holds a short summary: the outcome, the size and one line for each approved decision.
+5. The agent raises a decision as soon as it comes up, before it builds anything on it.
+6. The refinement skills and the branch skills change. ULT-34.8 depends on ULT-50.
+7. A test refinement of a dummy task, with a second subagent that plays the user from a script.
+8. The `report_user` description says "It ends your turn."
+9. The `ledger` skill changes in steps 2 and 5.
+
+**Files:** (`/repo/src`)
+- `extensions/backlog/skills/refine-task/SKILL.md`: decisions 1 to 5. Remove the lines that allow `call`: Step 2 "Process steps are your call..." and "Everything else is your call"; Step 5 "A mechanism that you chose under a user decision is its own line, marked `call`"; the Signals row "Propose it, mark it `call`". Step 7 uses one `ask_user` call with the summary in its text.
+- `extensions/backlog/skills/refine-task/assets/ready-task.md`: remove the `[call]` example line.
+- `extensions/backlog/agents/refinement-review.md`: two piles (decision 3).
+- `extensions/backlog/skills/ledger/SKILL.md`: one sentence each in steps 2 and 5.
+- `extensions/coding-workflow/skills/branch-work/SKILL.md`: the Assess section asks one decision per ask, as soon as it comes up, not all open decisions in one round.
+- `extensions/coding-workflow/skills/coding-execution/SKILL.md`: a worker reports each decision that the brief does not settle, and takes none. Today it reports only an "important" one.
+- `extensions/coding-workflow/skills/coding-review/SKILL.md`: the review lists each decision in the diff that the task did not approve.
+- `extensions/messages/tools.ts`: add "It ends your turn." to the `report_user` description.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -55,4 +108,6 @@ Prevention decisions, each asked alone and answered by the user in #30345:
 5. The agent raises a decision as soon as it comes up, before it builds anything on it.
 6. ULT-50 changes the refinement skills and the branch skills (`branch-work`, `coding-execution`). The user: "It changes here, ult-34.8 is not refined yet, so what you should do is add the dependency on 34.8 so when it gets refined it knows the context." ULT-34.8 depends on ULT-50.
 7. The test refinement of a dummy task uses a subagent with scripted answers: "in the end most of the adjustment here are mechanical: is the agent raising the questions before the review, is it making calls on its own, etc".
+
+Approved by the user on 2026-12-06 in #30345. Each decision, the non-goals, the Files list and the criteria were asked one at a time before the approval.
 <!-- SECTION:NOTES:END -->
