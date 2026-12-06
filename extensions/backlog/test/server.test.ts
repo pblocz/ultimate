@@ -112,6 +112,7 @@ async function fixture(
         settings === 'default'
           ? {}
           : { backlog: { root: settings === 'absolute' ? cwd : folder } },
+      resource: resources(),
     },
   }
   return { ctx, exec: commands, file }
@@ -139,6 +140,15 @@ async function ledgerIn(root: string) {
   return dir
 }
 
+/** A host resource as the host hands it out: the same value for the same key, made once. */
+const resources = () => {
+  const held = new Map<string, unknown>()
+  return <T>(key: string, create: () => T): T => {
+    if (!held.has(key)) held.set(key, create())
+    return held.get(key) as T
+  }
+}
+
 /** The tool as the running host installs it, for a project root and the scripted CLI. */
 function tool(projectRoot: string) {
   const host = {
@@ -146,6 +156,7 @@ function tool(projectRoot: string) {
     projectSettings: async (): Promise<{ backlog: { root: string } }> => ({
       backlog: { root: LEDGER },
     }),
+    resource: resources(),
   }
   const registration = backlogTool(host)
   return async (args: Parameters<typeof registration.execute>[0]) => {
@@ -209,6 +220,7 @@ const hostFor = (root: string) =>
   ({
     projectRoot: root,
     projectSettings: async () => ({ backlog: { root: LEDGER } }),
+    resource: resources(),
   }) as unknown as ActionContext['host']
 
 /**
@@ -538,19 +550,76 @@ describe('Backlog board writes', () => {
     expect(await status(root)).toBe('')
   })
 
-  it('rejects a board write without a usable argument', async () => {
+  it('gives two overlapping writes their own paths, subject and commit', async () => {
     const root = await repository()
     await ledgerIn(root)
     const ctx = actionContext(hostFor(root), runner(boardWrites))
+
+    // Both writes start in the same tick, as a board click and an agent tool call do. Neither may see the other's
+    // paths, and each must commit what it wrote under its own subject.
+    const [created, archived] = await Promise.all([
+      wrote(
+        actions.createTask(
+          {
+            title: 'A new task',
+            description: 'Why it exists',
+            status: 'In Progress',
+            milestone: 'm-0',
+          },
+          ctx,
+        ),
+      ),
+      wrote(actions.archiveTask({ id: 'WORK-1.2' }, ctx)),
+    ])
+
+    expect(created.subject).toBe('Ledger: create WORK-2')
+    expect(archived.subject).toBe('Ledger: archive WORK-1.2')
+    expect(created.commit).toBeTruthy()
+    expect(archived.commit).toBeTruthy()
+    expect(created.commit).not.toBe(archived.commit)
+    expect((await git(root, 'log', '-2', '--pretty=%s')).trim().split('\n').toSorted()).toEqual([
+      'Ledger: archive WORK-1.2',
+      'Ledger: create WORK-2',
+    ])
+    // The two commits hold one write's paths each, and nothing of the other.
+    const changed = await Promise.all(
+      ['HEAD', 'HEAD~1'].map(async (rev) =>
+        (await git(root, 'show', '--name-status', '--no-renames', '--pretty=format:', rev))
+          .trim()
+          .split('\n')
+          .toSorted(),
+      ),
+    )
+    expect(changed).toEqual(
+      expect.arrayContaining([
+        [`A\t${LEDGER}/archive/tasks/${TASK}`, `D\t${LEDGER}/tasks/${TASK}`],
+        [`A\t${LEDGER}/tasks/work-2 - A-new-task.md`],
+      ]),
+    )
+    expect(await status(root)).toBe('')
+  })
+
+  it('rejects a board write without a usable argument', async () => {
+    const root = await repository()
+    await ledgerIn(root)
+    const script = vi.fn<Script>(boardWrites)
+    const ctx = actionContext(hostFor(root), runner(script))
     const head = (await git(root, 'rev-parse', 'HEAD')).trim()
 
     expect(() => actions.createTask({}, ctx)).toThrow('title is a non-empty text value')
     expect(() => actions.createTask({ title: '--help' }, ctx)).toThrow(
       'title must not start with "-"',
     )
+    // Padding is dropped before the option guard, so a padded option never reaches the CLI.
+    expect(() => actions.createTask({ title: ' --help' }, ctx)).toThrow(
+      'title must not start with "-"',
+    )
+    expect(() => actions.addMilestone({ title: '\t--due-date' }, ctx)).toThrow(
+      'title must not start with "-"',
+    )
     // An action can be called with no arguments at all.
     expect(() => actions.createTask(null, ctx)).toThrow('title is a non-empty text value')
-    expect(() => actions.createTask({ title: 'A task', status: '-s' }, ctx)).toThrow(
+    expect(() => actions.createTask({ title: 'A task', status: ' -s' }, ctx)).toThrow(
       'status must not start with "-"',
     )
     expect(() => actions.archiveTask({ id: '../etc' }, ctx)).toThrow('Expected a Backlog task ID')
@@ -558,6 +627,8 @@ describe('Backlog board writes', () => {
     expect(() => actions.removeMilestone({ milestone: ' ' }, ctx)).toThrow(
       'milestone is a non-empty text value',
     )
+    // Every one of those was refused before the CLI ran.
+    expect(script).not.toHaveBeenCalled()
     expect((await git(root, 'rev-parse', 'HEAD')).trim()).toBe(head)
   })
 })

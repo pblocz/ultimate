@@ -28,9 +28,9 @@ import type {
   WriteResult,
 } from './refs.ts'
 
-type Host = Pick<ExtensionHost, 'projectRoot' | 'projectSettings'>
+type Host = Pick<ExtensionHost, 'projectRoot' | 'projectSettings' | 'resource'>
 type Context = Pick<ActionContext, 'exec' | 'signal'> & {
-  host: Pick<ActionContext['host'], 'projectRoot' | 'projectSettings'>
+  host: Pick<ActionContext['host'], 'projectRoot' | 'projectSettings' | 'resource'>
 }
 
 /** Runs a program without a shell and returns its standard output. The Backlog CLI and git both go through it. */
@@ -380,10 +380,10 @@ export const actions = {
   // result carries the commit subject the surface reports.
   [CreateTaskAction.name]: implementAction(CreateTaskAction, (args, ctx: Context) => {
     const input = fields(args)
-    const title = value(input.title, 'title').trim()
-    const description = maybe(input.description, 'description')?.trim()
-    const status = maybe(input.status, 'status')?.trim()
-    const milestone = maybe(input.milestone, 'milestone')?.trim()
+    const title = value(input.title, 'title')
+    const description = maybe(input.description, 'description')
+    const status = maybe(input.status, 'status')
+    const milestone = maybe(input.milestone, 'milestone')
     return write(actionSource(ctx), {
       command: () => [
         'task',
@@ -408,7 +408,7 @@ export const actions = {
   }),
 
   [AddMilestoneAction.name]: implementAction(AddMilestoneAction, (args, ctx: Context) => {
-    const title = value(fields(args).title, 'title').trim()
+    const title = value(fields(args).title, 'title')
     return write(actionSource(ctx), {
       command: () => ['milestone', 'add', title],
       subject: () => `Ledger: add milestone ${title}`,
@@ -416,7 +416,7 @@ export const actions = {
   }),
 
   [RemoveMilestoneAction.name]: implementAction(RemoveMilestoneAction, (args, ctx: Context) => {
-    const milestone = value(fields(args).milestone, 'milestone').trim()
+    const milestone = value(fields(args).milestone, 'milestone')
     return write(actionSource(ctx), {
       // `keep` leaves every task's milestone value as it is, so a task that named this milestone still names it.
       command: () => ['milestone', 'remove', milestone, '--task-handling', 'keep'],
@@ -426,12 +426,13 @@ export const actions = {
 }
 
 const TASK_ID = /^[a-z0-9][a-z0-9_-]*-\d+(?:\.\d+)*$/i
-/** An argument that the CLI reads as one: a value that starts with `-` would be taken for an option. */
+/** An argument that the CLI reads as one: no padding, not empty, and never a value that starts with `-`. */
 const value = (text: unknown, field: string) => {
-  if (typeof text !== 'string' || !text.trim())
-    throw new Error(`${field} is a non-empty text value`)
-  if (text.startsWith('-')) throw new Error(`${field} must not start with "-"`)
-  return text
+  if (typeof text !== 'string' || !text.trim()) throw new Error(`${field} is a non-empty text value`)
+  // Normalize before validating: ` --help` is the option `--help` once the CLI reads it.
+  const normalized = text.trim()
+  if (normalized.startsWith('-')) throw new Error(`${field} must not start with "-"`)
+  return normalized
 }
 const taskId = (id: unknown) => {
   if (typeof id !== 'string' || !TASK_ID.test(id)) throw new Error('Expected a Backlog task ID')
@@ -482,6 +483,26 @@ async function changedPaths(source: Source, checkout: string, paths: string): Pr
 }
 
 /**
+ * Runs the ledger writes to one checkout one at a time, in the order they arrive. Every caller shares the queue: the
+ * board's actions and the agent tool write the same ledger, in this host.
+ */
+async function serial<T>(host: Host, checkout: string, operation: () => Promise<T>): Promise<T> {
+  const queues = host.resource('backlog.writes', () => new Map<string, Promise<unknown>>())
+  const queued = (queues.get(checkout) ?? Promise.resolve())
+    .catch(
+      // The caller before this one receives its failure; a write queued behind it must still run.
+      () => undefined,
+    )
+    .then(operation)
+  queues.set(checkout, queued)
+  try {
+    return await queued
+  } finally {
+    if (queues.get(checkout) === queued) queues.delete(checkout)
+  }
+}
+
+/**
  * Write the ledger through the Backlog CLI, then commit in the checkout that holds it, on that checkout's branch.
  * The ledger is the CLI's to write: this function never touches a ledger file, and commits only the paths the write
  * changed, staged by name.
@@ -499,32 +520,38 @@ async function write(source: Source, request: WriteRequest): Promise<WriteResult
     )
   }
   await ledgerConfig(root)
-  const paths = relative(checkout, root) || '.'
-  const before = await changedPaths(source, checkout, paths)
-  const stdout = await cli(source, root, ...(await request.command({ root, checkout, branch })))
-  const subject = request.subject(stdout)
-  const task = request.task?.(stdout)
-  const touched = [...(await changedPaths(source, checkout, paths))].filter((path) => !before.has(path))
-  const result: WriteResult = {
-    subject,
-    ledger: root,
-    checkout,
-    branch,
-    commit: null,
-    ...(task ? { task } : {}),
-  }
-  if (!touched.length) return result
-  for (const path of touched) await source.run('git', ['add', '--', path], checkout)
-  try {
-    await source.run('git', ['commit', '-m', subject, '--', ...touched], checkout)
-  } catch (error) {
-    throw new Error(
-      `The ledger is written in ${root}, but git could not commit it in ${checkout}: ${reasonOf(error)}`,
-      { cause: error },
+  // One ledger write at a time per checkout, from the snapshot below to the commit. Two writers, an agent tool and a
+  // board action or two browser tabs, would otherwise stage each other's paths and report one commit for both.
+  return serial(source.host, await canonical(checkout), async () => {
+    const paths = relative(checkout, root) || '.'
+    const before = await changedPaths(source, checkout, paths)
+    const stdout = await cli(source, root, ...(await request.command({ root, checkout, branch })))
+    const subject = request.subject(stdout)
+    const task = request.task?.(stdout)
+    const touched = [...(await changedPaths(source, checkout, paths))].filter(
+      (path) => !before.has(path),
     )
-  }
-  result.commit = (await source.run('git', ['rev-parse', '--short', 'HEAD'], checkout)).trim()
-  return result
+    const result: WriteResult = {
+      subject,
+      ledger: root,
+      checkout,
+      branch,
+      commit: null,
+      ...(task ? { task } : {}),
+    }
+    if (!touched.length) return result
+    for (const path of touched) await source.run('git', ['add', '--', path], checkout)
+    try {
+      await source.run('git', ['commit', '-m', subject, '--', ...touched], checkout)
+    } catch (error) {
+      throw new Error(
+        `The ledger is written in ${root}, but git could not commit it in ${checkout}: ${reasonOf(error)}`,
+        { cause: error },
+      )
+    }
+    result.commit = (await source.run('git', ['rev-parse', '--short', 'HEAD'], checkout)).trim()
+    return result
+  })
 }
 
 const describe = ({ subject, ledger, checkout, branch, commit }: WriteResult) =>
