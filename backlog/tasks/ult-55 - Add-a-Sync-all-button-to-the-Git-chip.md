@@ -1,10 +1,10 @@
 ---
 id: ULT-55
 title: Add a Sync all button to the Git chip
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-06T20:55:21Z'
-updated_date: '2026-12-06T21:03:09Z'
+updated_date: '2026-12-06T21:07:03Z'
 labels:
   - ui
   - git
@@ -26,22 +26,22 @@ Short read of the code at capture time: the code needs no new action and no serv
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The popover footer shows `Sync all` with `data-git-sync-all` and `aria-label="Sync every repository"`. Check: `pnpm test extensions/project-git/test/web/chip.test.ts` renders `Details` and finds the attribute and the label.
-- [ ] #2 A Sync all click calls the sync once per row that has a count, in the order of the tracked set, and for no row without a count. Check: the same test calls `syncAll` with three repositories, one of them without a count, and a fake sync, and asserts the two paths in order.
-- [ ] #3 A Sync all click stops at the first answer with `ask`, before the rows after it. Check: the same test, with the action answering `{ ask: true, reason }` for the first path, asserts one action call and the rendered ask dialog holding Git's message.
-- [ ] #4 An answer with a `reason` and no `ask` does not stop the loop. Check: the same test asserts the action call for the next path.
-- [ ] #5 The button is disabled when no row has a count. Check: the same test renders `Details` with one repository without a count and finds `disabled` on `data-git-sync-all`.
-- [ ] #6 Every change is inside `extensions/project-git`. Check: `git diff --name-only` on the branch prints only paths under it.
-- [ ] #7 The extension's tests and the repository's checks pass. Check: `pnpm test extensions/project-git/` and `pnpm check`.
-- [ ] #8 `extensions/project-git/README.md` states the button, that it syncs the rows with a count, and that it stops at the first failed fast-forward. Check: the section names `Sync all` and the stop rule.
+- [x] #1 The popover footer shows `Sync all` with `data-git-sync-all` and `aria-label="Sync every repository"`. Check: `pnpm test extensions/project-git/test/web/chip.test.ts` renders `Details` and finds the attribute and the label.
+- [x] #2 A Sync all click calls the sync once per row that has a count, in the order of the tracked set, and for no row without a count. Check: the same test calls `syncAll` with three repositories, one of them without a count, and a fake sync, and asserts the two paths in order.
+- [x] #3 A Sync all click stops at the first answer with `ask`, before the rows after it. Check: the same test, with the action answering `{ ask: true, reason }` for the first path, asserts one action call and the rendered ask dialog holding Git's message.
+- [x] #4 An answer with a `reason` and no `ask` does not stop the loop. Check: the same test asserts the action call for the next path.
+- [x] #5 The button is disabled when no row has a count. Check: the same test renders `Details` with one repository without a count and finds `disabled` on `data-git-sync-all`.
+- [x] #6 Every change is inside `extensions/project-git`. Check: `git diff --name-only` on the branch prints only paths under it.
+- [x] #7 The extension's tests and the repository's checks pass. Check: `pnpm test extensions/project-git/` and `pnpm check`.
+- [x] #8 `extensions/project-git/README.md` states the button, that it syncs the rows with a count, and that it stops at the first failed fast-forward. Check: the section names `Sync all` and the stop rule.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -118,3 +118,19 @@ Refinement review by the `refinement-review` subagent in #34620 settled two gaps
 
 Implementation branch: `ult-55-sync-all` in the worktree `/home/node/worktrees/ult-55-sync-all`, a worktree of `/repo/src`. This conversation has no `branch` tool, so I made the worktree with `git worktree add` and ran the project's isolate setup (`pnpm install --frozen-lockfile --prefer-offline`).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The chip's popover now carries a `Sync all` button in its footer, left of `Fetch now`. It syncs each row with a count, one after another, in the order of the tracked set, and stops at the first pull that does not fast-forward, so the one dialog it opens is about that repository. A row without a count is skipped, and the button is disabled while it runs and while no row has a count. `syncRepo` now answers whether its pull asked, which is how the loop stops; the row's own Sync ignores that answer. There is no new action, no `refs.ts` reference and no server change: `sync` already takes one path, and the server already guards one write per repository.
+
+Landed as `840f4c05` on branch `ult-55-sync-all`, merged into `ulti-agent-main` as `ce4ed739`. Worktree `/home/node/worktrees/ult-55-sync-all` removed after the merge. The running host has not reloaded the built-in extension yet (`project-git` server facet loaded at 20:34, before the change), so the page shows the button after a host restart.
+
+Evidence, run on the landed checkout at `ce4ed739`:
+- `CI=true pnpm test extensions/project-git/`: 5 files, 51 tests pass, 22 of them in `test/web/chip.test.ts`. The five new tests cover each acceptance criterion that names a test: the button's attribute and label before `Fetch now`, its disabled state with no counted row, the order over three repositories with one uncounted, the stop at the first ask with Git's message in the dialog, and the carry-on after a bare reason.
+- `pnpm check`: formatting, lint with the import boundaries, types and `pnpm deps` pass. The first run found one formatting issue in the test file, and `vp check --fix` fixed it before the commit.
+- `git diff --name-only 8a4fc65c 840f4c05` lists three files, all under `extensions/project-git`: `web.tsx`, `test/web/chip.test.ts` and `README.md`.
+- An independent read-only audit of `840f4c05` found no blocking finding: each of the eight criteria is proved, and every changed hunk serves an approved decision or criterion.
+
+Known limit, as decided: a click that meets two failed fast-forwards shows only the first dialog, and the rows after it stay unsynced until the next click. Each failing row keeps its own reason and its own Sync button, so a second click on that row opens its dialog.
+<!-- SECTION:FINAL_SUMMARY:END -->
