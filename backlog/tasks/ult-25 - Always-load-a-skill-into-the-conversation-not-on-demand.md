@@ -1,11 +1,11 @@
 ---
 id: ULT-25
 title: Always load a skill into the conversation, not on demand
-status: Done
+status: In Progress
 assignee:
   - '@ultimate'
 created_date: '2026-12-06T02:23:41Z'
-updated_date: '2026-12-06T03:24:04Z'
+updated_date: '2026-12-06T11:44:49Z'
 labels:
   - skills
   - extension
@@ -42,6 +42,10 @@ Starting point: docs/settings.md, the Skills section, which describes the list a
 - [x] #6 The on-demand path is unchanged: the skills list and the `/skill:name` expansion keep their current text and behaviour.
 - [x] #7 `pnpm check` and the skills and prompt tests pass, including the new always cases.
 - [x] #8 `docs/settings.md` states the mark, its prompt cost, the conflict with `disable-model-invocation`, and the persona filter.
+- [ ] #9 The conversation header counts and shows all skills in each recorded prompt, including always-on skills. The start and pinned current views each use their own snapshot.
+- [ ] #10 An automatic body from `.pi/skills` requires trust for the project that owns the working directory. An external untrusted checkout cannot inherit that trust from the host project. Listing and manual invocation stay unchanged.
+- [ ] #11 The Info tab has no separate estimate for an always-on skill. Prompt token estimates still come from the existing context breakdown.
+- [ ] #12 The winning skill file supplies both the strict `always` flag and body in one read after Pi discovery. The prompt does not reopen that file to get the automatic body.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -98,6 +102,8 @@ Review fixes, 2026-12-06, commit `4f34b77d` on `ult-25-always-skill` (after `638
 2. The working directory's `.pi/skills` loads before the project's trust decision. That was harmless while those skills were only listed and run by hand, but a body that enters the system prompt is project-controlled text. A `.pi/skills` mark now waits for trust, through `bodyNeedsTrust` in the layer list; the skill keeps its listing, its `/skill:` body and its overrides. User and extension skills are unchanged, and the project's own `.ultimate/skills` and `.agents/skills` load only when trusted as before.
 
 Verified: `pnpm check` passes; `test/skills.test.ts`, `test/prompt.test.ts` and `test/profile-prompt.test.ts` pass (23 tests), including a persona without tools that still carries the body and an untrusted `.pi/skills` mark that cannot inject text. The host was not restarted and the personal STE skill was not changed.
+
+Follow-up authorized by the user in #16191: “Ok, fix this.” GPT-6.2-Sol review identified the missing recorded-prompt header entry, the cross-project trust gap, the separate Info token estimate, and duplicate reads. Preserve the strict `always` key, persona filtering, system-prompt injection and manual invocation. Criterion 5 is superseded: remove the separate estimate instead of adding more skill cost UI. No milestone or dependency change.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
