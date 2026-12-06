@@ -140,9 +140,11 @@ async function fixture(
     },
     want: (api: { name: string }) =>
       services.get(api.name) ??
-      (api.name === SubagentsWorkflow.name && configured
-        ? { coordinatorName: () => 'ultimate' }
-        : undefined),
+      (api.name === 'workspaces'
+        ? { doc: Workspaces }
+        : api.name === SubagentsWorkflow.name && configured
+          ? { coordinatorName: () => 'ultimate' }
+          : undefined),
   } as unknown as ExtensionHost
   const messagesBackend = messagesExtension({
     ...host,

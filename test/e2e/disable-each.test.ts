@@ -81,7 +81,7 @@ it.concurrent('reports the missing lineage provider when coding-workflow stays e
 it.concurrent('loads lineage and coding-workflow when workspaces is disabled', async () => {
   const state = await boot(['workspaces'])
   expect(state.enabled).not.toContain('workspaces')
-  // Branching does not need isolation: only the extensions that land worktrees report the missing provider.
+  // Branching does not need isolation.
   expect(state.enabled).toEqual(expect.arrayContaining(['lineage', 'coding-workflow']))
   expect(state.errors).toEqual([])
   expect(state.missing).toEqual(['workspaces'])

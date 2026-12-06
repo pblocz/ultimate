@@ -73,7 +73,7 @@ export function useBranchMode({
     label: 'Branch',
     icon: GitBranchPlusIcon,
     order: 20,
-    placeholder: 'Describe the work: a new branch starts with it, in its own checkout…',
+    placeholder: 'Describe the work: a new branch starts with it…',
     hint: 'starts a branch',
     ownModel: true,
     ...(blocked ? { blocked } : {}),

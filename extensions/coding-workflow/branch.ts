@@ -249,7 +249,7 @@ export const branchTool = (host: ExtensionHost) =>
           .need(LineageApi)
           .leaveNote(
             from,
-            `Side chat #${api.conversationId} started branch #${id} (${mode}): ${input.prompt.split('\n')[0].slice(0, 160)}`,
+            `Side chat #${api.conversationId} started branch #${id}${mode ? ` (${mode})` : ''}: ${input.prompt.split('\n')[0].slice(0, 160)}`,
             {
               from: api.conversationId,
               requestId: `sidechat:branch:${api.taskId}:${api.callId}`,
@@ -259,7 +259,8 @@ export const branchTool = (host: ExtensionHost) =>
         output: [
           {
             type: 'text',
-            text: `Branch #${id} started ${mode}; message ${message} sent.`,
+            // A call recorded before the mode was memoized has none to name.
+            text: `Branch #${id} started${mode ? ` ${mode}` : ''}; message ${message} sent.`,
           },
         ],
       }
