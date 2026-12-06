@@ -4,7 +4,7 @@ title: Install the dependencies of a local folder package in settings
 status: In Progress
 assignee: []
 created_date: '2026-12-05T22:47:59Z'
-updated_date: '2026-12-06T02:56:32Z'
+updated_date: '2026-12-06T03:34:34Z'
 labels:
   - enhancement
 dependencies: []
@@ -81,4 +81,6 @@ The user approved implementation in #12647. ULT-25 changes how skill text loads 
 Implementation is ready for integration on branch `ult-16-local-packages`, commit `0b24800ee6d9f48d7d75dcc838e2b9bbac029087`. `pnpm check` and all 10 focused tests passed. Real npm and pnpm installs in a temporary folder installed the runtime dependency, omitted the dev dependency, and did not write to the parent workspace. The tests also cover the failure output and retry. The docs give the settings-relative example `./extensions/my-tool`; for ddgs-search in the user settings, use `./extensions/ddgs-search` or `~/.ultimate/extensions/ddgs-search` (not `~/ultimate/...` above). Keep the task In Progress until the change lands.
 
 The user's answer 4a to question card 68 also requires an install attempt when a listed folder first appears. This supersedes the earlier note that excluded a watch. Commit `492839ad1733396705f021e9225f12db163ca88f` uses `watchRoots` for the exact missing paths from the package list, without a scan of unlisted extension folders. The new end-to-end test passed: a listed package under a missing parent outside the watch roots appeared after start, installed its runtime dependency, and loaded without a settings change. `pnpm check`, the 10 focused tests, and real npm/pnpm smoke installs passed. The package end-to-end file had six passes and one existing test hit its 60-second limit during concurrent checks. That existing test passed on an isolated rerun without a timeout change.
+
+Follow-up `ef46f42580c83930b053b4cbf88b5886282f2088` covers a listed folder that appears before its manifest. The manager watches the exact missing `package.json` path and still discovers conventional `extensions/` folders without a manifest. Tests cover a complete folder and a folder that appears first. `pnpm check`, all 10 focused unit tests, and all 8 package end-to-end tests passed. ULT-16 stays In Progress until integration.
 <!-- SECTION:NOTES:END -->
