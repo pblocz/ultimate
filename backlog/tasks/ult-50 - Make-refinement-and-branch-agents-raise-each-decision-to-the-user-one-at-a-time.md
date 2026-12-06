@@ -6,7 +6,7 @@ title: >-
 status: In progress
 assignee: []
 created_date: '2026-12-06T20:09:02Z'
-updated_date: '2026-12-06T21:02:11Z'
+updated_date: '2026-12-06T21:05:15Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -115,4 +115,6 @@ Approved by the user on 2026-12-06 in #30345. Each decision, the non-goals, the 
 Implementation branch: #33074 (ultimate/2d418b-33074).
 
 Scope change approved by the user in #33074 (ask 397): add `extensions/backlog/README.md` as a ninth file. Rewrite the refinement review paragraph (line 85) to the two piles of decision 3 and one decision per ask. The audit found it still described three piles and "one round". AC9 replaced: the diff changes only the eight files in the plan plus `extensions/backlog/README.md`.
+
+Wording beyond the plan, each asked alone and kept by the user in #33074: (1) refine-task Step 7 shows no full draft before the approval ask, only the summary in the ask (ask 401); (2) two new Signals rows, "This detail is too small to ask" and "I will ask these decisions together" (ask 403); (3) coding-execution reports each unsettled decision "as a block, with its options and your pick" (ask 405); (4) coding-review adds "with its path and line" and "Only the user can approve such a decision." (ask 407).
 <!-- SECTION:NOTES:END -->
