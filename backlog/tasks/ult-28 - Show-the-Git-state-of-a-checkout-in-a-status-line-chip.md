@@ -1,10 +1,10 @@
 ---
 id: ULT-28
 title: Show the Git state of a checkout in a status-line chip
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-06T12:42:10Z'
-updated_date: '2026-12-06T16:49:53Z'
+updated_date: '2026-12-06T18:15:42Z'
 labels:
   - ui
   - git
@@ -223,4 +223,22 @@ Rejected: the chip inside `workspaces`: its subject is conversation checkouts an
 Rejected: a chip per shown conversation: the user requires one global bar over the project folder and the configured folders.
 Rejected: a Git helper in `lib/`: the core holds no feature Git, and the only Git there clones an extension package.
 Rejected: editing `tsconfig.web.json` and `docs/settings.md`: the extension is plug and play, so every change stays in its folder and the README documents the setting.
+
+Landed manually on `ulti-agent-main` as `0ee0450c` (fast-forward from branch `ult-28-git-chip`, which is based on `9e3612a2`). The lander was not used: this branch had no workspace, because the project folder `/workspace` is not a Git repository and the branch started without a path.
+
+Verified on the landed checkout `/repo/src`:
+
+- `npx vp test extensions/project-git/`: 4 files, 32 tests pass (`test/state.test.ts` 6, `test/tracked.test.ts` 10, `test/web/label.test.ts` 6, `test/web/chip.test.ts` 10). Covers criteria 1, 2, 3, 4, 5, 8, 9 (contribution), 10.
+- `npx vp run test:e2e extensions/project-git/test/e2e/chip.test.ts`: passes against two real clones of a real origin. Covers criteria 6 and 7.
+- `npx vp check`: format, lint, types, `pnpm deps` (68 extensions, 154 edges, no cycles) and 40 Pi couplings pass. Covers criterion 14.
+- `git show --name-only 0ee0450c` lists only `extensions/project-git/` paths, and `git show --name-only 0ee0450c -- server shared lib web` prints nothing. Covers criteria 11 and 12.
+- A preview of the checkout at 1280 px and 390 px shows the chip first on the right of the status line, the item inside the phone's ⋯ popover, and the popover rows with `Fetch now` updating the age. Covers criterion 9's screenshot.
+- `extensions/project-git/README.md` has "The Git state chip", the tracked set and `trackedRepos`, the five minute gate, the one write, and the rows without a count. Covers criterion 15.
+
+Not proven here:
+
+- Criterion 13 cannot pass in this container: `test/e2e/commit-events.test.ts` and `test/e2e/commit-trailer.test.ts` fail because this machine has Git 2.39.5 and the instrumentation needs 2.54. The same 15 tests fail at the base tip `3f195b8f` in a clean worktree, so the failures predate this change.
+- One divergence from the plan: the label test is `extensions/project-git/test/web/label.test.ts`, not `extensions/project-git/test/label.test.ts`. The server type-check project refuses a `.ts` test that imports the browser project's `.tsx`, and every fix that stays inside the extension folder moves it under `test/web`.
+
+The task stays `In progress`: the close is the user's decision.
 <!-- SECTION:NOTES:END -->
