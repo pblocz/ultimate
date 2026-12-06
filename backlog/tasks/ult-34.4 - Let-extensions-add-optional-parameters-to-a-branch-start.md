@@ -1,10 +1,10 @@
 ---
 id: ULT-34.4
 title: Let extensions add optional parameters to a branch start
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-06T14:04:20Z'
-updated_date: '2026-12-06T22:27:05Z'
+updated_date: '2026-12-06T22:29:27Z'
 labels:
   - workflow
 milestone: m-0
@@ -125,4 +125,6 @@ Rejected: typed keys in a rebuilt tool schema: `parse` already checks each value
 Rejected: a `started` hook after the commit: not durable on a crash; the durable event replaces it.
 
 Correction: the approval date is 2026-12-06, not 2026-12-07.
+
+Implementation branch: #37950 (ultimate/2d418b-37950).
 <!-- SECTION:NOTES:END -->
