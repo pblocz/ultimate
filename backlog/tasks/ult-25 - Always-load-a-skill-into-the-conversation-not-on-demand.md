@@ -1,9 +1,11 @@
 ---
 id: ULT-25
 title: Always load a skill into the conversation, not on demand
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@ultimate'
 created_date: '2026-12-06T02:23:41Z'
+updated_date: '2026-12-06T02:29:33Z'
 labels:
   - skills
   - extension
@@ -36,3 +38,9 @@ Starting point: docs/settings.md, the Skills section, which describes the list a
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Started on 2026-12-06. Branch #12900 assesses the four open questions and proposes one design before it builds. No milestone fits today: m-0 is the Backlog extension, m-1 decouples coding and Git, m-2 is usage and limits, m-3 is the remote server UI. A skills milestone is the user's call.
+<!-- SECTION:NOTES:END -->
