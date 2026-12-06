@@ -4,7 +4,7 @@ title: Install the dependencies of a local folder package in settings
 status: In Progress
 assignee: []
 created_date: '2026-12-05T22:47:59Z'
-updated_date: '2026-12-06T02:34:58Z'
+updated_date: '2026-12-06T02:43:23Z'
 labels:
   - enhancement
 dependencies: []
@@ -76,4 +76,6 @@ Divergence: Pi's `docs/packages.md` says "Local packages are not installed or mo
 After landing, outside this task, in the stack checkout `/repo`: add the ddgs-search entry to this container's `~/.ultimate/settings.json`, and drop `/shared/startup/30-install-pi-claude-bridge.sh` once pi-claude-bridge is listed too. Neither is part of the source change.
 
 The user approved implementation in #12647. ULT-25 changes how skill text loads into conversations. It does not change extension package installs and is not a dependency of ULT-16.
+
+Implementation is ready for integration on branch `ult-16-local-packages`, commit `0b24800ee6d9f48d7d75dcc838e2b9bbac029087`. `pnpm check` and all 10 focused tests passed. Real npm and pnpm installs in a temporary folder installed the runtime dependency, omitted the dev dependency, and did not write to the parent workspace. The tests also cover the failure output and retry. The docs give the settings-relative example `./extensions/my-tool`; for ddgs-search in the user settings, use `./extensions/ddgs-search` or `~/.ultimate/extensions/ddgs-search` (not `~/ultimate/...` above). Keep the task In Progress until the change lands.
 <!-- SECTION:NOTES:END -->
