@@ -1,10 +1,10 @@
 ---
 id: ULT-29
 title: Pull and push from the Git chip, with an agent on conflict
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-06T12:42:13Z'
-updated_date: '2026-12-06T20:34:01Z'
+updated_date: '2026-12-06T20:35:04Z'
 labels:
   - ui
   - git
@@ -23,30 +23,30 @@ The user's words: "A follow up task can handle the pull and push, with an agent 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A sync of a branch that is only behind fast-forwards it, and its row then reads `in sync`. Check: `pnpm test:e2e extensions/project-git/test/e2e/chip.test.ts` builds a bare origin and two clones in a temporary folder, commits in the second, and asserts the first clone's `HEAD` is the new tip and its counts are `0 0`.
-- [ ] #2 A sync of a branch that is only ahead pushes it, and the origin's branch tip becomes that clone's `HEAD`. Check: the same e2e test.
-- [ ] #3 A sync of a diverged branch changes nothing in the checkout but the remote-tracking ref, leaves no `MERGE_HEAD`, and answers Git's message with `ask`. Check: the same e2e test compares `git rev-parse HEAD` and `git status --porcelain` before and after, and asserts the answer holds `Not possible to fast-forward`.
-- [ ] #4 A sync in a checkout whose local change the incoming commit would overwrite answers Git's message naming that path, and changes neither `HEAD` nor the working tree. Check: the same e2e test.
-- [ ] #5 The ask dialog shows Git's message with `Start a branch` and `Not now`, and `Not now` closes it and calls nothing. Check: `pnpm test extensions/project-git/test/web/chip.test.ts` renders the ask and calls the exported handlers with a mocked `@/sdk`.
-- [ ] #6 `Start a branch` calls `merge`, opens the conversation it returns, and shows the reason when `merge` rejects. Check: the same web test.
-- [ ] #7 `merge` creates one conversation from the `coordinator` definition, ownerless, labelled `chat`, with no parent and the repository root, gives it a worktree of that repository, and submits one input naming the repository, the folder, the branch, the upstream and Git's message. Check: `pnpm test extensions/project-git/test/sync.test.ts` with a stub host.
-- [ ] #8 A second `merge` for the same divergence creates no second conversation, and a newer divergence does. Check: `test/sync.test.ts`.
-- [ ] #9 `merge` answers a reason and creates no conversation when `subagents` or `workspaces` is not enabled. Check: `test/sync.test.ts`.
-- [ ] #10 Every counted row carries one Sync button, no row without a count carries one, and the button is disabled while its own sync runs. Check: `test/web/chip.test.ts` renders a counted row, a row without a count and a busy row.
-- [ ] #11 A sync joins the fetch running in that repository, a second click joins the sync already running, a `state` read during a sync starts no fetch, and a sync refuses while the lander is landing into that repository. Check: `test/sync.test.ts`, with a stub workspaces document that holds a landing entry.
-- [ ] #12 `sync` and `merge` are the extension's only user-only actions. Check: `test/sync.test.ts` asserts the exported `userActions`.
-- [ ] #13 Every change is inside `extensions/project-git`, and no Git enters the core. Check: `git diff --name-only` lists no other path, and `git diff --name-only -- server shared lib web` prints nothing, both run on the branch before the commit.
-- [ ] #14 The chip still works: `pnpm test extensions/project-git/` passes, and `pnpm check` passes (format, lint with the import boundaries, types and `pnpm deps`). Check: the two commands.
-- [ ] #15 `extensions/project-git/README.md` states the sync, the fast-forward rule, the ask on a failed pull, the agent it starts and its worktree, and the two user-only actions. Check: the section exists and names each of them.
-- [ ] #16 The popover at 390 px lists a row with its Sync button inside the phone's ⋯ popover. Check: a screenshot by the `verify-ui` skill, against this project's own tracked repositories.
+- [x] #1 A sync of a branch that is only behind fast-forwards it, and its row then reads `in sync`. Check: `pnpm test:e2e extensions/project-git/test/e2e/chip.test.ts` builds a bare origin and two clones in a temporary folder, commits in the second, and asserts the first clone's `HEAD` is the new tip and its counts are `0 0`.
+- [x] #2 A sync of a branch that is only ahead pushes it, and the origin's branch tip becomes that clone's `HEAD`. Check: the same e2e test.
+- [x] #3 A sync of a diverged branch changes nothing in the checkout but the remote-tracking ref, leaves no `MERGE_HEAD`, and answers Git's message with `ask`. Check: the same e2e test compares `git rev-parse HEAD` and `git status --porcelain` before and after, and asserts the answer holds `Not possible to fast-forward`.
+- [x] #4 A sync in a checkout whose local change the incoming commit would overwrite answers Git's message naming that path, and changes neither `HEAD` nor the working tree. Check: the same e2e test.
+- [x] #5 The ask dialog shows Git's message with `Start a branch` and `Not now`, and `Not now` closes it and calls nothing. Check: `pnpm test extensions/project-git/test/web/chip.test.ts` renders the ask and calls the exported handlers with a mocked `@/sdk`.
+- [x] #6 `Start a branch` calls `merge`, opens the conversation it returns, and shows the reason when `merge` rejects. Check: the same web test.
+- [x] #7 `merge` creates one conversation from the `coordinator` definition, ownerless, labelled `chat`, with no parent and the repository root, gives it a worktree of that repository, and submits one input naming the repository, the folder, the branch, the upstream and Git's message. Check: `pnpm test extensions/project-git/test/sync.test.ts` with a stub host.
+- [x] #8 A second `merge` for the same divergence creates no second conversation, and a newer divergence does. Check: `test/sync.test.ts`.
+- [x] #9 `merge` answers a reason and creates no conversation when `subagents` or `workspaces` is not enabled. Check: `test/sync.test.ts`.
+- [x] #10 Every counted row carries one Sync button, no row without a count carries one, and the button is disabled while its own sync runs. Check: `test/web/chip.test.ts` renders a counted row, a row without a count and a busy row.
+- [x] #11 A sync joins the fetch running in that repository, a second click joins the sync already running, a `state` read during a sync starts no fetch, and a sync refuses while the lander is landing into that repository. Check: `test/sync.test.ts`, with a stub workspaces document that holds a landing entry.
+- [x] #12 `sync` and `merge` are the extension's only user-only actions. Check: `test/sync.test.ts` asserts the exported `userActions`.
+- [x] #13 Every change is inside `extensions/project-git`, and no Git enters the core. Check: `git diff --name-only` lists no other path, and `git diff --name-only -- server shared lib web` prints nothing, both run on the branch before the commit.
+- [x] #14 The chip still works: `pnpm test extensions/project-git/` passes, and `pnpm check` passes (format, lint with the import boundaries, types and `pnpm deps`). Check: the two commands.
+- [x] #15 `extensions/project-git/README.md` states the sync, the fast-forward rule, the ask on a failed pull, the agent it starts and its worktree, and the two user-only actions. Check: the section exists and names each of them.
+- [x] #16 The popover at 390 px lists a row with its Sync button inside the phone's ⋯ popover. Check: a screenshot by the `verify-ui` skill, against this project's own tracked repositories.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -184,3 +184,22 @@ User direction in #30876: keep the approved Git commands and follow repository c
 
 Pre-submit audit #32225 passed evidence and scope for `7a06f146`. All 16 criteria have evidence: 4 Git e2e tests, 46 fast tests, `pnpm check`, and a clean nine-file diff limited to `extensions/project-git`. Chromium at 390 px showed the two Sync buttons in More status for `/repo` and `/repo/src` in light and dark. A separate preview with temporary repositories showed the failed-pull dialog; Not now closed it, and Start a branch opened a conversation with a prepared worktree. No Git writes ran against the real tracked repositories in the preview. The merge offer is in memory; if the server restarts while the dialog is open, run Sync again. Close ULT-29 only after the landing is confirmed.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 9d5100bc on ulti-agent-main from commit 7a06f146, one submission from #30876 (#30876-7a06f14-mxcaul60). Not pushed.
+
+Every counted repository row now carries one Sync button. Sync waits for the fetch in that repository, joins a running sync, and refuses while the lander holds the write turn. It runs `git pull --ff-only --quiet`, then `git -c push.default=simple push --quiet` when the branch is ahead. A failed pull opens a dialog with Git's message, Not now closes it, and Start a branch creates one ownerless coordinator conversation with a worktree of that repository to merge the upstream and ask the user about conflicts. `sync` and `merge` are the extension's only user-only actions.
+
+Evidence, run by me on the landed checkout:
+- `CI=true pnpm test extensions/project-git/`: 5 files, 46 tests pass (sync 7, web/chip 17, state 6, tracked 10, web/label 6).
+- `CI=true pnpm test:e2e extensions/project-git/test/e2e/chip.test.ts`: 4 tests pass, including the fast-forward of a behind clone and the push of an ahead one, after which the row reads in sync.
+- `CI=true pnpm check`: format, lint with the import boundaries, types and pnpm deps pass (68 extensions, 156 edges, no cycles; 40 Pi couplings).
+- `git show --name-only 7a06f146` lists nine files, all under `extensions/project-git`, and no path outside it.
+- `extensions/project-git/README.md` section "Sync and merge" states the fast-forward rule, the dialog, the coordinator worktree and the two user-only actions.
+
+Evidence from the branch, recorded by pre-submit audit #32225: the dialog and buttons in the Chromium previews, and the 390 px screenshot with the two Sync buttons inside the phone's More status popover. No Git writes ran against the real tracked repositories in the preview.
+
+Known limit: the merge offer lives in memory, so if the server restarts while the dialog is open, run Sync again.
+<!-- SECTION:FINAL_SUMMARY:END -->
