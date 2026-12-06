@@ -4,7 +4,7 @@ title: Pull and push from the Git chip, with an agent on conflict
 status: In progress
 assignee: []
 created_date: '2026-12-06T12:42:13Z'
-updated_date: '2026-12-06T20:13:16Z'
+updated_date: '2026-12-06T20:15:05Z'
 labels:
   - ui
   - git
@@ -177,4 +177,6 @@ Rejected: hiding the branch button for a repository the project does not list in
 Rejected: a toast or a dialog line inside the popover for the ask: the user chose a modal dialog.
 
 Implementation branch: #30876 (`ultimate/2d418b-30876`).
+
+Scope change approved by the user in #30876, question 285: allow the per-repository attempt record and its helpers in state.ts to change so Sync and Fetch can share one guard. Keep the existing fetch schedule, commands, and row counts. This replaces the plan's `state.ts: reason() only` limit; acceptance criteria and milestone/dependencies remain the same.
 <!-- SECTION:NOTES:END -->
