@@ -18,7 +18,11 @@ It also supplies `principles` and top-level `shared_checkout` advice outside ord
 A `chat` label on a conversation or its ownership/history ancestor keeps that conversation outside those two sections.
 The generic prompt no longer supplies coding principles or Git commands for reload checks.
 
-`project_context` reads the Ultimate user instruction file and applicable workspace instructions on each request.
+`project_context` reads the Ultimate user instruction file and applicable workspace instructions on each request, each
+file once: the user's `AGENTS.md`, the project's from its root up, then those from the conversation's `cwd` up. A `cwd` in
+the project's repository or one of its checkouts reads only its own files, so a checkout's copy of the project's
+`AGENTS.md` replaces the project's; a folder in another repository (a submodule, a folder outside the project) adds its
+files after the project's. A standalone profile's "Instructions changed" check hashes the same files.
 This includes forks and owned children, whose persona instruction snapshots do not refresh. The shared user file
 can supply reduced STE rules without a file reader. The full `asd-ste100` skill loads only on demand.
 

@@ -26,6 +26,20 @@ folder is `empty`; once the project can be isolated, it stands the lander if the
 without a restart. `setupGit` makes an empty folder isolatable (`git init` where needed, then an empty first commit) and
 refuses a folder with files, whose first commit is a judgement for an agent; onboarding's Git card offers both.
 
+**Other repositories.** A checkout is made from the repository that holds its folder: a branch on `src/` gets a checkout
+of the `src` repository, not of the project. The project's repository and its checkouts use the project's settings.
+Another repository (a submodule, a folder outside the project) is isolated only when the project's `folders` setting
+lists it (`docs/settings.md`); its entry's `isolates` and `lander` replace the project's for its checkouts, its lander
+and its sweep. Without an entry, a `branch-start` without a requirement stays in the shared folder with the reason
+`<folder> is another repository; list it in the project's folders setting to isolate it`, an ad hoc writable child shares
+its parent's folder with the same note, and an explicit worktree fails with it; `submit`, and the lander before it
+integrates, refuse a checkout of a repository the project stopped listing. The repository's own `.ultimate/` is
+never read. Its record and queue entries carry `folder`, the name the project gives it; its lander is titled
+`@lander <folder>`; its `workspaces.landed` events carry `repository: { folder, github }`, so landing cards link to its
+own GitHub repository. A landing in a submodule of the project's repository lands only the submodule: its report adds
+`<folder> is now ahead of the project's pointer; commit the pointer in the project.` While the project's lander moves a
+submodule's branch, it holds that submodule repository's write turn too, so the two landers take turns.
+
 Each conversation has one record in the root `ultimate.workspaces` document.
 Its path is `<home>/worktrees/<conversationId>`; its branch includes the home hash and conversation ID.
 Where checkouts live and how they are made can be configured in the project's settings, for repositories whose

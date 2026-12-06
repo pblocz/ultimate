@@ -1,7 +1,6 @@
 import { configure, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import { exec } from '@ultimate/lib/exec.ts'
 import { git } from 'ultimate-project-git-support/run'
-import { isolatable } from 'ultimate-project-git-support/checkout'
 import type { ChildOperations } from '@ultimate/ext/subagents/api.ts'
 import { ChannelError } from '@ultimate/shared/channel-host.ts'
 import type { PersonaApplicationService } from '@ultimate/shared/persona-application.ts'
@@ -10,6 +9,7 @@ import type { WorkspaceService } from './api.ts'
 import { Workspaces } from './workspaces.ts'
 import type { workspaces as workspaceRuntime } from './workspaces.ts'
 import type { Workspace } from './types.ts'
+import { isolation } from './repository.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 
 export const workspaceNotReady = (workspace: Workspace) =>
@@ -21,7 +21,7 @@ const instructionsFor = (workspace: Workspace, instructions: string) =>
 /** Apply worktree policy inside the persona caller's transaction. */
 export function workspacePersona(
   workspaces: Pick<ReturnType<typeof workspaceRuntime>, 'create' | 'get' | 'ready'>,
-  host: Pick<ExtensionHost, 'harness' | 'metadata'>,
+  host: Pick<ExtensionHost, 'harness' | 'metadata' | 'projectRoot' | 'projectSettings'>,
 ): PersonaApplicationService {
   return {
     accepts: (requirement) => requirement === 'worktree',
@@ -36,7 +36,7 @@ export function workspacePersona(
       if (requirement !== undefined) isolate = requirement === 'worktree'
       else if (kind === 'branch-start') {
         // A branch uses the shared folder where no checkout can be made; its caller reports why.
-        const checkout = await isolatable(cwd)
+        const checkout = await isolation(host, cwd)
         if ('reason' in checkout) return sharedFolderNote(checkout.reason)
         isolate = true
       } else
@@ -45,6 +45,11 @@ export function workspacePersona(
           input.adhoc &&
           ['edit', 'write'].some((tool) => !definition?.tools || definition.tools.includes(tool))
       if (!isolate) return undefined
+      if (requirement === undefined && kind === 'child-start') {
+        // A writable child of a conversation in a repository the project does not list shares its folder, as its parent.
+        const checkout = await isolation(host, cwd)
+        if ('unlisted' in checkout) return `\n${sharedFolderNote(checkout.reason)}`
+      }
       const warning =
         kind === 'child-start' && (await git(cwd, 'status', '--porcelain'))
           ? '\nWarning: parent has uncommitted changes; they are not in the worktree.'

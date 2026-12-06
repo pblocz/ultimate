@@ -57,6 +57,11 @@ export type LandedData = {
   paths: string[]
   /** `<remote>/<target>` it was pushed to; absent when not pushed or the push failed. */
   pushed?: string
+  /**
+   * The repository it landed in when that is not the project's: the folder that names it (relative to the project root,
+   * absolute outside it) and its `github.com/<owner>/<repo>`, null off GitHub.
+   */
+  repository?: { folder: string; github: string | null }
 }
 /**
  * The lander landed a submission: the target moved to `sha`. Emitted in the commit that records the outcome, also when

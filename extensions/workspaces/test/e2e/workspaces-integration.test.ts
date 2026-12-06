@@ -3547,3 +3547,180 @@ it.concurrent('brings the submodule of a moved remote superproject that bumps it
   await git(bare, 'merge-base', '--is-ancestor', tip, landed)
   expect(await git(sub, 'rev-parse', 'main')).toBe(bumped)
 })
+
+/** A submodule `lib` of the project's repository, a repository of its own on `main`; its real path. */
+async function withLib(f: Awaited<ReturnType<typeof fixture>>) {
+  const origin = join(f.directory, 'lib-origin')
+  await mkdir(origin)
+  await git(origin, 'init', '-b', 'main')
+  await git(origin, 'config', 'user.email', 'test@example.com')
+  await git(origin, 'config', 'user.name', 'Test')
+  await writeFile(join(origin, 'lib.txt'), 'lib')
+  await git(origin, 'add', '.')
+  await git(origin, 'commit', '-m', 'lib')
+  await git(f.projectRoot, '-c', 'protocol.file.allow=always', 'submodule', 'add', origin, 'lib')
+  await git(f.projectRoot, 'commit', '-m', 'add lib')
+  const lib = await realpath(join(f.projectRoot, 'lib'))
+  await git(lib, 'config', 'user.email', 'test@example.com')
+  await git(lib, 'config', 'user.name', 'Test')
+  return lib
+}
+/** A conversation isolated in `cwd`, with an entry to submit from. */
+async function createIn(f: Awaited<ReturnType<typeof fixture>>, cwd: string) {
+  const { id } = await actions.create({ cwd }, { host: f.host } as ActionContext)
+  await f.opened.harness.commit(
+    (tx) => tx.appendEntry(id, { kind: 'test.submission', data: {} }),
+    context,
+  )
+  await f.service.ready(id, context)
+  return { id, workspace: (await f.service.get(id, context))! }
+}
+
+it.concurrent('lands a submodule listed in folders on its own, with its own checks and lander', async () => {
+  const f = await fixture()
+  const lib = await withLib(f)
+  // The project's checks would refuse every landing: the submodule's entry replaces them.
+  f.host.projectSettings = async () => ({
+    lander: { checks: ['false'] },
+    folders: { lib: { lander: { checks: ['test -f lib.txt'] } } },
+  })
+  const pointer = await git(f.projectRoot, 'rev-parse', 'HEAD:lib')
+  const { id, workspace } = await createIn(f, lib)
+  expect(workspace).toMatchObject({ source: lib, target: 'main', folder: 'lib', state: 'ready' })
+  expect(await git(workspace.path, 'rev-parse', '--show-toplevel')).toBe(workspace.path)
+  await commit(workspace.path, 'feature.txt')
+  await f.service.submit(id, 'None', context)
+  const [report] = await submitted(f, id)
+  expect(report).toContain('landed as')
+  expect(report).toContain(
+    "lib is now ahead of the project's pointer; commit the pointer in the project.",
+  )
+  expect(await readFile(join(lib, 'feature.txt'), 'utf8')).toBe('feature.txt')
+  // The project's repository did not move: only its pointer is behind now.
+  expect(await git(f.projectRoot, 'rev-parse', 'HEAD:lib')).toBe(pointer)
+  expect(await git(f.projectRoot, 'status', '--porcelain')).toBe('M lib')
+  const index = (await f.opened.harness.snapshot(Workspaces, ROOT_CONVERSATION_ID, context))!
+  const own = index.landerConversations[lib] as ConversationId
+  expect((await f.opened.harness.snapshot(Metadata, own, context))?.title).toBe('@lander lib')
+  const [landing] = await f.host.eventLog.recent({ events: [SubmissionLanded] })
+  expect(landing.data.repository).toEqual({ folder: 'lib', github: null })
+})
+
+it.concurrent('refuses to land a repository the project stopped listing', async () => {
+  const f = await fixture()
+  const lib = await withLib(f)
+  f.host.projectSettings = async () => ({ folders: { lib: {} } })
+  const { id, workspace } = await createIn(f, lib)
+  await commit(workspace.path, 'feature.txt')
+  const tip = await git(lib, 'rev-parse', 'main')
+  f.host.projectSettings = async () => ({})
+  await expect(f.service.submit(id, 'None', context)).rejects.toThrow(
+    "lib is another repository; list it in the project's folders setting to isolate it",
+  )
+  expect(await git(lib, 'rev-parse', 'main')).toBe(tip)
+})
+
+it.concurrent('isolates a writable child of a checkout of a listed repository in that repository', async () => {
+  const f = await fixture()
+  const lib = await withLib(f)
+  f.host.projectSettings = async () => ({ folders: { lib: {} } })
+  const { workspace: parent } = await createIn(f, lib)
+  const persona = f.host.want(PersonaApplication)!
+  const child = await f.opened.harness.commit(async (tx) => {
+    const conversation = await tx.createConversation({ ownership: { kind: 'ownerless' } })
+    await persona.apply(
+      tx,
+      conversation.id,
+      {
+        kind: 'child-start',
+        adhoc: true,
+        definition: undefined,
+        cwd: parent.path,
+        instructions: 'Work.',
+      },
+      context,
+    )
+    return conversation.id
+  }, context)
+  await f.service.ready(child, context)
+  expect(await f.service.get(child, context)).toMatchObject({
+    source: parent.path,
+    target: parent.branch,
+    folder: 'lib',
+    state: 'ready',
+  })
+})
+
+it.concurrent('names a repository in folders only by its top folder', async () => {
+  const f = await fixture()
+  const lib = await withLib(f)
+  await mkdir(join(lib, 'deep'))
+  await writeFile(join(lib, 'deep/file.txt'), 'deep')
+  f.host.projectSettings = async () => ({ folders: { 'lib/deep': {} } })
+  await expect(actions.create({ cwd: lib }, { host: f.host } as ActionContext)).rejects.toThrow(
+    'lib is another repository',
+  )
+})
+
+it.concurrent('lands a submission on lib and a project submission that moves lib, both kept', async () => {
+  const f = await fixture()
+  const lib = await withLib(f)
+  f.host.projectSettings = async () => ({ folders: { lib: {} } })
+  const project = await createIn(f, f.projectRoot)
+  const own = await createIn(f, lib)
+  await commit(join(project.workspace.path, 'lib'), 'from-project.txt')
+  await git(project.workspace.path, 'add', 'lib')
+  await git(project.workspace.path, 'commit', '-m', 'bump lib')
+  await commit(own.workspace.path, 'from-lib.txt')
+  // Two landers write lib's main: the project's moves it with the pointer, lib's own lands on it.
+  await Promise.all([
+    f.service.submit(project.id, 'None', context),
+    f.service.submit(own.id, 'None', context),
+  ])
+  expect((await submitted(f, project.id)).at(-1)).toContain('landed as')
+  expect((await submitted(f, own.id)).at(-1)).toContain('landed as')
+  expect(await readFile(join(lib, 'from-project.txt'), 'utf8')).toBe('from-project.txt')
+  expect(await readFile(join(lib, 'from-lib.txt'), 'utf8')).toBe('from-lib.txt')
+})
+
+it.concurrent('isolates another repository only when folders lists it', async () => {
+  const f = await fixture()
+  const lib = await withLib(f)
+  const reason = "lib is another repository; list it in the project's folders setting to isolate it"
+  await expect(actions.create({ cwd: lib }, { host: f.host } as ActionContext)).rejects.toThrow(
+    reason,
+  )
+  // A branch that leaves isolation to the provider shares the folder and learns why.
+  const persona = f.host.want(PersonaApplication)!
+  const note = await f.opened.harness.commit(async (tx) => {
+    const conversation = await tx.createConversation({ ownership: { kind: 'ownerless' } })
+    return persona.apply(
+      tx,
+      conversation.id,
+      { kind: 'branch-start', definition: undefined, cwd: lib, instructions: 'Work.' },
+      context,
+    )
+  }, context)
+  expect(note).toBe(`Shared folder: ${reason}`)
+  // A folder in the project's own repository needs no entry, and opens in that folder of the checkout.
+  await mkdir(join(f.projectRoot, 'docs'))
+  const { workspace } = await createIn(f, join(f.projectRoot, 'docs'))
+  expect(workspace.source).toBe(await realpath(f.projectRoot))
+  expect(workspace.folder).toBeUndefined()
+})
+
+it.concurrent('sweeps unrecorded checkouts of a repository folders lists', async () => {
+  const f = await fixture()
+  const lib = await withLib(f)
+  f.host.projectSettings = async () => ({ folders: { lib: {} } })
+  await mkdir(join(f.home, 'worktrees'), { recursive: true })
+  const clean = join(f.home, 'worktrees', '997')
+  const dirty = join(f.home, 'worktrees', '996')
+  await git(lib, 'worktree', 'add', clean, '-b', 'ultimate/x-997')
+  await git(lib, 'worktree', 'add', dirty, '-b', 'ultimate/x-996')
+  await writeFile(join(dirty, 'draft.txt'), 'draft')
+  expect(await f.service.sweep(context)).toEqual([dirty])
+  await expect(access(clean)).rejects.toThrow('ENOENT')
+  expect(await git(lib, 'branch', '--list', 'ultimate/x-997')).toBe('')
+  expect(await readFile(join(dirty, 'draft.txt'), 'utf8')).toBe('draft')
+})

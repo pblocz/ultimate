@@ -124,14 +124,15 @@ Talk to `@ultimate` in its own conversation (its row in the coding workflow's pr
 top-bar button). It is the standing
 orchestrator, not a coding worker. Model-facing text names standing senders `#12 (@ultimate)`, user replies `user`.
 
-`branch { prompt, title?, root?, isolated?, images? }` (deferred; offered to definitions that name it) starts a
+`branch { prompt, title?, root?, path?, isolated?, images? }` (deferred; offered to definitions that name it) starts a
 lineage branch from the explicit root, else the caller's tree root, else the only root, and sends the prompt as a
 `reply: false` first message; it returns the branch and message ids. `title` (one line, at most 60 characters) names it
 until its summary does. The branch runs the `coordinator` definition (instructions, pinned model and thinking when its
 provider has a login, else the default model) with the caller's tools, labelled `coordinator`, and its caller is
 recorded in `board.started`. Omit `isolated` to isolate the branch when the folder can be isolated, as the coordinator
-definition asks; `true` requires a worktree and fails without one; `false` uses the shared folder. The result says where
-the branch runs, and its card shows it. A side chat's branch follows the same rules, and the note it leaves in main names
+definition asks; `true` requires a worktree and fails without one; `false` uses the shared folder. `path` names the
+folder the branch works in, relative to the project root (see `extensions/coding-workflow/README.md`). The result says
+where the branch runs (`in a worktree of src`, `in the shared folder: <reason>`), and its card shows it. A side chat's branch follows the same rules, and the note it leaves in main names
 the mode.
 
 A branch asks its starter for a decision with `agent_message`. The starter answers with `agent_message {re}`. The branch can then use `ask_user` in its own conversation.

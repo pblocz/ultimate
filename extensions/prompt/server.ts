@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
-import { readdir, readFile } from 'node:fs/promises'
-import { join, relative } from 'node:path'
+import { readdir, readFile, realpath, stat } from 'node:fs/promises'
+import { dirname, join, relative, resolve } from 'node:path'
 import { formatSkillsForPrompt, loadProjectContextFiles } from '@earendil-works/pi-coding-agent'
 import {
   AgentDoc,
@@ -61,6 +61,52 @@ export function buildNote(
 
 const digest = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 16)
 
+/**
+ * The Git directory the repository of `cwd` shares with all its checkouts, read from `.git` as Pi's context loader
+ * reads it; undefined outside Git.
+ */
+async function repositoryDir(cwd: string): Promise<string | undefined> {
+  for (let dir = resolve(cwd); ; dir = dirname(dir)) {
+    const dotGit = join(dir, '.git')
+    const found = await stat(dotGit).catch(
+      // No `.git` here: the repository, if any, is further up.
+      () => undefined,
+    )
+    if (found?.isDirectory()) return realpath(dotGit)
+    if (found?.isFile()) {
+      const line = (await readFile(dotGit, 'utf8')).trim()
+      if (!line.startsWith('gitdir: ')) return undefined
+      const gitDir = resolve(dir, line.slice('gitdir: '.length).trim())
+      // A linked worktree names the repository's own directory; a submodule's Git directory is its own.
+      const common = await readFile(join(gitDir, 'commondir'), 'utf8').catch(() => undefined)
+      return realpath(common === undefined ? gitDir : resolve(gitDir, common.trim())).catch(
+        // A checkout whose Git directory is gone belongs to no repository.
+        () => undefined,
+      )
+    }
+    if (dirname(dir) === dir) return undefined
+  }
+}
+
+/**
+ * The instruction files a conversation working in `cwd` reads, each once: the user's, the project's from its root up,
+ * then the folder's from `cwd` up. A folder in the project's repository or one of its checkouts reads only its own,
+ * as Pi loads them: a checkout's copy of the project's files replaces the project's.
+ */
+export async function contextFiles(
+  host: Pick<ExtensionHost, 'projectRoot' | 'userHome'>,
+  cwd: string,
+) {
+  const agentDir = join(host.userHome, '.ultimate')
+  const own = loadProjectContextFiles({ cwd, agentDir })
+  if (cwd === host.projectRoot) return own
+  const repository = await repositoryDir(cwd)
+  if (repository !== undefined && repository === (await repositoryDir(host.projectRoot))) return own
+  const project = loadProjectContextFiles({ cwd: host.projectRoot, agentDir })
+  const loaded = new Set(project.map((file) => file.path))
+  return [...project, ...own.filter((file) => !loaded.has(file.path))]
+}
+
 /** The clone's docs and bundled definitions, including definitions in enabled extensions. */
 async function cloneDocs(host: ExtensionHost, files: Record<string, string>) {
   const listed = async (folder: string) =>
@@ -120,17 +166,17 @@ async function instructionChanges(
       .want(PersonaApplication)
       ?.refreshInstructions?.(tx, conversationId, definition.instructions)) ??
     definition.instructions
-  const reapplied = (await tx.doc(AgentDoc, conversationId)).instructions !== text
+  const agent = await tx.doc(AgentDoc, conversationId)
+  // The folder it works in, read before the configuration below writes.
+  const cwd = agent.cwd ?? host.projectRoot
+  const reapplied = agent.instructions !== text
   if (reapplied) await configure(tx, conversationId, { instructions: text })
   // Keyed by absolute path, so the project's and the clone's AGENTS.md stay apart (and are one file when the clone is
   // the project).
   const files: Record<string, string> = {}
   await cloneDocs(host, files)
-  for (const file of loadProjectContextFiles({
-    cwd: host.projectRoot,
-    agentDir: join(host.userHome, '.ultimate'),
-  }))
-    files[file.path] = digest(file.content)
+  // The files its prompt reads, from the folder it works in.
+  for (const file of await contextFiles(host, cwd)) files[file.path] = digest(file.content)
   // The file was just parsed; one removed since then hashes as empty and counts as changed.
   const own = [definition.path, ...(definition.overlays ?? [])]
   for (const path of own) files[path] = digest(await readFile(path, 'utf8').catch(() => ''))
@@ -263,11 +309,8 @@ export default function prompt(host: ExtensionHost) {
           "- Give the result first. Use short paragraphs and lists when helpful. If the format matters, follow the user's requested format.",
         ].join('\n')
       }),
-      section('project_context', (input) =>
-        loadProjectContextFiles({
-          cwd: input.env?.cwd ?? input.agent.cwd ?? host.projectRoot,
-          agentDir: join(host.userHome, '.ultimate'),
-        })
+      section('project_context', async (input) =>
+        (await contextFiles(host, input.env?.cwd ?? input.agent.cwd ?? host.projectRoot))
           .map(
             (file) =>
               `<project_instructions path="${file.path}">\n${file.content}\n</project_instructions>`,

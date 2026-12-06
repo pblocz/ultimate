@@ -44,8 +44,14 @@ async function mainOf(
     : tx
       ? (await tx.doc(service.doc, ROOT_CONVERSATION_ID)).items[String(id)]
       : await service.get(id, ctx)
-  const cwd = workspace?.source ?? host.projectRoot
-  // A shared conversation follows the branch the project checkout is on, like a workspace's target.
+  // A shared conversation follows the repository of its own folder: the project's, or the one a branch was started in.
+  const cwd =
+    workspace?.source ??
+    (tx
+      ? (await tx.doc(AgentDoc, id)).cwd
+      : (await host.harness().snapshot(AgentDoc, id, ctx))?.cwd) ??
+    host.projectRoot
+  // A shared conversation follows the branch its checkout is on, like a workspace's target.
   const target =
     workspace?.target ??
     (await git(cwd, 'symbolic-ref', '--quiet', '--short', 'HEAD').catch(() => ''))

@@ -12,7 +12,9 @@ commands when set (`extensions/workspaces/README.md`). A branch started in a sub
 subfolder. A folder that is not a Git repository, or has no first commit, gives a branch the shared folder instead, and
 the tool result names the reason; `isolated: true` on the `branch` tool requires a worktree and fails there. Branching
 itself needs neither Git nor `workspaces`: lineage only forks, and the workflow applies isolation through
-`ultimate.persona-application`.
+`ultimate.persona-application`. `branch { path }` points a branch at another folder: isolation then happens in that
+folder's repository, with its own lander, when it is the project's or the project's `folders` setting lists it. A branch
+on a submodule lands only the submodule; commit the pointer in the project afterwards.
 `workspace status` shows its tip and the original checkout's tip.
 Read worker reports and diffs; rerun checks only for missing or thin evidence, reported failures, changes crossing
 workers, `server/` or `shared/` changes, or surprises in the diff, then land and call `workspace submit`.

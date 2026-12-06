@@ -171,15 +171,17 @@ const name = 'min-w-0 truncate font-sans text-[12px] text-foreground/85'
 type Props<T> = { event: EventRecord<EventData<T>>; now: number }
 
 function Landing({ event, now }: Props<typeof SubmissionLanded>) {
-  const github = useGithubRepo()
+  const project = useGithubRepo()
   const landing = event.data
+  // A landing in another repository than the project's links to that repository.
+  const github = landing.repository ? landing.repository.github : project
   return (
     <Row
       event={event}
       icon={<GitMergeIcon className={cn(iconClass, 'text-success')} />}
       now={now}
       target={{ conversation: landing.conversationId, entry: landing.at }}
-      title={`Landed ${landing.sha.slice(0, 7)} on ${landing.target}${landing.title ? ` · ${landing.title}` : ''}`}
+      title={`Landed ${landing.sha.slice(0, 7)} on ${landing.target}${landing.repository ? ` in ${landing.repository.folder}` : ''}${landing.title ? ` · ${landing.title}` : ''}`}
       trailing={
         <CommitCount
           className="text-muted-foreground/80"

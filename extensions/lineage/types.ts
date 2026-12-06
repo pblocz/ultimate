@@ -15,7 +15,9 @@ export type RootEvent = {
       feature?: string
       title?: string
       from?: number
-      /** `https://diffshub.com/<owner>/<repo>/compare/<base>...<sha>`, when `origin` is on GitHub. */
+      /** The repository it landed in when that is not the project's: its folder and GitHub name. */
+      repository?: { folder: string; github: string | null }
+      /** `https://diffshub.com/<owner>/<repo>/compare/<base>...<sha>`, when its repository is on GitHub. */
       compare?: string
     }
   | { type: 'note'; from?: number; text: string }

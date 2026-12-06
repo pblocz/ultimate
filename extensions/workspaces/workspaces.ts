@@ -46,6 +46,8 @@ import {
   unlanded,
 } from './submodules.ts'
 import { contains, createLander, landerCheckout, landerPath, legacyReport, log } from './lander.ts'
+import { isolation, landingRepository, repositoryOf, unlisted } from './repository.ts'
+import { readFolders } from '@ultimate/lib/folders-settings.ts'
 import type {
   LandResult,
   SubmitResult,
@@ -239,7 +241,10 @@ export function workspaces(host: Host) {
     'workspaces.disk',
     (): { last?: WorkspaceDisk; running?: Promise<WorkspaceDisk> } => ({}),
   )
+  /** The settings of the repository of checkout `source`: the project's, or its `folders` entry's. */
+  const settingsFor = async (source: string) => (await repositoryOf(host, source)).settings
   const Lander = createLander(host, Workspaces, serial, {
+    repository: (source) => landingRepository(host, source),
     starter: async (id, context) => host.want(Branches)?.starter(id, context),
     conclude: (tx, id, beforeWrite) =>
       host.need(ConversationsApi).concludeIn(tx, [id], { beforeWrite }),
@@ -260,9 +265,9 @@ export function workspaces(host: Host) {
     started.add(index.landers[source])
   }
   /**
-   * The lander conversation of `source`, created once with title "@lander" and label `lander`, and marked standing so
-   * it is never concluded; its cwd is the lander's checkout. Reads before writes, as a transaction requires: call it
-   * before anything else writes.
+   * The lander conversation of `source`, created once with title "@lander" ("@lander <folder>" for another repository
+   * than the project's) and label `lander`, and marked standing so it is never concluded; its cwd is the lander's
+   * checkout. Reads before writes, as a transaction requires: call it before anything else writes.
    */
   async function ensureLander(
     tx: Tx,
@@ -271,17 +276,20 @@ export function workspaces(host: Host) {
     target: string,
     /** `landerPath()` of `source`, resolved before the transaction. */
     path: string,
+    /** The folder that names another repository than the project's. */
+    folder?: string,
   ) {
+    const title = folder === undefined ? '@lander' : `@lander ${folder}`
     const known = index.landerConversations[source] as ConversationId | undefined
     if (known !== undefined && (await tx.conversation(known))) {
-      ;(await tx.doc(host.metadata, known)).title = '@lander'
+      ;(await tx.doc(host.metadata, known)).title = title
       await host.need(ConversationsApi).setStanding(tx, known, true)
       return known
     }
     const lander = (await tx.createConversation({ ownership: { kind: 'ownerless' } })).id
     await configure(tx, lander, { cwd: path })
     Object.assign(await tx.doc(host.metadata, lander), {
-      title: '@lander',
+      title,
       label: 'lander',
     })
     await host.need(ConversationsApi).setStanding(tx, lander, true)
@@ -303,7 +311,7 @@ export function workspaces(host: Host) {
     const { source, target } = 'source' in checkout ? checkout : {}
     // The conversation's cwd exists from the start, at the target tip, so it can answer before any submission.
     const path =
-      source && target && (await landerCheckout(host.home, source, await host.projectSettings()))
+      source && target && (await landerCheckout(host.home, source, await settingsFor(source)))
     await host.harness().commit(async (tx) => {
       const index = await tx.doc(Workspaces, ROOT_CONVERSATION_ID)
       const landers: ConversationId[] = []
@@ -367,7 +375,7 @@ export function workspaces(host: Host) {
                 .find((entry) => entry.split('\n').includes(`worktree ${workspace.path}`))
             let registered = await list()
             const resumed = await runtime.memo<boolean>('started', context)
-            const settings = await host.projectSettings()
+            const settings = await settingsFor(workspace.source)
             // A crash during a configured add command can leave its half-made checkout. It is this preparation's own:
             // `started` is recorded only after the path was found free. Clear it and run the command again.
             if (
@@ -426,7 +434,7 @@ export function workspaces(host: Host) {
           await setup(
             workspace.source,
             workspace.path,
-            await host.projectSettings(),
+            await settingsFor(workspace.source),
             runtime.signal,
           )
           await runtime.commit(async (tx) => {
@@ -448,7 +456,7 @@ export function workspaces(host: Host) {
             if (created) {
               if (registered)
                 await removeCheckout(
-                  await host.projectSettings(),
+                  await settingsFor(workspace.source),
                   workspace.source,
                   workspace.path,
                   treeName(workspace.branch),
@@ -590,7 +598,7 @@ export function workspaces(host: Host) {
         // Never force: Git refuses uncommitted changes made since the status check; with submodules the same check runs
         // inside each of them before the one `--force` Git needs for them.
         await removeCheckout(
-          await host.projectSettings(),
+          await settingsFor(workspace.source),
           workspace.source,
           workspace.path,
           treeName(workspace.branch),
@@ -710,7 +718,9 @@ export function workspaces(host: Host) {
   /**
    * Remove checkouts in `<home>/worktrees` that no record of this chapter knows: an earlier chapter made them, and its
    * concluded list is gone with it. Each must be a clean, registered worktree whose branch keeps its commits; one with
-   * uncommitted changes or detached commits stays. Configured checkout paths are left to their owner.
+   * uncommitted changes or detached commits stays. Configured checkout paths are left to their owner. Each repository
+   * a checkout can come from judges its own: the project's, each one the project's `folders` setting lists, and each
+   * one with a lander.
    */
   async function sweep(context: Context, signal?: AbortSignal) {
     const directory = join(host.home, 'worktrees')
@@ -720,17 +730,27 @@ export function workspaces(host: Host) {
       throw error
     })
     if (!names.length) return []
-    const checkout = await isolatable(host.projectRoot)
-    if ('reason' in checkout) return []
-    const { source, target } = checkout
     const index = await host.harness().snapshot(Workspaces, ROOT_CONVERSATION_ID, context)
+    const folders = await readFolders(await host.projectSettings(), host.projectRoot)
+    // The project's first, so its checkouts are judged against its target, as before other repositories counted.
+    const repositories = new Map<string, string>()
+    for (const folder of [
+      host.projectRoot,
+      ...folders.keys(),
+      ...Object.keys(index?.landerConversations ?? {}),
+    ]) {
+      const checkout = await isolatable(folder)
+      if ('source' in checkout && !repositories.has(checkout.source))
+        repositories.set(checkout.source, checkout.target)
+    }
+    if (!repositories.size) return []
     // Recorded checkouts and every source's lander checkout, which a configured layout may put in this folder.
     const known = new Set([
       ...Object.values(index?.items ?? {}).map((workspace) => workspace.path),
       ...(await Promise.all(
-        [...new Set([source, ...Object.keys(index?.landerConversations ?? {})])].map(
-          async (lander) => landerPath(host.home, lander, await host.projectSettings()),
-        ),
+        [
+          ...new Set([...repositories.keys(), ...Object.keys(index?.landerConversations ?? {})]),
+        ].map(async (lander) => landerPath(host.home, lander, await settingsFor(lander))),
       )),
     ])
     const root = await realpath(directory)
@@ -739,27 +759,31 @@ export function workspaces(host: Host) {
       if (signal?.aborted) break
       const path = join(root, name)
       if (known.has(path)) continue
-      await serial(source, async () => {
-        const record = (await git(source, 'worktree', 'list', '--porcelain'))
-          .split('\n\n')
-          .map((lines) => lines.split('\n'))
-          .find((lines) => lines[0] === `worktree ${path}`)
-        // Not a worktree of this project: not ours to judge.
-        if (!record) return
-        const branch = record
-          .find((line) => line.startsWith('branch refs/heads/'))
-          ?.slice('branch refs/heads/'.length)
-        // A detached checkout counts its HEAD's commits not on the target as work only it holds.
-        const work = await atRisk(0 as ConversationId, { path, branch: branch ?? '', target })
-        if (work.uncommitted || work.unlanded) {
-          kept.push(path)
-          return
-        }
-        await removeWorktree(source, path, branch)
-        if (branch && (await contains(source, branch, target)))
-          await git(source, 'branch', '-D', branch)
-        if (branch) await dropMerged(source, branch)
-      })
+      for (const [source, target] of repositories) {
+        const judged = await serial(source, async () => {
+          const record = (await git(source, 'worktree', 'list', '--porcelain'))
+            .split('\n\n')
+            .map((lines) => lines.split('\n'))
+            .find((lines) => lines[0] === `worktree ${path}`)
+          // Not a worktree of this repository: not its to judge.
+          if (!record) return false
+          const branch = record
+            .find((line) => line.startsWith('branch refs/heads/'))
+            ?.slice('branch refs/heads/'.length)
+          // A detached checkout counts its HEAD's commits not on the target as work only it holds.
+          const work = await atRisk(0 as ConversationId, { path, branch: branch ?? '', target })
+          if (work.uncommitted || work.unlanded) {
+            kept.push(path)
+            return true
+          }
+          await removeWorktree(source, path, branch)
+          if (branch && (await contains(source, branch, target)))
+            await git(source, 'branch', '-D', branch)
+          if (branch) await dropMerged(source, branch)
+          return true
+        })
+        if (judged) break
+      }
     }
     if (kept.length)
       host.notice(`Kept ${kept.length} unrecorded worktrees with changes: ${kept.join(', ')}`)
@@ -934,7 +958,10 @@ export function workspaces(host: Host) {
     if ((await git(workspace.path, 'symbolic-ref', '--short', 'HEAD')) !== workspace.branch)
       throw new Error('Workspace branch changed')
     const tip = await git(workspace.path, 'rev-parse', 'HEAD')
-    const path = await landerPath(host.home, workspace.source, await host.projectSettings())
+    const repository = await repositoryOf(host, workspace.source)
+    // Another repository lands with its own checks only: one the project no longer lists has none.
+    if (!repository.listed) throw new Error(unlisted(repository.folder ?? workspace.source))
+    const path = await landerPath(host.home, workspace.source, repository.settings)
     const subject = await host.need(ConversationsApi).subject(id, context)
     const result = await host.harness().commit(async (tx) => {
       const receipt = wait && (await tx.doc(Submitted, wait.task))
@@ -972,13 +999,14 @@ export function workspaces(host: Host) {
         )
           throw new Error('Another workspace submit call is still waiting for this tip to land.')
       }
-      const lander = await ensureLander(tx, index, source, target, path)
+      const lander = await ensureLander(tx, index, source, target, path, repository.folder)
       const entry = queued ??
         resumed ?? {
           id: `${id}-${tip.slice(0, 7)}-${Date.now().toString(36)}`,
           conversationId: id,
           source,
           target,
+          ...(repository.folder === undefined ? {} : { folder: repository.folder }),
           tip,
           at,
           divergence,
@@ -1168,13 +1196,13 @@ export function workspaces(host: Host) {
         !host.extensions().some((extension) => extension.name === 'workspaces' && extension.enabled)
       )
         throw new Error('Enable workspaces to create an isolated conversation')
-      const checkout = await isolatable(cwd)
+      const checkout = await isolation(host, cwd)
       if ('reason' in checkout) throw new Error(checkout.reason)
-      const { source, target } = checkout
+      const { source, target, repository } = checkout
       const index = await tx.doc(Workspaces, ROOT_CONVERSATION_ID)
       if (index.items[String(id)]) throw new Error('Conversation already has a workspace')
       const branch = `ultimate/${createHash('sha256').update(host.home).digest('hex').slice(0, 6)}-${id}`
-      let path = await treePath(await host.projectSettings(), treeName(branch))
+      let path = await treePath(repository.settings, treeName(branch))
       if (!path) {
         await mkdir(join(host.home, 'worktrees'), { recursive: true })
         path = join(await realpath(join(host.home, 'worktrees')), String(id))
@@ -1186,6 +1214,7 @@ export function workspaces(host: Host) {
         source,
         target,
         state: 'preparing',
+        ...(repository.folder === undefined ? {} : { folder: repository.folder }),
       }
       // A project in a subfolder of its repository opens in the same subfolder of its checkout.
       const below = relative(source, await realpath(cwd))
@@ -1230,7 +1259,7 @@ export function workspaces(host: Host) {
       if (workspace.state !== 'removed') {
         if (await listedBySource(workspace))
           await removeCheckout(
-            await host.projectSettings(),
+            await settingsFor(workspace.source),
             workspace.source,
             workspace.path,
             treeName(workspace.branch),
