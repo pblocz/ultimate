@@ -4,7 +4,7 @@ title: Change the ledger statuses to To refine, To implement, In progress, Done
 status: To Do
 assignee: []
 created_date: '2026-12-06T14:04:20Z'
-updated_date: '2026-12-06T14:10:43Z'
+updated_date: '2026-12-06T15:19:48Z'
 labels:
   - workflow
 milestone: m-0
@@ -41,4 +41,9 @@ Refine this task before implementation.
 
 <!-- SECTION:NOTES:BEGIN -->
 `backlog config set` refuses every list key: statuses, labels, types, priorities, projects, milestones and definitionOfDone (seen in the Backlog.md 1.57.4 binary). Change the statuses and the Definition of Done in `backlog/config.yml` directly, or with the interactive `backlog config` or the web UI Settings. The `epic` type was added the same way in 354181c3 (#17425).
+
+Decided by the user in #19026, during the test of the refine-task skill (ULT-34.3). Not an approval of this task: it still needs its own refinement.
+- The new Definition of Done item goes on every open task too, in the same edit that moves its status.
+- The item keeps the words "Scope map clean, or each scope change approved"; ULT-34.7 defines its check.
+- Recommended cut from the test draft: one branch for the config and the open task files, because a split leaves tasks in a status the CLI refuses.
 <!-- SECTION:NOTES:END -->
