@@ -4,7 +4,7 @@ title: Install the dependencies of a local folder package in settings
 status: To Do
 assignee: []
 created_date: '2026-12-05T22:47:59Z'
-updated_date: '2026-12-06T02:19:56Z'
+updated_date: '2026-12-06T02:23:22Z'
 labels:
   - enhancement
 dependencies: []
@@ -68,4 +68,10 @@ Decisions:
 Rejected: a reinstall when `package.json` or the lock file is newer than `node_modules` (npm ci deletes `node_modules` first, so an offline start would destroy a working tree). Rejected: an install at each start. Rejected: a fall back to npm when pnpm is absent (pi-claude-bridge needs its pnpm patches). Rejected: a skip for a folder whose real path is inside Ultimate's clone.
 
 Divergence: Pi's `docs/packages.md` says "Local packages are not installed or modified". This change is deliberate, so the header comment of `server/extension-packages.ts` and `docs/extensions/places.md` must say so.
+
+Correction to the scope note above, in the user's words: "If they get added into the list of packages, it should follow the same process as the rest." One settings entry is enough for ddgs-search and pi-claude-bridge. The install runs for every local folder that `packages` lists, whatever extension folders its manifest gives, and the extension keeps loading from `~/.ultimate/extensions/<name>/` as it does today. Rejected: scanning the two `extensions/` folders for dependencies; the user did not choose it, and the packages list is the entry point.
+
+The limit to document: a listed folder supplies extension folders of its own only when its manifest names them (`ultimate.extensions`) or holds an `extensions/` folder. A plain folder extension added to `packages` therefore installs its dependencies and contributes no extension folders; the folder in `.ultimate/extensions/` still loads it. A folder that should be its own package needs `"ultimate": { "extensions": ["."] }` in its `package.json`.
+
+Docs consequence: `docs/extensions/places.md` states both things, and shows a local folder extension that needs modules listed in `packages` while it stays in the `extensions/` folder.
 <!-- SECTION:NOTES:END -->
