@@ -20,6 +20,9 @@ Git support for the user's repositories. It does not inspect Ultimate's own sour
   `docs/settings.md`) maps a registered linked worktree to its main checkout, so the worktree shares the main
   checkout's trust and saved presets. It requires the gitdir under `<common>/worktrees` and a matching backlink, and
   otherwise returns the directory itself.
+- **Git state chip** (`web.tsx`, `label.tsx`, `settings.ts`, `state.ts`). One item on the status line says how far the
+  tracked repositories are from their upstream branches, with a popover that names each repository. See
+  [The Git state chip](#the-git-state-chip).
 - **Helper package** (`support/`, package `ultimate-project-git-support`): the `git` wrapper and the checkout, GitHub,
   backup identity, token weight and reset report helpers. Other extensions declare it in their `package.json`.
 
@@ -27,11 +30,59 @@ Commit attribution needs Git 2.54 or newer: older Git silently ignores config-ba
 
 ## Switches
 
-- `extensions.disable: ["project-git"]` turns off the Bash instrumentation at runtime. A Bash call that started
-  before the change keeps its own tracker until it ends.
+- `extensions.disable: ["project-git"]` turns off the Bash instrumentation and the Git state chip at runtime. A Bash
+  call that started before the change keeps its own tracker until it ends.
 - Worktree identity follows `ultimate-startup.json`, not the disable switch. Remove the `projectIdentity` entry and
   restart to key projects by their own directory.
 - The helper package is installed, not enabled. Its consumers work whether this facet is on or off.
 
 Without the Bash provider, `bash` adds no Git hooks. Commits get no trailer or event from Ultimate. Without the startup
 module, a linked worktree is a project of its own.
+
+## The Git state chip
+
+One item on the right of the status line says how far the tracked repositories are from their upstream branches, the
+way an editor shows "3 commits ahead, 5 behind". It sums every repository that has a count: `in sync`, `N ahead`,
+`N behind`, or `N ahead · M behind`. With no tracked repository the chip renders nothing. With tracked repositories
+but no count, it says `no upstream`. A click opens one row per repository: its name, path, branch, upstream, counts,
+and the age of its last fetch or the reason the last fetch failed. **Fetch now** fetches every repository at once.
+
+It reads the counts from the Git refs of this project. It needs no GitHub API and no token, and it calls no pull
+request count.
+
+### The tracked set
+
+The tracked set has two parts:
+
+- the project folder, when a repository holds it. A project folder that is not in a Git repository is not tracked;
+- every folder that the project setting `trackedRepos` names.
+
+`trackedRepos` is an array of folders in the project settings file, `.ultimate/settings.json`. A folder is relative to
+the project root, absolute, or starts with `~/`. A subfolder names the repository that holds it. Two entries that name
+one repository make one row. A folder that no repository holds makes a row without a count. A value that is not an
+array of strings reports one notice and tracks nothing.
+
+```json
+{ "trackedRepos": ["src", "modules/api", "~/notes/x"] }
+```
+
+The setting is read on each read of the chip, so a change applies within 30 seconds and needs no restart.
+
+### The fetch
+
+A fetch runs only while a page shows the chip. The pages read the state every 30 seconds, and a fetch runs at most
+once per repository in five minutes. The gate counts from the later of two times: the time of the last fetch in that
+repository, and the time of this process's last attempt. A failed attempt also waits five minutes, so a broken remote
+is not retried on every read. One fetch runs per repository at a time, and a second reader waits for it.
+
+The fetch is the only write the chip makes: `git fetch --quiet <remote>`, for the remote that the upstream branch
+tracks. It writes inside the Git directory only. It writes no working tree, no index and no branch, and it runs no
+`git status`.
+
+### Rows without a count
+
+A row shows a count only for a branch that tracks a remote branch. The other rows say why: `not a Git repository`,
+`detached`, `no upstream`, or `tracks the local branch <name>`.
+
+A failed fetch shows its reason on its own row and hides the age. The counts stay as the last read found them, and no
+notice appears. A fetch by another tool clears the reason when it succeeds after the failure.
