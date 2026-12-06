@@ -4,6 +4,7 @@ title: Change the ledger statuses to To refine, To implement, In progress, Done
 status: To Do
 assignee: []
 created_date: '2026-12-06T14:04:20Z'
+updated_date: '2026-12-06T14:10:43Z'
 labels:
   - workflow
 milestone: m-0
@@ -35,3 +36,9 @@ Refine this task before implementation.
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+`backlog config set` refuses every list key: statuses, labels, types, priorities, projects, milestones and definitionOfDone (seen in the Backlog.md 1.57.4 binary). Change the statuses and the Definition of Done in `backlog/config.yml` directly, or with the interactive `backlog config` or the web UI Settings. The `epic` type was added the same way in 354181c3 (#17425).
+<!-- SECTION:NOTES:END -->
