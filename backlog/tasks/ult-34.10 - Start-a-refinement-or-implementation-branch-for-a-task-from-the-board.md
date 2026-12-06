@@ -1,10 +1,9 @@
 ---
-id: ULT-26
+id: ULT-34.10
 title: Start a refinement or implementation branch for a task from the board
 status: To Do
 assignee: []
-created_date: '2026-12-06T02:29:12Z'
-updated_date: '2026-12-06T14:04:36Z'
+created_date: '2026-12-06T14:15:57Z'
 labels:
   - ui
   - ledger
@@ -13,16 +12,19 @@ milestone: m-0
 dependencies:
   - ULT-34.3
   - ULT-34.5
+parent_task_id: ULT-34
 priority: medium
-ordinal: 26000
+ordinal: 47000
 ---
 
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+Part of the scoped task workflow (ULT-34). Replaces ULT-26, which is archived, so that the task is a child of ULT-34.
+
 The user's words: "add a button in the backlog surface on each on the card overview of the card details on a task to create a branch for that task. Basically the workflow I want is instead of having to ask or write a task, I will go to the board and just select one of the tasks and say start branch and that will shoot the start branch pointing to that card."
 
-Rescoped in the scoped task workflow (ULT-34, branch #17425): "Later when we pick the automated flow for backlog and the button to start agent, it should bring this to a new branch and refine it there."
+From branch #17425: "Later when we pick the automated flow for backlog and the button to start agent, it should bring this to a new branch and refine it there."
 
 The button is on the task, in the card overview and in the detail view. It starts the branch that the task's status needs:
 - a `To refine` task starts a refinement branch;
@@ -39,9 +41,3 @@ Refine this task before implementation.
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
 <!-- DOD:END -->
-
-## Implementation Notes
-
-<!-- SECTION:NOTES:BEGIN -->
-Rescoped in #17425: part of ULT-34. Cannot become a child, because backlog task edit has no --parent option.
-<!-- SECTION:NOTES:END -->

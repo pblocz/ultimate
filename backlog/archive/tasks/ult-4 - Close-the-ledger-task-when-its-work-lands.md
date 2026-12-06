@@ -4,7 +4,7 @@ title: Close the ledger task when its work lands
 status: To Do
 assignee: []
 created_date: '2026-12-05T18:37:23Z'
-updated_date: '2026-12-06T14:04:44Z'
+updated_date: '2026-12-06T14:15:58Z'
 labels:
   - coding-workflow
   - ledger
@@ -41,4 +41,6 @@ Refine this task before implementation.
 The user's words: another task can be the landing integration, so there is an automated process when landing something on the task. But that is really not necessary, as the project has no automated landing today.
 
 Rescoped in #17425: part of ULT-34. Cannot become a child, because backlog task edit has no --parent option.
+
+Archived in #17425: replaced by ULT-34.9, a child of ULT-34 with the same content.
 <!-- SECTION:NOTES:END -->

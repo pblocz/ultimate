@@ -4,7 +4,7 @@ title: Start a branch with a ledger task and link the two
 status: To Do
 assignee: []
 created_date: '2026-12-06T14:04:21Z'
-updated_date: '2026-12-06T14:04:36Z'
+updated_date: '2026-12-06T14:15:57Z'
 labels:
   - workflow
 milestone: m-0
@@ -27,8 +27,8 @@ Outcome: a branch can start with `task: ULT-n`. The backlog extension checks the
 Known scope:
 - Uses the branch parameter point from ULT-34.4.
 - A refinement branch starts from a `To refine` task, and an implementation branch starts from a `To implement` task.
-- The landing gate (ULT-34.7) and ULT-4 read this link to find the task that a submission lands.
-- This takes over the "lander names the task" part of the old ULT-4.
+- The landing gate (ULT-34.7) and ULT-34.9 read this link to find the task that a submission lands.
+- This takes over the "lander names the task" part of the archived ULT-4.
 
 Refine this task before implementation.
 <!-- SECTION:DESCRIPTION:END -->
