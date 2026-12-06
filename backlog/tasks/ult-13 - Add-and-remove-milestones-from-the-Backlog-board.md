@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@ultimate'
 created_date: '2026-12-05T20:34:32Z'
-updated_date: '2026-12-06T02:36:43Z'
+updated_date: '2026-12-06T02:45:34Z'
 labels:
   - ui
   - ledger
@@ -68,4 +68,12 @@ Work is done on branch `ledger-board-writes` at 18f87fcc, a worktree at /home/no
 Checks on the rebased tip: `pnpm check` passes (1102 files formatted, no lint or type errors in 958 files, 68 extensions with no cycles). `pnpm test extensions/backlog/` passes, 20 tests, four of them new. `pnpm test:e2e extensions/backlog/` passes, 3 tests, two of them new. The web bundle built by `server/web-build.ts` holds web.tsx, refs.ts, actions.tsx and mention.tsx, holds no server.ts, and no server-only string from it.
 
 Screenshots: /home/node/ledger-board-shots/ (new-task-dialog, notice, detail-view, confirm-archive, board-after-archive, milestones, confirm-milestone, narrow-confirm, orphan-milestone).
+
+Review fixes for the two findings, on branch `ledger-board-writes`: 78a85132 then 8575aaab, rebased on ulti-agent-main d784797d.
+
+P1, overlapping writes: write() now runs its snapshot, CLI, staging and commit inside a queue keyed by the resolved checkout, through host.resource, as the workspaces extension does. All callers in the host share it. Regression check: a create and an archive started in the same tick keep their own subject, commit and paths; without the queue the test fails because one commit takes both writes' paths (verified by making serial a pass-through and watching it fail).
+
+P2, normalize before validating: value() trims before the option guard, so " --help" is refused as the option it would become. The handlers drop their trim calls, and the check asserts every rejected value stopped before the CLI ran.
+
+Checks on the rebased tip: pnpm check passes (1102 files formatted, no lint or type errors in 958 files). pnpm test extensions/backlog/ passes, 21 tests. pnpm test:e2e extensions/backlog/ passes, 3 tests. No UI change.
 <!-- SECTION:NOTES:END -->
