@@ -1,10 +1,10 @@
 ---
 id: ULT-16
 title: Install the dependencies of a local folder package in settings
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-05T22:47:59Z'
-updated_date: '2026-12-06T02:26:56Z'
+updated_date: '2026-12-06T02:34:58Z'
 labels:
   - enhancement
 dependencies: []
@@ -74,4 +74,6 @@ The limit to document: a listed folder supplies extension folders of its own onl
 Divergence: Pi's `docs/packages.md` says "Local packages are not installed or modified". This change is deliberate, so the header comment of `server/extension-packages.ts` and `docs/extensions/places.md` must say so.
 
 After landing, outside this task, in the stack checkout `/repo`: add the ddgs-search entry to this container's `~/.ultimate/settings.json`, and drop `/shared/startup/30-install-pi-claude-bridge.sh` once pi-claude-bridge is listed too. Neither is part of the source change.
+
+The user approved implementation in #12647. ULT-25 changes how skill text loads into conversations. It does not change extension package installs and is not a dependency of ULT-16.
 <!-- SECTION:NOTES:END -->
