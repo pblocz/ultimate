@@ -6,6 +6,7 @@ title: >-
 status: To refine
 assignee: []
 created_date: '2026-12-06T20:09:02Z'
+updated_date: '2026-12-06T20:24:32Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -42,3 +43,16 @@ Causes found in #30345:
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Prevention decisions, each asked alone and answered by the user in #30345:
+1. The agent raises every decision. A fact is not a decision: "A fact should support a decision, so I assume that it would be shown as the context of the ask."
+2. Free text: "If the meaning was not clear it should be raised. If it generates a new decision, it should be raised. For example, if I give extra context or an amendment in the free text that causes more decisions, those should be separate decisions and asks."
+3. `refinement-review.md` has two piles: `answered` (with its source, used as the context of an ask) and a decision for the user. Remove `settled here`.
+4. The non-goals, the Files list and the acceptance criteria are each their own ask before the approval. The approval ask then shows a short summary: the outcome, the size and one line for each approved decision.
+5. The agent raises a decision as soon as it comes up, before it builds anything on it.
+6. ULT-50 changes the refinement skills and the branch skills (`branch-work`, `coding-execution`). The user: "It changes here, ult-34.8 is not refined yet, so what you should do is add the dependency on 34.8 so when it gets refined it knows the context." ULT-34.8 depends on ULT-50.
+7. The test refinement of a dummy task uses a subagent with scripted answers: "in the end most of the adjustment here are mechanical: is the agent raising the questions before the review, is it making calls on its own, etc".
+<!-- SECTION:NOTES:END -->
