@@ -1,11 +1,11 @@
 ---
 id: ULT-25
 title: Always load a skill into the conversation, not on demand
-status: In Progress
+status: Done
 assignee:
   - '@ultimate'
 created_date: '2026-12-06T02:23:41Z'
-updated_date: '2026-12-06T11:44:49Z'
+updated_date: '2026-12-06T12:23:38Z'
 labels:
   - skills
   - extension
@@ -42,10 +42,10 @@ Starting point: docs/settings.md, the Skills section, which describes the list a
 - [x] #6 The on-demand path is unchanged: the skills list and the `/skill:name` expansion keep their current text and behaviour.
 - [x] #7 `pnpm check` and the skills and prompt tests pass, including the new always cases.
 - [x] #8 `docs/settings.md` states the mark, its prompt cost, the conflict with `disable-model-invocation`, and the persona filter.
-- [ ] #9 The conversation header counts and shows all skills in each recorded prompt, including always-on skills. The start and pinned current views each use their own snapshot.
-- [ ] #10 An automatic body from `.pi/skills` requires trust for the project that owns the working directory. An external untrusted checkout cannot inherit that trust from the host project. Listing and manual invocation stay unchanged.
-- [ ] #11 The Info tab has no separate estimate for an always-on skill. Prompt token estimates still come from the existing context breakdown.
-- [ ] #12 The winning skill file supplies both the strict `always` flag and body in one read after Pi discovery. The prompt does not reopen that file to get the automatic body.
+- [x] #9 The conversation header counts and shows all skills in each recorded prompt, including always-on skills. The start and pinned current views each use their own snapshot.
+- [x] #10 An automatic body from `.pi/skills` requires trust for the project that owns the working directory. An external untrusted checkout cannot inherit that trust from the host project. Listing and manual invocation stay unchanged.
+- [x] #11 The Info tab has no separate estimate for an always-on skill. Prompt token estimates still come from the existing context breakdown.
+- [x] #12 The winning skill file supplies both the strict `always` flag and body in one read after Pi discovery. The prompt does not reopen that file to get the automatic body.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -104,10 +104,12 @@ Review fixes, 2026-12-06, commit `4f34b77d` on `ult-25-always-skill` (after `638
 Verified: `pnpm check` passes; `test/skills.test.ts`, `test/prompt.test.ts` and `test/profile-prompt.test.ts` pass (23 tests), including a persona without tools that still carries the body and an untrusted `.pi/skills` mark that cannot inject text. The host was not restarted and the personal STE skill was not changed.
 
 Follow-up authorized by the user in #16191: “Ok, fix this.” GPT-6.2-Sol review identified the missing recorded-prompt header entry, the cross-project trust gap, the separate Info token estimate, and duplicate reads. Preserve the strict `always` key, persona filtering, system-prompt injection and manual invocation. Criterion 5 is superseded: remove the separate estimate instead of adding more skill cost UI. No milestone or dependency change.
+
+Review fixes implemented in #16191 at the user's direction, commit 6dfed6e2, fast-forwarded into the main checkout. Criterion 5 is superseded: the user did not ask for a separate token estimate or skill-cost UI, so it was removed instead of extended; the prompt token cost stays in the context breakdown. The picking-up work: the shared header now reads the active and on-demand skills of each recorded prompt (start and pinned alike) and keeps the /skill: chip; the .pi/skills automatic body uses trust for the project that owns the working directory; the winning file is read once for the flag and the body; the Info estimate is gone. Verified with pnpm check, 39 focused tests, test/e2e/project.test.ts (5 tests), and a temporary Chromium smoke check of both headers and a chip.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Landed as 241593f8 on ulti-agent-main and restarted the running host to generation 3. The agreed key is the boolean `always`, which supersedes `always-load` in criteria 1 and 2. `always: true` puts the skill body in the system prompt from the first turn for a persona that allows it, even without a reader tool. False or no key keeps it on demand. The winning scope controls the mark, manual-only skills remain manual with a conflict diagnostic, and `.pi/skills` bodies require project trust. The Info tab shows the estimated token cost. Criterion 5 includes a picker badge and section count that were dropped from scope; it remains unchecked. The personal STE skill is unchanged. Verification on the integrated commit: `pnpm check` and all 23 focused skill and prompt tests passed. The Info row was verified in a browser preview. The branch reported full-suite timeouts that also reproduced on baseline; I did not rerun the full suite.
+The boolean always mark in a SKILL.md frontmatter puts the skill's body in the system prompt from the first turn, for every persona that lists it, with no match and no /skill: command; false or absent keeps the skill on demand. The winning scope decides, manual-only skills stay manual with a diagnostic, and /skill:name is unchanged. The final fixes: the conversation header reads each recorded prompt (start and pinned) and shows its active and on-demand skills as chips; an automatic body from the working directory's .pi/skills needs trust for the project that owns that directory; the winning file is read once for the flag and the body; no separate token estimate remains in Info. Criterion 5 is superseded and unchecked: the user asked for no skill-cost UI. Landed as 6dfed6e2 on ulti-agent-main. Verified: pnpm check, 39 focused skill/prompt/context tests, test/e2e/project.test.ts, and a Chromium smoke check of both headers. The host needs a restart to load the server changes.
 <!-- SECTION:FINAL_SUMMARY:END -->
