@@ -4,8 +4,10 @@ title: Landers share one Landed list in the sidebar
 status: To refine
 assignee: []
 created_date: '2026-12-06T20:43:35Z'
+updated_date: '2026-12-06T20:44:41Z'
 labels:
   - ui
+milestone: m-1
 dependencies: []
 references:
   - docs/attachments/landers-sidebar.png
