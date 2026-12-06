@@ -4,7 +4,7 @@
  * shared folder, with the reason, only when the call left it to decide.
  */
 import { execFileSync } from 'node:child_process'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, realpath, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
 import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
@@ -14,6 +14,7 @@ import { afterEach, beforeAll, expect, it } from 'vitest'
 import { context } from '@ultimate/server/harness.ts'
 import { Roots } from '@ultimate/ext/lineage/api.ts'
 import { Workspaces } from '@ultimate/ext/workspaces/workspaces.ts'
+import { Seen } from '@ultimate/ext/lineage/catchup.ts'
 import { fauxServer, post, seedTally, sourceCopy, temp, until } from '@ultimate/test/helpers.ts'
 
 let ultimateRoot: string
@@ -68,10 +69,13 @@ function route(server: Awaited<ReturnType<typeof fauxServer>>): FauxResponseFact
   return answer
 }
 
-type Fixture = { git: boolean; disable?: string[] }
+type Fixture = { git: boolean; disable?: string[]; settings?: object }
 
-/** A server on `projectRoot`: a Git project unless `git` is false, and the user's extensions unless disabled. */
-async function fixture({ git: repository, disable = [] }: Fixture) {
+/**
+ * A server on `projectRoot`: a Git project unless `git` is false, the user's extensions unless disabled, and the
+ * project's `settings`. The project holds `docs/`, and `lib/`, a repository of its own on `main`.
+ */
+async function fixture({ git: repository, disable = [], settings }: Fixture) {
   const home = await temp('ultimate-branch-isolation-')
   await mkdir(join(home, '.ultimate'), { recursive: true })
   await writeFile(
@@ -85,8 +89,22 @@ async function fixture({ git: repository, disable = [] }: Fixture) {
     git(projectRoot, 'config', 'user.email', 'test@example.com')
     git(projectRoot, 'config', 'user.name', 'Test')
     await writeFile(join(projectRoot, 'README.md'), 'base\n')
+    await mkdir(join(projectRoot, 'docs'))
+    await writeFile(join(projectRoot, 'docs/guide.md'), 'guide\n')
     git(projectRoot, 'add', '.')
     git(projectRoot, 'commit', '-qm', 'base')
+    const lib = join(projectRoot, 'lib')
+    await mkdir(lib)
+    git(lib, 'init', '-q', '-b', 'main')
+    git(lib, 'config', 'user.email', 'test@example.com')
+    git(lib, 'config', 'user.name', 'Test')
+    await writeFile(join(lib, 'lib.txt'), 'lib\n')
+    git(lib, 'add', '.')
+    git(lib, 'commit', '-qm', 'lib')
+  }
+  if (settings) {
+    await mkdir(join(projectRoot, '.ultimate'))
+    await writeFile(join(projectRoot, '.ultimate/settings.json'), JSON.stringify(settings))
   }
   const server = await fauxServer({
     ultimateRoot,
@@ -108,7 +126,7 @@ async function fixture({ git: repository, disable = [] }: Fixture) {
   const ultimate = standing.data.result as number
   const conversations = () =>
     server.harness.commit(async (tx) => (await tx.scanConversations({}, 100)).items.length, context)
-  return { server, ultimate, projectRoot, conversations }
+  return { server, ultimate, projectRoot, home, conversations }
 }
 
 type F = Awaited<ReturnType<typeof fixture>>
@@ -216,4 +234,76 @@ it('runs and concludes a shared branch without workspaces, its coordinator witho
     context,
   )
   expect(agent.tools.map((tool) => tool.name)).not.toContain('workspace')
+})
+
+it('isolates a branch on a subfolder in the project repository, working in that folder of its checkout', async () => {
+  const f = await fixture({ git: true })
+  const { text, isError, id } = await branch(f, { prompt: 'Audit the code', path: 'docs' })
+  expect(isError).toBe(false)
+  expect(text).toMatch(/^Branch #\d+ started in a worktree of docs; message \d+ sent\.$/)
+  await until(async () => (await workspaceOf(f, id!))?.state === 'ready')
+  const workspace = (await workspaceOf(f, id!))!
+  expect(workspace.source).toBe(await realpath(f.projectRoot))
+  expect(await cwdOf(f, id!)).toBe(join(workspace.path, 'docs'))
+})
+
+it('keeps a branch on another repository the project does not list in its shared folder', async () => {
+  const f = await fixture({ git: true })
+  const lib = await realpath(join(f.projectRoot, 'lib'))
+  const { text, isError, id } = await branch(f, { prompt: 'Audit the code', path: 'lib' })
+  expect(isError).toBe(false)
+  expect(text).toContain(
+    "started in the shared folder lib: lib is another repository; list it in the project's folders setting to isolate it",
+  )
+  expect(await workspaceOf(f, id!)).toBeUndefined()
+  expect(await cwdOf(f, id!)).toBe(lib)
+  // Its catch-up baseline is its own repository's tip, not the project's.
+  const seen = await f.server.harness.snapshot(Seen, id as ConversationId, context)
+  expect(seen?.main).toBe(git(lib, 'rev-parse', 'HEAD').trim())
+})
+
+it('isolates a branch on another repository that folders lists, in that repository', async () => {
+  const f = await fixture({ git: true, settings: { folders: { lib: {} } } })
+  const lib = await realpath(join(f.projectRoot, 'lib'))
+  const { text, id } = await branch(f, { prompt: 'Audit the code', path: 'lib', isolated: true })
+  expect(text).toMatch(/^Branch #\d+ started in a worktree of lib; message \d+ sent\.$/)
+  await until(async () => (await workspaceOf(f, id!))?.state === 'ready')
+  const workspace = (await workspaceOf(f, id!))!
+  expect(workspace).toMatchObject({ source: lib, target: 'main', folder: 'lib' })
+  expect(await cwdOf(f, id!)).toBe(workspace.path)
+  expect(git(lib, 'worktree', 'list')).toContain(workspace.path)
+})
+
+it('fails a required worktree of an unlisted repository, and a missing folder, writing no conversation', async () => {
+  const f = await fixture({ git: true })
+  const before = await f.conversations()
+  const refused = await branch(f, { prompt: 'Audit the code', path: 'lib', isolated: true })
+  expect(refused.isError).toBe(true)
+  expect(refused.text).toContain('lib is another repository')
+  expect(await f.conversations()).toBe(before)
+  const other = await fixture({ git: true })
+  const none = await other.conversations()
+  const missing = await branch(other, { prompt: 'Audit the code', path: 'nowhere' })
+  expect(missing.isError).toBe(true)
+  expect(missing.text).toContain('No folder at nowhere')
+  expect(await other.conversations()).toBe(none)
+})
+
+it('starts a branch outside the project only in a folder the project lists', async () => {
+  const outside = await realpath(await temp('ultimate-outside-'))
+  const listed = await fixture({ git: true, settings: { folders: { [outside]: {} } } })
+  const { text, isError, id } = await branch(listed, { prompt: 'Audit the code', path: outside })
+  expect(isError).toBe(false)
+  expect(text).toContain(
+    `started in the shared folder ${outside}: Isolation needs a Git repository`,
+  )
+  expect(await cwdOf(listed, id!)).toBe(outside)
+  const unlisted = await fixture({ git: true })
+  const before = await unlisted.conversations()
+  const refused = await branch(unlisted, { prompt: 'Audit the code', path: outside })
+  expect(refused.isError).toBe(true)
+  expect(refused.text).toContain(
+    `${outside} is outside the project; list it in the project's folders setting`,
+  )
+  expect(await unlisted.conversations()).toBe(before)
 })

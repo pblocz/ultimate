@@ -492,6 +492,21 @@ describe('branchStarted', () => {
       message: 5,
       mode: 'shared',
     })
+    // A branch on another folder than the project root names it.
+    expect(branchStarted('Branch #12 started in a worktree of src; message 5 sent.')).toEqual({
+      id: 12,
+      message: 5,
+      mode: 'isolated in src',
+    })
+    expect(
+      branchStarted(
+        'Branch #12 started in the shared folder /work/notes: Isolation needs a Git repository; message 5 sent.',
+      ),
+    ).toEqual({
+      id: 12,
+      message: 5,
+      mode: 'shared in /work/notes: Isolation needs a Git repository',
+    })
     // A result from a version that never named the mode still points at the branch.
     expect(branchStarted('Branch #12 started; message 5 sent.')).toEqual({
       id: 12,

@@ -53,6 +53,17 @@ before anything is written, and in a folder that cannot be isolated it fails wit
 branch in the shared folder, also in a Git project. A side chat's branch follows the same rules and names its mode in the
 note it leaves in main.
 
+`path` names the folder a branch works in, resolved against the project root (`~/` and absolute paths too); without it,
+the project root. Lineage forks the branch with that folder as its `cwd` and its repository's tip as its catch-up
+baseline, and the persona point receives that folder, so isolation happens in the folder's own repository: a subfolder
+of the project's repository gets a checkout of the project, opened in that subfolder; a submodule or another repository
+gets a checkout of that repository, its own lander and its own landing. The project's settings guide every branch: the
+project's `folders` setting (`docs/settings.md`) lists the folders outside the project root that a branch can name, and
+gives the setup, checks and push of a repository other than the project's. A folder outside the project root that
+`folders` does not hold, or a path that is not a folder, fails before anything is written. The result names the folder
+when it is not the project root: `in a worktree of src`, `in the shared folder src: <reason>`. The composer's Branch
+mode always starts at the project root.
+
 This extension does not need `workspaces`: a shared branch has no `workspace` tool, no submit step and no landing, and
 finishes with `conclude`. Without it, `setupGit` fails with `Enable workspaces to set up Git`, and
 `workspaces.branches`' `submitting` answers `false`.

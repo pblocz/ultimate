@@ -122,8 +122,9 @@ folds what was set aside into **N steps set aside · show**.
 
 `host.need(LineageApi)` (`api.ts`, with the `Roots`, `Branch` and `MemoryDoc` documents):
 
-- `branch({ from, prompt, at?, title?, images?, model?, thinkingLevel?, deliver?, by?, receipt?, setup? }, ctx)` →
-  `{ id }`. `receipt: { taskId, callId }` makes it replay-safe. `deliver: false` leaves the first input to the caller
+- `branch({ from, prompt, at?, title?, images?, model?, thinkingLevel?, deliver?, by?, receipt?, cwd?, setup? }, ctx)` →
+  `{ id }`. `cwd` is the folder the branch works in (default: the project root); its repository's `HEAD` is the
+  branch's catch-up baseline, and a shared conversation's catch-up follows the repository of its own `cwd`. `receipt: { taskId, callId }` makes it replay-safe. `deliver: false` leaves the first input to the caller
   (the branch tool sends a message with `reply: false`). `by` attributes the tally's branch node to that caller.
   `setup(tx, id)` runs in the forking transaction, after the fork and before the branch's first input: a caller that
   wants its branch isolated applies that there, through `ultimate.persona-application`. Lineage forks and knows nothing

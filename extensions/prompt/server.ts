@@ -92,7 +92,10 @@ async function repositoryDir(cwd: string): Promise<string | undefined> {
  * then the folder's from `cwd` up. A folder in the project's repository or one of its checkouts reads only its own,
  * as Pi loads them: a checkout's copy of the project's files replaces the project's.
  */
-async function contextFiles(host: ExtensionHost, cwd: string) {
+export async function contextFiles(
+  host: Pick<ExtensionHost, 'projectRoot' | 'userHome'>,
+  cwd: string,
+) {
   const agentDir = join(host.userHome, '.ultimate')
   const own = loadProjectContextFiles({ cwd, agentDir })
   if (cwd === host.projectRoot) return own

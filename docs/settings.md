@@ -67,6 +67,26 @@ are read when the server starts.
 the launch directory; startup and maintenance commands share these rules. See [Workspace and state paths](running.md#workspace-and-state-paths).
 A project's `isolates.worktree` sets its checkouts' `setup` commands and, optionally, where they live (`path`) and
 how they are made and removed (`add`, `remove`); see `extensions/workspaces/README.md`.
+
+A project's `folders` names the folders a branch can work in besides the project (`branch { path }`), and the settings of
+a repository other than the project's. Each key is a folder: relative to the project root, absolute, or `~/`. Each entry
+holds only `isolates` and `lander`, which replace the project's for that repository's checkouts and lander; `{}` gives
+it no setup, no checks and no push. A folder outside the project root needs an entry for any branch; another repository
+inside it (a submodule) needs one to be isolated. The project's settings guide every branch: a folder's own `.ultimate/`
+is never read.
+
+```json
+{
+  "folders": {
+    "src": {
+      "isolates": { "worktree": { "setup": ["pnpm install --frozen-lockfile --prefer-offline"] } },
+      "lander": { "checks": [{ "command": "pnpm check", "timeout": 120 }], "push": "origin" }
+    },
+    "~/notes": {}
+  }
+}
+```
+
 This repository's `.ultimate/settings.json` holds its isolate setup,
 lander checks and preview model.
 
