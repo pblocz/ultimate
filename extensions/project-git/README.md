@@ -45,7 +45,8 @@ One item on the right of the status line says how far the tracked repositories a
 way an editor shows "3 commits ahead, 5 behind". It sums every repository that has a count: `in sync`, `N ahead`,
 `N behind`, or `N ahead · M behind`. With no tracked repository the chip renders nothing. With tracked repositories
 but no count, it says `no upstream`. A click opens one row per repository: its name, path, branch, upstream, counts,
-and the age of its last fetch or the reason the last fetch failed. **Fetch now** fetches every repository at once.
+and the age of its last fetch or the reason the last fetch failed. **Sync all** syncs every repository with a count, and
+**Fetch now** fetches every repository at once.
 
 It reads the counts from the Git refs of this project. It needs no GitHub API and no token, and it calls no pull
 request count.
@@ -82,6 +83,10 @@ Git directory only. It does not change the working tree, the index, or the branc
 
 Each row with counts has a **Sync** button. Sync waits for a fetch in that repository. It cannot run while a
 lander is landing into that repository.
+
+**Sync all** syncs each row with a count, one after another, in the order of the tracked set. It stops at the first
+pull that does not fast-forward, so the dialog it opens is about that repository; the rows after it stay unsynced
+until the next click.
 
 Sync runs `git pull --ff-only --quiet`. This permits a fast-forward but does not make a merge commit or rebase.
 If the branch is ahead after the pull, Sync runs `git -c push.default=simple push --quiet`. A failed push shows

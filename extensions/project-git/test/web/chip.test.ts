@@ -11,6 +11,7 @@ import web, {
   openAsk,
   Row,
   startBranch,
+  syncAll,
   syncRepo,
 } from '../../web.tsx'
 
@@ -79,7 +80,7 @@ const rows = (html: string) =>
 
 /** The attributes and the text of each Sync button, in the order of the buttons. */
 const syncButtons = (html: string) =>
-  [...html.matchAll(/<button([^>]*data-git-sync[^>]*)>([\s\S]*?)<\/button>/g)].map(
+  [...html.matchAll(/<button([^>]*data-git-sync(?!-all)[^>]*)>([\s\S]*?)<\/button>/g)].map(
     ([, attributes, text]) => ({ attributes, text }),
   )
 
@@ -178,6 +179,105 @@ it('names trackedRepos and the settings file, with no row, when nothing is track
 it('offers the fetch button, with a repository tracked or not', () => {
   expect(details([repo({ branch: 'main', ahead: 1, behind: 0 })])).toContain('Fetch now')
   expect(details([])).toContain('Fetch now')
+})
+
+/** The opening tag of the Sync all button, or undefined while the footer has none. */
+const syncAllButton = (html: string) => /<button[^>]*data-git-sync-all[^>]*>/.exec(html)?.[0]
+
+it('offers Sync all before Fetch now, enabled while a row has a count', () => {
+  const html = details([repo({ branch: 'main', upstream: 'origin/main', ahead: 1, behind: 0 })])
+  const button = syncAllButton(html)
+  expect(button).toContain('aria-label="Sync every repository"')
+  expect(button).not.toContain('disabled=""')
+  expect(html).toContain('Sync all')
+  expect(html.indexOf('Sync all')).toBeLessThan(html.indexOf('Fetch now'))
+})
+
+it('disables Sync all when no row has a count', () => {
+  const html = details([repo({ note: 'detached' })])
+  expect(syncAllButton(html)).toContain('disabled=""')
+})
+
+it('syncs every row with a count, in the order of the tracked set, and no row without one', async () => {
+  const synced: string[] = []
+  await syncAll(
+    [
+      repo({ name: 'alpha', path: '/home/u/x', branch: 'main', ahead: 1, behind: 0 }),
+      repo({ name: 'beta', path: '/home/u/beta', note: 'no upstream' }),
+      repo({
+        name: 'gamma',
+        path: '/home/u/z',
+        branch: 'main',
+        upstream: 'origin/next',
+        ahead: 0,
+        behind: 2,
+      }),
+    ],
+    async (wanted) => {
+      synced.push(wanted.path)
+      return false
+    },
+  )
+  expect(synced).toEqual(['/home/u/x', '/home/u/z'])
+})
+
+it("stops Sync all at the first failed fast-forward, whose dialog shows Git's message", async () => {
+  const refetch = vi.fn<() => Promise<unknown>>(() => Promise.resolve(undefined))
+  shell.action.mockResolvedValueOnce({ ask: true, reason: ask.message })
+  shell.action.mockResolvedValue({ done: 'Sync complete' })
+  await syncAll(
+    [
+      repo({
+        name: 'alpha',
+        path: '/home/u/x',
+        branch: 'main',
+        upstream: 'origin/main',
+        ahead: 0,
+        behind: 1,
+      }),
+      repo({
+        name: 'beta',
+        path: '/home/u/beta',
+        branch: 'main',
+        upstream: 'origin/main',
+        ahead: 1,
+        behind: 0,
+      }),
+    ],
+    (wanted) => syncRepo(wanted, refetch),
+  )
+  expect(shell.action).toHaveBeenCalledTimes(1)
+  expect(shell.action).toHaveBeenCalledWith(SyncAction, { path: '/home/u/x' })
+  expect(askDialog()).toContain('Not possible to fast-forward')
+})
+
+it('carries on after an answer with a reason and no ask', async () => {
+  shell.action.mockResolvedValueOnce({ reason: 'the push was rejected' })
+  shell.action.mockResolvedValueOnce({ done: 'Sync complete' })
+  await syncAll(
+    [
+      repo({
+        name: 'alpha',
+        path: '/home/u/x',
+        branch: 'main',
+        upstream: 'origin/main',
+        ahead: 1,
+        behind: 0,
+      }),
+      repo({
+        name: 'beta',
+        path: '/home/u/beta',
+        branch: 'main',
+        upstream: 'origin/main',
+        ahead: 0,
+        behind: 1,
+      }),
+    ],
+    (wanted) => syncRepo(wanted),
+  )
+  expect(shell.action).toHaveBeenCalledTimes(2)
+  expect(shell.action).toHaveBeenLastCalledWith(SyncAction, { path: '/home/u/beta' })
+  expect(askDialog()).toBe('')
 })
 
 it('puts one item before the others in statusline.right, in the popover on a phone', () => {
