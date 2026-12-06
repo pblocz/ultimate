@@ -522,7 +522,7 @@ it.concurrent('delivers a branch’s prompt once when the process stops before i
       tasks: lineage.tasks!.filter((task) => task.definition.name !== 'lineage.prompt'),
     }),
   )
-  const id = await branchFrom(server, { from: 1, prompt: 'Survive a crash', isolated: false })
+  const id = await branchFrom(server, { from: 1, prompt: 'Survive a crash' })
   const prompts = (target: Server) =>
     target.harness.commit(
       async (tx) => (await tx.scanTasks({ conversationId: id, kind: 'lineage.prompt' }, 10)).items,
@@ -569,7 +569,7 @@ it.concurrent('defaults a branch to its source’s configuration', async () => {
   // Without a choice, the branch keeps its source's configuration while its model has a login here.
   const agentOf = async (id: ConversationId) =>
     (await server.harness.conversation(id, context))!.agent(context)
-  const followed = await branchFrom(server, { from: other.id, prompt: 'Follow B', isolated: false })
+  const followed = await branchFrom(server, { from: other.id, prompt: 'Follow B' })
   expect(await agentOf(followed)).toMatchObject({ model, thinkingLevel: 'high' })
   await settled(server, followed)
 })

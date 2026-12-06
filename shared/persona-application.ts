@@ -16,7 +16,8 @@ export type PersonaApplicationInput = (
   instructions: string
   /**
    * The explicit launch override or the definition's setting. Omission leaves defaults to the provider: for a
-   * `branch-start`, a provider that cannot isolate `cwd` answers with a note saying why, and throws for `worktree`.
+   * `branch-start`, a provider either isolates the branch or answers `sharedFolderNote(reason)`: the caller reports a
+   * branch without that note as isolated. It throws for an explicit `worktree` it cannot make.
    */
   requirement?: string
 }

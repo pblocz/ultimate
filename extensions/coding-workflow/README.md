@@ -54,8 +54,8 @@ branch in the shared folder, also in a Git project. A side chat's branch follows
 note it leaves in main.
 
 This extension does not need `workspaces`: a shared branch has no `workspace` tool, no submit step and no landing, and
-finishes with `conclude`. The Git onboarding card, `setupGit` and `workspaces.branches` say what they need when it is
-missing.
+finishes with `conclude`. Without it, `setupGit` fails with `Enable workspaces to set up Git`, and
+`workspaces.branches`' `submitting` answers `false`.
 
 ## Prompt and skills
 
