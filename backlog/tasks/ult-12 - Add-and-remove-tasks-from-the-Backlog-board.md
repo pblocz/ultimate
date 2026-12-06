@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@ultimate'
 created_date: '2026-12-05T20:34:32Z'
-updated_date: '2026-12-06T02:19:22Z'
+updated_date: '2026-12-06T02:36:43Z'
 labels:
   - ui
   - ledger
@@ -64,4 +64,10 @@ Out of scope: editing a task on the board (ULT-14), permanent delete, restore on
 Started on 2026-12-06 with ULT-13 in one branch, because both write from the same board surface and share the write plumbing. Brief is with the branch; it assesses first and writes its acceptance criteria after the research.
 
 Decision from the user: removing a task on the board means archive (`backlog task archive <taskId>`), which is reversible and keeps the ID and the links. The board offers no permanent delete. The UI controls follow the app's existing patterns, and the branch reports the choice instead of asking.
+
+Work is done on branch `ledger-board-writes` at 18f87fcc, a worktree at /home/node/worktrees/ledger-board-writes based on ulti-agent-main 2c5deb90. The checkout is clean and the branch is not merged: this branch cannot use `workspace submit` because its conversation has no isolated workspace ("Conversation has no workspace"), so the landing is the root's: `git -C /repo/src merge --ff-only ledger-board-writes`, then commit the `src` pointer in /repo.
+
+Checks on the rebased tip: `pnpm check` passes (1102 files formatted, no lint or type errors in 958 files, 68 extensions with no cycles). `pnpm test extensions/backlog/` passes, 20 tests, four of them new. `pnpm test:e2e extensions/backlog/` passes, 3 tests, two of them new. The web bundle built by `server/web-build.ts` holds web.tsx, refs.ts, actions.tsx and mention.tsx, holds no server.ts, and no server-only string from it.
+
+Screenshots: /home/node/ledger-board-shots/ (new-task-dialog, notice, detail-view, confirm-archive, board-after-archive, milestones, confirm-milestone, narrow-confirm, orphan-milestone).
 <!-- SECTION:NOTES:END -->
