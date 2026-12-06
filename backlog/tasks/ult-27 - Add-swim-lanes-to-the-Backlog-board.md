@@ -4,7 +4,7 @@ title: Add swim lanes to the Backlog board
 status: To Do
 assignee: []
 created_date: '2026-12-06T11:42:57Z'
-updated_date: '2026-12-06T14:10:53Z'
+updated_date: '2026-12-06T14:19:09Z'
 labels:
   - ui
   - ledger
@@ -43,7 +43,7 @@ The follow-ups are ULT-35, a mark on a card that says its task has subtasks or d
 - [ ] #2 In the Milestone view each lane is one milestone of the ledger, in the ledger order.
 - [ ] #3 A task without a milestone appears in one lane named Tasks without milestone.
 - [ ] #4 Each lane shows the status columns with the number of cards in each column for that lane.
-- [ ] #5 A task whose milestone the ledger no longer lists sits in a lane for that ID, marked as a reference the ledger does not list.
+- [ ] #5 A task whose milestone the ledger no longer lists appears in one group named Stale milestones.
 - [ ] #6 The board keeps the chosen view while the surface is open, and writes nothing to the ledger when the view changes.
 <!-- AC:END -->
 
