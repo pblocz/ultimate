@@ -4,7 +4,7 @@ title: Show the Git state of a checkout in a status-line chip
 status: To Do
 assignee: []
 created_date: '2026-12-06T12:42:10Z'
-updated_date: '2026-12-06T15:26:14Z'
+updated_date: '2026-12-06T15:27:24Z'
 labels:
   - ui
   - git
@@ -42,14 +42,14 @@ One chip on the global status bar sums how many commits every tracked repository
 
 ## Size
 
-One branch. One new extension folder, one file moved from `update` into `lib/` together with its test, one line in `tsconfig.web.json`, one paragraph in `docs/settings.md`. No new dependency. The review reads about 400 lines of new code and 350 of test.
+One branch. One new extension folder, one file moved from `update` into `lib/` together with its test, three import edits in `update`, one line in `tsconfig.web.json`, one paragraph in `docs/settings.md`. No new dependency. The review reads about 400 lines of new code and 350 of test.
 
 ## Today
 
 - A status-line item is a web contribution, `slots: { 'statusline.right': [{ component, order?, phone? }] }` (`web/src/sdk/registry.ts:94-96`, `:320-345`). On a phone only items marked `phone: true` stay on the line; the others go to the ⋯ popover (`web/src/app/primitives.tsx:51-105`, filter at `web/src/app/boundary.tsx:373-375`).
-- The two chips the user named: `limits` shows one summary value and a popover with a section per subscription (`extensions/limits/web.tsx:184-231`); `cloud` shows a row per item, each row carrying its own button (`extensions/cloud/web.tsx:87-120`, `:256-280`).
+- The two chips the user named: `limits` shows one summary value and a popover with a section per subscription (`extensions/limits/web.tsx:179-233`); `cloud` shows a row per item, each row carrying its own button (`extensions/cloud/web.tsx:87-120`, `:256-280`).
 - The browser reads server data with `useAction(ref, args, { every, on, onError })` (`web/src/sdk/hooks.ts:483-528`).
-- Project settings are `<project>/.ultimate/settings.json`, read whole through `host.projectSettings()` (`server/project-setup.ts:115-136`); an untrusted project reads as `{}`. `settings.md:89-113` documents `folders` the same way, and `resolveFolder` resolves a folder key relative to the project root, absolute, or `~/` (`@ultimate/lib/folders-settings.ts:15-16`).
+- Project settings are `<project>/.ultimate/settings.json`, read whole through `host.projectSettings()` (`server/project-setup.ts:115-136`); an untrusted project reads as `{}`. `docs/settings.md:89-113` documents `folders` the same way, and `resolveFolder` resolves a folder key relative to the project root, absolute, or `~/` (`@ultimate/lib/folders-settings.ts:15-16`).
 - A `.ts` file that a `web.tsx` imports must be listed in `tsconfig.web.json` (`:27-31`, `:59`), because that project is composite.
 - The fetch gate pattern lives in `update`: `gitIn` (`extensions/update/server.ts:39-49`), `FETCH_EVERY`, `gitPath`, `fetchedAt`, `fetchIfDue` (`extensions/update/clone.ts:13,27-51`), `otherTransport` and `fetchOrigin` (`extensions/update/fast-forward.ts:13-55`). Another extension may not import them (`lint/ultimate.ts:380-412`).
 - `workspaces` counts ahead of the local target branch (`extensions/workspaces/workspaces.ts:1238-1250`); `source-git` reports branch, sha and dirty for the application's clone only (`extensions/source-git/server.ts:10-30`).
@@ -66,7 +66,7 @@ Measured for this spec in throwaway repositories under `/tmp` and in this instal
 Do not:
 
 1. Read the shown conversation's cwd, `pi.agent`, a workspace record or any other conversation state. The chip is global.
-2. Change `web/`, `server/` or `shared/`, or change the behaviour of `update`, `workspaces`, `source-git`, `project-git`, `status-line`, `limits` or `cloud`. The one change outside the new folder is the pure fetch helper moving to `lib/`.
+2. Change `web/`, `server/` or `shared/`, or change the behaviour of `update`, `workspaces`, `source-git`, `project-git`, `status-line`, `limits` or `cloud`. The only change outside the new folder is the pure fetch helper moving to `lib/`, which changes `update`'s import lines and nothing it does.
 3. Write to a working tree, an index or a branch of any repository. The one write is `git fetch`.
 4. Fetch when nobody looks, or faster than the gate per repository, a failed attempt included.
 5. Add a package, a dependency or a lockfile change, or any setting beyond `trackedRepos`.
@@ -78,7 +78,7 @@ Do not:
 ## Decisions
 
 1. (user) **The chip is global.** It sums a set of repositories that the server resolves and reads nothing about the shown conversation.
-2. (call) **A new extension, `extensions/upstream`, and the fetch helper moves to `lib/`.** None of the four Git extensions owns this job. `source-git` (50 lines, no web facet) answers one question about the running clone and feeds `system.code`. `project-git` is infrastructure with no web facet: bash hooks, a worktree identity module and the `ultimate-project-git-support` package. `update` has the chip and the fetch gate, but its contract is the clone it runs from, and its state drives installs and restarts (`installOwed`, `needsRestart`, `loadable`, `restartOnStaleLoad` in `extensions/update/server.ts:58-187`), a clone-wide lock and a summary model; foreign repository paths in that state would enter the logic that decides a restart, and its rule that a preview never touches the clone would need an exception. `workspaces` owns per-conversation checkouts and the lander (2642 lines in `workspaces.ts` and `lander.ts`), and a tracked repository is not a checkout record. A new folder keeps one job in one place and disables cleanly; its cost is one more folder to load and one more README. To avoid a second fetch implementation, `otherTransport`, `fetchOrigin`, `gitPath`, `fetchedAt` and the `Git` type move from `update` into `lib/git-remote.ts`, and `update` imports them from there, which is the rule for sharing a pure helper (`lint/ultimate.ts:404-410`).
+2. (call) **A new extension, `extensions/upstream`, and the fetch helper moves to `lib/`.** None of the four Git extensions owns this job. `source-git` (50 lines, no web facet) answers one question about the running clone and feeds `system.code`. `project-git` is infrastructure with no web facet: bash hooks, a worktree identity module and the `ultimate-project-git-support` package. `update` has the chip and the fetch gate, but its contract is the clone it runs from, and its state drives installs and restarts (`installOwed`, `needsRestart`, `loadable`, `restartOnStaleLoad` in `extensions/update/server.ts:58-187`), a clone-wide lock and a summary model; foreign repository paths in that state would enter the logic that decides a restart, and its rule that a preview never touches the clone would need an exception. `workspaces` owns per-conversation checkouts and the lander (2642 lines in `workspaces.ts` and `lander.ts`), and a tracked repository is not a checkout record. A new folder keeps one job in one place and disables cleanly; its cost is one more folder to load and one more README. To avoid a second fetch implementation, `otherTransport`, `fetchOrigin`, `gitPath`, `fetchedAt` and the `Git` type move from `update` into `lib/git-remote.ts`, and `update` imports them from there, which is the rule for sharing a pure helper (`lint/ultimate.ts:399`).
 3. (user) **Two repositories are tracked without a setting:** the project's repository when `git rev-parse --show-toplevel` in `host.projectRoot` names one, and the application's clone `host.ultimateRoot` when it holds a different repository. In this installation only the second exists.
 4. (call) **`trackedRepos` adds repositories.** `<project>/.ultimate/settings.json`: `"trackedRepos": ["src", "modules/api", "~/notes/x"]`. Each entry is a folder, relative to the project root, absolute or `~/`, resolved with `resolveFolder`. An entry names the repository that holds it, so a subfolder works. Entries that resolve to one repository collapse to one row. An entry that does not exist or is not a repository is a row that says `not a Git repository` and adds no count. A `trackedRepos` that is not an array of strings reports one notice through `host.notice` and adds nothing; it never throws.
 5. (call) **The setting is read on each `state` call,** through `host.projectSettings()`, so a change applies within 30 seconds with no reload.
@@ -104,10 +104,11 @@ New:
 - `lib/git-remote.ts`, holding `otherTransport`, `fetchOrigin`, `gitPath`, `fetchedAt` and `Git` moved from `extensions/update/fast-forward.ts` and `clone.ts`
 - `test/git-remote.test.ts`, holding the transport tests moved from `extensions/update/test/fast-forward.test.ts`
 
-Changed:
+Changed, imports only unless said otherwise:
 
 - `extensions/update/fast-forward.ts`: imports `fetchOrigin` and `Git` from `lib/git-remote.ts`; `standing` and `fastForward` stay.
-- `extensions/update/clone.ts`: imports `gitPath` and `fetchedAt` from `lib/git-remote.ts`; `FETCH_EVERY` and `fetchIfDue` stay.
+- `extensions/update/clone.ts`: imports `gitPath`, `fetchedAt` and `Git` from `lib/git-remote.ts`; `FETCH_EVERY`, `fetchIfDue` and `withLock` stay.
+- `extensions/update/server.ts`: imports `gitPath` and `Git` from `lib/git-remote.ts` instead of `clone.ts` and `fast-forward.ts`.
 - `extensions/update/test/fast-forward.test.ts`: keeps the `standing` and `fastForward` tests, loses the moved transport tests.
 - `extensions/update/README.md`: one line naming the shared helper.
 - `tsconfig.web.json`: one line in `include`, `"extensions/upstream/label.ts",` next to `extensions/update/item.ts` (`:59`).
@@ -123,7 +124,7 @@ flowchart LR
     chip["chip: 20 ahead · 3 behind"]
     pop["Details: a row per repository, Fetch now"]
   end
-  subgraph server["server: extensions/upstream ({server, settings, state, label}.ts)"]
+  subgraph server["server: extensions/upstream, server/settings/state/label.ts"]
     setting["two defaults + trackedRepos"]
     state["state action: reads every repository, starts due fetches"]
     fetch["fetch action: forces every repository"]
