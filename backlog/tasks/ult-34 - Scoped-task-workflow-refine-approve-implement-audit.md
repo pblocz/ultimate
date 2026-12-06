@@ -4,6 +4,7 @@ title: 'Scoped task workflow: refine, approve, implement, audit'
 status: To Do
 assignee: []
 created_date: '2026-12-06T14:04:16Z'
+updated_date: '2026-12-06T14:25:25Z'
 labels:
   - workflow
 milestone: m-0
@@ -87,3 +88,14 @@ Research in #17425: EPIC framework (arXiv 2610.07534), FeatBench (arXiv 2509.222
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Start decisions from #17425:
+1. ULT-34.3 (refinement skill) goes first, built with skill-creator and tested on real ideas. ULT-34.2 depends on it.
+2. The ULT-34 tasks follow the new flow by hand from now on: refine, user approval by ask, implement, scope changes as asks. The written rules arrive with ULT-34.2.
+3. Core changes (ULT-34.4, ULT-34.6, ULT-34.8) are small generic extension points that do nothing until used. The policy (audit gate, refinement skill, task link) lives in the backlog extension.
+4. Process tasks first (ULT-34.3, 34.1, 34.2, 34.8). The mechanics (34.4 to 34.7) start after the process has run on a few tasks.
+5. Each task runs in its own branch.
+<!-- SECTION:NOTES:END -->

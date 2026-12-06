@@ -4,11 +4,11 @@ title: Add a refinement skill that ends with an approval ask
 status: To Do
 assignee: []
 created_date: '2026-12-06T14:04:20Z'
+updated_date: '2026-12-06T14:25:24Z'
 labels:
   - workflow
 milestone: m-0
-dependencies:
-  - ULT-34.2
+dependencies: []
 parent_task_id: ULT-34
 priority: high
 type: feature
@@ -38,3 +38,9 @@ Refine this task before implementation.
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Decided in #17425: build this skill first, with skill-creator. The skill carries the refined-task format (ULT-34 decision 5). Test cases are real ideas: ULT-34.1, ULT-34.2 and one older idea; the user's review of each refined task is both its approval and the skill's evaluation. Until ULT-34.1 lands, the approval ask records the approval in the task, because the To implement status does not exist yet.
+<!-- SECTION:NOTES:END -->

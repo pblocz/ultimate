@@ -4,11 +4,13 @@ title: Rewrite the ledger skill for the refine, implement and audit flow
 status: To Do
 assignee: []
 created_date: '2026-12-06T14:04:20Z'
+updated_date: '2026-12-06T14:25:24Z'
 labels:
   - workflow
 milestone: m-0
 dependencies:
   - ULT-34.1
+  - ULT-34.3
 parent_task_id: ULT-34
 priority: high
 type: docs
@@ -40,3 +42,9 @@ Refine this task before implementation.
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Depends on ULT-34.3 (#17425): the ledger skill refers to the refinement skill for the task format instead of repeating it.
+<!-- SECTION:NOTES:END -->
