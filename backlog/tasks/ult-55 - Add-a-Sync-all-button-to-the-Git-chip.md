@@ -1,10 +1,10 @@
 ---
 id: ULT-55
 title: Add a Sync all button to the Git chip
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-06T20:55:21Z'
-updated_date: '2026-12-06T21:02:45Z'
+updated_date: '2026-12-06T21:03:09Z'
 labels:
   - ui
   - git
@@ -115,4 +115,6 @@ Rejected: a module store for the button's busy state.
 Rejected: a new e2e test: `test/e2e/chip.test.ts` already proves the `sync` action.
 
 Refinement review by the `refinement-review` subagent in #34620 settled two gaps as calls: the loop takes the per-repository sync as an argument, so a row keeps its busy state and the loop can stop on its answer; and the busy state stays in `Details` component state.
+
+Implementation branch: `ult-55-sync-all` in the worktree `/home/node/worktrees/ult-55-sync-all`, a worktree of `/repo/src`. This conversation has no `branch` tool, so I made the worktree with `git worktree add` and ran the project's isolate setup (`pnpm install --frozen-lockfile --prefer-offline`).
 <!-- SECTION:NOTES:END -->
