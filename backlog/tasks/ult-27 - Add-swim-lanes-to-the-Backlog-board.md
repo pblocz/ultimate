@@ -4,7 +4,7 @@ title: Add swim lanes to the Backlog board
 status: To Do
 assignee: []
 created_date: '2026-12-06T11:42:57Z'
-updated_date: '2026-12-06T14:19:09Z'
+updated_date: '2026-12-06T14:23:01Z'
 labels:
   - ui
   - ledger
@@ -18,33 +18,32 @@ ordinal: 27000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Group the board tasks into lanes by milestone. The user's words: "I agree as a start on swimlanes by milestones with a toggle to show all or grouped for now."
+Group the board columns into swimlanes by milestone. The user's words: "I agree as a start on swimlanes by milestones with a toggle to show all or grouped for now."
 
-Today the board shows one grid of status columns. This work adds a second view with one lane for each milestone, and a switch between the two views.
+Today the board shows one grid of status columns, with the Milestones list below it. The Milestones list below the board stays as it is. This work adds a toggle to the board. Off, the board shows the tasks as it does today. On, the columns split into swimlanes, one for each milestone.
 
-## Non-goals
+## Lanes
 
-- Do not make a lane from a label, a priority, an assignee, a task type or a project.
-- Do not nest lane groupings.
-- Do not change how a task gets its milestone.
+- One lane for each milestone of the ledger, in the order of the Milestones list below the board.
+- One lane named "Tasks without milestone".
+- One lane named "Stale milestones", for the tasks whose milestone the ledger does not list.
 
 ## Decisions
 
-1. The lane comes from the milestone, because the board already reads the milestones and the ledger uses m-0 to m-3.
-2. The board offers two views, "All tasks" and "Milestone", as the Backlog.md board does.
-3. A task without a milestone goes into a lane named "Tasks without milestone".
-
-The follow-ups are ULT-35, a mark on a card that says its task has subtasks or dependencies, and ULT-36, dependency and subtask IDs as links.
+1. The lane comes from the milestone. Grouping by label, priority, assignee, type or project is not part of this work. A later grouping adds its own lane source.
+2. The toggle sits on the board, and the surface keeps its choice while it is open.
+3. The Milestones list below the board does not change.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The board offers a view switch with two choices, All tasks and Milestone.
-- [ ] #2 In the Milestone view each lane is one milestone of the ledger, in the ledger order.
-- [ ] #3 A task without a milestone appears in one lane named Tasks without milestone.
-- [ ] #4 Each lane shows the status columns with the number of cards in each column for that lane.
-- [ ] #5 A task whose milestone the ledger no longer lists appears in one group named Stale milestones.
-- [ ] #6 The board keeps the chosen view while the surface is open, and writes nothing to the ledger when the view changes.
+- [ ] #1 The board has a toggle that turns the milestone grouping on and off.
+- [ ] #2 With the toggle off, the board shows the tasks as it does today.
+- [ ] #3 With the toggle on, the columns split into one lane for each milestone of the ledger, in the order of the Milestones list below the board.
+- [ ] #4 A task without a milestone sits in a lane named Tasks without milestone.
+- [ ] #5 A task whose milestone the ledger does not list sits in a lane named Stale milestones.
+- [ ] #6 Each lane shows the four status columns with the number of cards in each column of that lane.
+- [ ] #7 The Milestones list below the board is unchanged, in both states of the toggle.
 <!-- AC:END -->
 
 ## Definition of Done
