@@ -200,6 +200,36 @@ const idOf = (value: unknown): (number | 'remote')[] =>
   typeof value === 'number' || value === 'remote' ? [value] : []
 
 /**
+ * The branch a `branch` tool result names: its conversation, its first message, and where it runs — `isolated`, or
+ * `shared` with the provider's reason when it could not isolate the folder.
+ */
+export function branchStarted(output: string) {
+  const started =
+    /^Branch #(\d+) started(?: in (a worktree|the shared folder)(?:: (.+))?)?; message (\d+) sent\.$/.exec(
+      output,
+    )
+  if (!started) return undefined
+  const [, id, where, reason, message] = started
+  return {
+    id: Number(id),
+    message: Number(message),
+    mode:
+      where === 'a worktree'
+        ? 'isolated'
+        : where === 'the shared folder'
+          ? `shared${reason === undefined ? '' : `: ${reason}`}`
+          : undefined,
+  }
+}
+
+/**
+ * Where a branch runs while its tool result is not in: its `isolated` argument. An omitted one leaves the folder and
+ * the coordinator definition to decide, so nothing is known yet.
+ */
+export const branchAsked = (isolated: boolean | undefined) =>
+  isolated === undefined ? undefined : isolated ? 'isolated' : 'shared'
+
+/**
  * Whether an entry says work landed: the lander's landing note, or its report of a landing. Landings are news you wait
  * for, so they stay in the compact transcript and split background around them; a failed report stays background.
  */

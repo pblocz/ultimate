@@ -140,7 +140,7 @@ async function fixture(
             },
           }
         : name === 'workspaces'
-          ? { doc: Workspaces, git: async () => '' }
+          ? { doc: Workspaces, git: async () => '', get: async () => undefined }
           : name === 'conversations'
             ? { concludedIn }
             : name === 'lineage'
@@ -1336,7 +1336,7 @@ export default (host) => {
         : (await host.harness().snapshot(Standing, ROOT_CONVERSATION_ID, ctx))?.ultimate,
     }),
   })
-  host.implement(WorkspacesApi, { doc: Workspaces })
+  host.implement(WorkspacesApi, { doc: Workspaces, get: async () => undefined })
   host.implement(ConversationsApi, { concludedIn: async () => new Set() })
   return { name: 'core-stand-ins' }
 }

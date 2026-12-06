@@ -9,11 +9,14 @@ documents, tools and model-facing text.
   A conversation's root is found up through owners (subagents) and fork sources (branches). A project has one root;
   independent work goes into branches. The first branch of an empty root makes it a tally from that entry
   (`lineage.tally.since`). Tallies refuse inputs and run no turns.
-- **Branches.** A branch forks its source (by default its latest entry) as an ownerless conversation, optionally in its
-  own worktree, and gets its prompt and images as its first input. The tree root gets a one-line node,
+- **Branches.** A branch forks its source (by default its latest entry) as an ownerless conversation and gets its
+  prompt and images as its first input. The tree root gets a one-line node,
   `#<branch> started by <caller> from #<source>/<at>: <intent>`, where the intent is the starter's `title` (one line, at
   most 60 characters) or the prompt's first 80 characters; that is also the branch's title until its summary names it.
   The prompt itself stays in the branch, so later branches never inherit it. Agents start branches with the coding workflow's `branch` tool; there is no action.
+  A branch does not need a worktree or a Git repository: lineage only forks. A caller that wants its branch isolated
+  gives it a worktree in the forking transaction through `ultimate.persona-application`
+  (`extensions/coding-workflow/README.md`).
 - **Tally.** `lineage.tally` on a root: `{ abstracts, tokens, briefTokens?, since? }`, each conversation's open
   abstract, the estimated tokens of the root's model context and of its memory brief, and where it became a tally. The
   sidebar's Memory row shows what a new branch starts from: "Memory · … tokens" (the brief), or "Context · … tokens"
@@ -39,7 +42,8 @@ documents, tools and model-facing text.
   excluding its own activity. Within about 6000 tokens the newest stay in full and older ones collapse to one line.
   The note also lists up to 30 new target commits, overlaps first, with conversation trailers and an isolate's behind
   count. Nothing new means no note; mid-run inputs and tallies get none. `lineage.seen` `{ main?, at?, tally? }` keeps
-  the baseline.
+  the baseline. Without `workspaces` no conversation has a worktree record, so each follows the project folder, as a
+  shared conversation does; catch-up and rewind then read no worktree.
 - **Prompt.** Branches are told their origin, intent, tree root and inherited tally (or, with a brief, the memory index
   and where the full tally is), and how to follow `#conversation/entry` breadcrumbs with `ultimate.entries(id)` and
   `ultimate.search()`. Other top-level conversations get their own id and lookup guidance; roots and subagents get
@@ -118,9 +122,12 @@ folds what was set aside into **N steps set aside · show**.
 
 `host.need(LineageApi)` (`api.ts`, with the `Roots`, `Branch` and `MemoryDoc` documents):
 
-- `branch({ from, prompt, at?, title?, images?, isolated?, model?, thinkingLevel?, deliver?, by?, receipt? }, ctx)` →
+- `branch({ from, prompt, at?, title?, images?, model?, thinkingLevel?, deliver?, by?, receipt?, setup? }, ctx)` →
   `{ id }`. `receipt: { taskId, callId }` makes it replay-safe. `deliver: false` leaves the first input to the caller
   (the branch tool sends a message with `reply: false`). `by` attributes the tally's branch node to that caller.
+  `setup(tx, id)` runs in the forking transaction, after the fork and before the branch's first input: a caller that
+  wants its branch isolated applies that there, through `ultimate.persona-application`. Lineage forks and knows nothing
+  about worktrees.
 - `rootOf(id, ctx)`: the tree root, or undefined outside any tree.
 - `leaveNote(to, text, source?)` writes without waking; `'root'` needs `source.from`.
 - `remember(root, ops, ctx)`: one memory batch; `memoryBrief(id, ctx)` and `memoriesOf(id, ctx)` read the brief and

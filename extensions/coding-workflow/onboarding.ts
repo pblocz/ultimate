@@ -177,6 +177,10 @@ export function onboardingWorkflow(host: ExtensionHost): OnboardingWorkflowServi
       const checkout = await isolatable(host.projectRoot)
       return 'reason' in checkout ? checkout.reason : undefined
     },
-    setupGit: () => host.need(WorkspacesApi).setupGit(),
+    setupGit: () => {
+      const workspaces = host.want(WorkspacesApi)
+      if (!workspaces) throw new Error('Enable workspaces to set up Git')
+      return workspaces.setupGit()
+    },
   }
 }

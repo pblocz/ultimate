@@ -42,9 +42,12 @@ subagents, `onboarding.workflow` from onboarding), web points (`conversations.ph
 rendered with `<Provided>` and filled by `provides` in another facet (see
 [Web points](contracts.md#web-points)).
 
-`workspaces` and `lineage` are optional and stay enabled by default in the full checkout. `lineage` requires
-`workspaces`, and `coding-workflow` requires both. Core requires neither.
+`workspaces` and `lineage` are optional and stay enabled by default in the full checkout. `coding-workflow` requires
+`lineage` and wants `workspaces`; `lineage` wants `workspaces` too. Branching is an agent strategy and isolation a
+development strategy, so neither loads only for a worktree: without `workspaces`, a branch runs in the shared folder.
+Core requires none of them.
 
-`workspaces` implements the shared `ultimate.persona-application` point for ordinary chats and children. It also
-implements `subagents.child-operations` for the legacy child tool routes. Neither caller imports `workspaces`. The
-points are direct calls through the extension API table, not durable events.
+`workspaces` implements the shared `ultimate.persona-application` point for ordinary chats, children and branch starts
+(`branch-start`, applied by the workflow in lineage's forking transaction). It also implements
+`subagents.child-operations` for the legacy child tool routes. Neither caller imports `workspaces`. The points are direct
+calls through the extension API table, not durable events.

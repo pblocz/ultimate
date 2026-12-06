@@ -31,16 +31,18 @@ const textOf = (content: unknown) =>
         .flatMap((part) => (part.type === 'text' ? [part.text!] : []))
         .join('')
 
-async function fixture() {
+async function fixture({ git: repository = true }: { git?: boolean } = {}) {
   const home = await temp('ultimate-start-branch-')
   const projectRoot = join(home, 'project')
   await mkdir(projectRoot)
-  git(projectRoot, 'init', '-q', '-b', 'main')
-  git(projectRoot, 'config', 'user.email', 'test@example.com')
-  git(projectRoot, 'config', 'user.name', 'Test')
-  await writeFile(join(projectRoot, 'README.md'), 'base\n')
-  git(projectRoot, 'add', '.')
-  git(projectRoot, 'commit', '-qm', 'base')
+  if (repository) {
+    git(projectRoot, 'init', '-q', '-b', 'main')
+    git(projectRoot, 'config', 'user.email', 'test@example.com')
+    git(projectRoot, 'config', 'user.name', 'Test')
+    await writeFile(join(projectRoot, 'README.md'), 'base\n')
+    git(projectRoot, 'add', '.')
+    git(projectRoot, 'commit', '-qm', 'base')
+  }
   const server = await fauxServer({ ultimateRoot, home, userHome: home, projectRoot })
   servers.push(server)
   // Every run answers at once.
@@ -121,6 +123,19 @@ it('starts an isolated coordinator branch with the user’s request as its first
   expect(git(f.projectRoot, 'worktree', 'list').toString()).toContain(cwd)
   // @ultimate took no turn for it.
   expect(await f.users(f.main)).toEqual(before)
+})
+
+it('starts a shared branch of a folder that cannot be isolated, as the `branch` tool does', async () => {
+  const f = await fixture({ git: false })
+  const started = await f.action('startBranch', { text: 'Sort the notes' })
+  expect(started.status).toBe(200)
+  expect(started.data.error).toBeUndefined()
+  const id = started.data.result.id as number
+  await (await f.server.harness.conversation(id as ConversationId, context))!.waitForIdle(context)
+  const branch = (await f.server.harness.conversation(id as ConversationId, context))!
+  // Nothing was isolated, and the branch still owns the request as its first input.
+  expect((await branch.agent(context)).cwd).toBe(f.projectRoot)
+  expect(await f.users(id)).toEqual(['Sort the notes'])
 })
 
 it('refuses an empty request, another conversation, and an unknown family, starting nothing', async () => {

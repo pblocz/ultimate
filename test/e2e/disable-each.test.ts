@@ -66,20 +66,36 @@ it.concurrent.each(optional.filter((name) => !codingProviders.includes(name)))(
   },
 )
 
-it.concurrent.each(codingProviders)(
-  'reports the missing %s provider when coding-workflow stays enabled',
-  async (name) => {
-    const state = await boot([name])
-    expect(state.enabled).not.toContain(name)
-    expect(state.enabled).toContain('coding-workflow')
-    expect(state.errors).toEqual([])
-    expect(state.missing).toEqual([name])
-    expect(state.diagnostics).toContain(
-      `coding-workflow needs ${name}, which no enabled extension provides`,
-    )
-    expect(state.tools).toContain('bash')
-  },
-)
+it.concurrent('reports the missing lineage provider when coding-workflow stays enabled', async () => {
+  const state = await boot(['lineage'])
+  expect(state.enabled).not.toContain('lineage')
+  expect(state.enabled).toContain('coding-workflow')
+  expect(state.errors).toEqual([])
+  expect(state.missing).toEqual(['lineage'])
+  expect(state.diagnostics).toContain(
+    'coding-workflow needs lineage, which no enabled extension provides',
+  )
+  expect(state.tools).toContain('bash')
+})
+
+it.concurrent('loads lineage and coding-workflow when workspaces is disabled', async () => {
+  const state = await boot(['workspaces'])
+  expect(state.enabled).not.toContain('workspaces')
+  // Branching does not need isolation: only the extensions that land worktrees report the missing provider.
+  expect(state.enabled).toEqual(expect.arrayContaining(['lineage', 'coding-workflow']))
+  expect(state.errors).toEqual([])
+  expect(state.missing).toEqual(['workspaces'])
+  // The extensions that land worktrees report the missing provider; the ones that branch do not.
+  expect(state.diagnostics).toEqual(
+    expect.arrayContaining(
+      ['instance', 'self', 'update'].map(
+        (name) => `${name} needs workspaces, which no enabled extension provides`,
+      ),
+    ),
+  )
+  expect(state.diagnostics.filter((line) => /lineage|coding-workflow/.test(line))).toEqual([])
+  expect(state.tools).toContain('bash')
+})
 
 it.concurrent('keeps every core-tier extension enabled when settings disable them all', async () => {
   const state = await boot(core)

@@ -190,7 +190,8 @@ export async function sourceCopy(parent: string) {
 /**
  * Give the source copy `ultimateRoot` a built-in `branch-probe` extension whose `branch` action starts a branch through
  * the lineage service, as the `branch` tool does without its message; post `{ args }` to
- * `/api/extensions/branch-probe/actions/branch`.
+ * `/api/extensions/branch-probe/actions/branch`. `isolated: true` makes the probe the caller that applies isolation
+ * through the persona point, as a workflow does: lineage only forks.
  */
 export async function branchProbe(ultimateRoot: string) {
   const dir = join(ultimateRoot, 'extensions/branch-probe')
@@ -199,8 +200,33 @@ export async function branchProbe(ultimateRoot: string) {
     join(dir, 'server.ts'),
     `import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import { LineageApi } from ${JSON.stringify(resolve('extensions/lineage/api.ts'))}
+import { PersonaApplication } from ${JSON.stringify(resolve('shared/persona-application.ts'))}
 export const actions = {
-  branch: (args, { host }) => host.need(LineageApi).branch(args, BACKGROUND_CONTEXT),
+  branch: ({ isolated, ...input }, { host }) =>
+    host.need(LineageApi).branch(
+      {
+        ...input,
+        ...(isolated
+          ? {
+              setup: async (tx, id) => {
+                await host.want(PersonaApplication)?.apply(
+                  tx,
+                  id,
+                  {
+                    kind: 'branch-start',
+                    definition: undefined,
+                    cwd: host.projectRoot,
+                    instructions: '',
+                    requirement: 'worktree',
+                  },
+                  BACKGROUND_CONTEXT,
+                )
+              },
+            }
+          : {}),
+      },
+      BACKGROUND_CONTEXT,
+    ),
 }
 export default { name: 'branch-probe' }
 `,

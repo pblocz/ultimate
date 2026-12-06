@@ -7,12 +7,17 @@ import { defineApi } from './extension-api.ts'
 export type PersonaApplicationInput = (
   | { kind: 'chat-create' | 'chat-configure' }
   | { kind: 'child-start'; adhoc: boolean }
+  /** A caller starts a branch and applies its persona itself, in the forking transaction. */
+  | { kind: 'branch-start' }
 ) & {
   /** The selected definition, including the effective tools for an ad hoc child. */
   definition: AgentDefinition | undefined
   cwd: string
   instructions: string
-  /** The explicit launch override or the definition's setting. Omission leaves defaults to the provider. */
+  /**
+   * The explicit launch override or the definition's setting. Omission leaves defaults to the provider: for a
+   * `branch-start`, a provider that cannot isolate `cwd` answers with a note saying why, and throws for `worktree`.
+   */
   requirement?: string
 }
 
@@ -46,4 +51,14 @@ export function checkPersonaRequirement(
     'unavailable',
     `${requirement.charAt(0).toUpperCase()}${requirement.slice(1)} isolation is not available`,
   )
+}
+
+const SHARED = 'Shared folder: '
+
+/** The note of a provider that kept the conversation in the shared folder although its caller expected a checkout. */
+export const sharedFolderNote = (reason: string) => `${SHARED}${reason}`
+
+/** The reason in such a note, or undefined when the provider isolated the conversation. */
+export function sharedFolderReason(note: string | void) {
+  return typeof note === 'string' && note.startsWith(SHARED) ? note.slice(SHARED.length) : undefined
 }

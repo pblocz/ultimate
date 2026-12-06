@@ -2425,7 +2425,12 @@ it.concurrent('starts an isolated branch of a tally whose first request sees its
   await seedTally(f.opened.harness)
   const { id } = await startBranch(
     f.host,
-    { from: ROOT_CONVERSATION_ID, prompt: 'ASK where am I?', isolated: true },
+    {
+      from: ROOT_CONVERSATION_ID,
+      prompt: 'ASK where am I?',
+      // Isolation is the caller's: lineage only forks.
+      setup: (tx, forked) => f.service.create(tx, forked, f.projectRoot).then(() => undefined),
+    },
     context,
   )
   // The root is a tally that never runs, so it gets no checkout; its branch does.

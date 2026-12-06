@@ -541,6 +541,41 @@ describe('side chats', () => {
     ).toHaveLength(1)
   })
 
+  it('names the branch mode in its note to main, and refuses a worktree it cannot get', async () => {
+    const f = await fixture()
+    const side = await f.open()
+    await f.call(side, 'branch', { prompt: 'bounded work', root: ROOT_CONVERSATION_ID })
+    const note = async () =>
+      (await entries(f.server, f.main)).find(
+        (entry) =>
+          entry.kind === 'lineage.note' &&
+          (entry.data as { text?: string }).text?.startsWith(`Side chat #${side} started branch`),
+      )
+    await until(async () => (await note()) !== undefined)
+    // Main reads where the branch runs without opening the side chat; this folder cannot be isolated.
+    expect((await note())!.data).toMatchObject({
+      text: expect.stringMatching(
+        new RegExp(
+          `^Side chat #${side} started branch #\\d+ \\(in the shared folder: Isolation needs a Git repository\\): bounded work$`,
+        ),
+      ),
+    })
+    // A required worktree fails before anything is written.
+    const conversations = async () =>
+      (await f.server.harness.commit((tx) => tx.scanConversations({}, 100), context)).items.length
+    const before = await conversations()
+    await f.call(side, 'branch', {
+      prompt: 'bounded work',
+      root: ROOT_CONVERSATION_ID,
+      isolated: true,
+    })
+    const result = (await entries(f.server, side))
+      .filter((e) => e.kind === 'pi.tool-result')
+      .at(-1)!
+    expect(JSON.stringify(result)).toContain('Isolation needs a Git repository')
+    expect(await conversations()).toBe(before)
+  })
+
   it.each([false, true])(
     'recovers notify provenance exactly once after a crash (after note: %s)',
     async (afterNote) => {

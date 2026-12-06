@@ -68,6 +68,7 @@ import { compareUrl } from '@ultimate/lib/compare.ts'
 import { hasLogin, hostDefault } from '@ultimate/lib/agents.ts'
 import { admitCompaction } from '@ultimate/lib/compaction.ts'
 import { githubRepo } from 'ultimate-project-git-support/github'
+import { git } from 'ultimate-project-git-support/run'
 
 export type BranchImage = { data: string; mimeType: string }
 
@@ -688,7 +689,6 @@ type PromptInput = {
   /** One short line naming the branch until its summary renames it; without it, the prompt's first 80 characters. */
   title?: string
   images?: BranchImage[]
-  isolated?: boolean
   model?: ModelRef
   thinkingLevel?: ModelThinkingLevel
 }
@@ -722,15 +722,12 @@ export const BranchReceipts = defineDoc<{ branches: Record<string, number> }>({
   initial: () => ({ branches: {} }),
 })
 
-/** The project checkout's tip, where new branches start, shared or isolated. */
+/** The project checkout's tip, where new branches start. */
 function head(host: ExtensionHost) {
-  return host
-    .need(WorkspacesApi)
-    .git(host.projectRoot, 'rev-parse', 'HEAD')
-    .catch(
-      // A project without a Git HEAD can start conversations without a commit baseline.
-      () => undefined,
-    )
+  return git(host.projectRoot, 'rev-parse', 'HEAD').catch(
+    // A project without a Git HEAD can start conversations without a commit baseline.
+    () => undefined,
+  )
 }
 
 /** `text` on one line of at most `max` characters, whitespace collapsed. */
@@ -836,7 +833,6 @@ async function forkBranch(
   const agent = await tx.doc(AgentDoc, fork.id)
   delete agent.tools
   delete agent.modelTools
-  if (input.isolated) await host.need(WorkspacesApi).create(tx, fork.id, host.projectRoot)
   if (main) await seedSeen(tx, fork.id, main, Date.now())
   // The branch knows its tally as far as its context reaches; its own prompt node, appended below, is no news to it.
   if (tally !== undefined) (await tx.doc(Seen, fork.id)).tally = tally
@@ -1303,8 +1299,8 @@ export default function lineageExtension(host: ExtensionHost) {
     if (root === undefined) return undefined
     return host.harness().commit((tx) => memoryBrief(tx, root), ctx)
   }
-  // Core, always on; resolved where it is called, declared here so the catalogue lists it.
-  host.need(WorkspacesApi)
+  // Optional: a branch's catch-up reads its worktree record when workspaces provides one.
+  host.want(WorkspacesApi)
   host.implement(LineageApi, {
     branch: (input, ctx) => startBranch(host, input, ctx),
     rootOf: (id, ctx) => rootOf(host, id, ctx),

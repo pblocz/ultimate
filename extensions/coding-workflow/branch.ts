@@ -18,8 +18,31 @@ import { LineageApi, Roots } from '@ultimate/ext/lineage/api.ts'
 import { actingAs } from '@ultimate/lib/acting-as.ts'
 import { MessagesApi, Started } from '@ultimate/ext/messages/api.ts'
 import { imagesParameter } from '@ultimate/lib/entries.ts'
+import { WorkspacesApi } from '@ultimate/ext/workspaces/api.ts'
+import {
+  checkPersonaRequirement,
+  PersonaApplication,
+  sharedFolderReason,
+} from '@ultimate/shared/persona-application.ts'
 
 const workflowTools = ['conclude', 'agent_message', 'note', 'workspace']
+
+/** Where a branch runs: its own checkout, or the shared folder and the reason it has none. */
+export type BranchMode = { isolated: true } | { isolated: false; reason?: string }
+
+/** A `branch` call's mode for its result and the card: `in a worktree`, or `in the shared folder: <reason>`. */
+export const modeText = (mode: BranchMode) =>
+  mode.isolated
+    ? 'in a worktree'
+    : `in the shared folder${mode.reason === undefined ? '' : `: ${mode.reason}`}`
+
+/** The isolation a branch requires: the call's argument, then its coordinator's setting; else the provider's default. */
+export function branchRequirement(
+  isolated: boolean | undefined,
+  definition: { isolate?: 'none' | 'worktree' },
+) {
+  return isolated === undefined ? definition.isolate : isolated ? 'worktree' : 'none'
+}
 
 /** The root a branch started from conversation `from` forks: `root` when given, else its tree's, else the only one. */
 export async function branchRoot(
@@ -80,14 +103,51 @@ export async function coordinatorOf(
   return { coordinator, change }
 }
 
-/** Make new branch `id` a coordinator started by `by`, in the caller's transaction, before its first input. */
+/**
+ * Apply a new branch's isolation through the persona point, in the caller's transaction: a checkout, or the shared
+ * folder with the reason. An explicit `worktree` requirement throws rather than falling back; nothing is written yet.
+ */
+async function applyIsolation(
+  host: ExtensionHost,
+  tx: Tx,
+  id: ConversationId,
+  coordinator: Awaited<ReturnType<typeof coordinatorOf>>['coordinator'],
+  requirement: string | undefined,
+  ctx: Context,
+): Promise<BranchMode> {
+  const provider = host.want(PersonaApplication)
+  checkPersonaRequirement(provider, requirement)
+  // A branch the caller keeps shared needs no provider, and no provider can isolate one.
+  if (requirement === 'none') return { isolated: false }
+  if (!provider) return { isolated: false, reason: 'Worktree isolation is not available' }
+  const note = await provider.apply(
+    tx,
+    id,
+    {
+      kind: 'branch-start',
+      definition: coordinator,
+      cwd: host.projectRoot,
+      instructions: coordinator.instructions,
+      requirement,
+    },
+    ctx,
+  )
+  const reason = sharedFolderReason(note)
+  return reason === undefined ? { isolated: true } : { isolated: false, reason }
+}
+
+/**
+ * Make new branch `id` a coordinator started by `by`, in the caller's transaction, before its first input, and give it
+ * the isolation `requirement` asks for.
+ */
 export async function configureCoordinator(
   host: ExtensionHost,
   tx: Tx,
   id: ConversationId,
   { coordinator, change }: Awaited<ReturnType<typeof coordinatorOf>>,
   by: number,
-) {
+  { requirement, ctx }: { requirement: string | undefined; ctx: Context },
+): Promise<BranchMode> {
   await configure(tx, id, {
     instructions: coordinator.instructions,
     modelTools: change.modelTools,
@@ -106,6 +166,8 @@ export async function configureCoordinator(
   const started = await tx.doc(Started, id)
   started.by = by
   started.at ??= Date.now()
+  // Last: the provider appends the checkout instructions to the definition's.
+  return applyIsolation(host, tx, id, coordinator, requirement, ctx)
 }
 
 export const branchTool = (host: ExtensionHost) =>
@@ -113,7 +175,7 @@ export const branchTool = (host: ExtensionHost) =>
     name: 'branch',
     deferred: true,
     description:
-      "Start a lineage branch. The branch messages you when it needs you, and concludes with a result. To follow up on a branch's work, also after it concluded, message it instead: a message resumes it with its context. Give it a title: one short line naming the work (at most 60 characters), shown in the sidebar and the tally until its summary renames it; without one, the prompt's first 80 characters name it. family names a model family the coordinator runs on instead of its own.",
+      "Start a lineage branch. The branch messages you when it needs you, and concludes with a result. To follow up on a branch's work, also after it concluded, message it instead: a message resumes it with its context. Give it a title: one short line naming the work (at most 60 characters), shown in the sidebar and the tally until its summary renames it; without one, the prompt's first 80 characters name it. family names a model family the coordinator runs on instead of its own. isolated: omit it to isolate the branch when the folder can be isolated, as the coordinator definition asks; true requires a worktree and fails without one; false gives the shared folder.",
     parameters: obj({
       prompt: str({ minLength: 1 }),
       title: opt(str({ minLength: 1, maxLength: 60 })),
@@ -127,6 +189,7 @@ export const branchTool = (host: ExtensionHost) =>
     async execute(input, api, ctx) {
       const from = await actingAs(host, api.conversationId, ctx)
       let id = await api.memo<number>('branch-id', ctx)
+      let mode = await api.memo<string>('branch-mode', ctx)
       if (id === undefined) {
         const lineage = host.need(LineageApi)
         const root = await branchRoot(host, api.conversationId, ctx, input.root)
@@ -137,24 +200,36 @@ export const branchTool = (host: ExtensionHost) =>
           input.family === undefined ? {} : { family: input.family },
         )
         const { model, thinkingLevel } = resolved.change
+        const requirement = branchRequirement(input.isolated, resolved.coordinator)
+        // An explicit worktree requirement fails here, before the fork; the requirements of the definition and of an
+        // omitted argument are applied below, inside the forking transaction.
+        checkPersonaRequirement(host.want(PersonaApplication), requirement)
+        let applied: BranchMode | undefined
+        // The fork, its coordinator configuration, and its checkout commit together, or not at all.
         const branch = await lineage.branch(
           {
             from: root,
             prompt: input.prompt,
             ...(input.title ? { title: input.title } : {}),
-            isolated: input.isolated ?? true,
             deliver: false,
             by: from,
             receipt: { taskId: api.taskId, callId: api.callId },
             ...(model ? { model } : {}),
             ...(thinkingLevel ? { thinkingLevel } : {}),
+            setup: async (tx, forked) => {
+              applied = await configureCoordinator(host, tx, forked, resolved, from, {
+                requirement,
+                ctx,
+              })
+            },
           },
           ctx,
         )
-        // The fork has no input yet. Set the definition's instructions and deferred tools before delivery.
-        await host
-          .harness()
-          .commit((tx) => configureCoordinator(host, tx, branch.id, resolved, from), ctx)
+        // A rerun whose fork is already receipted skipped the setup: its checkout record says where it runs.
+        applied ??= (await host.want(WorkspacesApi)?.get(branch.id, ctx))
+          ? { isolated: true }
+          : { isolated: false }
+        mode = await api.memo('branch-mode', modeText(applied), ctx)
         id = await api.memo('branch-id', branch.id, ctx)
       }
       const message = await host.need(MessagesApi).dispatch(
@@ -174,7 +249,7 @@ export const branchTool = (host: ExtensionHost) =>
           .need(LineageApi)
           .leaveNote(
             from,
-            `Side chat #${api.conversationId} started branch #${id}: ${input.prompt.split('\n')[0].slice(0, 160)}`,
+            `Side chat #${api.conversationId} started branch #${id} (${mode}): ${input.prompt.split('\n')[0].slice(0, 160)}`,
             {
               from: api.conversationId,
               requestId: `sidechat:branch:${api.taskId}:${api.callId}`,
@@ -184,7 +259,7 @@ export const branchTool = (host: ExtensionHost) =>
         output: [
           {
             type: 'text',
-            text: `Branch #${id} started; message ${message} sent.`,
+            text: `Branch #${id} started ${mode}; message ${message} sent.`,
           },
         ],
       }

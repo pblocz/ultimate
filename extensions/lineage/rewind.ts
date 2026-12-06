@@ -226,7 +226,8 @@ async function facts(host: ExtensionHost, id: ConversationId, at: number, ctx: C
   const base =
     before?.data.sha ??
     after[0]?.data.parents[0] ??
-    (await host.need(WorkspacesApi).get(id, ctx))?.base
+    // Without workspaces no conversation has a worktree record to take the baseline from.
+    (await host.want(WorkspacesApi)?.get(id, ctx))?.base
   // Every stored entry after the point, also ones an earlier go-back set aside: their writes are still on disk.
   const conversation = (await host.harness().conversation(id, ctx))!
   const written: Message[] = []

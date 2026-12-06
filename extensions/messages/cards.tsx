@@ -54,6 +54,8 @@ import {
   answerTo,
   answeredMessages,
   backgroundRow,
+  branchAsked,
+  branchStarted,
   counterparts,
   emptyMessages,
   landed,
@@ -551,16 +553,22 @@ export function MessageCall({ call, core }: { call: ToolCallView; core: ReactNod
 export function BranchCall({ call, core }: { call: ToolCallView; core: ReactNode }) {
   const log = useDocOf(1, MessagesDoc)
   const { switchConversation, showSurface } = useUltimate()
-  const started = /^Branch #(\d+) started; message (\d+) sent\.$/.exec(call.output)
-  const id = started ? Number(started[1]) : undefined
-  const title = useConversationSummary(id)?.title
-  if (call.status === 'error' || call.status === 'interrupted') return core
-  const message = started ? log?.messages.find((m) => m.id === Number(started[2])) : undefined
   const { prompt, root, isolated } = call.args as {
     prompt?: string
     root?: number
     isolated?: boolean
   }
+  const started = branchStarted(call.output)
+  const id = started?.id
+  const title = useConversationSummary(id)?.title
+  if (call.status === 'error' || call.status === 'interrupted') return core
+  const message = log?.messages.find((m) => m.id === started?.message)
+  const details = [
+    root === undefined ? undefined : `from #${root}`,
+    // Where the branch runs: what it reports, else what the call asked for.
+    started?.mode ?? branchAsked(isolated),
+    message?.images === undefined ? undefined : imageCount(message.images.count),
+  ].filter(Boolean)
   const state =
     id === undefined
       ? 'starting'
@@ -603,11 +611,7 @@ export function BranchCall({ call, core }: { call: ToolCallView; core: ReactNode
               <ConversationRef className="w-full" id={id} title={title} />
             </span>
           )}
-          <span className="shrink-0 max-sm:hidden">
-            {root !== undefined && `from #${root} · `}
-            {(isolated ?? true) ? 'isolated' : 'shared'}
-            {message?.images && ` · ${imageCount(message.images.count)}`}
-          </span>
+          <span className="shrink-0 max-sm:hidden">{details.join(' · ')}</span>
           <span className={`shrink-0 ${state === 'failed' ? 'text-destructive' : ''}`}>
             · {state}
           </span>

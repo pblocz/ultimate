@@ -28,7 +28,9 @@ export async function idleNote(
   now: number,
 ) {
   const concluded = await host.need(ConversationsApi).concludedIn(tx)
-  const queue = (await tx.doc(host.need(WorkspacesApi).doc, ROOT_CONVERSATION_ID)).queue
+  // Without workspaces there is no lander queue to keep out of the idle note.
+  const workspaces = host.want(WorkspacesApi)
+  const queue = workspaces ? (await tx.doc(workspaces.doc, ROOT_CONVERSATION_ID)).queue : ([] as [])
   const excluded = new Set([...concluded, ...queue.map((item) => item.conversationId)])
   const messages = (await tx.doc(Messages, ROOT_CONVERSATION_ID)).messages
   // A branch waiting on a reply gets 2 h; one that ended its run with nothing to wait on may have stalled: 30 min.

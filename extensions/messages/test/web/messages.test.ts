@@ -6,6 +6,8 @@ import {
   answerTo,
   answeredMessages,
   backgroundRow,
+  branchAsked,
+  branchStarted,
   conversationState,
   counterparts,
   stateWord,
@@ -470,5 +472,38 @@ describe('conversation state', () => {
     expect(conversationState({ id: 5, kind: 'other', runState: 'answered' }, messagesLog())).toBe(
       'idle',
     )
+  })
+})
+
+describe('branchStarted', () => {
+  it('reads the branch, its message and where it runs from the tool result', () => {
+    expect(branchStarted('Branch #12 started in a worktree; message 5 sent.')).toEqual({
+      id: 12,
+      message: 5,
+      mode: 'isolated',
+    })
+    expect(
+      branchStarted(
+        'Branch #12 started in the shared folder: Isolation needs a Git repository; message 5 sent.',
+      ),
+    ).toEqual({ id: 12, message: 5, mode: 'shared: Isolation needs a Git repository' })
+    expect(branchStarted('Branch #12 started in the shared folder; message 5 sent.')).toEqual({
+      id: 12,
+      message: 5,
+      mode: 'shared',
+    })
+    // A result from a version that never named the mode still points at the branch.
+    expect(branchStarted('Branch #12 started; message 5 sent.')).toEqual({
+      id: 12,
+      message: 5,
+      mode: undefined,
+    })
+    expect(branchStarted('<harness>\n[error] nope\n</harness>')).toBeUndefined()
+  })
+
+  it('shows what the call asked for while its result is not in, and nothing for an omitted argument', () => {
+    expect(branchAsked(true)).toBe('isolated')
+    expect(branchAsked(false)).toBe('shared')
+    expect(branchAsked(undefined)).toBeUndefined()
   })
 })

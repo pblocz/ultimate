@@ -37,12 +37,13 @@ export default function codingWorkflow(host: ExtensionHost) {
   host.need(SubagentsApi)
   const coordinatorOf = (ctx: Context, tx?: Tx) => host.need(SubagentsApi).coordinator(ctx, tx)
   host.need(LineageApi)
-  host.need(WorkspacesApi)
+  // Optional: a branch's submit step and Git setup come from workspaces.
+  host.want(WorkspacesApi)
   host.implement(OnboardingWorkflow, onboardingWorkflow(host))
   host.implement(Branches, {
     starter: (id, ctx) => starterOf(host, id, ctx),
     working: (tx, id) => working(tx, id),
-    submitting: (tx, id) => host.need(WorkspacesApi).submitting(tx, id),
+    submitting: async (tx, id) => (await host.want(WorkspacesApi)?.submitting(tx, id)) ?? false,
   })
   host.implement(MessagesWorkflow, {
     primary: async (tx) => (await coordinatorOf(BACKGROUND_CONTEXT, tx))?.id,
@@ -100,7 +101,7 @@ export default function codingWorkflow(host: ExtensionHost) {
       const upward =
         starter === undefined
           ? ''
-          : ` #${starter} started you. Ask it for a decision with agent_message, then end your turn. Before workspace submit, leave it a note with your report. The landing card wakes your starter. If you finish without a landing, use conclude {text, wake: true} to send your result and end the branch. Concluding stops your other work. A later message resumes you.`
+          : ` #${starter} started you. Ask it for a decision with agent_message, then end your turn. Leave it a note with your report before you submit or conclude: a landing wakes it. If you finish without a landing, use conclude {text, wake: true} to send your result and end the branch. Concluding stops your other work. A later message resumes you.`
       return `${allowed} can ask_user and report_user. Ordinary chats can ask_user when Questions is enabled. The ask_user call waits for the user's answer and returns it as its result. An agent_message with reply: true (the default) needs a recipient that can answer with agent_message. A recipient without agent_message rejects it, so use reply: false for it.${upward}\n${agents.map((a) => `@${a.name}: ${a.description}`).join('\n')}`
     },
     sideChatMessage: async (input) => {

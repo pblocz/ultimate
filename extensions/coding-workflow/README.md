@@ -14,7 +14,7 @@ messages, and schedules continue to work when this extension is absent.
 - The bundled `coordinator`, `worker`, `designer`, and `reviewer` definitions in `agents/`.
 - The Branch composer mode (`branchmode.tsx`): in the standing coordinator's own composer, the core's mode switch offers
   Branch after Normal and Side chat. Enter calls the user-only `startBranch {text, family?, thinkingLevel?}`
-  (`start.ts`): it starts an isolated coordinator branch of the coordinator's tree, as the `branch` tool does
+  (`start.ts`): it starts a coordinator branch of the coordinator's tree, as the `branch` tool does
   (`coordinatorOf`, `configureCoordinator` in `branch.ts`), configured in the forking commit through lineage's `setup`,
   with the text as the user's own first input, and answers once that input is admitted; the composer then opens it.
   `Started.by` is the coordinator, which hears the branch's questions and landing. While Branch is chosen, the model
@@ -33,6 +33,29 @@ permission checks. When the workflow is absent, these actions fail before they c
 `agent_message {re}` to answer it. Use `note` for progress and for the report before `workspace submit`. The landing
 concludes the branch and wakes its starter with the card. Without a landing, use `conclude {text, wake: true}` to finish
 and wake the starter with the result. The watchdog can wake the starter when a branch goes quiet.
+
+## Where a branch runs
+
+Starting a branch is an agent strategy; a checkout is a development strategy. `branch` asks for isolation through
+`ultimate.persona-application` (`shared/persona-application.ts`) with the `branch-start` kind, inside lineage's forking
+transaction: the fork, the coordinator configuration and the checkout commit together, or not at all. The requirement
+comes from, in order:
+
+1. the call's `isolated`: `true` is `worktree`, `false` is `none`;
+2. the coordinator definition's `isolate` setting;
+3. the provider's default.
+
+`workspaces` gives an omitted requirement a worktree when the project can be isolated, and otherwise leaves the branch in
+the shared folder with the note `Shared folder: <reason>`. The tool result says where the branch runs
+(`Branch #12 started in a worktree; …`, or `in the shared folder: Isolation needs a Git repository`), and its card shows
+the same. An explicit `worktree` never falls back: without a provider it fails with `Worktree isolation is not available`
+before anything is written, and in a folder that cannot be isolated it fails with that reason. `isolated: false` keeps a
+branch in the shared folder, also in a Git project. A side chat's branch follows the same rules and names its mode in the
+note it leaves in main.
+
+This extension does not need `workspaces`: a shared branch has no `workspace` tool, no submit step and no landing, and
+finishes with `conclude`. The Git onboarding card, `setupGit` and `workspaces.branches` say what they need when it is
+missing.
 
 ## Prompt and skills
 

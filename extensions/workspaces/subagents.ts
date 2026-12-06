@@ -1,9 +1,11 @@
 import { configure, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import { exec } from '@ultimate/lib/exec.ts'
 import { git } from 'ultimate-project-git-support/run'
+import { isolatable } from 'ultimate-project-git-support/checkout'
 import type { ChildOperations } from '@ultimate/ext/subagents/api.ts'
 import { ChannelError } from '@ultimate/shared/channel-host.ts'
 import type { PersonaApplicationService } from '@ultimate/shared/persona-application.ts'
+import { sharedFolderNote } from '@ultimate/shared/persona-application.ts'
 import type { WorkspaceService } from './api.ts'
 import { Workspaces } from './workspaces.ts'
 import type { workspaces as workspaceRuntime } from './workspaces.ts'
@@ -30,12 +32,18 @@ export function workspacePersona(
         (await tx.doc(Workspaces, ROOT_CONVERSATION_ID)).items[String(id)]
       )
         throw new ChannelError('conflict', 'Change an isolated profile in a new conversation')
-      const isolate =
-        requirement === undefined
-          ? kind === 'child-start' &&
-            input.adhoc &&
-            ['edit', 'write'].some((tool) => !definition?.tools || definition.tools.includes(tool))
-          : requirement === 'worktree'
+      let isolate: boolean
+      if (requirement !== undefined) isolate = requirement === 'worktree'
+      else if (kind === 'branch-start') {
+        // A branch uses the shared folder where no checkout can be made; its caller reports why.
+        const checkout = await isolatable(cwd)
+        if ('reason' in checkout) return sharedFolderNote(checkout.reason)
+        isolate = true
+      } else
+        isolate =
+          kind === 'child-start' &&
+          input.adhoc &&
+          ['edit', 'write'].some((tool) => !definition?.tools || definition.tools.includes(tool))
       if (!isolate) return undefined
       const warning =
         kind === 'child-start' && (await git(cwd, 'status', '--porcelain'))

@@ -1,12 +1,14 @@
 # Workspaces
 
-An isolated conversation gets its own Git checkout. Coordinator branches started by @ultimate are isolated by
-default. Uncommitted source changes are not included.
+An isolated conversation gets its own Git checkout. Coordinator branches are isolated by default when the project can be
+isolated, and stay in the shared folder when it cannot. Uncommitted source changes are not included.
 
 - `ultimate.persona-application` (`shared/persona-application.ts`) applies `isolate: worktree` for ordinary chats and
   child starts. An explicit `isolate: none` stays shared. For an ad hoc child that can write, this provider defaults
-  to a worktree. It adds the checkout instructions and queues the existing `workspaces.prepare` task in the caller's
-  transaction. It preserves the checkout instructions when `prompt` refreshes a persona.
+  to a worktree. For a `branch-start` without a requirement it makes a checkout when the folder can be isolated, and
+  otherwise creates nothing and answers `Shared folder: <reason>`, which the caller reports. It adds the checkout
+  instructions and queues the existing `workspaces.prepare` task in the caller's transaction. It preserves the checkout
+  instructions when `prompt` refreshes a persona.
 - `subagents.child-operations` (`extensions/subagents/api.ts`) supplies child status, the stop report, land, and
   discard. `subagents` still checks ownership and protects against replay.
 - `ProjectLabel` names a branch checkout `<project> #<conversation>` in the title bar.
@@ -16,7 +18,9 @@ native input that bypasses the channel is refused if the checkout is not ready. 
 shared workspace.
 
 Isolation needs a Git repository with a checked-out branch and a first commit. Until a project has them, `isolation`
-returns `{ reason }`, an isolated start fails with that reason, and the project has no lander.
+returns `{ reason }`, an isolated start fails with that reason, and the project has no lander. A branch start that did
+not require a worktree stays in the shared folder instead, and names that reason. Without this extension a branch is
+shared: `lineage` and `coding-workflow` load without it.
 @ultimate handles Git setup through onboarding before starting isolated work. `isolation` also reports whether the
 folder is `empty`; once the project can be isolated, it stands the lander if there is none, so a first commit brings it
 without a restart. `setupGit` makes an empty folder isolatable (`git init` where needed, then an empty first commit) and

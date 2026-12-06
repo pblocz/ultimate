@@ -6,7 +6,7 @@ import { implementAction } from '@ultimate/lib/actions.ts'
 import { definitionFamily } from '@ultimate/lib/agents.ts'
 import { LineageApi } from '@ultimate/ext/lineage/api.ts'
 import { SubagentsApi } from '@ultimate/ext/subagents/api.ts'
-import { branchRoot, configureCoordinator, coordinatorOf } from './branch.ts'
+import { branchRequirement, branchRoot, configureCoordinator, coordinatorOf } from './branch.ts'
 import { BranchDefaultsAction, StartBranchAction } from './refs.ts'
 import type { BranchSettings } from './refs.ts'
 
@@ -63,16 +63,21 @@ export const actions = {
     const from = conversationId!
     const resolved = await coordinatorOf(host, root, context, settings(args))
     const { model, thinkingLevel } = resolved.change
-    // The forking commit makes it a coordinator, reserves its checkout, and schedules its first input.
+    // The forking commit makes it a coordinator, gives it its isolation through the persona point, and schedules its
+    // first input.
     const { id } = await host.need(LineageApi).branch(
       {
         from: root,
         prompt: text,
-        isolated: true,
         by: from,
         ...(model ? { model } : {}),
         ...(thinkingLevel ? { thinkingLevel } : {}),
-        setup: (tx, branch) => configureCoordinator(host, tx, branch, resolved, from),
+        setup: async (tx, forked) => {
+          await configureCoordinator(host, tx, forked, resolved, from, {
+            requirement: branchRequirement(undefined, resolved.coordinator),
+            ctx: context,
+          })
+        },
       },
       context,
     )
