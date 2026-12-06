@@ -14,7 +14,7 @@ import {
 import type { ConversationId, PromptInput, Tx } from '@earendil-works/pi-durable'
 import type { Context } from '@earendil-works/chord/context'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
-import { skillBlock, skillBody } from '@ultimate/lib/skills.ts'
+import { skillBlock } from '@ultimate/lib/skills.ts'
 import { agentRoots, discoverAgents } from '@ultimate/lib/agents.ts'
 import { Profile } from '@ultimate/ext/subagents/api.ts'
 import { PersonaApplication } from '@ultimate/shared/persona-application.ts'
@@ -282,23 +282,23 @@ export default function prompt(host: ExtensionHost) {
         const visible = allowed ? skills.filter((skill) => allowed.includes(skill.name)) : skills
         // A skill with `always: true` sends its body here, where compaction cannot drop it. No file reader is needed for
         // text that is already present, so it loads for an agent without one too.
-        const always = visible.filter((skill) => skill.always)
+        const always = visible.flatMap((skill) =>
+          skill.alwaysBody === undefined ? [] : [skillBlock(skill, skill.alwaysBody)],
+        )
         const bodies =
           always.length > 0
-            ? `These skills are always active: their full text follows, so do not read their files.\n\n${always
-                .map((skill) => skillBlock(skill, skillBody(skill)))
-                .join('\n\n')}`
+            ? `These skills are always active: their full text follows. You do not need to read their files to load them.\n\n${always.join('\n\n')}`
             : undefined
         // As Pi's buildSystemPromptSections: name the tool the agent can load a skill with, and list none without one.
         // The list holds the on-demand skills only: an always skill is not listed for a read as well.
         const names = new Set((input.agent.tools ?? []).map((tool) => tool.name))
         const reader = (['read', 'bash'] as const).find((name) => names.has(name))
-        const onDemand = visible.filter((skill) => !skill.always)
+        const onDemand = visible.filter((skill) => skill.alwaysBody === undefined)
         const listed =
           reader && onDemand.length > 0 ? formatSkillsForPrompt(onDemand, reader).trim() : ''
         const parts = [
           listed &&
-            `${listed}\nWhen a task matches one of these skills, read its file before you start; it carries the steps the project expects.`,
+            `${listed}\nWhen a task matches a listed skill, read it before you start; it carries the steps the project expects.`,
           bodies,
         ].filter(Boolean)
         return parts.length > 0 ? parts.join('\n\n') : undefined

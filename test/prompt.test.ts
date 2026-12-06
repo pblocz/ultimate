@@ -1,9 +1,10 @@
 import { mkdir, symlink, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { expect, it, vi } from 'vitest'
+import { fauxAssistantMessage } from '@earendil-works/pi-ai/providers/faux'
 import { context } from '../server/harness.ts'
 import { Profile } from '../extensions/subagents/api.ts'
-import { fauxServer, temp, removeTemp, until } from './helpers.ts'
+import { fauxServer, post, temp, removeTemp, until } from './helpers.ts'
 
 it('renders only enabled guidance and adds the self skill live', async () => {
   const home = await temp()
@@ -253,6 +254,21 @@ it('carries the body of a skill marked always, and only where the persona lists 
       expect(skills).toContain('<name>on-demand</name>')
       expect(skills).not.toContain('Read this only when the task matches.')
       expect(skills).not.toContain('Never in the prompt.')
+
+      server.host.faux!.setResponses([fauxAssistantMessage('Seen.')])
+      expect((await post(server, '/api/conversations/1/submit', { text: 'Hello' })).status).toBe(
+        202,
+      )
+      await server.harness.waitForIdle(context)
+      const { items } = await server.root.entries({}, 100, undefined, context)
+      const system = items.find((row) => row.kind === 'pi.system')?.model?.[0]
+      expect(system).toMatchObject({
+        role: 'system',
+        sections: { skills: expect.stringContaining('Write short sentences.') },
+      })
+      expect(items.filter((row) => row.kind === 'pi.user').map((row) => row.model?.[0])).toEqual([
+        expect.objectContaining({ role: 'user', content: 'Hello' }),
+      ])
 
       // Text the host supplies needs no reader tool, so an agent without one still carries it; its on-demand list stays
       // hidden, since such an agent cannot open a skill file.

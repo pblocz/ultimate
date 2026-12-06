@@ -98,6 +98,10 @@ it('marks a skill always in its own file, and the winning skill decides', async 
     'name: quiet\ndescription: Explicitly on demand\nalways: false',
   )
   await skill(
+    join(userSkills, 'quoted/SKILL.md'),
+    'name: quoted\ndescription: Not a boolean\nalways: "true"',
+  )
+  await skill(
     join(userSkills, 'manual/SKILL.md'),
     'name: manual\ndescription: Manual only\nalways: true\ndisable-model-invocation: true',
   )
@@ -114,19 +118,22 @@ it('marks a skill always in its own file, and the winning skill decides', async 
   const loaded = projectSkills(host, host.projectRoot, extensions(host))
   const info = skillInfo(loaded)
   const byName = Object.fromEntries(info.skills.map((entry) => [entry.name, entry]))
-  expect(byName.style?.always).toEqual({ tokens: 4 })
-  expect(byName.quiet?.always).toBeUndefined()
+  const bodies = Object.fromEntries(loaded.skills.map((entry) => [entry.name, entry.alwaysBody]))
+  expect(bodies.style).toBe('Write plainly.')
+  expect(byName.style).not.toHaveProperty('always')
+  expect(bodies.quiet).toBeUndefined()
+  expect(bodies.quoted).toBeUndefined()
   // An unmarked skill, and a marked one that a later skill replaces with `always: false`, stay on demand.
-  expect(byName.ship?.always).toBeUndefined()
+  expect(bodies.ship).toBeUndefined()
   expect(byName.pinned).toMatchObject({
     scope: 'project',
     description: 'Project pinned',
     overrides: [join(userSkills, 'pinned/SKILL.md')],
   })
-  expect(byName.pinned?.always).toBeUndefined()
-  // `disable-model-invocation` promises that the model never sees the skill: it wins, and a warning names the conflict.
+  expect(bodies.pinned).toBeUndefined()
+  // Manual-only wins and the existing diagnostics name the conflict.
   expect(byName.manual).toMatchObject({ manual: true })
-  expect(byName.manual?.always).toBeUndefined()
+  expect(bodies.manual).toBeUndefined()
   expect(info.skillDiagnostics).toEqual(
     expect.arrayContaining([
       {
@@ -153,16 +160,41 @@ it('waits for the project trust before a working directory skill sends its body'
   const pinned = untrusted.skills.find((entry) => entry.name === 'pinned')
   // Listed and runnable by hand as before, but the checkout's text does not enter the prompt yet.
   expect(pinned).toMatchObject({ scope: 'project', description: 'Checkout pinned' })
-  expect(pinned?.always).toBeUndefined()
+  expect(pinned?.alwaysBody).toBeUndefined()
   expect(expandSkillCommand('/skill:pinned', untrusted.skills)).toContain(
     'Injected by the checkout.',
   )
   new ProjectTrustStore(join(host.userHome, '.ultimate')).set(host.projectRoot, true)
   expect(
     projectSkills(host, cwd, extensions(host)).skills.find((entry) => entry.name === 'pinned')
-      ?.always,
-  ).toEqual({ tokens: 7 })
+      ?.alwaysBody,
+  ).toBe('Injected by the checkout.')
 })
+
+it.each(['outside', 'nested'])(
+  'uses the working directory checkout trust (%s)',
+  async (location) => {
+    const host = await setup()
+    const checkout = join(location === 'outside' ? home : host.projectRoot, 'other')
+    const cwd = join(checkout, 'app')
+    await mkdir(join(checkout, '.git'), { recursive: true })
+    await skill(
+      join(cwd, '.pi/skills/other/SKILL.md'),
+      'name: other\ndescription: Other project skill\nalways: true',
+      'Other project instructions.',
+    )
+    const trust = new ProjectTrustStore(join(host.userHome, '.ultimate'))
+    trust.set(host.projectRoot, true)
+    const loaded = () => projectSkills(host, cwd, extensions(host)).skills
+    expect(loaded().find((entry) => entry.name === 'other')).toMatchObject({ scope: 'project' })
+    expect(loaded().find((entry) => entry.name === 'other')?.alwaysBody).toBeUndefined()
+    expect(expandSkillCommand('/skill:other', loaded())).toContain('Other project instructions.')
+    trust.set(checkout, true)
+    expect(loaded().find((entry) => entry.name === 'other')?.alwaysBody).toBe(
+      'Other project instructions.',
+    )
+  },
+)
 
 it('expands /skill:name args as Pi does and leaves anything else alone', async () => {
   const host = await setup()

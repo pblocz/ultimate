@@ -1,7 +1,7 @@
 import { existsSync, realpathSync, statSync } from 'node:fs'
 import { lstat, readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { join, resolve, isAbsolute, relative, sep } from 'node:path'
+import { dirname, join, resolve, isAbsolute, relative, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ProjectTrustStore } from '@earendil-works/pi-coding-agent'
 import type { JsonObject } from '@earendil-works/pi-durable'
@@ -57,8 +57,8 @@ export function createProjectAccess(
   identify?: ProjectIdentity,
 ) {
   const store = () => new ProjectTrustStore(join(userHome, '.ultimate'))
-  const key = () => {
-    const root = realpathSync(resolve(projectRoot))
+  const key = (directory = projectRoot) => {
+    const root = realpathSync(resolve(directory))
     if (!identify) return root
     const result = identify(root)
     if (
@@ -70,9 +70,9 @@ export function createProjectAccess(
       throw new Error(`Project identity for ${root} must be a canonical directory`)
     return result
   }
-  const read = () => {
+  const read = (directory?: string) => {
     try {
-      const root = key()
+      const root = key(directory)
       const entry = store().getEntry(root)
       return { decision: entry?.path === root ? entry.decision : null }
     } catch (error) {
@@ -80,9 +80,22 @@ export function createProjectAccess(
     }
   }
   return {
-    key,
+    key: () => key(),
     decision: () => read().decision,
     trusted: () => read().decision === true,
+    trustedWorkingDirectory(cwd: string) {
+      try {
+        const host = realpathSync(resolve(projectRoot))
+        const start = realpathSync(resolve(cwd))
+        // A child directory belongs to the host unless another checkout starts between them.
+        for (let dir = start; ; dir = dirname(dir)) {
+          if (dir === host || existsSync(join(dir, '.git'))) return read(dir).decision === true
+          if (dir === dirname(dir)) return read(start).decision === true
+        }
+      } catch {
+        return false
+      }
+    },
     diagnostics: () => {
       const { error } = read()
       return error ? [error] : []
@@ -92,7 +105,7 @@ export function createProjectAccess(
 }
 export type ProjectAccess = Pick<
   ReturnType<typeof createProjectAccess>,
-  'key' | 'decision' | 'trusted'
+  'key' | 'decision' | 'trusted' | 'trustedWorkingDirectory'
 >
 
 export function projectDecision(projectRoot: string, userHome?: string) {

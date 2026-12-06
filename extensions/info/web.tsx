@@ -388,7 +388,6 @@ function Skills({ system }: { system: SystemInfo }) {
                 {skill.scope}
                 {skill.extension && ` · ${skill.extension}`}
                 {skill.manual && ' · manual'}
-                {skill.always && ` · always ~${formatTokens(skill.always.tokens)}`}
                 {skill.overrides.length > 0 &&
                   ` · overrides ${skill.overrides.length === 1 ? 'one' : skill.overrides.length}`}
               </span>

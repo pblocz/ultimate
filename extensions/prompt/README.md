@@ -30,8 +30,8 @@ A skill with `always: true` in its `SKILL.md` is the exception: the `skills` sec
 `<skill>` block, and the on-demand list holds the other skills only, so nothing is listed for a read as well. The body
 needs no file reader, so it loads for an agent without one too. The persona's Skills field narrows the body as it
 narrows the list. A skill with `always: true` and `disable-model-invocation: true` loads no body, and `projectSkills()`
-warns about the conflict. A body from the working directory's `.pi/skills` waits for the project's trust, because that
-text enters the system prompt; the same skills still list and answer `/skill:` without it.
+warns about the conflict. A body from the working directory's `.pi/skills` requires trust for the project that owns that
+directory. The same skills still list and answer `/skill:` without trust.
 The `self` extension supplies its maintenance guidance as the `maintain-ultimate` skill, not a `self` section.
 Disabling an owner removes its skills and sections from later requests, not earlier history.
 Other enabled extensions still supply their own descriptions, tool guidance, and definition lists.

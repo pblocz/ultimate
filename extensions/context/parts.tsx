@@ -22,7 +22,7 @@ import {
 import { Diff, parsePatch } from '@ultimate/ext/coding-tools/ui.tsx'
 import { AgentMark } from '@ultimate/ext/conversations/ui.tsx'
 import { DefinitionAction, ProfileDoc } from '@ultimate/ext/subagents/ui.tsx'
-import { modelLine } from './breakdown.ts'
+import { modelLine, promptSkills } from './breakdown.ts'
 import type { Breakdown, Diff as PromptDiff, Section, Tool } from './breakdown.ts'
 
 export const signed = (delta: number) =>
@@ -203,24 +203,6 @@ function Injected({ content }: { content: string | readonly (TextContent | Image
   )
 }
 
-/** The agent, its definition and the model the context ran on. */
-const unescapeXml = (text: string) =>
-  text
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, '&')
-
-export function promptSkills(sections: readonly Section[]) {
-  const text = sections.find((section) => section.key === 'skills')?.text ?? ''
-  return [...text.matchAll(/<skill>([\s\S]*?)<\/skill>/g)].map(([, body]) => {
-    const field = (tag: string) =>
-      unescapeXml(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`).exec(body)?.[1] ?? '')
-    return { name: field('name'), description: field('description'), path: field('location') }
-  })
-}
-
 function useReadPaths() {
   const entries = useTranscript()
   return useMemo(
@@ -244,18 +226,12 @@ function useReadPaths() {
   )
 }
 
-function SkillPills({
-  breakdown,
-  allowed,
-}: {
-  breakdown: Breakdown
-  allowed: readonly string[] | undefined
-}) {
+type PromptSkills = ReturnType<typeof promptSkills>
+
+function SkillPills({ skills }: { skills: PromptSkills }) {
   const actions = useUltimate()
   const read = useReadPaths()
-  const skills = promptSkills(breakdown.prompt?.sections ?? [])
-  const unknown = (allowed ?? []).filter((name) => !skills.some((skill) => skill.name === name))
-  if (!skills.length && !allowed) return null
+  if (skills.length === 0) return null
   return (
     <>
       <span className="text-muted-foreground/70">skills</span>
@@ -265,7 +241,7 @@ function SkillPills({
             <button
               className={cn(
                 'cursor-pointer rounded-sm border px-1.5 text-[11px] leading-5 transition-colors hover:bg-accent/60',
-                read.has(skill.path)
+                skill.active || read.has(skill.path)
                   ? 'border-brand/40 bg-brand/10 text-brand'
                   : 'border-border/80 text-foreground/80',
               )}
@@ -275,34 +251,23 @@ function SkillPills({
                 fillComposer(actions.conversationId, `/skill:${skill.name} `)
                 actions.focusComposer()
               }}
-              title={`${skill.description}\n${skill.path}\n\nClick to run /skill:${skill.name}`}
+              title={`${skill.active ? 'Full text in this prompt' : skill.description}\n${skill.path}\n\nClick to run /skill:${skill.name}`}
               type="button"
             >
               {skill.name}
             </button>
           ))}
-          {unknown.map((name) => (
-            <span
-              className="rounded-sm border border-dashed border-error/50 px-1.5 text-[11px] leading-5 text-error/90 line-through decoration-error/50"
-              key={name}
-              title={`No skill named ${name}: the definition lists it, but no skill folder provides it`}
-            >
-              {name}
-            </span>
-          ))}
         </span>
         <span className="font-sans text-[11.5px] leading-snug text-muted-foreground/70">
-          {allowed
-            ? `Limited by its definition to ${plural(allowed.length, 'skill')}.`
-            : 'All project skills.'}{' '}
-          Highlighted ones were read here; click one to run it.
+          Highlighted skills are active in this prompt or were read in this conversation. Click a
+          skill to run it.
         </span>
       </span>
     </>
   )
 }
 
-function AgentPart({ breakdown }: { breakdown: Breakdown }) {
+function AgentPart({ breakdown, skills }: { breakdown: Breakdown; skills: PromptSkills }) {
   const identity = useIdentity()
   const agent = useConversation((conversation) => conversation.agent)
   const system = useSystem()
@@ -351,7 +316,7 @@ function AgentPart({ breakdown }: { breakdown: Breakdown }) {
           </span>
         </>
       )}
-      <SkillPills allowed={definition?.skills} breakdown={breakdown} />
+      <SkillPills skills={skills} />
     </div>
   )
 }
@@ -379,7 +344,7 @@ export function Header({
   const { tokens, prompt } = breakdown
   const sections = prompt?.sections ?? []
   const tools = prompt?.tools ?? []
-  const skills = promptSkills(sections).length
+  const skills = promptSkills(sections)
   const largest = Math.max(1, ...sections.map((s) => s.tokens), ...tools.map((t) => t.tokens))
   const model = breakdown.model?.model
   return (
@@ -406,7 +371,7 @@ export function Header({
         <span className="ml-auto flex min-w-0 items-center gap-2.5 pl-2">
           {notice}
           <span className={cn('shrink-0 max-sm:hidden', notice && 'max-lg:hidden')}>
-            {sections.length} sections · {tools.length} tools · {plural(skills, 'skill')}
+            {sections.length} sections · {tools.length} tools · {plural(skills.length, 'skill')}
             {breakdown.injected && ` · ${breakdown.injected.label.split(' · ')[0]}`}
           </span>
           <BudgetBar breakdown={breakdown} className="w-20 min-w-6 shrink-[100] max-sm:w-12" />
@@ -419,7 +384,7 @@ export function Header({
         {open && (
           <>
             {changes}
-            <AgentPart breakdown={breakdown} />
+            <AgentPart breakdown={breakdown} skills={skills} />
             <PartHeading
               count={`${sections.length} sections`}
               title="System prompt"

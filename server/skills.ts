@@ -12,39 +12,34 @@ export type SkillScope = 'extension' | 'user' | 'project'
 
 /**
  * A loaded skill with where it came from (`extension` names the owner of an extension skill), the paths of same-named
- * skills it overrides in earlier scopes, and `always` when its own frontmatter loads its body into every prompt.
+ * skills it overrides in earlier scopes, and the body when the skill loads automatically.
  */
 export type ScopedSkill = Skill & {
   scope: SkillScope
   extension?: string
-  always?: { tokens: number }
+  alwaysBody?: string
   overrides: string[]
 }
 
-/**
- * `always: true` in the skill's own frontmatter: its body loads into every prompt that lists it, with the body's
- * estimated weight (characters ÷ 4, as a landing's token weight). Pi's `Skill` keeps no unknown frontmatter, so the file
- * is read again. `disable-model-invocation` promises the model never sees the skill: it wins, and a warning names the
- * contradiction. A missing or false mark leaves the skill on demand.
- */
-function alwaysOf(skill: Skill, diagnostics: ResourceDiagnostic[]) {
+/** Pi's Skill omits unknown frontmatter. Read the mark and body from the same copy of the winning file. */
+function alwaysBodyOf(skill: Skill, diagnostics: ResourceDiagnostic[]): string | undefined {
   let parsed
   try {
     parsed = parseFrontmatter(readFileSync(skill.filePath, 'utf8'))
   } catch {
-    // Pi reports an unreadable or unparsable file already.
-    return {}
+    // The file changed since Pi discovered it. Do not apply its body.
+    return undefined
   }
-  if (parsed.frontmatter.always !== true) return {}
-  if (skill.disableModelInvocation) {
+  if (parsed.frontmatter.always !== true) return undefined
+  if (skill.disableModelInvocation || parsed.frontmatter['disable-model-invocation'] === true) {
     diagnostics.push({
       type: 'warning',
       message: 'always is ignored with disable-model-invocation',
       path: skill.filePath,
     })
-    return {}
+    return undefined
   }
-  return { always: { tokens: Math.ceil(parsed.body.length / 4) } }
+  return parsed.body
 }
 
 /** An extension whose `skills/` folder can supply skills; only an enabled one does. */
@@ -66,9 +61,8 @@ export function projectSkills(
   // A project's `.agents/skills` (the Agent Skills folder other tools share) loads with its `.ultimate/skills`, once the
   // project is trusted. The personal `~/.agents/skills` does not: personal skills for Ultimate live in
   // `~/.ultimate/skills`.
-  const trusted = (
-    host.projectAccess ?? createProjectAccess(host.projectRoot, host.userHome)
-  ).trusted()
+  const access = host.projectAccess ?? createProjectAccess(host.projectRoot, host.userHome)
+  const trusted = access.trusted()
   const layers: {
     path: string
     scope: SkillScope
@@ -95,29 +89,34 @@ export function projectSkills(
       : []),
   ]
   const agentDir = join(host.userHome, '.ultimate')
-  const byName = new Map<string, ScopedSkill>()
-  const diagnostics = []
+  const byName = new Map<string, { skill: ScopedSkill; automatic: boolean }>()
+  const diagnostics: ResourceDiagnostic[] = []
   // Most folders don't exist; Pi warns about each missing one, which says nothing here.
   for (const layer of layers.filter((entry) => existsSync(entry.path))) {
     const { path, scope, extension } = layer
     const loaded = loadSkills({ cwd, agentDir, skillPaths: [path], includeDefaults: false })
     diagnostics.push(...loaded.diagnostics)
-    // A body that lands in the system prompt is the project's text: it waits for trust, as its own skill folders do.
-    const automatic = !layer.bodyNeedsTrust || trusted
+    const automatic = !layer.bodyNeedsTrust || access.trustedWorkingDirectory(cwd)
     for (const skill of loaded.skills) {
-      const earlier = byName.get(skill.name)
+      const earlier = byName.get(skill.name)?.skill
       // Map order is first insertion: delete so the winner lists where its own scope puts it.
       byName.delete(skill.name)
       byName.set(skill.name, {
-        ...skill,
-        scope,
-        ...(extension && { extension }),
-        ...(automatic ? alwaysOf(skill, diagnostics) : {}),
-        overrides: earlier ? [...earlier.overrides, earlier.filePath] : [],
+        automatic,
+        skill: {
+          ...skill,
+          scope,
+          ...(extension && { extension }),
+          overrides: earlier ? [...earlier.overrides, earlier.filePath] : [],
+        },
       })
     }
   }
-  return { skills: [...byName.values()], diagnostics }
+  const skills = [...byName.values()].map(({ skill, automatic }) => {
+    const alwaysBody = automatic ? alwaysBodyOf(skill, diagnostics) : undefined
+    return alwaysBody === undefined ? skill : { ...skill, alwaysBody }
+  })
+  return { skills, diagnostics }
 }
 
 /**

@@ -6,7 +6,15 @@ import {
   estimateTextTokens,
 } from '@earendil-works/pi-ai/utils/estimate'
 import type { EntryRecord } from '@earendil-works/pi-durable'
-import type { Breakdown, Diff, Injected, Prompt, SectionChange, ToolChange } from './types.ts'
+import type {
+  Breakdown,
+  Diff,
+  Injected,
+  Prompt,
+  Section,
+  SectionChange,
+  ToolChange,
+} from './types.ts'
 
 export type * from './types.ts'
 
@@ -71,6 +79,43 @@ export function promptOf(messages: readonly Message[]): Prompt {
       tokens: toolTokens(tool),
     })),
   }
+}
+
+const unescapeXml = (text: string) =>
+  text
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&')
+
+/** Read skill names from the recorded prompt, not from the current skill folders or agent definition. */
+export function promptSkills(sections: readonly Section[]) {
+  const text = sections.find((section) => section.key === 'skills')?.text ?? ''
+  const content = text.replace(/^<skills>\n|\n<\/skills>$/g, '')
+  const list = content.startsWith('These skills are always active:')
+    ? null
+    : /<available_skills>([\s\S]*?)<\/available_skills>/.exec(content)
+  const onDemand = [...(list?.[1] ?? '').matchAll(/<skill>([\s\S]*?)<\/skill>/g)].map(
+    ([, body]) => {
+      const field = (tag: string) =>
+        unescapeXml(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`).exec(body)?.[1] ?? '')
+      return {
+        name: field('name'),
+        description: field('description'),
+        path: field('location'),
+        active: false,
+      }
+    },
+  )
+  const tail = list ? content.slice(list.index + list[0].length) : content
+  const active = tail.matchAll(
+    /^<skill name="(.+?)" location="(.+)">\nReferences are relative to [^\n]*\n\n[\s\S]*?^<\/skill>(?=\n\n<skill name=|\s*(?![\s\S]))/gm,
+  )
+  return [
+    ...onDemand,
+    ...Array.from(active, ([, name, path]) => ({ name, description: '', path, active: true })),
+  ]
 }
 
 /** Where the context of `index` starts: its reset or compaction, or `own`, the conversation's first entry, if later. */

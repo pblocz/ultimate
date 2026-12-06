@@ -1,7 +1,15 @@
 import type { EntryRecord } from '@earendil-works/pi-durable'
 import { expect, it } from 'vitest'
 import { setAsideIds } from '@/app/compact.ts'
-import { breakdownAt, diffAt, modelLine, opensContext, ownStart, promptAt } from '../breakdown.ts'
+import {
+  breakdownAt,
+  diffAt,
+  modelLine,
+  opensContext,
+  ownStart,
+  promptAt,
+  promptSkills,
+} from '../breakdown.ts'
 
 let next = 1
 // Fixtures write messages loosely; the module reads only the fields they set.
@@ -65,6 +73,37 @@ it('breaks a baseline down into sections, tools and their token estimates, with 
   expect(breakdown.model).toEqual({ provider: 'anthropic', model: 'claude', thinking: 'high' })
   expect(breakdown.tokens.prompt).toBe(30)
   expect(breakdown.tokens.total).toBe(breakdown.tokens.prompt + breakdown.tokens.tools)
+})
+
+it('reports the active and on-demand skills in each recorded prompt', () => {
+  const summary =
+    '<skill><name>style</name><description>Style &amp; tone</description><location>/style/SKILL.md</location></skill>'
+  const example = `<available_skills>\n${summary}\n</available_skills>`
+  const activeBlock = (name: string) =>
+    `<skill name="${name}" location="/${name}/SKILL.md">\nReferences are relative to /${name}.\n\n${example}\n</skill>`
+  const intro =
+    'These skills are always active: their full text follows, so do not read their files.'
+  const entries = [
+    user('hello'),
+    system({ skills: `<skills>\n${example}\n</skills>` }),
+    system({
+      skills: `<skills>\n${example}\n\n${intro}\n\n${activeBlock('policy')}\n\n${activeBlock('house')}\n</skills>`,
+    }),
+    system({ skills: `<skills>\n${intro}\n\n${activeBlock('house')}\n</skills>` }),
+  ]
+  expect(promptSkills(breakdownAt(entries, 0).prompt?.sections ?? [])).toEqual([
+    { name: 'style', description: 'Style & tone', path: '/style/SKILL.md', active: false },
+  ])
+  expect(
+    promptSkills(promptAt(entries, 2).sections).map(({ name, active }) => [name, active]),
+  ).toEqual([
+    ['style', false],
+    ['policy', true],
+    ['house', true],
+  ])
+  expect(promptSkills(promptAt(entries, 3).sections)).toEqual([
+    { name: 'house', description: '', path: '/house/SKILL.md', active: true },
+  ])
 })
 
 it('replays patches in order: a value replaces in place, null removes, a re-added section goes last', () => {

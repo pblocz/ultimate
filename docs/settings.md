@@ -30,16 +30,15 @@ still expands for any skill.
 
 An always skill is left out of the on-demand list, because its text is already present, and its body loads even for an
 agent with no file reader tool. A skill in the working directory's `.pi/skills` lists and answers `/skill:` without
-project trust, as before; its `always` body waits for that trust, because that text becomes system instructions.
+project trust, as before. Its `always` body requires trust for the project that owns the working directory.
 
 The winner of an override decides: a later skill of the same name replaces the mark with its own. The persona's
 **Skills** field narrows the always bodies as it narrows the list, so an agent whose field omits the skill gets no body.
-`always: true` with `disable-model-invocation: true` loads no body: that flag means the model never sees the skill, and it
-wins. The Info tab names that conflict in its warnings.
+`disable-model-invocation: true` blocks automatic use, but `/skill:name` still works. The Info tab warns if a file sets
+both flags to `true`.
 
-A skill that loads always carries `always` and the estimated token cost of its body in the Info tab. A mark takes effect
-on the next request; it needs no restart. Mark a skill whose instructions must always apply, such as a house style; then
-its summary in `~/.ultimate/AGENTS.md` is not needed.
+The conversation header shows the skills that the recorded prompt contains. The `skills` section includes the body in
+its token estimate. A mark takes effect on the next request. It does not require a restart.
 
 In this container, built-in skills live below `/opt/ultimate/extensions/<owner>/skills/`.
 Personal skills live in `data/.ultimate/skills/`, mounted at `/home/node/.ultimate/skills/`.
