@@ -1,10 +1,10 @@
 ---
 id: ULT-34.11
 title: Let the backlog tool's create and edit reach every field of a task
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-06T14:42:11Z'
-updated_date: '2026-12-06T22:29:25Z'
+updated_date: '2026-12-06T22:41:53Z'
 labels:
   - backlog
 milestone: m-0
@@ -30,29 +30,29 @@ Decided by the user in #19026: create this task, parent ULT-34, label `backlog`.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 An edit of the title renames the task and its file. Check: the e2e test retitles a task, and `git status --porcelain` in the ledger prints nothing, with one file for that task.
-- [ ] #2 An edit of the description replaces it, a multi-line value included. Check: the e2e test reads `description` from `backlog task view <id> --json` and gets the text it wrote.
-- [ ] #3 An edit of the type sets it. Check: the e2e test sets `epic`, and `backlog task view <id> --json` reports `"type": "epic"`.
-- [ ] #4 An edit of the priority sets a configured priority. Check: the scripted test asserts the CLI receives `--priority High`, and the e2e test reads `priority` back from `task view --json`.
-- [ ] #5 An edit of the milestone sets one. Check: the e2e test reads the milestone from `task view --json`.
-- [ ] #6 `create` takes a type. Check: the scripted test asserts `--type epic` on `task create`, and the e2e test reads `"type": "epic"` from the task it made.
-- [ ] #7 An edit of the parent writes `parent_task_id` into the task's file and keeps the task's own ID. Check: the e2e test reads `parentTaskId` and the unchanged `id` from `backlog task view <id> --json`.
-- [ ] #8 The parent write leaves every other field of the task as it was. Check: the e2e test compares `task view --json` before and after the write, with `parentTaskId` removed from both.
-- [ ] #9 An edit that names a parent and a field the CLI has makes one commit. Check: the e2e test reads `git log -1 --pretty=%s`, and `git status --porcelain` prints nothing.
-- [ ] #10 An edit of `deps` replaces the whole list, and `deps: []` clears it. Check: the e2e test reads `dependencies` after writing two, then one, then none.
-- [ ] #11 An edit of `labels` replaces the whole list, and `labels: []` clears it. Check: the e2e test reads `labels` after writing two, then one, then none.
-- [ ] #12 An edit whose parent does not exist fails and changes no file. Check: the e2e test asserts the rejection names the parent's ID, and `git status --porcelain` prints nothing.
-- [ ] #13 An edit whose parent is the task itself, or whose parent's chain reaches the task, fails and changes no file. Check: the e2e test asserts each rejection, and `git status --porcelain` prints nothing.
-- [ ] #14 An edit with none of the fields fails and names the fields it accepts. Check: the scripted test asserts the message's text.
-- [ ] #15 The ledger skill names every field `edit` accepts, and the split step of refine-task sets `type: 'epic'` on the grouping task. Check: a read of both files against the parameter list in `extensions/backlog/server.ts`.
+- [x] #1 An edit of the title renames the task and its file. Check: the e2e test retitles a task, and `git status --porcelain` in the ledger prints nothing, with one file for that task.
+- [x] #2 An edit of the description replaces it, a multi-line value included. Check: the e2e test reads `description` from `backlog task view <id> --json` and gets the text it wrote.
+- [x] #3 An edit of the type sets it. Check: the e2e test sets `epic`, and `backlog task view <id> --json` reports `"type": "epic"`.
+- [x] #4 An edit of the priority sets a configured priority. Check: the scripted test asserts the CLI receives `--priority High`, and the e2e test reads `priority` back from `task view --json`.
+- [x] #5 An edit of the milestone sets one. Check: the e2e test reads the milestone from `task view --json`.
+- [x] #6 `create` takes a type. Check: the scripted test asserts `--type epic` on `task create`, and the e2e test reads `"type": "epic"` from the task it made.
+- [x] #7 An edit of the parent writes `parent_task_id` into the task's file and keeps the task's own ID. Check: the e2e test reads `parentTaskId` and the unchanged `id` from `backlog task view <id> --json`.
+- [x] #8 The parent write leaves every other field of the task as it was. Check: the e2e test compares `task view --json` before and after the write, with `parentTaskId` removed from both.
+- [x] #9 An edit that names a parent and a field the CLI has makes one commit. Check: the e2e test reads `git log -1 --pretty=%s`, and `git status --porcelain` prints nothing.
+- [x] #10 An edit of `deps` replaces the whole list, and `deps: []` clears it. Check: the e2e test reads `dependencies` after writing two, then one, then none.
+- [x] #11 An edit of `labels` replaces the whole list, and `labels: []` clears it. Check: the e2e test reads `labels` after writing two, then one, then none.
+- [x] #12 An edit whose parent does not exist fails and changes no file. Check: the e2e test asserts the rejection names the parent's ID, and `git status --porcelain` prints nothing.
+- [x] #13 An edit whose parent is the task itself, or whose parent's chain reaches the task, fails and changes no file. Check: the e2e test asserts each rejection, and `git status --porcelain` prints nothing.
+- [x] #14 An edit with none of the fields fails and names the fields it accepts. Check: the scripted test asserts the message's text.
+- [x] #15 The ledger skill names every field `edit` accepts, and the split step of refine-task sets `type: 'epic'` on the grouping task. Check: a read of both files against the parameter list in `extensions/backlog/server.ts`.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -126,3 +126,13 @@ The rename was made with "backlog task edit -t", because the tool cannot rename 
 
 Implementation branch: #37974.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as `a339845a` on `ulti-agent-main` in /repo/src from #37974, a merge of `6be7d70d`. `create` and `edit` now reach every field of a task: `edit` takes title, description, type, parent, deps, labels, priority and milestone, and `create` takes type. The CLI has no `--parent` on `task edit`, so the extension writes `parent_task_id` with `yaml` `parseDocument` and keeps the task's own ID. The existence, self and cycle checks run before any part of the edit writes.
+
+Evidence on the landed commit, run in /repo/src: `vp check` passes (1119 files formatted, 976 files with no lint or type error); the Backlog fast tests pass (32 of 32); the Backlog end-to-end tests pass (7 of 7), including the new `test/e2e/tool-writes.test.ts`. Criterion 15 is proved by the read of `skills/ledger/SKILL.md` and `skills/refine-task/SKILL.md` against the parameter list in `extensions/backlog/server.ts`. The independent evidence and scope audit in #38558 passed both verdicts.
+
+After the landing, `pnpm install` in /repo/src linked `yaml` into `extensions/backlog/node_modules`. Before that command, the extension could not import `yaml` in the main checkout, and the tests failed there. Divergence: none.
+<!-- SECTION:FINAL_SUMMARY:END -->
