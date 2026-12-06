@@ -4,7 +4,7 @@ title: Branches work without isolation
 status: To Do
 assignee: []
 created_date: '2026-12-05T19:04:32Z'
-updated_date: '2026-12-05T23:38:35Z'
+updated_date: '2026-12-06T01:16:24Z'
 labels:
   - coding-workflow
   - lineage
@@ -50,3 +50,9 @@ Plan: `plans/branches-without-isolation.md` in the wrapper repository.
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Implemented in #13300 (src fd7ab8f00..d5788a7ef, wrapper b61175a..00a9156). Lineage only forks and wants workspaces. coding-workflow applies isolation through persona-application branch-start inside lineage's setup, in one transaction. isolated true requires a worktree and never falls back; false gives the shared folder; omitted uses the definition's setting, else the workspaces default (shared folder with the reason when the folder cannot be isolated). The tool result, card and side-chat note name the mode. Divergence: watchdog/idle.ts wants workspaces instead of needing it (2 lines). The review approved it with P3 findings only, which are fixed or recorded.
+<!-- SECTION:NOTES:END -->
