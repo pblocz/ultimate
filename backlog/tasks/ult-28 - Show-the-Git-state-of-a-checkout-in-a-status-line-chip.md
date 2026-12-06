@@ -4,7 +4,7 @@ title: Show the Git state of a checkout in a status-line chip
 status: To Do
 assignee: []
 created_date: '2026-12-06T12:42:10Z'
-updated_date: '2026-12-06T15:42:51Z'
+updated_date: '2026-12-06T15:44:13Z'
 labels:
   - ui
   - git
@@ -155,12 +155,12 @@ flowchart LR
 3. The reading names the repository root, the branch, the upstream, both counts and the FETCH_HEAD path, and runs no `git status`. **Check:** `pnpm test extensions/upstream/test/state.test.ts` with a stub `git` asserts the six commands and the state for a tracked branch, no upstream, a local upstream, a detached HEAD and a folder outside Git.
 4. A fetch starts only when a repository's gate is older than five minutes, and one fetch runs per repository at a time. **Check:** the same test sets FETCH_HEAD's mtime and an attempt record, then asserts no `fetch` for a fresh gate, one for an old gate, one for two reads that start together, and none within five minutes of a failed attempt.
 5. Fetch now forces a fetch of every tracked repository even with a fresh gate. **Check:** the same test calls `fetch` with five seconds on the gate and asserts one `git fetch` call per countable repository.
-6. The fetch updates the counts of a real repository against its real remote. **Check:** `pnpm test:e2e extensions/upstream/` builds two bare origins and their clones in a temporary folder, sets trust with `createProjectAccess(root, userHome).setDecision(true)`, writes a `.ultimate/settings.json` naming them in `trackedRepos`, pushes a commit to one, and asserts the sums before and after the fetch.
+6. The fetch updates the counts of a real repository against its real remote. **Check:** `pnpm test:e2e extensions/upstream/` builds two bare origins and their clones in a temporary folder, and drives the two actions through a stub host whose `projectSettings()` returns `{"trackedRepos": [...]}` with those clones and whose `ultimateRoot` is a temporary folder that is no repository; it pushes a commit to one clone and asserts the sums before and after the fetch.
 7. `state` answers from the refs and leaves the fetch running, and `fetch` answers after it. **Check:** the e2e test calls `state` once and gets the count from before the fetch, then calls `fetch` and gets the count after it.
 8. The popover lists one row per repository with its name, path, branch, upstream, counts and age or reason, and the one button. **Check:** `pnpm test extensions/upstream/test/web/chip.test.ts` renders `Details` and the chip's trigger with `renderToStaticMarkup` and a mocked `@/sdk`, as `extensions/onboarding/test/web/onboarding-statusline.test.ts` does.
 9. The item sits in `statusline.right` with `order: -1` and no `phone`, so a phone lists it in the ⋯ popover. **Check:** the same web test asserts the contribution, and a screenshot at 390 px width shows the item inside the popover, by the `verify-ui` skill.
 10. A failed fetch shows its reason on that repository's row, hides the age, keeps the last counts and raises no notice. **Check:** `state.test.ts` with a failing stub asserts the reason, the absent age, the counts and a resolved promise.
-11. The fetch has one implementation: `pnpm test test/git-remote.test.ts` covers `otherTransport` and `fetchOrigin`, and `pnpm test extensions/update/` passes unchanged.
+11. The fetch has one implementation: `pnpm test test/git-remote.test.ts` covers `otherTransport` and `fetchOrigin`, `pnpm test extensions/update/` passes unchanged, and `pnpm test:e2e extensions/update/` passes, which runs the moved `fetchOrigin` against a real remote through `fetchIfDue`.
 12. `pnpm check` passes: format, lint with the import boundaries, types, and `pnpm deps`.
 13. `docs/settings.md` documents `trackedRepos` beside `folders`, and `extensions/upstream/README.md` states what the chip sums, the default repository, the five minute gate, the one write it makes, and the rows without a count.
 <!-- SECTION:PLAN:END -->
