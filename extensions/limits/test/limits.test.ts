@@ -1,6 +1,6 @@
 import type { AssistantMessage } from '@earendil-works/pi-ai'
 import { expect, it, vi } from 'vitest'
-import { claudeReading, codexReading } from '../readings.ts'
+import { claudeHeaderReading, claudeReading, codexReading } from '../readings.ts'
 import type { LimitsState } from '../refs.ts'
 import { applyCodex, claimCodex, clearCodex, fetchCodex } from '../server.ts'
 
@@ -38,6 +38,40 @@ it('uses Claude diagnostics only when the response carries real windows', () => 
       { id: 'five_hour', name: 'five_hour', used: 0, resetsAt: now + 60_000 },
       { id: 'seven_day', name: 'seven_day', used: 83, limited: true },
     ],
+  })
+})
+
+it('reads the unified rate-limit headers of a Claude reply as percent and epoch seconds', () => {
+  expect(
+    claudeHeaderReading(
+      {
+        'anthropic-ratelimit-unified-5h-utilization': '0.14',
+        'anthropic-ratelimit-unified-5h-reset': String(now / 1000 + 60),
+        'anthropic-ratelimit-unified-5h-status': 'allowed',
+        'anthropic-ratelimit-unified-7d-utilization': '0.92',
+        'anthropic-ratelimit-unified-7d-status': 'rejected',
+      },
+      now,
+      'Claude Code Max',
+    ),
+  ).toEqual({
+    at: now,
+    plan: 'Max',
+    windows: [
+      { id: 'five_hour', name: 'five_hour', used: 14, resetsAt: now + 60_000 },
+      { id: 'seven_day', name: 'seven_day', used: 92, limited: true },
+    ],
+  })
+  // A missing header is not a window: `Number('')` would read as an empty one.
+  expect(
+    claudeHeaderReading({ 'anthropic-ratelimit-unified-status': 'allowed' }, now),
+  ).toBeUndefined()
+  expect(
+    claudeHeaderReading({ 'anthropic-ratelimit-unified-5h-utilization': '' }, now),
+  ).toBeUndefined()
+  expect(claudeHeaderReading({ 'anthropic-ratelimit-unified-5h-utilization': '0' }, now)).toEqual({
+    at: now,
+    windows: [{ id: 'five_hour', name: 'five_hour', used: 0 }],
   })
 })
 

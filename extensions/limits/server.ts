@@ -9,6 +9,7 @@ import {
 import { LoginChanged } from '@ultimate/ext/models/api.ts'
 import { implementAction } from '@ultimate/lib/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
+import { installClaudeReplies, watchClaudeReplies } from './claude-replies.ts'
 import { fetchClaude } from './claude-usage.ts'
 import { claudeReading, codexReading } from './readings.ts'
 import { LimitsDoc, RefreshClaudeAction } from './refs.ts'
@@ -145,7 +146,11 @@ export default function limits(host: ExtensionHost) {
   }
 
   host.react('login-changed', [LoginChanged], async (tx, { data }) => {
-    if (data.provider !== CODEX) return
+    if (data.provider !== CODEX) {
+      // A Claude login that arrives while the host runs starts reporting its replies too.
+      watchClaudeReplies(host)
+      return
+    }
     const doc = await tx.doc(State, ROOT_CONVERSATION_ID)
     clearCodex(doc)
     if (hasCodexLogin()) doc.codexLogin = true
@@ -154,6 +159,16 @@ export default function limits(host: ExtensionHost) {
     record(refresh)
     record(() => refreshClaude(host))
   })
+
+  // Every Claude reply carries the plan limits. Read them as they arrive, so the windows never wait for a refresh.
+  try {
+    installClaudeReplies(host, (reading) =>
+      record(() => commit((doc) => applyClaude(doc, reading))),
+    )
+  } catch (error) {
+    // Usage is advisory: the rest of the chip works without this source.
+    host.notice(`Claude usage headers are unavailable: ${String(error)}`)
+  }
 
   return defineExtension({
     name: 'limits',

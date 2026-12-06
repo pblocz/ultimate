@@ -1,3 +1,4 @@
+import type { Provider } from '@earendil-works/pi-ai'
 import type { ModelRuntime } from '@earendil-works/pi-coding-agent'
 import { claudeApiReading } from './readings.ts'
 import type { Reading } from './refs.ts'
@@ -8,6 +9,22 @@ type Runtime = Pick<
   ModelRuntime,
   'getProviders' | 'getModels' | 'getProviderAuthStatus' | 'isUsingOAuth' | 'getAuth'
 >
+
+/** The providers that reach Anthropic's own API for Claude models, on either source below. */
+export function claudeProviders(
+  runtime: Pick<ModelRuntime, 'getProviders' | 'getModels'>,
+): readonly Provider[] {
+  return runtime.getProviders().filter(({ id, baseUrl }) => {
+    // Only the built-in has a known default. A configured gateway URL must still be checked.
+    const url = baseUrl ?? (id === 'anthropic' ? ORIGIN : undefined)
+    return (
+      url !== undefined &&
+      URL.canParse(url) &&
+      new URL(url).origin === ORIGIN &&
+      runtime.getModels(id).some((model) => /^claude-/i.test(model.id))
+    )
+  })
+}
 
 export async function fetchClaude(
   runtime: Runtime,
@@ -47,18 +64,9 @@ export async function fetchClaude(
     return undefined
   }
   try {
-    const providers = runtime.getProviders().filter(({ id, baseUrl }) => {
-      // Only the built-in has a known default. A configured gateway URL must still be checked.
-      const url = baseUrl ?? (id === 'anthropic' ? ORIGIN : undefined)
-      return (
-        url !== undefined &&
-        URL.canParse(url) &&
-        new URL(url).origin === ORIGIN &&
-        runtime.getModels(id).some((model) => /^claude-/i.test(model.id))
-      )
-    })
+    const providers = claudeProviders(runtime).map(({ id }) => id)
     let newest: Reading | undefined
-    for (const reading of await Promise.all(providers.map(({ id }) => fromProvider(id)))) {
+    for (const reading of await Promise.all(providers.map((id) => fromProvider(id)))) {
       if (reading && (!newest || reading.at > newest.at)) newest = reading
     }
     return newest

@@ -18,10 +18,12 @@ function window(
 ): UsageWindow {
   const seconds = positive(reset)
   const resetsAt = seconds === undefined ? undefined : seconds * 1000
+  // Scale by a hundred without binary noise: `0.14 * 100` is `14.000000000000002`.
+  const percent = Math.round(used * 10) / 10
   return {
     id,
     name,
-    used: Math.min(100, used),
+    used: Math.min(100, percent),
     ...(resetsAt !== undefined && resetsAt <= 8.64e15 && { resetsAt }),
     ...((limited || used >= 100) && { limited: true as const }),
   }
@@ -44,6 +46,36 @@ export function claudeReading(
     return value && utilization !== undefined && /^[a-z][a-z0-9_]{0,39}$/.test(name)
       ? [window(name, name, utilization * 100, value.resetsAt, value.status === 'rejected')]
       : []
+  })
+  const plan = label?.match(/^Claude Code (Pro|Max|Team|Enterprise)$/i)?.[1]
+  return windows.length ? { at, windows, ...(plan && { plan }) } : undefined
+}
+
+/**
+ * Every Anthropic reply carries its plan limits as `anthropic-ratelimit-unified-*` headers, as a fraction and epoch
+ * seconds. They are the same numbers the CLI reports, without a request of its own.
+ */
+export function claudeHeaderReading(
+  headers: Record<string, string>,
+  at: number,
+  label?: string,
+): Reading | undefined {
+  const header = (name: string) => headers[`anthropic-ratelimit-unified-${name}`]
+  const windows = ['five_hour', 'seven_day'].flatMap((id) => {
+    const prefix = id === 'five_hour' ? '5h' : '7d'
+    const raw = header(`${prefix}-utilization`)
+    // `Number('')` is 0: a missing or empty header must not read as an empty window.
+    const utilization = raw ? positive(Number(raw)) : undefined
+    if (utilization === undefined) return []
+    return [
+      window(
+        id,
+        id,
+        utilization * 100,
+        positive(Number(header(`${prefix}-reset`))),
+        header(`${prefix}-status`) === 'rejected',
+      ),
+    ]
   })
   const plan = label?.match(/^Claude Code (Pro|Max|Team|Enterprise)$/i)?.[1]
   return windows.length ? { at, windows, ...(plan && { plan }) } : undefined
