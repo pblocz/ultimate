@@ -1,10 +1,21 @@
 /** The Git state chip: how far the tracked repositories are from their upstream branches, and their rows. */
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { api, cn, defineWebExtension, formatAgo, useAction, useNow } from '@/sdk'
+import {
+  api,
+  cn,
+  defineWebExtension,
+  errorMessage,
+  formatAgo,
+  useAction,
+  useNow,
+  useUltimate,
+} from '@/sdk'
+import type { UltimateActions } from '@/sdk'
 import { chipLabel, repoTally } from './label.tsx'
-import { FetchAction, StateAction } from './refs.ts'
+import { FetchAction, MergeAction, StateAction, SyncAction } from './refs.ts'
 import type { RepoReading, UpstreamState } from './refs.ts'
 
 const statusButton =
@@ -14,13 +25,27 @@ const settingsFile = '.ultimate/settings.json'
 /** The home folder as `~`, so a long path fits the row; the home folder itself stays whole. */
 const short = (path: string) => path.replace(/^\/(?:home|Users)\/[^/]+(?=\/)/, '~')
 
-/** One repository: its name, path and refs on the left, its counts and the age or the reason on the right. */
-function Row({ repo, now }: { repo: RepoReading; now: number }) {
+/**
+ * One repository: its name, path and refs on the left, its counts, age and Sync on the right, the reason for a
+ * failure on a line of its own, so a long Git message wraps instead of widening the row.
+ */
+export function Row({
+  repo,
+  now,
+  onSync,
+  syncing,
+}: {
+  repo: RepoReading
+  now: number
+  onSync: (repo: RepoReading) => void
+  syncing: boolean
+}) {
   const refs = [repo.branch, repo.upstream].filter(Boolean).join(' → ')
   const age =
     repo.fetchedAt === undefined ? undefined : formatAgo(repo.fetchedAt, now, { ago: true })
+  const tally = repoTally(repo)
   return (
-    <div className="flex min-w-0 items-start gap-2 px-3 py-2" data-git-repo>
+    <div className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1 px-3 py-2" data-git-repo>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[12px] text-foreground/90">{repo.name}</span>
         <span className="block truncate text-[11px] text-muted-foreground/70" title={repo.path}>
@@ -30,7 +55,7 @@ function Row({ repo, now }: { repo: RepoReading; now: number }) {
           <span className="block truncate text-[11px] text-muted-foreground/70">{refs}</span>
         )}
       </span>
-      <span className="shrink-0 text-right text-[11px] tabular-nums">
+      <span className="flex shrink-0 flex-col items-end gap-0.5 text-right text-[11px] tabular-nums">
         <span
           className={cn(
             'block',
@@ -38,20 +63,39 @@ function Row({ repo, now }: { repo: RepoReading; now: number }) {
             repo.error !== undefined && 'text-warning',
           )}
         >
-          {repoTally(repo) ?? repo.note}
+          {tally ?? repo.note}
         </span>
         {age !== undefined && repo.error === undefined && (
           <span className="block text-muted-foreground/70">fetched {age}</span>
         )}
-        {repo.error !== undefined && <span className="block text-warning">{repo.error}</span>}
+        {tally !== undefined && (
+          <Button
+            aria-label={`Sync ${repo.name}`}
+            className="-mr-1.5 h-6 px-1.5 text-[11px] font-normal text-muted-foreground"
+            data-git-sync
+            disabled={syncing}
+            onClick={() => onSync(repo)}
+            size="xs"
+            type="button"
+            variant="ghost"
+          >
+            {syncing ? 'Syncing…' : 'Sync'}
+          </Button>
+        )}
       </span>
+      {repo.error !== undefined && (
+        <span className="w-full break-words whitespace-pre-wrap text-[11px] text-warning">
+          {repo.error}
+        </span>
+      )}
     </div>
   )
 }
 
 /**
  * The popover's body: a row per tracked repository and the one button. Its own component, so a test renders it
- * without a portal. `refetch` asks the chip for the state again after a forced fetch, so the rows show its result.
+ * without a portal. `refetch` asks the chip for the state again after a forced fetch or a sync, so the rows show
+ * its result.
  */
 export function Details({
   state,
@@ -62,13 +106,29 @@ export function Details({
 }) {
   const now = useNow(60_000, state.repos.length > 0)
   const [busy, setBusy] = useState(false)
+  // The repositories whose sync runs: one at a time per row, the server joins a second click of the same one.
+  const [syncing, setSyncing] = useState<readonly string[]>([])
   const repos = state.repos
+  const sync = async (repo: RepoReading) => {
+    setSyncing((paths) => [...paths, repo.path])
+    try {
+      await syncRepo(repo, refetch)
+    } finally {
+      setSyncing((paths) => paths.filter((path) => path !== repo.path))
+    }
+  }
   return (
     <>
       {repos.length ? (
         <div className="divide-y divide-border/70">
           {repos.map((repo) => (
-            <Row key={repo.path} repo={repo} now={now} />
+            <Row
+              key={repo.path}
+              now={now}
+              onSync={(wanted) => void sync(wanted)}
+              repo={repo}
+              syncing={syncing.includes(repo.path)}
+            />
           ))}
         </div>
       ) : (
@@ -103,6 +163,145 @@ export function Details({
   )
 }
 
+/** A pull that did not fast-forward: the repository it is on, and the message Git gave. */
+export type Ask = { name: string; message: string; path: string }
+
+// The ask is a dialog at the root, and the popover cannot hold one: a module store carries it there.
+let ask: Ask | undefined
+let askFailure: string | undefined
+const askListeners = new Set<() => void>()
+const subscribeAsk = (listener: () => void) => {
+  askListeners.add(listener)
+  return () => {
+    askListeners.delete(listener)
+  }
+}
+const notifyAsk = () => {
+  for (const listener of askListeners) listener()
+}
+const useAsk = () => useSyncExternalStore(subscribeAsk, () => ask)
+const useAskFailure = () => useSyncExternalStore(subscribeAsk, () => askFailure)
+
+/** Open the ask for one repository. */
+export function openAsk(next: Ask) {
+  ask = next
+  askFailure = undefined
+  notifyAsk()
+}
+
+/** `Not now`, the close button and Escape: the ask closes and calls nothing. */
+export function dismissAsk() {
+  ask = undefined
+  askFailure = undefined
+  notifyAsk()
+}
+
+/**
+ * One row's Sync: the pull and the push, then the state again, so the row shows its counts or its reason. A pull
+ * that does not fast-forward asks first; nothing half-merges, because an agent merges on a branch of its own.
+ */
+export async function syncRepo(repo: RepoReading, refetch?: () => Promise<unknown>) {
+  try {
+    const answer = await api.action(SyncAction, { path: repo.path })
+    if (answer?.ask) {
+      openAsk({
+        name: repo.name,
+        message: answer.reason ?? 'Git refused the fast-forward.',
+        path: repo.path,
+      })
+    }
+  } catch {
+    // No notice: a sync that cannot run keeps the last reading, so its row still shows why.
+  }
+  await refetch?.()
+}
+
+/**
+ * `Start a branch`: `merge` starts an agent on a worktree of that repository, and its conversation opens. A refusal
+ * stays in the ask, as its reason.
+ */
+export async function startBranch(
+  opened: Ask,
+  actions: Pick<UltimateActions, 'showSurface' | 'switchConversation'>,
+): Promise<string | undefined> {
+  try {
+    const { id } = await api.action(MergeAction, { path: opened.path })
+    dismissAsk()
+    actions.switchConversation(id)
+    actions.showSurface('agent')
+    return undefined
+  } catch (error) {
+    askFailure = errorMessage(error)
+    notifyAsk()
+    return askFailure
+  }
+}
+
+/** The ask on a pull that did not fast-forward: Git's message, `Start a branch` and `Not now`. */
+export function AskDialog() {
+  const opened = useAsk()
+  const failure = useAskFailure()
+  const actions = useUltimate()
+  const [starting, setStarting] = useState(false)
+  const start = async () => {
+    if (!opened) return
+    setStarting(true)
+    await startBranch(opened, actions)
+    setStarting(false)
+  }
+  return (
+    <Dialog
+      onOpenChange={(open) => {
+        if (!open) dismissAsk()
+      }}
+      open={opened !== undefined}
+    >
+      <DialogContent
+        className="max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] gap-0 overflow-y-auto p-0 sm:max-w-[30rem]"
+        data-git-ask
+      >
+        {opened && (
+          <>
+            <div className="space-y-3 px-6 pt-6 pb-5">
+              <div className="space-y-2">
+                <DialogTitle className="text-base">The pull did not fast-forward</DialogTitle>
+                <DialogDescription className="text-[13px] leading-relaxed text-muted-foreground">
+                  <span className="text-foreground">{opened.name}</span> stays as it is. An agent
+                  can merge the upstream on a branch of its own and ask you about the conflicts it
+                  cannot resolve.
+                </DialogDescription>
+              </div>
+              <pre className="max-h-48 overflow-auto rounded-md border border-border/70 bg-muted/30 px-2.5 py-2 font-mono text-[11px] leading-relaxed break-words whitespace-pre-wrap">
+                {opened.message}
+              </pre>
+            </div>
+            <footer className="space-y-3 border-t border-border/60 bg-muted/30 px-6 py-4">
+              {failure !== undefined && (
+                <p className="text-[12px] leading-relaxed text-error" data-git-ask-failure>
+                  {failure}
+                </p>
+              )}
+              <div className="flex items-center justify-end gap-2">
+                <Button disabled={starting} onClick={dismissAsk} size="sm" variant="ghost">
+                  Not now
+                </Button>
+                <Button
+                  data-git-ask-start
+                  disabled={starting}
+                  onClick={() => void start()}
+                  size="sm"
+                >
+                  Start a branch
+                </Button>
+              </div>
+            </footer>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 function Chip() {
   // The open pages poll: a fetch runs only while somebody looks, as an editor's does. A failure keeps the last answer.
   const state = useAction(StateAction, null, { every: 30_000, onError: () => {} })
@@ -134,5 +333,5 @@ function Chip() {
 }
 
 export default defineWebExtension({
-  slots: { 'statusline.right': [{ component: Chip, order: -1 }] },
+  slots: { 'statusline.right': [{ component: Chip, order: -1 }], overlay: [AskDialog] },
 })

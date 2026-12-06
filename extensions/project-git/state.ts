@@ -1,8 +1,8 @@
-/** Reading the tracked repositories from their refs, and the one write: a gated `git fetch` per repository. */
+/** Read the tracked repositories from their refs and start a gated fetch per repository. */
 import { stat } from 'node:fs/promises'
 import { basename, isAbsolute, resolve } from 'node:path'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
-import type { RepoReading, UpstreamState } from './refs.ts'
+import type { RepoReading, SyncResult, UpstreamState } from './refs.ts'
 import { trackedSet } from './settings.ts'
 import type { Tracked } from './settings.ts'
 import { git } from './support/run.ts'
@@ -10,21 +10,29 @@ import { git } from './support/run.ts'
 /** A repository's reading, plus what a fetch needs and where FETCH_HEAD is. */
 type Read = RepoReading & { remote?: string; fetchHead?: { mtimeMs: number; size: number } }
 
-/** What this process remembers of one repository's last fetch. */
-type Attempt = { at: number; error?: string; running?: Promise<void> }
+/** What this process remembers of one repository's last attempt and active writes. */
+type Attempt = { at: number; error?: string; running?: Promise<void>; sync?: Promise<SyncResult> }
 
 /** A fetch older than this is due; a failure also waits this long, so a broken remote is not retried on every poll. */
 const GATE = 5 * 60_000
 
-const attempts = (host: Pick<ExtensionHost, 'resource'>) =>
+export const attempts = (host: Pick<ExtensionHost, 'resource'>) =>
   host.resource('project-git.upstream', () => new Map<string, Attempt>())
 
 /** A short reason for a failed command: Git's own sentence, without the command line execFile puts first. */
 export function reason(error: unknown) {
   const text = error instanceof Error ? error.message : String(error)
-  const lines = text.split('\n').map((line) => line.trim())
-  const line = lines.find((one) => /^(?:fatal|error):/.test(one)) ?? lines[0] ?? 'fetch failed'
-  return line.replace(/^(?:fatal|error):\s*/, '').slice(0, 200)
+  const lines = text.split('\n')
+  const index = lines.findIndex((line) => /^(?:fatal|error):/.test(line.trimStart()))
+  const first = Math.max(index, 0)
+  let end = first + 1
+  while (end < lines.length && /^[ \t]+\S/.test(lines[end] ?? '')) end++
+  return lines
+    .slice(first, end)
+    .join('\n')
+    .trim()
+    .replace(/^(?:fatal|error):\s*/, '')
+    .slice(0, 200)
 }
 
 /**
@@ -42,7 +50,7 @@ async function fetchHead(cwd: string) {
 }
 
 /** One repository: its root, branch, upstream and counts, or the reason it has none. */
-async function readRepo(entry: Tracked): Promise<Read> {
+export async function readRepo(entry: Tracked): Promise<Read> {
   const path = entry.root ?? entry.path
   const name = basename(path)
   if (!entry.root) return { name, path, note: 'not a Git repository' }
@@ -117,12 +125,13 @@ function start(host: Pick<ExtensionHost, 'resource'>, repo: Read, forced = false
   const remote = repo.remote
   if (!remote || repo.ahead === undefined) return undefined
   const record = attempts(host)
-  const attempt = record.get(repo.path)
-  if (attempt?.running) return attempt.running
-  const gate = Math.max(attempt?.at ?? 0, repo.fetchedAt ?? 0)
+  const attempt = record.get(repo.path) ?? { at: 0 }
+  if (attempt.sync) return attempt.sync
+  if (attempt.running) return attempt.running
+  const gate = Math.max(attempt.at, repo.fetchedAt ?? 0)
   if (!forced && Date.now() - gate < GATE) return undefined
   const running = (async () => {
-    const next: Attempt = { at: Date.now() }
+    const at = Date.now()
     try {
       await git(
         {
@@ -134,16 +143,16 @@ function start(host: Pick<ExtensionHost, 'resource'>, repo: Read, forced = false
         '--quiet',
         remote,
       )
+      delete attempt.error
     } catch (error) {
-      next.error = reason(error)
+      attempt.error = reason(error)
+    } finally {
+      attempt.at = at
+      delete attempt.running
     }
-    record.set(repo.path, next)
   })()
-  record.set(repo.path, {
-    at: attempt?.at ?? 0,
-    ...(attempt?.error ? { error: attempt.error } : {}),
-    running,
-  })
+  attempt.running = running
+  record.set(repo.path, attempt)
   return running
 }
 

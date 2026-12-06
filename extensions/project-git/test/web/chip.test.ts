@@ -1,24 +1,65 @@
 import { createElement } from 'react'
-import type { ComponentType } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { expect, it, vi } from 'vitest'
-import web, { Details } from '../../web.tsx'
+import { beforeEach, expect, it, vi } from 'vitest'
+import { MergeAction, SyncAction } from '../../refs.ts'
 import type { RepoReading, UpstreamState } from '../../refs.ts'
+import web, {
+  AskDialog,
+  Details,
+  dismissAsk,
+  openAsk,
+  Row,
+  startBranch,
+  syncRepo,
+} from '../../web.tsx'
 
-// The answers the chip polls and the clock of every render: one state object, so a test sets both before it renders.
-const state = vi.hoisted(() => ({ data: undefined as UpstreamState | undefined, now: 0 }))
+// The calls the handlers make and the answers the chip polls, with the clock of every render: a test sets them first.
+const shell = vi.hoisted(() => ({
+  action: vi.fn<(ref: { name: string }, args?: unknown) => Promise<unknown>>(),
+  data: undefined as UpstreamState | undefined,
+  now: 0,
+  showSurface: vi.fn<(id: string) => void>(),
+  switchConversation: vi.fn<(id: number) => void>(),
+}))
+
+vi.mock('react', async (original) => ({
+  ...(await original<typeof import('react')>()),
+  // Server rendering has no store to subscribe to: read each external store's current value.
+  useSyncExternalStore: (_subscribe: unknown, get: () => unknown) => get(),
+}))
 
 vi.mock('@/sdk', async () => ({
-  api: { action: async () => undefined },
+  api: { action: shell.action },
   cn: (...names: unknown[]) => names.filter(Boolean).join(' '),
   defineWebExtension: (facet: unknown) => facet,
+  errorMessage: (error: unknown) => (error instanceof Error ? error.message : String(error)),
   // The real ago formatter, read against the fixed clock that `useNow` answers.
   formatAgo: (await import('@ultimate/lib/ago.ts')).formatAgo,
-  useAction: () => ({ data: state.data }),
-  useNow: () => state.now,
+  useAction: () => ({ data: shell.data }),
+  useNow: () => shell.now,
+  useUltimate: () => ({
+    showSurface: shell.showSurface,
+    switchConversation: shell.switchConversation,
+  }),
+}))
+
+// Inline the dialog for static rendering: these component tests have no browser portal.
+vi.mock('@/components/ui/dialog', () => ({
+  Dialog: ({ open, children }: { open: boolean; children?: ReactNode }) => (open ? children : null),
+  DialogContent: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
+  DialogDescription: ({ children }: { children?: ReactNode }) => createElement('p', null, children),
+  DialogTitle: ({ children }: { children?: ReactNode }) => createElement('h2', null, children),
 }))
 
 const now = Date.parse('2026-10-19T08:00:00Z')
+
+beforeEach(() => {
+  dismissAsk()
+  shell.action.mockReset()
+  shell.showSurface.mockReset()
+  shell.switchConversation.mockReset()
+})
 
 /** One repository with every field it does not give of its own. */
 const repo = (fields: Partial<RepoReading>): RepoReading => ({
@@ -36,10 +77,32 @@ const rows = (html: string) =>
       .trim(),
   )
 
+/** The attributes and the text of each Sync button, in the order of the buttons. */
+const syncButtons = (html: string) =>
+  [...html.matchAll(/<button([^>]*data-git-sync[^>]*)>([\s\S]*?)<\/button>/g)].map(
+    ([, attributes, text]) => ({ attributes, text }),
+  )
+
 const details = (repos: RepoReading[]) => {
-  state.now = now
+  shell.now = now
   return renderToStaticMarkup(createElement(Details, { state: { repos } }))
 }
+
+const row = (fields: Partial<RepoReading>, syncing = false) => {
+  shell.now = now
+  return renderToStaticMarkup(
+    createElement(Row, { now, onSync: () => {}, repo: repo(fields), syncing }),
+  )
+}
+
+const ask = {
+  name: 'alpha',
+  message: 'fatal: Not possible to fast-forward, aborting.',
+  path: '/home/u/x',
+}
+
+/** The ask the root's overlay shows, or an empty string while no ask is open. */
+const askDialog = () => renderToStaticMarkup(createElement(AskDialog))
 
 /** The chip that the web facet puts in the status line. */
 const chip = () => {
@@ -52,8 +115,8 @@ const chip = () => {
 }
 
 const renderChip = (data?: UpstreamState) => {
-  state.now = now
-  state.data = data
+  shell.now = now
+  shell.data = data
   return renderToStaticMarkup(createElement(chip()))
 }
 
@@ -70,8 +133,8 @@ it('shows one row per repository: its name, short path, refs, counts and fetch a
     }),
   ])
   expect(rows(html)).toEqual([
-    'alpha ~/x origin/main 2 ahead · 3 behind',
-    'beta ~/beta main in sync fetched 5m ago',
+    'alpha ~/x origin/main 2 ahead · 3 behind Sync',
+    'beta ~/beta main in sync fetched 5m ago Sync',
   ])
 })
 
@@ -140,4 +203,91 @@ it('labels the chip with the sum of the counted repositories and a summary on it
 it('renders no chip when nothing is tracked', () => {
   expect(renderChip({ repos: [] })).toBe('')
   expect(renderChip()).toBe('')
+})
+
+it('offers one Sync on a counted row, and none on a row without a count', () => {
+  const html = details([
+    repo({
+      name: 'alpha',
+      path: '/home/u/x',
+      branch: 'main',
+      upstream: 'origin/main',
+      ahead: 1,
+      behind: 2,
+    }),
+    repo({ name: 'beta', path: '/home/u/beta', note: 'no upstream' }),
+  ])
+  const buttons = syncButtons(html)
+  expect(buttons).toHaveLength(1)
+  expect(buttons[0]?.text).toBe('Sync')
+  expect(rows(html)[0]).toContain('1 ahead · 2 behind')
+  expect(rows(html)[1]).not.toContain('Sync')
+})
+
+it('disables the Sync of the row whose sync runs, and leaves the other rows clickable', () => {
+  const running = syncButtons(
+    row({ path: '/home/u/x', branch: 'main', upstream: 'origin/main', ahead: 1, behind: 0 }, true),
+  )
+  expect(running).toHaveLength(1)
+  expect(running[0]?.attributes).toContain('disabled=""')
+  expect(running[0]?.text).toBe('Syncing…')
+
+  const idle = syncButtons(row({ path: '/home/u/y', branch: 'main', ahead: 0, behind: 2 }))
+  expect(idle[0]?.attributes).not.toContain('disabled=""')
+  expect(idle[0]?.text).toBe('Sync')
+})
+
+it("shows Git's message in the ask with Start a branch and Not now, and Not now calls nothing", () => {
+  openAsk(ask)
+  const html = askDialog()
+  expect(html).toContain('Not possible to fast-forward')
+  expect(html).toContain('alpha')
+  expect(html).toContain('Start a branch')
+  expect(html).toContain('Not now')
+
+  dismissAsk()
+  expect(askDialog()).toBe('')
+  expect(shell.action).not.toHaveBeenCalled()
+  expect(shell.switchConversation).not.toHaveBeenCalled()
+  expect(shell.showSurface).not.toHaveBeenCalled()
+})
+
+it('mounts the ask in the root overlay', () => {
+  expect(web.slots?.overlay).toEqual([AskDialog])
+})
+
+it('syncs one repository, and asks when the pull does not fast-forward', async () => {
+  const refetch = vi.fn<() => Promise<unknown>>(() => Promise.resolve(undefined))
+  shell.action.mockResolvedValueOnce({ done: 'pulled and pushed' })
+  await syncRepo(repo({ branch: 'main', upstream: 'origin/main' }), refetch)
+  expect(shell.action).toHaveBeenCalledWith(SyncAction, { path: '/home/u/x' })
+  expect(refetch).toHaveBeenCalledOnce()
+  expect(askDialog()).toBe('')
+
+  shell.action.mockResolvedValueOnce({ ask: true, reason: ask.message })
+  await syncRepo(repo({ branch: 'main', upstream: 'origin/main' }), refetch)
+  expect(askDialog()).toContain('Not possible to fast-forward')
+})
+
+it('starts a branch on merge, and opens the conversation it answers', async () => {
+  shell.action.mockResolvedValueOnce({ id: 42 })
+  openAsk(ask)
+  const failure = await startBranch(ask, shell)
+  expect(shell.action).toHaveBeenCalledWith(MergeAction, { path: '/home/u/x' })
+  expect(shell.switchConversation).toHaveBeenCalledWith(42)
+  expect(shell.showSurface).toHaveBeenCalledWith('agent')
+  expect(failure).toBeUndefined()
+  expect(askDialog()).toBe('')
+})
+
+it('keeps the ask open with the reason when merge rejects, and opens no conversation', async () => {
+  shell.action.mockRejectedValueOnce(new Error('project-git: subagents is not enabled'))
+  openAsk(ask)
+  const failure = await startBranch(ask, shell)
+  expect(failure).toBe('project-git: subagents is not enabled')
+  expect(shell.switchConversation).not.toHaveBeenCalled()
+  expect(shell.showSurface).not.toHaveBeenCalled()
+  const html = askDialog()
+  expect(html).toContain('subagents is not enabled')
+  expect(html).toContain('Start a branch')
 })
