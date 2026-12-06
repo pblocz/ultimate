@@ -4,6 +4,7 @@ title: Check the repository's prose with open-source linters
 status: To Do
 assignee: []
 created_date: '2026-12-05T23:09:34Z'
+updated_date: '2026-12-06T01:34:50Z'
 labels:
   - tooling
   - docs
@@ -26,9 +27,27 @@ Measured noise to design around: Microsoft.Contractions and Google.Contractions 
 The repository has no CI and no script folder, so the check must be a small shell script plus a docs page. Deployed options that need an absent runtime: LanguageTool needs a JRE, python tools (proselint standalone, textstat, the spaCy STE checker) need python3, and neither is installed.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 data/agents/server/workspace/prose-check/ holds a Vale 3.30.0 configuration, three House rules and a project vocabulary, committed in the repository.
+- [ ] #2 The default profile checks 25-word sentences; an .instruction.md path checks 20-word instructions; the filler rule covers three phrases.
+- [ ] #3 The configuration returns JSON for a file list and for stdin, and an empty object when there are no findings.
+- [ ] #4 A reviewer rubric covers the rules that no linter checks, with a JSON output contract.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Decision (2026-12-05, branch #10934 with sol on the design family): keep Vale 3.30.0 with a small project style. Drop harper-cli, textlint and retext from the workflow, and keep webSTE100 as a reference only. No ledger hook, no second linter, no blocking gate.
+
+Measured, after the branch corrected two of my numbers: Vale gives 29 findings before the vocabulary and 15 after (6 length, 4 spelling, 3 term case, 2 readability). retext-readability compares nok/7 >= threshold, so 0.72 means at least 6 of 7 algorithms, not 5.
+
+Vale 3.30.0 is a single static binary and is not on PATH. Until a startup script or a pinned install puts it in a permanent place, the delivered configuration cannot run from a caller.
+<!-- SECTION:NOTES:END -->
