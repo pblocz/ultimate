@@ -1,0 +1,29 @@
+---
+id: ULT-31
+title: Move the ledger skill into the backlog extension and document its capabilities
+status: To Do
+assignee: []
+created_date: '2026-12-06T13:11:25Z'
+labels:
+  - backlog
+  - docs
+milestone: m-0
+dependencies:
+  - ULT-30
+priority: medium
+type: feature
+ordinal: 31000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+The user's words: "update the ledger skill with the capabilities of the extension and move it to the backlog extension itself if it is not". The skill is not in the extension: it is the project skill /workspace/.ultimate/skills/ledger/SKILL.md, and it tells agents to run the Backlog CLI directly. ULT-10's notes name this gap as a follow-up. The extension's skills live in extensions/backlog/skills/<name>/SKILL.md, and a trusted project skill overrides an extension skill of the same name, so the move also needs the project copy removed or renamed. The skill must name the tool and its read capability (ULT-30), the read actions, the location action, and the commit that each write makes.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 Checks pass
+- [ ] #2 Docs updated
+- [ ] #3 Final summary written
+<!-- DOD:END -->
