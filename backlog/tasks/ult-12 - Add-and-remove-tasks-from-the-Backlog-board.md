@@ -1,11 +1,11 @@
 ---
 id: ULT-12
 title: Add and remove tasks from the Backlog board
-status: In Progress
+status: Done
 assignee:
   - '@ultimate'
 created_date: '2026-12-05T20:34:32Z'
-updated_date: '2026-12-06T02:45:29Z'
+updated_date: '2026-12-06T02:47:01Z'
 labels:
   - ui
   - ledger
@@ -24,22 +24,22 @@ The user's words: create tasks for adding and removing tasks from the backlog bo
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Create: the board toolbar has a "New task" action whose dialog takes a title, a description, a status and a milestone. The title is required and an empty title cannot submit.
-- [ ] #2 Create writes through the CLI: the new card appears on the board without a reload, and `git log -1 --pretty=%s` in the checkout that holds the ledger says `Ledger: create <id>`.
-- [ ] #3 Create opens the new task in the detail view, using the ID the write result reports.
-- [ ] #4 Archive: the detail view has an "Archive task" action with a confirm step that names the task. The CLI runs `backlog task archive <id>`.
-- [ ] #5 Archive closes the detail view, returns focus to the board, removes the card without a reload, and `git log -1 --pretty=%s` says `Ledger: archive <id>`.
-- [ ] #6 No control on the board deletes a task permanently, and no control restores one.
-- [ ] #7 Every write goes through `write()` in `server.ts`, and no other code path runs the CLI or edits a file under the ledger folder.
-- [ ] #8 After a write the board refreshes at once and shows the commit subject from the write result, never a subject rebuilt in the browser.
-- [ ] #9 `pnpm check` and `pnpm test extensions/backlog/` pass in the worktree, with an e2e test that adds and archives a task through the surface.
+- [x] #1 Create: the board toolbar has a "New task" action whose dialog takes a title, a description, a status and a milestone. The title is required and an empty title cannot submit.
+- [x] #2 Create writes through the CLI: the new card appears on the board without a reload, and `git log -1 --pretty=%s` in the checkout that holds the ledger says `Ledger: create <id>`.
+- [x] #3 Create opens the new task in the detail view, using the ID the write result reports.
+- [x] #4 Archive: the detail view has an "Archive task" action with a confirm step that names the task. The CLI runs `backlog task archive <id>`.
+- [x] #5 Archive closes the detail view, returns focus to the board, removes the card without a reload, and `git log -1 --pretty=%s` says `Ledger: archive <id>`.
+- [x] #6 No control on the board deletes a task permanently, and no control restores one.
+- [x] #7 Every write goes through `write()` in `server.ts`, and no other code path runs the CLI or edits a file under the ledger folder.
+- [x] #8 After a write the board refreshes at once and shows the commit subject from the write result, never a subject rebuilt in the browser.
+- [x] #9 `pnpm check` and `pnpm test extensions/backlog/` pass in the worktree, with an e2e test that adds and archives a task through the surface.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -79,3 +79,9 @@ P2, normalize before validating: value() trims before the option guard, so " --h
 
 Checks on the rebased tip: pnpm check passes (1102 files formatted, no lint or type errors in 958 files). pnpm test extensions/backlog/ passes, 21 tests. pnpm test:e2e extensions/backlog/ passes, 3 tests. No UI change.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The board now creates tasks from its toolbar. The detail view archives a task after confirmation. Archive keeps the ID and links, returns focus to the board, and removes the card without a page reload. The board does not offer permanent delete or restore. The Backlog CLI writes the ledger, and the board reports the resulting commit. Overlapping writes in one host run one at a time per checkout. Landed as a2863ca1 and bb4126f7 on ulti-agent-main. pnpm check, all 21 Backlog unit tests and all 3 Backlog browser tests passed. The running host registered the new actions without a restart.
+<!-- SECTION:FINAL_SUMMARY:END -->
