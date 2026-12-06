@@ -4,10 +4,11 @@ title: Add a Sync all button to the Git chip
 status: To refine
 assignee: []
 created_date: '2026-12-06T20:55:21Z'
-updated_date: '2026-12-06T20:57:27Z'
+updated_date: '2026-12-06T20:57:29Z'
 labels:
   - ui
   - git
+milestone: m-3
 dependencies: []
 priority: medium
 ordinal: 66000
