@@ -1,10 +1,10 @@
 ---
 id: ULT-34.2
 title: Rewrite the ledger skill for the refine, implement and audit flow
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-06T14:04:20Z'
-updated_date: '2026-12-06T19:22:33Z'
+updated_date: '2026-12-06T19:33:15Z'
 labels:
   - workflow
 milestone: m-0
@@ -115,4 +115,6 @@ Approved by the user on 2026-12-06 in #27520. The user explicitly approved the r
 Rejected: split the rewrite from the move: the user already chose one task. A separate move delays activation because the project copy overrides the extension skill until removal.
 Rejected: limit the extension skill to tool commands: the user chose to keep the reusable workflow and its interim manual steps in the skill.
 Rejected: repeat the optional create fields in the skill: the tool help already documents them.
+
+Implementation branch #29000.
 <!-- SECTION:NOTES:END -->
