@@ -6,7 +6,7 @@ title: >-
 status: In progress
 assignee: []
 created_date: '2026-12-06T20:09:02Z'
-updated_date: '2026-12-06T20:48:41Z'
+updated_date: '2026-12-06T21:02:11Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -49,6 +49,7 @@ Causes found in #30345:
 - [ ] #9 The diff changes only the eight files in the plan. Check: `git diff --name-only <base>..HEAD`.
 - [ ] #10 `pnpm check` passes. Check: `pnpm check`.
 - [ ] #11 A test agent refines a dummy task in a throwaway ledger in a temporary folder, and the real ledger stays untouched. A second subagent answers each ask from a script. It passes when each ask holds one decision, each draft decision was asked before the review, the draft holds no `call`, and the approval is one ask that comes last. Check: the conversation IDs of both agents, with the asks counted.
+- [ ] #12 The diff changes only the eight files in the plan and `extensions/backlog/README.md` (scope change approved in #33074, replaces criterion 9). Check: `git diff --name-only <base>..HEAD`.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -112,4 +113,6 @@ Prevention decisions, each asked alone and answered by the user in #30345:
 Approved by the user on 2026-12-06 in #30345. Each decision, the non-goals, the Files list and the criteria were asked one at a time before the approval.
 
 Implementation branch: #33074 (ultimate/2d418b-33074).
+
+Scope change approved by the user in #33074 (ask 397): add `extensions/backlog/README.md` as a ninth file. Rewrite the refinement review paragraph (line 85) to the two piles of decision 3 and one decision per ask. The audit found it still described three piles and "one round". AC9 replaced: the diff changes only the eight files in the plan plus `extensions/backlog/README.md`.
 <!-- SECTION:NOTES:END -->
