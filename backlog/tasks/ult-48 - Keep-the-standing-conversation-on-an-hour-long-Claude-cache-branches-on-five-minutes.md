@@ -1,0 +1,91 @@
+---
+id: ULT-48
+title: >-
+  Keep the standing conversation on an hour-long Claude cache, branches on five
+  minutes
+status: To refine
+assignee: []
+created_date: '2026-12-06T18:57:19Z'
+labels: []
+milestone: m-2
+dependencies: []
+ordinal: 59000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+The user's words: "I think I am getting just 5 minutes of cache". They are right: Ultimate asks for the five-minute tier on every `anthropic` request, and Anthropic did not downgrade their subscription. They like how Claude Code splits the tiers — one hour for the conversation you talk to, five minutes for subagents — and asked whether Ultimate can do the same. This task carries the investigation and the proposed change.
+
+## Measured evidence from this machine
+
+Gaps between consecutive `anthropic/claude-opus-5-5` answers, across ten conversations, from the stored `pi.assistant` usage:
+
+| Gap before the turn | Result |
+|---|---|
+| 2.2 – 4.9 min | full cache hit (345,564 sent, 345,562 read) |
+| 5.9, 6.1, 6.5, 6.7, 7.3, 7.4, 9.2 min | `cacheRead: 0`, the whole prompt written again |
+| 16.9 – 58.2 min | `cacheRead: 0`, the whole prompt written again |
+
+The cliff sits at five minutes: 15 of 24 gaps between 3 and 180 minutes were cold. Conversation #12751 wrote 1,480,167 cache tokens that way; #16080 read 41,639,117 and wrote 703,307.
+
+Two facts confirm the tier: `cacheWrite1h` is 0 in every conversation that used `anthropic/claude-opus-5-5`, so no one-hour write ever happened; and the captured request `wire/16080/00000207.json.gz` carries four `cache_control` markers, all `{"type":"ephemeral"}` with no `"ttl"` (that request reports `cacheRead 357,442`, `cacheWrite 1,776`). The same request carries the OAuth betas `claude-code-20250219` and `oauth-2025-04-20` plus the `You are Claude Code, Anthropic's official CLI for Claude.` system block, so the user runs a subscription token through Pi's `anthropic` provider, not the Claude Code CLI.
+
+## How Anthropic sets the lifetime
+
+Five minutes by default; one hour only with `"cache_control": {"type": "ephemeral", "ttl": "1h"}`. A five-minute write costs 1.25× base input, a one-hour write 2×, a read 0.1×. Each hit renews for free, and the lifetime counts from the start of the request that writes or reads the entry. Pi's model data agrees: `promptCache: { short: 300, long: 3600 }` for `claude-opus-5-5`.
+
+## What Claude Code does
+
+| Request bucket | Subscription, inside plan usage | API key, usage credits, cloud |
+|---|---|---|
+| Main conversation (interactive, `-p`, Agent SDK) | 1 hour | 5 minutes |
+| Everything else (subagents, forks, compaction, titles) | 5 minutes | 5 minutes |
+
+Past the plan's usage limit, drawing on usage credits, the main bucket drops to five minutes. Both buckets can be forced: `promptCacheTtl` or `CLAUDE_CODE_PROMPT_CACHE_TTL`, `subagentPromptCacheTtl`, `FORCE_PROMPT_CACHING_5M=1`, `ENABLE_PROMPT_CACHING_1H=1` (2.1.242+; subagent frontmatter `cacheTtl` needs 2.1.248). Claude Code never warms an idle cache: its answer to a stale session is a nudge to `/clear` and an experiment with a 400k default window (`CLAUDE_CODE_AUTO_COMPACT_WINDOW=400000`). It invalidates on a model switch, an effort change, fast mode, connecting or removing an MCP server, enabling or disabling a plugin, denying a tool, compaction, many images, and an upgrade. File edits, CLAUDE.md edits mid-session, permission mode, output style, skills and `/recap` keep it.
+
+## What Pi provides
+
+Pi has the mechanism, not the policy. `pi-ai` resolves the lifetime per request in `resolveCacheRetention`: the call's `cacheRetention` option, else `PI_CACHE_RETENTION=long`, else `short`; `getCacheControl` sends `{"type":"ephemeral"}` for `short`, adds `ttl:"1h"` for `long`, and sends no markers for `none`. Pi Durable exposes it as one harness-wide setting, `HarnessSettings.stream.cacheRetention` (`types.d.ts:597`). `getPromptCacheTtlMs` reads `promptCache`, and `pi-coding-agent` has a `CacheWarmer` (setting `cacheWarming: off | streaming | idle`, default `idle`) that refreshes at 90% of the lifetime, up to 60 minutes streaming or 30 idle, and only when it expects to save $0.05. Ultimate does not run it. `beforeProviderRequest` receives the built `payload` and `api.conversationId`, and `wire` and `fast` already edit bodies there. No code in Pi compares a conversation's role, so "conversation 1h, subagent 5m" is not a feature; the pieces to build it exist.
+
+## State of this checkout
+
+`server/harness.ts` builds `stream` from the retry and idle-timeout settings only, with no `cacheRetention`, so every generation inherits `PI_CACHE_RETENTION`, which is unset on the host process. The per-call choices are all `none`: `extensions/conversations/summary.ts`, `extensions/lineage/server.ts`, and Pi's own compaction. `extensions/keep-warm/server.ts` gates on `hourLong()`: `provider === 'claude-code'` or `anthropic` with `PI_CACHE_RETENTION=long`, so with `anthropic` and no env var it never pings. `~/.ultimate/settings.json` disables `keep-warm` and `claude-code`. `@earendil-works/pi-claude-code` rewrites every relayed request to `{type:"ephemeral", ttl:"1h"}` (`src/claude-cli.ts`, `src/transcript.ts`), so that path is one hour everywhere.
+
+## Upstream changes since this checkout's merge base
+
+Merge base with `upstream/main` is `cba8151e`, 2026-11-12. Upstream rebuilt keep-warm on 2026-11-22–29: a durable `keep-warm.ping` task replaces the minute timer (`81a178cb`); renewals are watched through commit observation and keyed by conversation, provider and model (`e2b03b45`, `9f83b611`); the next ping is planned from the model selected after a ping and survives model switches and edits (`eff4e967`, `6400bca5`); lost wake-ups, paging and one renewal lookup are fixed (`0aeca879`, `f968e075`, `98781834`); a test pins `PI_CACHE_RETENTION` (`567b465a`). The policy is unchanged: a ping 55 minutes after the last cache request, only while the user's last input is under 8 hours old. `f54d8397` removed Wire and the claude-code exchange tap, and `0a8a21b7` stopped an identity line after a compaction from rewriting the cache; both are absent here.
+
+## What the community does
+
+Keeping the cache warm is common practice: `cache-tax` (492★), `claude-code-cache-keepalive`, `cache-refresher`, `keepwarm`, `claude-code-coffee`. Their rules: ping at 50 minutes and arm a bounded window the user chooses; prove each ping renewed, as `cache-tax` does by stopping when reads are zero or writes exceed 10% of reads; on a subscription judge a cold send by plan windows, not list price (`cache-tax` asks only when a plan window has 15% or less left); watch the tier, not only the clock, as `claude-code-cache-fix` does with a `TTL:1h` or red `TTL:5m` status line, and keep the prefix stable by pinning `ANTHROPIC_MODEL` with `CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP=1`. Measured: a 330k-token session showed a $6.61 API-equivalent cold send, and a ping at minute 50 read 157k, with the return at minute 62 reading 156,886 and writing 2,255.
+
+## Proposed change
+
+1. Set `PI_CACHE_RETENTION=long` where the host starts (`local.sh`, `start.sh`, `container-entrypoint.sh`, or the user's shell). Without it keep-warm is dormant and the tier stays at five minutes.
+2. Turn `keep-warm` back on in `~/.ultimate/settings.json` or the project's settings.
+3. Give the tiers the role split the user asked for: a `beforeProviderRequest` hook that checks `request.model.api === 'anthropic-messages'` and sets `ttl:"1h"` on the cache markers of a standing conversation while branch and subagent conversations keep the default five minutes. `api.conversationId` identifies the conversation and `lib/agents.ts` resolves an agent definition. A harness-wide `stream.cacheRetention` cannot differ per conversation.
+4. Optionally align the ping with the community: 50 minutes, and stop when the last ping read nothing.
+
+What stays the same: summaries and compaction keep `cacheRetention: 'none'`; the `claude-code` provider keeps its one-hour rewrite; providers other than `anthropic` and `claude-code` are untouched; usage storage is unchanged, because `cacheWrite1h` already reaches `pi.usage` and `lib/context-usage.ts` already reads it.
+
+## How to verify
+
+`cacheWrite1h` above zero in `pi.usage` for `anthropic/claude-opus-5-5`, where it is 0 today. A recorded payload with `"ttl":"1h"` for a standing conversation and no `ttl` for a branch conversation — Wire is gone upstream, so a checkout that merges upstream needs the hook test or a `pi.usage` assertion instead. Repeat the gap table: a gap of 6 to 59 minutes should read the whole prefix instead of writing it. A branch conversation keeps writing five-minute entries. keep-warm's suite passes, plus a test for the new hook.
+
+## Open question
+
+Whether a subscription token honours `ttl:"1h"` on a direct Messages request as it does inside Claude Code. The docs place the one-hour request in Claude Code's own client, so the first check must show `ephemeral_1h_input_tokens` above zero. If the server downgrades a direct OAuth request, this task ends with "long retention does not apply to this path" and the `claude-code` provider becomes the answer.
+
+## Sources
+
+Anthropic prompt caching docs (lifetimes, multipliers, free renewal); Claude Code "How Claude Code uses prompt caching" (buckets, controls, invalidation lists, "Choose the TTL yourself"); anthropics/claude-code#46829 (the March 2026 move to per-request tiers) and #45381 (disabled telemetry forced five minutes; fixed in 2.1.108); Boris Cherny on HN 47740541 (stale sessions, the /clear nudge, the 400k experiment); karanb192/cache-tax and cnighswonger/claude-code-cache-fix for the community rules and numbers.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 Checks pass
+- [ ] #2 Docs updated
+- [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
+<!-- DOD:END -->
