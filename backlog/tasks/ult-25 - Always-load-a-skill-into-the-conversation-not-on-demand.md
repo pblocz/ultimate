@@ -1,11 +1,11 @@
 ---
 id: ULT-25
 title: Always load a skill into the conversation, not on demand
-status: In Progress
+status: Done
 assignee:
   - '@ultimate'
 created_date: '2026-12-06T02:23:41Z'
-updated_date: '2026-12-06T03:22:10Z'
+updated_date: '2026-12-06T03:24:04Z'
 labels:
   - skills
   - extension
@@ -34,21 +34,21 @@ Starting point: docs/settings.md, the Skills section, which describes the list a
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A skill marked `always-load: true` has its body in the system prompt from the first turn, of every conversation that lists it, with no match and no `/skill:` command.
-- [ ] #2 A skill without the mark loads no body; a skill with `disable-model-invocation: true` and the mark loads no body, and `skillDiagnostics` carries a warning that names the conflict.
-- [ ] #3 A later skill of the same name replaces an earlier one and the winner's own mark decides; the Info tab shows the winner and its overrides.
-- [ ] #4 An agent definition whose Skills field omits an always skill keeps that body out of its prompt.
+- [x] #1 A skill marked `always-load: true` has its body in the system prompt from the first turn, of every conversation that lists it, with no match and no `/skill:` command.
+- [x] #2 A skill without the mark loads no body; a skill with `disable-model-invocation: true` and the mark loads no body, and `skillDiagnostics` carries a warning that names the conflict.
+- [x] #3 A later skill of the same name replaces an earlier one and the winner's own mark decides; the Info tab shows the winner and its overrides.
+- [x] #4 An agent definition whose Skills field omits an always skill keeps that body out of its prompt.
 - [ ] #5 The Info tab tags an always skill with its estimated token cost and the Skills section counts the always skills; the skill picker tags it too.
-- [ ] #6 The on-demand path is unchanged: the skills list and the `/skill:name` expansion keep their current text and behaviour.
-- [ ] #7 `pnpm check` and the skills and prompt tests pass, including the new always cases.
-- [ ] #8 `docs/settings.md` states the mark, its prompt cost, the conflict with `disable-model-invocation`, and the persona filter.
+- [x] #6 The on-demand path is unchanged: the skills list and the `/skill:name` expansion keep their current text and behaviour.
+- [x] #7 `pnpm check` and the skills and prompt tests pass, including the new always cases.
+- [x] #8 `docs/settings.md` states the mark, its prompt cost, the conflict with `disable-model-invocation`, and the persona filter.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -99,3 +99,9 @@ Review fixes, 2026-12-06, commit `4f34b77d` on `ult-25-always-skill` (after `638
 
 Verified: `pnpm check` passes; `test/skills.test.ts`, `test/prompt.test.ts` and `test/profile-prompt.test.ts` pass (23 tests), including a persona without tools that still carries the body and an untrusted `.pi/skills` mark that cannot inject text. The host was not restarted and the personal STE skill was not changed.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 241593f8 on ulti-agent-main and restarted the running host to generation 3. The agreed key is the boolean `always`, which supersedes `always-load` in criteria 1 and 2. `always: true` puts the skill body in the system prompt from the first turn for a persona that allows it, even without a reader tool. False or no key keeps it on demand. The winning scope controls the mark, manual-only skills remain manual with a conflict diagnostic, and `.pi/skills` bodies require project trust. The Info tab shows the estimated token cost. Criterion 5 includes a picker badge and section count that were dropped from scope; it remains unchecked. The personal STE skill is unchanged. Verification on the integrated commit: `pnpm check` and all 23 focused skill and prompt tests passed. The Info row was verified in a browser preview. The branch reported full-suite timeouts that also reproduced on baseline; I did not rerun the full suite.
+<!-- SECTION:FINAL_SUMMARY:END -->
