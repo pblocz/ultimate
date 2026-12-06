@@ -1,16 +1,17 @@
 ---
 id: ULT-46
-title: Choose a branch's folder when it starts, and change it later
+title: Explore how a branch gets its folder
 status: To refine
 assignee: []
 created_date: '2026-12-06T18:07:02Z'
+updated_date: '2026-12-06T18:11:10Z'
 labels:
   - coding-workflow
   - workspaces
 milestone: m-1
 dependencies: []
 priority: medium
-type: feature
+type: spike
 ordinal: 57000
 ---
 
@@ -19,7 +20,9 @@ ordinal: 57000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 The user's words: "a branch always starts in the project and there is no drop-down to select a different one and the branch has neither the capability to change it".
 
-The gap: `branch { path }` exists and the project's `folders` setting lists folders outside the project (ULT-7, Done), but nothing offers a folder to pick. A branch therefore starts in the project folder, and a running branch cannot move to another folder.
+Explore the options first, then refine this task into what the chosen option needs. Nothing is implemented from this text.
+
+What exists: ULT-7 (Done) added `branch { path }` and the project's `folders` setting.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done
