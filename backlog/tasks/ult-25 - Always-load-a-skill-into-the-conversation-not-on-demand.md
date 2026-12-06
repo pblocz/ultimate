@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@ultimate'
 created_date: '2026-12-06T02:23:41Z'
-updated_date: '2026-12-06T02:33:19Z'
+updated_date: '2026-12-06T03:16:36Z'
 labels:
   - skills
   - extension
@@ -56,26 +56,27 @@ Starting point: docs/settings.md, the Skills section, which describes the list a
 <!-- SECTION:PLAN:BEGIN -->
 ## Design: the skill file carries the mark
 
-`always-load: true` in `SKILL.md` frontmatter. The mark travels with the skill through the existing scopes and overrides, and `projectSkills()` stays the only loader. Nothing is on by default: the mark is off until a file asks for it.
+A boolean `always` in `SKILL.md` frontmatter. `always: true` loads the body; a missing key or `always: false` keeps the skill on demand. No alias and no settings list. The mark travels with the skill through the existing scopes and overrides, so `projectSkills()` stays the only loader and nothing is on by default.
 
-- `server/skills.ts`: `ScopedSkill` gains `always?: { tokens: number }`, read from the winning `SKILL.md` frontmatter with `parseFrontmatter` (one more read of the file Pi already read; the same read gives the token estimate, body length ÷ 4). `always-load: true` with `disable-model-invocation: true` loads nothing and adds a warning to `skillDiagnostics`. Export `skillBlock(skill)` and use it in `expandSkillCommand`, so the always path and `/skill:` share one block format.
-- `extensions/prompt/server.ts`, the `skills` section: after the formatted list, append the `<skill>` block of every listed skill that is always, under one line that says the bodies are in the prompt and their files need no read. The persona's Skills filter (`definitionSkills`) narrows the list and the bodies alike. No file reader tool in the agent, no section: the same rule as the list.
+- `server/skills.ts`: `ScopedSkill` gains `always?: { tokens: number }`, read from the winning `SKILL.md` frontmatter with `parseFrontmatter` (one more read of the file Pi read; the same read gives the token estimate, characters ÷ 4). `always: true` with `disable-model-invocation: true` loads nothing and adds a warning to `skillDiagnostics`.
+- `extensions/prompt/server.ts`, the `skills` section: after Pi's list, one line says the bodies follow and need no read, then the `<skill>` block of every listed skill with `always: true`. The persona's Skills filter (`definitionSkills`) narrows the list and the bodies alike. No file reader tool in the agent, no section: the same rule as the list.
+- `lib/skills.ts`: `skillBody()` and `skillBlock()`, shared by `/skill:` in `server/skills.ts` and the always path, because an extension cannot import `server/`. `docs/pi-upstream.md` moves its Pi coupling entry here.
 - `server/system.ts`, `shared/protocol.ts`: `always?: { tokens: number }` on a skill.
-- `extensions/info/web.tsx`, `extensions/info/skill-picker.tsx`: row tag `· always ~0.8k`, and the Skills section meta counts them (`12 · 2 always`).
-- `extensions/subagents/fields.tsx`: the Skills hint says "in its prompt", not "listed in its prompt", because the field now governs the bodies too.
-- `docs/settings.md`, Skills section: the mark, its cost, the conflict rule, the persona filter. No bundled skill is marked: the user marks `asd-ste100` in `~/.ultimate/skills/` if they want it.
+- `extensions/info/web.tsx`: the row tag `· always ~N`, next to `· manual`.
+- `extensions/subagents/fields.tsx`: the Skills hint says "skills in its prompt", because the field now governs the bodies too.
+- `docs/settings.md` and `extensions/prompt/README.md`: the mark, its cost, the conflict rule, the persona filter, the next-request reload. No bundled skill is marked; the user marks `asd-ste100` in `~/.ultimate/skills/` if they want it.
 
 ## Steps
 
-1. `server/skills.ts`: the mark, the token estimate, the conflict diagnostic, `skillBlock` shared with `/skill:`.
+1. `server/skills.ts`: the mark, the token estimate, the conflict diagnostic, `lib/skills.ts` for the shared block.
 2. `extensions/prompt/server.ts`: the always bodies inside the `skills` section.
-3. Protocol, `system.ts`, Info row and picker tag, persona hint text.
-4. Tests: `test/skills.test.ts` (marked, unmarked, later skill overrides the mark, conflict diagnostic) and `test/prompt.test.ts` (body present, body absent, persona filter, no reader).
-5. `docs/settings.md` and the persona hint.
+3. Protocol, `system.ts`, Info row tag, persona hint text.
+4. Tests: `test/skills.test.ts` (marked, `always: false`, unmarked, a later skill with `always: false` overriding a marked one, the conflict diagnostic, `/skill:` still working) and `test/prompt.test.ts` (body present, body absent, persona filter, a mark changed on disk reaching the next request without a restart).
+5. `docs/settings.md`, `extensions/prompt/README.md`, `docs/pi-upstream.md`.
 
 ## Verification
 
-`pnpm check`, then `pnpm vitest run test/skills.test.ts test/prompt.test.ts test/profile-prompt.test.ts` in the branch worktree.
+`pnpm check`; `test/skills.test.ts`, `test/prompt.test.ts`, `test/profile-prompt.test.ts`; the Info row seen in a headless browser on a fixture with a marked skill. The full unit suite has pre-existing timeouts in this container that the base commit reproduces.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -86,4 +87,8 @@ Started on 2026-12-06. Branch #12900 assesses the four open questions and propos
 Correction: the branch is #13809, not #12900.
 
 User decision: use a boolean `always` field in `SKILL.md` frontmatter. `always: true` opts the skill in. `always: false` or no field keeps the current on-demand behavior. Do not add a settings list or a persona field to mark skills. The user recalls this field on the ASD-STE100 skill, but the current copy has no such field. Branch #13809 has this decision.
+
+Correction, 2026-12-06: criteria 1 and 2 below say `always-load: true`. The user settled the key as the boolean `always` (`always: true`, `always: false`, or no key), with no alias. The backlog tool can add a criterion but cannot replace one, so this note carries the correction rather than a duplicate criterion. The plan above and the code use `always`.
+
+Implemented on branch `ult-25-always-skill`, commit `6383635a`, worktree `/home/node/worktrees/ult-25-always-skill`. `pnpm check` passes; `test/skills.test.ts`, `test/prompt.test.ts` and `test/profile-prompt.test.ts` pass (22 tests). The Info row was seen in a headless browser: `house-style user · always ~14`, next to `quiet user` with no tag. `workspace submit` is unavailable to this branch: conversation #13809 has no workspace record because the project cannot be isolated, so the branch's commit is not landed. The full `pnpm test` run has 10 to 13 files timing out in this container; a baseline worktree at `ulti-agent-main` reproduces the same files with the same "Test timed out in 30000ms" errors, and each failing file passes when run alone.
 <!-- SECTION:NOTES:END -->
