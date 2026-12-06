@@ -3,10 +3,10 @@ id: ULT-50
 title: >-
   Make refinement and branch agents raise each decision to the user, one at a
   time
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-06T20:09:02Z'
-updated_date: '2026-12-06T21:05:15Z'
+updated_date: '2026-12-06T21:07:03Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -38,26 +38,26 @@ Causes found in #30345:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `refine-task` SKILL.md and `assets/ready-task.md` hold no `call` marker. Check: `grep -nE '`call`|\[call\]|your call'` on both files prints nothing.
-- [ ] #2 `refine-task` SKILL.md holds one sentence for each of decisions 1 to 5. Check: quote each sentence.
-- [ ] #3 No file in `extensions/backlog` holds `settled here`. Check: `grep -rn 'settled here' extensions/backlog` prints nothing.
-- [ ] #4 Steps 2 and 5 of the `ledger` skill each hold the rule that the agent raises each decision to the user, one at a time, as soon as it comes up. Check: quote them.
-- [ ] #5 The Assess section of `branch-work` asks one decision per ask, as soon as it comes up. Check: quote it.
-- [ ] #6 `coding-execution` makes a worker report each decision that the brief does not settle. Check: quote it.
-- [ ] #7 `coding-review` lists each decision in the diff that the task did not approve. Check: quote it.
-- [ ] #8 The `report_user` description holds "It ends your turn." Check: `grep -n 'It ends your turn' extensions/messages/tools.ts`, and `pnpm test extensions/messages/` passes.
+- [x] #1 `refine-task` SKILL.md and `assets/ready-task.md` hold no `call` marker. Check: `grep -nE '`call`|\[call\]|your call'` on both files prints nothing.
+- [x] #2 `refine-task` SKILL.md holds one sentence for each of decisions 1 to 5. Check: quote each sentence.
+- [x] #3 No file in `extensions/backlog` holds `settled here`. Check: `grep -rn 'settled here' extensions/backlog` prints nothing.
+- [x] #4 Steps 2 and 5 of the `ledger` skill each hold the rule that the agent raises each decision to the user, one at a time, as soon as it comes up. Check: quote them.
+- [x] #5 The Assess section of `branch-work` asks one decision per ask, as soon as it comes up. Check: quote it.
+- [x] #6 `coding-execution` makes a worker report each decision that the brief does not settle. Check: quote it.
+- [x] #7 `coding-review` lists each decision in the diff that the task did not approve. Check: quote it.
+- [x] #8 The `report_user` description holds "It ends your turn." Check: `grep -n 'It ends your turn' extensions/messages/tools.ts`, and `pnpm test extensions/messages/` passes.
 - [ ] #9 The diff changes only the eight files in the plan. Check: `git diff --name-only <base>..HEAD`.
-- [ ] #10 `pnpm check` passes. Check: `pnpm check`.
-- [ ] #11 A test agent refines a dummy task in a throwaway ledger in a temporary folder, and the real ledger stays untouched. A second subagent answers each ask from a script. It passes when each ask holds one decision, each draft decision was asked before the review, the draft holds no `call`, and the approval is one ask that comes last. Check: the conversation IDs of both agents, with the asks counted.
-- [ ] #12 The diff changes only the eight files in the plan and `extensions/backlog/README.md` (scope change approved in #33074, replaces criterion 9). Check: `git diff --name-only <base>..HEAD`.
+- [x] #10 `pnpm check` passes. Check: `pnpm check`.
+- [x] #11 A test agent refines a dummy task in a throwaway ledger in a temporary folder, and the real ledger stays untouched. A second subagent answers each ask from a script. It passes when each ask holds one decision, each draft decision was asked before the review, the draft holds no `call`, and the approval is one ask that comes last. Check: the conversation IDs of both agents, with the asks counted.
+- [x] #12 The diff changes only the eight files in the plan and `extensions/backlog/README.md` (scope change approved in #33074, replaces criterion 9). Check: `git diff --name-only <base>..HEAD`.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -118,3 +118,24 @@ Scope change approved by the user in #33074 (ask 397): add `extensions/backlog/R
 
 Wording beyond the plan, each asked alone and kept by the user in #33074: (1) refine-task Step 7 shows no full draft before the approval ask, only the summary in the ask (ask 401); (2) two new Signals rows, "This detail is too small to ask" and "I will ask these decisions together" (ask 403); (3) coding-execution reports each unsettled decision "as a block, with its options and your pick" (ask 405); (4) coding-review adds "with its path and line" and "Only the user can approve such a decision." (ask 407).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 54e16d59 on ulti-agent-main from commits bcb39bb6 and c367d15b, one submission from #33074 (#33074-c367d15-mxcbz1nb). Not pushed.
+
+The refinement and branch skills now raise each decision to the user, one at a time, as soon as it comes up. A fact is only the context of an ask. The `call` marker is gone from `refine-task` and its template, so the agent no longer decides on its own. `refinement-review.md` has two piles, answered and a decision for the user, and no file in `extensions/backlog` holds "settled here". `branch-work` asks one decision per ask and forbids one round of them. `coding-execution` makes a worker report each decision that the brief does not settle. `coding-review` lists each decision in the diff that the task did not approve. The `report_user` description says "It ends your turn." The backlog README describes the two piles.
+
+Evidence, run by me on the landed checkout:
+- `grep -nE '\`call\`|\\[call\\]|your call'` prints nothing on `refine-task/SKILL.md` and `assets/ready-task.md`.
+- `grep -rn 'settled here' extensions/backlog` prints nothing.
+- The five rules are in place: refine-task decisions 1, 2 and 5, ledger skill steps 2 and 5, branch-work line 48, coding-execution line 10, coding-review line 20.
+- `grep -n 'It ends your turn' extensions/messages/tools.ts` gives line 85.
+- `CI=true pnpm test extensions/messages/`: 5 files, 115 tests pass.
+- `CI=true pnpm check`: format, lint with the import boundaries, types and pnpm deps pass.
+- `git diff --name-only bcb39bb6^..c367d15b` lists nine files: the eight of the plan plus extensions/backlog/README.md, the scope change the user approved in #33074 (ask 397). Nothing outside them.
+
+The test refinement (criterion 11) ran in the branch with a throwaway ledger and a dummy task: the test agent #33285 and the scripted user #33242, relaying each ask through the branch because a subagent can message only its parent. The real ledger held no dummy task.
+
+Criterion 9 stays unchecked. The scope change replaced it with criterion 12, which names all nine files.
+<!-- SECTION:FINAL_SUMMARY:END -->
