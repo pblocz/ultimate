@@ -4,6 +4,7 @@ title: Install the dependencies of a local folder package in settings
 status: To Do
 assignee: []
 created_date: '2026-12-05T22:47:59Z'
+updated_date: '2026-12-06T02:19:56Z'
 labels:
   - enhancement
 dependencies: []
@@ -23,9 +24,48 @@ That is what broke web search in this container: ddgs-search imports the npm pac
 The change: the local branch installs a package's dependencies the same way the other two do, with a lock file honoured (npm ci / pnpm install --frozen-lockfile) and the install skipped when it is already there.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A local folder entry whose `package.json` declares dependencies and that has `node_modules/` runs no command.
+- [ ] #2 A local folder with dependencies and `package-lock.json` installs with `npm ci`; with `pnpm-lock.yaml` it installs with `pnpm install --frozen-lockfile`; with no lock file it installs with `npm install --omit=dev --no-package-lock`.
+- [ ] #3 A local folder with only `devDependencies`, or with no `package.json`, runs no command.
+- [ ] #4 A folder that exists but whose install fails leaves the package out of the manager's list, and the notice names the source and the last lines of the output.
+- [ ] #5 `docs/extensions/places.md` states that a local folder package installs its dependencies, and names the Pi divergence.
+- [ ] #6 `pnpm check` and the focused test pass, and one real install into a temporary folder leaves `node_modules/`.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Add to `server/extension-packages.ts` one decision function for a folder: the lock file picks the command, and it returns nothing when `node_modules/` exists, `package.json` is absent, or `dependencies` is empty.
+2. Call it from the local branch of `installPackages` after the `existsSync` check, and let a failure reach the existing failure path (`PackageFailure`).
+3. Describe the behaviour and the Pi divergence in `docs/extensions/places.md` and in the module header.
+4. Cover the decisions in `test/extension-packages.test.ts`.
+5. Verify: `pnpm check`, the focused test, and one real install into a temporary folder with a `package-lock.json`.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refined in #12647, before implementation.
+
+SCOPE (user decision): only a local folder that settings list in `packages` installs its own dependencies. The folders in `~/.ultimate/extensions/` and `<project>/.ultimate/extensions/` are out of scope, so ddgs-search and pi-claude-bridge keep their hand installs. A plain folder extension cannot be expressed as a package either: `packageFolders` reads the package's own `extensions/` folder or its `ultimate.extensions` paths, so listing ddgs-search in `packages` gives no extensions. This change therefore does not repair the ddgs-search case on its own.
+
+Decisions:
+- Skip the install when the folder has `node_modules/`. To update, delete it.
+- The lock file picks the command: `package-lock.json` runs `npm ci`; `pnpm-lock.yaml` runs `pnpm install --frozen-lockfile`; no lock file runs `npm install --omit=dev --no-package-lock`, so npm writes no lock file into the folder.
+- Install only when `package.json` declares `dependencies`; `devDependencies` never install (opencode-go-usage declares only those).
+- Run at start and on a settings change, as npm and git sources do today. No watcher logic: a package needs a settings entry.
+- A failed install leaves the package out of the manager's list, as an npm or git failure does; the existing notice names the source and the last lines of the output.
+
+Rejected: a reinstall when `package.json` or the lock file is newer than `node_modules` (npm ci deletes `node_modules` first, so an offline start would destroy a working tree). Rejected: an install at each start. Rejected: a fall back to npm when pnpm is absent (pi-claude-bridge needs its pnpm patches). Rejected: a skip for a folder whose real path is inside Ultimate's clone.
+
+Divergence: Pi's `docs/packages.md` says "Local packages are not installed or modified". This change is deliberate, so the header comment of `server/extension-packages.ts` and `docs/extensions/places.md` must say so.
+<!-- SECTION:NOTES:END -->
