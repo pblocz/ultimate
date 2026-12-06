@@ -4,7 +4,7 @@ title: Install the dependencies of a local folder package in settings
 status: To Do
 assignee: []
 created_date: '2026-12-05T22:47:59Z'
-updated_date: '2026-12-06T02:23:22Z'
+updated_date: '2026-12-06T02:26:56Z'
 labels:
   - enhancement
 dependencies: []
@@ -54,24 +54,24 @@ The change: the local branch installs a package's dependencies the same way the 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Refined in #12647, before implementation.
+Refined in #12647 before implementation.
 
-SCOPE (user decision): only a local folder that settings list in `packages` installs its own dependencies. The folders in `~/.ultimate/extensions/` and `<project>/.ultimate/extensions/` are out of scope, so ddgs-search and pi-claude-bridge keep their hand installs. A plain folder extension cannot be expressed as a package either: `packageFolders` reads the package's own `extensions/` folder or its `ultimate.extensions` paths, so listing ddgs-search in `packages` gives no extensions. This change therefore does not repair the ddgs-search case on its own.
+The user's words: "we can have packages as extensions in settings right?" / "or an extra one follow the same process as the others and install if it is a package" / "what we are going to do is change the extension behaviour so files in settings also install", and later "If they get added into the list of packages, it should follow the same process as the rest."
+
+Scope: a local folder that settings list in `packages` installs its own dependencies, like the npm and git sources do. Nothing scans `~/.ultimate/extensions/` or `<project>/.ultimate/extensions/`: the packages list is the entry point. In this container that is `"packages": ["~/ultimate/extensions/ddgs-search"]`, which installs `pythonia` and leaves the extension to load from the `extensions/` folder as today. Rejected: scanning the two extensions folders for dependencies.
 
 Decisions:
 - Skip the install when the folder has `node_modules/`. To update, delete it.
 - The lock file picks the command: `package-lock.json` runs `npm ci`; `pnpm-lock.yaml` runs `pnpm install --frozen-lockfile`; no lock file runs `npm install --omit=dev --no-package-lock`, so npm writes no lock file into the folder.
-- Install only when `package.json` declares `dependencies`; `devDependencies` never install (opencode-go-usage declares only those).
-- Run at start and on a settings change, as npm and git sources do today. No watcher logic: a package needs a settings entry.
+- Install only when `package.json` declares `dependencies`; `devDependencies` never install, so opencode-go-usage installs nothing.
+- Run at start and on a settings change, as the npm and git sources do today. No watcher logic: a package needs a settings entry.
 - A failed install leaves the package out of the manager's list, as an npm or git failure does; the existing notice names the source and the last lines of the output.
 
-Rejected: a reinstall when `package.json` or the lock file is newer than `node_modules` (npm ci deletes `node_modules` first, so an offline start would destroy a working tree). Rejected: an install at each start. Rejected: a fall back to npm when pnpm is absent (pi-claude-bridge needs its pnpm patches). Rejected: a skip for a folder whose real path is inside Ultimate's clone.
+Rejected: a reinstall when `package.json` or the lock file is newer than `node_modules` (`npm ci` deletes `node_modules` first, so an offline start would destroy a working tree). Rejected: an install at each start. Rejected: a fall back to npm when pnpm is absent (pi-claude-bridge needs its pnpm patches). Rejected: a skip for a folder whose real path is inside Ultimate's clone.
+
+The limit to document: a listed folder supplies extension folders of its own only when its manifest names them (`ultimate.extensions`) or holds an `extensions/` folder. A plain folder extension added to `packages` therefore installs its dependencies and contributes no extension folders; the entry in `.ultimate/extensions/` still loads it. A folder that should be its own package needs `"ultimate": { "extensions": ["."] }` in its `package.json`.
 
 Divergence: Pi's `docs/packages.md` says "Local packages are not installed or modified". This change is deliberate, so the header comment of `server/extension-packages.ts` and `docs/extensions/places.md` must say so.
 
-Correction to the scope note above, in the user's words: "If they get added into the list of packages, it should follow the same process as the rest." One settings entry is enough for ddgs-search and pi-claude-bridge. The install runs for every local folder that `packages` lists, whatever extension folders its manifest gives, and the extension keeps loading from `~/.ultimate/extensions/<name>/` as it does today. Rejected: scanning the two `extensions/` folders for dependencies; the user did not choose it, and the packages list is the entry point.
-
-The limit to document: a listed folder supplies extension folders of its own only when its manifest names them (`ultimate.extensions`) or holds an `extensions/` folder. A plain folder extension added to `packages` therefore installs its dependencies and contributes no extension folders; the folder in `.ultimate/extensions/` still loads it. A folder that should be its own package needs `"ultimate": { "extensions": ["."] }` in its `package.json`.
-
-Docs consequence: `docs/extensions/places.md` states both things, and shows a local folder extension that needs modules listed in `packages` while it stays in the `extensions/` folder.
+After landing, outside this task, in the stack checkout `/repo`: add the ddgs-search entry to this container's `~/.ultimate/settings.json`, and drop `/shared/startup/30-install-pi-claude-bridge.sh` once pi-claude-bridge is listed too. Neither is part of the source change.
 <!-- SECTION:NOTES:END -->
