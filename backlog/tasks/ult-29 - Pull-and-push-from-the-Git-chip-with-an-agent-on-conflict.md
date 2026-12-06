@@ -4,7 +4,7 @@ title: Pull and push from the Git chip, with an agent on conflict
 status: In progress
 assignee: []
 created_date: '2026-12-06T12:42:13Z'
-updated_date: '2026-12-06T20:19:41Z'
+updated_date: '2026-12-06T20:34:01Z'
 labels:
   - ui
   - git
@@ -181,4 +181,6 @@ Implementation branch: #30876 (`ultimate/2d418b-30876`).
 Scope change approved by the user in #30876, question 285: allow the per-repository attempt record and its helpers in state.ts to change so Sync and Fetch can share one guard. Keep the existing fetch schedule, commands, and row counts. This replaces the plan's `state.ts: reason() only` limit; acceptance criteria and milestone/dependencies remain the same.
 
 User direction in #30876: keep the approved Git commands and follow repository configuration. Do not add overrides for custom autostash, push refspecs, or mirror settings. Neither of this project's tracked repositories sets those options.
+
+Pre-submit audit #32225 passed evidence and scope for `7a06f146`. All 16 criteria have evidence: 4 Git e2e tests, 46 fast tests, `pnpm check`, and a clean nine-file diff limited to `extensions/project-git`. Chromium at 390 px showed the two Sync buttons in More status for `/repo` and `/repo/src` in light and dark. A separate preview with temporary repositories showed the failed-pull dialog; Not now closed it, and Start a branch opened a conversation with a prepared worktree. No Git writes ran against the real tracked repositories in the preview. The merge offer is in memory; if the server restarts while the dialog is open, run Sync again. Close ULT-29 only after the landing is confirmed.
 <!-- SECTION:NOTES:END -->
