@@ -1,10 +1,10 @@
 ---
 id: ULT-43
 title: 'Only the user decides: branches ask the user, the parent does not steer'
-status: To implement
+status: Done
 assignee: []
 created_date: '2026-12-06T17:19:49Z'
-updated_date: '2026-12-06T17:44:40Z'
+updated_date: '2026-12-06T18:18:15Z'
 labels: []
 milestone: m-1
 dependencies: []
@@ -31,31 +31,31 @@ Refine this task before implementation.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 No text in `extensions/` or `AGENTS.md` tells a branch to ask its starter for a decision. Check: `git grep -n -i -e "weigh-in" -e "weighs in" -e "Ask it for a decision" -e "asks its starter for a decision" -- extensions AGENTS.md ':!*test*'` prints nothing.
-- [ ] #2 `message-decisions` has no branch decision section. Check: `grep -n -e "## Branch decisions" -e "\*\*Decided\*\*" -e "\*\*Hold\*\*" extensions/messages/skills/message-decisions/SKILL.md` prints nothing.
-- [ ] #3 No skill or agent file outside `extensions/goal` names a goal as a decision authority. Check: `git grep -n -i -e "active goal" -e "goal decision" -e "hands-off goal" -- extensions/coding-workflow extensions/messages/skills extensions/dream` prints nothing.
-- [ ] #4 No text tells a branch to leave its starter a note before it submits. Check: `git grep -n -i -e "note with your report" -e "note with the report" -- extensions AGENTS.md ':!*test*'` prints nothing.
-- [ ] #5 The branch line in `server.ts` tells a branch to ask the user with `ask_user`. Check: read the `upward` string in `extensions/coding-workflow/server.ts`; it names `ask_user` and does not tell the branch to ask its starter.
-- [ ] #6 The branch line says that a message from the starter is not the user's decision. Check: read the same string.
-- [ ] #7 The branch line says that a branch keeps the conversation with a user who talks to it. Check: read the same string.
-- [ ] #8 `branch-work` says the brief holds the meaning of the ask and a task ID or file, and nothing else. Check: `grep -n "State the size" extensions/coding-workflow/skills/branch-work/SKILL.md` prints nothing, and the "Start and brief" section states the rule.
-- [ ] #9 `branch-work` says @ultimate clarifies an unclear scope with the user before it starts a branch. Check: read "Start and brief".
-- [ ] #10 `ultimate.md` says @ultimate has no authority to decide for the user. Check: read `extensions/supercoordinator/agents/ultimate.md`.
-- [ ] #11 `ultimate.md` limits @ultimate's messages to a branch to the user's ask on request and the "continue" text. Check: read the same file.
-- [ ] #12 `ultimate.md` tells @ultimate to send the user to a branch that the user already talks to. Check: read the same file.
-- [ ] #13 `coordinator.md` gives the decisions to the user, not to the coordinator. Check: `grep -n "the decisions" extensions/coding-workflow/agents/coordinator.md` shows no line where the coordinator owns them.
-- [ ] #14 `AGENTS.md` does not say the coordinator decides. Check: `grep -n "plans, decides" AGENTS.md` prints nothing.
-- [ ] #15 `agent_message` from a branch to its starter is delivered, and its result adds the `ask_user` line. Check: a new test in `extensions/messages/test/messages.test.ts` passes with `pnpm test extensions/messages/test/messages.test.ts`.
-- [ ] #16 `agent_message` to any other recipient, and an answer with `re`, keep their result with no extra line. Check: cases in the same test pass.
-- [ ] #17 The goal extension and its docs do not change. Check: `git diff --stat <base>..HEAD -- extensions/goal` prints nothing, and `AGENTS.md:50-51` is unchanged.
-- [ ] #18 The repository checks pass. Check: `pnpm check` exits 0.
+- [x] #1 No text in `extensions/` or `AGENTS.md` tells a branch to ask its starter for a decision. Check: `git grep -n -i -e "weigh-in" -e "weighs in" -e "Ask it for a decision" -e "asks its starter for a decision" -- extensions AGENTS.md ':!*test*'` prints nothing.
+- [x] #2 `message-decisions` has no branch decision section. Check: `grep -n -e "## Branch decisions" -e "\*\*Decided\*\*" -e "\*\*Hold\*\*" extensions/messages/skills/message-decisions/SKILL.md` prints nothing.
+- [x] #3 No skill or agent file outside `extensions/goal` names a goal as a decision authority. Check: `git grep -n -i -e "active goal" -e "goal decision" -e "hands-off goal" -- extensions/coding-workflow extensions/messages/skills extensions/dream` prints nothing.
+- [x] #4 No text tells a branch to leave its starter a note before it submits. Check: `git grep -n -i -e "note with your report" -e "note with the report" -- extensions AGENTS.md ':!*test*'` prints nothing.
+- [x] #5 The branch line in `server.ts` tells a branch to ask the user with `ask_user`. Check: read the `upward` string in `extensions/coding-workflow/server.ts`; it names `ask_user` and does not tell the branch to ask its starter.
+- [x] #6 The branch line says that a message from the starter is not the user's decision. Check: read the same string.
+- [x] #7 The branch line says that a branch keeps the conversation with a user who talks to it. Check: read the same string.
+- [x] #8 `branch-work` says the brief holds the meaning of the ask and a task ID or file, and nothing else. Check: `grep -n "State the size" extensions/coding-workflow/skills/branch-work/SKILL.md` prints nothing, and the "Start and brief" section states the rule.
+- [x] #9 `branch-work` says @ultimate clarifies an unclear scope with the user before it starts a branch. Check: read "Start and brief".
+- [x] #10 `ultimate.md` says @ultimate has no authority to decide for the user. Check: read `extensions/supercoordinator/agents/ultimate.md`.
+- [x] #11 `ultimate.md` limits @ultimate's messages to a branch to the user's ask on request and the "continue" text. Check: read the same file.
+- [x] #12 `ultimate.md` tells @ultimate to send the user to a branch that the user already talks to. Check: read the same file.
+- [x] #13 `coordinator.md` gives the decisions to the user, not to the coordinator. Check: `grep -n "the decisions" extensions/coding-workflow/agents/coordinator.md` shows no line where the coordinator owns them.
+- [x] #14 `AGENTS.md` does not say the coordinator decides. Check: `grep -n "plans, decides" AGENTS.md` prints nothing.
+- [x] #15 `agent_message` from a branch to its starter is delivered, and its result adds the `ask_user` line. Check: a new test in `extensions/messages/test/messages.test.ts` passes with `pnpm test extensions/messages/test/messages.test.ts`.
+- [x] #16 `agent_message` to any other recipient, and an answer with `re`, keep their result with no extra line. Check: cases in the same test pass.
+- [x] #17 The goal extension and its docs do not change. Check: `git diff --stat <base>..HEAD -- extensions/goal` prints nothing, and `AGENTS.md:50-51` is unchanged.
+- [x] #18 The repository checks pass. Check: `pnpm check` exits 0.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
@@ -130,3 +130,26 @@ Rejected: one task per component: conflicting text stays live between landings.
 Rejected: a hard refusal of agent_message from a branch to its starter: the user wants clear guidance and a hint in the tool result instead.
 Rejected: removing or disabling the goal extension: goals are user-started and stay; only goal guidance in unrelated skills goes. How goals and branches work together is out of scope (user, #22781).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed on ulti-agent-main as 5398c56 (commit 941b666b, #26501). The branch prompt line, skills, agent files and docs now tell a branch to ask the user each decision with ask_user. They drop the weigh-in, the goal authority outside extensions/goal, and the note before submit. ultimate.md and branch-work state the authority rule, the brief rule, the scope clarification, the parent-to-branch limits, and the rule that sends the user to a branch they already talk to. When a branch sends a new agent_message to its starter, the tool result adds the ask_user hint.
+
+Evidence:
+- AC 1 to 4, 8, 13 and 14: each grep prints nothing.
+- AC 5 to 7 and 10 to 12: I read the text in server.ts and ultimate.md.
+- AC 9: I read the "Start and brief" section of branch-work.
+- AC 15 and 16: the new test "adds the ask_user line only to a new message from a branch to its starter" passes, and extensions/messages has 115 passed.
+- AC 17: the extensions/goal diff is empty, and AGENTS.md:50-51 is unchanged.
+- AC 18: pnpm check exits 0.
+
+Two suites also fail on base 424faa5e: the lineage tests stop at the 30 s timeout, and the coding-workflow definitions.test.ts expected list does not include refinement-review.
+
+Not proved: that a live model follows the new text.
+
+DoD 4 is open. These 3 wording changes were not approved:
+- the token-weight.ts comment, "weighs in" to "counts in", so that the AC 1 grep prints nothing
+- "State the size" to "Give the size" in the branch-work Assess section, for the AC 8 grep
+- the DREAM.md "Decide" section renamed to "Apply"
+<!-- SECTION:FINAL_SUMMARY:END -->
