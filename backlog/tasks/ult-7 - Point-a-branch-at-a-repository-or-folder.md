@@ -1,10 +1,10 @@
 ---
 id: ULT-7
 title: Point a branch at a repository or folder
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-05T19:04:37Z'
-updated_date: '2026-12-06T11:26:05Z'
+updated_date: '2026-12-06T11:29:08Z'
 labels:
   - coding-workflow
   - workspaces
@@ -47,9 +47,9 @@ Risk: a branch on `src/` lands only the `src` repository, to its own target bran
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -59,3 +59,9 @@ Plan approved by the user in #16080: plans/branch-on-a-folder.md in the wrapper 
 
 Implemented in #16080 (src cada86b32..17cfdb1a7, wrapper 98db7a4..fb86640). branch { path } resolves against the project root; lineage forks with that cwd and its repository HEAD as baseline. New project setting `folders` (lib/folders-settings.ts): outside folders a branch can name, and isolates/lander of another repository; a folder's own .ultimate/ is never read. workspaces/repository.ts decides settings per repository; another repository is isolated and lands only when listed (submit and lander refuse it otherwise). Lander per repository: `@lander <folder>`, pointer-behind line for a submodule landing, LandedData.repository {folder, github} for links, project lander holds a submodule repo's serial turn while moving its branch; sweep per listed repository. Prompt reads user, project, then cwd AGENTS.md once each. One reviewer approved (P2 fixed, P3s fixed or recorded in the plan). Not done: visual check of the web text changes (no screenshot tool), a test of commit catch-up after a landing in another repository. This project needs a `folders.src` entry (copy of src/.ultimate/settings.json isolates and lander) before a branch on src/ is isolated.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 008f41a on main (src cada86b32..17cfdb1a7 plus merge 7d41cc91), from #16080, plan plans/branch-on-a-folder.md rev 2. branch { path } names the folder a branch works in, relative to the project root by default; isolation and landing use that folder's repository. The project's new `folders` setting lists folders outside the project and gives another repository (such as a submodule) its isolates and lander settings; without an entry, another repository is not isolated and submit and the lander refuse it. A folder's own .ultimate/ is never read. Each repository has its own lander (@lander <folder>); the result, card, lander title, queue, status line, tally and compare links name the folder. The prompt now loads user, project, then cwd AGENTS.md once each. pnpm check, unit (310) and e2e (225) suites passed; one reviewer approved. Not verified: the web text changes visually, and commit catch-up after a landing in another repository. This project still needs a folders.src entry in .ultimate/settings.json before a branch on src/ is isolated.
+<!-- SECTION:FINAL_SUMMARY:END -->
