@@ -1,10 +1,10 @@
 ---
 id: ULT-16
 title: Install the dependencies of a local folder package in settings
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-05T22:47:59Z'
-updated_date: '2026-12-06T03:34:34Z'
+updated_date: '2026-12-06T03:36:48Z'
 labels:
   - enhancement
 dependencies: []
@@ -26,20 +26,20 @@ The change: the local branch installs a package's dependencies the same way the 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A local folder entry whose `package.json` declares dependencies and that has `node_modules/` runs no command.
-- [ ] #2 A local folder with dependencies and `package-lock.json` installs with `npm ci`; with `pnpm-lock.yaml` it installs with `pnpm install --frozen-lockfile`; with no lock file it installs with `npm install --omit=dev --no-package-lock`.
-- [ ] #3 A local folder with only `devDependencies`, or with no `package.json`, runs no command.
-- [ ] #4 A folder that exists but whose install fails leaves the package out of the manager's list, and the notice names the source and the last lines of the output.
-- [ ] #5 `docs/extensions/places.md` states that a local folder package installs its dependencies, and names the Pi divergence.
-- [ ] #6 `pnpm check` and the focused test pass, and one real install into a temporary folder leaves `node_modules/`.
-- [ ] #7 If a listed local package folder is missing at discovery and later appears, Ultimate installs its runtime dependencies and loads its extensions without a settings change. This also works outside the default watch roots.
+- [x] #1 A local folder entry whose `package.json` declares dependencies and that has `node_modules/` runs no command.
+- [x] #2 A local folder with dependencies and `package-lock.json` installs with `npm ci`; with `pnpm-lock.yaml` it installs with `pnpm install --frozen-lockfile`; with no lock file it installs with `npm install --omit=dev --no-package-lock`.
+- [x] #3 A local folder with only `devDependencies`, or with no `package.json`, runs no command.
+- [x] #4 A folder that exists but whose install fails leaves the package out of the manager's list, and the notice names the source and the last lines of the output.
+- [x] #5 `docs/extensions/places.md` states that a local folder package installs its dependencies, and names the Pi divergence.
+- [x] #6 `pnpm check` and the focused test pass, and one real install into a temporary folder leaves `node_modules/`.
+- [x] #7 If a listed local package folder is missing at discovery and later appears, Ultimate installs its runtime dependencies and loads its extensions without a settings change. This also works outside the default watch roots.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -84,3 +84,9 @@ The user's answer 4a to question card 68 also requires an install attempt when a
 
 Follow-up `ef46f42580c83930b053b4cbf88b5886282f2088` covers a listed folder that appears before its manifest. The manager watches the exact missing `package.json` path and still discovers conventional `extensions/` folders without a manifest. Tests cover a complete folder and a folder that appears first. `pnpm check`, all 10 focused unit tests, and all 8 package end-to-end tests passed. ULT-16 stays In Progress until integration.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 768c2baa on ulti-agent-main and restarted the host to generation 4. A local folder explicitly listed in packages installs its runtime dependencies when needed. The lock file selects npm or pnpm. An existing node_modules folder skips installation; dev dependencies are omitted. The manager reports install failures and leaves unlisted folders alone. Startup, settings changes, and the appearance of a listed folder or its manifest trigger discovery. Verification on the integrated checkout: pnpm check, all 10 package unit tests and all 8 package end-to-end tests passed. The branch also verified real npm and pnpm installs in temporary folders. No live settings changed.
+<!-- SECTION:FINAL_SUMMARY:END -->
