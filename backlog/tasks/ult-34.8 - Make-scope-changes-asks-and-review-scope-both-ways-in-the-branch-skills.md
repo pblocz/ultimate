@@ -4,12 +4,13 @@ title: Make scope changes asks and review scope both ways in the branch skills
 status: To refine
 assignee: []
 created_date: '2026-12-06T14:04:21Z'
-updated_date: '2026-12-06T16:29:36Z'
+updated_date: '2026-12-06T20:24:36Z'
 labels:
   - workflow
 milestone: m-0
 dependencies:
   - ULT-34.2
+  - ULT-50
 parent_task_id: ULT-34
 priority: high
 type: docs
