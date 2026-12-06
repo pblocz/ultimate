@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@ultimate'
 created_date: '2026-12-05T20:34:32Z'
-updated_date: '2026-12-06T02:16:26Z'
+updated_date: '2026-12-06T02:19:22Z'
 labels:
   - ui
   - ledger
@@ -22,12 +22,39 @@ ordinal: 13000
 The user's words: another one for milestones.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Add: the Milestones section has a "New milestone" action. The added milestone appears with its progress and `git log -1 --pretty=%s` says `Ledger: add milestone <title>`.
+- [ ] #2 Remove: each milestone row has a remove action with a confirm step whose text says the tasks stay and keep the name of a milestone the ledger no longer lists.
+- [ ] #3 Remove runs `backlog milestone remove <name> --task-handling keep`. The row leaves the section without a reload, and `git log -1 --pretty=%s` says `Ledger: remove milestone <title>`.
+- [ ] #4 A task whose milestone the ledger no longer lists renders its milestone id with the muted unknown-reference style and a title that says the milestone is not in the ledger. No board render throws on it.
+- [ ] #5 Every write goes through `write()` in `server.ts`, and no other code path runs the CLI or edits a file under the ledger folder.
+- [ ] #6 `pnpm check` and `pnpm test extensions/backlog/` pass in the worktree, with an e2e test that adds and removes a milestone through the surface.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+## Approach
+
+One branch with ULT-12, sharing the write plumbing in `extensions/backlog/server.ts`.
+
+1. `refs.ts`: two new refs, `addMilestone {title}` and `removeMilestone {milestone}`.
+2. `server.ts`: handlers calling `write()`. `backlog milestone add <title>` and `backlog milestone remove <name> --task-handling keep`. Subjects `Ledger: add milestone <title>` and `Ledger: remove milestone <title>`, from the write result.
+3. `web.tsx`: "New milestone" in the Milestones section header, and a trash button on each row, revealed on hover and focus and always visible on touch, following the row-action pattern at `extensions/coding-workflow/rows.tsx:239`. The removed milestone leaves the section at once.
+4. Orphan tasks: after a keep removal each task keeps its milestone id, which the milestone list no longer holds. `milestoneName()` already falls back to the id; the fallback gets the muted unknown-reference style and a `title` that says the milestone is not in the ledger. Nothing on the board may throw on it.
+5. The confirm text says the tasks stay and keep the name of a milestone the ledger no longer lists.
+6. Docs and tests: the README, server tests, and an e2e test through the surface.
+
+Out of scope: reassign, rename, and clearing the milestone from the tasks. The CLI covers them.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
