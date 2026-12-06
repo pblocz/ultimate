@@ -1,11 +1,11 @@
 ---
 id: ULT-13
 title: Add and remove milestones from the Backlog board
-status: In Progress
+status: Done
 assignee:
   - '@ultimate'
 created_date: '2026-12-05T20:34:32Z'
-updated_date: '2026-12-06T02:45:34Z'
+updated_date: '2026-12-06T02:47:09Z'
 labels:
   - ui
   - ledger
@@ -24,19 +24,19 @@ The user's words: another one for milestones.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Add: the Milestones section has a "New milestone" action. The added milestone appears with its progress and `git log -1 --pretty=%s` says `Ledger: add milestone <title>`.
-- [ ] #2 Remove: each milestone row has a remove action with a confirm step whose text says the tasks stay and keep the name of a milestone the ledger no longer lists.
-- [ ] #3 Remove runs `backlog milestone remove <name> --task-handling keep`. The row leaves the section without a reload, and `git log -1 --pretty=%s` says `Ledger: remove milestone <title>`.
-- [ ] #4 A task whose milestone the ledger no longer lists renders its milestone id with the muted unknown-reference style and a title that says the milestone is not in the ledger. No board render throws on it.
-- [ ] #5 Every write goes through `write()` in `server.ts`, and no other code path runs the CLI or edits a file under the ledger folder.
-- [ ] #6 `pnpm check` and `pnpm test extensions/backlog/` pass in the worktree, with an e2e test that adds and removes a milestone through the surface.
+- [x] #1 Add: the Milestones section has a "New milestone" action. The added milestone appears with its progress and `git log -1 --pretty=%s` says `Ledger: add milestone <title>`.
+- [x] #2 Remove: each milestone row has a remove action with a confirm step whose text says the tasks stay and keep the name of a milestone the ledger no longer lists.
+- [x] #3 Remove runs `backlog milestone remove <name> --task-handling keep`. The row leaves the section without a reload, and `git log -1 --pretty=%s` says `Ledger: remove milestone <title>`.
+- [x] #4 A task whose milestone the ledger no longer lists renders its milestone id with the muted unknown-reference style and a title that says the milestone is not in the ledger. No board render throws on it.
+- [x] #5 Every write goes through `write()` in `server.ts`, and no other code path runs the CLI or edits a file under the ledger folder.
+- [x] #6 `pnpm check` and `pnpm test extensions/backlog/` pass in the worktree, with an e2e test that adds and removes a milestone through the surface.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -77,3 +77,9 @@ P2, normalize before validating: value() trims before the option guard, so " --h
 
 Checks on the rebased tip: pnpm check passes (1102 files formatted, no lint or type errors in 958 files). pnpm test extensions/backlog/ passes, 21 tests. pnpm test:e2e extensions/backlog/ passes, 3 tests. No UI change.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The board now adds and removes milestones from the Milestones section. Removal requires confirmation and runs the Backlog CLI with --task-handling keep. The milestone leaves the board. Tasks retain the original reference, and the board shows the missing milestone ID without an error. The board reports the commit after each write. Landed as a2863ca1 and bb4126f7 on ulti-agent-main. pnpm check, all 21 Backlog unit tests and all 3 Backlog browser tests passed. The running host registered the new actions without a restart.
+<!-- SECTION:FINAL_SUMMARY:END -->
