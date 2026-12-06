@@ -18,7 +18,7 @@ The method comes from the `brainstorming` skill of `obra/superpowers`, mapped on
 | The method | Here |
 |---|---|
 | Dig into the project before the first question | Step 1: read the task, the ledger and the code |
-| Play the request back, get the why | Step 2 |
+| Get the why, one question at a time | Step 2 |
 | Lay out the approaches | Step 3: how the idea is cut into tasks |
 | Size the work | Step 4 |
 | Write the design doc | Step 5: the ledger task is the design doc |
@@ -26,13 +26,17 @@ The method comes from the `brainstorming` skill of `obra/superpowers`, mapped on
 | Approve the design | Step 7: the ask card |
 | Nothing is built before the approval | Step 8: one ledger write, after the click |
 
+## The rule for every ask
+
+Ask or show small pieces that the user can decide on in context. Put one subject in each ask. Each ask holds what it is about, why it matters, the options with their trade-offs, and your pick. Never collect open points in a report: a point in a report gets lost. Show the full draft only when every question is settled.
+
 ## Step 1: Read before you ask
 
 Read the task first, with `ultimate.action('backlog', 'task', 'ULT-n')`. It holds the user's words, what was already decided, and the notes of earlier conversations. Read its parent and its dependencies too.
 
 Then read the system: the files the idea names, the code around them, the docs that describe them, and the tests that prove them. Keep reading until you can explain how the parts work today and what the change would touch.
 
-Never ask what the task, the ledger or the code already answers. Never reopen a decision that the user already closed, in the task, in its parent or in the notes.
+Never ask what the task, the ledger, the code or this conversation already answers. Before each question, check that they do not. When a question rests on a premise, such as "this part causes the problem", check the premise in the code first. Never reopen a decision that the user already closed, in the task, in its parent, in the notes or in this conversation.
 
 The idea state is the ledger's first configured status: `To refine` once ULT-34.1 lands, `To Do` before. Read the statuses from `ultimate.action('backlog', 'board')`. If the task already holds a plan or criteria, say so, and refine it as an update: see the criteria rule in Step 8.
 
@@ -46,7 +50,7 @@ If the task does not say why the work matters and what success looks like, that 
 
 Once the why is known, and a decision has named choices, sketch each choice with what it trades off and your pick.
 
-Play the request back as you go. Describe what you understood in about 200 words, mark each line as the user's words or your proposal with your reason, and end with "what is wrong or missing". Alternate playback and questions until the scope is settled.
+Do not play back what the user already decided. Cite it in the draft instead. Ask about each of your own proposals as its own question: what it is, why, the options, and your pick. Go on until the scope is settled.
 
 Process steps are your call: looking further, where to put something, how to show it. Do them and say so. Do not spend a question on them.
 
@@ -54,10 +58,11 @@ A question is the user's when its answer changes what gets built, or changes a f
 
 The asks come in this order, and each one waits for its answer:
 
-1. The why, when the task does not hold it, and the playback.
-2. The cuts (Step 3).
-3. The open questions from the draft and the review, in one round (Step 6). One `ask_user` card can hold several questions.
-4. The approval (Step 7), always last and always alone.
+1. The why, when the task does not hold it.
+2. Your own proposals, one at a time.
+3. The cuts (Step 3).
+4. The open questions from the draft and the review, one subject in each ask (Step 6).
+5. The approval (Step 7), always last and always alone.
 
 If no user can answer (a test run, or a conversation without `ask_user`), stop before the approval. Report the draft and the open questions, each with your recommendation. Do not mark a recommendation `user`.
 
@@ -69,7 +74,7 @@ A cut that leaves the system broken between two tasks is not a cut. Drop it and 
 
 The cuts you drop and their reasons go into the task's notes in Step 8, so no later conversation proposes them again.
 
-Say what each cut costs and gains, which ones you drop and why, and which one you recommend. When the idea has one sensible cut, say so and explain why the others do not fit. Then let the user choose.
+Say what each cut costs and gains, which ones you drop and why, and which one you recommend. When the idea has one sensible cut, say so and explain why the others do not fit. Then let the user choose. Say in the question that it is about how this task's work goes into the ledger.
 
 A cut of two or more tasks needs the user's agreement, and each task still meets Step 5.
 
@@ -82,7 +87,7 @@ Say the size in plain words, and let the user override it:
 A component is a unit that has its own owner in the code: an extension folder, `web/`, `server/`, the ledger, a skill. Files in one component are one component, however many there are. A large but mechanical change in one component is still one branch; say the number of files, so the user can weigh the review.
 - **A split:** more than one outcome or more than one component. Go back to Step 3.
 
-If the work grows during the conversation, stop and say so. Step up the size or propose the split. Never let a task grow quietly.
+If the work grows at any step, the review included, stop. Say so in a message of its own, and ask the size as its own question. Step up the size or propose the split. Never let a task grow quietly.
 
 ## Step 5: Draft the ready task
 
@@ -92,7 +97,7 @@ Copy the shape from `assets/ready-task.md`. Every part has a job, and the user m
 - **Outcome**, in one sentence: what will be true when the work lands.
 - **Size**: one branch, or the split that the user agreed.
 - **Non-goals**, as "Do not" commands. Include the result that would make this a failure even if it works. When a sibling task owns the change, name it.
-- **Decisions**, numbered, each closing one question. Mark each `user` only when the user closed it, in the task or in this conversation, and `call` when you settled it. A recommendation that waits for the user is an open question, not a decision.
+- **Decisions**, numbered, each closing one question. Mark each `user` only when the user closed it, in the task or in this conversation. A mechanism that you chose under a user decision is its own line, marked `call`. Use `call` only for process steps and for facts that the code answers. A decision that changes what gets built is never a `call`: ask it. A recommendation that waits for the user is an open question, not a decision.
 - **Files**, one line per file or folder that the work may change, and what changes there. This is the scope; the implementer asks before touching anything else. Name the repository when it is not the one that holds the ledger. A dependency change names the manifest and the lock file.
 - **Boundary**, a small mermaid diagram, only when the work touches more than one component (Step 4). Name each box, and the arrow that carries the change between them.
 - **Acceptance criteria**, one requirement each, and with each one the check that proves it: a command, a test, or an observation on the running app. A criterion without a check is not a criterion.
@@ -115,9 +120,11 @@ subagent { agent: 'refinement-review', isolate: 'none',
 
 It reads the draft as the implementer, cannot ask anyone, and returns the questions where a wrong guess would change what gets built. Sort each one:
 
-- **Answered** by the code, the docs or the ledger: write the answer into the draft, and say where you found it.
-- **Settled here:** decide it, mark the decision `call`, and say so.
-- **The user:** only they can answer it, and it changes what gets built. Bring it in one round, most important first.
+- **Answered** by the code, the docs or the ledger: write the answer into the draft, and name the source.
+- **A process step:** decide it, and mark the decision `call`.
+- **The user:** it changes what gets built. Ask each one as its own question, most important first, and wait for each answer.
+
+If the findings grow the scope, go back to Step 4 before you ask anything else.
 
 Run the review once per draft. When it answers `Nothing important is left`, go on.
 
@@ -125,9 +132,9 @@ If the `subagent` tool is not available, read the draft yourself with the agent'
 
 ## Step 7: Ask for the approval
 
-Show the draft. Write it as a message first, because the answer card is small and the user needs the whole task to judge it.
+Show the draft only when no question is open and every `call` in it is a process step or a fact from the code. Write it as a message first, because the answer card is small and the user needs the whole task to judge it.
 
-Then ask with `ask_user`: one question, "Approve ULT-n as ready to implement?", with two options: approve, and change. Say in the question what the click does: it records the approval and moves the task on.
+Then, in the same turn, ask with `ask_user`: one question, "Approve ULT-n as ready to implement?", with two options: approve, and change. Do not wait for the user to reply to the draft first. Say in the question what the click does: it records the approval and moves the task on.
 
 The click is the approval. "Change something" sends you back to Step 5 with the user's words; the ledger still holds nothing.
 
@@ -157,6 +164,8 @@ Report the task ID, the number of criteria, the files the work may change, and w
 - Read the system, and write no code. No branch, no commit, no push. That includes a spike: a spike is its own task.
 - Never write the ledger before the click.
 - Never decide what only the user can decide, and never add a requirement the user did not agree to.
+- If an earlier finding of yours was wrong, say so in a short message of its own before the draft.
+- If you asked a question and got no answer, ask it again. Never close it with a call.
 - Never edit a file under `backlog/` by hand.
 - Never create an idea here. Capture belongs to the `ledger` skill.
 
@@ -172,6 +181,9 @@ Report the task ID, the number of criteria, the files the work may change, and w
 | "I laid out one way, and it is obvious" | Say why the other cuts do not fit, then let them choose. |
 | "It grew, but a note will do" | Stop, say so, and split or step up the size. |
 | "The review is slow, so I will skip it" | It is one subagent. Run it once. |
+| "I will put the open points in one report" | Ask each one as its own question. |
+| "The review settled it, so it is a call" | If it changes what gets built, ask it. |
+| "I will show the draft and wait for a reply" | Ask the approval in the same turn. |
 
 ## Reference files
 
