@@ -1,10 +1,10 @@
 ---
 id: ULT-7
 title: Point a branch at a repository or folder
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-05T19:04:37Z'
-updated_date: '2026-12-05T23:38:35Z'
+updated_date: '2026-12-06T01:56:42Z'
 labels:
   - coding-workflow
   - workspaces
@@ -51,3 +51,9 @@ Risk: a branch on `src/` lands only the `src` repository, to its own target bran
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Plan approved by the user in #16080: plans/branch-on-a-folder.md in the wrapper repository (rev 2, fd8dbd1). Decisions: 1a folders inside the project, outside only when the project's `folders` setting lists them; 2 the project's settings guide every branch, another repository uses its `folders` entry and is not isolated without one, a repository's own .ultimate/ is not read (follow-up possible); 3a name the folder in result, card, lander title, queue, status line, tally line and compare links, sidebar rows unchanged; 4a a submodule branch isolates in the submodule's own repository. Added: the prompt loads user, project, then cwd AGENTS.md files, once each.
+<!-- SECTION:NOTES:END -->
