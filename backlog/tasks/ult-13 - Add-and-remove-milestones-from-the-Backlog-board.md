@@ -1,10 +1,11 @@
 ---
 id: ULT-13
 title: Add and remove milestones from the Backlog board
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@ultimate'
 created_date: '2026-12-05T20:34:32Z'
-updated_date: '2026-12-05T21:33:16Z'
+updated_date: '2026-12-06T02:13:37Z'
 labels:
   - ui
   - ledger
@@ -27,3 +28,9 @@ The user's words: another one for milestones.
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Started on 2026-12-06 with ULT-12 in one branch, because both write from the same board surface and share the write plumbing. The CLI route is `backlog milestone add <name>` and `backlog milestone remove <name> --task-handling clear|keep|reassign`, so the removal asks what happens to the tasks in the milestone. The branch assesses the UI and the semantics first.
+<!-- SECTION:NOTES:END -->
