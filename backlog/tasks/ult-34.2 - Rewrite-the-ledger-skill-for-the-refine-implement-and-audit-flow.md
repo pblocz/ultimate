@@ -4,7 +4,7 @@ title: Rewrite the ledger skill for the refine, implement and audit flow
 status: To Do
 assignee: []
 created_date: '2026-12-06T14:04:20Z'
-updated_date: '2026-12-06T14:25:24Z'
+updated_date: '2026-12-06T15:19:48Z'
 labels:
   - workflow
 milestone: m-0
@@ -47,4 +47,8 @@ Refine this task before implementation.
 
 <!-- SECTION:NOTES:BEGIN -->
 Depends on ULT-34.3 (#17425): the ledger skill refers to the refinement skill for the task format instead of repeating it.
+
+Decided by the user in #19026, during the test of the refine-task skill (ULT-34.3). Not an approval of this task: it still needs its own refinement.
+- Rewrite and move in one task: the rewritten skill lands at extensions/backlog/skills/ledger/ next to refine-task, and the project copy at /workspace/.ultimate/skills/ledger/ is deleted. This removes the move from ULT-31.
+- The skill describes the target flow; each step whose mechanism is not built yet names the task that builds it (ULT-34.5, ULT-34.7).
 <!-- SECTION:NOTES:END -->
