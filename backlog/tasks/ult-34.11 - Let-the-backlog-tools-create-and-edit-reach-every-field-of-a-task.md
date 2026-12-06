@@ -1,12 +1,10 @@
 ---
 id: ULT-34.11
-title: >-
-  Let the backlog tool's edit change the description, the title, the type, the
-  parent and the deps
+title: Let the backlog tool's create and edit reach every field of a task
 status: To implement
 assignee: []
 created_date: '2026-12-06T14:42:11Z'
-updated_date: '2026-12-06T22:23:54Z'
+updated_date: '2026-12-06T22:23:56Z'
 labels:
   - backlog
 milestone: m-0
