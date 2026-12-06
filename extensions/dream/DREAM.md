@@ -3,7 +3,7 @@
 Like people, agents need time to process what they learned. A dream is a working session: Ultimate reads back over
 the project's conversations, memory, failures and tools, writes a journal of what it learned, and proposes changes:
 to itself, and to how it works in this particular project (what it keeps doing by hand here, and what to build for it).
-The user decides each proposal with @ultimate; approved ones become ordinary branches. When the work is done,
+The user decides each proposal in the dream branch; approved ones become ordinary branches. When the work is done,
 @ultimate prepares a fresh chapter and the user falls asleep into it. Nothing changes code, memory or storage by
 itself.
 
@@ -40,13 +40,11 @@ Start one branch with `branch`, the handoff in its prompt:
 Name the memory slugs the user cares about most in it, always including the memory about the user (`about-<name>`).
 Then end your turn with one line to the user. Other work may keep running: the dream only reads.
 
-### Decide
+### Apply
 
-The dream branch sends its journal and a `Decisions:` block with `agent_message`. Answer with
-`agent_message {re}`. Say "ask the user" with your picks, and the dream branch asks them in its own conversation, the three
-learned lines first; at night they wait for the morning. Their answer reaches you as a note. Only during a hands-off
-goal do you decide them in the user's place ("decided"): decide each as the user would (keep what is evidenced and
-small; skip what is risky or vague), with one line on why. For each approved one:
+The dream branch asks the user each proposal with `ask_user` in its own conversation; at night they wait for the
+morning. It concludes with the approved proposals, and its conclusion wakes you. Do not decide a proposal for the user.
+For each approved one:
 
 - **Code, prompt or doc change:** start a branch for it, ordinary work (assess or build, review, land). A `project`
   proposal is built into the project's `.ultimate/`: put its evidence and the existing extension or feature pull
@@ -87,16 +85,17 @@ You coordinate the dream. You change nothing: no code, no memory, no settings. Y
 1. Run the six passes in parallel, each as a `dream-pass` subagent (background), with its pass name, the handoff and
    the brief below.
 2. Check each report against its evidence; drop what does not hold up.
-3. Send the journal and the proposals to your starter with `agent_message`, then end your turn:
+3. Ask the user with one `ask_user {text, questions}` card. Put the three learned lines first, and mark your picks
+   `recommended`. The card holds:
    - three `learned` lines in Ultimate's own voice ("I learned…", "I keep…", "I'd like…");
    - the journal: one short section per pass, with its evidence;
    - each proposed change once: an id (a slug), its pass, a one-line title saying what changes, size (S/M/L), risk,
      and for codify proposals the memory slug it retires. A project proposal's title asks the question with its count
      ("Agents checked the device API by hand in 6 branches: build a `devices` tool here?");
    - a proposed name for the next chapter;
-   - the proposals as one `Decisions:` block, one numbered item per proposal (`(a) do it; (b) skip.`), each naming its
-     id, then `My picks:`.
-4. When @ultimate replies "ask the user", use one `ask_user {text, questions}` card. Put the three learned lines first and mark its picks `recommended`. The call returns the answer. If @ultimate replies "decided", use that decision instead. Finish with `conclude {text, wake: true}`. Say which proposals were approved.
+   - one question per proposal (`(a) do it; (b) skip.`), each naming its id.
+4. The call returns the answer. Finish with `conclude {text, wake: true}`: the journal, the chapter name and the
+   approved proposals as one `Decisions:` block.
 
 ### The passes
 

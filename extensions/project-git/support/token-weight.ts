@@ -14,7 +14,7 @@ export type Area = (typeof areas)[number]
 const excluded = (path: string) =>
   path === 'pnpm-lock.yaml' || /\.(png|jpe?g|gif|webp|ico|woff2?|ttf|mp3|wav|ogg|svg)$/i.test(path)
 
-/** The area a tracked file weighs in, or undefined when it does not count. */
+/** The area a tracked file counts in, or undefined when it does not count. */
 export function areaOf(path: string): Area | undefined {
   if (excluded(path)) return undefined
   if (/(^|\/)(test|tests|e2e)\/|\.test\.tsx?$/.test(path)) return 'tests'

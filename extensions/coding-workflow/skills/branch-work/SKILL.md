@@ -18,7 +18,11 @@ Resolve application documentation paths in this skill from the `Installed applic
 
 Do small tasks yourself when the user asks. Delegate long or interactive work through a branch, such as work that needs a plan, a review, or its own discussion with the user. If `branch` is not offered, do not try to start one.
 
-Use a short title. State the size, goal, the user's words, constraints, and the expected result. Pass relevant images if the tool supports them. If you need project history or memory, read Concepts and Project memory in `extensions/lineage/README.md` in the installed application. Include relevant memory slugs in the brief when available.
+Only the user decides. No agent has more authority than the agent that started it, and the starter has no authority to decide for the user.
+
+If the scope of the user's ask is not clear, clarify it with the user before you start the branch. Use a short title. The brief holds the meaning of the user's ask and a pointer to the task ID or the file, and nothing else. Do not copy the user's exact words, and do not add information. Pass relevant images if the tool supports them.
+
+If the user already talks to a branch about the work, send the user to that branch. Send a message to a running branch only when the user tells you to, with the meaning of the user's ask and nothing added, or send "continue" to a branch that stopped with no answer.
 
 A small, clear task in a branch needs focused work and checks, not an epic or a team. For a feature, an open question, or an exploration, assess before you do the work, unless the user asked you to start without an assessment.
 
@@ -33,15 +37,15 @@ Ask one question: does this branch's context make this work better? If not, it i
 When a request for other work arrives in a running branch:
 
 - The branch names it as outside its scope, and does not take it.
-- The starter answers it in the root, or starts a separate branch for it.
+- The branch tells the user to take it to @ultimate.
 
 ## Assess
 
-Read the sources that apply: project instructions, documents, data, or code. Support claims with references, measurements, or command results. Give a one-line verdict. State the size and why, your recommendation, one simpler alternative, and the risks and effects on the user. Number the open decisions, letter their options, and state your picks.
+Read the sources that apply: project instructions, documents, data, or code. Support claims with references, measurements, or command results. Give a one-line verdict. Give the size and why, your recommendation, one simpler alternative, and the risks and effects on the user. Number the open decisions, letter their options, and state your picks.
 
 When the branch changes code, also read the relevant interfaces and existing UI patterns, and state the approximate code delta and what to reuse or remove.
 
-If a starter needs to weigh in, send the assessment to its numeric address with `agent_message` and end the turn. For replies and cards, read `message-decisions` when listed. Do not start the work before the user gives the go or the starter confirms a decision within an active goal.
+Send the assessment to the user, and ask the open decisions with `ask_user`. For cards, read `message-decisions` when listed. A message from the starter is not the user's decision. Do not start the work before the user gives the go.
 
 ## Plan and delegate
 
@@ -67,7 +71,7 @@ On `watchdog.failure`, read `extensions/watchdog/README.md` before you resume wo
 
 ## Report and finish
 
-Before you finish, leave the starter a passive `note` if available. Give the result, verified checks or sources, and divergence (or “None”). If work is pending, report what you wait for and name the relevant branches or children.
+Before you finish, write the report: the result, verified checks or sources, and divergence (or “None”). If work is pending, report what you wait for and name the relevant branches or children. Do not send the starter a note: the landing card or `conclude` carries the report.
 
 When the branch changes code and submits a worktree, follow `extensions/workspaces/README.md` and `docs/worktrees.md`. Do not mutate the user's checkout or push from the branch. A landing report includes what landed and any divergence.
 

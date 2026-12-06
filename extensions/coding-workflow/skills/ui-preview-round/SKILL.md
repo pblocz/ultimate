@@ -6,8 +6,7 @@ description: Run a preview round for UI work that lands only with the user's app
 # A preview round
 
 UI polish lands only when the user approved it on a running preview. Checks, a review or your own screenshots are not
-approval, and one approval covers one round. On a hands-off goal @ultimate approves in the user's place, from your
-screenshots. Send them with `agent_message` and wait for an explicit `agent_message {re}` reply. Otherwise ask the user on your `ask_user` card.
+approval, and one approval covers one round. Ask the user on your `ask_user` card.
 
 If an approved preview or message route is unavailable, report the block. Do not submit without the required approval. Use the project’s preview method. Use `instance` below only when offered.
 
@@ -26,4 +25,4 @@ If an approved preview or message route is unavailable, report the block. Do not
    (approve as is, or change something).
 6. **Iterate**: each change is a new commit and a new round; keep the same preview running.
 7. **On approval**: remove anything only the preview needed, `instance stop`, then `workspace submit` with the
-   divergence. Leave your starter a `note` with your report before submitting. The landing card wakes your starter.
+   divergence. The landing card wakes your starter.

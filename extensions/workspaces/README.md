@@ -233,7 +233,7 @@ lander's sidebar row shows the feature it lands or landed last.
    for each write): the landed commit and commits, flaky checks, whether it pushed, "Needs restart." for `server/`,
    `shared/`, `patches/` or `pnpm-lock.yaml` changes to the running clone (`needsRestart` in `lib/layers.ts`; also for a submodule
    that is the running clone, by its own paths), the changed submodules' paths as `<path>/…`, and the lander conversation id for the full log.
-   - Leave your starter a passive `note` with your report before submitting. `workspace submit` waits up to 30 minutes. A failure returns to the waiting call; if the call stopped or timed
+   - `workspace submit` waits up to 30 minutes. A failure returns to the waiting call; if the call stopped or timed
      out, the failure is a waking input instead. On timeout the tool ends the turn. Fix the cause in the workspace and submit again.
      A second submit of the same tip cannot take the first call's place while it can still receive the result. After Stop
      or timeout, a new call can take over the same landing.

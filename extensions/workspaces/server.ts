@@ -318,7 +318,7 @@ export default function workspaceExtension(host: ExtensionHost) {
           .commit((tx) => tx.conversation(input.conversationId), caller)
         if (row?.owner)
           return `${head} You are a subagent: commit your verified work in this worktree and report the commit to your owner, who lands it. Only a top-level conversation can \`workspace submit\`.`
-        return `${head} Commit and verify your work before workspace submit. If you have a starter, leave it a note with your report first. The lander merges into ${own.target}, runs the checks, and pushes when configured. Do not merge ${own.target} yourself first. The call waits up to 30 minutes. If it fails, fix the cause and submit again. A landing concludes you and stops your other work. If you have a starter, the landing card wakes it.`
+        return `${head} Commit and verify your work before workspace submit. The lander merges into ${own.target}, runs the checks, and pushes when configured. Do not merge ${own.target} yourself first. The call waits up to 30 minutes. If it fails, fix the cause and submit again. A landing concludes you and stops your other work. If you have a starter, the landing card wakes it.`
       }),
     ],
   })
