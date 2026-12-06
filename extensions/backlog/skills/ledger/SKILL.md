@@ -17,7 +17,7 @@ Use `ultimate.action('backlog', 'board')` to read the configured statuses, tasks
 Use the `backlog` tool for writes. See its help for the fields each action accepts:
 
 - `create` adds a task in the default status.
-- `edit` can change the status or assignee. It appends notes, replaces the plan, and adds acceptance criteria.
+- `edit` changes `title`, `description`, `type`, `priority`, `milestone`, `parent`, `status`, and `assignee`. It appends `notes`, replaces `plan`, and adds `acceptanceCriteria`. It replaces the `labels` and `deps` lists. Use `[]` to clear either list.
 - `close` records the final summary and checks items by their 1-based index. It sets the last configured status.
 
 Do not edit ledger files by hand. If a write is not supported, check the project instructions before you use the CLI.

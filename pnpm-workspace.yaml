@@ -1,4 +1,5 @@
 packages:
+  - extensions/backlog
   - extensions/claude-code
   - extensions/cloud
   - extensions/coding-workflow

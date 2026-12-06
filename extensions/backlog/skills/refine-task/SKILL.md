@@ -163,7 +163,7 @@ Write with the `backlog` tool, not with the CLI, so the extension commits the le
 
 The `backlog` tool adds acceptance criteria and cannot remove them; the CLI can, but only the tool commits the ledger. When a criterion must change, add the corrected one and add a decision line that names the criterion it replaces. Never leave two criteria that say different things.
 
-A split writes its children with `backlog` `create`, each with `parent` set to the idea's ID, after the user agrees. The parent's plan block names the order of the children.
+If the user approves a split, set `type: 'epic'` on the grouping task. Include it in the same `edit` for an existing task or in `create` for a new task. Use `backlog` `create` for each child, with `parent` set to the grouping task's ID. The parent's plan block names the order of the children.
 
 A lasting decision, one that outlives this task, does not belong in the task. Say it, and let the user put it in `docs/` and `AGENTS.md` (ULT-34 decision 12).
 

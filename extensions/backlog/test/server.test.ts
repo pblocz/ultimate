@@ -454,12 +454,86 @@ describe('Backlog writes', () => {
     expect((await git(root, 'rev-parse', 'HEAD')).trim()).toBe(head)
   })
 
+  it.each<[Partial<Parameters<ReturnType<typeof tool>>[0]>, string[]]>([
+    [{ title: 'New title' }, ['-t', 'New title']],
+    [{ description: 'First line\nSecond line' }, ['-d', 'First line\nSecond line']],
+    [{ type: 'epic' }, ['--type', 'epic']],
+    [{ priority: 'High' }, ['--priority', 'High']],
+    [{ milestone: 'm-0' }, ['-m', 'm-0']],
+    [{ labels: ['one', 'two'] }, ['-l', 'one', '-l', 'two']],
+    [{ labels: [] }, ['--clear-labels']],
+    [{ deps: ['WORK-2', 'WORK-3'] }, ['--dep', 'WORK-2,WORK-3']],
+    [{ deps: [] }, ['--clear-deps']],
+  ])('passes %j to the CLI on edit', async (fields, flags) => {
+    const root = await repository()
+    const dir = await ledgerIn(root)
+    const script = vi.fn<Script>(noChange)
+    vi.mocked(exec).mockImplementation(runner(script))
+
+    await tool(root)({ action: 'edit', id: 'WORK-1.2', ...fields })
+
+    expect(script).toHaveBeenCalledExactlyOnceWith(['task', 'edit', 'WORK-1.2', ...flags], dir)
+  })
+
+  it('passes a configured type to the CLI on create', async () => {
+    const root = await repository()
+    const dir = await ledgerIn(root)
+    const script = vi.fn<Script>(writeTask)
+    vi.mocked(exec).mockImplementation(runner(script))
+
+    await tool(root)({ action: 'create', title: 'A new task', type: 'epic' })
+
+    expect(script).toHaveBeenCalledExactlyOnceWith(
+      ['task', 'create', 'A new task', '--type', 'epic'],
+      dir,
+    )
+  })
+
+  it('replaces only the parent value and preserves the original YAML and body', async () => {
+    const root = await repository()
+    const dir = await ledgerIn(root)
+    // YAML serialization can normalize spaces and line endings even for fields that did not change.
+    const text = [
+      '---',
+      'id: WORK-1.2',
+      "title:  'Open the board'",
+      'parent_task_id: WORK-1 # keep this comment',
+      'labels: [ui,    board]',
+      '---',
+      'The task body.',
+      '',
+    ].join('\r\n')
+    const path = join(dir, 'tasks', TASK)
+    await writeFile(path, text)
+    await git(root, 'commit', '-m', 'Add styled frontmatter', '--', path)
+    vi.mocked(exec).mockImplementation(
+      runner((args) => {
+        if (args.join(' ') === 'task view work-1.2 --json') {
+          return JSON.stringify({
+            kind: 'task-view',
+            task: { id: 'WORK-1.2', path: relative(root, path) },
+          })
+        }
+        expect(args).toEqual(['task', 'view', 'WORK-2', '--json'])
+        return JSON.stringify({ kind: 'task-view', task: { id: 'WORK-2' } })
+      }),
+    )
+
+    await tool(root)({ action: 'edit', id: 'work-1.2', parent: 'WORK-2' })
+
+    expect(await readFile(path, 'utf8')).toBe(text.replace('WORK-1 #', 'WORK-2 #'))
+    expect(await status(root)).toBe('')
+  })
+
   it('rejects a write that names no change, and a task without a usable argument', async () => {
     const root = await repository()
     await ledgerIn(root)
     const call = tool(root)
     await expect(call({ action: 'edit', id: 'WORK-1.2' })).rejects.toThrow(
-      'An edit needs one of status, assignee, notes, plan or acceptanceCriteria',
+      'An edit needs one of title, description, type, priority, milestone, status, assignee, notes, plan, labels, deps, acceptanceCriteria or parent',
+    )
+    await expect(call({ action: 'edit', id: 'WORK-1.2', description: ' ' })).rejects.toThrow(
+      'description is a non-empty text value',
     )
     await expect(call({ action: 'create' })).rejects.toThrow('title is a non-empty text value')
     await expect(call({ action: 'close', id: 'WORK-1.2' })).rejects.toThrow(

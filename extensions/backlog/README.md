@@ -1,4 +1,4 @@
-Browse the project's Backlog.md tasks and milestone progress, and write the ledger through the Backlog CLI with a commit in the checkout that holds it.
+Browse the project's Backlog.md tasks and milestone progress, and commit ledger writes in the checkout that holds the ledger.
 
 # Backlog
 
@@ -26,7 +26,7 @@ The `location` action reports `ledger`, `checkout` and `branch` for the current 
 
 ## Writing from the board
 
-The board writes through four actions in `refs.ts`. Each one calls `write()`, so the CLI stays the only writer of ledger files and each write returns the commit subject it recorded.
+The board writes through four actions in `refs.ts`. Each action uses the CLI and returns the commit subject.
 
 - `createTask {title, description?, status?, milestone?}` with **New task**: `backlog task create`. The board opens the new task, using the ID the CLI printed.
 - `archiveTask {id}` with **Archive** in the detail view: `backlog task archive`. The task leaves the board, and the ledger keeps its ID, its record and its links. An archived task stays out of the board, so the surface offers no restore: `backlog task restore` in a terminal brings it back.
@@ -39,11 +39,13 @@ A removal asks first: the confirm step names what leaves and says what stays.
 
 An agent writes the ledger with the `backlog` tool. Its actions are:
 
-- `create {title, description?, labels?, priority?, milestone?, parent?, deps?}` starts a task in the default status.
-- `edit {id, status?, assignee?, notes?, plan?, acceptanceCriteria?}` appends `notes`, replaces `plan`, and adds `acceptanceCriteria`.
+- `create {title, description?, type?, labels?, priority?, milestone?, parent?, deps?}` starts a task in the default status.
+- `edit {id, title?, description?, type?, labels?, priority?, milestone?, parent?, deps?, status?, assignee?, notes?, plan?, acceptanceCriteria?}` updates an existing task. It appends `notes`, replaces `plan`, and adds `acceptanceCriteria`. It replaces the `labels` and `deps` lists. Use `[]` to clear either list.
 - `close {id, summary, checkAcceptance?, checkDefinitionOfDone?}` writes the final summary, checks the items it names by their 1-based index, and moves the task to the last configured status.
 
-Every write, from the tool or from the board, runs the Backlog CLI in the located ledger folder. The extension then commits in the checkout that holds the ledger, on that checkout's branch, with a message that says what changed:
+The extension uses the Backlog CLI for all fields except a parent edit. For a parent edit, it checks that the parent exists and that the parent chain has no loop. It then updates the parent in the task file without changing the task ID or file name. If the same edit also changes the title, the CLI renames the file first.
+
+The extension makes one commit for each write that changes the ledger. It commits in the checkout that holds the ledger, on that checkout's branch. The commit message says what changed:
 
 ```
 Ledger: create ULT-11
@@ -78,7 +80,7 @@ The extension ships the `refine-task` skill in `skills/refine-task/`. It turns a
 
 The method follows the `brainstorming` skill of `obra/superpowers`: read the project before the first question, play the request back, lay out how the idea is cut into tasks, size the work, and gate the write on the user's click. `SKILL.md` holds the mapping.
 
-The skill writes the refined spec into the plan field, and the criteria into the acceptance criteria field, because the `backlog` tool writes those two fields and cannot yet change the description, the title or the type. The approval goes into the task: the status `To implement` when the ledger configures it, and an approval note in every case.
+The skill writes the refined spec into the plan field and the criteria into the acceptance criteria field. This keeps the description as the idea in the user's words. The approval goes into the task: the status `To implement` when the ledger configures it, and an approval note in every case.
 
 ## The refinement review
 
