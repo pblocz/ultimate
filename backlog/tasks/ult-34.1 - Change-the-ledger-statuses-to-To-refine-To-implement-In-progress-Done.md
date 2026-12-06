@@ -1,10 +1,10 @@
 ---
 id: ULT-34.1
 title: Change the ledger statuses to To refine, To implement, In progress, Done
-status: To Do
+status: In progress
 assignee: []
 created_date: '2026-12-06T14:04:20Z'
-updated_date: '2026-12-06T16:17:46Z'
+updated_date: '2026-12-06T16:29:35Z'
 labels:
   - workflow
 milestone: m-0
@@ -47,6 +47,7 @@ Refine this task before implementation.
 - [ ] #1 Checks pass
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan

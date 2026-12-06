@@ -1,10 +1,10 @@
 ---
 id: ULT-35
 title: Mark subtasks and dependencies on a Backlog card
-status: To Do
+status: To refine
 assignee: []
 created_date: '2026-12-06T14:10:33Z'
-updated_date: '2026-12-06T14:10:48Z'
+updated_date: '2026-12-06T16:29:36Z'
 labels:
   - ui
   - ledger
@@ -36,4 +36,5 @@ Today a card shows the task ID, the priority, the title, the labels, the accepta
 - [ ] #1 Checks pass
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->

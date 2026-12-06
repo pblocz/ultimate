@@ -1,10 +1,10 @@
 ---
 id: ULT-34
 title: 'Scoped task workflow: refine, approve, implement, audit'
-status: To Do
+status: To refine
 assignee: []
 created_date: '2026-12-06T14:04:16Z'
-updated_date: '2026-12-06T14:25:25Z'
+updated_date: '2026-12-06T16:29:35Z'
 labels:
   - workflow
 milestone: m-0
@@ -87,6 +87,7 @@ Research in #17425: EPIC framework (arXiv 2610.07534), FeatBench (arXiv 2509.222
 - [ ] #1 Checks pass
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Notes

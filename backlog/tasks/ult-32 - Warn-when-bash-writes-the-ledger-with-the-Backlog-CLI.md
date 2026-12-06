@@ -1,9 +1,10 @@
 ---
 id: ULT-32
 title: Warn when bash writes the ledger with the Backlog CLI
-status: To Do
+status: To refine
 assignee: []
 created_date: '2026-12-06T13:11:26Z'
+updated_date: '2026-12-06T16:29:34Z'
 labels:
   - backlog
   - agents
@@ -26,4 +27,5 @@ The user's words: "Add a warning guard on the backlog cli tool. Rather than dire
 - [ ] #1 Checks pass
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->

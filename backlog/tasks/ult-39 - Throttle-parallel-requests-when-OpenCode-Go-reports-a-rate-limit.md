@@ -1,10 +1,10 @@
 ---
 id: ULT-39
 title: Throttle parallel requests when OpenCode Go reports a rate limit
-status: To Do
+status: To refine
 assignee: []
 created_date: '2026-12-06T14:44:30Z'
-updated_date: '2026-12-06T14:46:31Z'
+updated_date: '2026-12-06T16:29:37Z'
 labels:
   - limits
   - models
@@ -32,4 +32,5 @@ I checked the code. The limits extension reads the subscription headers of Claud
 - [ ] #1 Checks pass
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->

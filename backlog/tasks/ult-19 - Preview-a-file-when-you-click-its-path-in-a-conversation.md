@@ -1,10 +1,10 @@
 ---
 id: ULT-19
 title: Preview a file when you click its path in a conversation
-status: To Do
+status: To refine
 assignee: []
 created_date: '2026-12-05T23:31:41Z'
-updated_date: '2026-12-05T23:43:20Z'
+updated_date: '2026-12-06T16:29:32Z'
 labels:
   - feature
   - ui
@@ -28,6 +28,7 @@ Starting point: `web/src/components/ai/message.tsx` renders message text and inl
 - [ ] #1 Checks pass
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Notes

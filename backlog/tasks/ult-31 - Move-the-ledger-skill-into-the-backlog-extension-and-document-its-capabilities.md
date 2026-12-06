@@ -1,10 +1,10 @@
 ---
 id: ULT-31
 title: Move the ledger skill into the backlog extension and document its capabilities
-status: To Do
+status: To refine
 assignee: []
 created_date: '2026-12-06T13:11:25Z'
-updated_date: '2026-12-06T15:19:48Z'
+updated_date: '2026-12-06T16:29:34Z'
 labels:
   - backlog
   - docs
@@ -28,6 +28,7 @@ The user's words: "update the ledger skill with the capabilities of the extensio
 - [ ] #1 Checks pass
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Notes

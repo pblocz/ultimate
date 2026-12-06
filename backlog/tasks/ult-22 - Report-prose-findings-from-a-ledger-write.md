@@ -1,9 +1,10 @@
 ---
 id: ULT-22
 title: Report prose findings from a ledger write
-status: To Do
+status: To refine
 assignee: []
 created_date: '2026-12-06T01:35:03Z'
+updated_date: '2026-12-06T16:29:33Z'
 labels:
   - tooling
 milestone: m-0
@@ -40,4 +41,5 @@ The condition on this task: add it only after the on-demand check has recorded u
 - [ ] #1 Checks pass
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->

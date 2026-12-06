@@ -1,9 +1,10 @@
 ---
 id: ULT-40
 title: Explore one place for everything unread
-status: To Do
+status: To refine
 assignee: []
 created_date: '2026-12-06T15:02:50Z'
+updated_date: '2026-12-06T16:29:37Z'
 labels:
   - ui
   - messages
@@ -43,4 +44,5 @@ The result is a recommendation that the user approves before any code. This task
 - [ ] #1 Checks pass
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->

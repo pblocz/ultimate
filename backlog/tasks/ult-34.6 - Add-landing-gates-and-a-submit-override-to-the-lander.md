@@ -1,9 +1,10 @@
 ---
 id: ULT-34.6
 title: Add landing gates and a submit override to the lander
-status: To Do
+status: To refine
 assignee: []
 created_date: '2026-12-06T14:04:21Z'
+updated_date: '2026-12-06T16:29:35Z'
 labels:
   - workflow
 milestone: m-0
@@ -38,4 +39,5 @@ Refine this task before implementation.
 - [ ] #1 Checks pass
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->

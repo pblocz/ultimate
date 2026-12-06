@@ -1,10 +1,10 @@
 ---
 id: ULT-42
 title: A branch still messages the old conversation after the standing agent rotates
-status: To Do
+status: To refine
 assignee: []
 created_date: '2026-12-06T15:31:07Z'
-updated_date: '2026-12-06T15:40:38Z'
+updated_date: '2026-12-06T16:29:38Z'
 labels:
   - lineage
   - agents
@@ -42,4 +42,5 @@ One of two fixes: a branch addresses a role that resolves when it sends, or it h
 - [ ] #1 Checks pass
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->

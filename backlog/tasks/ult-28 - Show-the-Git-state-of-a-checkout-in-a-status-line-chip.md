@@ -1,10 +1,10 @@
 ---
 id: ULT-28
 title: Show the Git state of a checkout in a status-line chip
-status: To Do
+status: To refine
 assignee: []
 created_date: '2026-12-06T12:42:10Z'
-updated_date: '2026-12-06T16:22:39Z'
+updated_date: '2026-12-06T16:29:34Z'
 labels:
   - ui
   - git
@@ -25,6 +25,7 @@ The user's words: "it would be good to have a automated fetch and show how many 
 - [ ] #1 Checks pass
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan

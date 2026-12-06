@@ -1,10 +1,10 @@
 ---
 id: ULT-20
 title: Integrate Plannotator plan review with the plan extension
-status: To Do
+status: To refine
 assignee: []
 created_date: '2026-12-05T23:45:52Z'
-updated_date: '2026-12-06T14:04:37Z'
+updated_date: '2026-12-06T16:29:32Z'
 labels:
   - spike
   - tooling
@@ -36,6 +36,7 @@ Suggested first slice: a spike that installs the extension against a disposable 
 - [ ] #1 Checks pass
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Notes

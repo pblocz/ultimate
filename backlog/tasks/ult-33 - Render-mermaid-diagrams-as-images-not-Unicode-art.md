@@ -1,10 +1,10 @@
 ---
 id: ULT-33
 title: Render mermaid diagrams as images, not Unicode art
-status: To Do
+status: To refine
 assignee: []
 created_date: '2026-12-06T13:35:44Z'
-updated_date: '2026-12-06T15:19:48Z'
+updated_date: '2026-12-06T16:29:34Z'
 labels:
   - ui
 dependencies: []
@@ -23,6 +23,7 @@ The user's words: "add a task to modfiy the diagram extension to render diagrams
 - [ ] #1 Checks pass
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Notes

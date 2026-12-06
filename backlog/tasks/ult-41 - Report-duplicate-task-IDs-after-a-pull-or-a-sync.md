@@ -1,9 +1,10 @@
 ---
 id: ULT-41
 title: Report duplicate task IDs after a pull or a sync
-status: To Do
+status: To refine
 assignee: []
 created_date: '2026-12-06T15:25:29Z'
+updated_date: '2026-12-06T16:29:37Z'
 labels:
   - ledger
   - tooling
@@ -30,4 +31,5 @@ Open for refinement: (1) report only, one-click rename, or automatic rename; (2)
 - [ ] #1 Checks pass
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->

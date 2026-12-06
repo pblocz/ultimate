@@ -1,10 +1,10 @@
 ---
 id: ULT-24
 title: Resume a limited model when its reset time arrives
-status: To Do
+status: To refine
 assignee: []
 created_date: '2026-12-06T02:00:01Z'
-updated_date: '2026-12-06T02:02:09Z'
+updated_date: '2026-12-06T16:29:33Z'
 labels:
   - feature
 dependencies:
@@ -41,4 +41,5 @@ Related: ULT-23 (pause per model) is the natural sibling. Doing this first would
 - [ ] #1 Checks pass
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->

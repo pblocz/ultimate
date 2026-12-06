@@ -1,10 +1,10 @@
 ---
 id: ULT-27
 title: Add swim lanes to the Backlog board
-status: To Do
+status: To refine
 assignee: []
 created_date: '2026-12-06T11:42:57Z'
-updated_date: '2026-12-06T14:23:01Z'
+updated_date: '2026-12-06T16:29:33Z'
 labels:
   - ui
   - ledger
@@ -51,4 +51,5 @@ Today the board shows one grid of status columns, with the Milestones list below
 - [ ] #1 Checks pass
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->

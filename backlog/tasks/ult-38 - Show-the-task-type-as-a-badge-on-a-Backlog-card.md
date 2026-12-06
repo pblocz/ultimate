@@ -1,9 +1,10 @@
 ---
 id: ULT-38
 title: Show the task type as a badge on a Backlog card
-status: To Do
+status: To refine
 assignee: []
 created_date: '2026-12-06T14:26:14Z'
+updated_date: '2026-12-06T16:29:37Z'
 labels:
   - ui
   - ledger
@@ -33,4 +34,5 @@ The ledger keeps a type for each task: bug, feature, enhancement, task, chore, d
 - [ ] #1 Checks pass
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->

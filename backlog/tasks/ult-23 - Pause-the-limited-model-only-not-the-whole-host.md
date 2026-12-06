@@ -1,9 +1,10 @@
 ---
 id: ULT-23
 title: Pause the limited model only, not the whole host
-status: To Do
+status: To refine
 assignee: []
 created_date: '2026-12-06T01:57:48Z'
+updated_date: '2026-12-06T16:29:33Z'
 labels:
   - feature
 dependencies: []
@@ -37,4 +38,5 @@ Related: ULT-11 added the per-model usage display for Claude Code and Codex, whi
 - [ ] #1 Checks pass
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->

@@ -1,9 +1,10 @@
 ---
 id: ULT-21
 title: Run background work with process tools, not a watcher agent
-status: To Do
+status: To refine
 assignee: []
 created_date: '2026-12-05T23:52:42Z'
+updated_date: '2026-12-06T16:29:33Z'
 labels:
   - automation
   - tools
@@ -39,4 +40,5 @@ Out of scope until decided: replacing the watcher for its repair behaviour, and 
 - [ ] #1 Checks pass
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->

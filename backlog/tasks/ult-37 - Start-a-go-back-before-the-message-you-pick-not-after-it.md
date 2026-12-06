@@ -1,10 +1,10 @@
 ---
 id: ULT-37
 title: Start a go-back before the message you pick, not after it
-status: To Do
+status: To refine
 assignee: []
 created_date: '2026-12-06T14:13:55Z'
-updated_date: '2026-12-06T14:13:58Z'
+updated_date: '2026-12-06T16:29:36Z'
 labels:
   - ui
   - lineage
@@ -42,4 +42,5 @@ Which option, and when both, how the user picks a point that is not a message.
 - [ ] #1 Checks pass
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->

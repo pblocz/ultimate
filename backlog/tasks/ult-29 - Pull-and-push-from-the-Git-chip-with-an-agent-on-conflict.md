@@ -1,9 +1,10 @@
 ---
 id: ULT-29
 title: Pull and push from the Git chip, with an agent on conflict
-status: To Do
+status: To refine
 assignee: []
 created_date: '2026-12-06T12:42:13Z'
+updated_date: '2026-12-06T16:29:34Z'
 labels:
   - ui
   - git
@@ -25,4 +26,5 @@ The user's words: "A follow up task can handle the pull and push, with an agent 
 - [ ] #1 Checks pass
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->

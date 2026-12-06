@@ -1,10 +1,10 @@
 ---
 id: ULT-36
 title: Show dependency and subtask IDs as links in a task
-status: To Do
+status: To refine
 assignee: []
 created_date: '2026-12-06T14:10:38Z'
-updated_date: '2026-12-06T14:10:48Z'
+updated_date: '2026-12-06T16:29:36Z'
 labels:
   - ui
   - ledger
@@ -36,4 +36,5 @@ The detail view joins the IDs of the dependencies into one paragraph, and the sa
 - [ ] #1 Checks pass
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->

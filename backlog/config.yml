@@ -1,10 +1,11 @@
 project_name: "Ultimate"
-default_status: "To Do"
-statuses: ["To Do", "In Progress", "In Review", "Done"]
+default_status: "To refine"
+statuses: ["To refine", "To implement", "In progress", "Done"]
 definition_of_done:
   - Checks pass
   - Docs updated
   - Final summary written
+  - "Scope map clean, or each scope change approved"
 labels: []
 types: ["bug", "feature", "enhancement", "task", "chore", "docs", "spike", "epic"]
 date_format: "yyyy-mm-dd"

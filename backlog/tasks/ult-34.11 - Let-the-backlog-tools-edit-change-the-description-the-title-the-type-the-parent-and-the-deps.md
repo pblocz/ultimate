@@ -3,9 +3,10 @@ id: ULT-34.11
 title: >-
   Let the backlog tool's edit change the description, the title, the type, the
   parent and the deps
-status: To Do
+status: To refine
 assignee: []
 created_date: '2026-12-06T14:42:11Z'
+updated_date: '2026-12-06T16:29:37Z'
 labels:
   - backlog
 milestone: m-0
@@ -34,4 +35,5 @@ Decided by the user in #19026: create this task, parent ULT-34, label `backlog`.
 - [ ] #1 Checks pass
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
