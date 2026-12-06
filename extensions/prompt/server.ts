@@ -14,6 +14,7 @@ import {
 import type { ConversationId, PromptInput, Tx } from '@earendil-works/pi-durable'
 import type { Context } from '@earendil-works/chord/context'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
+import { skillBlock, skillBody } from '@ultimate/lib/skills.ts'
 import { agentRoots, discoverAgents } from '@ultimate/lib/agents.ts'
 import { Profile } from '@ultimate/ext/subagents/api.ts'
 import { PersonaApplication } from '@ultimate/shared/persona-application.ts'
@@ -274,19 +275,33 @@ export default function prompt(host: ExtensionHost) {
           .join('\n\n'),
       ),
       section('skills', async (input, context) => {
-        // As Pi's buildSystemPromptSections: name the tool the agent can load a skill with, and list none without one.
-        const names = new Set((input.agent.tools ?? []).map((tool) => tool.name))
-        const reader = (['read', 'bash'] as const).find((name) => names.has(name))
-        if (!reader) return undefined
         const skills = host.skills(input.env?.cwd ?? input.agent.cwd ?? host.projectRoot)
         const allowed = await definitionSkills(host, input, context)
-        const listed = formatSkillsForPrompt(
-          allowed ? skills.filter((skill) => allowed.includes(skill.name)) : skills,
-          reader,
-        ).trim()
-        return listed
-          ? `${listed}\nWhen a task matches a listed skill, read it before you start; it carries the steps the project expects.`
-          : undefined
+        // The persona's Skills field narrows the list and the bodies alike: an agent that is not shown a skill gets none
+        // of its text.
+        const visible = allowed ? skills.filter((skill) => allowed.includes(skill.name)) : skills
+        // A skill with `always: true` sends its body here, where compaction cannot drop it. No file reader is needed for
+        // text that is already present, so it loads for an agent without one too.
+        const always = visible.filter((skill) => skill.always)
+        const bodies =
+          always.length > 0
+            ? `These skills are always active: their full text follows, so do not read their files.\n\n${always
+                .map((skill) => skillBlock(skill, skillBody(skill)))
+                .join('\n\n')}`
+            : undefined
+        // As Pi's buildSystemPromptSections: name the tool the agent can load a skill with, and list none without one.
+        // The list holds the on-demand skills only: an always skill is not listed for a read as well.
+        const names = new Set((input.agent.tools ?? []).map((tool) => tool.name))
+        const reader = (['read', 'bash'] as const).find((name) => names.has(name))
+        const onDemand = visible.filter((skill) => !skill.always)
+        const listed =
+          reader && onDemand.length > 0 ? formatSkillsForPrompt(onDemand, reader).trim() : ''
+        const parts = [
+          listed &&
+            `${listed}\nWhen a task matches one of these skills, read its file before you start; it carries the steps the project expects.`,
+          bodies,
+        ].filter(Boolean)
+        return parts.length > 0 ? parts.join('\n\n') : undefined
       }),
       // Empty, not undefined, when nothing is off: the slot keeps its place, so coming back patches only this section
       // (Pi re-sends every section when one would land out of order, #573861).

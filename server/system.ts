@@ -34,6 +34,7 @@ export function skillInfo({
       ...(skill.extension && { extension: skill.extension }),
       overrides: skill.overrides,
       ...(skill.disableModelInvocation && { manual: true as const }),
+      ...(skill.always && { always: skill.always }),
     })),
     skillDiagnostics: diagnostics.map((diagnostic) => ({
       type: diagnostic.type,

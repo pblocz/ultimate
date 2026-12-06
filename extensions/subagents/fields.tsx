@@ -402,7 +402,7 @@ export function SkillsField({
       hint={
         value === null
           ? `Every project skill (${all.length}), including ones added later.`
-          : `${value.length} of ${all.length} skills listed in its prompt. /skill:name still runs any skill.`
+          : `${value.length} of ${all.length} skills in its prompt. /skill:name still runs any skill.`
       }
       label="Skills"
     >

@@ -26,6 +26,12 @@ Use `test/prompt.test.ts` and `test/profile-prompt.test.ts` to check composition
 Use `test/server-reload.test.ts` to check build-note placement. These checks do not measure model behavior.
 
 Skills come from enabled extensions and the existing configuration folders, with only summaries in the system prompt.
+A skill with `always: true` in its `SKILL.md` is the exception: the `skills` section carries its whole body in Pi's
+`<skill>` block, and the on-demand list holds the other skills only, so nothing is listed for a read as well. The body
+needs no file reader, so it loads for an agent without one too. The persona's Skills field narrows the body as it
+narrows the list. A skill with `always: true` and `disable-model-invocation: true` loads no body, and `projectSkills()`
+warns about the conflict. A body from the working directory's `.pi/skills` waits for the project's trust, because that
+text enters the system prompt; the same skills still list and answer `/skill:` without it.
 The `self` extension supplies its maintenance guidance as the `maintain-ultimate` skill, not a `self` section.
 Disabling an owner removes its skills and sections from later requests, not earlier history.
 Other enabled extensions still supply their own descriptions, tool guidance, and definition lists.

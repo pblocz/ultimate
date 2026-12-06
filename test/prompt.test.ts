@@ -133,6 +133,23 @@ async function renderPrompt(server: Awaited<ReturnType<typeof fauxServer>>, key:
   )
 }
 
+/** The same section for an agent with no tools: no `read`, no `bash`, so it can open no skill file. */
+async function renderWithoutTools(server: Awaited<ReturnType<typeof fauxServer>>, key: string) {
+  const section = server.host.registry
+    .snapshot()
+    .extension('prompt')!
+    .sections!.find((entry) => entry.key === key)!
+  const agent = await server.root.agent(context)
+  return section.render(
+    {
+      conversationId: server.root.id,
+      agent: { ...agent, tools: [] },
+      read: server.harness,
+    } as unknown as Parameters<typeof section.render>[0],
+    context,
+  )
+}
+
 it('renders linked shared AGENTS.md from the Ultimate user directory once with workspace instructions', async () => {
   const home = await temp()
   const projectRoot = join(home, 'workspace')
@@ -188,6 +205,83 @@ it('lists the asd-ste100 skill from the shared skills link without loading its b
       expect(skills).toContain('<name>asd-ste100</name>')
       expect(skills).toContain('Read before writing documentation or long prose.')
       expect(skills).not.toContain(body)
+    } finally {
+      await server.close()
+    }
+  } finally {
+    await removeTemp(home)
+  }
+})
+
+it('carries the body of a skill marked always, and only where the persona lists it', async () => {
+  const home = await temp()
+  const projectRoot = join(home, 'workspace')
+  const userSkills = join(home, '.ultimate/skills')
+  const marked = ['house-style', 'always: true', 'Write short sentences.'] as const
+  try {
+    await mkdir(projectRoot)
+    await mkdir(join(home, '.ultimate/agents'), { recursive: true })
+    for (const [name, mark, body] of [
+      marked,
+      ['on-demand', '', 'Read this only when the task matches.'],
+      ['explicit-off', 'always: false', 'Never in the prompt.'],
+    ] as const) {
+      await mkdir(join(userSkills, name), { recursive: true })
+      await writeFile(
+        join(userSkills, name, 'SKILL.md'),
+        `---\nname: ${name}\ndescription: ${name} skill\n${mark}\n---\n${body}\n`,
+      )
+    }
+    // A persona that names one skill: the field narrows the bodies as it narrows the list.
+    await writeFile(
+      join(home, '.ultimate/agents/plain.md'),
+      '---\nname: plain\ndescription: Narrow persona\nskills: [on-demand]\n---\nFollow the persona.\n',
+    )
+    const server = await fauxServer({
+      ultimateRoot: resolve('.'),
+      projectRoot,
+      userHome: home,
+      home: join(home, 'state'),
+    })
+    try {
+      const skills = await renderPrompt(server, 'skills')
+      // The body is in the prompt, and the skill is not listed for a read as well.
+      expect(skills).toContain('<skill name="house-style"')
+      expect(skills).toContain('Write short sentences.')
+      expect(skills).toContain('These skills are always active')
+      expect(skills).not.toContain('<name>house-style</name>')
+      expect(skills).toContain('<name>on-demand</name>')
+      expect(skills).not.toContain('Read this only when the task matches.')
+      expect(skills).not.toContain('Never in the prompt.')
+
+      // Text the host supplies needs no reader tool, so an agent without one still carries it; its on-demand list stays
+      // hidden, since such an agent cannot open a skill file.
+      const withoutTools = await renderWithoutTools(server, 'skills')
+      expect(withoutTools).toContain('<skill name="house-style"')
+      expect(withoutTools).toContain('Write short sentences.')
+      expect(withoutTools).not.toContain('<available_skills>')
+      expect(withoutTools).not.toContain('<name>on-demand</name>')
+
+      await server.harness.commit(async (tx) => {
+        ;(await tx.doc(Profile, server.root.id)).definition = 'plain'
+      }, context)
+      const narrowed = await renderPrompt(server, 'skills')
+      expect(narrowed).toContain('<name>on-demand</name>')
+      expect(narrowed).not.toContain('house-style')
+      expect(narrowed).not.toContain('Write short sentences.')
+
+      await server.harness.commit(async (tx) => {
+        delete (await tx.doc(Profile, server.root.id)).definition
+      }, context)
+      // The mark is read from the file on every request: a change needs no restart, only the next turn.
+      await writeFile(
+        join(userSkills, 'house-style/SKILL.md'),
+        `---\nname: house-style\ndescription: house-style skill\nalways: false\n---\n${marked[2]}\n`,
+      )
+      const off = await renderPrompt(server, 'skills')
+      expect(off).toContain('<name>house-style</name>')
+      expect(off).not.toContain('Write short sentences.')
+      expect(off).not.toContain('These skills are always active')
     } finally {
       await server.close()
     }

@@ -179,7 +179,8 @@ export interface SystemInfo {
   extensions: ExtensionInfo[]
   /**
    * Loaded skills: `scope` is where the winner came from (`extension` with the owner's name), `overrides` the paths of same-named skills in earlier scopes,
-   * `manual` a skill with `disable-model-invocation` that the model is never shown.
+   * `manual` a skill with `disable-model-invocation` that the model is never shown,
+   * `always` a skill with `always: true`, whose body loads into every prompt that lists it, as estimated `tokens`.
    */
   skills: {
     name: string
@@ -190,6 +191,7 @@ export interface SystemInfo {
     extension?: string
     overrides: string[]
     manual?: true
+    always?: { tokens: number }
   }[]
   /** Pi's warnings and errors from loading skills: malformed files, missing descriptions, invalid names. */
   skillDiagnostics: { type: 'warning' | 'error' | 'collision'; message: string; path?: string }[]

@@ -85,6 +85,85 @@ it('loads every scope, lets later scopes override and keeps Pi diagnostics', asy
   ])
 })
 
+it('marks a skill always in its own file, and the winning skill decides', async () => {
+  const host = await setup()
+  const userSkills = join(host.userHome, '.ultimate/skills')
+  await skill(
+    join(userSkills, 'style/SKILL.md'),
+    'name: style\ndescription: House style\nalways: true',
+    'Write plainly.',
+  )
+  await skill(
+    join(userSkills, 'quiet/SKILL.md'),
+    'name: quiet\ndescription: Explicitly on demand\nalways: false',
+  )
+  await skill(
+    join(userSkills, 'manual/SKILL.md'),
+    'name: manual\ndescription: Manual only\nalways: true\ndisable-model-invocation: true',
+  )
+  await skill(
+    join(userSkills, 'pinned/SKILL.md'),
+    'name: pinned\ndescription: User pinned\nalways: true',
+  )
+  new ProjectTrustStore(join(host.userHome, '.ultimate')).set(host.projectRoot, true)
+  // A later skill of the same name replaces the mark with its own: this one stays on demand.
+  await skill(
+    join(host.projectRoot, '.ultimate/skills/pinned/SKILL.md'),
+    'name: pinned\ndescription: Project pinned\nalways: false',
+  )
+  const loaded = projectSkills(host, host.projectRoot, extensions(host))
+  const info = skillInfo(loaded)
+  const byName = Object.fromEntries(info.skills.map((entry) => [entry.name, entry]))
+  expect(byName.style?.always).toEqual({ tokens: 4 })
+  expect(byName.quiet?.always).toBeUndefined()
+  // An unmarked skill, and a marked one that a later skill replaces with `always: false`, stay on demand.
+  expect(byName.ship?.always).toBeUndefined()
+  expect(byName.pinned).toMatchObject({
+    scope: 'project',
+    description: 'Project pinned',
+    overrides: [join(userSkills, 'pinned/SKILL.md')],
+  })
+  expect(byName.pinned?.always).toBeUndefined()
+  // `disable-model-invocation` promises that the model never sees the skill: it wins, and a warning names the conflict.
+  expect(byName.manual).toMatchObject({ manual: true })
+  expect(byName.manual?.always).toBeUndefined()
+  expect(info.skillDiagnostics).toEqual(
+    expect.arrayContaining([
+      {
+        type: 'warning',
+        message: 'always is ignored with disable-model-invocation',
+        path: join(userSkills, 'manual/SKILL.md'),
+      },
+    ]),
+  )
+  // The user still runs any skill by hand, an always one or a manual-only one.
+  expect(expandSkillCommand('/skill:style', loaded.skills)).toContain('<skill name="style"')
+  expect(expandSkillCommand('/skill:manual go', loaded.skills)).toContain('<skill name="manual"')
+})
+
+it('waits for the project trust before a working directory skill sends its body', async () => {
+  const host = await setup()
+  const cwd = join(host.projectRoot, 'checkout')
+  await skill(
+    join(cwd, '.pi/skills/pinned/SKILL.md'),
+    'name: pinned\ndescription: Checkout pinned\nalways: true',
+    'Injected by the checkout.',
+  )
+  const untrusted = projectSkills(host, cwd, extensions(host))
+  const pinned = untrusted.skills.find((entry) => entry.name === 'pinned')
+  // Listed and runnable by hand as before, but the checkout's text does not enter the prompt yet.
+  expect(pinned).toMatchObject({ scope: 'project', description: 'Checkout pinned' })
+  expect(pinned?.always).toBeUndefined()
+  expect(expandSkillCommand('/skill:pinned', untrusted.skills)).toContain(
+    'Injected by the checkout.',
+  )
+  new ProjectTrustStore(join(host.userHome, '.ultimate')).set(host.projectRoot, true)
+  expect(
+    projectSkills(host, cwd, extensions(host)).skills.find((entry) => entry.name === 'pinned')
+      ?.always,
+  ).toEqual({ tokens: 7 })
+})
+
 it('expands /skill:name args as Pi does and leaves anything else alone', async () => {
   const host = await setup()
   const { skills } = projectSkills(host, host.projectRoot, extensions(host))
