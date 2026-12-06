@@ -4,11 +4,13 @@ title: Start a go-back before the message you pick, not after it
 status: To Do
 assignee: []
 created_date: '2026-12-06T14:13:55Z'
+updated_date: '2026-12-06T14:13:58Z'
 labels:
   - ui
   - lineage
 dependencies: []
 priority: medium
+type: feature
 ordinal: 45000
 ---
 
