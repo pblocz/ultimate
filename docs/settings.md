@@ -72,7 +72,8 @@ A project's `folders` names the folders a branch can work in besides the project
 a repository other than the project's. Each key is a folder: relative to the project root, absolute, or `~/`. Each entry
 holds only `isolates` and `lander`, which replace the project's for that repository's checkouts and lander; `{}` gives
 it no setup, no checks and no push. A folder outside the project root needs an entry for any branch; another repository
-inside it (a submodule) needs one to be isolated. The project's settings guide every branch: a folder's own `.ultimate/`
+inside it (a submodule) needs one to be isolated and to land. An entry names a repository by its top folder; an entry
+below a repository's top, or in the project's own repository, gives no settings. The project's settings guide every branch: a folder's own `.ultimate/`
 is never read.
 
 ```json

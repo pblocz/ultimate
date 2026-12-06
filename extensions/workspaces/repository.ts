@@ -30,6 +30,10 @@ export type Repository = {
   listed: boolean
 }
 
+/** Why another repository the project's `folders` setting does not list cannot be isolated or land. */
+export const unlisted = (folder: string) =>
+  `${folder} is another repository; list it in the project's folders setting to isolate it`
+
 /** The repository of the checkout `source`. */
 export async function repositoryOf(host: Host, source: string): Promise<Repository> {
   const settings = await host.projectSettings()
@@ -39,8 +43,16 @@ export async function repositoryOf(host: Host, source: string): Promise<Reposito
   const root = await realpath(host.projectRoot)
   // The listed folder names the repository, also for a checkout of it elsewhere.
   const name = (path: string) => (isWithin(root, path) ? relative(root, path) : path)
+  // An entry names a repository by its top folder; one below it names no repository.
+  const top = (path: string) =>
+    git(path, 'rev-parse', '--show-toplevel')
+      .then((dir) => realpath(dir))
+      .catch(
+        // Outside Git a folder is no repository's top.
+        () => undefined,
+      )
   for (const [path, entry] of await readFolders(settings, host.projectRoot))
-    if ((await commonDir(path)) === own)
+    if ((await commonDir(path)) === own && (await top(path)) === path)
       return { settings: withFolder(settings, entry), folder: name(path), listed: true }
   return { settings: withFolder(settings, {}), folder: name(source), listed: false }
 }
@@ -56,16 +68,14 @@ export async function isolation(
   if ('reason' in checkout) return checkout
   const repository = await repositoryOf(host, checkout.source)
   if (!repository.listed)
-    return {
-      reason: `${repository.folder ?? checkout.source} is another repository; list it in the project's folders setting to isolate it`,
-      unlisted: true as const,
-    }
+    return { reason: unlisted(repository.folder ?? checkout.source), unlisted: true as const }
   return { ...checkout, repository }
 }
 
 /**
  * What a landing reports about the repository of `source`: its settings, and for another repository its folder, its
- * GitHub name, and whether it is a submodule of the project's repository, whose pointer then stays behind.
+ * GitHub name, whether it is a submodule of the project's repository, whose pointer then stays behind, and why it may
+ * not land when the project no longer lists it.
  */
 export async function landingRepository(host: Host, source: string) {
   const repository = await repositoryOf(host, source)
@@ -73,6 +83,7 @@ export async function landingRepository(host: Host, source: string) {
   const project = await isolatable(host.projectRoot)
   return {
     ...repository,
+    ...(repository.listed ? {} : { refused: unlisted(repository.folder) }),
     github: (await githubRepo(source)) ?? null,
     pointer:
       'source' in project &&

@@ -147,6 +147,8 @@ export type LanderRepository = {
   folder?: string
   github?: string | null
   pointer?: boolean
+  /** Why it may not land: the project does not list it (any more), so it has no checks of its own. */
+  refused?: string
 }
 /** One check command, with its own total limit in seconds when set. */
 type Check = { command: string; timeout?: number }
@@ -703,6 +705,8 @@ export function createLander(
             (await contains(source, entry.landed.sha, `refs/heads/${target}`))
           )
             return await landedReport(settings, entry.landed, entry.landed.sha)
+          // A repository the project stopped listing after the submission has no checks to land with.
+          if (place.refused) return await fail(place.refused)
           // A crash after the checks keeps the integrated commit: go straight to fast-forwarding it.
           let prepared = await runtime.memo<Prepared>(`prepared:${id}:${attempt}`, context)
           if (!prepared) {

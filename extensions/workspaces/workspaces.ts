@@ -46,7 +46,7 @@ import {
   unlanded,
 } from './submodules.ts'
 import { contains, createLander, landerCheckout, landerPath, legacyReport, log } from './lander.ts'
-import { isolation, landingRepository, repositoryOf } from './repository.ts'
+import { isolation, landingRepository, repositoryOf, unlisted } from './repository.ts'
 import { readFolders } from '@ultimate/lib/folders-settings.ts'
 import type {
   LandResult,
@@ -959,6 +959,8 @@ export function workspaces(host: Host) {
       throw new Error('Workspace branch changed')
     const tip = await git(workspace.path, 'rev-parse', 'HEAD')
     const repository = await repositoryOf(host, workspace.source)
+    // Another repository lands with its own checks only: one the project no longer lists has none.
+    if (!repository.listed) throw new Error(unlisted(repository.folder ?? workspace.source))
     const path = await landerPath(host.home, workspace.source, repository.settings)
     const subject = await host.need(ConversationsApi).subject(id, context)
     const result = await host.harness().commit(async (tx) => {

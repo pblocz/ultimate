@@ -3606,6 +3606,62 @@ it.concurrent('lands a submodule listed in folders on its own, with its own chec
   expect(landing.data.repository).toEqual({ folder: 'lib', github: null })
 })
 
+it.concurrent('refuses to land a repository the project stopped listing', async () => {
+  const f = await fixture()
+  const lib = await withLib(f)
+  f.host.projectSettings = async () => ({ folders: { lib: {} } })
+  const { id, workspace } = await createIn(f, lib)
+  await commit(workspace.path, 'feature.txt')
+  const tip = await git(lib, 'rev-parse', 'main')
+  f.host.projectSettings = async () => ({})
+  await expect(f.service.submit(id, 'None', context)).rejects.toThrow(
+    "lib is another repository; list it in the project's folders setting to isolate it",
+  )
+  expect(await git(lib, 'rev-parse', 'main')).toBe(tip)
+})
+
+it.concurrent('isolates a writable child of a checkout of a listed repository in that repository', async () => {
+  const f = await fixture()
+  const lib = await withLib(f)
+  f.host.projectSettings = async () => ({ folders: { lib: {} } })
+  const { workspace: parent } = await createIn(f, lib)
+  const persona = f.host.want(PersonaApplication)!
+  const child = await f.opened.harness.commit(async (tx) => {
+    const conversation = await tx.createConversation({ ownership: { kind: 'ownerless' } })
+    await persona.apply(
+      tx,
+      conversation.id,
+      {
+        kind: 'child-start',
+        adhoc: true,
+        definition: undefined,
+        cwd: parent.path,
+        instructions: 'Work.',
+      },
+      context,
+    )
+    return conversation.id
+  }, context)
+  await f.service.ready(child, context)
+  expect(await f.service.get(child, context)).toMatchObject({
+    source: parent.path,
+    target: parent.branch,
+    folder: 'lib',
+    state: 'ready',
+  })
+})
+
+it.concurrent('names a repository in folders only by its top folder', async () => {
+  const f = await fixture()
+  const lib = await withLib(f)
+  await mkdir(join(lib, 'deep'))
+  await writeFile(join(lib, 'deep/file.txt'), 'deep')
+  f.host.projectSettings = async () => ({ folders: { 'lib/deep': {} } })
+  await expect(actions.create({ cwd: lib }, { host: f.host } as ActionContext)).rejects.toThrow(
+    'lib is another repository',
+  )
+})
+
 it.concurrent('lands a submission on lib and a project submission that moves lib, both kept', async () => {
   const f = await fixture()
   const lib = await withLib(f)

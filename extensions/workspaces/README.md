@@ -32,7 +32,8 @@ Another repository (a submodule, a folder outside the project) is isolated only 
 lists it (`docs/settings.md`); its entry's `isolates` and `lander` replace the project's for its checkouts, its lander
 and its sweep. Without an entry, a `branch-start` without a requirement stays in the shared folder with the reason
 `<folder> is another repository; list it in the project's folders setting to isolate it`, an ad hoc writable child shares
-its parent's folder with the same note, and an explicit worktree fails with it. The repository's own `.ultimate/` is
+its parent's folder with the same note, and an explicit worktree fails with it; `submit`, and the lander before it
+integrates, refuse a checkout of a repository the project stopped listing. The repository's own `.ultimate/` is
 never read. Its record and queue entries carry `folder`, the name the project gives it; its lander is titled
 `@lander <folder>`; its `workspaces.landed` events carry `repository: { folder, github }`, so landing cards link to its
 own GitHub repository. A landing in a submodule of the project's repository lands only the submodule: its report adds
