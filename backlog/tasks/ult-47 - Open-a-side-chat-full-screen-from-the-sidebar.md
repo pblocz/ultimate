@@ -4,8 +4,10 @@ title: Open a side chat full screen from the sidebar
 status: To refine
 assignee: []
 created_date: '2026-12-06T18:23:04Z'
+updated_date: '2026-12-06T20:38:55Z'
 labels:
   - ui
+milestone: m-5
 dependencies: []
 priority: medium
 type: feature

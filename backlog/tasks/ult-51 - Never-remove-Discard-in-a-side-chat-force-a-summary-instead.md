@@ -4,9 +4,11 @@ title: Never remove Discard in a side chat, force a summary instead
 status: To refine
 assignee: []
 created_date: '2026-12-06T20:37:26Z'
+updated_date: '2026-12-06T20:38:55Z'
 labels:
   - ui
   - feature
+milestone: m-5
 dependencies: []
 priority: medium
 ordinal: 62000
