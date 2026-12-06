@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@ultimate'
 created_date: '2026-12-05T20:34:32Z'
-updated_date: '2026-12-06T02:16:23Z'
+updated_date: '2026-12-06T02:19:22Z'
 labels:
   - ui
   - ledger
@@ -22,12 +22,41 @@ ordinal: 12000
 The user's words: create tasks for adding and removing tasks from the backlog board.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Create: the board toolbar has a "New task" action whose dialog takes a title, a description, a status and a milestone. The title is required and an empty title cannot submit.
+- [ ] #2 Create writes through the CLI: the new card appears on the board without a reload, and `git log -1 --pretty=%s` in the checkout that holds the ledger says `Ledger: create <id>`.
+- [ ] #3 Create opens the new task in the detail view, using the ID the write result reports.
+- [ ] #4 Archive: the detail view has an "Archive task" action with a confirm step that names the task. The CLI runs `backlog task archive <id>`.
+- [ ] #5 Archive closes the detail view, returns focus to the board, removes the card without a reload, and `git log -1 --pretty=%s` says `Ledger: archive <id>`.
+- [ ] #6 No control on the board deletes a task permanently, and no control restores one.
+- [ ] #7 Every write goes through `write()` in `server.ts`, and no other code path runs the CLI or edits a file under the ledger folder.
+- [ ] #8 After a write the board refreshes at once and shows the commit subject from the write result, never a subject rebuilt in the browser.
+- [ ] #9 `pnpm check` and `pnpm test extensions/backlog/` pass in the worktree, with an e2e test that adds and archives a task through the surface.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+## Approach
+
+One branch with ULT-13: both write from the same board surface and share the write plumbing in `extensions/backlog/server.ts`.
+
+1. `refs.ts`: `WriteResult` moves here from `server.ts` so the browser types the result, with an optional `task` ID. Two new refs: `createTask {title, description?, status?, milestone?}` and `archiveTask {id}`.
+2. `server.ts`: two action handlers, each calling the existing `write()`, so the Backlog CLI stays the only writer. Commit subjects `Ledger: create <id>` and `Ledger: archive <id>`, built from the write result.
+3. `actions.tsx` (new): the New task dialog (title, description, status, milestone) and the archive confirm dialog, on the app's dialog, input, select and pending/failure patterns.
+4. `web.tsx`: a "New task" button in the board toolbar in place of the read-only badge; an "Archive task" button in the detail view header, which closes the detail view and returns focus to the board. After a write: `refetch()` and a notice with the commit subject from the write result.
+5. Docs and tests: the README, server tests on the existing real-repository fixtures, and an e2e test through the surface.
+
+Out of scope: editing a task on the board (ULT-14), permanent delete, restore on the board.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
