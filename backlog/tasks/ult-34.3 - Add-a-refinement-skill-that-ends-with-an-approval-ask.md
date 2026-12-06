@@ -1,10 +1,10 @@
 ---
 id: ULT-34.3
 title: Add a refinement skill that ends with an approval ask
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-06T14:04:20Z'
-updated_date: '2026-12-06T15:20:40Z'
+updated_date: '2026-12-06T15:20:46Z'
 labels:
   - workflow
 milestone: m-0
@@ -34,21 +34,21 @@ Refine this task before implementation.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The refine-task skill lives in extensions/backlog/skills/refine-task/, with no copy in /workspace/.ultimate/skills/. Check: ls both folders; the host's skill list shows one refine-task.
-- [ ] #2 The skill's output is the Definition of Ready of ULT-34 decision 5, plus a Why field. Check: assets/ready-task.md holds Why, Outcome, Size, Non-goals, Decisions, Files, Boundary and the criteria with checks.
-- [ ] #3 The skill writes no code and writes the ledger once, after the user's click. Check: Steps 7 and 8 and the Rules of SKILL.md.
-- [ ] #4 The approval is recorded as a note until the ledger lists To implement, then as that status too. Check: Step 8 of SKILL.md.
-- [ ] #5 The refinement-review agent ships in extensions/backlog/agents/ and the skill starts it before the approval. Check: the host's subagent list shows refinement-review; Step 6 of SKILL.md.
-- [ ] #6 The skill was tested on ULT-34.1, ULT-34.2 and ULT-33, and the gaps the tests found are fixed. Check: the test reports in #19665, #19639 and #19679 and the notes of this task.
-- [ ] #7 The frontmatter meets the skill-creator rules. Check: node check of name, folder and description length; python3 is not on this machine.
-- [ ] #8 pnpm check passes. Check: pnpm check in /repo/src.
+- [x] #1 The refine-task skill lives in extensions/backlog/skills/refine-task/, with no copy in /workspace/.ultimate/skills/. Check: ls both folders; the host's skill list shows one refine-task.
+- [x] #2 The skill's output is the Definition of Ready of ULT-34 decision 5, plus a Why field. Check: assets/ready-task.md holds Why, Outcome, Size, Non-goals, Decisions, Files, Boundary and the criteria with checks.
+- [x] #3 The skill writes no code and writes the ledger once, after the user's click. Check: Steps 7 and 8 and the Rules of SKILL.md.
+- [x] #4 The approval is recorded as a note until the ledger lists To implement, then as that status too. Check: Step 8 of SKILL.md.
+- [x] #5 The refinement-review agent ships in extensions/backlog/agents/ and the skill starts it before the approval. Check: the host's subagent list shows refinement-review; Step 6 of SKILL.md.
+- [x] #6 The skill was tested on ULT-34.1, ULT-34.2 and ULT-33, and the gaps the tests found are fixed. Check: the test reports in #19665, #19639 and #19679 and the notes of this task.
+- [x] #7 The frontmatter meets the skill-creator rules. Check: node check of name, folder and description length; python3 is not on this machine.
+- [x] #8 pnpm check passes. Check: pnpm check in /repo/src.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -70,3 +70,9 @@ Test: three read-only subagents refined ULT-34.1 (#19665), ULT-34.2 (#19639) and
 
 The user stopped the approval round: this branch builds the skill, and the approval of the three test tasks is not its scope. Their answers are notes on ULT-34.1, ULT-34.2, ULT-31 and ULT-33. The skill's ask card and the approval write ran only as far as the question round; the approval card itself was not run end to end.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The refine-task skill and the refinement-review agent ship in the backlog extension (commit 05ea5a43 in /repo/src). The skill turns a ledger idea into a task that meets the Definition of Ready of ULT-34, with a Why field added. Its method follows the obra/superpowers brainstorming skill, and it ends with one approval ask. The host lists both at once, because /opt/ultimate is a mount of /repo/src. Three read-only test refinements (ULT-34.1, ULT-34.2, ULT-33) found eleven gaps, and the skill fixes them. pnpm check passes. The frontmatter was checked with node, because python3 is not on this machine. Not proven: the approval card and the write after it have not run end to end, because the user stopped the approval round as out of scope. The first real refinement proves them. Follow-ups: ULT-34.11 (tool edit fields); scope notes on ULT-34.1, ULT-34.2, ULT-31 and ULT-33.
+<!-- SECTION:FINAL_SUMMARY:END -->
