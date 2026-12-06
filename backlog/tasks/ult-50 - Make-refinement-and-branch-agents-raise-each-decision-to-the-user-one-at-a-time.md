@@ -1,12 +1,12 @@
 ---
 id: ULT-50
 title: >-
-  Make the refine-task skill raise each agent decision to the user, one at a
+  Make refinement and branch agents raise each decision to the user, one at a
   time
 status: To refine
 assignee: []
 created_date: '2026-12-06T20:09:02Z'
-updated_date: '2026-12-06T20:24:32Z'
+updated_date: '2026-12-06T20:25:19Z'
 labels: []
 milestone: m-0
 dependencies: []
