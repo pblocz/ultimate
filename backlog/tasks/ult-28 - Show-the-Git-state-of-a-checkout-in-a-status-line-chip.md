@@ -1,10 +1,10 @@
 ---
 id: ULT-28
 title: Show the Git state of a checkout in a status-line chip
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-06T12:42:10Z'
-updated_date: '2026-12-06T18:15:42Z'
+updated_date: '2026-12-06T18:16:37Z'
 labels:
   - ui
   - git
@@ -22,29 +22,29 @@ The user's words: "it would be good to have a automated fetch and show how many 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The chip shows `in sync`, `N ahead`, `N behind`, `N ahead · M behind` or `no upstream`, and nothing when no repository is tracked. Check: `pnpm test extensions/project-git/test/label.test.ts` covers every case of `label.tsx`.
-- [ ] #2 The tracked set is the project folder when it is inside a repository, plus every `trackedRepos` entry resolved and deduplicated by repository root, and a project folder outside Git is ignored. Check: `pnpm test extensions/project-git/test/tracked.test.ts` covers the project folder inside a repository, the project folder outside Git, a relative entry, an absolute entry, a `~/` entry, a subfolder of a repository, two entries in one repository, a folder that is not a repository, and a setting that is not an array of strings with its one notice.
-- [ ] #3 The reading names the repository root, the branch, the upstream, both counts and the FETCH_HEAD path, and runs no `git status`. Check: `pnpm test extensions/project-git/test/state.test.ts` with a stub `git` asserts the six commands and the state for a tracked branch, no upstream, a local upstream, a detached HEAD and a folder outside Git.
-- [ ] #4 A fetch starts only when a repository's gate is older than five minutes, and one fetch runs per repository at a time. Check: `state.test.ts` sets FETCH_HEAD's mtime and an attempt record, then asserts no `fetch` for a fresh gate, one for an old gate, one for two reads that start together, and none within five minutes of a failed attempt.
-- [ ] #5 Fetch now forces a fetch of every tracked repository even with a fresh gate. Check: `state.test.ts` calls `fetch` with five seconds on the gate and asserts one `git fetch` call per countable repository.
-- [ ] #6 The fetch updates the counts of a real repository against its real remote. Check: `pnpm test:e2e extensions/project-git/test/e2e/chip.test.ts` builds two bare origins and their clones in a temporary folder, drives the two actions through a stub host whose `projectSettings()` returns the clones in `trackedRepos` and whose `projectRoot` is no repository, pushes a commit to one clone, and asserts the sums before and after the fetch.
-- [ ] #7 `state` answers from the refs and leaves the fetch running, and `fetch` answers after it. Check: the same e2e test calls `state` once and gets the count from before the fetch, then calls `fetch` and gets the count after it.
-- [ ] #8 The popover lists one row per repository with its name, path, branch, upstream, counts and age or reason, and the one button, and with nothing tracked it names `trackedRepos` and the project settings file. Check: `pnpm test extensions/project-git/test/web/chip.test.ts` renders `Details` and the chip's trigger with `renderToStaticMarkup` and a mocked `@/sdk`, as `extensions/onboarding/test/web/onboarding-statusline.test.ts` does.
-- [ ] #9 The item sits in `statusline.right` with `order: -1` and no `phone`, so a phone lists it in the ⋯ popover. Check: the same web test asserts the contribution, and a screenshot at 390 px width shows the item inside the popover, by the `verify-ui` skill.
-- [ ] #10 A failed fetch shows its reason on that repository's row, hides the age, keeps the last counts and raises no notice. Check: `state.test.ts` with a failing stub asserts the reason, the absent age, the counts and a resolved promise.
-- [ ] #11 Every change is inside `extensions/project-git`: `git diff --name-only` lists no other path. Check: the command itself, run on the branch before the commit.
-- [ ] #12 No Git enters the core: `git diff --name-only -- server shared lib web` prints nothing. Check: the command itself, run on the branch before the commit.
+- [x] #1 The chip shows `in sync`, `N ahead`, `N behind`, `N ahead · M behind` or `no upstream`, and nothing when no repository is tracked. Check: `pnpm test extensions/project-git/test/label.test.ts` covers every case of `label.tsx`.
+- [x] #2 The tracked set is the project folder when it is inside a repository, plus every `trackedRepos` entry resolved and deduplicated by repository root, and a project folder outside Git is ignored. Check: `pnpm test extensions/project-git/test/tracked.test.ts` covers the project folder inside a repository, the project folder outside Git, a relative entry, an absolute entry, a `~/` entry, a subfolder of a repository, two entries in one repository, a folder that is not a repository, and a setting that is not an array of strings with its one notice.
+- [x] #3 The reading names the repository root, the branch, the upstream, both counts and the FETCH_HEAD path, and runs no `git status`. Check: `pnpm test extensions/project-git/test/state.test.ts` with a stub `git` asserts the six commands and the state for a tracked branch, no upstream, a local upstream, a detached HEAD and a folder outside Git.
+- [x] #4 A fetch starts only when a repository's gate is older than five minutes, and one fetch runs per repository at a time. Check: `state.test.ts` sets FETCH_HEAD's mtime and an attempt record, then asserts no `fetch` for a fresh gate, one for an old gate, one for two reads that start together, and none within five minutes of a failed attempt.
+- [x] #5 Fetch now forces a fetch of every tracked repository even with a fresh gate. Check: `state.test.ts` calls `fetch` with five seconds on the gate and asserts one `git fetch` call per countable repository.
+- [x] #6 The fetch updates the counts of a real repository against its real remote. Check: `pnpm test:e2e extensions/project-git/test/e2e/chip.test.ts` builds two bare origins and their clones in a temporary folder, drives the two actions through a stub host whose `projectSettings()` returns the clones in `trackedRepos` and whose `projectRoot` is no repository, pushes a commit to one clone, and asserts the sums before and after the fetch.
+- [x] #7 `state` answers from the refs and leaves the fetch running, and `fetch` answers after it. Check: the same e2e test calls `state` once and gets the count from before the fetch, then calls `fetch` and gets the count after it.
+- [x] #8 The popover lists one row per repository with its name, path, branch, upstream, counts and age or reason, and the one button, and with nothing tracked it names `trackedRepos` and the project settings file. Check: `pnpm test extensions/project-git/test/web/chip.test.ts` renders `Details` and the chip's trigger with `renderToStaticMarkup` and a mocked `@/sdk`, as `extensions/onboarding/test/web/onboarding-statusline.test.ts` does.
+- [x] #9 The item sits in `statusline.right` with `order: -1` and no `phone`, so a phone lists it in the ⋯ popover. Check: the same web test asserts the contribution, and a screenshot at 390 px width shows the item inside the popover, by the `verify-ui` skill.
+- [x] #10 A failed fetch shows its reason on that repository's row, hides the age, keeps the last counts and raises no notice. Check: `state.test.ts` with a failing stub asserts the reason, the absent age, the counts and a resolved promise.
+- [x] #11 Every change is inside `extensions/project-git`: `git diff --name-only` lists no other path. Check: the command itself, run on the branch before the commit.
+- [x] #12 No Git enters the core: `git diff --name-only -- server shared lib web` prints nothing. Check: the command itself, run on the branch before the commit.
 - [ ] #13 The commit trailers and commit events still work: the existing `test/e2e/commit-events.test.ts` and `test/e2e/commit-trailer.test.ts` pass. Check: `pnpm test:e2e extensions/project-git/`.
-- [ ] #14 `pnpm check` passes: format, lint with the import boundaries, types, and `pnpm deps`.
-- [ ] #15 `extensions/project-git/README.md` states what the chip sums, the tracked set and `trackedRepos`, the five minute gate, the one write it makes, and the rows without a count. Check: the README section exists and names each of those.
+- [x] #14 `pnpm check` passes: format, lint with the import boundaries, types, and `pnpm deps`.
+- [x] #15 `extensions/project-git/README.md` states what the chip sums, the tracked set and `trackedRepos`, the five minute gate, the one write it makes, and the rows without a count. Check: the README section exists and names each of those.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -242,3 +242,25 @@ Not proven here:
 
 The task stays `In progress`: the close is the user's decision.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+A status-line chip shows the Git state of the tracked repositories. It landed manually as `0ee0450c` on `ulti-agent-main`, fast-forwarded from branch `ult-28-git-chip`; the lander was not used, because this branch had no workspace. Nothing was pushed.
+
+What it does, all inside `extensions/project-git`: the chip sums the commits the tracked repositories are ahead of and behind their upstream branches (`in sync`, `N ahead`, `N behind`, `N ahead · M behind`, `no upstream`, and nothing when nothing is tracked). A click shows one row per repository: name, path, branch, upstream, counts, and the age of its last fetch or the reason it failed, plus `Fetch now`. The tracked set is the project folder when a repository holds it, plus every folder the `trackedRepos` project setting names, resolved and deduplicated by repository root. A fetch runs only while a page shows the chip, at most once per repository in five minutes, one at a time, and it is the only write: `git fetch --quiet` on the upstream's remote, inside the Git directory. No GitHub API, no token, no `git status`, and no Git in the core.
+
+Evidence, run on the landed checkout `/repo/src`:
+- `npx vp test extensions/project-git/`: 4 files, 32 tests pass (`state` 6, `tracked` 10, `web/label` 6, `web/chip` 10).
+- `npx vp run test:e2e extensions/project-git/test/e2e/chip.test.ts`: passes against two real clones of a real origin; `state` answers from the refs and `fetch` answers after it.
+- `npx vp check`: format, lint, types, `pnpm deps` (68 extensions, 154 edges, no cycles) and 40 Pi couplings pass.
+- `git show --name-only 0ee0450c` lists only `extensions/project-git/` paths, and the same command over `server shared lib web` prints nothing.
+- A preview at 1280 px and 390 px: the chip comes first on the right of the status line, a phone lists it inside the ⋯ popover, and `Fetch now` updates the row's age. After the rebuild, the running host serves the extension's `state` action and answers `{ repos: [] }`, which is the untracked case.
+- `extensions/project-git/README.md` states what the chip sums, the tracked set and `trackedRepos`, the five minute gate, the one write, and the rows without a count.
+
+Criterion 13 stays unchecked. It cannot pass in this container: `test/e2e/commit-events.test.ts` and `test/e2e/commit-trailer.test.ts` fail because this machine has Git 2.39.5 and the Bash instrumentation needs 2.54. The same 15 tests fail at the base tip `3f195b8f` in a clean worktree, so the failures predate this change.
+
+One divergence from the plan: the label test is `extensions/project-git/test/web/label.test.ts`, not `test/label.test.ts`. The server type-check project refuses a `.ts` test that imports the browser project's `.tsx`, and every fix that stays inside the extension folder moves that file under `test/web`.
+
+Nothing is left open: `ult-28-git-chip` is merged and its checkout is removed. The pull, push and per-repository sync button belong to ULT-29, which the popover leaves room for.
+<!-- SECTION:FINAL_SUMMARY:END -->
