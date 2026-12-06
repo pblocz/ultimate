@@ -1,10 +1,10 @@
 ---
 id: ULT-29
 title: Pull and push from the Git chip, with an agent on conflict
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-06T12:42:13Z'
-updated_date: '2026-12-06T20:07:48Z'
+updated_date: '2026-12-06T20:13:16Z'
 labels:
   - ui
   - git
@@ -175,4 +175,6 @@ Rejected: a pre-check of the working tree before the pull, and a refusal for a d
 Rejected: a special case for the repository Ultimate runs from (`/opt/ultimate` and `/repo/src` are one folder here): restarting on a change is another system's job.
 Rejected: hiding the branch button for a repository the project does not list in `folders`: the button is offered and the workspaces reason is what the user sees.
 Rejected: a toast or a dialog line inside the popover for the ask: the user chose a modal dialog.
+
+Implementation branch: #30876 (`ultimate/2d418b-30876`).
 <!-- SECTION:NOTES:END -->
