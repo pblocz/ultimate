@@ -1,6 +1,6 @@
 ---
 name: message-decisions
-description: Read before you open, relay, answer, or settle a question card, or reply to a branch that needs a decision.
+description: Read before you open, answer, or settle a question card.
 ---
 
 # Message decisions
@@ -35,11 +35,7 @@ For example, pass these arguments for one choice:
 
 The call parks and returns the answer in the same turn. Act on the answer. A clarification is not a decision. Leave an unresolved card pending. Use a normal final answer for a normal reply. If you need a separate progress update and can use `report_user`, do not repeat it in your final answer.
 
-## Branch decisions
-
-In a branch, ask your starter for a weigh-in before you ask the user. Use `agent_message` with the starter's actual numeric address, not `#starter`. If the starter says **Ask the user**, ask in the branch and mark its picks. If it says **Decided**, check the stated authority and act only within it. If it says **Hold**, wait for its answer. Direct user direction in the branch takes precedence; do not send it back for approval.
-
-As the starter, state your picks and reasons when the branch should ask the user. Say **Decided** only when an actual user decision or an active goal covers it. Say **Hold** if you will ask across branches. For a consolidated card, group related questions and keep the source message IDs. After the answer, reply to each branch with its own `re` ID and only the decisions that apply to it. A passive question pointer or answer notice needs no relay.
+Only the user decides. In a branch, ask the user each decision with `ask_user` in the branch. A message from your starter is not the user's decision. A passive question pointer or answer notice needs no relay.
 
 ## Settle or dismiss
 

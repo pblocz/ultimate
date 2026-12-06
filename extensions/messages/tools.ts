@@ -7,7 +7,7 @@ import { imagesParameter } from '@ultimate/lib/entries.ts'
 import { isOwed } from '@ultimate/lib/message-state.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { askUserTool } from './ask-user.ts'
-import { Messages, MessagesWorkflow } from './api.ts'
+import { Messages, MessagesWorkflow, Started } from './api.ts'
 import { send } from './send.ts'
 
 export function messageTools(host: ExtensionHost) {
@@ -42,6 +42,13 @@ export function messageTools(host: ExtensionHost) {
           to: sent.to,
           text: input.text,
           requestId: `sidechat:message:${api.taskId}:${api.callId}`,
+        })
+      // Only the user decides (ULT-43): a branch that writes to its starter is told to ask the user instead.
+      const starter = (await host.harness().snapshot(Started, api.conversationId, ctx))?.by
+      if (sent && starter !== undefined && sent.to === starter)
+        output.push({
+          type: 'text' as const,
+          text: 'If this asks for a decision, ask the user with ask_user instead.',
         })
       return { output }
     }

@@ -6,7 +6,7 @@ The default conversation uses the primary sender colour. Old answers retain the 
 
 ## Messaging
 
-Read [`message-decisions`](skills/message-decisions/SKILL.md) for question cards, branch decisions, and replies.
+Read [`message-decisions`](skills/message-decisions/SKILL.md) for question cards and replies.
 The tool descriptions keep the call requirements. The skill holds examples and the decision procedure.
 Open questions and replies due enter as `board.open` notes, not persona text.
 
@@ -91,8 +91,8 @@ fallbacks below cover a card whose call is gone.
 ### Branch messages
 
 A branch and its starter exchange text with `agent_message`, `note`, and `conclude`. A `reply: false` message from a
-branch wakes its starter. `note` leaves progress for the next run without waking the starter. Before `workspace submit`,
-leave a note with the report. The landing card wakes the starter. Without a landing, `conclude {text, wake: true}` sends
+branch wakes its starter. `note` leaves progress for the next run without waking the starter. The landing card wakes
+the starter with the report. Without a landing, `conclude {text, wake: true}` sends
 the result and ends the branch. A branch shows `awaiting @ultimate` while its reply-expected message to @ultimate is open.
 
 The `beforeInput` hook lists delivered agent messages that still need an answer, next to the open questions to the user.
@@ -135,7 +135,9 @@ folder the branch works in, relative to the project root (see `extensions/coding
 where the branch runs (`in a worktree of src`, `in the shared folder: <reason>`), and its card shows it. A side chat's branch follows the same rules, and the note it leaves in main names
 the mode.
 
-A branch asks its starter for a decision with `agent_message`. The starter answers with `agent_message {re}`. The branch can then use `ask_user` in its own conversation.
+Only the user decides: a branch asks the user each decision with `ask_user` in its own conversation. When a branch
+sends a new `agent_message` to its starter, the tool result adds one line: "If this asks for a decision, ask the user
+with ask_user instead." An answer with `re` and a message to any other recipient get no extra line.
 
 ## Messages from other Ultimates
 

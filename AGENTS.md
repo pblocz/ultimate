@@ -27,12 +27,12 @@ A project is a forest of conversation trees, like commit histories.
   Its row in the coding workflow's project tree, below the ordinary conversations (on phones, the top-bar **@ultimate**
   button), opens it; its messages and questions to you appear in that transcript. Roots and branches are not created by
   hand. **New conversation** creates an ordinary chat, which shares the workspace files but not the history.
-- **Branches ask you in their own conversation.** A coordinator asks @ultimate for a weigh-in with `agent_message`.
-  @ultimate answers with `agent_message {re}`. The branch then asks you on a card. @ultimate sees a pointer and gets a
-  passive note when you answer or type in the branch. A final answer stays in its conversation.
+- **Branches ask you in their own conversation.** Only you decide. A branch asks you each decision on a card with
+  `ask_user`; @ultimate has no authority to decide for you. @ultimate sees a pointer and gets a passive note when you
+  answer or type in the branch. A final answer stays in its conversation.
 - **Coordinators carry the work.** The branch is the conversation; the coordinator is the agent that runs it. The
-  coordinator plans, decides and verifies. It uses subagents for bounded tasks and leaves its starter a `note` with
-  the report before it calls `workspace submit`. The lander is the final gate on main.
+  coordinator plans and verifies, and asks you the decisions. It uses subagents for bounded tasks and calls
+  `workspace submit`; the landing card carries its report. The lander is the final gate on main.
 - **Zoom out when you need to.** Read any root or sibling with codemode `ultimate.entries(id)` and
   `ultimate.search()`; commits name the conversation that made them (`Ultimate-Conversation` trailer).
 - **Talk across the tree without waking anyone.** `note` leaves context in another conversation for its next turn;

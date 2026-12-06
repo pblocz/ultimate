@@ -92,7 +92,7 @@ Use this procedure when the user asks for a project memory review. Ordinary chat
 A root's first memories are written by @ultimate during onboarding with `remember`. Later, a review branch @ultimate
 starts reads the memory, the project context, old conversations, the code and `git log`, and fact-checks each memory:
 still true, outdated (with evidence) or contradicted by a later decision. It proposes new ones with their source and
-date. It never writes memory. It sends a `Decisions:` block with `conclude {text, wake: true}`. List the add, update and delete ops, each with a short reason. @ultimate weighs in and asks the user which changes to apply. It applies the chosen ops with one `remember` batch.
+date. It never writes memory. It lists the add, update and delete ops, each with a short reason, and asks the user with `ask_user` which ops to apply. It sends the approved ops as a `Decisions:` block with `conclude {text, wake: true}`. @ultimate applies them with one `remember` batch.
 
 ## Go back
 

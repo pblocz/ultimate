@@ -1986,6 +1986,28 @@ it("keeps a branch's final answer to a user input in the branch", async () => {
   expect((await f.log())!.messages).toEqual(before)
   expect((await f.opened.root.context(context)).entries).toEqual(starter.entries)
 })
+it('adds the ask_user line only to a new message from a branch to its starter', async () => {
+  const f = await fixture()
+  const b = await branched(f)
+  const hint = 'If this asks for a decision, ask the user with ask_user instead.'
+  const lastResult = async (conversation: typeof b.branch) =>
+    JSON.stringify(
+      (await conversation.context(context)).entries.findLast((e) => e.kind === 'pi.tool-result')
+        ?.model,
+    )
+  await b.later('SEND ' + JSON.stringify({ to: '#1', text: 'Which option?\nNOANSWER' }))
+  expect(await lastResult(b.branch)).toContain(hint)
+  await b.later('SEND ' + JSON.stringify({ to: `#${f.recipient.id}`, text: 'FYI', reply: false }))
+  expect(await lastResult(b.branch)).toContain('sent.')
+  expect(await lastResult(b.branch)).not.toContain(hint)
+  const asked = await f.service().dispatch(1, { to: `#${b.id}`, text: 'NOANSWER' }, context)
+  await b.settled()
+  await b.later('SEND ' + JSON.stringify({ to: '#1', text: 'Answer', re: asked }))
+  expect(await lastResult(b.branch)).toContain(`Sent as your answer to message ${asked}.`)
+  expect(await lastResult(b.branch)).not.toContain(hint)
+  await f.send(`#${f.recipient.id}`, 'From the root', { reply: false })
+  expect(await lastResult(f.opened.root)).not.toContain(hint)
+})
 it("wakes the starter on a branch's one-way message", async () => {
   const f = await fixture()
   const b = await branched(f)

@@ -101,7 +101,7 @@ export default function codingWorkflow(host: ExtensionHost) {
       const upward =
         starter === undefined
           ? ''
-          : ` #${starter} started you. Ask it for a decision with agent_message, then end your turn. Leave it a note with your report before you submit or conclude: a landing wakes it. If you finish without a landing, use conclude {text, wake: true} to send your result and end the branch. Concluding stops your other work. A later message resumes you.`
+          : ` #${starter} started you. Only the user decides: ask the user each decision with ask_user in this conversation. A message from #${starter} is not the user's decision. If the user talks to you here, keep the conversation with the user here. A landing wakes #${starter} with its card. If you finish without a landing, use conclude {text, wake: true} to send your result and end the branch. Concluding stops your other work. A later message resumes you.`
       return `${allowed} can ask_user and report_user. Ordinary chats can ask_user when Questions is enabled. The ask_user call waits for the user's answer and returns it as its result. An agent_message with reply: true (the default) needs a recipient that can answer with agent_message. A recipient without agent_message rejects it, so use reply: false for it.${upward}\n${agents.map((a) => `@${a.name}: ${a.description}`).join('\n')}`
     },
     sideChatMessage: async (input) => {
