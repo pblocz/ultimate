@@ -4,6 +4,7 @@ title: Show the Git state of a checkout in a status-line chip
 status: To Do
 assignee: []
 created_date: '2026-12-06T12:42:10Z'
+updated_date: '2026-12-06T12:43:34Z'
 labels:
   - ui
   - git
@@ -25,3 +26,9 @@ The user's words: "it would be good to have a automated fetch and show how many 
 - [ ] #2 Docs updated
 - [ ] #3 Final summary written
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Decision: "diverged" means commits ahead and behind the upstream branch, as editors show them ("3 commits ahead, 5 behind"), not a count of open pull requests. No GitHub API or token is needed for the count: it comes from the fetch's remote-tracking ref. An open pull request count is out of scope for ULT-28.
+<!-- SECTION:NOTES:END -->
