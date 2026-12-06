@@ -4,7 +4,7 @@ title: Move the ledger skill into the backlog extension and document its capabil
 status: To Do
 assignee: []
 created_date: '2026-12-06T13:11:25Z'
-updated_date: '2026-12-06T14:04:37Z'
+updated_date: '2026-12-06T15:19:48Z'
 labels:
   - backlog
   - docs
@@ -34,4 +34,6 @@ The user's words: "update the ledger skill with the capabilities of the extensio
 
 <!-- SECTION:NOTES:BEGIN -->
 ULT-34.2 rewrites this skill's content first; this task then moves it (#17425).
+
+Scope change decided by the user in #19026: ULT-34.2 now rewrites the ledger skill and moves it into extensions/backlog/skills/ledger/ in one task. This task keeps only the documentation of the tool's read capability (ULT-30), the location action and the commit that each write makes.
 <!-- SECTION:NOTES:END -->
