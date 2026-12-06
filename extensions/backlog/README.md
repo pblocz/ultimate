@@ -68,6 +68,10 @@ The read actions take no ledger write:
 
 An agent calls them in codemode, for example `ultimate.action('backlog', 'task', 'ULT-10')`.
 
+## Task workflow
+
+Use the [ledger skill](skills/ledger/SKILL.md) for the workflow from idea to close.
+
 ## Refining an idea into a task
 
 The extension ships the `refine-task` skill in `skills/refine-task/`. It turns a task in the idea state into a task that an implementer can follow without a conversation, and it ends with one approval ask. The skill holds the Definition of Ready of ULT-34: an outcome in one sentence, non-goals as commands, numbered closed decisions, the files the work may change, a boundary diagram for more than one component, and one acceptance criterion per requirement with the check that proves it.
