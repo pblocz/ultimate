@@ -4,7 +4,7 @@ title: Start a refinement or implementation branch for a task from the board
 status: To refine
 assignee: []
 created_date: '2026-12-06T14:15:57Z'
-updated_date: '2026-12-06T16:29:37Z'
+updated_date: '2026-12-07T02:27:42Z'
 labels:
   - ui
   - ledger
@@ -13,6 +13,7 @@ milestone: m-0
 dependencies:
   - ULT-34.3
   - ULT-34.5
+  - ULT-46
 parent_task_id: ULT-34
 priority: medium
 ordinal: 47000
@@ -32,6 +33,8 @@ The button is on the task, in the card overview and in the detail view. It start
 - a `To implement` task starts an implementation branch.
 
 The branch carries the task as its `task` parameter (ULT-34.5). A refinement branch uses the refinement skill (ULT-34.3).
+
+A branch that the board starts gets its folder through `startBranch`'s `path`, and the board can list the folders with the `branchFolders` action (ULT-46). Which folder a task maps to is a question for this task's refinement. Added in #39793 with the user's approval (messages 560, 564).
 
 Refine this task before implementation.
 <!-- SECTION:DESCRIPTION:END -->
