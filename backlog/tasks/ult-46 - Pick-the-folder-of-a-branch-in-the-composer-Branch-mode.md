@@ -1,10 +1,10 @@
 ---
 id: ULT-46
 title: Pick the folder of a branch in the composer Branch mode
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-06T18:07:02Z'
-updated_date: '2026-12-07T02:58:49Z'
+updated_date: '2026-12-07T03:04:54Z'
 labels:
   - coding-workflow
   - workspaces
@@ -27,38 +27,38 @@ This task explores the implementation options that fill the gap, compares them, 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `branchFolders` returns the project root first, then each key of the `folders` setting that exists as a folder, in the order of the setting. A key whose folder does not exist is left out. Check: a test in `test/e2e/start-branch.test.ts` with a `folders` setting of one folder inside the project root, one outside it, and one that does not exist; `pnpm test:e2e extensions/coding-workflow/test/e2e/start-branch.test.ts` passes.
-- [ ] #2 Each `branchFolders` entry has its real path and its name: "Project root" for the project root, the path relative to the project root for a folder inside it, the absolute path for a folder outside it. Check: the same test.
-- [ ] #3 `startBranch {text, path}` with a folder inside the project's Git repository starts the branch with its `cwd` in that folder of its worktree, as `branch {path}` does. Check: a test in `test/e2e/start-branch.test.ts`.
-- [ ] #4 `startBranch` without `path` starts the branch at the project root, as today. Check: the existing tests in `test/e2e/start-branch.test.ts` pass with no change to their assertions.
-- [ ] #5 `startBranch` with a `path` that `branchFolder` refuses fails with the `branch` tool's text (`No folder at <path>`, or `<path> is outside the project; list it in the project's folders setting`) and starts no branch. Check: a test in `test/e2e/start-branch.test.ts`.
-- [ ] #6 In @ultimate's composer, with Branch chosen and two or more entries from `branchFolders`, the `composer.toolbar` shows the drop-down, with every entry by its name and "Project root" selected. Check: a render test in `test/web/`; `pnpm test extensions/coding-workflow/test/web/` passes.
-- [ ] #7 The drop-down does not show when `branchFolders` returns only the project root. Check: the same test file.
-- [ ] #8 The drop-down does not show when Normal or Side chat is chosen. Check: the same test file.
-- [ ] #9 A send with a folder picked calls `startBranch` with that folder's path as `path`. A send with "Project root" picked sends no `path`. Check: the same test file, with a stubbed action call.
-- [ ] #10 After a send that succeeds, the drop-down shows "Project root" again. Check: the same test file.
-- [ ] #11 After a send that fails, the pick stays, with the draft and the error, as the composer keeps them today. Check: the same test file.
-- [ ] #12 On a running preview with two entries in `folders`, a branch sent with a folder picked starts in that folder: its `cwd` in `ultimate.conversations()` is in that folder or in its worktree. Check: the preview, and the `cwd` in the report.
-- [ ] #13 On a running preview at a 390 px wide viewport, with Branch chosen and no error, the drop-down shows in full and its list opens, or the report names the follow-up task of decision 10. Check: two screenshots, closed and open.
-- [ ] #14 The Branch mode paragraph of `extensions/coding-workflow/README.md` describes the drop-down, `branchFolders`, and `path` on `startBranch`. Check: `grep -n "always starts at the project root" extensions/coding-workflow/README.md` prints nothing, and the reviewer reads the paragraph.
-- [ ] #15 The `folders` paragraph of `docs/settings.md` says that the composer's Branch mode lists the project root and the `folders` keys. Check: the reviewer reads the paragraph.
-- [ ] #16 `pnpm check` passes. Check: `pnpm check` exits with 0.
-- [ ] #17 With a bad `folders` setting, `branchFolders` fails with the `readFolders` text. Check: a test in `test/e2e/start-branch.test.ts`.
-- [ ] #18 With a bad `folders` setting, the text shows in the system diagnostics through the `host.notice` of the facet install. Check: the test of criterion 23.
-- [ ] #19 With a bad `folders` setting and Branch chosen, the drop-down shows an error state with the same text, and Send starts the branch at the project root. Check: a render test in `test/web/`.
-- [ ] #20 After the setting is fixed, the diagnostic goes away and `branchFolders` lists the folders. Check: a test in `test/e2e/start-branch.test.ts` that fixes the setting and reads the diagnostics and `branchFolders` again.
-- [ ] #21 On a running preview at a 390 px wide viewport, with a send error showing, the drop-down is visible, or the report names the follow-up task of decision 10. Check: a screenshot.
-- [ ] #22 The drop-down asks `branchFolders` again each time Branch is chosen, and when the window gets focus back. Check: a render test in `test/web/` that counts the action calls.
-- [ ] #23 With a bad `folders` setting, the diagnostic shows after the `coding-workflow` facet installs, with no `branchFolders` call, and the facet still installs (its actions answer). Check: a test in `test/e2e/start-branch.test.ts` that writes the bad setting, reloads the extensions, and reads the diagnostics.
-- [ ] #24 A failed `branchFolders` call raises no notice, and the drop-down shows no toast for it (it passes `onError` to `useAction`). Check: a test in `test/e2e/start-branch.test.ts` that calls `branchFolders` with a bad setting and sees no new `notice` event, and a render test in `test/web/` that sees no notice.
+- [x] #1 `branchFolders` returns the project root first, then each key of the `folders` setting that exists as a folder, in the order of the setting. A key whose folder does not exist is left out. Check: a test in `test/e2e/start-branch.test.ts` with a `folders` setting of one folder inside the project root, one outside it, and one that does not exist; `pnpm test:e2e extensions/coding-workflow/test/e2e/start-branch.test.ts` passes.
+- [x] #2 Each `branchFolders` entry has its real path and its name: "Project root" for the project root, the path relative to the project root for a folder inside it, the absolute path for a folder outside it. Check: the same test.
+- [x] #3 `startBranch {text, path}` with a folder inside the project's Git repository starts the branch with its `cwd` in that folder of its worktree, as `branch {path}` does. Check: a test in `test/e2e/start-branch.test.ts`.
+- [x] #4 `startBranch` without `path` starts the branch at the project root, as today. Check: the existing tests in `test/e2e/start-branch.test.ts` pass with no change to their assertions.
+- [x] #5 `startBranch` with a `path` that `branchFolder` refuses fails with the `branch` tool's text (`No folder at <path>`, or `<path> is outside the project; list it in the project's folders setting`) and starts no branch. Check: a test in `test/e2e/start-branch.test.ts`.
+- [x] #6 In @ultimate's composer, with Branch chosen and two or more entries from `branchFolders`, the `composer.toolbar` shows the drop-down, with every entry by its name and "Project root" selected. Check: a render test in `test/web/`; `pnpm test extensions/coding-workflow/test/web/` passes.
+- [x] #7 The drop-down does not show when `branchFolders` returns only the project root. Check: the same test file.
+- [x] #8 The drop-down does not show when Normal or Side chat is chosen. Check: the same test file.
+- [x] #9 A send with a folder picked calls `startBranch` with that folder's path as `path`. A send with "Project root" picked sends no `path`. Check: the same test file, with a stubbed action call.
+- [x] #10 After a send that succeeds, the drop-down shows "Project root" again. Check: the same test file.
+- [x] #11 After a send that fails, the pick stays, with the draft and the error, as the composer keeps them today. Check: the same test file.
+- [x] #12 On a running preview with two entries in `folders`, a branch sent with a folder picked starts in that folder: its `cwd` in `ultimate.conversations()` is in that folder or in its worktree. Check: the preview, and the `cwd` in the report.
+- [x] #13 On a running preview at a 390 px wide viewport, with Branch chosen and no error, the drop-down shows in full and its list opens, or the report names the follow-up task of decision 10. Check: two screenshots, closed and open.
+- [x] #14 The Branch mode paragraph of `extensions/coding-workflow/README.md` describes the drop-down, `branchFolders`, and `path` on `startBranch`. Check: `grep -n "always starts at the project root" extensions/coding-workflow/README.md` prints nothing, and the reviewer reads the paragraph.
+- [x] #15 The `folders` paragraph of `docs/settings.md` says that the composer's Branch mode lists the project root and the `folders` keys. Check: the reviewer reads the paragraph.
+- [x] #16 `pnpm check` passes. Check: `pnpm check` exits with 0.
+- [x] #17 With a bad `folders` setting, `branchFolders` fails with the `readFolders` text. Check: a test in `test/e2e/start-branch.test.ts`.
+- [x] #18 With a bad `folders` setting, the text shows in the system diagnostics through the `host.notice` of the facet install. Check: the test of criterion 23.
+- [x] #19 With a bad `folders` setting and Branch chosen, the drop-down shows an error state with the same text, and Send starts the branch at the project root. Check: a render test in `test/web/`.
+- [x] #20 After the setting is fixed, the diagnostic goes away and `branchFolders` lists the folders. Check: a test in `test/e2e/start-branch.test.ts` that fixes the setting and reads the diagnostics and `branchFolders` again.
+- [x] #21 On a running preview at a 390 px wide viewport, with a send error showing, the drop-down is visible, or the report names the follow-up task of decision 10. Check: a screenshot.
+- [x] #22 The drop-down asks `branchFolders` again each time Branch is chosen, and when the window gets focus back. Check: a render test in `test/web/` that counts the action calls.
+- [x] #23 With a bad `folders` setting, the diagnostic shows after the `coding-workflow` facet installs, with no `branchFolders` call, and the facet still installs (its actions answer). Check: a test in `test/e2e/start-branch.test.ts` that writes the bad setting, reloads the extensions, and reads the diagnostics.
+- [x] #24 A failed `branchFolders` call raises no notice, and the drop-down shows no toast for it (it passes `onError` to `useAction`). Check: a test in `test/e2e/start-branch.test.ts` that calls `branchFolders` with a bad setting and sees no new `notice` event, and a render test in `test/web/` that sees no notice.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -119,3 +119,18 @@ Follow-up tasks from this refinement: ULT-59 (folder choice for automations, dep
 
 Decision 10: The 390 px preview shows the full picker and menu without a send error. The error clips the picker, but the draft and selection stay. The user placed follow-up ULT-61 in Decoupling coding and Git workflows (#43965, message 656). ULT-46 does not change the shared composer footer.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as `90bc0cf0` (merge of `a2a494e`) on `ulti-agent-main` in `/repo/src`. Not pushed.
+
+Evidence:
+- `pnpm check` in `/repo/src` exits 0 on the landed tree (criterion 16).
+- `pnpm test extensions/coding-workflow/test/web/` passes 8 tests in 3 files, including the 4 tests of `branchmode.test.ts` (criteria 6 to 11, 19, 22, 24).
+- `pnpm test:e2e extensions/coding-workflow/test/e2e/start-branch.test.ts` passes 8 tests (criteria 1 to 5, 17, 18, 20, 23).
+- `grep -n "always starts at the project root" extensions/coding-workflow/README.md` prints nothing (criterion 14). `docs/settings.md:95` names the project root and the `folders` keys for Branch mode (criterion 15).
+- In the preview, a send with `work` picked started branch #71 with `cwd` under `worktrees/71/work`, and a failed send kept the draft and the pick (criteria 12, 11). The 390 px screenshots are in #43965 (criterion 13).
+- Criterion 21 uses the approved phone exception: the send error clips the picker, and ULT-61 in `m-1` tracks that layout issue.
+- The reviewer in #43965 approved evidence and scope for `35f09ab..a2a494e`. The landing reported no divergence from the approved scope.
+<!-- SECTION:FINAL_SUMMARY:END -->
