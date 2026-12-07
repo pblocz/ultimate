@@ -4,7 +4,7 @@ title: Pick the folder of a branch in the composer Branch mode
 status: In progress
 assignee: []
 created_date: '2026-12-06T18:07:02Z'
-updated_date: '2026-12-07T02:44:28Z'
+updated_date: '2026-12-07T02:58:49Z'
 labels:
   - coding-workflow
   - workspaces
@@ -116,4 +116,6 @@ Rejected: approach C, A then B: the user picked A only (#39793 message 560).
 Rejected: two tasks, the host contract first and the drop-down second: two refinements, two branches and two landings for about seven files in one component (#39793 message 595).
 Rejected: the drop-down before the host takes `path`: the drop-down would show a pick that `startBranch` ignores, and a branch would start in the wrong folder with no error.
 Follow-up tasks from this refinement: ULT-59 (folder choice for automations, depends on ULT-46); ULT-34.10 now depends on ULT-46.
+
+Decision 10: The 390 px preview shows the full picker and menu without a send error. The error clips the picker, but the draft and selection stay. The user placed follow-up ULT-61 in Decoupling coding and Git workflows (#43965, message 656). ULT-46 does not change the shared composer footer.
 <!-- SECTION:NOTES:END -->
