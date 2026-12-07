@@ -4,7 +4,7 @@ title: Start a refinement or implementation branch for a task from the board
 status: To refine
 assignee: []
 created_date: '2026-12-06T14:15:57Z'
-updated_date: '2026-12-07T02:27:42Z'
+updated_date: '2026-12-07T18:05:09Z'
 labels:
   - ui
   - ledger
@@ -14,6 +14,7 @@ dependencies:
   - ULT-34.3
   - ULT-34.5
   - ULT-46
+  - ULT-64
 parent_task_id: ULT-34
 priority: medium
 ordinal: 47000
