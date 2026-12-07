@@ -1,5 +1,5 @@
 /**
- * Branch settings end to end: a test extension registers `task`; `branch` and `startBranch` parse it before the fork,
+ * Branch settings end to end: a test extension registers `probe`; `branch` and `startBranch` parse it before the fork,
  * record it on the branch and emit `coding-workflow.branch-started` in the forking commit, or start nothing.
  */
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -24,7 +24,7 @@ afterEach(async () => {
 })
 
 /**
- * The test extension. `task` parses to `{ id }`; `refuse` fails its parse, `vanish` removes the entry during its parse,
+ * The test extension. `probe` parses to `{ id }`; `refuse` fails its parse, `vanish` removes the entry during its parse,
  * and `boom` fails its `apply`. A call with the prompt `Rerun` runs the tool twice, as a crash between the fork and the
  * memo of the branch's id would: the first run's id and mode memos are lost.
  */
@@ -36,8 +36,8 @@ export default function settingsProbe(host) {
   let remove
   host.onOpen(async () => {
     remove = host.need(BranchSettings).register({
-      key: 'task',
-      text: 'A ledger task ID',
+      key: 'probe',
+      text: 'A branch settings test value',
       parse: async (value) => {
         parses++
         if (value === 'refuse') throw new Error('No task refuse')
@@ -180,17 +180,19 @@ it('records what parse returned on the branch, emits one event, and names the ra
   const tool = agent.tools.find((candidate) => candidate.name === 'branch') as unknown as {
     parameters: { properties: { settings: { description: string } } }
   }
-  expect(tool.parameters.properties.settings.description).toContain('task: A ledger task ID')
+  expect(tool.parameters.properties.settings.description).toContain(
+    'probe: A branch settings test value',
+  )
   const { text, isError, id } = await f.branch({
     prompt: 'Do the task',
-    settings: { task: 'ULT-1' },
+    settings: { probe: 'ULT-1' },
   })
   expect(isError).toBe(false)
   expect(text).toMatch(
-    /^Branch #\d+ started in the shared folder: .+; settings: task ULT-1; message \d+ sent\.$/,
+    /^Branch #\d+ started in the shared folder: .+; settings: probe ULT-1; message \d+ sent\.$/,
   )
-  expect(await f.settingsOf(id!)).toEqual({ task: { id: 'ULT-1' } })
-  expect(await f.started()).toEqual([{ branch: id, settings: { task: { id: 'ULT-1' } } }])
+  expect(await f.settingsOf(id!)).toEqual({ probe: { id: 'ULT-1' } })
+  expect(await f.started()).toEqual([{ branch: id, settings: { probe: { id: 'ULT-1' } } }])
   expect(await f.parses()).toBe(1)
 
   // Without settings: no record, no event, and the result reads as before.
@@ -210,10 +212,10 @@ it('starts nothing for an unknown key, a refused parse or a failed apply', async
   expect(unknown.text).toContain('Unknown branch setting: tsak')
   // The unknown key fails before any parse.
   expect(await f.parses()).toBe(0)
-  const refused = await f.branch({ prompt: 'Do the task', settings: { task: 'refuse' } })
+  const refused = await f.branch({ prompt: 'Do the task', settings: { probe: 'refuse' } })
   expect(refused.isError).toBe(true)
   expect(refused.text).toContain('No task refuse')
-  const failed = await f.branch({ prompt: 'Do the task', settings: { task: 'boom' } })
+  const failed = await f.branch({ prompt: 'Do the task', settings: { probe: 'boom' } })
   expect(failed.isError).toBe(true)
   expect(failed.text).toContain('Apply failed for boom')
   // The apply ran in the forking commit: it rolled back the branch, its record and its event.
@@ -224,9 +226,9 @@ it('starts nothing for an unknown key, a refused parse or a failed apply', async
 it('fails the start when the entry is gone at setup', async () => {
   const f = await fixture()
   const before = await f.conversations()
-  const gone = await f.branch({ prompt: 'Do the task', settings: { task: 'vanish' } })
+  const gone = await f.branch({ prompt: 'Do the task', settings: { probe: 'vanish' } })
   expect(gone.isError).toBe(true)
-  expect(gone.text).toContain('Unknown branch setting: task')
+  expect(gone.text).toContain('Unknown branch setting: probe')
   expect(await f.conversations()).toBe(before)
   expect(await f.started()).toEqual([])
 })
@@ -234,23 +236,23 @@ it('fails the start when the entry is gone at setup', async () => {
 it('reuses the parsed settings when the call runs again after the fork', async () => {
   const f = await fixture()
   const before = await f.conversations()
-  const { text, isError, id } = await f.branch({ prompt: 'Rerun', settings: { task: 'ULT-2' } })
+  const { text, isError, id } = await f.branch({ prompt: 'Rerun', settings: { probe: 'ULT-2' } })
   expect(isError).toBe(false)
-  expect(text).toContain('; settings: task ULT-2; ')
+  expect(text).toContain('; settings: probe ULT-2; ')
   expect(await f.parses()).toBe(1)
   // One branch, one record and one event: the rerun found the receipted fork.
   expect(await f.conversations()).toBe(before + 1)
-  expect(await f.settingsOf(id!)).toEqual({ task: { id: 'ULT-2' } })
-  expect(await f.started()).toEqual([{ branch: id, settings: { task: { id: 'ULT-2' } } }])
+  expect(await f.settingsOf(id!)).toEqual({ probe: { id: 'ULT-2' } })
+  expect(await f.started()).toEqual([{ branch: id, settings: { probe: { id: 'ULT-2' } } }])
 })
 
 it('records the settings of a branch the user starts from the composer, as the tool does', async () => {
   const f = await fixture()
-  const started = await f.startBranch({ text: 'Do the task', settings: { task: 'ULT-3' } })
+  const started = await f.startBranch({ text: 'Do the task', settings: { probe: 'ULT-3' } })
   expect(started.status).toBe(200)
   const id = started.data.result.id as number
-  expect(await f.settingsOf(id)).toEqual({ task: { id: 'ULT-3' } })
-  expect(await f.started()).toEqual([{ branch: id, settings: { task: { id: 'ULT-3' } } }])
+  expect(await f.settingsOf(id)).toEqual({ probe: { id: 'ULT-3' } })
+  expect(await f.started()).toEqual([{ branch: id, settings: { probe: { id: 'ULT-3' } } }])
   const before = await f.conversations()
   expect(
     (await f.startBranch({ text: 'Do the task', settings: { tsak: 'x' } })).data.error,

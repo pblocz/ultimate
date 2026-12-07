@@ -13,7 +13,8 @@ import { defineApi } from '@ultimate/shared/extension-api.ts'
  * each call, before the fork and outside its transaction: it returns the value to record, or throws and the call fails
  * with its message and writes nothing. `apply` runs in the forking transaction after the record; a throw rolls back
  * the whole start. `apply` runs after the fork's first table write, so it can only use documents and `emit`: a table
- * read throws. Put Git, file and process work in a `host.react` reactor on `BranchStarted`, never in `parse` or `apply`.
+ * read throws. `parse` can read external state. Put writes to external state in a `host.react` reactor on
+ * `BranchStarted`, after the fork commits. Do not make those writes in `parse` or `apply`.
  */
 export type BranchSetting = {
   /** The key in `settings`, unique among the registered entries. */

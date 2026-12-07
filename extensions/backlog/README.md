@@ -74,6 +74,28 @@ An agent calls them in codemode, for example `ultimate.action('backlog', 'task',
 
 Use the [ledger skill](skills/ledger/SKILL.md) for the workflow from idea to close.
 
+Pass `settings: {task: 'ULT-1'}` to the `branch` tool or to `coding-workflow.startBranch`. The ledger status selects the branch type: `To refine` starts refinement, and `To implement` starts implementation. The start rejects an invalid ID, an unknown or archived task, or a different status.
+
+The branch stores `{id, kind}` in `BranchSettingsDoc.task`. The ledger does not store the branch ID. After the branch starts, Backlog moves an implementation task to `In progress` and commits its task file. A refinement start does not change the ledger. If the status check or write fails after the start, the branch stays open and the host reports a notice without a retry.
+
+Find a branch by task ID in codemode:
+
+```js
+const id = 'ULT-1'
+const { rows } = await ultimate.action('system', 'stream', {
+  sources: ['event'],
+  kinds: ['coding-workflow.branch-started'],
+  text: id,
+})
+for (const { summary } of rows) {
+  if (summary.endsWith('…')) continue // The stream can shorten long summaries.
+  const data = JSON.parse(summary)
+  if (data.settings.task?.id === id) text(data.branch)
+}
+```
+
+Use the canonical task ID. The text filter matches part of the event data, so compare the exact ID in `settings.task.id`. The `branch` field is the new branch ID. More than one event can match the task.
+
 ## Refining an idea into a task
 
 The extension ships the `refine-task` skill in `skills/refine-task/`. It turns a task in the idea state into a task that an implementer can follow without a conversation, and it ends with one approval ask. The skill holds the Definition of Ready of ULT-34: an outcome in one sentence, non-goals as commands, numbered closed decisions, the files the work may change, a boundary diagram for more than one component, and one acceptance criterion per requirement with the check that proves it.
