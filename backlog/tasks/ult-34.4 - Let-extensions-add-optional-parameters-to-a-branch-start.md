@@ -4,7 +4,7 @@ title: Let extensions add optional parameters to a branch start
 status: In progress
 assignee: []
 created_date: '2026-12-06T14:04:20Z'
-updated_date: '2026-12-06T22:29:27Z'
+updated_date: '2026-12-07T00:21:40Z'
 labels:
   - workflow
 milestone: m-0
@@ -127,4 +127,7 @@ Rejected: a `started` hook after the commit: not durable on a crash; the durable
 Correction: the approval date is 2026-12-06, not 2026-12-07.
 
 Implementation branch: #37950 (ultimate/2d418b-37950).
+
+Scope change approved by the user on 2026-12-06 in #37950 (message 523): the fake hosts of three existing tests gain the host members that coding-workflow now uses at construction. `extensions/messages/test/messages.test.ts` and `test/questions.test.ts` get `resource` and `onRelease`; `extensions/workspaces/test/e2e/workspaces-integration.test.ts` gets `onRelease`. Nothing else in those files changes.
+Card preview approved by the user on 2026-12-06 in #37950 (message 521): dark and light screenshots of the branch card with the `task ULT-34.4` line, next to a card without settings.
 <!-- SECTION:NOTES:END -->
