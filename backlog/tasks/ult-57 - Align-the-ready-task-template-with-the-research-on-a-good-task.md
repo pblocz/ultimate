@@ -1,9 +1,10 @@
 ---
 id: ULT-57
 title: Align the ready task template with the research on a good task
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-07T02:08:51Z'
+updated_date: '2026-12-07T13:40:34Z'
 labels:
   - ledger
   - skills
@@ -36,6 +37,24 @@ The template of a ready task holds eight parts. It does not hold the problem, th
 Source conversation: #40229.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The template uses six sections in this order: Problem, Outcome, Approach, Scope, Decisions, Acceptance criteria. Check: inspect `assets/ready-task.md`.
+- [ ] #2 The Problem section asks what fails today and who it affects. Check: inspect the Problem prompt and its Why label in `assets/ready-task.md`.
+- [ ] #3 The Approach prompt asks how the selected solution achieves the Outcome before Scope gives the file details. Check: inspect the prompt and section order in `assets/ready-task.md`.
+- [ ] #4 One short rule limits optional detail to what changes the work. Check: inspect the rule and its three examples in `assets/ready-task.md`: a concrete case or source, a specific limit, and the proof needed.
+- [ ] #5 Each acceptance criterion uses plain language and gives one requirement with a repeatable check. Check: inspect the Acceptance criteria prompt in `assets/ready-task.md`.
+- [ ] #6 Step 5 follows the six sections without loss of the existing field rules. Check: compare `SKILL.md` Step 5 with the template and the current skill before the change.
+- [ ] #7 Step 5 limits the two-minute review to Problem, Scope and Approach. Check: inspect Step 5 for the limited target and permission to put longer supporting material after the task definition.
+- [ ] #8 Step 6 tells the agent to keep review fixes within the agreed scope. Check: walk through a reviewer who proposes an extra feature and verify that Step 6 calls for a separate decision.
+- [ ] #9 Step 7 includes the selected Approach in the final summary. Check: inspect Step 7 and confirm Step 8 still uses the same approval action and ledger fields.
+- [ ] #10 The Backlog README points to the current format. Check: inspect the refinement section and confirm it no longer lists the old fields.
+- [ ] #11 The template works for one or more components. Check: reformat ULT-34.1 and ULT-34.5 in the implementation report without editing the ledger. Confirm that both preserve their approved limits and only ULT-34.5 has a Boundary diagram.
+- [ ] #12 The Approach prompt names the existing code or pattern to reuse when the choice matters. Check: inspect the template and Step 5.
+- [ ] #13 The Scope prompt names existing behavior that must stay unchanged when it matters. Check: inspect the template and Step 5.
+- [ ] #14 The Decisions prompt puts a rejected approach next to the user's choice when the trade-off explains that choice. Check: inspect the template and Step 5.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -43,3 +62,45 @@ Source conversation: #40229.
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+**Why:** The user asked whether the template was missing "the problem" or a way to go "from high level to low level" (#40229). The current template asks for Why and Outcome. It does not ask for the current problem or explain how the selected solution achieves the Outcome. Use the useful parts of both research passes without turning the template into a long form.
+
+**Outcome:** The `refine-task` skill uses a six-section template that connects the current problem to the selected approach and the checks that prove the result.
+
+**Size:** One branch. Three Markdown files in the Backlog extension.
+
+**Non-goals:**
+- Do not change the final approval action, ledger fields, application code, or audit. Keep the move to `To implement` after approval.
+- Do not rewrite existing entries or the investigation as part of implementation. Do not require a second template or an appendix.
+- Do not add headings to cover every research topic. Do not repeat ledger metadata or general workflow rules by default.
+
+**Decisions:**
+1. Use six sections in this order: Problem, Outcome, Approach, Scope, Decisions, Acceptance criteria. Put Why under Problem. Ask what fails today and who it affects. Put Size, Non-goals, Files and the conditional Boundary diagram under Scope. Keep the Outcome to one sentence. [user, #43230 cards 640, 650, 661]
+2. Use one required layout with one short rule for optional details. Add a detail only if it changes what the implementer builds, may do, or must prove. Use three examples: a concrete case or source under Problem, a specific limit under Scope, and the proof needed under Acceptance criteria. Omit optional details that do not apply. [user, #43230 cards 659, 667, 673]
+3. Apply the two-minute review target only to Problem, Scope and Approach. Put longer supporting material after the task definition when it is needed. Do not apply the target to the full ledger record. [user, #43230 clarification after card 673]
+4. Keep criteria in plain language. Use one requirement and a repeatable check per criterion. Store the criteria in the existing acceptance criteria field, separate from the plan. [user, #43230 cards 669, 681, 685]
+5. Give the Approach as a short account of how the selected solution achieves the Outcome, before the file details. Name existing code or a pattern to reuse when the choice affects the work. Do not require references to Decision numbers in the Approach. [user, #43230 cards 650, 691, 699]
+6. State in Scope what behavior must stay unchanged when it matters. Use an acceptance criterion if the behavior needs a regression check. [user, #43230 card 693]
+7. If a rejected approach explains the user's choice, give the key trade-off in the relevant Decision in the plan. Keep the existing ledger notes rule for rejected cuts. [user, #43230 cards 697, 701]
+8. Keep the existing design asks. Ask about the Problem only when the record leaves it unclear. Do not add a separate card to confirm the written Approach. Include the selected Approach in the final approval summary. Step 5 follows the six sections and keeps existing field rules. The README points to the current format instead of listing the old fields. [user, #43230 cards 671, 675, 681, 683, 687]
+9. In Step 6, resolve a review finding with the smallest change that meets the agreed scope. If the finding needs more scope, ask for a separate decision before the draft grows. [user, #43230 cards 663, 687]
+10. Keep one branch in the Backlog extension. Verify the template and the guide by inspection and two read-only worked examples. [user, #43230 cards 671, 683, 685, 687, 701]
+
+**Files:**
+- `extensions/backlog/skills/refine-task/assets/ready-task.md`: define the six sections and the optional detail rule.
+- `extensions/backlog/skills/refine-task/SKILL.md`: align the draft instructions, the review rule and the final approval summary.
+- `extensions/backlog/README.md`: replace the old field list with a reference to the current format.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Approved by the user on 2026-12-07 in #43230 (card 703).
+Rejected: template-only change: the existing skill and README would give different instructions.
+Rejected: separate task for the review rule: the rule fits in the same skill and does not need a second branch.
+Rejected: mandatory appendix or one line per field: optional detail fits within the six sections, and longer supporting material can follow the definition.
+Research basis: doc-1 and the independent Claude Opus 5.5 primary-source review in #43230. The reviewer confirmed support for Problem before Approach and a short template that relies on existing workflow controls. The user added three checks after that review.
+<!-- SECTION:NOTES:END -->
