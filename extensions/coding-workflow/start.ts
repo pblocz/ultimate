@@ -7,13 +7,15 @@ import { definitionFamily } from '@ultimate/lib/agents.ts'
 import { LineageApi } from '@ultimate/ext/lineage/api.ts'
 import { SubagentsApi } from '@ultimate/ext/subagents/api.ts'
 import {
+  branchFolder,
+  branchFolders,
   branchRequirement,
   branchRoot,
   configureCoordinator,
   coordinatorOf,
   givenSettings,
 } from './branch.ts'
-import { BranchDefaultsAction, StartBranchAction } from './refs.ts'
+import { BranchDefaultsAction, BranchFoldersAction, StartBranchAction } from './refs.ts'
 import type { BranchChoices } from './refs.ts'
 import { parseSettings, recordSettings } from './settings.ts'
 import type { Settings } from './settings.ts'
@@ -43,6 +45,10 @@ async function rootFor(host: ExtensionHost, from: number | undefined) {
 }
 
 export const actions = {
+  /** The folders a branch can start in. A bad `folders` setting fails here, and the install reports it as a notice. */
+  branchFolders: implementAction(BranchFoldersAction, async (_args, { host }) =>
+    branchFolders(host),
+  ),
   branchDefaults: implementAction(BranchDefaultsAction, async (args, { host, conversationId }) => {
     try {
       const resolved = await coordinatorOf(
@@ -68,10 +74,15 @@ export const actions = {
     const settings = given.settings ?? undefined
     if (settings !== undefined && (typeof settings !== 'object' || Array.isArray(settings)))
       throw new Error('Expected settings to be an object')
+    const path = given.path
+    if (path != null && (typeof path !== 'string' || !path))
+      throw new Error('Expected path to be a folder')
     const root = await rootFor(host, conversationId)
     const from = conversationId!
     const resolved = await coordinatorOf(host, root, context, choices(args))
     const { model, thinkingLevel } = resolved.change
+    // A folder that is missing or not allowed fails here, before the fork, with the `branch` tool's text.
+    const { cwd } = await branchFolder(host, path ?? undefined)
     const asked = givenSettings(settings as Settings | undefined)
     const parsed = asked && (await parseSettings(host, asked, context))
     // The forking commit makes it a coordinator, gives it its isolation through the persona point, and schedules its
@@ -81,11 +92,13 @@ export const actions = {
         from: root,
         prompt: text,
         by: from,
+        cwd,
         ...(model ? { model } : {}),
         ...(thinkingLevel ? { thinkingLevel } : {}),
         setup: async (tx, forked) => {
           await configureCoordinator(host, tx, forked, resolved, from, {
             requirement: branchRequirement(undefined, resolved.coordinator),
+            cwd,
             ctx: context,
           })
           if (parsed) await recordSettings(host, tx, forked, parsed, context)

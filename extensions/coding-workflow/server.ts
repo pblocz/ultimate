@@ -10,7 +10,7 @@ import { OnboardingWorkflow } from '@ultimate/ext/onboarding/api.ts'
 import { SubagentsApi } from '@ultimate/ext/subagents/api.ts'
 import { Branches, WorkspacesApi } from '@ultimate/ext/workspaces/api.ts'
 import { BranchSettings } from './api.ts'
-import { branchTool, settingsWrap } from './branch.ts'
+import { branchFolders, branchTool, settingsWrap } from './branch.ts'
 import { settingsService } from './settings.ts'
 import { concludeTool } from './conclude.ts'
 import { conductSections } from './conduct.ts'
@@ -20,6 +20,9 @@ import { posted } from './posted.ts'
 import { route, working } from './route.ts'
 
 export { actions, userActions } from './start.ts'
+
+/** The `folders` setting arrives in this facet's install, so a settings save reinstalls it and drops its notices. */
+export const reloadOnSettings = true
 
 /** The user's actual input that started the current run, retained as the settlement source. */
 async function runInput(host: ExtensionHost, id: ConversationId, ctx: Context) {
@@ -37,6 +40,14 @@ async function runInput(host: ExtensionHost, id: ConversationId, ctx: Context) {
 export default function codingWorkflow(host: ExtensionHost) {
   host.need(MessagesApi)
   host.need(SubagentsApi)
+  // The composer's folder list is empty when the project's `folders` setting is bad: report the text here, because the
+  // drop-down reads `branchFolders` with `onError` and shows it in place instead of a notice. A fixed setting reinstalls
+  // this facet, which drops the notice; a failed call raises none.
+  host.onReady(async () => {
+    await branchFolders(host).catch((failure: unknown) => {
+      host.notice(failure instanceof Error ? failure.message : String(failure))
+    })
+  })
   const coordinatorOf = (ctx: Context, tx?: Tx) => host.need(SubagentsApi).coordinator(ctx, tx)
   host.need(LineageApi)
   // Optional: a branch's submit step and Git setup come from workspaces.

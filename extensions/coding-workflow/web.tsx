@@ -1,7 +1,7 @@
 /** The coding project tree, branch rows, and coding onboarding. */
 import { ComposerModes, defineWebExtension, provide } from '@/sdk'
 import { ModelTargetPoint } from '@ultimate/ext/models/ui.tsx'
-import { useBranchMode, useBranchTarget } from './branchmode.tsx'
+import { BranchFolderPicker, useBranchMode, useBranchTarget } from './branchmode.tsx'
 import {
   NoGit,
   onboardingCommands,
@@ -15,6 +15,7 @@ export default defineWebExtension({
   composer: StartComposer,
   entries: onboardingEntries,
   slots: {
+    'composer.toolbar': [{ component: BranchFolderPicker, order: -1 }],
     sidebar: [{ component: Conversations, order: 100 }],
     overlay: [Seen],
     'statusline.right': [{ component: NoGit, phone: true, order: -1 }],

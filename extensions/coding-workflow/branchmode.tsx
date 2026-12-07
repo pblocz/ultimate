@@ -1,25 +1,43 @@
 /**
  * The Branch mode of @ultimate's composer: Enter starts a coordinator branch with the draft as the user's first input
- * and opens it, without @ultimate's turn. While it is chosen, the composer's model and thinking controls show what the
- * branch would run on and change it for this draft only.
+ * and opens it, without @ultimate's turn. The folder, model, and thinking choices apply to this draft only.
  */
-import { GitBranchPlusIcon } from 'lucide-react'
+import { ChevronDownIcon, FolderIcon, GitBranchPlusIcon, TriangleAlertIcon } from 'lucide-react'
 import { useSyncExternalStore } from 'react'
-import { api, getState, useAction, useComposerMode, useModels, useUltimate } from '@/sdk'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
+  api,
+  cn,
+  getState,
+  useAction,
+  useComposerMode,
+  useConversation,
+  useModels,
+  useUltimate,
+} from '@/sdk'
 import type { ComposerMode } from '@/sdk'
 import type { ModelTarget } from '@ultimate/ext/models/ui.tsx'
 import { useCoordinator } from '@ultimate/ext/subagents/ui.tsx'
-import { BranchDefaultsAction, StartBranchAction } from './refs.ts'
+import { BranchDefaultsAction, BranchFoldersAction, StartBranchAction } from './refs.ts'
 import type { BranchChoices } from './refs.ts'
 
 export const branchMode = 'coding-workflow.branch'
 
-/** The family and thinking level chosen for the next branch of each conversation's composer; this tab's own. */
-const chosen = new Map<number, BranchChoices>()
+/** The choices for the next branch of each conversation's composer; this tab's own. */
+type DraftChoices = BranchChoices & { path?: string }
+const chosen = new Map<number, DraftChoices>()
 const listeners = new Set<() => void>()
-const none: BranchChoices = {}
-function choose(conversation: number, settings: BranchChoices) {
-  if (Object.keys(settings).length) chosen.set(conversation, settings)
+const none: DraftChoices = {}
+function choose(conversation: number, settings: DraftChoices) {
+  if (Object.values(settings).some((value) => value !== undefined))
+    chosen.set(conversation, settings)
   else chosen.delete(conversation)
   for (const listener of listeners) listener()
 }
@@ -34,9 +52,77 @@ function useChosen(conversation: number | undefined) {
 }
 
 /** What a branch started now would run on, read while Branch is chosen. */
-function useDefaults(conversation: number | undefined, on: boolean) {
+function useDefaults({ family, thinkingLevel }: DraftChoices, on: boolean) {
+  return useAction(BranchDefaultsAction, { family, thinkingLevel }, { enabled: on })
+}
+
+function useFolderChoice(conversation: number | undefined, refresh: boolean) {
   const settings = useChosen(conversation)
-  return { settings, defaults: useAction(BranchDefaultsAction, settings, { enabled: on }) }
+  const { data, error } = useAction(BranchFoldersAction, null, {
+    enabled: refresh,
+    on: refresh,
+    focus: true,
+    onError: () => {}, // The picker shows the error instead of a notice.
+  })
+  const folders = error ? undefined : data
+  const selected = folders?.slice(1).find((folder) => folder.path === settings.path)
+  return { settings, folders, error, selected }
+}
+
+/** The folder for this draft, beside the model controls. */
+export function BranchFolderPicker() {
+  const conversation = useConversation((view) => view.id)
+  const coordinator = useCoordinator()
+  const mode = useComposerMode(conversation)
+  const on = conversation !== undefined && conversation === coordinator?.id && mode === branchMode
+  const { settings, folders, error, selected } = useFolderChoice(conversation, on)
+  if (!on || (!error && (!folders || folders.length < 2))) return null
+  const label = error?.message ?? selected?.name ?? folders?.[0]?.name
+  const Icon = error ? TriangleAlertIcon : FolderIcon
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          aria-label={`Branch folder: ${label}`}
+          className={cn(
+            'flex h-7 max-w-36 shrink-0 items-center gap-1.5 rounded-md px-2 font-mono text-[11.5px] text-muted-foreground hover:bg-accent hover:text-foreground data-[state=open]:bg-accent',
+            error && 'text-error',
+          )}
+          title={label}
+          type="button"
+        >
+          <Icon className="size-3.5 shrink-0" />
+          <span className="truncate">{label}</span>
+          <ChevronDownIcon className="size-3 shrink-0 opacity-60" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="max-w-[min(24rem,90vw)] font-mono" side="top">
+        {error ? (
+          <DropdownMenuLabel className="text-error break-words">{error.message}</DropdownMenuLabel>
+        ) : (
+          <DropdownMenuRadioGroup
+            value={selected?.path ?? folders?.[0]?.path}
+            onValueChange={(path) =>
+              choose(conversation, {
+                ...settings,
+                path: path === folders?.[0]?.path ? undefined : path,
+              })
+            }
+          >
+            {folders?.map((folder) => (
+              <DropdownMenuRadioItem
+                key={folder.path}
+                value={folder.path}
+                className="text-xs break-all"
+              >
+                {folder.name}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
 }
 
 /** Branch, in @ultimate's own composer only. */
@@ -49,7 +135,9 @@ export function useBranchMode({
 }): ComposerMode | undefined {
   const coordinator = useCoordinator()
   const on = useComposerMode(conversation) === branchMode
-  const { settings, defaults } = useDefaults(conversation, on)
+  // The toolbar owns the folder read. Send uses the same snapshot as the picker.
+  const { settings, selected } = useFolderChoice(conversation, false)
+  const defaults = useDefaults(settings, on)
   const models = useModels()
   const { switchConversation } = useUltimate()
   if (conversation === undefined || conversation !== coordinator?.id || dock) return undefined
@@ -80,7 +168,12 @@ export function useBranchMode({
     send: async (text) => {
       const { id } = await api.action(
         StartBranchAction,
-        { text, ...settings },
+        {
+          text,
+          family: settings.family,
+          thinkingLevel: settings.thinkingLevel,
+          ...(selected ? { path: selected.path } : {}),
+        },
         { conversationId: conversation },
       )
       choose(conversation, {})
@@ -94,7 +187,8 @@ export function useBranchMode({
 /** While Branch is chosen, the composer's model and thinking controls show and change the branch's. */
 export function useBranchTarget(conversation: number | undefined): ModelTarget | undefined {
   const on = useComposerMode(conversation) === branchMode
-  const { settings, defaults } = useDefaults(conversation, on)
+  const settings = useChosen(conversation)
+  const defaults = useDefaults(settings, on)
   if (!on || conversation === undefined) return undefined
   const data = defaults.data
   return {
@@ -105,7 +199,8 @@ export function useBranchTarget(conversation: number | undefined): ModelTarget |
     family: data?.family ?? null,
     loading: !data,
     // Another family brings its own thinking level, which the user can change again.
-    chooseFamily: (family) => choose(conversation, family ? { family } : {}),
+    chooseFamily: (family) =>
+      choose(conversation, { path: settings.path, family: family ?? undefined }),
     chooseThinking: (thinkingLevel) => choose(conversation, { ...settings, thinkingLevel }),
   }
 }
