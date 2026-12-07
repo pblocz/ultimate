@@ -1,10 +1,10 @@
 ---
 id: ULT-34.4
 title: Let extensions add optional parameters to a branch start
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-06T14:04:20Z'
-updated_date: '2026-12-07T00:21:40Z'
+updated_date: '2026-12-07T00:34:16Z'
 labels:
   - workflow
 milestone: m-0
@@ -33,29 +33,29 @@ Refine this task before implementation.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Record: with a test extension that registers `task`, `branch {settings: {task: 'X'}}` starts a branch whose `coding-workflow` settings document holds `{ task: <the value parse returned> }`. Check: `pnpm test:e2e extensions/coding-workflow/` passes, with a test for it.
-- [ ] #2 Event: that start emits one `coding-workflow.branch-started` event with the branch id and the settings. Check: `pnpm test:e2e extensions/coding-workflow/`.
-- [ ] #3 No settings, no record: a start without `settings` writes no settings document and emits no `coding-workflow.branch-started` event. Check: `pnpm test:e2e extensions/coding-workflow/`.
-- [ ] #4 Unknown key: a key that no extension registered fails the call with `Unknown branch setting: <key>`, and no branch exists. Check: `pnpm test:e2e extensions/coding-workflow/`.
-- [ ] #5 Parse refuses: a `parse` that throws fails the call with its message, and no branch exists. Check: `pnpm test:e2e extensions/coding-workflow/`.
-- [ ] #6 Apply rolls back: an `apply` that throws rolls the start back, with no branch, no settings document and no event. Check: `pnpm test:e2e extensions/coding-workflow/`.
-- [ ] #7 Entry gone at setup: an entry removed between `parse` and `setup` fails the start with `Unknown branch setting: <key>`, and no branch exists. Check: `pnpm test:e2e extensions/coding-workflow/`.
-- [ ] #8 Tool text: the `settings` description of `branch` lists each registered entry as `<key>: <text>`, and no longer lists a key after its remover runs. Check: `pnpm test extensions/coding-workflow/` passes, with a test for it.
-- [ ] #9 Duplicate key: a second `register` of a key that is already registered throws. Check: `pnpm test extensions/coding-workflow/`.
-- [ ] #10 Release clears: after the `coding-workflow` `onRelease`, the list is empty, a remover called then does not throw, and a new `register` of the same key succeeds. Check: `pnpm test extensions/coding-workflow/`.
-- [ ] #11 Rerun skips parse: a rerun of the same `branch` call after the fork does not call `parse` again. Check: `pnpm test:e2e extensions/coding-workflow/`.
-- [ ] #12 startBranch: `startBranch {text, settings}` records the settings and emits the event, as the tool does. Check: `pnpm test:e2e extensions/coding-workflow/`.
-- [ ] #13 Result and parser: the result reads `Branch #<id> started <mode>; settings: task <raw input>; message <n> sent.`, `branchStarted` returns the settings from it, and a result without settings parses as today. Check: `pnpm test extensions/messages/` passes, with a test for it.
-- [ ] #14 Card: the "Started branch · coordinator" card shows one muted line under the mode, `task ULT-34.4`, with the raw input. Check: a preview round, approved by the user with a screenshot.
-- [ ] #15 Checks: `pnpm check` passes.
+- [x] #1 Record: with a test extension that registers `task`, `branch {settings: {task: 'X'}}` starts a branch whose `coding-workflow` settings document holds `{ task: <the value parse returned> }`. Check: `pnpm test:e2e extensions/coding-workflow/` passes, with a test for it.
+- [x] #2 Event: that start emits one `coding-workflow.branch-started` event with the branch id and the settings. Check: `pnpm test:e2e extensions/coding-workflow/`.
+- [x] #3 No settings, no record: a start without `settings` writes no settings document and emits no `coding-workflow.branch-started` event. Check: `pnpm test:e2e extensions/coding-workflow/`.
+- [x] #4 Unknown key: a key that no extension registered fails the call with `Unknown branch setting: <key>`, and no branch exists. Check: `pnpm test:e2e extensions/coding-workflow/`.
+- [x] #5 Parse refuses: a `parse` that throws fails the call with its message, and no branch exists. Check: `pnpm test:e2e extensions/coding-workflow/`.
+- [x] #6 Apply rolls back: an `apply` that throws rolls the start back, with no branch, no settings document and no event. Check: `pnpm test:e2e extensions/coding-workflow/`.
+- [x] #7 Entry gone at setup: an entry removed between `parse` and `setup` fails the start with `Unknown branch setting: <key>`, and no branch exists. Check: `pnpm test:e2e extensions/coding-workflow/`.
+- [x] #8 Tool text: the `settings` description of `branch` lists each registered entry as `<key>: <text>`, and no longer lists a key after its remover runs. Check: `pnpm test extensions/coding-workflow/` passes, with a test for it.
+- [x] #9 Duplicate key: a second `register` of a key that is already registered throws. Check: `pnpm test extensions/coding-workflow/`.
+- [x] #10 Release clears: after the `coding-workflow` `onRelease`, the list is empty, a remover called then does not throw, and a new `register` of the same key succeeds. Check: `pnpm test extensions/coding-workflow/`.
+- [x] #11 Rerun skips parse: a rerun of the same `branch` call after the fork does not call `parse` again. Check: `pnpm test:e2e extensions/coding-workflow/`.
+- [x] #12 startBranch: `startBranch {text, settings}` records the settings and emits the event, as the tool does. Check: `pnpm test:e2e extensions/coding-workflow/`.
+- [x] #13 Result and parser: the result reads `Branch #<id> started <mode>; settings: task <raw input>; message <n> sent.`, `branchStarted` returns the settings from it, and a result without settings parses as today. Check: `pnpm test extensions/messages/` passes, with a test for it.
+- [x] #14 Card: the "Started branch · coordinator" card shows one muted line under the mode, `task ULT-34.4`, with the raw input. Check: a preview round, approved by the user with a screenshot.
+- [x] #15 Checks: `pnpm check` passes.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -131,3 +131,13 @@ Implementation branch: #37950 (ultimate/2d418b-37950).
 Scope change approved by the user on 2026-12-06 in #37950 (message 523): the fake hosts of three existing tests gain the host members that coding-workflow now uses at construction. `extensions/messages/test/messages.test.ts` and `test/questions.test.ts` get `resource` and `onRelease`; `extensions/workspaces/test/e2e/workspaces-integration.test.ts` gets `onRelease`. Nothing else in those files changes.
 Card preview approved by the user on 2026-12-06 in #37950 (message 521): dark and light screenshots of the branch card with the `task ULT-34.4` line, next to a card without settings.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as `306a5c40` on `ulti-agent-main` in /repo/src from #37950, a merge of `3c08344c`. An extension registers a branch setting on `coding-workflow.branch-settings` with `{key, text, parse, apply?}`. `branch` and `startBranch` take one open `settings` object. `coding-workflow` writes the parsed values in its document in the fork transaction, then emits `coding-workflow.branch-started`. The result and the branch card show `task <raw input>`. `server/` did not change.
+
+Evidence on the landed commit in /repo/src: `vp check` passes (1123 files formatted, 980 files with no lint or type error); `extensions/coding-workflow/test/e2e/branch-settings.test.ts` passes 5 of 5; `extensions/coding-workflow/test/settings.test.ts` and `extensions/messages/test/web/messages.test.ts` pass; `extensions/messages` and `test/questions.test.ts` pass. The independent evidence and scope audit passed both verdicts: each of the 15 criteria has proof, and no change falls outside the approved scope or breaks a non-goal. The card preview was approved by the user in #37950 (message 521). One scope change was approved (message 523): three fake hosts gain host members that `coding-workflow` now uses at construction.
+
+Two failures exist in the landed tree and predate the landing: `extensions/coding-workflow/test/definitions.test.ts` expects a definition list that lacks `refinement-review` of the backlog extension (failing since `05ea5a43`), and 6 tests of `extensions/workspaces/test/e2e/workspaces-integration.test.ts` time out. Both fail the same way at `8bf0916e`, the commit before the merge. Divergence: one approved scope change, named above.
+<!-- SECTION:FINAL_SUMMARY:END -->
