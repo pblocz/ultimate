@@ -1,10 +1,10 @@
 ---
 id: ULT-34.6
 title: Add landing gates and a submit override to the lander
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-06T14:04:21Z'
-updated_date: '2026-12-07T19:51:50Z'
+updated_date: '2026-12-07T23:00:32Z'
 labels:
   - workflow
 milestone: m-0
