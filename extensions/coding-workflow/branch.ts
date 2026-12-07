@@ -78,6 +78,22 @@ export async function branchFolder(
   return { cwd, folder: cwd }
 }
 
+/**
+ * The folders a branch can start in, as the composer's drop-down lists them: the project root first, then each key of
+ * the project's `folders` setting that exists as a different folder, in the order of the setting. `name` is "Project
+ * root" for the root, the relative path for a folder inside it, and the absolute path for a folder outside it.
+ */
+export async function branchFolders(host: Pick<ExtensionHost, 'projectRoot' | 'projectSettings'>) {
+  const root = await realpath(host.projectRoot)
+  const folders = await readFolders(await host.projectSettings(), host.projectRoot)
+  return [
+    { path: root, name: 'Project root' },
+    ...[...folders.keys()]
+      .filter((path) => path !== root)
+      .map((path) => ({ path, name: isWithin(root, path) ? relative(root, path) : path })),
+  ]
+}
+
 /** The isolation a branch requires: the call's argument, then its coordinator's setting; else the provider's default. */
 export function branchRequirement(
   isolated: boolean | undefined,

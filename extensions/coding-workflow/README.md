@@ -15,8 +15,12 @@ messages, and schedules continue to work when this extension is absent.
 - Side-chat notes, and extra automation escalation messages when a coordinator is active.
 - The bundled `coordinator`, `worker`, `designer`, and `reviewer` definitions in `agents/`.
 - The Branch composer mode (`branchmode.tsx`): in the standing coordinator's own composer, the core's mode switch offers
-  Branch after Normal and Side chat. Enter calls the user-only `startBranch {text, family?, thinkingLevel?, settings?}`
-  (`start.ts`): it starts a coordinator branch of the coordinator's tree, as the `branch` tool does
+  Branch after Normal and Side chat. `branchFolders` lists the project root and the existing folders from `folders`.
+  If another folder is available, the toolbar shows a drop-down with Project root selected by default.
+  If the list fails, the drop-down shows the error and Send uses the project root.
+  Enter calls the user-only `startBranch {text, path?, family?, thinkingLevel?, settings?}` (`start.ts`).
+  It passes `path` only for a folder other than the project root.
+  The action starts a branch of the coordinator's tree, as the `branch` tool does
   (`coordinatorOf`, `configureCoordinator` in `branch.ts`), configured in the forking commit through lineage's `setup`,
   with the text as the user's own first input, and answers once that input is admitted; the composer then opens it.
   `Started.by` is the coordinator, which hears the branch's questions and landing. While Branch is chosen, the model
@@ -63,8 +67,7 @@ gets a checkout of that repository, its own lander and its own landing. The proj
 project's `folders` setting (`docs/settings.md`) lists the folders outside the project root that a branch can name, and
 gives the setup, checks and push of a repository other than the project's. A folder outside the project root that
 `folders` does not hold, or a path that is not a folder, fails before anything is written. The result names the folder
-when it is not the project root: `in a worktree of src`, `in the shared folder src: <reason>`. The composer's Branch
-mode always starts at the project root.
+when it is not the project root: `in a worktree of src`, `in the shared folder src: <reason>`.
 
 This extension does not need `workspaces`: a shared branch has no `workspace` tool, no submit step and no landing, and
 finishes with `conclude`. Without it, `setupGit` fails with `Enable workspaces to set up Git`, and

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, realpath, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fauxAssistantMessage } from '@earendil-works/pi-ai/providers/faux'
 import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
@@ -10,6 +10,7 @@ import { context } from '@ultimate/server/harness.ts'
 import { Metadata } from '@ultimate/server/metadata.ts'
 import { Branch, Roots } from '@ultimate/ext/lineage/api.ts'
 import { Started } from '@ultimate/ext/messages/api.ts'
+import { Workspaces } from '@ultimate/ext/workspaces/workspaces.ts'
 import { fauxServer, post, seedTally, sourceCopy, temp, until } from '@ultimate/test/helpers.ts'
 
 let ultimateRoot: string
@@ -31,7 +32,17 @@ const textOf = (content: unknown) =>
         .flatMap((part) => (part.type === 'text' ? [part.text!] : []))
         .join('')
 
-async function fixture({ git: repository = true }: { git?: boolean } = {}) {
+/**
+ * A server on a fresh project, a Git repository unless `git` is false. `setup` makes folders and files in the paths
+ * before the server starts, and returns the project's settings to write for it.
+ */
+async function fixture({
+  git: repository = true,
+  setup,
+}: {
+  git?: boolean
+  setup?: (paths: { home: string; projectRoot: string }) => Promise<object | undefined>
+} = {}) {
   const home = await temp('ultimate-start-branch-')
   const projectRoot = join(home, 'project')
   await mkdir(projectRoot)
@@ -42,6 +53,11 @@ async function fixture({ git: repository = true }: { git?: boolean } = {}) {
     await writeFile(join(projectRoot, 'README.md'), 'base\n')
     git(projectRoot, 'add', '.')
     git(projectRoot, 'commit', '-qm', 'base')
+  }
+  const settings = await setup?.({ home, projectRoot })
+  if (settings) {
+    await mkdir(join(projectRoot, '.ultimate'), { recursive: true })
+    await writeFile(join(projectRoot, '.ultimate/settings.json'), JSON.stringify(settings))
   }
   const server = await fauxServer({ ultimateRoot, home, userHome: home, projectRoot })
   servers.push(server)
@@ -73,8 +89,20 @@ async function fixture({ git: repository = true }: { git?: boolean } = {}) {
           .map((entry) => textOf(entry.model?.[0]?.content)),
       context,
     )
-  return { server, main, action, users, projectRoot }
+  return { server, main, action, users, projectRoot, home }
 }
+
+/** The isolation record of branch `id`: its checkout, or undefined while none is made. */
+const workspaceOf = (f: Awaited<ReturnType<typeof fixture>>, id: number) =>
+  f.server.harness
+    .snapshot(Workspaces, ROOT_CONVERSATION_ID, context)
+    .then((index) => index?.items[String(id)])
+
+/** The project's diagnostics that speak about the `folders` setting. */
+const folderDiagnostics = (f: Awaited<ReturnType<typeof fixture>>) =>
+  f.server.extensions.info
+    .diagnostics()
+    .then((all) => all.filter((message) => message.includes('folders')))
 
 it('starts an isolated coordinator branch with the user’s request as its first input', async () => {
   const f = await fixture()
@@ -156,4 +184,113 @@ it('refuses an empty request, another conversation, and an unknown family, start
     (await f.action('startBranch', { text: 'Work', thinkingLevel: 'max' })).data.error,
   ).toMatch(/does not support thinking level max/)
   expect(await count()).toBe(before)
+})
+
+it('lists the project root and the folders setting, leaving out a folder that is not there', async () => {
+  const f = await fixture({
+    git: false,
+    setup: async ({ home, projectRoot }) => {
+      await mkdir(join(projectRoot, 'docs'))
+      await mkdir(join(home, 'outside'))
+      return { folders: { docs: {}, gone: {}, [join(home, 'outside')]: {} } }
+    },
+  })
+  const listed = await f.action('branchFolders', null)
+  expect(listed.status).toBe(200)
+  expect(listed.data.error).toBeUndefined()
+  // The root first, then the setting's own order: a folder inside the project by its relative path, one outside it by
+  // its absolute path, and the folder that is not there left out.
+  const outside = await realpath(join(f.home, 'outside'))
+  expect(listed.data.result).toEqual([
+    { path: await realpath(f.projectRoot), name: 'Project root' },
+    { path: await realpath(join(f.projectRoot, 'docs')), name: 'docs' },
+    { path: outside, name: outside },
+  ])
+})
+
+it('starts a branch in the folder it is given, as the `branch` tool does', async () => {
+  const f = await fixture({
+    setup: async ({ projectRoot }) => {
+      await mkdir(join(projectRoot, 'docs'))
+      await writeFile(join(projectRoot, 'docs/guide.md'), 'guide\n')
+      git(projectRoot, 'add', '.')
+      git(projectRoot, 'commit', '-qm', 'docs')
+      return { folders: { docs: {} } }
+    },
+  })
+  const started = await f.action('startBranch', { text: 'Write the guide', path: 'docs' })
+  expect(started.status).toBe(200)
+  expect(started.data.error).toBeUndefined()
+  const id = started.data.result.id as number
+  const branch = (await f.server.harness.conversation(id as ConversationId, context))!
+  await branch.waitForIdle(context)
+  await until(async () => (await workspaceOf(f, id))?.state === 'ready')
+  const workspace = (await workspaceOf(f, id))!
+  // The checkout of the project's repository, its working folder that subfolder of the checkout.
+  expect(workspace.source).toBe(await realpath(f.projectRoot))
+  expect((await branch.agent(context)).cwd).toBe(join(workspace.path, 'docs'))
+})
+
+it('refuses a folder the `branch` tool refuses, and starts no branch', async () => {
+  const f = await fixture({
+    setup: async ({ home }) => {
+      await mkdir(join(home, 'outside'))
+    },
+  })
+  const count = async () =>
+    (await f.server.harness.commit((tx) => tx.scanConversations({}, 1000), context)).items.length
+  const before = await count()
+  expect((await f.action('startBranch', { text: 'Work', path: 'nope' })).data.error).toMatch(
+    /No folder at nope/,
+  )
+  expect((await f.action('startBranch', { text: 'Work', path: '../outside' })).data.error).toMatch(
+    /\.\.\/outside is outside the project; list it in the project's folders setting/,
+  )
+  expect(await count()).toBe(before)
+})
+
+it('reports a bad folders setting from its install, and drops it once the setting is fixed', async () => {
+  const f = await fixture({
+    git: false,
+    setup: async ({ projectRoot }) => {
+      await mkdir(join(projectRoot, 'docs'))
+      return { folders: { docs: {} } }
+    },
+  })
+  const settings = join(f.projectRoot, '.ultimate/settings.json')
+  expect(await folderDiagnostics(f)).toEqual([])
+  await writeFile(settings, JSON.stringify({ folders: [] }))
+  f.server.vite.watcher.emit('change', settings)
+  // The facet's install reads the setting, before any call to `branchFolders`.
+  await until(async () => (await folderDiagnostics(f)).length > 0)
+  expect((await folderDiagnostics(f))[0]).toMatch(/folders must map folders to their settings/)
+  // The facet still installs: its actions answer.
+  const defaults = await f.action('branchDefaults', {})
+  expect(defaults.status).toBe(200)
+  expect(defaults.data.result.error).toBeUndefined()
+  // The call fails with the setting's text.
+  const failed = await f.action('branchFolders', null)
+  expect(failed.data.error).toMatch(/folders must map folders to their settings/)
+  // A settings save reinstalls the facet, which drops the diagnostic and lists the folders again.
+  await writeFile(settings, JSON.stringify({ folders: { docs: {} } }))
+  f.server.vite.watcher.emit('change', settings)
+  await until(async () => (await folderDiagnostics(f)).length === 0)
+  const listed = await f.action('branchFolders', null)
+  expect(listed.data.result.map((folder: { name: string }) => folder.name)).toEqual([
+    'Project root',
+    'docs',
+  ])
+})
+
+it('raises no notice for a failed branchFolders call', async () => {
+  const f = await fixture({ git: false, setup: async () => ({ folders: [] }) })
+  await until(async () => (await folderDiagnostics(f)).length > 0)
+  const notices: string[] = []
+  f.server.events.listeners.add((name, data) => {
+    if (name === 'notice') notices.push(JSON.stringify(data))
+  })
+  const before = notices.length
+  const failed = await f.action('branchFolders', null)
+  expect(failed.data.error).toMatch(/folders must map folders to their settings/)
+  expect(notices.length).toBe(before)
 })

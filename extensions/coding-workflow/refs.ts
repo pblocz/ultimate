@@ -5,6 +5,8 @@ import { defineEvent } from '@ultimate/shared/events.ts'
 
 /** A branch's model family and thinking level when the user chose them; absent ones are the coordinator's. */
 export type BranchChoices = { family?: string; thinkingLevel?: string }
+/** A folder a branch can start in: its real path, and the name the user picks it by. */
+export type BranchFolder = { path: string; name: string }
 /** What a new coordinator branch runs on with those choices, or why it cannot start. */
 export type BranchDefaults = {
   family: string | null
@@ -19,12 +21,23 @@ export const BranchDefaultsAction = actionRef<BranchChoices, BranchDefaults>(
   'branchDefaults',
 )
 /**
- * `{text, family?, thinkingLevel?, settings?}` on @ultimate → `{id}`: start an isolated coordinator branch with the text
- * as the user's first input, resolved once that input is admitted. `settings` are branch settings that extensions
- * registered, by key, as the `branch` tool takes them. User-only.
+ * No arguments → the folders a branch can start in: the project root first, named "Project root", then the other
+ * existing folders from the project's `folders` setting, in the order of the setting. A folder inside the
+ * project root is named by its path relative to the root, one outside it by its absolute path. A bad `folders` setting
+ * fails with its text.
+ */
+export const BranchFoldersAction = actionRef<null, BranchFolder[]>(
+  'coding-workflow',
+  'branchFolders',
+)
+/**
+ * `{text, path?, family?, thinkingLevel?, settings?}` on @ultimate → `{id}`: start an isolated coordinator branch with
+ * the text as the user's first input, resolved once that input is admitted. `path` names the folder the branch works
+ * in, as the `branch` tool takes it; without it the branch starts at the project root. `settings` are branch settings
+ * that extensions registered, by key, as the `branch` tool takes them. User-only.
  */
 export const StartBranchAction = actionRef<
-  BranchChoices & { text: string; settings?: Record<string, JsonValue> },
+  BranchChoices & { text: string; path?: string; settings?: Record<string, JsonValue> },
   { id: number }
 >('coding-workflow', 'startBranch')
 
