@@ -1,8 +1,14 @@
 import { createHash } from 'node:crypto'
 import { readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, resolve } from 'node:path'
-import { defineExtension, defineTool } from '@earendil-works/pi-durable'
+import type { JsonValue } from '@earendil-works/chord/json'
+import { defineExtension, defineTool, section } from '@earendil-works/pi-durable'
 import { arr, int, obj, opt, str } from '@earendil-works/pi-schema'
+import {
+  BranchSettings,
+  BranchSettingsDoc,
+  BranchStarted,
+} from '@ultimate/ext/coding-workflow/api.ts'
 import { implementAction } from '@ultimate/lib/actions.ts'
 import { exec } from '@ultimate/lib/exec.ts'
 import { strEnum } from '@ultimate/lib/schema.ts'
@@ -219,7 +225,7 @@ async function cli(source: Source, cwd: string, ...args: string[]) {
   }
 }
 
-type TaskRecord = TaskDetail & { path: string; parentTaskId?: string | null }
+type TaskRecord = TaskDetail & { path: string; archived: boolean; parentTaskId?: string | null }
 
 async function viewTask(source: Source, root: string, id: string): Promise<TaskRecord> {
   const stdout = await cli(source, root, 'task', 'view', id, '--json')
@@ -520,8 +526,11 @@ const indexes = (values: unknown, field: string) =>
   })
 
 type WriteRequest = {
-  /** The operation inside the write queue, with the CLI bound to the located ledger. */
-  run: (backlog: (...args: string[]) => Promise<string>, root: string) => Promise<string>
+  /** The operation inside the write queue. Return a file to commit only that file, or undefined to skip the commit. */
+  run: (
+    backlog: (...args: string[]) => Promise<string>,
+    root: string,
+  ) => Promise<string | { stdout: string; file: string } | undefined>
   /** The commit subject: what changed, such as `Ledger: close ULT-10`. */
   subject: (stdout: string) => string
   /** The task a create made, read from the CLI's own words so the surface can open it. */
@@ -585,12 +594,18 @@ async function write(source: Source, request: WriteRequest): Promise<WriteResult
   return serial(source.host, await canonical(checkout), async () => {
     const paths = relative(checkout, root) || '.'
     const before = await changedPaths(source, checkout, paths)
-    const stdout = await request.run((...args) => cli(source, root, ...args), root)
+    const output = await request.run((...args) => cli(source, root, ...args), root)
+    const stdout = typeof output === 'string' ? output : (output?.stdout ?? '')
+    const file = typeof output === 'object' ? output.file : undefined
     const subject = request.subject(stdout)
     const task = request.task?.(stdout)
-    const touched = [...(await changedPaths(source, checkout, paths))].filter(
-      (path) => !before.has(path),
-    )
+    const touched =
+      output === undefined
+        ? []
+        : [...(await changedPaths(source, checkout, file ?? paths))].filter(
+            (path) => !before.has(path) && (!file || resolve(checkout, path) === file),
+          )
+    if (file && !touched.length) throw new Error('The task edit produced no change to commit.')
     const result: WriteResult = {
       subject,
       ledger: root,
@@ -793,6 +808,93 @@ export function backlogTool(host: Host) {
   })
 }
 
-export default function backlogExtension(host: Host) {
-  return defineExtension({ name: 'backlog', tools: [backlogTool(host)] })
+const TO_REFINE = 'To refine'
+const TO_IMPLEMENT = 'To implement'
+const IN_PROGRESS = 'In progress'
+
+async function activeTask(source: Source, root: string, id: string) {
+  const task = await viewTask(source, root, id)
+  if (task.archived) throw new Error(`Task ${task.id} is archived.`)
+  return task
+}
+
+async function parseBranchTask(source: Source, setting: JsonValue) {
+  const id = taskId(setting)
+  const { root } = await locate(source.run, source.host)
+  await ledgerConfig(root)
+  const task = await activeTask(source, root, id)
+  if (task.status === TO_REFINE) return { id: task.id, kind: 'refinement' }
+  if (task.status === TO_IMPLEMENT) return { id: task.id, kind: 'implementation' }
+  throw new Error(`Task ${task.id} has status ${task.status}. Use ${TO_REFINE} or ${TO_IMPLEMENT}.`)
+}
+
+function branchTask(setting: JsonValue | undefined) {
+  if (!setting || typeof setting !== 'object' || Array.isArray(setting)) return undefined
+  const { id, kind } = setting
+  if (
+    typeof id === 'string' &&
+    TASK_ID.test(id) &&
+    (kind === 'refinement' || kind === 'implementation')
+  ) {
+    return { id, kind }
+  }
+  return undefined
+}
+
+export default function backlogExtension(host: ExtensionHost) {
+  host.want(BranchSettings)
+  let unregister: (() => void) | undefined
+  host.onOpen(async () => {
+    unregister?.()
+    unregister = host.want(BranchSettings)?.register({
+      key: 'task',
+      text: 'Backlog task ID in To refine or To implement, such as ULT-1.',
+      parse: (setting, ctx) => parseBranchTask(toolSource(host, ctx.abortSignal), setting),
+    })
+  })
+  host.onClose(async () => unregister?.())
+  host.react('start-task', [BranchStarted], async (_tx, { data: { branch, settings } }) => {
+    const link = branchTask(settings.task)
+    if (link?.kind !== 'implementation') return
+    const { id } = link
+    const source = toolSource(host)
+    try {
+      await write(source, {
+        run: async (backlog, root) => {
+          const task = await activeTask(source, root, id)
+          if (task.status === IN_PROGRESS) return undefined
+          if (task.status !== TO_IMPLEMENT)
+            throw new Error(`Expected ${TO_IMPLEMENT}, but the task has status ${task.status}.`)
+          const path = resolve(dirname(root), task.path)
+          // The write path leaves pre-existing changes out of its commit. Do not edit a file it cannot commit.
+          if ((await changedPaths(source, root, path)).size)
+            throw new Error('The task file has uncommitted changes.')
+          const stdout = await backlog('task', 'edit', id, '-s', IN_PROGRESS)
+          return { stdout, file: path }
+        },
+        subject: () => `Ledger: edit ${id} - status ${IN_PROGRESS}`,
+      })
+    } catch (error) {
+      // Advance the event cursor after the notice. Do not retry a failed write.
+      host.notice(
+        `Backlog: branch #${branch} could not move task ${id} to ${IN_PROGRESS}: ${reasonOf(error) || String(error)}`,
+      )
+    }
+  })
+  return defineExtension({
+    name: 'backlog',
+    tools: [backlogTool(host)],
+    sections: [
+      section('ledger_task', async (input, ctx) => {
+        const settings = await host.harness().snapshot(BranchSettingsDoc, input.conversationId, ctx)
+        const link = branchTask(settings?.task)
+        if (!link) return undefined
+        const guidance =
+          link.kind === 'refinement'
+            ? 'Use the `refine-task` skill. Do not write code.'
+            : `Read the approved task with \`ultimate.action('backlog', 'task', '${link.id}')\` before work starts.`
+        return `Ledger task: ${link.id} (${link.kind}). ${guidance}`
+      }),
+    ],
+  })
 }

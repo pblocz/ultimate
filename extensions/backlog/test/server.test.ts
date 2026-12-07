@@ -4,12 +4,16 @@ import type { ExecFileOptions } from 'node:child_process'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 import { promisify } from 'node:util'
+import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import type { Context } from '@earendil-works/chord/context'
-import type { ToolExecutionApi } from '@earendil-works/pi-durable'
+import type { ToolExecutionApi, Tx } from '@earendil-works/pi-durable'
+import { BranchSettings, BranchStarted } from '@ultimate/ext/coding-workflow/api.ts'
+import type { BranchSetting } from '@ultimate/ext/coding-workflow/api.ts'
 import { exec } from '@ultimate/lib/exec.ts'
+import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { temp } from '@ultimate/test/helpers.ts'
 import { describe, expect, it, vi } from 'vitest'
-import { actions, backlogTool } from '../server.ts'
+import backlogExtension, { actions, backlogTool } from '../server.ts'
 import type { WriteResult } from '../refs.ts'
 
 vi.mock('@ultimate/lib/exec.ts', async (original) => ({
@@ -545,6 +549,120 @@ describe('Backlog writes', () => {
     await expect(call({ action: 'create', title: '--help' })).rejects.toThrow(
       'title must not start with "-"',
     )
+  })
+})
+
+async function branchLedger() {
+  const root = await repository()
+  const ledger = await ledgerIn(root)
+  const id = 'WORK-2'
+  const file = join(ledger, 'tasks', 'work-2.md')
+  const setStatus = (next: string) => writeFile(file, next)
+  const readStatus = () => readFile(file, 'utf8')
+  await setStatus('To implement')
+  await git(root, 'add', '--', file)
+  await git(root, 'commit', '-qm', 'Implementation task')
+  const head = () => shortHead(root)
+  const edit = vi.fn<Script>(async (args) => {
+    expect(args).toEqual(['task', 'edit', id, '-s', 'In progress'])
+    await setStatus('In progress')
+    return `Updated task ${id}`
+  })
+  vi.mocked(exec).mockImplementation(
+    runner(async (args, cwd) => {
+      if (args[1] === 'view' && args[2].toUpperCase() === id)
+        return JSON.stringify({
+          kind: 'task-view',
+          task: { id, status: await readStatus(), path: relative(root, file), archived: false },
+        })
+      return edit(args, cwd)
+    }),
+  )
+  const unregister = vi.fn<() => void>()
+  const register = vi.fn<(entry: BranchSetting) => () => void>(() => unregister)
+  const notice = vi.fn<ExtensionHost['notice']>()
+  const react = vi.fn<ExtensionHost['react']>()
+  const onOpen = vi.fn<ExtensionHost['onOpen']>()
+  const onClose = vi.fn<ExtensionHost['onClose']>()
+  backlogExtension({
+    ...hostFor(root),
+    want: (token: unknown) => token === BranchSettings ? { register } : undefined,
+    onOpen,
+    onClose,
+    react,
+    notice,
+  } as unknown as ExtensionHost)
+  expect(register).not.toHaveBeenCalled()
+  await onOpen.mock.calls[0][0]()
+  const [setting] = register.mock.calls[0]
+  const [, tokens, handler] = react.mock.calls[0]
+  expect(tokens).toEqual([BranchStarted])
+  return {
+    id, root, head, edit, setStatus, readStatus, notice, unregister,
+    close: () => onClose.mock.calls[0][0](),
+    parse: (value: string) => setting.parse(value, BACKGROUND_CONTEXT),
+    started: (branch: number) => handler({} as Tx, {
+      id: branch,
+      name: BranchStarted.name,
+      kind: BranchStarted.kind,
+      v: BranchStarted.version,
+      at: '2026-01-01T00:00:00Z',
+      data: { branch, settings: { task: { id, kind: 'implementation' } } },
+    }),
+  }
+}
+
+describe('Backlog task branch starts', () => {
+  it('checks the task without a write and removes the setting on close', async () => {
+    const ledger = await branchLedger()
+    const before = await ledger.head()
+    await expect(ledger.parse('--help')).rejects.toThrow('Expected a Backlog task ID')
+    await expect(ledger.parse('work-2')).resolves.toEqual({ id: ledger.id, kind: 'implementation' })
+    expect(await ledger.head()).toBe(before)
+    expect(await status(ledger.root)).toBe('')
+    expect(ledger.edit).not.toHaveBeenCalled()
+    await ledger.close()
+    expect(ledger.unregister).toHaveBeenCalledOnce()
+  })
+
+  it('reports a late status change without replacing it', async () => {
+    const ledger = await branchLedger()
+    await ledger.parse(ledger.id)
+    await ledger.setStatus('Done')
+    await git(ledger.root, 'commit', '-qam', 'Close the task')
+    const before = await ledger.head()
+
+    await ledger.started(41)
+
+    expect(await ledger.readStatus()).toBe('Done')
+    expect(await ledger.head()).toBe(before)
+    expect(ledger.edit).not.toHaveBeenCalled()
+    expect(ledger.notice).toHaveBeenCalledExactlyOnceWith(
+      expect.stringMatching(/branch #41.*WORK-2.*status Done/),
+    )
+  })
+
+  it('reports a failed write, processes the next event, and makes no commit on replay', async () => {
+    const ledger = await branchLedger()
+    ledger.edit.mockRejectedValueOnce(new Error('Cannot write the task'))
+    const before = await ledger.head()
+
+    await ledger.started(42)
+    expect(ledger.edit).toHaveBeenCalledOnce()
+    expect(await ledger.head()).toBe(before)
+    expect(ledger.notice).toHaveBeenCalledExactlyOnceWith(
+      expect.stringMatching(/branch #42.*WORK-2.*Cannot write the task/),
+    )
+
+    await ledger.started(43)
+    const committed = await ledger.head()
+    expect(committed).not.toBe(before)
+    expect(await ledger.readStatus()).toBe('In progress')
+
+    await ledger.started(43)
+    expect(await ledger.head()).toBe(committed)
+    expect(ledger.edit).toHaveBeenCalledTimes(2)
+    expect(ledger.notice).toHaveBeenCalledOnce()
   })
 })
 

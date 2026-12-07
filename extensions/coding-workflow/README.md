@@ -92,9 +92,10 @@ the tool; without entries it says that no settings are available. A start runs i
    (`BranchSettingsDoc`), each entry's `apply` runs, and `coding-workflow.branch-started` (`BranchStarted`,
    `{ branch, settings }`) is emitted. A throw from `apply` rolls back the whole start.
 
-`apply` runs after the fork's first table write, so it can use only documents and `emit`: a table read throws. Put Git,
-file and process work in a `host.react` reactor on `BranchStarted`, never in `parse` or `apply`. A start without settings
-writes no document and emits no event. The result names the raw values after the mode,
+`apply` runs after the fork's first table write, so it can use only documents and `emit`: a table read throws.
+`parse` can read external state, such as a task in a ledger. Put writes to external state in a `host.react` reactor on
+`BranchStarted`, after the fork commits. Do not make those writes in `parse` or `apply`.
+A start without settings writes no document and emits no event. The result names the raw values after the mode,
 `Branch #12 started in a worktree; settings: task ULT-1; message 5 sent.`: a string as it is, another value as compact
 JSON, several keys separated by `, `. The branch card shows them on one muted line under its header.
 
