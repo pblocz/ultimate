@@ -1,10 +1,10 @@
 ---
 id: ULT-46
 title: Pick the folder of a branch in the composer Branch mode
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-06T18:07:02Z'
-updated_date: '2026-12-07T02:27:36Z'
+updated_date: '2026-12-07T02:44:28Z'
 labels:
   - coding-workflow
   - workspaces
