@@ -46,6 +46,7 @@ import {
   unlanded,
 } from './submodules.ts'
 import { contains, createLander, landerCheckout, landerPath, legacyReport, log } from './lander.ts'
+import { GateRecord, gatesOf, overrideReasons, overrideRefusal, recordSubmission } from './gates.ts'
 import { isolation, landingRepository, repositoryOf, unlisted } from './repository.ts'
 import { readFolders } from '@ultimate/lib/folders-settings.ts'
 import type {
@@ -941,12 +942,15 @@ export function workspaces(host: Host) {
     divergence: string,
     context: Context,
     wait?: SubmitWait,
+    /** The reasons an override submit names for the gates that failed its normal submit, by gate ID. */
+    override?: Record<string, string>,
   ): Promise<SubmitResult> {
     if (!divergence?.trim())
       throw new Error(
         "Submitting requires divergence: describe changes from the original request, or say 'None'.",
       )
     divergence = divergence.trim()
+    const reasons = overrideReasons(override)
     const workspace = await get(id, context)
     if (!workspace) throw new Error('Conversation has no workspace')
     if (workspace.state !== 'ready') throw new Error(`Workspace is ${workspace.state}`)
@@ -977,6 +981,7 @@ export function workspaces(host: Host) {
         throw new Error('Only a top-level main conversation submits its own workspace')
       const { source, target } = index.items[String(id)]
       // Reads first: a transaction cannot read tables after its first write.
+      const record = await tx.doc(GateRecord, id)
       const running = await activeLander(tx, index, source)
       const legacy = legacyReport(source, running?.state.checkpoint)
       const queued = index.queue.find(
@@ -987,6 +992,13 @@ export function workspaces(host: Host) {
       )
       const resumed =
         !queued && legacy?.conversationId === id && legacy.tip === tip ? legacy : undefined
+      // Only a new queue entry captures gates or uses the latest normal verdict to admit an override.
+      const captured = queued || resumed ? [] : [...gatesOf(host).keys()]
+      const request = { tip, source, target }
+      if (reasons && !queued && !resumed) {
+        const refusal = overrideRefusal(record, request, reasons, (gate) => captured.includes(gate))
+        if (refusal) throw new Error(refusal)
+      }
       const previous = (queued ?? resumed)?.wait
       if (wait && previous && (previous.task !== wait.task || previous.key !== wait.key)) {
         const tool = await tx.task(previous.task)
@@ -1013,12 +1025,17 @@ export function workspaces(host: Host) {
           state: 'queued' as const,
           ...(subject ? { subject } : {}),
           steps: [],
+          gates: captured,
+          ...(reasons ? { override: reasons } : {}),
         }
       if (wait) entry.wait = wait
       if (resumed) index.queue.unshift(resumed)
       else if (!queued) {
         await log(tx, lander, entry, { step: 'queued' })
         index.queue.push(entry)
+        // Only a submission that enters the queue counts: an identical call takes over its wait without a new attempt,
+        // and never changes the reasons it submitted.
+        recordSubmission(record, request, entry.id, reasons !== undefined)
       }
       if (!running) await startLander(tx, index, source)
       const position = index.queue

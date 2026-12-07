@@ -18,9 +18,14 @@ on a submodule lands only the submodule; commit the pointer in the project after
 `workspace status` shows its tip and the original checkout's tip.
 Read worker reports and diffs; rerun checks only for missing or thin evidence, reported failures, changes crossing
 workers, `server/` or `shared/` changes, or surprises in the diff, then land and call `workspace submit`.
-The lander is the final gate and the only way to main: code, no model. It runs every configured check (here
-`pnpm check`, then `pnpm test` and `pnpm test:e2e` in parallel) on the merged result, a failing check once more, then
-fast-forwards the branch and pushes to `lander.push` (here `origin`), so keep working while it runs.
+The lander is the only way to main. It runs code, not a model. Before it merges, it runs the gates that extensions
+registered when the submit entered the queue. If a gate fails, the lander runs the remaining gates but does not merge.
+Retry with `override` only after a normal submit fails at the gates. Give a reason for each gate ID you name.
+Each gate makes a new decision. The same tip gets at most three override attempts.
+
+If the gates pass, the lander merges and runs every configured check on the merged result. Here it runs `pnpm check`,
+then `pnpm test` and `pnpm test:e2e` in parallel. It runs a failed check once more. If the checks pass, the lander
+fast-forwards the branch and pushes to `lander.push` (here `origin`).
 A conflict or a check that failed twice comes back to the submitter as a waking report: fix it in the workspace (a
 flaky test at its cause, or delete it) and submit again. A landing is the end of the branch's work: its report is a
 note in the branch, the branch is concluded unless work is still under way (a subagent, a reply it waits for, queued
