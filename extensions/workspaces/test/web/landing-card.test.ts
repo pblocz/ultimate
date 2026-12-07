@@ -209,7 +209,6 @@ it('lists the reasons the submission overrode, by gate ID, in the outcome detail
   expect(html).toContain('Override reasons')
   expect(html).toContain('the user allowed it')
   // One row for the gate: its result and message, not its running line.
-  // One row for the gate: its result and message, not its running line.
   expect(html).toContain('audit')
   expect(html).toContain('blocked')
   expect(html).toContain('no link')
