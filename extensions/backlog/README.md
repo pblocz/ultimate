@@ -98,7 +98,7 @@ Use the canonical task ID. The text filter matches part of the event data, so co
 
 ## Refining an idea into a task
 
-The extension ships the `refine-task` skill in `skills/refine-task/`. It turns a task in the idea state into a task that an implementer can follow without a conversation, and it ends with one approval ask. The skill holds the Definition of Ready of ULT-34: an outcome in one sentence, non-goals as commands, numbered closed decisions, the files the work may change, a boundary diagram for more than one component, and one acceptance criterion per requirement with the check that proves it.
+The extension ships the `refine-task` skill in `skills/refine-task/`. It turns a task in the idea state into a task that an implementer can follow without a conversation, and it ends with one approval ask. The skill holds the Definition of Ready of ULT-34. `skills/refine-task/assets/ready-task.md` holds the current format of a ready task, and Step 5 of `skills/refine-task/SKILL.md` holds the rule for each part.
 
 The method follows the `brainstorming` skill of `obra/superpowers`: read the project before the first question, play the request back, lay out how the idea is cut into tasks, size the work, and gate the write on the user's click. `SKILL.md` holds the mapping.
 

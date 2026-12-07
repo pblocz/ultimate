@@ -11,7 +11,7 @@ description: >
 
 # Refine a task
 
-A task in the idea state is not ready to build. Someone has to turn the idea into a scope that an implementer can follow without a conversation: what will be true, what is out of scope, which questions are closed, which files may change, and how each requirement is proved. This skill does that work, then asks for one approval. The click is the gate: nothing moves to implementation before it.
+A task in the idea state is not ready to build. Someone has to turn the idea into a scope that an implementer can follow without a conversation: what fails today, what will be true, how the selected solution gets there, what is out of scope, which questions are closed, which files may change, and how each requirement is proved. This skill does that work, then asks for one approval. The click is the gate: nothing moves to implementation before it.
 
 The method comes from the `brainstorming` skill of `obra/superpowers`, mapped onto the ledger:
 
@@ -56,7 +56,7 @@ If the `backlog` actions are not available, read the task file with `backlog tas
 
 Ask one question at a time. Use plain language and the user's own words.
 
-If the task does not say why the work matters and what success looks like, that is the first question. Ask it open, with nothing to pick from. Their answer carries the intent that your options cannot.
+If the task does not say why the work matters and what success looks like, that is the first question. Ask it open, with nothing to pick from. Their answer carries the intent that your options cannot. Ask about the problem, what fails today and who it affects, only when the record leaves it unclear.
 
 Once the why is known, and a decision has named choices, sketch each choice with what it trades off and your pick.
 
@@ -66,7 +66,7 @@ Where to put something and how to show it are decisions too. Ask them. A fact th
 
 The asks come in this order, and each one waits for its answer:
 
-1. The why, when the task does not hold it.
+1. The why, when the task does not hold it, and the problem, when the record leaves it unclear.
 2. Your own proposals, one at a time.
 3. The cuts (Step 3).
 4. The open questions from the draft and the review, one subject in each ask (Step 6).
@@ -102,16 +102,25 @@ If the work grows at any step, the review included, stop. Say so in a message of
 
 ## Step 5: Draft the ready task
 
-Copy the shape from `assets/ready-task.md`. Every part has a job, and the user must be able to check the whole task in two minutes:
+Copy the shape from `assets/ready-task.md`. It has six sections, in this order: Problem, Outcome, Approach, Scope, Decisions, Acceptance criteria. The task goes from the problem down to the files and the checks, and every part has a job.
 
-- **Why**, in the user's words: the reason and what success looks like.
+The user must be able to check Problem, Approach and Scope in two minutes. The target does not apply to the whole ledger record. When the task needs longer supporting material, such as a log or a long list of sources, put it after the task definition, at the end of the plan.
+
+Add an optional detail only if it changes what the implementer builds, may do, or must prove. Omit an optional detail that does not apply.
+
+- **Problem**: what fails today, and who it affects. Optional detail: a concrete case, or the source that shows it.
+  - **Why**, in the user's words: the reason and what success looks like.
 - **Outcome**, in one sentence: what will be true when the work lands.
-- **Size**: one branch, or the split that the user agreed.
-- **Non-goals**, as "Do not" commands. Include the result that would make this a failure even if it works. When a sibling task owns the change, name it.
-- **Decisions**, numbered, each closing one question. Mark each `user`, with the task or the conversation where the user closed it. A mechanism under a user decision is a decision too: ask it as its own question. A fact that the code answers is not a decision: put it in the context of the decision that it supports. A recommendation that waits for the user is an open question, not a decision.
-- **Files**, one line per file or folder that the work may change, and what changes there. This is the scope; the implementer asks before touching anything else. Name the repository when it is not the one that holds the ledger. A dependency change names the manifest and the lock file.
-- **Boundary**, a small mermaid diagram, only when the work touches more than one component (Step 4). Name each box, and the arrow that carries the change between them.
-- **Acceptance criteria**, one requirement each, and with each one the check that proves it: a command, a test, or an observation on the running app. A criterion without a check is not a criterion.
+- **Approach**: a short account of how the selected solution achieves the Outcome, before Scope gives the file details. Name the existing code or pattern to reuse when the choice affects the work. The Approach does not need to cite Decision numbers. It follows from the decisions, so it gets no ask of its own.
+- **Scope**: the limits of the work. Optional detail: a specific limit, such as a size, a count or a version.
+  - **Size**: one branch, or the split that the user agreed.
+  - **Non-goals**, as "Do not" commands. Include the result that would make this a failure even if it works. When a sibling task owns the change, name it.
+  - **Unchanged**, only when it matters: the existing behavior that must stay the same. If the behavior needs a regression check, add an acceptance criterion for it.
+  - **Files**, one line per file or folder that the work may change, and what changes there. This is the scope; the implementer asks before touching anything else. Name the repository when it is not the one that holds the ledger. A dependency change names the manifest and the lock file.
+  - **Boundary**, a small mermaid diagram, only when the work touches more than one component (Step 4). Name each box, and the arrow that carries the change between them.
+- **Decisions**, numbered, each closing one question. Mark each `user`, with the task or the conversation where the user closed it. A mechanism under a user decision is a decision too: ask it as its own question. A fact that the code answers is not a decision: put it in the context of the decision that it supports. A recommendation that waits for the user is an open question, not a decision. When a rejected approach explains the user's choice, give the key trade-off in that decision. The cuts that you drop still go into the notes (Step 8).
+- **Acceptance criteria**, in plain language, one requirement each, and with each one a repeatable check that proves it: a command, a test, or an observation on the running app. A criterion without a check is not a criterion. The criteria go in the acceptance criteria field, separate from the plan. Optional detail: the proof needed, such as the evidence that the run must return.
+
 One name for each thing, from the task to the criteria. One requirement in each criterion. A criterion that holds two requirements cannot be proved.
 
 A check gives the same answer each time it runs: no count that the work itself changes, and no state that it leaves behind. Prefer "prints nothing" to "prints 33". If a check needs a tool that this machine does not have, say so in the criterion.
@@ -134,7 +143,7 @@ It reads the draft as the implementer, cannot ask anyone, and returns the questi
 - **Answered** by the code, the docs or the ledger: write the answer into the draft, and name the source. Show it as the context of the ask that it supports.
 - **A decision for the user:** every other finding. Ask each one as its own question, most important first, and wait for each answer.
 
-If the findings grow the scope, go back to Step 4 before you ask anything else.
+Resolve each finding with the smallest change that meets the agreed scope. If a finding needs more scope, such as an extra feature, do not add it to the draft. Ask it as a separate decision first. If the user agrees and the size grows, go back to Step 4 before you ask anything else.
 
 Run the review once per draft. When it answers `Nothing important is left`, go on.
 
@@ -144,7 +153,7 @@ If the `subagent` tool is not available, read the draft yourself with the agent'
 
 Ask for the approval only when no decision is open, and the user answered the asks of the non-goals, the Files list and the criteria.
 
-The approval is one `ask_user` call. Its text holds a short summary: the outcome, the size and one line for each approved decision. Its one question is "Approve ULT-n as ready to implement?", with two options: approve, and change. Say in the question what the click does: it records the approval and moves the task on.
+The approval is one `ask_user` call. Its text holds a short summary: the outcome, the selected approach, the size and one line for each approved decision. Its one question is "Approve ULT-n as ready to implement?", with two options: approve, and change. Say in the question what the click does: it records the approval and moves the task on.
 
 Do not send the draft or the summary in a separate message before the ask. `report_user` ends your turn, and the ask then does not go out.
 
@@ -196,6 +205,7 @@ Report the task ID, the number of criteria, the files the work may change, and w
 | "The review is slow, so I will skip it" | It is one subagent. Run it once. |
 | "I will put the open points in one report" | Ask each one as its own question. |
 | "The review settled it, so I will decide it" | If it is not answered by the code, the docs or the ledger, ask it. |
+| "The reviewer proposed a good extra, so I will add it" | Keep the fix within the agreed scope. Ask the extra as a separate decision. |
 | "I will show the draft, then ask" | Ask the approval in one `ask_user` call with the short summary in its text. |
 | "I will ask these decisions together" | Ask each one as soon as it comes up, one at a time. |
 
@@ -203,4 +213,4 @@ Report the task ID, the number of criteria, the files the work may change, and w
 
 | File | Contents | Read when |
 |---|---|---|
-| `assets/ready-task.md` | The template of a ready task, in field order | Step 5, every refinement |
+| `assets/ready-task.md` | The template of a ready task, in section order | Step 5, every refinement |
