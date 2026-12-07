@@ -1,10 +1,10 @@
 ---
 id: ULT-57
 title: Align the ready task template with the research on a good task
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-07T02:08:51Z'
-updated_date: '2026-12-07T13:40:34Z'
+updated_date: '2026-12-07T13:43:23Z'
 labels:
   - ledger
   - skills
