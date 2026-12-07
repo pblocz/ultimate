@@ -104,7 +104,7 @@ If the work grows at any step, the review included, stop. Say so in a message of
 
 Copy the shape from `assets/ready-task.md`. It has six sections, in this order: Problem, Outcome, Approach, Scope, Decisions, Acceptance criteria. The task goes from the problem down to the files and the checks, and every part has a job.
 
-The user must be able to check Problem, Approach and Scope in two minutes. The target does not apply to the whole ledger record. When the task needs longer supporting material, such as a log or a long list of sources, put it after the task definition, at the end of the plan.
+The user must be able to check Problem, Approach and Scope in two minutes. The target does not apply to the whole ledger record. When the task needs longer supporting material, such as a log or a long list of sources, put it after the task definition.
 
 Add an optional detail only if it changes what the implementer builds, may do, or must prove. Omit an optional detail that does not apply.
 
@@ -143,7 +143,7 @@ It reads the draft as the implementer, cannot ask anyone, and returns the questi
 - **Answered** by the code, the docs or the ledger: write the answer into the draft, and name the source. Show it as the context of the ask that it supports.
 - **A decision for the user:** every other finding. Ask each one as its own question, most important first, and wait for each answer.
 
-Resolve each finding with the smallest change that meets the agreed scope. If a finding needs more scope, such as an extra feature, do not add it to the draft. Ask it as a separate decision first. If the user agrees and the size grows, go back to Step 4 before you ask anything else.
+Resolve each finding with the smallest change that meets the agreed scope. If a finding needs more scope, such as an extra feature, do not add it to the draft. Ask it as a separate decision first. If the user agrees, the work grows: go back to Step 4 before you ask anything else.
 
 Run the review once per draft. When it answers `Nothing important is left`, go on.
 

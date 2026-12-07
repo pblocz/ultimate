@@ -41,7 +41,7 @@ flowchart LR
 
 ### Acceptance criteria
 
-One requirement each, in plain language, with a repeatable check that proves it. These go in the acceptance criteria field, not in the plan, one line each.
+One requirement each, in plain language, with a repeatable check that proves it. This section goes in the acceptance criteria field, not in the plan, one criterion per line.
 
 1. <what will be true>. Check: `<command, test or observation>`
 2. <what will be true>. Check: `<command, test or observation>`
