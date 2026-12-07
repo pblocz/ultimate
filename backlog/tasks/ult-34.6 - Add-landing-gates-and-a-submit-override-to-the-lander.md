@@ -4,7 +4,7 @@ title: Add landing gates and a submit override to the lander
 status: Done
 assignee: []
 created_date: '2026-12-06T14:04:21Z'
-updated_date: '2026-12-07T23:38:30Z'
+updated_date: '2026-12-07T23:45:25Z'
 labels:
   - workflow
 milestone: m-0
@@ -160,7 +160,22 @@ Implementation plan reference: #50356 E1. The plan tracks work and does not chan
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Landed as `ce6544b8` on `ulti-agent-main` from #50356. Extensions can register pre-merge gates and add details to the shared landing card. A blocked normal submit permits up to three override attempts on the same tip. Each gate receives only its own reason. Overrides do not skip the gates, merge, or shell checks. No scope divergence.
+Landed as `ce6544b8` on `ulti-agent-main` in `/repo/src` (merge of `ce4cde3` from #50356). Not pushed.
 
-`pnpm check` passed. The Workspaces fast suite passed 24 tests, including 5 gate tests and 7 card tests. `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` passed 131 tests with `ps` supplied from scratch procps for the existing Git-hook tests. The live preview proved criteria 7 and 17. The user approved it on card #920. Reviewer #53489 verified evidence for all 30 criteria and approved the final scope. The landed files match the verified worktree files.
+**What changed (16 files, all inside the approved scope):**
+- `extensions/workspaces/gates.ts` (new): the gate registry, the ten-minute deadline, per-tip attempt counts, and the block result that names each failed gate, its message, the retry with `override`, and the attempts left.
+- `lander.ts`, `server.ts`, `workspaces.ts`, `api.ts`, `refs.ts`, `types.ts`: gates run before the merge, the submit takes `override` reasons by gate ID, and `workspaces.landed` carries them.
+- `landing.tsx`, `log.tsx`, `steps.tsx`, `ui.tsx`: one progress row per gate in the submit card and the lander log, and the `LandingCardAdditions` point below the built-in details.
+- `README.md` and `docs/worktrees.md`: the gate contract, the override rules, and the retry limit.
+
+**Evidence on the landed tree:**
+- `vp check`: 1127 files formatted, no lint or type error in 985 files.
+- `extensions/workspaces/test/gates.test.ts`: 5 passed. `extensions/workspaces/test/web/landing-card.test.ts`: 7 passed.
+- `extensions/workspaces/test/e2e/workspaces-integration.test.ts`: 131 passed. These tests need the `ps` binary, which this container lacks; the run used a scratch `procps` shim on `PATH`. Without it, the six tests that use the `holdGit` helper fail, and no test of the change fails.
+- Criteria 7 and 17: the preview, approved by the user on card 920.
+- Independent read-only audit on Opus 5.5: APPROVED for the range to `87a9f7b7` and for the follow-up to `ce4cde3b`.
+
+**Divergence:** none against the approved scope. The gate decides whether an override passes; no user approval card and no Backlog record of an override, as approved.
+
+**Pending:** `ulti-agent-main` is not pushed, and the `src` pointer in `/repo` is not committed. ULT-64 still blocks ULT-34.10.
 <!-- SECTION:FINAL_SUMMARY:END -->
