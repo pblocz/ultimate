@@ -4,7 +4,7 @@ title: Start a branch with a ledger task and link the two
 status: In progress
 assignee: []
 created_date: '2026-12-06T14:04:21Z'
-updated_date: '2026-12-07T01:51:29Z'
+updated_date: '2026-12-07T02:00:51Z'
 labels:
   - workflow
 milestone: m-0
@@ -101,6 +101,7 @@ Known scope:
 - `extensions/backlog/skills/ledger/SKILL.md`: document task branch start and the return to refinement.
 - `extensions/coding-workflow/api.ts`: clarify the comment about reads and writes.
 - `extensions/coding-workflow/README.md`: make the same clarification in the contract text.
+- `extensions/coding-workflow/test/e2e/branch-settings.test.ts`: give the test extension its own settings key and keep the existing tests.
 
 **Boundary:**
 ```mermaid
@@ -124,4 +125,6 @@ Rejected: add a separate branch type parameter: the ledger status selects the br
 Rejected: retry a failed status write: one failure would delay later updates.
 
 Implementation branch: #41066.
+
+Scope change approved by the user in #41066 (question 617): add the coding-workflow branch settings test file to the Files list for criterion 25. Give the test extension its own settings key to avoid a collision with Backlog. Keep the existing tests and production behavior. Milestone m-0 and dependencies ULT-34.1 and ULT-34.4 stay the same.
 <!-- SECTION:NOTES:END -->
