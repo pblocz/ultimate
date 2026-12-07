@@ -1,10 +1,10 @@
 ---
 id: ULT-34.6
 title: Add landing gates and a submit override to the lander
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-06T14:04:21Z'
-updated_date: '2026-12-07T23:00:56Z'
+updated_date: '2026-12-07T23:38:30Z'
 labels:
   - workflow
 milestone: m-0
@@ -27,44 +27,44 @@ The user refined the override in #46709: submit normally first. If a gate fails,
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 More than one extension can register a gate. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` passes, with two test gate providers.
-- [ ] #2 A gate failure prevents the lander from reaching the merge. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` passes, in which a gate blocks a normal submit.
-- [ ] #3 A gate block does not stop the remaining gates from running. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` passes, and its result names both failed gate IDs.
-- [ ] #4 A technical gate failure has an error result in the lander steps. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` passes, with a gate that throws.
-- [ ] #5 A technical gate failure sends a warning notice. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` passes, and the notice names the failed gate.
-- [ ] #6 A gate that gives no verdict stops holding the queue after ten minutes. Check: `pnpm test extensions/workspaces/test/gates.test.ts` advances fake timers to the deadline, and the lander moves on with a technical error.
-- [ ] #7 The submit card and the lander log show one progress row per gate by ID. Check: in the preview, a running gate becomes a pass or failure row in both places.
-- [ ] #8 A normal submit without gates still lands. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` passes, on the existing landing test with no providers.
-- [ ] #9 An override without a prior normal gate failure is rejected before it enters the queue. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` submits an override first, and the call fails.
-- [ ] #10 An override cannot use a gate failure from a different commit tip. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` blocks a normal submit, changes the tip, and the override call fails.
-- [ ] #11 A gate receives only its own override reason. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` passes, with distinct reasons for two gate IDs.
-- [ ] #12 A failed gate without a reason still blocks an override submit. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` retries with an override for only the other failed gate, and the submission fails.
-- [ ] #13 The same tip gets at most three override attempts across a host restart. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` reopens the host before the next attempt, and the fourth attempt fails.
-- [ ] #14 The override limit does not block a normal submit. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` reaches the limit, then submits without `override`, and that submit lands.
-- [ ] #15 An identical call that takes over a wait does not count as a new attempt. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` resumes an interrupted wait, and the count is unchanged.
-- [ ] #16 A submit with override reasons still has to pass the existing merge and checks. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` passes the gates, and a shell check fails.
-- [ ] #17 The Workspaces cards list the submitted override reasons, by gate ID. Check: in the preview, land a retry, and compare the report card of the submitter and the lander log with the submit.
-- [ ] #18 `workspaces.landed` carries the submitted reasons by gate ID. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` inspects the event of an override landing.
-- [ ] #19 The shared landing card shows the additions of two providers in discovery order. Check: `pnpm test extensions/workspaces/test/web/landing-card.test.ts` passes.
-- [ ] #20 The shared card adds no row or space without provider content. Check: `pnpm test extensions/workspaces/test/web/landing-card.test.ts` passes.
-- [ ] #21 A landing card provider can identify the submitter and the outcome. Check: `pnpm test extensions/workspaces/test/web/landing-card.test.ts` passes, with a provider that reads both inputs.
-- [ ] #22 A duplicate gate ID is rejected. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` registers two gates with one ID, and the registration fails.
-- [ ] #23 A captured gate that is missing when it must run is a technical error. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` unregisters a gate after the submit, and the submission gets the error row.
-- [ ] #24 A gate registered after a submit applies only to later submits. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` registers a gate while a submit is queued, and its result has no row for that gate while the next submit does.
-- [ ] #25 A resumed submit does not run gates that finished. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` reopens the host after a gate passed, and that gate ran once.
-- [ ] #26 A normal submit does not reset the attempt count. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` makes one override and one normal submit, admits two more overrides, and refuses the next.
-- [ ] #27 A submission that entered the queue keeps its reasons. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` lets an identical call take over the wait, and the queue entry keeps the first reasons.
-- [ ] #28 A merge or shell check failure gets no override shortcut. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` fails a shell check, then a submit with `override` fails.
-- [ ] #29 A provider cannot replace the built-in card. Check: `pnpm test extensions/workspaces/test/web/landing-card.test.ts` passes, with a provider that renders its own content while the built-in details still render.
-- [ ] #30 A gate block result names the failed gate IDs, the message of each gate, the retry with `override`, and the attempts left. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` reads the result text of a blocked submit.
+- [x] #1 More than one extension can register a gate. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` passes, with two test gate providers.
+- [x] #2 A gate failure prevents the lander from reaching the merge. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` passes, in which a gate blocks a normal submit.
+- [x] #3 A gate block does not stop the remaining gates from running. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` passes, and its result names both failed gate IDs.
+- [x] #4 A technical gate failure has an error result in the lander steps. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` passes, with a gate that throws.
+- [x] #5 A technical gate failure sends a warning notice. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` passes, and the notice names the failed gate.
+- [x] #6 A gate that gives no verdict stops holding the queue after ten minutes. Check: `pnpm test extensions/workspaces/test/gates.test.ts` advances fake timers to the deadline, and the lander moves on with a technical error.
+- [x] #7 The submit card and the lander log show one progress row per gate by ID. Check: in the preview, a running gate becomes a pass or failure row in both places.
+- [x] #8 A normal submit without gates still lands. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` passes, on the existing landing test with no providers.
+- [x] #9 An override without a prior normal gate failure is rejected before it enters the queue. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` submits an override first, and the call fails.
+- [x] #10 An override cannot use a gate failure from a different commit tip. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` blocks a normal submit, changes the tip, and the override call fails.
+- [x] #11 A gate receives only its own override reason. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` passes, with distinct reasons for two gate IDs.
+- [x] #12 A failed gate without a reason still blocks an override submit. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` retries with an override for only the other failed gate, and the submission fails.
+- [x] #13 The same tip gets at most three override attempts across a host restart. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` reopens the host before the next attempt, and the fourth attempt fails.
+- [x] #14 The override limit does not block a normal submit. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` reaches the limit, then submits without `override`, and that submit lands.
+- [x] #15 An identical call that takes over a wait does not count as a new attempt. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` resumes an interrupted wait, and the count is unchanged.
+- [x] #16 A submit with override reasons still has to pass the existing merge and checks. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` passes the gates, and a shell check fails.
+- [x] #17 The Workspaces cards list the submitted override reasons, by gate ID. Check: in the preview, land a retry, and compare the report card of the submitter and the lander log with the submit.
+- [x] #18 `workspaces.landed` carries the submitted reasons by gate ID. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` inspects the event of an override landing.
+- [x] #19 The shared landing card shows the additions of two providers in discovery order. Check: `pnpm test extensions/workspaces/test/web/landing-card.test.ts` passes.
+- [x] #20 The shared card adds no row or space without provider content. Check: `pnpm test extensions/workspaces/test/web/landing-card.test.ts` passes.
+- [x] #21 A landing card provider can identify the submitter and the outcome. Check: `pnpm test extensions/workspaces/test/web/landing-card.test.ts` passes, with a provider that reads both inputs.
+- [x] #22 A duplicate gate ID is rejected. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` registers two gates with one ID, and the registration fails.
+- [x] #23 A captured gate that is missing when it must run is a technical error. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` unregisters a gate after the submit, and the submission gets the error row.
+- [x] #24 A gate registered after a submit applies only to later submits. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` registers a gate while a submit is queued, and its result has no row for that gate while the next submit does.
+- [x] #25 A resumed submit does not run gates that finished. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` reopens the host after a gate passed, and that gate ran once.
+- [x] #26 A normal submit does not reset the attempt count. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` makes one override and one normal submit, admits two more overrides, and refuses the next.
+- [x] #27 A submission that entered the queue keeps its reasons. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` lets an identical call take over the wait, and the queue entry keeps the first reasons.
+- [x] #28 A merge or shell check failure gets no override shortcut. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` fails a shell check, then a submit with `override` fails.
+- [x] #29 A provider cannot replace the built-in card. Check: `pnpm test extensions/workspaces/test/web/landing-card.test.ts` passes, with a provider that renders its own content while the built-in details still render.
+- [x] #30 A gate block result names the failed gate IDs, the message of each gate, the retry with `override`, and the attempts left. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` reads the result text of a blocked submit.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -156,3 +156,11 @@ Rejected: a gate timeout as a block, or as a failure with no override path. The 
 
 Implementation plan reference: #50356 E1. The plan tracks work and does not change the approved task.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as `ce6544b8` on `ulti-agent-main` from #50356. Extensions can register pre-merge gates and add details to the shared landing card. A blocked normal submit permits up to three override attempts on the same tip. Each gate receives only its own reason. Overrides do not skip the gates, merge, or shell checks. No scope divergence.
+
+`pnpm check` passed. The Workspaces fast suite passed 24 tests, including 5 gate tests and 7 card tests. `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` passed 131 tests with `ps` supplied from scratch procps for the existing Git-hook tests. The live preview proved criteria 7 and 17. The user approved it on card #920. Reviewer #53489 verified evidence for all 30 criteria and approved the final scope. The landed files match the verified worktree files.
+<!-- SECTION:FINAL_SUMMARY:END -->
