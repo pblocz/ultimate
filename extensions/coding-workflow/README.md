@@ -9,11 +9,13 @@ messages, and schedules continue to work when this extension is absent.
 - The `board.route` drain. It finishes old pending tasks without sending text.
 - The branch question events in `shared/branch-questions.ts`. They carry IDs and an outcome, not text.
 - The `workspaces.branches` extension point that the Lander uses.
+- The `coding-workflow.branch-settings` point, the branch's settings document and the `coding-workflow.branch-started`
+  event ([Branch settings](#branch-settings)).
 - Permission for the standing coordinator and branches to message the user, and for the coordinator to settle questions for the user. It reads the role through `SubagentsApi.coordinator`.
 - Side-chat notes, and extra automation escalation messages when a coordinator is active.
 - The bundled `coordinator`, `worker`, `designer`, and `reviewer` definitions in `agents/`.
 - The Branch composer mode (`branchmode.tsx`): in the standing coordinator's own composer, the core's mode switch offers
-  Branch after Normal and Side chat. Enter calls the user-only `startBranch {text, family?, thinkingLevel?}`
+  Branch after Normal and Side chat. Enter calls the user-only `startBranch {text, family?, thinkingLevel?, settings?}`
   (`start.ts`): it starts a coordinator branch of the coordinator's tree, as the `branch` tool does
   (`coordinatorOf`, `configureCoordinator` in `branch.ts`), configured in the forking commit through lineage's `setup`,
   with the text as the user's own first input, and answers once that input is admitted; the composer then opens it.
@@ -67,6 +69,34 @@ mode always starts at the project root.
 This extension does not need `workspaces`: a shared branch has no `workspace` tool, no submit step and no landing, and
 finishes with `conclude`. Without it, `setupGit` fails with `Enable workspaces to set up Git`, and
 `workspaces.branches`' `submitting` answers `false`.
+
+## Branch settings
+
+Other extensions add optional parameters to a branch start through the `coding-workflow.branch-settings` point
+(`BranchSettings` in `api.ts`). Several extensions can register, one entry for each key:
+`register({ key, text, parse, apply? })` returns a remover, and a second registration of a key throws. Register in
+`host.onOpen`, so the entries exist before the harness resumes interrupted calls, and call the remover in `host.onClose`.
+The list lives in a host resource, so a reload of this extension keeps it; a harness release empties it, and each
+`onOpen` registers again. A remover called after that does nothing.
+
+`branch {settings: {task: 'ULT-1'}}` and `startBranch {text, settings}` take the values by key. The `settings`
+parameter's description lists each registered entry as `<key>: <text>`, written on each agent resolution by a wrap of
+the tool; without entries it says that no settings are available. A start runs in this order:
+
+1. A key that no extension registered fails the call with `Unknown branch setting: <key>`, before anything is written.
+2. Each entry's `parse` gets the value from the call, before the fork and outside its transaction. It returns the value
+   to record, or throws and the call fails with its message. The tool memoizes the parsed values, so a rerun of the
+   call after the fork does not parse again.
+3. In the forking transaction, after the coordinator configuration: an entry removed since its `parse` fails the start
+   with `Unknown branch setting: <key>`. Else the parsed values go to the branch's `coding-workflow.settings` document
+   (`BranchSettingsDoc`), each entry's `apply` runs, and `coding-workflow.branch-started` (`BranchStarted`,
+   `{ branch, settings }`) is emitted. A throw from `apply` rolls back the whole start.
+
+`apply` runs after the fork's first table write, so it can use only documents and `emit`: a table read throws. Put Git,
+file and process work in a `host.react` reactor on `BranchStarted`, never in `parse` or `apply`. A start without settings
+writes no document and emits no event. The result names the raw values after the mode,
+`Branch #12 started in a worktree; settings: task ULT-1; message 5 sent.`: a string as it is, another value as compact
+JSON, several keys separated by `, `. The branch card shows them on one muted line under its header.
 
 ## Prompt and skills
 

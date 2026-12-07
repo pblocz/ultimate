@@ -9,7 +9,9 @@ import { MessagesApi, MessagesWorkflow, Started } from '@ultimate/ext/messages/a
 import { OnboardingWorkflow } from '@ultimate/ext/onboarding/api.ts'
 import { SubagentsApi } from '@ultimate/ext/subagents/api.ts'
 import { Branches, WorkspacesApi } from '@ultimate/ext/workspaces/api.ts'
-import { branchTool } from './branch.ts'
+import { BranchSettings } from './api.ts'
+import { branchTool, settingsWrap } from './branch.ts'
+import { settingsService } from './settings.ts'
 import { concludeTool } from './conclude.ts'
 import { conductSections } from './conduct.ts'
 import { starterOf } from './addresses.ts'
@@ -40,6 +42,7 @@ export default function codingWorkflow(host: ExtensionHost) {
   // Optional: a branch's submit step and Git setup come from workspaces.
   host.want(WorkspacesApi)
   host.implement(OnboardingWorkflow, onboardingWorkflow(host))
+  host.implement(BranchSettings, settingsService(host))
   host.implement(Branches, {
     starter: (id, ctx) => starterOf(host, id, ctx),
     working: (tx, id) => working(tx, id),
@@ -118,6 +121,7 @@ export default function codingWorkflow(host: ExtensionHost) {
     name: 'coding-workflow',
     tasks: [route()],
     tools: [branchTool(host), concludeTool(host)],
+    wraps: [settingsWrap(host)],
     sections: [
       // Ordinary chats and the conversations that work for them keep the neutral prompt.
       ...conductSections(host),

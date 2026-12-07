@@ -1,8 +1,10 @@
-/** Coding workflow actions the browser calls: starting a branch from @ultimate's composer. Browser-safe. */
+/** Coding workflow actions the browser calls: starting a branch from @ultimate's composer, and the branch-start event. Browser-safe. */
+import type { JsonValue } from '@earendil-works/chord/json'
 import { actionRef } from '@ultimate/shared/extension-api.ts'
+import { defineEvent } from '@ultimate/shared/events.ts'
 
 /** A branch's model family and thinking level when the user chose them; absent ones are the coordinator's. */
-export type BranchSettings = { family?: string; thinkingLevel?: string }
+export type BranchChoices = { family?: string; thinkingLevel?: string }
 /** What a new coordinator branch runs on with those choices, or why it cannot start. */
 export type BranchDefaults = {
   family: string | null
@@ -12,15 +14,25 @@ export type BranchDefaults = {
 }
 
 /** `{family?, thinkingLevel?}` on @ultimate → what a branch started now would run on. */
-export const BranchDefaultsAction = actionRef<BranchSettings, BranchDefaults>(
+export const BranchDefaultsAction = actionRef<BranchChoices, BranchDefaults>(
   'coding-workflow',
   'branchDefaults',
 )
 /**
- * `{text, family?, thinkingLevel?}` on @ultimate → `{id}`: start an isolated coordinator branch with the text as the
- * user's first input, resolved once that input is admitted. User-only.
+ * `{text, family?, thinkingLevel?, settings?}` on @ultimate → `{id}`: start an isolated coordinator branch with the text
+ * as the user's first input, resolved once that input is admitted. `settings` are branch settings that extensions
+ * registered, by key, as the `branch` tool takes them. User-only.
  */
-export const StartBranchAction = actionRef<BranchSettings & { text: string }, { id: number }>(
-  'coding-workflow',
-  'startBranch',
+export const StartBranchAction = actionRef<
+  BranchChoices & { text: string; settings?: Record<string, JsonValue> },
+  { id: number }
+>('coding-workflow', 'startBranch')
+
+/**
+ * A branch started with settings: `branch` is its id, `settings` the values the registered entries' `parse` returned,
+ * by key, as its settings document holds them. Emitted in the forking commit, only for a start with settings. React to
+ * it for Git, file and process work that a setting needs.
+ */
+export const BranchStarted = defineEvent<{ branch: number; settings: Record<string, JsonValue> }>(
+  'coding-workflow.branch-started',
 )

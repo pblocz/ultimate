@@ -68,6 +68,7 @@ async function fixture(coding = true) {
   })
   let opened: OpenHost
   const services = new Map<string, unknown>()
+  const resources = new Map<string, unknown>()
   const openers: (() => Promise<void>)[] = []
   const closers: (() => Promise<void>)[] = []
   const events = eventHost(() => opened.harness, 'questions')
@@ -83,6 +84,11 @@ async function fixture(coding = true) {
     doc: () => undefined,
     onOpen: (fn: () => Promise<void>) => openers.push(fn),
     onReady: () => {},
+    resource: <T>(key: string, create: () => T) => {
+      if (!resources.has(key)) resources.set(key, create())
+      return resources.get(key) as T
+    },
+    onRelease: () => {},
     channelHost: () => {
       throw new Error('Conversation host is unavailable in this fixture')
     },

@@ -202,15 +202,16 @@ const idOf = (value: unknown): (number | 'remote')[] =>
 /**
  * The branch a `branch` tool result names: its conversation, its first message, and where it runs — `isolated`, or
  * `shared` with the provider's reason when it could not isolate the folder, each `in <folder>` when the branch works in
- * another folder than the project root.
+ * another folder than the project root. `settings` holds the branch settings the call gave (`task ULT-1, …`), when it
+ * gave any.
  */
 export function branchStarted(output: string) {
   const started =
-    /^Branch #(\d+) started(?: in (?:(a worktree)(?: of (.+?))?|(the shared folder)(?: ([^:]+?))?(?:: (.+))?))?; message (\d+) sent\.$/.exec(
+    /^Branch #(\d+) started(?: in (?:(a worktree)(?: of (.+?))?|(the shared folder)(?: ([^:]+?))?(?:: (.+?))?))?(?:; settings: (.+))?; message (\d+) sent\.$/.exec(
       output,
     )
   if (!started) return undefined
-  const [, id, worktree, isolatedIn, shared, sharedIn, reason, message] = started
+  const [, id, worktree, isolatedIn, shared, sharedIn, reason, settings, message] = started
   const folder = (isolatedIn ?? sharedIn) === undefined ? '' : ` in ${isolatedIn ?? sharedIn}`
   return {
     id: Number(id),
@@ -220,6 +221,7 @@ export function branchStarted(output: string) {
       : shared
         ? `shared${folder}${reason === undefined ? '' : `: ${reason}`}`
         : undefined,
+    ...(settings === undefined ? {} : { settings }),
   }
 }
 

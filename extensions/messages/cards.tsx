@@ -633,6 +633,11 @@ export function BranchCall({ call, core }: { call: ToolCallView; core: ReactNode
             </button>
           )}
         </header>
+        {started?.settings && (
+          <p className="border-b border-border/60 px-3 py-1.5 font-mono text-[11px] break-words text-muted-foreground">
+            {started.settings}
+          </p>
+        )}
         {message?.error && (
           <p className="border-b border-border/60 px-3 py-1.5 font-mono text-[11px] break-words text-destructive">
             {message.error}

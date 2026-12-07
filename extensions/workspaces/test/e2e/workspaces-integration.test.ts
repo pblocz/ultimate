@@ -145,6 +145,7 @@ async function fixture(
     restart,
     notice,
     onOpen: (callback: () => Promise<void>) => openers.push(callback),
+    onRelease: () => {},
     onClose: (close: () => Promise<void>) => closers.push(close),
     doc: () => undefined,
     conversations: () => [],
