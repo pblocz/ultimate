@@ -192,14 +192,15 @@ it('lists the project root and the folders setting, leaving out a folder that is
     setup: async ({ home, projectRoot }) => {
       await mkdir(join(projectRoot, 'docs'))
       await mkdir(join(home, 'outside'))
-      return { folders: { docs: {}, gone: {}, [join(home, 'outside')]: {} } }
+      await writeFile(join(projectRoot, 'file.txt'), 'Not a folder')
+      return { folders: { docs: {}, gone: {}, 'file.txt': {}, [join(home, 'outside')]: {} } }
     },
   })
   const listed = await f.action('branchFolders', null)
   expect(listed.status).toBe(200)
   expect(listed.data.error).toBeUndefined()
   // The root first, then the setting's own order: a folder inside the project by its relative path, one outside it by
-  // its absolute path, and the folder that is not there left out.
+  // its absolute path. Omit missing folders and files.
   const outside = await realpath(join(f.home, 'outside'))
   expect(listed.data.result).toEqual([
     { path: await realpath(f.projectRoot), name: 'Project root' },

@@ -86,12 +86,17 @@ export async function branchFolder(
 export async function branchFolders(host: Pick<ExtensionHost, 'projectRoot' | 'projectSettings'>) {
   const root = await realpath(host.projectRoot)
   const folders = await readFolders(await host.projectSettings(), host.projectRoot)
-  return [
-    { path: root, name: 'Project root' },
-    ...[...folders.keys()]
-      .filter((path) => path !== root)
-      .map((path) => ({ path, name: isWithin(root, path) ? relative(root, path) : path })),
-  ]
+  const entries = [{ path: root, name: 'Project root' }]
+  for (const path of folders.keys()) {
+    if (path === root) continue
+    const info = await stat(path).catch(
+      // A folder can disappear after realpath. Leave it out of the list.
+      () => undefined,
+    )
+    if (info?.isDirectory())
+      entries.push({ path, name: isWithin(root, path) ? relative(root, path) : path })
+  }
+  return entries
 }
 
 /** The isolation a branch requires: the call's argument, then its coordinator's setting; else the provider's default. */

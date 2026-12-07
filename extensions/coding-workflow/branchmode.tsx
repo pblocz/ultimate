@@ -36,7 +36,8 @@ const chosen = new Map<number, DraftChoices>()
 const listeners = new Set<() => void>()
 const none: DraftChoices = {}
 function choose(conversation: number, settings: DraftChoices) {
-  if (Object.keys(settings).length) chosen.set(conversation, settings)
+  if (Object.values(settings).some((value) => value !== undefined))
+    chosen.set(conversation, settings)
   else chosen.delete(conversation)
   for (const listener of listeners) listener()
 }

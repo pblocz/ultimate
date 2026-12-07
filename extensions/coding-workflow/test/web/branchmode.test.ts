@@ -180,6 +180,10 @@ it('keeps the folder through model changes and a failed send, then clears it on 
   sendFailure = undefined
   await branch().mode.send('draft')
   expect(render()).toContain('Branch folder: Project root')
+  state.select!(outside.path)
+  expect(render()).toContain('Branch folder: /outside/notes')
+  state.select!(root.path)
+  expect(render()).toContain('Branch folder: Project root')
   await branch().mode.send('next draft')
   expect(state.action.mock.lastCall?.[1]).not.toHaveProperty('path')
 })
