@@ -4,7 +4,7 @@ title: Add landing gates and a submit override to the lander
 status: In progress
 assignee: []
 created_date: '2026-12-06T14:04:21Z'
-updated_date: '2026-12-07T23:00:32Z'
+updated_date: '2026-12-07T23:00:56Z'
 labels:
   - workflow
 milestone: m-0
@@ -153,4 +153,6 @@ Refinement reviews: #47363, #48815, and #49089. The last one found five gaps. Th
 The 21 approved criteria were replaced by 30 in the same write. Their requirement text is unchanged, and each check now names its file and command, except criteria 7 and 17, which name the preview observation (card 876). Eight criteria are new, for decision clauses that had no proof: duplicate gate ID, a captured gate missing at run time, a gate registered after a submit, a resumed submit, the attempt count, the reasons of a submitted queue entry, a merge or check failure, and a provider that replaces the card.
 Rejected: a separate rejection rule for an override submit that arrives during a landing of the same tip. The user chose the existing same-tip rules for override submits (card 862).
 Rejected: a gate timeout as a block, or as a failure with no override path. The user chose a technical error with an override path (card 868).
+
+Implementation plan reference: #50356 E1. The plan tracks work and does not change the approved task.
 <!-- SECTION:NOTES:END -->
