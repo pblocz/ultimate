@@ -1,10 +1,10 @@
 ---
 id: ULT-57
 title: Align the ready task template with the research on a good task
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-07T02:08:51Z'
-updated_date: '2026-12-07T13:47:37Z'
+updated_date: '2026-12-07T13:51:32Z'
 labels:
   - ledger
   - skills
@@ -39,28 +39,28 @@ Source conversation: #40229.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The template uses six sections in this order: Problem, Outcome, Approach, Scope, Decisions, Acceptance criteria. Check: inspect `assets/ready-task.md`.
-- [ ] #2 The Problem section asks what fails today and who it affects. Check: inspect the Problem prompt and its Why label in `assets/ready-task.md`.
-- [ ] #3 The Approach prompt asks how the selected solution achieves the Outcome before Scope gives the file details. Check: inspect the prompt and section order in `assets/ready-task.md`.
-- [ ] #4 One short rule limits optional detail to what changes the work. Check: inspect the rule and its three examples in `assets/ready-task.md`: a concrete case or source, a specific limit, and the proof needed.
-- [ ] #5 Each acceptance criterion uses plain language and gives one requirement with a repeatable check. Check: inspect the Acceptance criteria prompt in `assets/ready-task.md`.
-- [ ] #6 Step 5 follows the six sections without loss of the existing field rules. Check: compare `SKILL.md` Step 5 with the template and the current skill before the change.
-- [ ] #7 Step 5 limits the two-minute review to Problem, Scope and Approach. Check: inspect Step 5 for the limited target and permission to put longer supporting material after the task definition.
-- [ ] #8 Step 6 tells the agent to keep review fixes within the agreed scope. Check: walk through a reviewer who proposes an extra feature and verify that Step 6 calls for a separate decision.
-- [ ] #9 Step 7 includes the selected Approach in the final summary. Check: inspect Step 7 and confirm Step 8 still uses the same approval action and ledger fields.
-- [ ] #10 The Backlog README points to the current format. Check: inspect the refinement section and confirm it no longer lists the old fields.
-- [ ] #11 The template works for one or more components. Check: reformat ULT-34.1 and ULT-34.5 in the implementation report without editing the ledger. Confirm that both preserve their approved limits and only ULT-34.5 has a Boundary diagram.
-- [ ] #12 The Approach prompt names the existing code or pattern to reuse when the choice matters. Check: inspect the template and Step 5.
-- [ ] #13 The Scope prompt names existing behavior that must stay unchanged when it matters. Check: inspect the template and Step 5.
-- [ ] #14 The Decisions prompt puts a rejected approach next to the user's choice when the trade-off explains that choice. Check: inspect the template and Step 5.
+- [x] #1 The template uses six sections in this order: Problem, Outcome, Approach, Scope, Decisions, Acceptance criteria. Check: inspect `assets/ready-task.md`.
+- [x] #2 The Problem section asks what fails today and who it affects. Check: inspect the Problem prompt and its Why label in `assets/ready-task.md`.
+- [x] #3 The Approach prompt asks how the selected solution achieves the Outcome before Scope gives the file details. Check: inspect the prompt and section order in `assets/ready-task.md`.
+- [x] #4 One short rule limits optional detail to what changes the work. Check: inspect the rule and its three examples in `assets/ready-task.md`: a concrete case or source, a specific limit, and the proof needed.
+- [x] #5 Each acceptance criterion uses plain language and gives one requirement with a repeatable check. Check: inspect the Acceptance criteria prompt in `assets/ready-task.md`.
+- [x] #6 Step 5 follows the six sections without loss of the existing field rules. Check: compare `SKILL.md` Step 5 with the template and the current skill before the change.
+- [x] #7 Step 5 limits the two-minute review to Problem, Scope and Approach. Check: inspect Step 5 for the limited target and permission to put longer supporting material after the task definition.
+- [x] #8 Step 6 tells the agent to keep review fixes within the agreed scope. Check: walk through a reviewer who proposes an extra feature and verify that Step 6 calls for a separate decision.
+- [x] #9 Step 7 includes the selected Approach in the final summary. Check: inspect Step 7 and confirm Step 8 still uses the same approval action and ledger fields.
+- [x] #10 The Backlog README points to the current format. Check: inspect the refinement section and confirm it no longer lists the old fields.
+- [x] #11 The template works for one or more components. Check: reformat ULT-34.1 and ULT-34.5 in the implementation report without editing the ledger. Confirm that both preserve their approved limits and only ULT-34.5 has a Boundary diagram.
+- [x] #12 The Approach prompt names the existing code or pattern to reuse when the choice matters. Check: inspect the template and Step 5.
+- [x] #13 The Scope prompt names existing behavior that must stay unchanged when it matters. Check: inspect the template and Step 5.
+- [x] #14 The Decisions prompt puts a rejected approach next to the user's choice when the trade-off explains that choice. Check: inspect the template and Step 5.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -106,3 +106,20 @@ Research basis: doc-1 and the independent Claude Opus 5.5 primary-source review 
 
 Implementation decision, by the user on 2026-12-07 in #46293 (card 707): the template marks the six sections with `###` headings, and the parts under Problem and Scope stay as bold labels.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as `093174a7` on `ulti-agent-main` in `/repo/src` (merge of `eb08d06` from branch #46293). Not pushed.
+
+**What changed:**
+- `assets/ready-task.md`: six `###` sections in order, Problem, Outcome, Approach, Scope, Decisions, Acceptance criteria, with bold labels under Problem and Scope (user card 707). One rule limits optional detail to what changes the work, with three examples. Scope has an optional `Unchanged` part. A Decision can carry a rejected approach with its trade-off.
+- `SKILL.md`: Step 2 asks about the Problem only when the record leaves it unclear; Step 5 holds one rule per section; the two-minute check covers Problem, Approach and Scope; Step 6 keeps review fixes inside the agreed scope; Step 7 names the selected approach in the approval summary; Step 8 did not change.
+- `README.md`: points to the template and Step 5, and no longer lists the old fields.
+
+**Evidence:** All 14 acceptance criteria checked against the landed diff. Criterion 11 used a reformat of ULT-34.1 and ULT-34.5 outside the ledger; both keep their approved limits, and only ULT-34.5 has a Boundary diagram. `vp check` reported correctly formatted files. An independent read-only audit on Opus 5.5 returned APPROVE with three low-severity notes, and `eb08d06` settles them. The live host serves the new template.
+
+**Divergence:** one decision by the user on card 707, recorded in this task. One non-goal of the ULT-34.5 example moved to `Unchanged`, with the same limit.
+
+**Pending:** `ulti-agent-main` is not pushed, and the `src` pointer in `/repo` is not committed.
+<!-- SECTION:FINAL_SUMMARY:END -->
