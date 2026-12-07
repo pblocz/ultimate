@@ -1,10 +1,10 @@
 ---
 id: ULT-34.5
 title: Start a branch with a ledger task and link the two
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-06T14:04:21Z'
-updated_date: '2026-12-07T01:44:24Z'
+updated_date: '2026-12-07T01:51:29Z'
 labels:
   - workflow
 milestone: m-0
@@ -122,4 +122,6 @@ Rejected: separate clarification task for the branch settings contract: both sma
 Rejected: write a reverse link in the ledger: branch IDs are local to an Ultimate host. The existing event lookup is sufficient.
 Rejected: add a separate branch type parameter: the ledger status selects the branch type. Use the existing edit to return an approved task to refinement.
 Rejected: retry a failed status write: one failure would delay later updates.
+
+Implementation branch: #41066.
 <!-- SECTION:NOTES:END -->
