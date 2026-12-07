@@ -1,6 +1,7 @@
 /**
  * Workspaces: isolated Git worktrees for conversations and the lander that merges them into their target branch.
- * Other extensions create, look up, land and discard a conversation's worktree through this service.
+ * Other extensions create, look up, land and discard a conversation's worktree through this service, and register gates
+ * that decide each submission before it lands.
  */
 import type { Context } from '@earendil-works/chord/context'
 import type { ConversationId, Tx } from '@earendil-works/pi-durable'
@@ -9,6 +10,36 @@ import type { git } from 'ultimate-project-git-support/run'
 import type { Workspaces, workspaces } from './workspaces.ts'
 
 type Implementation = ReturnType<typeof workspaces>
+
+/**
+ * What a landing gate receives about one submission. A gate reads its own state and answers; it must not change the
+ * checkout or the lander's documents.
+ */
+export type LandingGateContext = {
+  /** The submission's id in the lander's queue. */
+  submissionId: string
+  /** The submitting conversation, and its latest entry when it submitted, which other surfaces link to. */
+  conversationId: number
+  sourceEntry: number
+  /** The checkout the branch is isolated in, and the branch it targets. */
+  source: string
+  target: string
+  /** The submitted commit. */
+  tip: string
+  divergence: string
+  /** The reason this submit gave for this gate in its `override`; absent when it gave none. */
+  overrideReason?: string
+  /** Aborted when the gate's deadline passes, or when the lander task is canceled. */
+  signal: AbortSignal
+}
+/** A gate's decision: `passed` lets the landing go on; `blocked` stops it with `message` for the submitter. */
+export type LandingGateVerdict = { result: 'passed' } | { result: 'blocked'; message: string }
+/**
+ * A pre-merge check that an extension registers: it runs on each submit queued after its registration and decides
+ * whether that submission may land. A throw, or no verdict before its deadline, is a technical error, which stops the
+ * landing and can be overridden as a block can.
+ */
+export type LandingGate = (context: LandingGateContext) => Promise<LandingGateVerdict>
 
 export type WorkspaceService = {
   /** The worktree of conversation `id` (path, branch, target, state), or undefined when it has none. */
@@ -27,6 +58,12 @@ export type WorkspaceService = {
   git: typeof git
   /** The worktree index document (`ultimate.workspaces` on the root), for reads inside a transaction. */
   doc: typeof Workspaces
+  /**
+   * Register landing gate `id`, which decides each submit that enters the queue after now, until the returned remover
+   * runs. Throws when `id` is taken. Call it in `host.onOpen` and the remover in `host.onClose`: a release empties the
+   * list, and a gate that is missing when it must run is a technical error.
+   */
+  registerGate(id: string, gate: LandingGate): () => void
   /** Make the project folder a Git repository with a first commit, so worktrees and landing work. */
   setupGit(): Promise<void>
 }

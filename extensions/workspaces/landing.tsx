@@ -6,13 +6,22 @@ import {
   TriangleAlertIcon,
   XIcon,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { MentionText } from '@/components/ai/message'
 import { Button } from '@/components/ui/button'
-import { api, definePoint, Fold, Provided, useConversationSummary, useUltimate } from '@/sdk'
+import {
+  AllProvided,
+  api,
+  definePoint,
+  Fold,
+  Provided,
+  useConversationSummary,
+  useUltimate,
+} from '@/sdk'
 import { FeatureTag, useStandingName } from '@ultimate/ext/conversations/ui.tsx'
 import { GithubAction } from './refs.ts'
+import type { LanderOutcome } from './types.ts'
 import type { ConversationSubject } from '@ultimate/ext/conversations/types.ts'
 
 /** "open #id", with a dot while that conversation works. */
@@ -171,12 +180,53 @@ export function Subject({
   )
 }
 
+/** What a landing card shows a provider of `LandingCardAdditions`, which adds to it and never replaces it. */
+export type LandingCardAdditionsInput = {
+  /** The submitting conversation. */
+  from: number
+  /** How the submission ended, where the card has it: the submitter's report and the lander log's outcome. */
+  outcome?: LanderOutcome
+  /** The submitter's breadcrumb, when the card has it. */
+  sourceEntry?: number
+  /** The landed commit, also where the folded line shows none. */
+  sha?: string
+}
+
+/**
+ * What other extensions add below a landing's built-in details, in discovery order (the `AllProvided` rows pattern).
+ * Each returns one addition; with no addition the card gains no row and no space. It cannot replace the card.
+ */
+export const LandingCardAdditions = definePoint<LandingCardAdditionsInput, ReactNode>(
+  'workspaces.landingCardAdditions',
+)
+
 export type LandingTone = 'landed' | 'pushFailed' | 'failed'
 const tones = {
   landed: ['border-l-success/70', 'text-success', CheckIcon, 'landed'],
   pushFailed: ['border-l-warning/70', 'text-warning', TriangleAlertIcon, 'push failed'],
   failed: ['border-l-error/70', 'text-error', XIcon, 'not landed'],
 } as const
+
+/**
+ * The additions of every provider, one after another below the built-in details; nothing at all when no provider has
+ * any, so the card gains no row and no space.
+ */
+function Additions({ input }: { input: LandingCardAdditionsInput }) {
+  return (
+    <AllProvided input={input} point={LandingCardAdditions}>
+      {(values) => {
+        const shown = values.filter(
+          (value) => value !== undefined && value !== null && value !== false && value !== '',
+        )
+        // `Children.toArray` keys an addition by its position (`.0`), which React 19 warns about as an implicit key.
+        return shown.map((value, index) => (
+          // oxlint-disable-next-line react/no-array-index-key -- An addition has no id; its discovery order is its place.
+          <Fragment key={index}>{value}</Fragment>
+        ))
+      }}
+    </AllProvided>
+  )
+}
 
 /**
  * A landing as one card: the feature it lands (tag, title, summary) from its conversation's summary at submit time,
@@ -193,6 +243,7 @@ export function LandingCard({
   at,
   divergence,
   sourceEntry,
+  outcome,
   children,
 }: {
   /** The entry that shows it, which keeps its fold state. */
@@ -207,6 +258,8 @@ export function LandingCard({
   at?: ReactNode
   divergence?: string
   sourceEntry?: number
+  /** How the submission ended, for providers of `LandingCardAdditions`. */
+  outcome?: LanderOutcome
   children?: ReactNode
 }) {
   const [border, color, Icon, label] = tones[tone]
@@ -258,6 +311,7 @@ export function LandingCard({
             </p>
           )}
           {children}
+          <Additions input={{ from, outcome, sourceEntry, sha: outcome?.sha ?? sha }} />
         </div>
       </section>
     </Fold>

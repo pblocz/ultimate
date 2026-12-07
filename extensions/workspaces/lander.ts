@@ -21,6 +21,15 @@ import { landingWeight } from 'ultimate-project-git-support/token-weight'
 import { submodules } from 'ultimate-project-git-support/submodules'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { CheckRan, SubmissionFailed, SubmissionLanded } from './api.ts'
+import {
+  attemptsLeft,
+  GateRecord,
+  gatesOf,
+  overrideAttempts,
+  recordGateFailure,
+  runGate,
+} from './gates.ts'
+import type { GateResult } from './gates.ts'
 import { LandingResult } from './parked.ts'
 import type { SubmitWait } from './parked.ts'
 import { setup } from './setup.ts'
@@ -39,6 +48,7 @@ import type {
   Landed,
   LandedSubmodule,
   LanderEntry,
+  LanderGate,
   LanderOutcome,
   QueueEntry,
   WorkspaceIndex,
@@ -116,7 +126,9 @@ export const log = (
       step: data.step,
       at,
       ...(data.runs ? { runs: data.runs } : {}),
+      ...(data.runsGate ? { runsGate: data.runsGate } : {}),
       ...(data.check ? { check: data.check } : {}),
+      ...(data.gate ? { gate: data.gate } : {}),
     })
   return tx.appendEntry(LanderLog, id, {
     data: {
@@ -136,7 +148,15 @@ export const log = (
 }
 type Host = Pick<
   ExtensionHost,
-  'home' | 'ultimateRoot' | 'harness' | 'projectSettings' | 'doc' | 'metadata' | 'notice' | 'emit'
+  | 'home'
+  | 'ultimateRoot'
+  | 'harness'
+  | 'projectSettings'
+  | 'doc'
+  | 'metadata'
+  | 'notice'
+  | 'emit'
+  | 'resource'
 >
 /**
  * The repository a lander lands in: its settings, and for another repository than the project's the folder that names
@@ -493,11 +513,15 @@ export function createLander(
           {
             runs,
             result,
+            runsGate,
+            gate,
             output,
             ran,
           }: {
             runs?: string
             result?: LanderEntry['check']
+            runsGate?: string
+            gate?: LanderEntry['gate']
             output?: string
             ran?: { ms: number; timedOut?: boolean }
           } = {},
@@ -511,6 +535,8 @@ export function createLander(
               step: text,
               ...(runs ? { runs } : {}),
               ...(result ? { check: result } : {}),
+              ...(runsGate ? { runsGate } : {}),
+              ...(gate ? { gate } : {}),
               ...(output ? { output } : {}),
             })
             if (result && ran)
@@ -522,14 +548,26 @@ export function createLander(
               })
           }, context)
         /** Save the outcome with the queue entry until report assigns it to the current waiter. */
-        const finish = (text: string, outcome: LanderOutcome) =>
+        const finish = (text: string, facts: LanderOutcome, gateFailures?: string[]) =>
           runtime.commit(async (tx) => {
             const draft = await tx.doc(Workspaces, ROOT_CONVERSATION_ID)
             const saved = draft.queue.find((item) => item.id === id)!
+            const outcome = { ...facts, ...(saved.override ? { override: saved.override } : {}) }
+            let retry = ''
+            if (gateFailures) {
+              const record = await tx.doc(GateRecord, entry.conversationId as ConversationId)
+              if (!saved.override) recordGateFailure(record, id, gateFailures)
+              const left = attemptsLeft(record, entry)
+              outcome.hint =
+                left > 0
+                  ? `Retry with \`workspace submit\` and \`override\`: give a reason for each failed gate ID you name. ${left} of ${overrideAttempts} override attempts left for this tip.`
+                  : 'No override attempt is left for this tip; fix the cause and submit normally.'
+              retry = `\n${outcome.hint}`
+            }
             saved.step = 'reporting'
             saved.report = {
               outcome,
-              text: `[lander] Submission ${id} (#${entry.conversationId}, ${entry.tip.slice(0, 7)}) ${text}\nLog: lander conversation #${runtime.conversationId}.`,
+              text: `[lander] Submission ${id} (#${entry.conversationId}, ${entry.tip.slice(0, 7)}) ${text}${retry}\nLog: lander conversation #${runtime.conversationId}.`,
             }
             if (outcome.sha) draft.items[String(entry.conversationId)].landed = outcome.sha
             await log(tx, runtime.conversationId, entry, outcome)
@@ -565,6 +603,7 @@ export function createLander(
                 commitCount: commits.length,
                 paths: (outcome.paths ?? []).slice(0, 8),
                 ...(outcome.pushed ? { pushed: outcome.pushed } : {}),
+                ...(outcome.override ? { override: outcome.override } : {}),
                 ...(place.folder === undefined
                   ? {}
                   : { repository: { folder: place.folder, github: place.github ?? null } }),
@@ -694,6 +733,67 @@ export function createLander(
             },
           )
         }
+        /**
+         * Run the gates captured with the submission, in order, before anything merges: each verdict is a row in the
+         * steps and in the log. A resumed lander keeps a verdict it already recorded, and only a normal submit's
+         * verdicts become the tip's override evidence. Returns whether it reported the submission as blocked.
+         */
+        const runGates = async (): Promise<boolean> => {
+          const captured = entry.gates ?? []
+          if (!captured.length) return false
+          const gates = gatesOf(host)
+          const failed: LanderGate[] = []
+          for (const gateId of captured) {
+            // A verdict and its row commit together, even if another lander task picks up this entry.
+            let result: GateResult | LanderGate | undefined = entry.steps.find(
+              (row) => row.gate?.id === gateId,
+            )?.gate
+            if (!result) {
+              if (!entry.steps.some((row) => row.runsGate === gateId))
+                await step(`gate ${gateId}`, { runsGate: gateId })
+              const gate = gates.get(gateId)
+              // Own property: a gate ID such as `constructor` must not read a reason it was never given.
+              const reason =
+                entry.override && Object.hasOwn(entry.override, gateId)
+                  ? entry.override[gateId]
+                  : undefined
+              if (gate)
+                result = await runGate(
+                  gate,
+                  {
+                    submissionId: id,
+                    conversationId: entry.conversationId,
+                    sourceEntry: entry.at,
+                    source,
+                    target,
+                    tip: entry.tip,
+                    divergence: entry.divergence,
+                    ...(reason === undefined ? {} : { overrideReason: reason }),
+                  },
+                  signal,
+                )
+              // A gate removed after the submit had to decide it: no verdict is a technical error, not a pass.
+              else result = { result: 'error', message: 'was not registered when it had to run' }
+              await step(`gate ${gateId}: ${result.result}`, { gate: { id: gateId, ...result } })
+              // A block is the gate's verdict for the submitter; only a technical error is a diagnostic.
+              if (result.result === 'error')
+                host.notice(`Landing gate ${gateId} failed: ${result.message}`)
+            }
+            if (result.result !== 'passed') failed.push({ ...result, id: gateId })
+          }
+          if (!failed.length) return false
+          const ids = failed.map((gate) => gate.id)
+          const reason = `landing gates blocked it: ${ids.join(', ')}`
+          const output = failed
+            .map((gate) => `${gate.id}: ${gate.message ?? 'gave no message'}`)
+            .join('\n')
+          await finish(
+            `was not landed: ${reason}\n${output}`,
+            { outcome: 'failed', reason, output },
+            ids,
+          )
+          return true
+        }
         try {
           const settings = landerSettings(place.settings)
           // An earlier lander task fast-forwarded this submission and then ended (a reload or fault before its push):
@@ -707,6 +807,8 @@ export function createLander(
             return await landedReport(settings, entry.landed, entry.landed.sha)
           // A repository the project stopped listing after the submission has no checks to land with.
           if (place.refused) return await fail(place.refused)
+          // A gate that does not pass stops the submission before anything merges, with its own report.
+          if (await runGates()) return
           // A crash after the checks keeps the integrated commit: go straight to fast-forwarding it.
           let prepared = await runtime.memo<Prepared>(`prepared:${id}:${attempt}`, context)
           if (!prepared) {

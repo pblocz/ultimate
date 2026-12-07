@@ -32,6 +32,10 @@ export type QueueEntry = {
   step?: string
   /** What the lander did so far, as its conversation logs it. */
   steps: LanderStep[]
+  /** The gate IDs registered when it entered the queue, in registration order; gates registered later skip it. */
+  gates?: string[]
+  /** The reasons its `override` named for failed gate IDs. */
+  override?: Record<string, string>
   /** What its fast-forward landed: recorded with it, so any later lander task pushes and reports that. */
   landed?: Landed
   /** Git and checks are finished; the lander has not assigned the result yet. */
@@ -59,13 +63,24 @@ export type LanderCheck = {
   result: 'passed' | 'failed' | 'flaky'
   summary?: string
 }
-/** One row of a submission's progress: a step, or a check with its result. */
+/** One row of a submission's progress: a step, a check with its result, or a gate with its verdict. */
 export type LanderStep = {
   step: string
   at: number
   /** The check command this step starts running; its `check` result row ends it. */
   runs?: string
   check?: LanderCheck
+  /** The gate this step starts running; its `gate` result row ends it. */
+  runsGate?: string
+  gate?: LanderGate
+}
+/** One gate's row: the captured gate's ID and what it decided. */
+export type LanderGate = {
+  id: string
+  /** A technical error is a throw, a missing gate, or a gate that reached its deadline. */
+  result: 'passed' | 'blocked' | 'error'
+  /** Why it blocked, or what failed technically. */
+  message?: string
 }
 /** How a submission ended. A push that failed after landing locally is `landed` with a `reason`. */
 export type LanderOutcome = {
@@ -86,6 +101,8 @@ export type LanderOutcome = {
   output?: string
   /** What the submitter does next, for a failure. */
   hint?: string
+  /** The reasons the submit named for failed landing gates, by gate ID; absent without an override. */
+  override?: Record<string, string>
 }
 /** One line of a lander conversation's log (entry kind `ultimate.lander`): a step, a check result, or the outcome. */
 export type LanderEntry = {
@@ -99,6 +116,9 @@ export type LanderEntry = {
   step?: string
   runs?: string
   check?: LanderCheck
+  /** The gate this line starts running, and its verdict when it ends. */
+  runsGate?: string
+  gate?: LanderGate
   /** On the submission's first line and its outcome. */
   subject?: ConversationSubject
 } & Partial<LanderOutcome>

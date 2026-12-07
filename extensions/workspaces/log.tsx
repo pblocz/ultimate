@@ -66,7 +66,7 @@ function Weight({ weight }: { weight: NonNullable<LanderOutcome['weight']> }) {
   )
 }
 
-/** What the outcome holds beyond its headline: weight, commits, flaky checks, the output tail. */
+/** What the outcome holds beyond its headline: weight, commits, flaky checks, overrides, the output tail. */
 function OutcomeBody({ outcome }: { outcome: LanderOutcome }) {
   return (
     <>
@@ -86,10 +86,30 @@ function OutcomeBody({ outcome }: { outcome: LanderOutcome }) {
           flaky: {command}
         </p>
       ))}
+      <Overrides override={outcome.override} />
       {outcome.needsRestart && <p className="text-warning">Needs restart.</p>}
       {outcome.hint && <p className="text-muted-foreground">{outcome.hint}</p>}
       {outcome.output && <OutputTail output={outcome.output} />}
     </>
+  )
+}
+
+/** The reasons a submission gave each gate it overrode, by gate ID, as it gave them: not why a gate passed. */
+function Overrides({ override }: { override?: Record<string, string> }) {
+  const given = Object.entries(override ?? {})
+  if (given.length === 0) return null
+  return (
+    <div className="text-muted-foreground">
+      <p className="text-[11px]">Override reasons</p>
+      <ul className="space-y-0.5">
+        {given.map(([id, reason]) => (
+          <li className="break-words" key={id}>
+            <span className="text-foreground/90">{id}</span>{' '}
+            <span className="font-sans text-[12.5px]">{reason}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 
@@ -126,6 +146,7 @@ export function LanderReport({ entry }: { entry: EntryRecord }) {
         divergence={outcome.divergence}
         headline={headline(outcome, outcome.target)}
         subject={outcome.subject}
+        outcome={outcome}
         tone={toneOf(outcome)}
       >
         <OutcomeBody outcome={outcome} />
@@ -203,7 +224,7 @@ function StepLine({
         icon={<LoaderCircleIcon className="size-3 shrink-0 animate-spin" />}
         took={<Elapsed since={row.at} />}
       >
-        <span>{row.step}</span>
+        <span>{row.runsGate === undefined ? row.step : `gate ${row.runsGate}`}</span>
       </Line>
     )
   const duration = took !== undefined && took >= 1000 ? formatDuration(took) : undefined
@@ -226,6 +247,28 @@ function StepLine({
         {row.check.result !== 'passed' && ` · ${row.check.result}`}
         {row.check.summary && (
           <span className="text-muted-foreground/60"> · {row.check.summary}</span>
+        )}
+      </Line>
+    )
+  if (row.gate)
+    return (
+      <Line
+        at={row.at}
+        took={duration}
+        icon={
+          row.gate.result === 'passed' ? (
+            <CheckIcon className="size-3 shrink-0 text-success" />
+          ) : row.gate.result === 'blocked' ? (
+            <XIcon className="size-3 shrink-0 text-error" />
+          ) : (
+            <TriangleAlertIcon className="size-3 shrink-0 text-warning" />
+          )
+        }
+      >
+        {row.gate.id}
+        {row.gate.result !== 'passed' && ` · ${row.gate.result}`}
+        {row.gate.message && (
+          <span className="text-muted-foreground/60"> · {row.gate.message}</span>
         )}
       </Line>
     )
@@ -355,6 +398,7 @@ export function LanderLogEntry({ entry }: { entry: EntryRecord }) {
           from={data.conversationId}
           headline={headline(outcome, data.target)}
           subject={data.subject}
+          outcome={outcome}
           tone={toneOf(outcome)}
         >
           <OutcomeBody outcome={outcome} />

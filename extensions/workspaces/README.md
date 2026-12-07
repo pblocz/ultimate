@@ -162,11 +162,11 @@ is no main, so `workspace submit` refuses it. The task is its conversation's for
 tab shows it working while it lands. The sidebar pins every lander
 conversation above the others, never concluded, with "idle · last <sha> <time>" or a pulsing "landing". It logs
 every submission as `ultimate.lander` entries, which carry no model message, so no model run in that conversation
-sees them: `queued`, `started`, each step, each check with `passed`, `failed` or `flaky`, and the outcome (`landed`
+sees them: `queued`, `started`, each gate and its result, each step, each check with `passed`, `failed` or `flaky`, and the outcome (`landed`
 with `sha`, `commits`, `paths`, `flaky`, `pushed`, or `failed` with `reason` and the `output` tail). Each line is
 committed with the task state change or doc update it describes; a check result is logged right after the check
-runs, so a crash before its memo logs the rerun too. The same commits record each step as `{ step, at, check? }` in
-the queue entry's `steps`. The queue keeps the submission while the lander assigns the result. In that commit the
+runs, so a crash before its memo logs the rerun too. The same commits record each `LanderStep` in the queue entry's
+`steps`. The queue keeps the submission while the lander assigns the result. In that commit the
 entry leaves the queue and its steps, outcome, tip and target move into `results` (the latest 50).
 
 The submitter follows the lander in its own transcript, from that document. The `workspace submit` card shows
@@ -191,6 +191,53 @@ with a `State at landing` block in its text, and the card shows it collapsed (se
 The shared landing card in the root and submitter shows a quiet Diverged line and the breadcrumb.
 Failed submissions leave no root note; notes never wake the root.
 
+### Landing gates and overrides
+
+The lander runs the registered gates before it merges. A block or technical error prevents the merge, but the lander
+still runs the remaining gates. The submit card and lander log show one row per gate. Only technical errors also send
+a warning notice and a diagnostic.
+
+Submit normally first. If that submit fails at the gates, retry with `override`, a nonempty map of gate IDs to
+nonblank reasons. Use the same conversation, repository, target, and tip. Name only gates that failed the latest
+completed normal submit and still have a registration. A subset is allowed. The lander runs all gates for the new
+submission. Each gate gets only its own reason. A reason does not bypass a gate, the merge, or `lander.checks`.
+
+The same tip gets at most three override attempts. A normal submit does not reset this count. A new tip must submit
+normally before it can get an override. A call that takes over an existing wait does not count as a new attempt and
+cannot change the queued reasons. The Workspaces outcome cards and the `workspaces.landed` event report the submitted
+reasons by gate ID as `override`. They do not say that a reason caused a gate to pass.
+
+An extension uses `need(WorkspacesApi)` to get the Workspaces service. Call `registerGate(id, gate)` in `host.onOpen`.
+Use the return value to remove the registration in `host.onClose`. IDs must be unique. A submission records the IDs in
+registration order when it enters the queue. A gate registered later applies only to later submissions. A missing gate
+at run time is a technical error.
+
+The gate receives the submission ID, conversation ID, source entry, source repository, target, tip, divergence, and
+its own optional `overrideReason`. It returns `{ result: 'passed' }` or `{ result: 'blocked', message }`. A callback
+that throws or does not return within ten minutes causes a technical error. The lander aborts the callback's `signal`
+at the deadline. Callbacks run outside the write transaction. A resumed submission keeps the results of gates that
+finished.
+
+### Add details to a landing card
+
+In `web.tsx`, use `provide` with `LandingCardAdditions` from `@ultimate/ext/workspaces/ui.tsx`. The provider receives
+`{ from, outcome?, sourceEntry?, sha? }`. `from` is the submitter ID. The Workspaces report and lander log supply the
+full `LanderOutcome`. The root landing note does not supply an outcome. The card renders additions below its built-in
+details, in discovery order. Return `null` when there is nothing to add. This does not add a row or space.
+
+```tsx
+import { defineWebExtension, provide } from '@/sdk'
+import { LandingCardAdditions } from '@ultimate/ext/workspaces/ui.tsx'
+
+export default defineWebExtension({
+  provides: [
+    provide(LandingCardAdditions, ({ from, outcome }) =>
+      outcome?.outcome === 'landed' ? <p>Submitted by #{from}</p> : null,
+    ),
+  ],
+})
+```
+
 What lands is named once, at submit: the queue entry keeps the submitter's `subject` (title, summary and feature)
 from the `conversations` service's `subject(id)`, so a later retitle does not rename it. The result, the lander log's
 first lines and outcome, and the root note carry that snapshot. `landing.tsx` renders it the same everywhere: the
@@ -198,20 +245,21 @@ first lines and outcome, and the root note carry that snapshot. `landing.tsx` re
 the root's landing note; its one-line `Subject` heads each submission in the lander log and the submit card, and the
 lander's sidebar row shows the feature it lands or landed last.
 
-1. Resets its own detached checkout, `<home>/lander/<hash of source>`, to the target branch tip. `isolates.worktree.setup`
+1. Runs the landing gates. If all gates pass, the lander continues.
+2. Resets its own detached checkout, `<home>/lander/<hash of source>`, to the target branch tip. `isolates.worktree.setup`
    runs once when the checkout is created. With `lander.push`, it fetches the remote branch and merges it when it is ahead.
    Each top-level submodule the source has initialized gets the same: populated on every attempt (so an older lander
    checkout gains it), reset, detached at its pointer and cleaned. With `lander.push`, the submodule's remote target (its
    `lander.push` remote, the branch checked out in the source's submodule) is fetched and merged into the lander's
    submodule when the merged pointer lacks it; the merge commit becomes the pointer, and a conflict fails the submission
    like the superproject's.
-2. Merges the submitted tip. Each submodule then goes to the merged pointer, taken from the source's submodule
+3. Merges the submitted tip. Each submodule then goes to the merged pointer, taken from the source's submodule
    repository; a pointer missing there fails the submission naming the submodule and commit, so setup and checks run on
    the merged submodule code. Only a submodule the submission changes is
    touched: its source target branch, when the merged pointer lacks it, is merged in first (as the lander starts from the
    local target for the superproject), so the fast-forward only moves a branch forward. A refused fast-forward puts each
    moved submodule back. A conflict aborts the merge and reports the conflicting paths to the submitter.
-3. Runs `lander.checks` in order. Each check is stopped after 2 minutes without output or 10 minutes total, or at
+4. Runs `lander.checks` in order. Each check is stopped after 2 minutes without output or 10 minutes total, or at
    its own `timeout` (seconds, which also caps the no-output limit), killing its whole process group. Watchdog
    failures name the limit that fired, the failed test lines seen so far (vitest's `FAIL`/`×` lines, kept even when
    they scrolled out of the tail) and the output tail, and rerun like other check failures.
@@ -223,13 +271,13 @@ lander's sidebar row shows the feature it lands or landed last.
    output line (ANSI stripped, at most 200 characters) as `summary`, shown muted after the command on its step row.
    A failed run's log entry keeps its output tail as `output` (not in `steps`), under a collapsed "Output" in the
    lander's log, so a check that then passed as flaky can still be diagnosed.
-4. Fast-forwards the target branch in the source checkout (`merge --ff-only` when it is checked out). If the target
+5. Fast-forwards the target branch in the source checkout (`merge --ff-only` when it is checked out). If the target
    (or a changed submodule's target) moved meanwhile it starts again, at most three attempts. Each changed submodule's
    target branch is fast-forwarded first, in the source's submodule, by the same rule; a refusal (for example local
    changes) fails the submission, names the submodules that already moved, and pushes nothing.
-5. With `lander.push`, pushes each changed submodule's target to its `lander.push` remote, then the target branch (never
+6. With `lander.push`, pushes each changed submodule's target to its `lander.push` remote, then the target branch (never
    forced), after both fast-forwards; a rejection integrates again once, then is reported.
-6. Records `landed`, emitting `workspaces.landed` in the same commit, then reports (request id `lander:<submission>`
+7. Records `landed`, emitting `workspaces.landed` in the same commit, then reports (request id `lander:<submission>`
    for each write): the landed commit and commits, flaky checks, whether it pushed, "Needs restart." for `server/`,
    `shared/`, `patches/` or `pnpm-lock.yaml` changes to the running clone (`needsRestart` in `lib/layers.ts`; also for a submodule
    that is the running clone, by its own paths), the changed submodules' paths as `<path>/…`, and the lander conversation id for the full log.
