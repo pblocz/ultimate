@@ -4,7 +4,7 @@ title: Align the ready task template with the research on a good task
 status: In progress
 assignee: []
 created_date: '2026-12-07T02:08:51Z'
-updated_date: '2026-12-07T13:43:23Z'
+updated_date: '2026-12-07T13:47:37Z'
 labels:
   - ledger
   - skills
@@ -103,4 +103,6 @@ Rejected: template-only change: the existing skill and README would give differe
 Rejected: separate task for the review rule: the rule fits in the same skill and does not need a second branch.
 Rejected: mandatory appendix or one line per field: optional detail fits within the six sections, and longer supporting material can follow the definition.
 Research basis: doc-1 and the independent Claude Opus 5.5 primary-source review in #43230. The reviewer confirmed support for Problem before Approach and a short template that relies on existing workflow controls. The user added three checks after that review.
+
+Implementation decision, by the user on 2026-12-07 in #46293 (card 707): the template marks the six sections with `###` headings, and the parts under Problem and Scope stay as bold labels.
 <!-- SECTION:NOTES:END -->
