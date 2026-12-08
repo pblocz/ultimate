@@ -1,10 +1,10 @@
 ---
 id: ULT-34.12
 title: Choose the branch's model family and thinking level in the Start branch dialog
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-08T10:19:00Z'
-updated_date: '2026-12-08T14:44:41Z'
+updated_date: '2026-12-08T14:45:36Z'
 labels:
   - ui
   - ledger
