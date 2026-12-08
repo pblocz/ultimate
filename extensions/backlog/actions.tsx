@@ -521,7 +521,7 @@ function FamilyChoice({
           <ChevronDownIcon className="ml-auto size-3 shrink-0 text-muted-foreground" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-[min(22rem,calc(100vw-1rem))] p-1 font-mono">
+      <PopoverContent align="start" className="w-[var(--radix-popper-anchor-width)] p-1 font-mono">
         <FamilyList current={family?.name} families={families} onChoose={choose} />
       </PopoverContent>
     </Popover>
@@ -569,7 +569,7 @@ function ThinkingChoice({
           <ChevronDownIcon className="ml-auto size-3 shrink-0 text-muted-foreground" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-[min(22rem,calc(100vw-1rem))] p-1 font-mono">
+      <PopoverContent align="start" className="w-[var(--radix-popper-anchor-width)] p-1 font-mono">
         <ThinkingList current={level} levels={levels} onChoose={choose} />
       </PopoverContent>
     </Popover>

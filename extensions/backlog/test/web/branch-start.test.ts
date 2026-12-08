@@ -175,11 +175,16 @@ vi.mock('@/sdk', async () => ({
 vi.mock('@ultimate/ext/workspaces/ui.tsx', () => ({ LandingCardAdditions: {} }))
 vi.mock('@ultimate/ext/models/ui.tsx', async () => {
   // The extension's real family pieces, so the list, its order, its titles and its dots stay the models extension's own.
-  const { FamilyDot, familyOf, modelIdOf, runsOn, thinkingOf } = await import(
-    '@ultimate/ext/models/families.tsx'
-  )
+  const families = await import('@ultimate/ext/models/families.tsx')
   // The families reach a page as one shared copy: this case gives the dialog the ones it should offer.
-  return { FamilyDot, familyOf, modelIdOf, runsOn, thinkingOf, useFamilies: () => state.families }
+  return {
+    FamilyDot: families.FamilyDot,
+    familyOf: families.familyOf,
+    modelIdOf: families.modelIdOf,
+    runsOn: families.runsOn,
+    thinkingOf: families.thinkingOf,
+    useFamilies: () => state.families,
+  }
 })
 vi.mock('@/components/ai/message', () => ({
   MessageResponse: ({ children }: { children: ReactNode }) => children,
@@ -207,11 +212,11 @@ vi.mock('@/components/ui/popover', async () => {
         { value: { open: Boolean(open), set: (next: boolean) => onOpenChange?.(next) } },
         children,
       ),
-    PopoverTrigger: ({ children }: { children: ReactElement }) => {
+    PopoverTrigger: ({ children }: { children: ReactElement<Record<string, unknown>> }) => {
       const { open, set } = useContext(Shown)
       const onClick = () => set(!open)
       state.triggers.push({
-        label: String((children.props as Record<string, unknown>)['aria-label']),
+        label: String(children.props['aria-label']),
         onClick,
       })
       return cloneElement(children, { onClick })
@@ -398,7 +403,7 @@ function control(label: string) {
     (item) => typeof item.type === 'string' && item.props['aria-label'] === label,
   )
   expect(found, `no single control labelled ${label}`).toHaveLength(1)
-  return found[0].props
+  return found[0].props as { onClick: () => void; disabled?: boolean } & Record<string, unknown>
 }
 /** The elements a control draws, in the order it draws them: a row's check, its dot and its two texts. */
 function parts(props: Record<string, unknown>) {
