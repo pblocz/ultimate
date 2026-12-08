@@ -332,9 +332,14 @@ describe('side chats', () => {
     expect(JSON.stringify(await entries(f.server, side))).toContain(
       'Added 1 for user: from the side',
     )
-    await f.call(side, 'report_user', { text: 'must fail' })
+    await f.call(side, 'report_user', { text: 'from the side chat' })
     expect((await f.server.harness.snapshot(Side, side, context))!.effects).toBe(true)
-    expect(JSON.stringify(await entries(f.server, side))).toContain('cannot report to the user')
+    // The side chat reports as itself, never as main.
+    expect(
+      (await f.server.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context))!.messages.find(
+        (message) => message.text === 'from the side chat',
+      ),
+    ).toMatchObject({ from: side, to: 'user', state: 'delivered' })
     expect((await f.action('discard', { id: side })).data.error).toMatch(/has effects/)
     servers.splice(servers.indexOf(f.server), 1)
     await f.server.close()
@@ -348,7 +353,7 @@ describe('side chats', () => {
     expect(refused.data.error).toMatch(/has effects/)
   })
 
-  it('attributes messages and notes to main, returns replies there, refuses messaging self/user, and leaves one provenance note', async () => {
+  it('attributes messages and notes to main, returns replies there, refuses messaging self, asks the user as itself, and leaves one provenance note', async () => {
     const f = await fixture()
     const target = await f.server.harness.createConversation(
       {
@@ -394,8 +399,26 @@ describe('side chats', () => {
     expect(provenance).toHaveLength(1)
     await f.call(side, 'agent_message', { to: '@ultimate', text: 'self' })
     expect(JSON.stringify(await entries(f.server, side))).toContain('You cannot message yourself')
-    await f.call(side, 'ask_user', { text: 'user', questions: [{ text: 'Go?', kind: 'confirm' }] })
-    expect(JSON.stringify(await entries(f.server, side))).toContain('cannot ask the user')
+    // The call parks until the user answers, so the run ends only after the answer.
+    const asking = f.call(side, 'ask_user', {
+      text: 'user',
+      questions: [{ text: 'Go?', kind: 'confirm' }],
+    })
+    const asked = async () =>
+      (await f.server.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context))!.messages.find(
+        (message) => message.text === 'user' && message.parked !== undefined,
+      )
+    await until(async () => (await asked()) !== undefined)
+    expect(await asked()).toMatchObject({ from: side, to: 'user', reply: true })
+    const answered = await post(f.server, '/api/extensions/questions/actions/answer', {
+      args: { messageId: (await asked())!.id, text: 'Yes, go' },
+    })
+    expect(answered.data.error).toBeUndefined()
+    await asking
+    const result = (await entries(f.server, side)).findLast(
+      (entry) => entry.kind === 'pi.tool-result',
+    )
+    expect(JSON.stringify(result)).toContain('Yes, go')
   })
 
   it.each([
