@@ -933,7 +933,7 @@ it('sends an answer that continues the run before the final answer', async () =>
           onYield: () => {
             if (continued) return undefined
             continued = true
-            return { continue: 'keep going' }
+            return { kind: 'continue', continue: 'keep going' }
           },
         }),
       ],

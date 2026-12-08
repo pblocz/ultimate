@@ -19,9 +19,8 @@ export const LandingResult = defineSignal({
   schema: obj({ text: str(), sha: opt(str()), concluded: opt(bool()) }),
 })
 export const parked = (checkpoint: SubmitPark): ToolPark => ({
-  sleep: {
-    checkpoint,
-    signals: [LandingResult.key(checkpoint.wait.key)],
-    until: checkpoint.wait.until,
-  },
+  kind: 'sleep',
+  checkpoint,
+  signals: [LandingResult.key(checkpoint.wait.key)],
+  until: checkpoint.wait.until,
 })

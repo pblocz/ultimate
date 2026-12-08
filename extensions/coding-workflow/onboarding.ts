@@ -109,7 +109,7 @@ export function onboardingWorkflow(host: ExtensionHost): OnboardingWorkflowServi
             (await answeredSince(tx, conversation.id, sent.entry))
           )
             return
-          await conversation.submit(tx, { type: 'continue' })
+          await conversation.admit(tx, { type: 'continue' })
         }, context)
         return { id: existing }
       }

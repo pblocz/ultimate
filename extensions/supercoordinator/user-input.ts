@@ -74,7 +74,7 @@ export function subscribeToBranchInput(host: ExtensionHost) {
           const turn = entry === undefined ? undefined : await turnFor(tx, from, entry)
           if (starter && turn !== undefined) {
             const text = `The user wrote in #${from}.`
-            await starter.submit(tx, {
+            await starter.admit(tx, {
               type: 'write',
               requestId: `branch-user-input:${turn}`,
               entry: {
