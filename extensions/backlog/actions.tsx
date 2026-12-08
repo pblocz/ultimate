@@ -14,7 +14,7 @@ import {
   BranchFoldersAction,
   StartBranchAction,
 } from '@ultimate/ext/coding-workflow/ui.tsx'
-import type { BranchFolder } from '@ultimate/ext/coding-workflow/ui.tsx'
+import type { BranchDefaults, BranchFolder } from '@ultimate/ext/coding-workflow/ui.tsx'
 import { runsOn, useFamilies } from '@ultimate/ext/models/ui.tsx'
 import { familyTitle } from '@ultimate/lib/families.ts'
 import { AddMilestoneAction, CreateTaskAction, LocationAction } from './refs.ts'
@@ -388,13 +388,18 @@ function StartBranchSession({
   const selected =
     (chosen ? list?.find((folder) => folder.path === chosen) : undefined) ??
     preferredFolder(list, location.data?.checkout)
-  const reference = defaults.data?.model
+  // The choices stay as the last answer showed them while a changed choice is read, so the controls stay under the
+  // pointer and keep the focus the change gave them; Start waits for that read in `blocked`.
+  const held = useRef<BranchDefaults | undefined>(undefined)
+  if (defaults.data) held.current = defaults.data
+  const answer = defaults.data ?? held.current
+  const reference = answer?.model
   const model = models?.models.find(
     (candidate) =>
       candidate.provider === reference?.provider && candidate.id === reference?.modelId,
   )
   // The level the answer holds is the one the branch runs at: a family brings its own, and a chosen level comes back.
-  const thinking = defaults.data?.thinkingLevel ?? 'off'
+  const thinking = answer?.thinkingLevel ?? 'off'
   // Every family that runs a model can start a branch; one that runs none says nothing about what would start.
   const named = (families?.families ?? []).filter((candidate) => runsOn(candidate)).map((c) => c.name)
   // The composer's own check, so the Board never starts what the composer would refuse.

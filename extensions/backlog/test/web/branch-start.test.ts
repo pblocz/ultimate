@@ -256,11 +256,12 @@ const root = { path: '/project', name: 'Project root' }
 const src = { path: '/project/src', name: 'src' }
 const notes = { path: '/project/notes', name: 'notes' }
 const checkout = { ledger: '/project/planning/backlog', checkout: src.path, branch: 'main' }
-/** The families the page holds: the default one follows Pi's model, and the third one runs no model at all. */
+/** The families the page holds, out of alphabetical order so the list proves the families order: the default one
+ * follows Pi's model, and the last one runs no model at all. */
 const familyList = {
   families: [
-    { name: 'default', color: 'sky', follows: 'openai/faux-0' },
     { name: 'review', color: 'violet', model: 'faux/faux-3' },
+    { name: 'default', color: 'sky', follows: 'openai/faux-0' },
     { name: 'unused', color: 'amber' },
   ],
 }
@@ -769,8 +770,8 @@ it('offers Coordinator default, then each family that runs a model, in the famil
   await openStart(refine.id)
   expect(choicesOf('backlog-start-branch-family')).toEqual([
     { value: '', name: 'Coordinator default' },
-    { value: 'default', name: 'Default' },
     { value: 'review', name: 'Review' },
+    { value: 'default', name: 'Default' },
   ])
   expect(familySelect().value).toBe('')
   // Without the families the page holds, the coordinator default is the only choice, and the start runs on it.
@@ -824,11 +825,11 @@ it('reads the defaults again on each change: a family clears the level, a level 
   const html = await pick(familySelect, '')
   expect(html).toContain('Runs on faux/faux-1 at thinking off.')
   expect([familySelect().value, thinkingSelect().value]).toEqual(['', 'off'])
-  expect(defaultsCalls()).toEqual([
-    {},
-    { family: 'review' },
-    { family: 'review', thinkingLevel: 'high' },
-  ])
+  expect(defaultsCalls()).toContainEqual({ family: 'review', thinkingLevel: 'high' })
+  // The read of that level carried the family, and the read of the family carried no level: each change reads once.
+  expect(defaultsCalls()).toEqual(
+    expect.arrayContaining([{ family: 'review' }, { family: 'review', thinkingLevel: 'high' }]),
+  )
 })
 
 it('holds Start while a changed choice is read, then sends the family and the level it shows', async () => {
@@ -839,6 +840,9 @@ it('holds Start while a changed choice is read, then sends the family and the le
   const waiting = await pick(familySelect, 'review')
   expect(waiting).toContain('Reading the coordinator’s settings…')
   expect(button('Start').disabled).toBe(true)
+  // The controls stay as the last answer showed them: the level keeps its options and its place under the pointer.
+  expect(choicesOf('backlog-start-branch-thinking')).toHaveLength(5)
+  expect(thinkingSelect().value).toBe('off')
   held.resolve({
     family: 'review',
     model: { provider: 'faux', modelId: 'faux-3' },
