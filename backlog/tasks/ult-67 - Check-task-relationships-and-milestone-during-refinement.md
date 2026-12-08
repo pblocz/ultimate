@@ -1,10 +1,10 @@
 ---
 id: ULT-67
 title: Check task relationships and milestone during refinement
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-08T00:58:07Z'
-updated_date: '2026-12-08T01:17:55Z'
+updated_date: '2026-12-08T02:13:29Z'
 labels: []
 milestone: m-0
 dependencies: []
