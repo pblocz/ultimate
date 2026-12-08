@@ -1,10 +1,10 @@
 ---
 id: ULT-63
 title: Add a git history view to the side panel
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-07T14:24:19Z'
-updated_date: '2026-12-08T22:29:00Z'
+updated_date: '2026-12-08T23:07:35Z'
 labels: []
 milestone: m-3
 dependencies: []
