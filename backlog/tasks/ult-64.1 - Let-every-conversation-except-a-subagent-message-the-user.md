@@ -4,7 +4,7 @@ title: Let every conversation except a subagent message the user
 status: In progress
 assignee: []
 created_date: '2026-12-08T00:11:32Z'
-updated_date: '2026-12-08T00:20:18Z'
+updated_date: '2026-12-08T00:51:10Z'
 labels:
   - messages
   - questions
@@ -102,4 +102,6 @@ Port upstream `3aed7ab8c` ("Messages: any conversation except a subagent may mes
 
 <!-- SECTION:NOTES:BEGIN -->
 Approved by the user on 2026-12-08 in #48318 (message 948).
+
+Scope change approved by the user on 2026-12-08 in #54490 (message 953): fix two stale lines outside the Files list that described the old rule, `extensions/sounds/README.md` ("Needs input" line) and the comment in `extensions/messages/tools.ts` (`deliver`). Text only, no behaviour change.
 <!-- SECTION:NOTES:END -->
