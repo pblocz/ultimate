@@ -402,7 +402,7 @@ export function quietWatch(host: ExtensionHost) {
         }
         // The answer commit delivers the answer on the card's signal and closes the card.
         const signal = await runtime.readSignal(messagesApi().questionAnswered, String(card), ctx)
-        const answer = signal && 'value' in signal ? signal.value : undefined
+        const answer = signal?.kind === 'value' ? signal.value : undefined
         const choice =
           answer?.outcome === 'answered'
             ? (answer.answers[0]?.answer ?? answer.text).trim().toLowerCase()
