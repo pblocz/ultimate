@@ -1,20 +1,30 @@
 /**
- * The writes the board offers: a dialog that starts a task or a milestone, and the confirm step that precedes a
- * removal. Every write reaches the ledger through an action, so the extension stays its only writer, and each write
- * returns the commit subject the surface reports. Browser-safe.
+ * The writes the board offers: a dialog that starts a task or a milestone, the dialog that starts a branch on a task,
+ * and the confirm step that precedes a removal. Every write reaches the ledger through an action, so the extension
+ * stays its only writer, and each write returns the commit subject the surface reports. Browser-safe.
  */
 import { LoaderCircleIcon } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { api, cn, errorMessage } from '@/sdk'
-import { AddMilestoneAction, CreateTaskAction } from './refs.ts'
-import type { Milestone, WriteResult } from './refs.ts'
+import { api, cn, errorMessage, getState, useAction, useModels } from '@/sdk'
+import {
+  BranchDefaultsAction,
+  BranchFoldersAction,
+  StartBranchAction,
+} from '@ultimate/ext/coding-workflow/ui.tsx'
+import type { BranchFolder } from '@ultimate/ext/coding-workflow/ui.tsx'
+import { AddMilestoneAction, CreateTaskAction, LocationAction } from './refs.ts'
+import type { Milestone, TaskSummary, WriteResult } from './refs.ts'
 
 /** A text field and a native select look the same, as they do in the Automations form. */
 const input =
   'h-8 w-full min-w-0 rounded-md border border-input bg-transparent px-2.5 text-[13px] outline-none placeholder:text-muted-foreground/60 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40'
+
+/** One column that may shrink: a long milestone title or folder name must not widen the dialog. */
+const dialogBody =
+  'max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] gap-0 overflow-y-auto p-0 sm:max-w-[26rem]'
 
 function Field({
   label,
@@ -58,6 +68,7 @@ function Footer({
   cancel,
   submit,
   disabled,
+  holdOpen,
 }: {
   pending: boolean
   failure?: string
@@ -65,6 +76,8 @@ function Footer({
   cancel: () => void
   submit: () => void
   disabled: boolean
+  /** The write must finish first: Cancel stays disabled while it runs. */
+  holdOpen?: boolean
 }) {
   return (
     <footer className="space-y-3 border-t border-border/60 bg-muted/30 px-6 py-4">
@@ -74,7 +87,13 @@ function Footer({
         </p>
       )}
       <div className="flex items-center justify-end gap-2">
-        <Button onClick={cancel} size="sm" type="button" variant="ghost">
+        <Button
+          disabled={holdOpen && pending}
+          onClick={cancel}
+          size="sm"
+          type="button"
+          variant="ghost"
+        >
           Cancel
         </Button>
         <Button disabled={disabled || pending} onClick={submit} size="sm" type="button">
@@ -98,11 +117,7 @@ function FormDialog({
 }) {
   return (
     <Dialog onOpenChange={(next) => !next && close()} open={open}>
-      {/* One column that may shrink: a long milestone title must not widen the dialog. */}
-      <DialogContent
-        className="max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] gap-0 overflow-y-auto p-0 sm:max-w-[26rem]"
-        showCloseButton={false}
-      >
+      <DialogContent className={dialogBody} showCloseButton={false}>
         {open && children}
       </DialogContent>
     </Dialog>
@@ -301,6 +316,180 @@ function NewMilestoneForm({
         submit={create}
       />
     </form>
+  )
+}
+
+/**
+ * "Start branch": what a branch started on the open task runs on, before it starts. The session mounts at each
+ * opening, so a folder chosen in an earlier opening never returns. The server reads the task's status when the start
+ * runs, so the dialog names both kinds and chooses neither.
+ */
+export function StartBranchDialog({
+  task,
+  open,
+  close,
+  onStarted,
+}: {
+  task: TaskSummary | null
+  open: boolean
+  close: () => void
+  onStarted: (id: number) => void
+}) {
+  if (!open || !task) return null
+  return <StartBranchSession close={close} onStarted={onStarted} task={task} />
+}
+
+/**
+ * The folder a branch starts in unless the user picks another: the ledger's checkout when the folder list holds it,
+ * else the project root, which is the list's first entry and the start's default.
+ */
+function preferredFolder(
+  folders: BranchFolder[] | undefined,
+  checkout: string | null | undefined,
+): BranchFolder | undefined {
+  if (!folders) return undefined
+  return (checkout ? folders.find((folder) => folder.path === checkout) : undefined) ?? folders[0]
+}
+
+function StartBranchSession({
+  task,
+  close,
+  onStarted,
+}: {
+  task: TaskSummary
+  close: () => void
+  onStarted: (id: number) => void
+}) {
+  const [pending, setPending] = useState(false)
+  const [failure, setFailure] = useState<string>()
+  const [chosen, setChosen] = useState<string>()
+  // A start that runs cannot be dismissed or sent twice: the branch may exist already, so the dialog stays to say so.
+  const running = useRef(false)
+  // Each read reports its failure where the dialog shows it, never as a notice over the board.
+  const inline = () => {}
+  // The folders are read again when the window takes the focus, as the composer's picker does.
+  const folders = useAction(BranchFoldersAction, null, { focus: true, onError: inline })
+  const location = useAction(LocationAction, null, { onError: inline })
+  const defaults = useAction(BranchDefaultsAction, {}, { onError: inline })
+  const models = useModels()
+  const list = folders.error ? undefined : folders.data
+  const reading = folders.loading || location.loading
+  const selected =
+    (chosen ? list?.find((folder) => folder.path === chosen) : undefined) ??
+    preferredFolder(list, location.data?.checkout)
+  const reference = defaults.data?.model
+  const model = models?.models.find(
+    (candidate) =>
+      candidate.provider === reference?.provider && candidate.id === reference?.modelId,
+  )
+  // The composer's own check, so the Board never starts what the composer would refuse.
+  const blocked = reading
+    ? 'Reading the folders…'
+    : defaults.loading
+      ? 'Reading the coordinator’s settings…'
+      : defaults.error
+        ? errorMessage(defaults.error)
+        : defaults.data?.error
+          ? defaults.data.error
+          : !reference
+            ? 'No model for the branch: pick a model family'
+            : models && !model?.available
+              ? `${reference.provider}/${reference.modelId} is not available. Log in to ${reference.provider}.`
+              : undefined
+  const start = () => {
+    // The ref is the guard the dismissal and a second click share: a start that runs sends nothing more.
+    if (running.current || blocked) return
+    running.current = true
+    setPending(true)
+    setFailure(undefined)
+    // Going to another surface while the branch starts keeps the user there.
+    const surface = getState().ui.surface?.id
+    // No `path` is the project root, and no `starter` lets the branch-starter point name one, as the composer does not.
+    const path = selected && selected.path !== list?.[0]?.path ? selected.path : undefined
+    api
+      .action(StartBranchAction, {
+        text: `Start work on ledger task ${task.id}.`,
+        settings: { task: task.id },
+        ...(path ? { path } : {}),
+      })
+      .then(({ id }) => {
+        close()
+        if (getState().ui.surface?.id === surface) onStarted(id)
+      })
+      .catch((error: unknown) => setFailure(errorMessage(error)))
+      .finally(() => {
+        running.current = false
+        setPending(false)
+      })
+  }
+  return (
+    <Dialog onOpenChange={(next) => !next && !running.current && close()} open>
+      <DialogContent className={dialogBody} showCloseButton={false}>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            start()
+          }}
+        >
+      <div className="space-y-4 px-6 pt-6 pb-5">
+        <div className="space-y-1">
+          <DialogTitle className="text-base">Start branch</DialogTitle>
+          <DialogDescription className="text-[13px] text-muted-foreground">
+            The status the ledger holds decides which branch starts.
+          </DialogDescription>
+        </div>
+        <div className="rounded-md border border-border/70 bg-card/40 px-2.5 py-2">
+          <p className="font-mono text-[11px] text-muted-foreground">{task.id}</p>
+          <p className="text-[13px] leading-snug font-medium wrap-anywhere">{task.title}</p>
+        </div>
+        <dl className="space-y-1.5 text-[12px] leading-snug">
+          <div className="flex gap-2">
+            <dt className="shrink-0 font-mono text-[11px] text-muted-foreground">To refine</dt>
+            <dd className="min-w-0">
+              Starts a refinement branch: it refines the task and writes no code.
+            </dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="shrink-0 font-mono text-[11px] text-muted-foreground">To implement</dt>
+            <dd className="min-w-0">
+              Starts an implementation branch: it does the approved task and moves it to In progress.
+            </dd>
+          </div>
+        </dl>
+        <Field htmlFor="backlog-start-branch-folder" label="Folder">
+          <select
+            className={input}
+            disabled={reading}
+            id="backlog-start-branch-folder"
+            onChange={(event) => setChosen(event.target.value)}
+            value={selected?.path ?? ''}
+          >
+            {(list ?? [{ path: '', name: 'Project root' }]).map((folder) => (
+              <option key={folder.path} value={folder.path}>
+                {folder.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        {folders.error && (
+          <p className="text-[12px] leading-snug text-error" role="alert">
+            {errorMessage(folders.error)} The branch starts at the project root.
+          </p>
+        )}
+        {blocked && <p className="text-[12px] leading-snug text-muted-foreground">{blocked}</p>}
+      </div>
+      <Footer
+        cancel={close}
+        disabled={!!blocked}
+        failure={failure}
+        holdOpen
+        label="Start"
+        pending={pending}
+        submit={start}
+      />
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }
 
