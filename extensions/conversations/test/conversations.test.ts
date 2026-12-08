@@ -247,11 +247,12 @@ it.concurrent('renders identical system prompt sections and tools for a conversa
   )
   const branchParent = await render(id)
   const forked = await render(branchFork.id)
+  // The messages section names the branch's starter, so it reads the same document.
   expect(
     Object.keys(branchParent.sections).filter(
       (key) => branchParent.sections[key] !== forked.sections[key],
     ),
-  ).toEqual(['lineage'])
+  ).toEqual(['lineage', 'messages'])
   expect(branchParent.sections.lineage).toContain('Branched from #1')
   expect(forked.sections.lineage).not.toContain('Branched from')
   // When the fork has the same branch facts, its entire prefix is identical too.
