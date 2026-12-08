@@ -4,7 +4,7 @@ title: Check task relationships and milestone during refinement
 status: In progress
 assignee: []
 created_date: '2026-12-08T00:58:07Z'
-updated_date: '2026-12-08T02:13:29Z'
+updated_date: '2026-12-08T02:20:45Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -104,4 +104,6 @@ In Step 8, keep the current task's single approval edit. Include its milestone a
 Approved by the user on 2026-12-08 in #55719 (card 981).
 Rejected: split the read-only check from the template and writes: this adds a second review and delays the complete workflow.
 Independent refinement review identified four decisions and one CLI path correction. The user answered the decisions in cards 965, 967, 969, and 971. CLI reads from the ledger folder match the Backlog extension and were verified in `/repo/src/backlog`.
+
+Implementation decision on 2026-12-08 in #57935 (card 1013): the user approved one added sentence in Step 8. Read the task again just before its `deps` edit, and build the list from its current `dependencies`. This keeps a link that another branch adds during refinement (supports criterion 10).
 <!-- SECTION:NOTES:END -->
