@@ -4,7 +4,7 @@ title: Add a git history view to the side panel
 status: In progress
 assignee: []
 created_date: '2026-12-07T14:24:19Z'
-updated_date: '2026-12-08T23:07:35Z'
+updated_date: '2026-12-08T23:44:15Z'
 labels: []
 milestone: m-3
 dependencies: []
@@ -135,4 +135,26 @@ Reference pictures. Drawing A is the target look for the panel; B and C are the 
 The mockup's source is [git-panel-mockup.html](../assets/ult-63/git-panel-mockup.html). It is a static page with sample commits of this repository, not a build of the app; open it in a browser and resize the window to see the phone layout.
 
 Correction to the first note above: the mockup is no longer a throwaway file in `/tmp`. It is in this ledger at `backlog/assets/ult-63/git-panel-mockup.html`, with its two pictures beside it.
+
+Implementation evidence for the approved task, in 65843077 and 6be33407.
+
+1. Git tab: web.tsx panels entry id git, title Git; command project-git.open "Show Git history". Test: test/web/panel.test.ts runs the command against a spy openPanel.
+2. Chip row click: openHistory writes {path, side: 'local'} to the extension's panel state and calls openPanel('git'); the Sync button is a sibling target and keeps its own click. Test: the same file fires both clicks.
+3. Local/Remote lists and the violet/amber marks: test/history.test.ts (a branch 3 ahead, an upstream 2 behind, every sha's side asserted) and test/web/panel.test.ts (fill-brand on Local, fill-warning on Remote).
+4. Real repository with a merge and a divergence: pnpm test:e2e extensions/project-git/test/e2e/history.test.ts passes; it asserts the author name, email, ISO date and both parents of the merge.
+5. Page of 50 and Load more: test/history.test.ts asserts --max-count=50 then 100, page stays 50, 100 distinct shas with the first 50 unchanged.
+6. Lane module: test/web/lanes.test.ts covers a linear history, a merge whose second parent is in the page, a merge whose parents lie below the page, two merges in one page, and a reused lane.
+7. Reads on open, on a repository or side change, every 30 seconds, and nothing while closed: test/web/panel.test.ts asserts the action arguments and every: 30_000, and asserts enabled false for a closed panel and for the phone overlay closed after one open.
+8. No writing or fetching Git command: the exact argument list of every call is asserted in test/history.test.ts (rev-parse, symbolic-ref, config --get, rev-list, log only).
+9. Row content and title: test/web/panel.test.ts asserts the row text (subject, short sha, name, email, date) and the title with the full date and time.
+10. Empty reasons: test/history.test.ts (no-tracked, not-a-repository, no-commits, no upstream, detached, local upstream) and test/web/panel.test.ts (each line, naming trackedRepos and .ultimate/settings.json).
+11. Repository row: test/web/panel.test.ts with one repository (a plain line, no menu) and with two (a menu that opens nothing by itself).
+12. Phone: a throwaway e2e on the faux-server harness (deleted after the run) opened the panel at 390 px on both sides and shot it; the rows read at 390 px with the toggle at the top of the overlay. Also shot at 1280 px. Script errors: none. A second run pressed Load more on a 63-commit history: the list went from 50 rows to 63 with no blank frame, and the panel showed a green and a blue lane after a merge.
+13. git diff --name-only 393d4bbe..HEAD prints 14 paths, all under extensions/project-git.
+14. pnpm check passes. pnpm test extensions/project-git/ passes: 8 files, 79 tests. The e2e files commit-events and commit-trailer fail in this container because its Git 2.39.5 ignores config-based hooks (they need 2.54); they do not touch this change.
+15. README section "The Git panel": the two sides, violet and amber, the page of 50 with Load more, the 30 second read, and each empty state.
+
+Divergences from the approved plan: the lane test is test/web/lanes.test.ts and the module is lanes.tsx, because a node-project test cannot import a browser .tsx module under project references, and the web file list holds .tsx files, so no tsconfig change is needed and none was made. The drawing folds lanes past the fourth, and one read is capped at 2000 commits. The date pads the day to two digits but the order of day and month follows the browser locale. The panel gates its read on usePanels().open, because the SDK exports no useRegionOpen; it is the same value.
+
+Review: an independent reviewer read 393d4bbe..65843077 and reported NEEDS CHANGES on the Load more page size (fixed in 6be33407, with a test) and four non-blocking findings (the list blanking during a page load, fixed with keptFor; the ambiguous short upstream ref, now @{upstream}; the cap's dead button, fixed; the cost of --topo-order on every poll, kept for a deterministic lane order and named here).
 <!-- SECTION:NOTES:END -->
