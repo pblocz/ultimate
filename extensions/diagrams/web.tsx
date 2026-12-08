@@ -1,7 +1,6 @@
 import { render as artOf } from 'lovely-mermaid'
 import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { MermaidConfig } from 'mermaid'
 import type { CodeBlockRenderer } from '@/sdk'
 import { defineWebExtension, errorMessage, useAction, useStore, useSystem } from '@/sdk'
 import { ConfigAction } from './refs.ts'
@@ -46,7 +45,11 @@ function loadMermaid(): Promise<Loaded> {
 }
 
 /** The mermaid config of one drawing: the theme's palette, no background, the app's font, natural widths. */
-function mermaidConfig({ natural }: Loaded, theme: Theme): MermaidConfig {
+function mermaidConfig(
+  { natural }: Loaded,
+  theme: Theme,
+  // mermaid is imported on demand, so its types come from the module the drawing loaded.
+): Parameters<Loaded['mermaid']['initialize']>[0] {
   return {
     startOnLoad: false,
     securityLevel: 'strict',
