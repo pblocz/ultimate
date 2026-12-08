@@ -56,13 +56,13 @@ If the `backlog` actions are not available, read the task file with `backlog tas
 
 ### Check the relationships and the milestone
 
-Run each CLI read in the ledger folder: the `ledger` field of `ultimate.action('backlog', 'location')`. Do not run it in the refinement worktree, because its copy of the ledger can be old.
+Run each CLI read in the ledger folder: the `ledger` field of `ultimate.action('backlog', 'location')`. Do not run a CLI read in the refinement worktree. Its copy of the ledger can be old.
 
 1. **Dependencies:** read each task that the current task lists in `dependencies`. Check that each one still sets an order for this work.
 2. **Dependents:** run `backlog task list --json`. Find each task whose `dependencies` list holds the exact ID of the current task. A prefix is not a match: `ULT-34` does not match `ULT-34.7`. Read each match.
 3. **Overlaps:** search the ledger more than once with `backlog task list --search "<term>" --plain`. Use related terms, descriptions of the work, and other details from the scope, such as file, extension and tool names. Read each relevant match with `ultimate.action('backlog', 'task', 'ULT-n')`.
 4. **Earlier candidates:** if the task lists candidate related tasks, for example from the automatic discovery of ULT-56, read each one in the current ledger. A candidate can be done, gone or changed since then. The check does not need these candidates.
-5. **Milestone:** compare the milestone of the task with the milestones on the board. Keep a milestone that fits. If the task has no milestone, or a different existing milestone fits better, propose that milestone. Propose only an existing milestone.
+5. **Milestone:** compare the milestone of the task with the milestones on the board. Keep a milestone that fits. If the task has no milestone, or a different existing milestone fits better, propose the existing milestone that fits. Propose only an existing milestone.
 
 Sort each relationship that you find:
 
@@ -70,9 +70,9 @@ Sort each relationship that you find:
 - **An overlap without an order:** the tasks touch the same files, behavior or decision, and either one can go first. Do not propose a dependency. If the overlap changes what the implementer builds, may do, or must prove, record it as a **Related tasks** note in Scope (Step 5).
 - **No effect on this work:** leave it out.
 
-A completed task is context only. Cite it in the plan or in a **Related tasks** note when it matters. Do not propose a dependency on a completed task, and never propose an edit to a completed task.
+A completed task is context only. Cite it in the plan or in a **Related tasks** note when it matters. Do not propose to add or remove a dependency on a completed task. Never propose an edit to a completed task.
 
-Each proposal is a decision. Ask it as its own question as soon as it comes up: one ask for each dependency to add or remove, and one ask for a milestone change. An edit to another task, such as a dependency that another task must list, always gets its own ask before the final approval. Nothing is written before the final approval (Step 8).
+Each proposal is a decision. Ask it as its own question as soon as it comes up: one ask for each dependency to add or remove, and one ask for a milestone change. An edit to another task, such as a dependency that another task must list, always gets its own ask before the final approval. Write nothing before the final approval (Step 8).
 
 ## Step 2: Understand what the user wants
 
@@ -139,7 +139,7 @@ Add an optional detail only if it changes what the implementer builds, may do, o
   - **Non-goals**, as "Do not" commands. Include the result that would make this a failure even if it works. When a sibling task owns the change, name it.
   - **Unchanged**, only when it matters: the existing behavior that must stay the same. If the behavior needs a regression check, add an acceptance criterion for it.
   - **Files**, one line per file or folder that the work may change, and what changes there. This is the scope; the implementer asks before touching anything else. Name the repository when it is not the one that holds the ledger. A dependency change names the manifest and the lock file.
-  - **Related tasks**, only when a task matters to this work without an order requirement (Step 1): one line per task, with its ID and the reason it matters. Omit the note when no such task matters. The note gets no ask of its own: show it as the context of the ask that it affects, and include it in the approval summary.
+  - **Related tasks**, only when a task matters to this work without an order requirement (Step 1): one line per task, with its ID and the reason it matters. Omit the note when no such task matters. The note gets no ask of its own. Show it as the context of the ask that it affects. Include it in the approval summary.
   - **Boundary**, a small mermaid diagram, only when the work touches more than one component (Step 4). Name each box, and the arrow that carries the change between them.
 - **Decisions**, numbered, each closing one question. Mark each `user`, with the task or the conversation where the user closed it. A mechanism under a user decision is a decision too: ask it as its own question. A fact that the code answers is not a decision: put it in the context of the decision that it supports. A recommendation that waits for the user is an open question, not a decision. When a rejected approach explains the user's choice, give the key trade-off in that decision. The cuts that you drop still go into the notes (Step 8).
 - **Acceptance criteria**, in plain language, one requirement each, and with each one a repeatable check that proves it: a command, a test, or an observation on the running app. A criterion without a check is not a criterion. The criteria go in the acceptance criteria field, separate from the plan. Optional detail: the proof needed, such as the evidence that the run must return.
@@ -193,9 +193,9 @@ Write with the `backlog` tool, not with the CLI, so the extension commits the le
   - `Approved by the user on <date> in #<conversation>.`, so the task shows who approved and where, with or without the status;
   - the cuts you dropped, each as `Rejected: <cut>: <reason>.`
 - `milestone`: only when the user approved a milestone change.
-- `deps`: only when the user approved a change to the dependencies of this task. `deps` replaces the whole list, so give the full revised list: the recorded dependencies, plus each approved addition, minus each approved removal. Keep each unrelated dependency.
+- `deps`: only when the user approved a change to the dependencies of this task. `deps` replaces the whole list, so give the full revised list: the recorded dependencies, plus each approved addition, minus each approved removal. Keep each unrelated dependency. Read the task again just before its edit, and build the list from its current `dependencies`.
 
-After that edit, write each approved edit to another task with its own `backlog` `edit`. Set only `id` and `deps`, with the full revised list of that task, built by the same rule. Write nothing for a declined change, and do not add a dependency to record an overlap.
+After that edit, write each approved edit to another task with its own `backlog` `edit`. Set only `id` and `deps`, with the full revised list of that task, built by the same rule. Write nothing for a declined change. Do not add a dependency to record an overlap.
 
 The `backlog` tool adds acceptance criteria and cannot remove them; the CLI can, but only the tool commits the ledger. When a criterion must change, add the corrected one and add a decision line that names the criterion it replaces. Never leave two criteria that say different things.
 
