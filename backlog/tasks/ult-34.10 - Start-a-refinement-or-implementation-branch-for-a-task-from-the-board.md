@@ -1,10 +1,10 @@
 ---
 id: ULT-34.10
 title: Start a refinement or implementation branch for a task from the board
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-06T14:15:57Z'
-updated_date: '2026-12-08T02:09:43Z'
+updated_date: '2026-12-08T02:13:32Z'
 labels:
   - ui
   - ledger
