@@ -298,7 +298,7 @@ export function quietWatch(host: ExtensionHost) {
               if (!message || !isOwed(message) || message.nudged) return
               if ((await conversations().concludedIn(tx)).has(wake.to)) return
             }
-            await target.submit(tx, {
+            await target.admit(tx, {
               type: 'input',
               whenBusy: 'followUp',
               content: wake.text,

@@ -30,7 +30,7 @@ export const notice = (host: ExtensionHost) =>
         const target = await host.harness().conversation(to as ConversationId, ctx)
         await runtime.commit(async (tx) => {
           if (target && (await host.need(SubagentsApi).coordinator(ctx, tx))?.id === to)
-            await target.submit(tx, {
+            await target.admit(tx, {
               type: 'write',
               requestId: `${kind}:${data.message}`,
               entry: { kind, data, model: [{ role: 'user', content, timestamp: Date.now() }] },

@@ -39,11 +39,10 @@ const text = (value: string) => ({ output: [{ type: 'text' as const, text: value
 const fromScript = (api: ToolExecutionApi) => api.callId.includes('/')
 /** The one park this tool makes: its answer's key, its deadline as the checkpoint, and the same deadline to give up at. */
 const parked = (message: number, deadline: number, timeoutMs: number): ToolPark => ({
-  sleep: {
-    signals: [QuestionAnswered.key(String(message))],
-    until: deadline,
-    checkpoint: { message, deadline, timeoutMs },
-  },
+  kind: 'sleep',
+  signals: [QuestionAnswered.key(String(message))],
+  until: deadline,
+  checkpoint: { message, deadline, timeoutMs },
 })
 
 export function askUserTool(host: ExtensionHost) {
@@ -75,7 +74,7 @@ export function askUserTool(host: ExtensionHost) {
     const state = await api.readSignal(QuestionAnswered, String(message), ctx)
     // Recovered while still parked: nothing arrived yet, so the call waits out the rest of the same deadline.
     if (state === undefined) return parked(message, deadline, timeoutMs)
-    if ('expired' in state) return text(timedOut(message, timeoutMs))
+    if (state.kind === 'expired') return text(timedOut(message, timeoutMs))
     return text(answeredResult(message, await settled(message, state.value, ctx)))
   }
   return defineTool({

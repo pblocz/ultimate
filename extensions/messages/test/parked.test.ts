@@ -1,4 +1,9 @@
-import type { ToolExecutionApi } from '@earendil-works/pi-durable'
+import type {
+  SignalState,
+  ToolExecutionApi,
+  ToolExecutionResult,
+  ToolPark,
+} from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { context } from '@ultimate/server/harness.ts'
 import { expect, it } from 'vitest'
@@ -43,7 +48,7 @@ it('reads a card answer per question, and a reply that names none as unanswered'
 })
 
 /** The tool over a board holding `messages`, and a call api whose signal holds `state`. */
-function call(state: unknown, messages: object[] = [], timeoutMs?: number) {
+function call(state: SignalState<Answer> | undefined, messages: object[] = [], timeoutMs?: number) {
   const host = {
     harness: () => ({ snapshot: async () => ({ messages, next: messages.length + 1 }) }),
   } as unknown as ExtensionHost
@@ -54,14 +59,12 @@ function call(state: unknown, messages: object[] = [], timeoutMs?: number) {
     now: () => 500,
   } as unknown as ToolExecutionApi
   const tool = askUserTool(host)
-  const run = () =>
-    tool.execute({ text: 'Which path?', questions: [which] }, api, context) as Promise<{
-      output?: { text: string }[]
-      sleep?: { until?: number; checkpoint?: { message: number; deadline: number } }
-    }>
+  const run = () => tool.execute({ text: 'Which path?', questions: [which] }, api, context)
   return { run }
 }
-const said = (answer: Answer) => Promise.resolve({ value: answer })
+const said = (value: Answer): SignalState<Answer> => ({ kind: 'value', value })
+const outputText = ({ output }: ToolExecutionResult | ToolPark) =>
+  output?.map((part) => (part.type === 'text' ? part.text : '')).join('')
 
 it('answers a woken call with the delivered answer, never a second card', async () => {
   const answer = {
@@ -69,28 +72,25 @@ it('answers a woken call with the delivered answer, never a second card', async 
     text: '1a. Which path?: Fast path',
     answers: answersTo([which], '1a. Which path?: Fast path', 'answered'),
   }
-  const { run } = call(await said(answer))
-  expect((await run()).output?.map((part) => part.text).join('')).toBe(answeredResult(7, answer))
+  const { run } = call(said(answer))
+  expect(outputText(await run())).toBe(answeredResult(7, answer))
 })
 
 it('prefers the answer the board recorded over the signal copy', async () => {
-  const { run } = call(
-    await said({ outcome: 'answered' as const, text: 'older copy', answers: [] }),
-    [
-      { id: 7, from: 1, to: 'user', text: 'Which path?', at: 1, reply: true, state: 'answered' },
-      {
-        id: 8,
-        from: 'user',
-        to: 1,
-        text: '1a. Which path?: Fast path',
-        at: 2,
-        reply: false,
-        re: 7,
-        state: 'delivered',
-      },
-    ],
-  )
-  const output = (await run()).output!.map((part) => part.text).join('')
+  const { run } = call(said({ outcome: 'answered' as const, text: 'older copy', answers: [] }), [
+    { id: 7, from: 1, to: 'user', text: 'Which path?', at: 1, reply: true, state: 'answered' },
+    {
+      id: 8,
+      from: 'user',
+      to: 1,
+      text: '1a. Which path?: Fast path',
+      at: 2,
+      reply: false,
+      re: 7,
+      state: 'delivered',
+    },
+  ])
+  const output = outputText(await run())
   expect(output).toContain('Fast path')
   expect(output).not.toContain('older copy')
 })
@@ -98,24 +98,24 @@ it('prefers the answer the board recorded over the signal copy', async () => {
 it('answers a dismissal with the note that closed the question', async () => {
   const note = 'The user dismissed your question (message 7): Which path?'
   const { run } = call(
-    await said({
+    said({
       outcome: 'dismissed' as const,
       text: note,
       answers: answersTo([which], note, 'dismissed'),
     }),
     [{ id: 7, from: 1, to: 'user', text: 'Which path?', at: 1, reply: true, state: 'dismissed' }],
   )
-  const output = (await run()).output!.map((part) => part.text).join('')
-  expect(output).toBe(note)
+  expect(outputText(await run())).toBe(note)
 })
 
 it('reads an expired signal as a timeout, and waits again when nothing arrived yet', async () => {
-  const expired = await call({ expired: true }).run()
-  expect(expired.output?.map((part) => part.text).join('')).toBe(timedOut(7))
+  const expired = await call({ kind: 'expired' }).run()
+  expect(outputText(expired)).toBe(timedOut(7))
   expect(timedOut(7)).toContain(`${PARKED_DEADLINE_MS / 3_600_000} hours`)
   // A rerun after a restart while still parked waits out the rest of the same deadline.
   const again = await call(undefined).run()
-  expect(again.sleep).toEqual({
+  expect(again).toEqual({
+    kind: 'sleep',
     until: 1_000,
     signals: [{ signal: 'messages.question-answered', key: '7' }],
     checkpoint: { message: 7, deadline: 1_000 },
@@ -185,8 +185,8 @@ it('refuses a parked ask from a Codemode script before any card goes out', async
 })
 
 it('states the timeout the call asked for in its expiry, not the default', async () => {
-  const expired = await call({ expired: true }, [], 600_000).run()
-  const output = expired.output?.map((part) => part.text).join('')
+  const expired = await call({ kind: 'expired' }, [], 600_000).run()
+  const output = outputText(expired)
   expect(output).toBe(timedOut(7, 600_000))
   expect(output).toContain('within 10 minutes')
 })

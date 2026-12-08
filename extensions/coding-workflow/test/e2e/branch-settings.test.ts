@@ -54,6 +54,7 @@ export default function settingsProbe(host) {
   return defineExtension({
     name: 'settings-probe',
     wraps: [{
+      kind: 'tool',
       tool: 'branch',
       wrap: (tool) => ({
         ...tool,
