@@ -1,10 +1,10 @@
 ---
 id: ULT-63
 title: Add a git history view to the side panel
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-07T14:24:19Z'
-updated_date: '2026-12-08T23:45:56Z'
+updated_date: '2026-12-08T23:47:58Z'
 labels: []
 milestone: m-3
 dependencies: []
@@ -23,29 +23,29 @@ Refine this task before implementation: the panel to use, the history that it sh
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The `Git` tab is in the right panel's tab row, and a command opens it. Check: `test/web/panel.test.ts` asserts the panel contribution (id `git`, title `Git`) and the command.
-- [ ] #2 A click on a row of the chip's popover opens the `Git` panel on that repository, on its Local side, and the Sync button keeps its own click. Check: the same test fires both clicks and asserts that one opens the panel on Local and the other syncs.
-- [ ] #3 The Local side lists the commits of the tracked branch and marks with violet each commit that the upstream lacks; the Remote side lists the upstream's commits and marks with amber each commit that the branch lacks. Check: `test/history.test.ts` with a stub `git` for a branch 3 ahead and 2 behind asserts the side and the mark of every sha.
-- [ ] #4 A real repository gives the page each commit's author name, author email, date and parents, also across a merge. Check: `pnpm test:e2e extensions/project-git/` runs a new e2e that builds a temporary repository with a merge and a divergence.
-- [ ] #5 A page holds 50 commits, and Load more reads the next 50 with no gap and no repeated sha. Check: `test/history.test.ts` asserts the argument lists of `git log` and the joined page.
-- [ ] #6 The lane module gives each commit a lane, opens the lane of a merge's other parent and closes it where it joins. Check: `test/lanes.test.ts` covers a linear history, a merge whose second parent is in the page, a merge whose second parent is older than the page, and two merges in one page.
-- [ ] #7 The panel reads the log when it opens and on a repository or side change, reads it again every 30 seconds while open, and reads nothing while closed, also through a phone overlay that was opened once and closed. Check: `test/web/panel.test.ts` asserts the action arguments and the interval, and that a closed panel and a phone overlay closed after one open call nothing.
-- [ ] #8 The reader runs no Git command that writes or fetches. Check: `test/history.test.ts` asserts the exact argument list of every `git` call.
-- [ ] #9 A row shows the subject, the short hash, the author's name and email, and an absolute date, with the full date and time in its title. Check: `test/web/panel.test.ts` renders a page and asserts a row's text and title.
-- [ ] #10 A case with no commit to list names its reason: no tracked repository (naming `.ultimate/settings.json` and `trackedRepos`), a folder that is not a Git repository, and a repository with no commits. A branch with no upstream, a detached HEAD and an upstream that is a local branch keep their Local list and name the reason on the Remote side. Check: `test/web/panel.test.ts` and `test/history.test.ts` assert each line.
-- [ ] #11 The repository row lists the tracked repositories, and with one repository it is a plain line that opens nothing. Check: the panel test with one repository and with two.
-- [ ] #12 On a phone the panel is the shell's full-width overlay and the rows stay readable at 390 px. Check: a throwaway e2e on the faux-server harness screenshots the open panel at 390 px (the `browser` tool is disabled on this machine); the test file is deleted after the run and its output goes in the ledger note.
-- [ ] #13 Every change is inside `extensions/project-git`; no other path changes. Check: `git diff --name-only` prints only paths under that folder.
-- [ ] #14 `pnpm check` passes and `pnpm test extensions/project-git/` passes. Check: the two commands.
-- [ ] #15 The README states the panel, its two sides, the violet and amber marks, the page of 50, the 30 second read and each empty state. Check: the section exists and names each of them.
+- [x] #1 The `Git` tab is in the right panel's tab row, and a command opens it. Check: `test/web/panel.test.ts` asserts the panel contribution (id `git`, title `Git`) and the command.
+- [x] #2 A click on a row of the chip's popover opens the `Git` panel on that repository, on its Local side, and the Sync button keeps its own click. Check: the same test fires both clicks and asserts that one opens the panel on Local and the other syncs.
+- [x] #3 The Local side lists the commits of the tracked branch and marks with violet each commit that the upstream lacks; the Remote side lists the upstream's commits and marks with amber each commit that the branch lacks. Check: `test/history.test.ts` with a stub `git` for a branch 3 ahead and 2 behind asserts the side and the mark of every sha.
+- [x] #4 A real repository gives the page each commit's author name, author email, date and parents, also across a merge. Check: `pnpm test:e2e extensions/project-git/` runs a new e2e that builds a temporary repository with a merge and a divergence.
+- [x] #5 A page holds 50 commits, and Load more reads the next 50 with no gap and no repeated sha. Check: `test/history.test.ts` asserts the argument lists of `git log` and the joined page.
+- [x] #6 The lane module gives each commit a lane, opens the lane of a merge's other parent and closes it where it joins. Check: `test/lanes.test.ts` covers a linear history, a merge whose second parent is in the page, a merge whose second parent is older than the page, and two merges in one page.
+- [x] #7 The panel reads the log when it opens and on a repository or side change, reads it again every 30 seconds while open, and reads nothing while closed, also through a phone overlay that was opened once and closed. Check: `test/web/panel.test.ts` asserts the action arguments and the interval, and that a closed panel and a phone overlay closed after one open call nothing.
+- [x] #8 The reader runs no Git command that writes or fetches. Check: `test/history.test.ts` asserts the exact argument list of every `git` call.
+- [x] #9 A row shows the subject, the short hash, the author's name and email, and an absolute date, with the full date and time in its title. Check: `test/web/panel.test.ts` renders a page and asserts a row's text and title.
+- [x] #10 A case with no commit to list names its reason: no tracked repository (naming `.ultimate/settings.json` and `trackedRepos`), a folder that is not a Git repository, and a repository with no commits. A branch with no upstream, a detached HEAD and an upstream that is a local branch keep their Local list and name the reason on the Remote side. Check: `test/web/panel.test.ts` and `test/history.test.ts` assert each line.
+- [x] #11 The repository row lists the tracked repositories, and with one repository it is a plain line that opens nothing. Check: the panel test with one repository and with two.
+- [x] #12 On a phone the panel is the shell's full-width overlay and the rows stay readable at 390 px. Check: a throwaway e2e on the faux-server harness screenshots the open panel at 390 px (the `browser` tool is disabled on this machine); the test file is deleted after the run and its output goes in the ledger note.
+- [x] #13 Every change is inside `extensions/project-git`; no other path changes. Check: `git diff --name-only` prints only paths under that folder.
+- [x] #14 `pnpm check` passes and `pnpm test extensions/project-git/` passes. Check: the two commands.
+- [x] #15 The README states the panel, its two sides, the violet and amber marks, the page of 50, the 30 second read and each empty state. Check: the section exists and names each of them.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -162,3 +162,29 @@ Divergences from the approved plan: the lane test is test/web/lanes.test.ts and 
 
 Review: an independent reviewer read 393d4bbe..65843077 and reported NEEDS CHANGES on the Load more page size (fixed in 6be33407, with a test) and four non-blocking findings (the list blanking during a page load, fixed with keptFor; the ambiguous short upstream ref, now @{upstream}; the cap's dead button, fixed; the cost of --topo-order on every poll, kept for a deterministic lane order and named here).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as `13eb1a15` on `ulti-agent-main` in `/repo/src` (merge of `6be3340` from #71556), two commits. Not pushed.
+
+**What changed:** the right panel gains a `Git` tab.
+- `panel.tsx`: the panel, its Local and Remote sides, the repository row, the 50-commit page with Load more, and the read on open, on a side or repository change, and every 30 seconds while open.
+- `lanes.tsx`: one lane per line of history, opened at a merge's other parent and closed where it joins, folded past the fourth lane.
+- `refs.ts`, `server.ts`, `state.ts`, `web.tsx`: the actions, the read-only log read, and the chip row that opens the panel on its repository, on Local.
+- `README.md`: the panel, the two sides, the violet and amber marks, the page of 50, the 30-second read, and each empty case.
+
+**Evidence on the landed tree:**
+- `vp check`: 1141 files formatted, no lint or type error in 1003 files.
+- `extensions/project-git/` tests: 79 passed in 8 files, including `test/history.test.ts`, `test/web/panel.test.ts` and `test/web/lanes.test.ts`.
+- `test/e2e/history.test.ts`: 2 passed, against a real repository.
+- Criterion 13: the diff outside `extensions/project-git` is this task's own ledger record and nothing else.
+- Criterion 15: the README states all six items.
+- Criterion 12 (the phone) rests on the throwaway e2e run that the branch reported and deleted.
+
+**Divergence, all inside `extensions/project-git`:** the lane module is `lanes.tsx` with `test/web/lanes.test.ts` (a node-project test cannot import a browser `.tsx`); lanes past the fourth fold into one column; one read caps at 2000 commits; a row's date follows the browser's day-month order; the panel gates its read on `usePanels().open`.
+
+**Pre-existing and unrelated:** the e2e files `commit-events` and `commit-trailer` fail in this container because its Git is 2.39.5 and they need config-based hooks from Git 2.54.
+
+**Pending:** the `src` pointer commit in `/repo`.
+<!-- SECTION:FINAL_SUMMARY:END -->
