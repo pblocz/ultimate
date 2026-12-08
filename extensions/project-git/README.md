@@ -23,6 +23,9 @@ Git support for the user's repositories. It does not inspect Ultimate's own sour
 - **Git state chip** (`web.tsx`, `label.tsx`, `settings.ts`, `state.ts`). One item on the status line says how far the
   tracked repositories are from their upstream branches, with a popover that names each repository. See
   [The Git state chip](#the-git-state-chip).
+- **Git panel** (`panel.tsx`, `lanes.tsx`, `history.ts`). A `Git` tab in the right panel lists the commits of a tracked
+  repository, on its branch or on its upstream, with the commits that only one side has marked. See
+  [The Git panel](#the-git-panel).
 - **Helper package** (`support/`, package `ultimate-project-git-support`): the `git` wrapper and the checkout, GitHub,
   backup identity, token weight and reset report helpers. Other extensions declare it in their `package.json`.
 
@@ -30,8 +33,8 @@ Commit attribution needs Git 2.54 or newer: older Git silently ignores config-ba
 
 ## Switches
 
-- `extensions.disable: ["project-git"]` turns off the Bash instrumentation and the Git state chip at runtime. A Bash
-  call that started before the change keeps its own tracker until it ends.
+- `extensions.disable: ["project-git"]` turns off the Bash instrumentation, the Git state chip and the Git panel at
+  runtime. A Bash call that started before the change keeps its own tracker until it ends.
 - Worktree identity follows `ultimate-startup.json`, not the disable switch. Remove the `projectIdentity` entry and
   restart to key projects by their own directory.
 - The helper package is installed, not enabled. Its consumers work whether this facet is on or off.
@@ -105,3 +108,60 @@ A row shows a count only for a branch that tracks a remote branch. The other row
 
 A failed fetch shows its reason on its own row and hides the age. The counts stay as the last read found them, and no
 notice appears. A fetch by another tool clears the reason when it succeeds after the failure.
+
+## The Git panel
+
+The right panel has a `Git` tab. It lists the commits of one tracked repository. A command, **Show Git history**, opens
+it. A click on a row of the chip's popover opens it on that repository, on its Local side. The Sync button of the row
+keeps its own click.
+
+The panel has two sides:
+
+- **Local** lists the newest commits of the checked-out branch, or of `HEAD` when it is detached.
+- **Remote** lists the newest commits of the upstream branch.
+
+Each side marks the commits that only it has. A violet dot is a commit that the upstream lacks: the work is not pushed
+yet. An amber dot is a commit that the branch lacks: the work is not here yet. The line above the list says the ref of
+the side, and the count of its own commits, as `3 ahead` or `2 behind`.
+
+A row shows the subject, the short hash, the author's name, the author's email and the date (`Dec 08`, in the
+browser's order of the day and the month, with the year when the commit is not of this year). The full date and time
+are in the row's title. The first version is read-only: a click on a commit does nothing, and the panel opens no file
+and no diff.
+
+### The drawing
+
+An editor's commit graph shows a merge as a branch that leaves the list and comes back. The drawing does the same. Each
+commit has a lane, the lane of the first child that waits for it. A merge opens one lane for each other parent, and a
+lane that meets a commit which another lane already holds joins it there. The lanes are green and blue, in turn. The
+panel draws at most four lanes: a page with more folds its later lanes onto the fourth, so the rows keep their width.
+
+### The page
+
+A page holds 50 commits. **Load more** reads the next 50 in one read of the log, so a page has no gap and no repeated
+commit. The panel keeps the list on screen while the next page arrives. The count is the number of commits the panel
+asks for: the first read asks for 50, and each click of **Load more** adds 50.
+
+### The read
+
+The panel reads the log when it opens, when the repository or the side changes, and again every 30 seconds while it is
+open. It reads nothing while it is closed, also on a phone, where the shell keeps the panel mounted after the first
+open. The read runs `git log` and `git rev-list`. It runs no command that writes, fetches or checks out.
+
+### The repository row
+
+The row above the list names the repository and its path. When the tracked set holds more than one repository, a click
+opens the list of them. With one repository it is a plain line that opens nothing.
+
+### Empty states
+
+The panel names the reason when it can list no commit:
+
+- No repository is tracked. The panel names `trackedRepos` and `.ultimate/settings.json`, where a folder is added; see
+  [The tracked set](#the-tracked-set).
+- The tracked folder is not a Git repository. The panel names the folder.
+- The repository has no commit yet.
+
+A branch that has no upstream, a detached `HEAD` and a branch that tracks a local branch keep their Local list. The
+Local side lists the commits of the branch, or of `HEAD`, and marks none. The Remote side names the reason instead of
+a list.

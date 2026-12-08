@@ -49,13 +49,18 @@ async function fetchHead(cwd: string) {
   return info ? { mtimeMs: Math.round(info.mtimeMs), size: info.size } : undefined
 }
 
-/** One repository: its root, branch, upstream and counts, or the reason it has none. */
-export async function readRepo(entry: Tracked): Promise<Read> {
-  const path = entry.root ?? entry.path
-  const name = basename(path)
-  if (!entry.root) return { name, path, note: 'not a Git repository' }
+/** Why a repository's branch cannot be compared with an upstream. */
+export type RefReason = 'detached' | 'no-upstream' | 'local-upstream'
+
+/** What a repository's refs say: a branch with the upstream it tracks, or the reason there is no comparison. */
+export type Refs =
+  | { reason: RefReason; branch?: string; upstream?: string }
+  | { reason?: undefined; branch: string; upstream: string; remote: string }
+
+/** Read a repository's branch and upstream: the one place the chip's rows and the history panel agree on them. */
+export async function readRefs(path: string): Promise<Refs> {
   const branch = await git(path, 'symbolic-ref', '-q', '--short', 'HEAD').catch(() => '')
-  if (!branch) return { name, path, note: 'detached' }
+  if (!branch) return { reason: 'detached' }
   const upstream = await git(
     path,
     'rev-parse',
@@ -63,11 +68,30 @@ export async function readRepo(entry: Tracked): Promise<Read> {
     '--symbolic-full-name',
     '@{upstream}',
   ).catch(() => '')
-  if (!upstream) return { name, path, branch, note: 'no upstream' }
+  if (!upstream) return { branch, reason: 'no-upstream' }
   // `.` is the branch itself: a local upstream cannot be fetched, and a count against it needs no fetch.
   const remote = await git(path, 'config', '--get', `branch.${branch}.remote`).catch(() => '')
-  if (remote === '.' || !remote)
-    return { name, path, branch, upstream, note: `tracks the local branch ${upstream}` }
+  if (remote === '.' || !remote) return { branch, upstream, reason: 'local-upstream' }
+  return { branch, upstream, remote }
+}
+
+/** The chip's word for why a repository has no count. */
+export function noteOf(refs: Refs) {
+  if (refs.reason === 'detached') return 'detached'
+  if (refs.reason === 'no-upstream') return 'no upstream'
+  if (refs.reason === 'local-upstream') return `tracks the local branch ${refs.upstream}`
+  return undefined
+}
+
+/** One repository: its root, branch, upstream and counts, or the reason it has none. */
+export async function readRepo(entry: Tracked): Promise<Read> {
+  const path = entry.root ?? entry.path
+  const name = basename(path)
+  if (!entry.root) return { name, path, note: 'not a Git repository' }
+  const refs = await readRefs(path)
+  if (refs.reason)
+    return { name, path, branch: refs.branch, upstream: refs.upstream, note: noteOf(refs) }
+  const { branch, upstream, remote } = refs
   const counts = await git(path, 'rev-list', '--left-right', '--count', 'HEAD...@{upstream}').catch(
     () => '',
   )
