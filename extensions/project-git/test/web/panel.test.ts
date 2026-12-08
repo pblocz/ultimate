@@ -5,7 +5,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import type { Commit, History } from '../../refs.ts'
 import { HistoryAction, SyncAction } from '../../refs.ts'
 import type { PanelState } from '../../panel.tsx'
-import { GitPanel } from '../../panel.tsx'
+import { GitPanel, keptFor } from '../../panel.tsx'
 import web, { Details, openHistory, Row, syncRepo } from '../../web.tsx'
 
 // The reads the panel makes, the state it keeps and the calls a click starts: a test sets them first.
@@ -219,7 +219,7 @@ it('shows a commit as its subject, short hash, author with email and date, with 
       commit({ sha: 'b'.repeat(40), short: 'd0318cd', date: '2019-03-04T08:00:00+01:00' }),
     ],
   })
-  const label = new Date(day).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  const label = new Date(day).toLocaleDateString(undefined, { month: 'short', day: '2-digit' })
   expect(commitRows(html)[0]).toBe(
     `Add the Git panel 7b2e901 · Pablo Cabeza <pablo@example.test> · ${label}`,
   )
@@ -227,7 +227,7 @@ it('shows a commit as its subject, short hash, author with email and date, with 
   expect(commitRows(html)[1]).toContain(
     new Date('2019-03-04T08:00:00+01:00').toLocaleDateString(undefined, {
       month: 'short',
-      day: 'numeric',
+      day: '2-digit',
       year: 'numeric',
     }),
   )
@@ -280,7 +280,31 @@ it('reads the next page when Load more is pressed', () => {
   const html = panel({ commits, more: true })
   expect(html).toContain('data-git-more')
   buttons.get('data-git-more')?.onClick?.()
+  // One page is 50 commits, however many the list already holds: the count grows by 50 each time.
   expect(shell.setStored).toHaveBeenCalledWith({ path: null, side: 'local', count: 100 })
+})
+
+it('adds one page to the count, whatever the last read asked for', () => {
+  const commits = Array.from({ length: 100 }, (_, index) =>
+    commit({ sha: `${index}`.padStart(40, 'a'), short: `a${index}` }),
+  )
+  panel({ commits, more: true, page: 50 })
+  buttons.get('data-git-more')?.onClick?.()
+  expect(shell.setStored).toHaveBeenCalledWith({ path: null, side: 'local', count: 150 })
+})
+
+it('keeps the list of the same repository and side while the next page arrives', () => {
+  const answer = history()
+  expect(keptFor({ path: null, side: 'local', data: answer }, { path: null, side: 'local' })).toBe(
+    answer,
+  )
+  expect(keptFor({ path: null, side: 'local', data: answer }, { path: null, side: 'remote' })).toBe(
+    undefined,
+  )
+  expect(
+    keptFor({ path: '/home/u/src', side: 'local', data: answer }, { path: null, side: 'local' }),
+  ).toBe(undefined)
+  expect(keptFor(undefined, { path: null, side: 'local' })).toBe(undefined)
 })
 
 it('names the reason that nothing can be listed at all', () => {

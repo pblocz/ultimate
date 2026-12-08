@@ -1,5 +1,6 @@
 /** The Git panel: the commits of one tracked repository, on its branch and on its upstream. */
 import { ChevronDownIcon } from 'lucide-react'
+import { useRef } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import {
@@ -32,12 +33,10 @@ const PAD = 6
 /** At most this many lanes are drawn; a deeper history folds its later lanes onto the last one. */
 const FOLD = 4
 
-/** The colour of a lane and of its dot; a commit that one side alone has takes the mark's colour instead. */
+/** The colour of a lane and of its dot, green and blue as a graph in an editor; the marks keep violet and amber. */
 const lanes = [
   { line: 'stroke-emerald-500', dot: 'fill-emerald-500' },
   { line: 'stroke-sky-500', dot: 'fill-sky-500' },
-  { line: 'stroke-teal-500', dot: 'fill-teal-500' },
-  { line: 'stroke-rose-500', dot: 'fill-rose-500' },
 ] as const
 const laneStyle = (lane: number) => lanes[lane % lanes.length]
 
@@ -104,15 +103,15 @@ export function Graph({ row, width, line, dot }: GraphProps) {
   )
 }
 
-/** `Dec 8`, with the year when the commit is not of this year: a date, never an age. */
+/** `Dec 08`, with the year when the commit is not of this year: a date, never an age. */
 export function dayOf(date: string, now: number) {
   const when = new Date(date)
   const sameYear = when.getFullYear() === new Date(now).getFullYear()
   return when.toLocaleDateString(
     undefined,
     sameYear
-      ? { month: 'short', day: 'numeric' }
-      : { month: 'short', day: 'numeric', year: 'numeric' },
+      ? { month: 'short', day: '2-digit' }
+      : { month: 'short', day: '2-digit', year: 'numeric' },
   )
 }
 
@@ -292,6 +291,21 @@ function Empty({ empty, path }: { empty: NonNullable<History['empty']>; path?: s
   )
 }
 
+/** The last answer the panel drew, and the repository and side it was for. */
+export type Kept = { path: string | null; side: HistorySide; data: History }
+
+/**
+ * The answer of the same repository and side as the one the panel shows now, else undefined. Load more asks for a
+ * larger count, which is a read of its own: without this the list would go while the next page arrives.
+ */
+export function keptFor(
+  kept: Kept | undefined,
+  wanted: { path: string | null; side: HistorySide },
+): History | undefined {
+  if (!kept || kept.path !== wanted.path || kept.side !== wanted.side) return undefined
+  return kept.data
+}
+
 /**
  * The panel: a row per commit, newest first, with the lanes of the merges; the reasoning of an empty side or of an
  * unreadable one; and Load more, which reads the next page. It reads nothing while the panel is closed, also on a
@@ -306,7 +320,9 @@ export function GitPanel() {
     enabled: open,
     onError: () => {},
   })
-  const data = read.data
+  const drawn = useRef<Kept | undefined>(undefined)
+  if (read.data) drawn.current = { path: stored.path, side: stored.side, data: read.data }
+  const data = read.data ?? keptFor(drawn.current, stored)
   const side = stored.side
   const pickSide = (next: HistorySide) => setStored({ ...stored, side: next, count: undefined })
   const pickRepo = (path: string) => setStored({ ...stored, path, count: undefined })

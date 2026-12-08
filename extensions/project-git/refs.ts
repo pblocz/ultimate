@@ -80,7 +80,7 @@ export type History = {
   behind?: number
   /** The newest commits of this side, newest first. */
   commits: Commit[]
-  /** How many commits this answer asked for: Load more adds the same count again. */
+  /** How many commits one page holds: Load more adds it to the count the panel asks for. */
   page: number
   /** The ref holds more commits than this answer lists. */
   more: boolean

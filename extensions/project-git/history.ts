@@ -92,17 +92,17 @@ export async function readHistory(host: Host, args: HistoryArgs): Promise<Histor
   const tracked = await trackedSet(host)
   const repos = tracked.map((one) => ({ name: basename(pathOf(one)), path: pathOf(one) }))
   const entry = choose(tracked, args.path)
-  if (!entry) return { repos, page: count, empty: 'no-tracked', commits: [], more: false }
+  if (!entry) return { repos, page: PAGE, empty: 'no-tracked', commits: [], more: false }
   const path = pathOf(entry)
   if (!entry.root)
-    return { repos, path, page: count, empty: 'not-a-repository', commits: [], more: false }
+    return { repos, path, page: PAGE, empty: 'not-a-repository', commits: [], more: false }
   const root = entry.root
   // A repository whose HEAD names no commit has nothing to list on either side, and no branch to compare.
   const head = await git(root, 'rev-parse', '--verify', '--quiet', 'HEAD').catch(() => '')
-  if (!head) return { repos, path, page: count, empty: 'no-commits', commits: [], more: false }
+  if (!head) return { repos, path, page: PAGE, empty: 'no-commits', commits: [], more: false }
   const refs = await readRefs(root)
   const remote = args.side === 'remote'
-  const base = { repos, path, page: count, branch: refs.branch, upstream: refs.upstream }
+  const base = { repos, path, page: PAGE, branch: refs.branch, upstream: refs.upstream }
   /** One side's rows: its own ref, and the other side's ref when Git can compare the two. */
   const list = async (side: Side): Promise<History> => {
     let marks: Set<string> | undefined
@@ -127,7 +127,7 @@ export async function readHistory(host: Host, args: HistoryArgs): Promise<Histor
       ref: side.ref,
       ...(marks ? (remote ? { behind: marks.size } : { ahead: marks.size }) : {}),
       commits,
-      more: commits.length === count,
+      more: commits.length === count && count < MOST,
     }
   }
   if (refs.reason) {
@@ -135,8 +135,9 @@ export async function readHistory(host: Host, args: HistoryArgs): Promise<Histor
     if (remote) return { ...base, note: noteOf(refs), commits: [], more: false }
     return list({ ref: refs.branch ?? 'HEAD', gitRef: 'HEAD' })
   }
-  // Local lists the branch, or HEAD when it is detached; Remote lists the upstream branch.
+  // Local lists the branch, or HEAD when it is detached; Remote lists the upstream branch. `@{upstream}` names that
+  // ref without the ambiguity of the short name, which a local branch could also carry.
   return remote
-    ? list({ ref: refs.upstream, gitRef: refs.upstream, other: 'HEAD' })
-    : list({ ref: refs.branch, gitRef: 'HEAD', other: refs.upstream })
+    ? list({ ref: refs.upstream, gitRef: '@{upstream}', other: 'HEAD' })
+    : list({ ref: refs.branch, gitRef: 'HEAD', other: '@{upstream}' })
 }

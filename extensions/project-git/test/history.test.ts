@@ -24,7 +24,7 @@ let bin: string
 let state: string
 let log: string
 
-/** The git command line a call logged, its arguments joined: `rev-list HEAD --not origin/main`. */
+/** The git command line a call logged, its arguments joined: `rev-list HEAD --not @{upstream}`. */
 const command = (args: string[]) => args.join(' ')
 
 /** The format the reader asks `git log` for, so a test names the fields it reads. */
@@ -192,7 +192,7 @@ it('lists the commits of the branch and marks the three that the upstream lacks'
     'symbolic-ref -q --short HEAD',
     'rev-parse --abbrev-ref --symbolic-full-name @{upstream}',
     'config --get branch.ulti-agent-main.remote',
-    'rev-list HEAD --not origin/ulti-agent-main',
+    'rev-list HEAD --not @{upstream}',
     `log --max-count=50 --topo-order ${FORMAT} HEAD`,
   ])
 })
@@ -205,9 +205,9 @@ it('lists the upstream commits and marks the two that the branch lacks', async (
         branch: 'main',
         upstream: 'origin/main',
         remote: 'origin',
-        only: { 'origin/main': behind },
+        only: { '@{upstream}': behind },
         logs: {
-          'origin/main': [
+          '@{upstream}': [
             line(behind[0], 'shared', 'Ledger: create ULT-70'),
             line(behind[1], 'shared', 'Ledger: edit ULT-34.7'),
             line('shared', '', 'An older commit'),
@@ -227,8 +227,8 @@ it('lists the upstream commits and marks the two that the branch lacks', async (
       .map((call) => command(call.args))
       .filter((one) => one.startsWith('rev-list') || one.startsWith('log')),
   ).toEqual([
-    'rev-list origin/main --not HEAD',
-    `log --max-count=50 --topo-order ${FORMAT} origin/main`,
+    'rev-list @{upstream} --not HEAD',
+    `log --max-count=50 --topo-order ${FORMAT} @{upstream}`,
   ])
 })
 
@@ -252,6 +252,9 @@ it('reads the next 50 commits without a gap and without a repeated sha', async (
   expect(first.commits).toHaveLength(50)
   expect(first.more).toBe(true)
   expect(second.commits).toHaveLength(100)
+  // One page is 50 commits however many the panel already shows, so each Load more adds the same 50.
+  expect(first.page).toBe(50)
+  expect(second.page).toBe(50)
   expect(second.commits.slice(0, 50)).toEqual(first.commits)
   expect(new Set(second.commits.map((commit) => commit.sha)).size).toBe(100)
   expect(
