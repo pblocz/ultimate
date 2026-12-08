@@ -1,10 +1,10 @@
 ---
 id: ULT-34.13
 title: Show the model family color and the thinking icon in the Start branch dialog
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-08T21:19:23Z'
-updated_date: '2026-12-08T22:25:06Z'
+updated_date: '2026-12-08T23:02:11Z'
 labels:
   - ui
   - ledger
