@@ -4,7 +4,7 @@ title: Update the Pi packages to 1.7.0
 status: In progress
 assignee: []
 created_date: '2026-12-08T02:54:57Z'
-updated_date: '2026-12-08T22:08:35Z'
+updated_date: '2026-12-08T22:10:07Z'
 labels:
   - dependencies
   - build
@@ -29,7 +29,7 @@ There is no release named 1.6.5. The installed 1.6.0 is from 2026-11-20; upstrea
 - [ ] #1 Every `@earendil-works` dependency in the manifests names 1.7.0. Check: `grep -rn '"@earendil-works/[a-z-]*": "1\.6' package.json extensions/claude-code/package.json` prints nothing.
 - [ ] #2 The lock file resolves 1.7.0 for each package, and both renamed patches apply. Check: `pnpm install --frozen-lockfile` exits 0 and reports no patch error.
 - [ ] #3 The two patches are renamed and keep their content. Check: `ls patches` lists `@earendil-works__chord@1.7.0.patch` and `@earendil-works__pi-durable@1.7.0.patch` and no `@1.6.0.patch`, and `pnpm install` exits 0.
-- [ ] #4 No source or test code uses the 1.6.0 shape of a park, a hook result, a wrap or a transaction-form submission. Check: `pnpm exec tsc --noEmit` reports no error, which `pnpm check` runs.
+- [ ] #4 No source or test code uses the 1.6.0 shape of a park, a hook result, a wrap or a transaction-form submission. Check: `pnpm check` reports no type errors.
 - [ ] #5 No code still tests a signal state by its old fields. Check: `grep -rn "'expired' in state" extensions lib server test` prints nothing.
 - [ ] #6 The park detection of a nested codemode call reads the new shape. Check: `grep -rn "'kind' in returned" extensions/codemode/server.ts` prints one line, and `pnpm exec vitest run extensions/codemode` passes.
 - [ ] #7 Every `Pi upstream:` marker names the installed version. Check: `node scripts/pi-upstream.ts` prints its checkmark line, and `grep -rn 'Pi upstream: @earendil-works/[a-z-]*@1\.6\.0' --exclude-dir=node_modules .` prints nothing.
