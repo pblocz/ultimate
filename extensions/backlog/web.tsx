@@ -783,8 +783,9 @@ export function useAuditFindings({ from, sourceEntry }: LandingCardAdditionsInpu
         Task audit #{found.audit} of {found.task} passed with findings
       </p>
       <ul className="space-y-0.5">
-        {found.findings.map(({ subject, reason, accepted }) => (
-          <li className="break-words" key={subject}>
+        {found.findings.map(({ subject, reason, accepted }, index) => (
+          // oxlint-disable-next-line react/no-array-index-key -- A finding has no id, and two can name the same file.
+          <li className="break-words" key={index}>
             <span className="text-foreground/90">{subject}</span>{' '}
             <span className="font-sans text-[12.5px]">{reason}</span>
             {accepted && (

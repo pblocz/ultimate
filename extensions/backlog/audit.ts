@@ -75,10 +75,11 @@ const list = (value: unknown, field: string) => {
 
 /**
  * The verdict in the last fenced `json` block of `answer`. `criteria` are the numbers of the task's acceptance criteria:
- * the evidence gives each one exactly once. An accepted finding names an unmet criterion or an extra file. Throws with
- * the reason when the block is missing or does not match.
+ * the evidence gives each one exactly once. With an `override` reason, an accepted finding names an unmet criterion or
+ * an extra file; without one, `accepted` is ignored, as the gate ignores it (decision 21). Throws with the reason when
+ * the block is missing or does not match.
  */
-export function parseAudit(answer: string, criteria: number[]): AuditVerdict {
+export function parseAudit(answer: string, criteria: number[], override = false): AuditVerdict {
   const blocks = [...answer.matchAll(/```json[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*```/g)]
   const block = blocks.at(-1)?.[1]
   if (block === undefined) throw new Error('The audit answer has no fenced JSON block')
@@ -117,7 +118,7 @@ export function parseAudit(answer: string, criteria: number[]): AuditVerdict {
     text(item, `scope.unchanged[${index}]`),
   )
   const unmet = evidence.filter(({ met }) => !met).map(({ criterion }) => criterion)
-  const accepted = list(data.accepted ?? [], 'accepted').map((item, index) => {
+  const accepted = (override ? list(data.accepted ?? [], 'accepted') : []).map((item, index) => {
     if (!isObject(item)) throw new Error(`accepted[${index}] must be an object`)
     const reason = text(item.reason, `accepted[${index}].reason`)
     if (typeof item.criterion === 'number' && unmet.includes(item.criterion))
@@ -165,7 +166,6 @@ export function blockMessage(task: string, audit: number, blocking: AuditFinding
   return [
     `Task audit #${audit} of ${task} blocked the submit:`,
     ...blocking.map(line),
-    `Fix the cause, or give a reason for ${AUDIT_GATE} in \`override\` when the task does not cover it.`,
   ].join('\n')
 }
 
@@ -284,6 +284,7 @@ export function auditGate(host: ExtensionHost, sources: AuditSources): LandingGa
       verdict = parseAudit(
         answer,
         task.acceptanceCriteria.map(({ index }) => index),
+        gate.overrideReason !== undefined,
       )
     } catch (error) {
       throw new Error(`Task audit #${audit}: ${(error as Error).message}`, { cause: error })

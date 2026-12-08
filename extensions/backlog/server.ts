@@ -249,7 +249,7 @@ async function cli(source: Source, cwd: string, ...args: string[]) {
   }
 }
 
-export type TaskRecord = TaskDetail & {
+type TaskRecord = TaskDetail & {
   path: string
   archived: boolean
   parentTaskId?: string | null

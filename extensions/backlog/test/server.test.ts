@@ -880,10 +880,13 @@ describe('Backlog landing audit', () => {
     expect(() => parseAudit(block({ ...clean, scope: { extra: [] } }), [1, 2])).toThrow(
       'scope.unchanged must be an array',
     )
-    // An accepted finding names an unmet criterion or an extra file: a met criterion is not a finding.
-    expect(() =>
-      parseAudit(block({ ...clean, accepted: [{ criterion: 1, reason: 'Fine.' }] }), [1, 2]),
-    ).toThrow('accepted[0] must name an unmet criterion or an extra file')
+    // With an override reason, an accepted finding names an unmet criterion or an extra file: a met criterion is not a
+    // finding. Without one, the list is ignored, as the gate ignores it.
+    const stray = block({ ...clean, accepted: [{ criterion: 1, reason: 'Fine.' }] })
+    expect(() => parseAudit(stray, [1, 2], true)).toThrow(
+      'accepted[0] must name an unmet criterion or an extra file',
+    )
+    expect(parseAudit(stray, [1, 2]).accepted).toEqual([])
   })
 
   const findings = {
@@ -916,11 +919,10 @@ describe('Backlog landing audit', () => {
     expect(message).toContain('Task audit #41 of TASK-1 blocked the submit')
     expect(message).toContain('- Criterion 2: No source shows the check.')
     expect(message).toContain('- src/extra.ts: Not in the Files list: The Files list does not name it.')
-    expect(message).toContain('backlog.audit')
   })
 
   it('passes the findings the audit accepts for an override reason, with their reasons', () => {
-    const { blocking, passing } = decide(parseAudit(block(findings), [1, 2]), 'Approved.')
+    const { blocking, passing } = decide(parseAudit(block(findings), [1, 2], true), 'Approved.')
     expect(blocking).toEqual([])
     expect(passing.map((finding) => [finding.subject, finding.accepted])).toEqual([
       ['Criterion 2', 'The check runs after the landing.'],
