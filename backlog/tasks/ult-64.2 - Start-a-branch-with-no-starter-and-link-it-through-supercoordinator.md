@@ -4,7 +4,7 @@ title: Start a branch with no starter, and link it through supercoordinator
 status: In progress
 assignee: []
 created_date: '2026-12-08T00:11:33Z'
-updated_date: '2026-12-08T00:54:53Z'
+updated_date: '2026-12-08T01:36:08Z'
 labels:
   - coding-workflow
   - supercoordinator
@@ -143,4 +143,6 @@ flowchart LR
 
 <!-- SECTION:NOTES:BEGIN -->
 Approved by the user on 2026-12-08 in #48318 (message 948).
+
+Implementation decision (user, #55235 message 986): `supercoordinator` implements `BranchStarter.starter(tx)` with a read of the `Standing` document (the bound `ultimate` conversation), not with `SubagentsApi.coordinator(ctx, tx)`. Reason: the point runs in the forking commit after the fork's first table write, and `coordinator(ctx, tx)` reads the conversation table, which throws `Tx.conversation() cannot read tables after the first table write`. Same behavior; no file outside the approved list changes.
 <!-- SECTION:NOTES:END -->
