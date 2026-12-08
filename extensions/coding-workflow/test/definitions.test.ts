@@ -5,6 +5,7 @@ import { fauxProvider } from '@earendil-works/pi-ai/providers/faux'
 import { ProjectTrustStore } from '@earendil-works/pi-coding-agent'
 import { discoverAgents } from '@ultimate/lib/agents.ts'
 import { prepareHarness } from '@ultimate/server/harness.ts'
+import { defaultOff } from '@ultimate/shared/extension-api.ts'
 import { managerAgentFolders, removeTemp, temp } from '@ultimate/test/helpers.ts'
 
 const directories: string[] = []
@@ -38,36 +39,51 @@ async function fixture() {
   }
 }
 
+/**
+ * The bundled definitions, read from the folders: the clone's own `agents/` and the `agents/` folder of every extension
+ * that is on by default. The folders say which extension owns which definition, so no test list goes stale when an
+ * extension adds one.
+ */
+async function bundled() {
+  const owners: string[] = []
+  for (const entry of await readdir(resolve('extensions'), { withFileTypes: true }))
+    if (
+      entry.isDirectory() &&
+      !defaultOff.includes(entry.name) &&
+      (await readdir(resolve('extensions', entry.name))).includes('agents')
+    )
+      owners.push(entry.name)
+  const folders = [
+    resolve('agents'),
+    ...owners.map((owner) => resolve('extensions', owner, 'agents')),
+  ]
+  const files = await Promise.all(
+    folders.map(async (folder) =>
+      (await readdir(folder))
+        .filter((file) => file.endsWith('.md'))
+        .map((file) => join(folder, file)),
+    ),
+  )
+  return { owners, files: files.flat() }
+}
 it('supplies bundled definitions only through their enabled owners', async () => {
   const f = await fixture()
   expect(await readdir(resolve('agents'))).toEqual(['scout.md'])
   const found = await f.discover()
   expect(found.errors).toEqual([])
-  const owners = {
-    ultimate: 'supercoordinator',
-    coordinator: 'coding-workflow',
-    worker: 'coding-workflow',
-    designer: 'coding-workflow',
-    reviewer: 'coding-workflow',
-    'dream-pass': 'dream',
-    watcher: 'automations',
-  }
-  expect(found.definitions.map((definition) => definition.name).toSorted()).toEqual(
-    [...Object.keys(owners), 'scout'].toSorted(),
+  const { owners, files } = await bundled()
+  expect(found.definitions.map((definition) => definition.path).toSorted()).toEqual(
+    files.toSorted(),
   )
-  for (const [name, owner] of Object.entries(owners))
-    expect(found.definitions.find((definition) => definition.name === name)?.path).toBe(
-      resolve('extensions', owner, 'agents', `${name}.md`),
-    )
   await writeFile(
     join(f.userHome, '.ultimate/settings.json'),
-    JSON.stringify({
-      extensions: { disable: ['supercoordinator', 'coding-workflow', 'dream', 'automations'] },
-    }),
+    JSON.stringify({ extensions: { disable: owners } }),
   )
   const disabled = await f.discover()
   expect(disabled.errors).toEqual([])
-  expect(disabled.definitions.map((definition) => definition.name)).toEqual(['scout'])
+  expect(disabled.definitions.map((definition) => definition.path)).toEqual([
+    resolve('agents', 'scout.md'),
+  ])
 })
 it('preserves user and project overlays on extension-owned definitions', async () => {
   const f = await fixture()
