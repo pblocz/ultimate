@@ -4,7 +4,7 @@ title: Add a git history view to the side panel
 status: To implement
 assignee: []
 created_date: '2026-12-07T14:24:19Z'
-updated_date: '2026-12-08T22:27:14Z'
+updated_date: '2026-12-08T22:28:22Z'
 labels: []
 milestone: m-3
 dependencies: []
@@ -125,4 +125,12 @@ Approved by the user on 2026-12-08 in #61420.
 Rejected: two branches, reader first: the first branch would change nothing a person sees, so the value would arrive only with the second.
 Rejected: two branches, panel first: the second branch would rewrite the list that the first one built.
 Reference: the drawing was settled from the mockup /tmp/git-history-mock.html, a throwaway file that is not in the repository. Drawing A of that mockup is the target look.
+
+Reference pictures. Drawing A is the target look for the panel; B and C are the rejected drawings.
+
+![The three drawings beside the conversation](../assets/ult-63/git-panel-desktop.png)
+
+![Drawing A on a phone](../assets/ult-63/git-panel-phone.png)
+
+The mockup's source is [git-panel-mockup.html](../assets/ult-63/git-panel-mockup.html). It is a static page with sample commits of this repository, not a build of the app; open it in a browser and resize the window to see the phone layout.
 <!-- SECTION:NOTES:END -->
