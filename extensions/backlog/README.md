@@ -16,6 +16,31 @@ The Ultimate host needs the `backlog` executable and an existing ledger. The def
 }
 ```
 
+## Workflow statuses
+
+Three statuses drive the branch workflow. `backlog.workflow` names them, and each one that is unset or blank keeps its default:
+
+| Key          | Default        | What it does                                                                              |
+| ------------ | -------------- | ----------------------------------------------------------------------------------------- |
+| `refine`     | `To refine`    | A branch on a task in this status is a refinement branch.                                 |
+| `implement`  | `To implement` | A branch on a task in this status is an implementation branch.                            |
+| `inProgress` | `In progress`  | An implementation start moves the task to this status, and the landing audit requires it. |
+
+```json
+{
+  "backlog": {
+    "root": "planning/backlog",
+    "workflow": { "refine": "Idea", "implement": "Ready", "inProgress": "Doing" }
+  }
+}
+```
+
+The branch start, the start reactor, the landing audit, the `task` help text of the `branch` tool, the **Start branch** button and its dialog read these statuses. The `board` action returns them as `workflow`. A settings change reloads the extension, so the help text follows it. The ledger must configure each status in its `config.yml`.
+
+The skills in `skills/` use the default names. A project with other statuses needs its own copies of the `ledger` and `refine-task` skills with its statuses. Put them in the project's `.ultimate/skills/` with the same names: a project skill replaces the extension's skill of that name.
+
+The rest of this README uses the default names.
+
 The surface checks for changes every two seconds while it is visible. It calls the CLI again only when the ledger files change. A write goes through the CLI as well, and the board refreshes at once with the commit subject the write recorded. The task mention chip stays a read-only view of the board: it never writes the ledger.
 
 ## Starting a branch from the board
@@ -81,7 +106,7 @@ Only the ledger folder is committed, so pending changes of other paths stay as t
 
 The read actions take no ledger write:
 
-- `board` returns the status columns, the tasks and the milestone progress.
+- `board` returns the status columns, the tasks, the milestone progress and the workflow statuses.
 - `task` takes a task ID and returns its description, acceptance criteria, definition of done, plan, notes, comments and summary.
 - `location` returns where the ledger is, which checkout holds it and on which branch a write commits.
 
@@ -112,6 +137,24 @@ for (const { summary } of rows) {
 ```
 
 Use the canonical task ID. The text filter matches part of the event data, so compare the exact ID in `settings.task.id`. The `branch` field is the new branch ID. More than one event can match the task.
+
+## The landing audit
+
+The extension registers the landing gate `backlog.audit` with the workspaces lander. The gate decides each submit before it merges:
+
+1. A submit without a task link, or from a refinement branch, passes. No audit starts.
+2. For an implementation branch, code checks the task. A task that the ledger does not hold, an archived task, or a task in another status than `inProgress` blocks. The message names the task ID, its status and the required status.
+3. Code checks the branch worktree. A file that the submit commits (`<target>...<tip>`) and that has uncommitted changes there blocks, with its path. Other uncommitted files do not matter.
+4. The gate starts one audit conversation from the `landing-audit` agent in `agents/`, on the `fast` family, in the branch worktree. Its first input names the task ID, the ledger folder, the branch worktree, the target, the tip, the divergence and the override reason when present. The agent reads the task, the commit messages and the diff itself, with `read` and `bash`. It does not review code quality and does not run tests.
+5. The agent gives two verdicts. **Evidence:** the commit messages, the divergence, the override reason or the task notes prove each acceptance criterion. **Scope:** each changed file is in the task's Files list. It ends with one fenced JSON block, which `audit.ts` parses.
+
+An unmet criterion or a changed file outside the Files list blocks. The message names each criterion by number with its reason, each extra file, and the audit conversation `#id`. A listed file that did not change does not block. A missing or invalid JSON block, or no answer, is a technical error.
+
+A block can be overridden like any gate: submit again with `override: {'backlog.audit': '<reason>'}`. Only the agent reads the reason. It accepts a finding when the reason gives a clear cause that the task does not contradict, and every other finding still blocks. The status and worktree checks ignore the reason.
+
+A pass with a finding that does not block, or with an accepted finding, is a pass with findings. The landing cards of that submission show each finding and each accepted reason, and the branch gets the same text as a note with the audit conversation `#id`. A clean pass and a block add nothing more: the lander rows and the submit result show them.
+
+The `backlog.audits` document on the root maps each submission to its audit conversation. A gate run after a host restart waits for the same conversation, so one submission has at most one audit. At the gate's deadline or a lander cancel, the gate stops the audit conversation. A host close keeps it.
 
 ## Refining an idea into a task
 

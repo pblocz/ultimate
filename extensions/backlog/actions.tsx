@@ -18,7 +18,7 @@ import type { BranchDefaults, BranchFolder } from '@ultimate/ext/coding-workflow
 import { runsOn, useFamilies } from '@ultimate/ext/models/ui.tsx'
 import { familyTitle } from '@ultimate/lib/families.ts'
 import { AddMilestoneAction, CreateTaskAction, LocationAction } from './refs.ts'
-import type { Milestone, TaskSummary, WriteResult } from './refs.ts'
+import type { Milestone, TaskSummary, Workflow, WriteResult } from './refs.ts'
 
 /** A text field and a native select look the same, as they do in the Automations form. */
 const input =
@@ -328,17 +328,22 @@ function NewMilestoneForm({
  */
 export function StartBranchDialog({
   task,
+  workflow,
   open,
   close,
   onStarted,
 }: {
   task: TaskSummary | null
+  /** The board's workflow statuses, which the dialog names; a start is offered only once the board has them. */
+  workflow: Workflow | undefined
   open: boolean
   close: () => void
   onStarted: (id: number) => void
 }) {
-  if (!open || !task) return null
-  return <StartBranchSession close={close} onStarted={onStarted} task={task} />
+  if (!open || !task || !workflow) return null
+  return (
+    <StartBranchSession close={close} onStarted={onStarted} task={task} workflow={workflow} />
+  )
 }
 
 /**
@@ -355,10 +360,12 @@ function preferredFolder(
 
 function StartBranchSession({
   task,
+  workflow,
   close,
   onStarted,
 }: {
   task: TaskSummary
+  workflow: Workflow
   close: () => void
   onStarted: (id: number) => void
 }) {
@@ -468,15 +475,20 @@ function StartBranchSession({
         </div>
         <dl className="space-y-1.5 text-[12px] leading-snug">
           <div className="flex gap-2">
-            <dt className="shrink-0 font-mono text-[11px] text-muted-foreground">To refine</dt>
+            <dt className="shrink-0 font-mono text-[11px] text-muted-foreground">
+              {workflow.refine}
+            </dt>
             <dd className="min-w-0">
               Starts a refinement branch: it refines the task and writes no code.
             </dd>
           </div>
           <div className="flex gap-2">
-            <dt className="shrink-0 font-mono text-[11px] text-muted-foreground">To implement</dt>
+            <dt className="shrink-0 font-mono text-[11px] text-muted-foreground">
+              {workflow.implement}
+            </dt>
             <dd className="min-w-0">
-              Starts an implementation branch: it does the approved task and moves it to In progress.
+              Starts an implementation branch: it does the approved task and moves it to{' '}
+              {workflow.inProgress}.
             </dd>
           </div>
         </dl>

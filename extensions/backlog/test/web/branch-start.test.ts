@@ -159,12 +159,16 @@ vi.mock('@/sdk', async () => ({
     },
   ],
   useModels: () => state.models,
+  // The landing card addition is not part of this flow.
+  provide: () => undefined,
+  useDocOf: () => undefined,
   useUltimate: () => ({
     surface: state.surface,
     switchConversation: (id: number) => state.switched.push(id),
     showSurface: (id: string) => state.surfaces.push(id),
   }),
 }))
+vi.mock('@ultimate/ext/workspaces/ui.tsx', () => ({ LandingCardAdditions: {} }))
 vi.mock('@ultimate/ext/models/ui.tsx', async () => {
   // The extension's real family helpers, so the list, its order and its titles stay the models extension's own.
   const { runsOn } = await import('@ultimate/ext/models/families.tsx')
@@ -239,6 +243,7 @@ const board: BoardData = {
   statuses: ['To refine', 'To implement', 'In progress', 'Done'],
   tasks: [refine, implement, working, closed],
   milestones: [],
+  workflow: { refine: 'To refine', implement: 'To implement', inProgress: 'In progress' },
 }
 const detail = (id: unknown): TaskDetail => ({
   ...(board.tasks.find((task) => task.id === id) ?? refine),
@@ -529,6 +534,52 @@ it('opens one dialog from a card and from task details, naming the task and both
   expect(fromDetails).toContain('refinement branch')
   expect(fromDetails).toContain('implementation branch')
   expect(openDialogs()).toHaveLength(1)
+})
+
+it('follows the workflow statuses of the board: the button moves and the dialog names them', async () => {
+  // A project whose `backlog.workflow` renames the statuses: `Idea` and `Ready` start branches, `Doing` is in progress.
+  const renamed: BoardData = {
+    ...board,
+    statuses: ['Idea', 'Ready', 'Doing', 'To refine'],
+    tasks: [
+      { ...refine, status: 'Idea' },
+      { ...implement, status: 'Ready' },
+      { ...working, status: 'Doing' },
+      // The default name is a status like any other here: it starts nothing.
+      { ...closed, status: 'To refine' },
+    ],
+    workflow: { refine: 'Idea', implement: 'Ready', inProgress: 'Doing' },
+  }
+  answers.board = async () => ({ state: 'ready', data: renamed })
+  answers.task = async (id: unknown) => ({
+    state: 'ready',
+    data: { ...detail(id), ...renamed.tasks.find((task) => task.id === id) },
+  })
+  await draw()
+  control(`Start branch for ${refine.id}`)
+  control(`Start branch for ${implement.id}`)
+  for (const task of [working, closed]) {
+    expect(
+      state.records.filter((item) => item.props['aria-label'] === `Start branch for ${task.id}`),
+    ).toHaveLength(0)
+    card(task.id).onClick()
+    await draw()
+    expect(
+      state.records.filter((item) => item.props['aria-label'] === `Start branch for ${task.id}`),
+    ).toHaveLength(0)
+    state.ui.set('selected', null)
+    await draw()
+  }
+  card(implement.id).onClick()
+  await draw()
+  control(`Start branch for ${implement.id}`).onClick()
+  const dialog = render()
+  const terms = state.records
+    .filter((item) => item.type === 'dt')
+    .map((item) => textOf(item.props.children))
+  expect(terms).toEqual(['Idea', 'Ready'])
+  expect(dialog).toContain('moves it to Doing.')
+  expect(dialog).not.toContain('In progress')
 })
 
 it('keeps a card body opening the task details, without a dialog or a start', async () => {

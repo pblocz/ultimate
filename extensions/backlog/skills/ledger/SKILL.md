@@ -2,7 +2,7 @@
 name: ledger
 description: >
   Use the Backlog ledger to capture a user's idea, find open tasks, start approved work,
-  audit its scope and evidence, or close a task after landing. Use refine-task instead to
+  record its evidence for the landing audit, or close a task after landing. Use refine-task instead to
   turn an idea in the ledger into an approved task. Use coding-review for code quality.
 ---
 
@@ -31,11 +31,10 @@ These steps use `To refine`, `To implement`, `In progress`, and `Done` as exampl
 3. **Record the approval (`To implement`).** If the user approves, `refine-task` records the approved plan and criteria with an approval note. It sets `To implement` only if the ledger configures that status. If the user asks for a change, revise the draft before you ask again.
 4. **Start implementation (`In progress`).** Read the approved task. Select **Start branch** on the task's card or in its task details: a task in `To implement` starts an implementation branch. In codemode, start a separate branch with `settings: {task: 'ULT-1'}`. Use the approved task's ID in place of `ULT-1`. Backlog links the task on the branch and moves it to `In progress` after the start. Use the same setting for refinement when the task has status `To refine`. A refinement start does not write the ledger. The start runs in the folder the dialog shows: the ledger's checkout when the folder list holds it, else the project root. Select another listed folder for a branch that works elsewhere.
 5. **Keep the approved scope.** Raise each decision that the approved task does not settle to the user, one at a time, as soon as it comes up. If the work needs a scope change, stop and ask the user directly. Record the answer in the task before you resume. If the user declines, keep the approved scope. Report separate work as an idea, not as part of the change.
-6. **Audit before submission.** Run the task's checks. Give the approved task, any approved scope changes, the diff, and the check results to an independent read-only subagent. If a required independent audit is not possible, report the block. Ask for two separate verdicts:
-   - **Evidence:** Does the proof cover each acceptance criterion? List each missing or insufficient result.
-   - **Scope:** Does each change serve an approved criterion? List each change outside the approved scope.
-
-   This audit does not review code quality. Fix each finding before `workspace submit`. If a check needs the landed result, identify it in the audit and report it as pending. Do not mark it as proved. The landing gate is planned in ULT-34.7.
+6. **Record the evidence before submission.** Run the task's checks. Write the evidence in the commit messages: each check command and its result, by criterion number. When the change needs a code review, use `coding-review` before you submit. At `workspace submit`, the landing gate `backlog.audit` audits the submit against the task. It checks that the evidence proves each acceptance criterion, and that each changed file is in the Files list. A block returns its reasons: fix the cause and submit again. Follow these rules for evidence:
+   - Put evidence that is not a command result, such as a preview approval or a screenshot, in the task notes with `edit` and `notes`.
+   - Link a screenshot in the notes as a Markdown image link. Follow the project instructions for the place of the image file.
+   - A criterion that can only be proved after the landing blocks the first submit. Explain it in the `override` reason for `backlog.audit` when you submit again.
 7. **Close after landing (`Done`).** Confirm that the work landed. Run any checks that need the landed result. Use `close` with a final summary that cites the landing and the evidence. Check only the acceptance criteria and Definition of Done items that the evidence proves. Automatic close is planned in ULT-34.9.
 
 ## Return an approved task to refinement
