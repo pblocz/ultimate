@@ -38,7 +38,7 @@ import { subscribeToBranchQuestions } from '@ultimate/ext/supercoordinator/quest
 import { notice } from '@ultimate/ext/supercoordinator/notice.ts'
 import { BranchQuestionAsked, BranchQuestionResolved } from '@ultimate/shared/branch-questions.ts'
 import pauseExtension, { actions as pauseActions } from '@ultimate/ext/pause/server.ts'
-import { Messages, MessageSent } from '../api.ts'
+import { Messages, MessageSent, Started } from '../api.ts'
 import { checkQuestions, questionsParameter } from '../questions.ts'
 import { messageTools } from '../tools.ts'
 import { UserInputEvent } from '@ultimate/shared/events.ts'
@@ -122,6 +122,8 @@ async function fixture(
     await events.stop()
   })
   const resources = new Map<string, unknown>()
+  /** The conversations `conclude` concluded, in call order. */
+  const concluded: number[] = []
   const provider = ({ name }: { name: string }) =>
     provided.has(name)
       ? provided.get(name)
@@ -143,7 +145,12 @@ async function fixture(
         : name === 'workspaces'
           ? { doc: Workspaces, git: async () => '', get: async () => undefined }
           : name === 'conversations'
-            ? { concludedIn }
+            ? {
+                concludedIn,
+                conclude: async (ids: number[]) => {
+                  concluded.push(...ids)
+                },
+              }
             : name === 'lineage'
               ? {
                   rootOf: (id: number, ctx: Context) => rootOf(host, id, ctx),
@@ -165,6 +172,7 @@ async function fixture(
     want: provider,
     need: provider,
     onOpen: (callback: () => Promise<void>) => openers.push(callback),
+    onReady: () => {},
     onClose: (cleanup: () => Promise<void>) => closers.push(cleanup),
     resource: <T>(key: string, create: () => T) => {
       if (!resources.has(key)) resources.set(key, create())
@@ -282,6 +290,10 @@ async function fixture(
       return fauxAssistantMessage([fauxToolCall('branch', JSON.parse(command.slice(7)))], {
         stopReason: 'toolUse',
       })
+    if (last.role === 'user' && command.startsWith('CONCLUDE '))
+      return fauxAssistantMessage([fauxToolCall('conclude', JSON.parse(command.slice(9)))], {
+        stopReason: 'toolUse',
+      })
     // `ask_user`: the call parks for the answer instead of ending the run. `PARKED 600 Which path?` asks for a
     // ten-minute wait; a bare `PARKED Which path?` takes the default.
     if (last.role === 'user' && command.startsWith('PARKED ')) {
@@ -391,6 +403,7 @@ async function fixture(
   return {
     host,
     provided,
+    concluded,
     events,
     get opened() {
       return opened
@@ -547,11 +560,35 @@ it('delivers numeric and named messages without a workflow or primary privilege'
   })
   expect(sent.every((event) => !event.data.steer)).toBe(true)
 })
-it('does not grant user actions when the workflow is absent', async () => {
+const userRule = 'Every conversation except a subagent can use ask_user and report_user.'
+it.each([true, false])(
+  'states who can reach the user in the messages section, with coding-workflow: %s',
+  async (workflow) => {
+    const f = await fixture(undefined, undefined, workflow)
+    await (await f.recipient.submit({ type: 'input', content: 'Hello' }, context)).wait(context)
+    const view = await f.recipient.context(context)
+    expect(JSON.stringify(view.entries)).toContain(userRule)
+  },
+)
+/** `ask_user` from conversation `from`: the call parks, the answer resumes it, and the card is returned. */
+async function parkedAsk(f: Awaited<ReturnType<typeof fixture>>, from: ConversationId) {
+  const conversation = (await f.opened.harness.conversation(from, context))!
+  const running = await conversation.submit(
+    { type: 'input', content: 'PARKED Which path?' },
+    context,
+  )
+  const card = async () =>
+    (await f.log())!.messages.find((m) => m.from === from && m.parked !== undefined)
+  await until(async () => (await card()) !== undefined)
+  const question = (await card())!
+  await f.service().answer(question.id, 'Fast path', context)
+  expect((await running.wait(context)).status).toBe('done')
+  return question
+}
+it('lets a conversation report to the user but not settle questions when the workflow is absent', async () => {
   const f = await fixture(undefined, undefined, false)
-  await expect(
-    f.service().send(1, { to: 'user', text: 'Not authorized', reply: false }, 'denied', context),
-  ).rejects.toThrow('cannot report to the user')
+  await f.service().send(1, { to: 'user', text: 'Update', reply: false }, 'report', context)
+  expect((await f.log())!.messages).toMatchObject([{ from: 1, to: 'user', text: 'Update' }])
   await expect(
     actions.settle(
       { messageId: 1, text: 'Not authorized' },
@@ -561,7 +598,7 @@ it('does not grant user actions when the workflow is absent', async () => {
       },
     ),
   ).rejects.toThrow('The coding workflow is not available')
-  expect((await f.log())?.messages ?? []).toEqual([])
+  expect((await f.log())!.messages).toHaveLength(1)
 })
 it('keeps child messages restricted to their parent without a workflow', async () => {
   const f = await fixture(undefined, undefined, false)
@@ -928,22 +965,16 @@ it('allows one-way updates to the sender while answering', async () => {
     { from: f.recipient.id, to: 1, text: 'Progress', reply: false, state: 'delivered' },
   ])
 })
-it('refuses messages to the user from non-branch conversations other than @ultimate', async () => {
+it('lets an ordinary chat report to the user', async () => {
   const f = await fixture()
-  await f.send('@scout', 'SEND ' + JSON.stringify({ to: 'user', text: 'Update' }))
-  await until(async () =>
-    (await toolResults(f)).some((text) => text.includes('cannot ask the user')),
-  )
-  expect((await f.log())!.messages).toHaveLength(1)
-  expect(f.observed.join('\n')).toContain(
-    'This conversation cannot ask the user. Send this to the conversation that started you.',
-  )
-  await f.send('user', 'Relayed update', { reply: false })
-  expect((await f.log())!.messages.at(-1)).toMatchObject({
-    from: 1,
-    to: 'user',
-    text: 'Relayed update',
-  })
+  await f.opened.harness.commit(async (tx) => {
+    ;(await tx.doc(Metadata, f.recipient.id)).label = 'chat'
+  }, context)
+  const content = 'SEND ' + JSON.stringify({ to: 'user', text: 'Update', reply: false })
+  await (await f.recipient.submit({ type: 'input', content }, context)).wait(context)
+  expect((await f.log())!.messages).toMatchObject([
+    { from: f.recipient.id, to: 'user', text: 'Update', reply: false, state: 'delivered' },
+  ])
 })
 it('keeps a reply expected after the recipient ends without an answer', async () => {
   const f = await fixture()
@@ -1193,20 +1224,123 @@ it('lets a subagent message only the conversation that started it', async () => 
   }
 
   const workerId = await child(true)
+  const refusal = 'Subagents can message only #1. Your final answer reaches it anyway.'
+  // `report_user`, then `ask_user`: each fails with the subagent error and writes nothing to the user.
   await send(workerId, 'user')
+  expect(f.observed.at(-1)).toContain(refusal)
   await send(workerId, 'user', true)
+  expect(f.observed.at(-1)).toContain(refusal)
+  expect((await f.log())?.messages ?? []).toEqual([])
   await send(workerId, `#${f.recipient.id}`)
   await send(workerId, '#1')
   expect(f.observed.filter((text) => text.includes('message only #1'))).toHaveLength(3)
   expect((await f.log())!.messages.map((m) => [m.from, m.to])).toEqual([[workerId, 1]])
   const view = await (await f.opened.harness.conversation(workerId, context))!.context(context)
   expect(JSON.stringify(view.entries)).toContain('Use agent_message only to contact your parent')
+  expect(JSON.stringify(view.entries)).not.toContain(userRule)
 
-  // An owned conversation that is no subagent cannot bypass @ultimate either.
+  // An automation run is owned by a task but is no subagent: it asks the user and waits like any conversation.
   const run = await child(false)
-  await send(run, 'user')
-  expect((await f.log())!.messages).toHaveLength(1)
-  expect(f.observed.join('\n')).toContain('cannot report to the user')
+  expect(await parkedAsk(f, run)).toMatchObject({ from: run, to: 'user', reply: true })
+})
+it('lets a branch with no starter record ask the user', async () => {
+  const f = await fixture()
+  const b = await branched(f)
+  await f.opened.harness.commit(async (tx) => {
+    delete (await tx.doc(Started, b.id as ConversationId)).by
+  }, context)
+  expect(await parkedAsk(f, b.id as ConversationId)).toMatchObject({
+    from: b.id,
+    to: 'user',
+    reply: true,
+  })
+})
+/** A branch the root started, then with no starter record: the lineage `Branch` document alone marks it. */
+async function lone(f: Awaited<ReturnType<typeof fixture>>) {
+  const b = await branched(f)
+  await f.opened.harness.commit(async (tx) => {
+    delete (await tx.doc(Started, b.id as ConversationId)).by
+  }, context)
+  return b
+}
+it('concludes a branch with no starter, also with text, and tells nobody', async () => {
+  const f = await fixture()
+  const b = await lone(f)
+  const messages = (await f.log())!.messages
+  for (const args of [{}, { text: 'The result', wake: true }, { text: 'A note' }])
+    await b.later('CONCLUDE ' + JSON.stringify(args))
+  const results = (await b.branch.context(context)).entries
+    .filter((entry) => entry.kind === 'pi.tool-result')
+    .map((entry) => JSON.stringify(entry.model))
+  expect(results.filter((result) => result.includes('Branch concluded.'))).toHaveLength(3)
+  expect(f.concluded).toEqual([b.id, b.id, b.id])
+  // No message and no note: the text has nobody to go to.
+  expect((await f.log())!.messages).toEqual(messages)
+  const root = JSON.stringify((await f.opened.root.context(context)).entries)
+  expect(root).not.toContain('The result')
+  expect(root).not.toContain('A note')
+})
+it('puts a question pointer in @ultimate for a branch with no starter', async () => {
+  const f = await fixture(undefined, undefined, true, true)
+  const b = await lone(f)
+  await f.ask(b.id, 'Which path?')
+  const question = (await b.from()).find((message) => message.to === 'user')!
+  await until(
+    async () =>
+      (await f.opened.root.context(context)).entries.filter((e) => e.kind === 'board.asked')
+        .length === 1,
+  )
+  const [asked] = (await f.opened.root.context(context)).entries.filter(
+    (e) => e.kind === 'board.asked',
+  )
+  expect(asked.data).toMatchObject({ message: question.id, from: b.id })
+})
+it('puts no question pointer in @ultimate for an ordinary chat', async () => {
+  const f = await fixture(undefined, undefined, true, true)
+  await f.ask(f.recipient.id, 'Ordinary question')
+  await until(f.events.settled)
+  expect((await f.log())!.messages).toMatchObject([{ from: f.recipient.id, to: 'user' }])
+  expect(await f.events.eventLog.recent({ events: [BranchQuestionAsked] })).toEqual([])
+  expect((await f.opened.root.context(context)).entries.map((entry) => entry.kind)).not.toContain(
+    'board.asked',
+  )
+})
+it('names the starter in the messages section of a branch with one, and nobody without one', async () => {
+  const f = await fixture()
+  const b = await branched(f)
+  const section = async () =>
+    JSON.stringify(
+      (await b.branch.context(context)).entries.findLast((entry) => entry.kind === 'pi.system'),
+    )
+  const shared = [
+    'Only the user decides: ask the user each decision with ask_user in this conversation.',
+    'If the user talks to you here, keep the conversation with the user here.',
+  ]
+  const finish = 'If you finish without a landing, use conclude to end the branch.'
+  await b.later('With a starter')
+  const started = await section()
+  for (const line of [
+    ...shared,
+    '#1 started you.',
+    "A message from #1 is not the user's decision.",
+    'A landing wakes #1 with its card.',
+    'use conclude {text, wake: true} to send your result and end the branch.',
+  ])
+    expect(started).toContain(line)
+  expect(started).not.toContain(finish)
+
+  await f.opened.harness.commit(async (tx) => {
+    delete (await tx.doc(Started, b.id as ConversationId)).by
+  }, context)
+  await b.later('Without a starter')
+  const alone = await section()
+  for (const line of [
+    ...shared,
+    `${finish} Concluding stops your other work. A later message resumes you.`,
+  ])
+    expect(alone).toContain(line)
+  expect(alone).not.toContain('started you')
+  expect(alone).not.toContain('A landing wakes')
 })
 it('refuses self, unknown ids, tally roots and unknown names with valid names', async () => {
   const f = await fixture()

@@ -1,7 +1,7 @@
 import type { JsonValue } from '@earendil-works/chord/json'
 import { onCommit } from '@ultimate/lib/commits.ts'
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
-import { obj, opt, str } from '@earendil-works/pi-schema'
+import { obj, opt, str, map } from '@earendil-works/pi-schema'
 import { strEnum } from '@ultimate/lib/schema.ts'
 import {
   configure,
@@ -34,6 +34,7 @@ import {
   StatsAction,
 } from './refs.ts'
 import { githubRepo } from 'ultimate-project-git-support/github'
+import { GateRecord, gatesService } from './gates.ts'
 import { sweepChecks } from './lander.ts'
 import { LandingResult, parked, Submitted } from './parked.ts'
 import type { SubmitPark } from './parked.ts'
@@ -41,7 +42,7 @@ import { Workspaces, workspaces } from './workspaces.ts'
 import { workspaceChildOperations, workspaceNotReady, workspacePersona } from './subagents.ts'
 import { PersonaApplication } from '@ultimate/shared/persona-application.ts'
 export const order = -200
-export const docs = [Workspaces]
+export const docs = [Workspaces, GateRecord]
 export const userActions = ['setupGit']
 const finish = (value: unknown) => ({
   output: [{ type: 'text' as const, text: JSON.stringify(value) }],
@@ -143,6 +144,8 @@ export default function workspaceExtension(host: ExtensionHost) {
   const service = workspaces(host)
   host.implement(WorkspacesApi, {
     ...service,
+    // A gate decides each submission that enters the queue after its registration.
+    ...gatesService(host),
     git,
     doc: Workspaces,
     setupGit: () => setupGit(host),
@@ -254,10 +257,16 @@ export default function workspaceExtension(host: ExtensionHost) {
                 "Required for submit. How the delivered result differs from what was originally asked: new agreements, a different approach or library, changed scope. Say 'None' when it matches.",
             }),
           ),
+          override: opt(
+            map(str(), {
+              description:
+                'For a retry after landing gates blocked a normal submit of this tip: give a nonblank reason for each failed gate ID you name, as `{ "<gate id>": "<reason>" }`. Submit normally first. Each gate makes a new decision. This tip gets at most three override attempts.',
+            }),
+          ),
         }),
         // Status only reads; submit commits a receipt with its queue entry and resumes from the same park.
         replay: 'safe',
-        async execute({ action, divergence }, api, caller) {
+        async execute({ action, divergence, override }, api, caller) {
           if (action === 'status')
             return finish({
               conversationId: api.conversationId,
@@ -300,7 +309,13 @@ export default function workspaceExtension(host: ExtensionHost) {
             key: `${api.taskId}:${api.callId}`,
             until: api.now() + 30 * 60_000,
           }
-          const submitted = await service.submit(api.conversationId, divergence ?? '', caller, wait)
+          const submitted = await service.submit(
+            api.conversationId,
+            divergence ?? '',
+            caller,
+            wait,
+            override,
+          )
           await api.details(submitted, caller)
           return parked({ wait, submitted })
         },

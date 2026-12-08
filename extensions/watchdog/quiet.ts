@@ -270,7 +270,14 @@ export function quietWatch(host: ExtensionHost) {
           }
           return {
             status: 'running',
-            checkpoint: { phase: 'wake', ended, stale, wakes, branch: starter !== undefined },
+            // Every lineage branch gets the stale card, with or without a starter; only the quiet wake needs one.
+            checkpoint: {
+              phase: 'wake',
+              ended,
+              stale,
+              wakes,
+              branch: !!(await tx.doc(Branch, id)).branch,
+            },
           }
         }, ctx),
       wake: async ({ input, state: { checkpoint } }, runtime, ctx) => {

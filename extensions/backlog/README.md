@@ -2,7 +2,7 @@ Browse the project's Backlog.md tasks and milestone progress, and commit ledger 
 
 # Backlog
 
-Open **Backlog** from the surface switcher or run **Open Backlog** in the command palette. Select a task to see its details. The board adds and removes tasks and milestones: **New task** in the toolbar starts a task, the detail view archives one, and the Milestones section starts and removes milestones. The conversation dock is available on wide screens. On narrow screens, use the surface switcher to return to Agent.
+Open **Backlog** from the surface switcher or run **Open Backlog** in the command palette. Select a task to see its details. The board adds and removes tasks and milestones: **New task** in the toolbar starts a task, the detail view archives one, and the Milestones section starts and removes milestones. A task in `To refine` or `To implement` also offers **Start branch**, which starts the branch the task needs. The conversation dock is available on wide screens. On narrow screens, use the surface switcher to return to Agent.
 
 ## Task IDs in messages
 
@@ -17,6 +17,23 @@ The Ultimate host needs the `backlog` executable and an existing ledger. The def
 ```
 
 The surface checks for changes every two seconds while it is visible. It calls the CLI again only when the ledger files change. A write goes through the CLI as well, and the board refreshes at once with the commit subject the write recorded. The task mention chip stays a read-only view of the board: it never writes the ledger.
+
+## Starting a branch from the board
+
+A task in `To refine` or `To implement` offers **Start branch**: on its card, and in its task details beside Archive. Both controls open the same dialog for that task. A task in another status has no branch to start, so neither view offers the button, and the card body still opens the task details.
+
+The dialog names the task and explains both kinds. The status the ledger holds when Start runs decides which one starts:
+
+- `To refine` starts a refinement branch.
+- `To implement` starts an implementation branch, and the ledger moves the task to `In progress` after the start.
+
+The **Folder** picker lists the project's folders in the order of the `folders` setting. The dialog opens on the ledger's checkout when that folder is listed, else on Project root. It reads the list again when the window takes the focus, and a folder the list still holds stays chosen. If the list fails, the dialog shows the reason and starts at Project root.
+
+The **Model family** picker offers `Coordinator default` first, then each family that runs a model, in the order the models extension lists them. A family brings its own thinking level. The **Thinking** picker appears when the model the choices resolve to reasons, and offers that model's levels. Both pickers follow the composer's Branch mode: a family change reads the defaults again and drops a chosen level, a level change reads them again with the family, and a line under the pickers names the model and the level: `Runs on <provider>/<modelId> at thinking <level>.` A family whose model has no login here keeps Start disabled with the reason `coding-workflow.branchDefaults` gives. The dialog offers no login control.
+
+Start stays disabled until the folder list and the ledger's location are read, and while a changed choice is read. It stays disabled too while the coordinator's model check finds no model. The dialog says what it waits for and why it cannot start.
+
+Start sends `Start work on ledger task ULT-n.` to `coding-workflow.startBranch` with `settings: {task: 'ULT-n'}`, the folder it shows, and the family and level you chose. Project root sends no `path`, no chosen family or level is left out, and the dialog sends no `starter`. After the start, the branch opens on the Agent surface. If you went to another surface while the branch starts, you stay there. A failed start keeps the dialog open, shows its reason, and keeps the folder, family and level you chose. A start that runs cannot be cancelled or sent twice. Each opening starts on `Coordinator default` and its own level: the dialog keeps no choice for the next task.
 
 ## Where the ledger is
 
@@ -74,7 +91,7 @@ An agent calls them in codemode, for example `ultimate.action('backlog', 'task',
 
 Use the [ledger skill](skills/ledger/SKILL.md) for the workflow from idea to close.
 
-Pass `settings: {task: 'ULT-1'}` to the `branch` tool or to `coding-workflow.startBranch`. The ledger status selects the branch type: `To refine` starts refinement, and `To implement` starts implementation. The start rejects an invalid ID, an unknown or archived task, or a different status.
+Pass `settings: {task: 'ULT-1'}` to the `branch` tool or to `coding-workflow.startBranch`, or select **Start branch** on the task in the Backlog surface. The ledger status selects the branch type: `To refine` starts refinement, and `To implement` starts implementation. The start rejects an invalid ID, an unknown or archived task, or a different status.
 
 The branch stores `{id, kind}` in `BranchSettingsDoc.task`. The ledger does not store the branch ID. After the branch starts, Backlog moves an implementation task to `In progress` and commits its task file. A refinement start does not change the ledger. If the status check or write fails after the start, the branch stays open and the host reports a notice without a retry.
 
@@ -98,7 +115,7 @@ Use the canonical task ID. The text filter matches part of the event data, so co
 
 ## Refining an idea into a task
 
-The extension ships the `refine-task` skill in `skills/refine-task/`. It turns a task in the idea state into a task that an implementer can follow without a conversation, and it ends with one approval ask. The skill holds the Definition of Ready of ULT-34: an outcome in one sentence, non-goals as commands, numbered closed decisions, the files the work may change, a boundary diagram for more than one component, and one acceptance criterion per requirement with the check that proves it.
+The extension ships the `refine-task` skill in `skills/refine-task/`. It turns a task in the idea state into a task that an implementer can follow without a conversation, and it ends with one approval ask. The skill holds the Definition of Ready of ULT-34. `skills/refine-task/assets/ready-task.md` holds the current format of a ready task, and Step 5 of `skills/refine-task/SKILL.md` holds the rule for each part.
 
 The method follows the `brainstorming` skill of `obra/superpowers`: read the project before the first question, play the request back, lay out how the idea is cut into tasks, size the work, and gate the write on the user's click. `SKILL.md` holds the mapping.
 

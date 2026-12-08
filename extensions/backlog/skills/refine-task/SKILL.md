@@ -11,20 +11,20 @@ description: >
 
 # Refine a task
 
-A task in the idea state is not ready to build. Someone has to turn the idea into a scope that an implementer can follow without a conversation: what will be true, what is out of scope, which questions are closed, which files may change, and how each requirement is proved. This skill does that work, then asks for one approval. The click is the gate: nothing moves to implementation before it.
+A task in the idea state is not ready to build. Someone has to turn the idea into a scope that an implementer can follow without a conversation: what fails today, what will be true, how the selected solution gets there, what is out of scope, which questions are closed, which files may change, and how each requirement is proved. This skill does that work, then asks for one approval. The click is the gate: nothing moves to implementation before it.
 
 The method comes from the `brainstorming` skill of `obra/superpowers`, mapped onto the ledger:
 
 | The method | Here |
 |---|---|
-| Dig into the project before the first question | Step 1: read the task, the ledger and the code |
+| Dig into the project before the first question | Step 1: read the task, its relationships, the ledger and the code |
 | Get the why, one question at a time | Step 2 |
 | Lay out the approaches | Step 3: how the idea is cut into tasks |
 | Size the work | Step 4 |
 | Write the design doc | Step 5: the ledger task is the design doc |
 | The builder check | Step 6: the `refinement-review` subagent |
 | Approve the design | Step 7: the ask card |
-| Nothing is built before the approval | Step 8: one ledger write, after the click |
+| Nothing is built before the approval | Step 8: the ledger writes, after the click |
 
 ## The rule for every ask
 
@@ -42,7 +42,9 @@ The draft can hold a decision that is still open. Do not show it to the user bef
 
 ## Step 1: Read before you ask
 
-Read the task first, with `ultimate.action('backlog', 'task', 'ULT-n')`. It holds the user's words, what was already decided, and the notes of earlier conversations. Read its parent and its dependencies too.
+Read the task first, with `ultimate.action('backlog', 'task', 'ULT-n')`. It holds the user's words, what was already decided, and the notes of earlier conversations. Read its parent and each dependency that it records too. Read the board with `ultimate.action('backlog', 'board')`: it lists the statuses, the tasks and the milestones.
+
+Then check the relationships of the task and its milestone, before any scope question. The next section gives the procedure.
 
 Then read the system: the files the idea names, the code around them, the docs that describe them, and the tests that prove them. Keep reading until you can explain how the parts work today and what the change would touch.
 
@@ -52,11 +54,31 @@ The idea state is the ledger's first configured status: `To refine` once ULT-34.
 
 If the `backlog` actions are not available, read the task file with `backlog task view ULT-n --plain`. Say which one you used.
 
+### Check the relationships and the milestone
+
+Run each CLI read in the ledger folder: the `ledger` field of `ultimate.action('backlog', 'location')`. Do not run a CLI read in the refinement worktree. Its copy of the ledger can be old.
+
+1. **Dependencies:** read each task that the current task lists in `dependencies`. Check that each one still sets an order for this work.
+2. **Dependents:** run `backlog task list --json`. Find each task whose `dependencies` list holds the exact ID of the current task. A prefix is not a match: `ULT-34` does not match `ULT-34.7`. Read each match.
+3. **Overlaps:** search the ledger more than once with `backlog task list --search "<term>" --plain`. Use related terms, descriptions of the work, and other details from the scope, such as file, extension and tool names. Read each relevant match with `ultimate.action('backlog', 'task', 'ULT-n')`.
+4. **Earlier candidates:** if the task lists candidate related tasks, for example from the automatic discovery of ULT-56, read each one in the current ledger. A candidate can be done, gone or changed since then. The check does not need these candidates.
+5. **Milestone:** compare the milestone of the task with the milestones on the board. Keep a milestone that fits. If the task has no milestone, or a different existing milestone fits better, propose the existing milestone that fits. Propose only an existing milestone.
+
+Sort each relationship that you find:
+
+- **An order requirement:** one task cannot be done or proved before the other. Propose a dependency in the direction that the work requires. If a recorded dependency no longer sets an order, propose to remove it.
+- **An overlap without an order:** the tasks touch the same files, behavior or decision, and either one can go first. Do not propose a dependency. If the overlap changes what the implementer builds, may do, or must prove, record it as a **Related tasks** note in Scope (Step 5).
+- **No effect on this work:** leave it out.
+
+A completed task is context only. Cite it in the plan or in a **Related tasks** note when it matters. Do not propose to add or remove a dependency on a completed task. Never propose an edit to a completed task.
+
+Each proposal is a decision. Ask it as its own question as soon as it comes up: one ask for each dependency to add or remove, and one ask for a milestone change. An edit to another task, such as a dependency that another task must list, always gets its own ask before the final approval. Write nothing before the final approval (Step 8).
+
 ## Step 2: Understand what the user wants
 
 Ask one question at a time. Use plain language and the user's own words.
 
-If the task does not say why the work matters and what success looks like, that is the first question. Ask it open, with nothing to pick from. Their answer carries the intent that your options cannot.
+If the task does not say why the work matters and what success looks like, that is the first question. Ask it open, with nothing to pick from. Their answer carries the intent that your options cannot. Ask about the problem, what fails today and who it affects, only when the record leaves it unclear.
 
 Once the why is known, and a decision has named choices, sketch each choice with what it trades off and your pick.
 
@@ -66,7 +88,7 @@ Where to put something and how to show it are decisions too. Ask them. A fact th
 
 The asks come in this order, and each one waits for its answer:
 
-1. The why, when the task does not hold it.
+1. The why, when the task does not hold it, and the problem, when the record leaves it unclear.
 2. Your own proposals, one at a time.
 3. The cuts (Step 3).
 4. The open questions from the draft and the review, one subject in each ask (Step 6).
@@ -102,16 +124,26 @@ If the work grows at any step, the review included, stop. Say so in a message of
 
 ## Step 5: Draft the ready task
 
-Copy the shape from `assets/ready-task.md`. Every part has a job, and the user must be able to check the whole task in two minutes:
+Copy the shape from `assets/ready-task.md`. It has six sections, in this order: Problem, Outcome, Approach, Scope, Decisions, Acceptance criteria. The task goes from the problem down to the files and the checks, and every part has a job.
 
-- **Why**, in the user's words: the reason and what success looks like.
+The user must be able to check Problem, Approach and Scope in two minutes. The target does not apply to the whole ledger record. When the task needs longer supporting material, such as a log or a long list of sources, put it after the task definition.
+
+Add an optional detail only if it changes what the implementer builds, may do, or must prove. Omit an optional detail that does not apply.
+
+- **Problem**: what fails today, and who it affects. Optional detail: a concrete case, or the source that shows it.
+  - **Why**, in the user's words: the reason and what success looks like.
 - **Outcome**, in one sentence: what will be true when the work lands.
-- **Size**: one branch, or the split that the user agreed.
-- **Non-goals**, as "Do not" commands. Include the result that would make this a failure even if it works. When a sibling task owns the change, name it.
-- **Decisions**, numbered, each closing one question. Mark each `user`, with the task or the conversation where the user closed it. A mechanism under a user decision is a decision too: ask it as its own question. A fact that the code answers is not a decision: put it in the context of the decision that it supports. A recommendation that waits for the user is an open question, not a decision.
-- **Files**, one line per file or folder that the work may change, and what changes there. This is the scope; the implementer asks before touching anything else. Name the repository when it is not the one that holds the ledger. A dependency change names the manifest and the lock file.
-- **Boundary**, a small mermaid diagram, only when the work touches more than one component (Step 4). Name each box, and the arrow that carries the change between them.
-- **Acceptance criteria**, one requirement each, and with each one the check that proves it: a command, a test, or an observation on the running app. A criterion without a check is not a criterion.
+- **Approach**: a short account of how the selected solution achieves the Outcome, before Scope gives the file details. Name the existing code or pattern to reuse when the choice affects the work. The Approach does not need to cite Decision numbers. It follows from the decisions, so it gets no ask of its own.
+- **Scope**: the limits of the work. Optional detail: a specific limit, such as a size, a count or a version.
+  - **Size**: one branch, or the split that the user agreed.
+  - **Non-goals**, as "Do not" commands. Include the result that would make this a failure even if it works. When a sibling task owns the change, name it.
+  - **Unchanged**, only when it matters: the existing behavior that must stay the same. If the behavior needs a regression check, add an acceptance criterion for it.
+  - **Files**, one line per file or folder that the work may change, and what changes there. This is the scope; the implementer asks before touching anything else. Name the repository when it is not the one that holds the ledger. A dependency change names the manifest and the lock file.
+  - **Related tasks**, only when a task matters to this work without an order requirement (Step 1): one line per task, with its ID and the reason it matters. Omit the note when no such task matters. The note gets no ask of its own. Show it as the context of the ask that it affects. Include it in the approval summary.
+  - **Boundary**, a small mermaid diagram, only when the work touches more than one component (Step 4). Name each box, and the arrow that carries the change between them.
+- **Decisions**, numbered, each closing one question. Mark each `user`, with the task or the conversation where the user closed it. A mechanism under a user decision is a decision too: ask it as its own question. A fact that the code answers is not a decision: put it in the context of the decision that it supports. A recommendation that waits for the user is an open question, not a decision. When a rejected approach explains the user's choice, give the key trade-off in that decision. The cuts that you drop still go into the notes (Step 8).
+- **Acceptance criteria**, in plain language, one requirement each, and with each one a repeatable check that proves it: a command, a test, or an observation on the running app. A criterion without a check is not a criterion. The criteria go in the acceptance criteria field, separate from the plan. Optional detail: the proof needed, such as the evidence that the run must return.
+
 One name for each thing, from the task to the criteria. One requirement in each criterion. A criterion that holds two requirements cannot be proved.
 
 A check gives the same answer each time it runs: no count that the work itself changes, and no state that it leaves behind. Prefer "prints nothing" to "prints 33". If a check needs a tool that this machine does not have, say so in the criterion.
@@ -134,7 +166,7 @@ It reads the draft as the implementer, cannot ask anyone, and returns the questi
 - **Answered** by the code, the docs or the ledger: write the answer into the draft, and name the source. Show it as the context of the ask that it supports.
 - **A decision for the user:** every other finding. Ask each one as its own question, most important first, and wait for each answer.
 
-If the findings grow the scope, go back to Step 4 before you ask anything else.
+Resolve each finding with the smallest change that meets the agreed scope. If a finding needs more scope, such as an extra feature, do not add it to the draft. Ask it as a separate decision first. If the user agrees, the work grows: go back to Step 4 before you ask anything else.
 
 Run the review once per draft. When it answers `Nothing important is left`, go on.
 
@@ -144,15 +176,15 @@ If the `subagent` tool is not available, read the draft yourself with the agent'
 
 Ask for the approval only when no decision is open, and the user answered the asks of the non-goals, the Files list and the criteria.
 
-The approval is one `ask_user` call. Its text holds a short summary: the outcome, the size and one line for each approved decision. Its one question is "Approve ULT-n as ready to implement?", with two options: approve, and change. Say in the question what the click does: it records the approval and moves the task on.
+The approval is one `ask_user` call. Its text holds a short summary: the outcome, the selected approach, the size and one line for each approved decision. Include the approved dependency and milestone changes, and the **Related tasks** note when the draft has one. Its one question is "Approve ULT-n as ready to implement?", with two options: approve, and change. Say in the question what the click does: it records the approval and moves the task on.
 
 Do not send the draft or the summary in a separate message before the ask. `report_user` ends your turn, and the ask then does not go out.
 
 The click is the approval. "Change something" sends you back to Step 5 with the user's words; the ledger still holds nothing.
 
-## Step 8: Write the ledger, once, after the click
+## Step 8: Write the ledger after the click
 
-Write with the `backlog` tool, not with the CLI, so the extension commits the ledger. One `edit` carries the whole result:
+Write with the `backlog` tool, not with the CLI, so the extension commits the ledger. Write nothing while the approval card is open, and nothing after "change". One `edit` carries the whole result for the current task:
 
 - `plan`: the spec block from the template, without the criteria.
 - `acceptanceCriteria`: the criteria, one entry each.
@@ -160,10 +192,14 @@ Write with the `backlog` tool, not with the CLI, so the extension commits the le
 - `notes`, always, in one text:
   - `Approved by the user on <date> in #<conversation>.`, so the task shows who approved and where, with or without the status;
   - the cuts you dropped, each as `Rejected: <cut>: <reason>.`
+- `milestone`: only when the user approved a milestone change.
+- `deps`: only when the user approved a change to the dependencies of this task. `deps` replaces the whole list, so give the full revised list: the recorded dependencies, plus each approved addition, minus each approved removal. Keep each unrelated dependency. Read the task again just before its edit, and build the list from its current `dependencies`.
+
+After that edit, write each approved edit to another task with its own `backlog` `edit`. Set only `id` and `deps`, with the full revised list of that task, built by the same rule. Write nothing for a declined change. Do not add a dependency to record an overlap.
 
 The `backlog` tool adds acceptance criteria and cannot remove them; the CLI can, but only the tool commits the ledger. When a criterion must change, add the corrected one and add a decision line that names the criterion it replaces. Never leave two criteria that say different things.
 
-If the user approves a split, set `type: 'epic'` on the grouping task. Include it in the same `edit` for an existing task or in `create` for a new task. Use `backlog` `create` for each child, with `parent` set to the grouping task's ID. The parent's plan block names the order of the children.
+If the user approves a split, set `type: 'epic'` on the grouping task. Include it in the same `edit` for an existing task or in `create` for a new task. Use `backlog` `create` for each child, with `parent` set to the grouping task's ID. The parent's plan block names the order of the children. Apply each approved dependency or milestone change to the task that it names. Do not copy the dependencies or the milestone of the original task to a child. Give a child a dependency or a milestone only when the user approved it for that child.
 
 A lasting decision, one that outlives this task, does not belong in the task. Say it, and let the user put it in `docs/` and `AGENTS.md` (ULT-34 decision 12).
 
@@ -175,6 +211,7 @@ Report the task ID, the number of criteria, the files the work may change, and w
 
 - Read the system, and write no code. No branch, no commit, no push. That includes a spike: a spike is its own task.
 - Never write the ledger before the click.
+- Never edit a completed task.
 - Never decide anything yourself, and never add a requirement the user did not agree to.
 - If an earlier finding of yours was wrong, say so in a short message of its own before the draft.
 - If you asked a question and got no answer, ask it again. Never close it yourself.
@@ -196,11 +233,14 @@ Report the task ID, the number of criteria, the files the work may change, and w
 | "The review is slow, so I will skip it" | It is one subagent. Run it once. |
 | "I will put the open points in one report" | Ask each one as its own question. |
 | "The review settled it, so I will decide it" | If it is not answered by the code, the docs or the ledger, ask it. |
+| "The reviewer proposed a good extra, so I will add it" | Keep the fix within the agreed scope. Ask the extra as a separate decision. |
 | "I will show the draft, then ask" | Ask the approval in one `ask_user` call with the short summary in its text. |
 | "I will ask these decisions together" | Ask each one as soon as it comes up, one at a time. |
+| "These tasks overlap, so I will add a dependency" | Propose a dependency only for an order requirement. Record the overlap as a **Related tasks** note. |
+| "The other task needs this link, so I will add it now" | Ask it as its own question, and write it after the approval. |
 
 ## Reference files
 
 | File | Contents | Read when |
 |---|---|---|
-| `assets/ready-task.md` | The template of a ready task, in field order | Step 5, every refinement |
+| `assets/ready-task.md` | The template of a ready task, in section order | Step 5, every refinement |

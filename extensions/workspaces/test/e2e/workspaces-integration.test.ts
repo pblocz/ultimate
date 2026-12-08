@@ -24,9 +24,10 @@ import workspaceExtension, { actions, order as workspacesOrder } from '../../ser
 import { Workspaces, workspaces } from '../../workspaces.ts'
 import { git } from 'ultimate-project-git-support/run'
 import { setup } from '../../setup.ts'
-import type { LanderEntry, WorkspaceIndex } from '../../types.ts'
+import type { LanderEntry, LanderStep, WorkspaceIndex } from '../../types.ts'
 import { createLander, landerCheckout, landerPath } from '../../lander.ts'
-import { Branches, CheckRan, SubmissionFailed, SubmissionLanded } from '../../api.ts'
+import { Branches, CheckRan, SubmissionFailed, SubmissionLanded, WorkspacesApi } from '../../api.ts'
+import type { LandingGateContext, LandingGateVerdict } from '../../api.ts'
 import lineage, { leaveNote, startBranch } from '@ultimate/ext/lineage/server.ts'
 import { LineageApi, Roots } from '@ultimate/ext/lineage/api.ts'
 import {
@@ -105,9 +106,20 @@ async function fixture(
   const services = new Map<string, unknown>()
   const restart = vi.fn<ExtensionHost['restart']>(async () => 'RESTART_CALLED')
   const notice = vi.fn<ExtensionHost['notice']>()
-  // As the server: openers run each time the harness opens, cleanups each time it closes.
+  // As the server: openers run each time the harness opens, readies after them, cleanups each time it closes.
   const openers: (() => Promise<void>)[] = []
+  const readies: (() => Promise<void>)[] = []
   const closers: (() => Promise<void>)[] = []
+  // As the server: ready callbacks run after the openers and a failure is a notice, not a stop.
+  const runReadies = async () => {
+    for (const callback of readies) {
+      try {
+        await callback()
+      } catch (error) {
+        notice(`Extension onReady failed: ${String(error)}`)
+      }
+    }
+  }
   const lookup = ({ name }: { name: string }) => services.get(name)
   // As the server: the real event log, and reactors that run while the harness is open.
   const events = eventLog(
@@ -145,6 +157,7 @@ async function fixture(
     restart,
     notice,
     onOpen: (callback: () => Promise<void>) => openers.push(callback),
+    onReady: (callback: () => Promise<void>) => readies.push(callback),
     onRelease: () => {},
     onClose: (close: () => Promise<void>) => closers.push(close),
     doc: () => undefined,
@@ -228,6 +241,7 @@ async function fixture(
   prepared.faux!.setResponses([route])
   opened = await prepared.open()
   for (const open of openers) await open()
+  await runReadies()
   started = true
   cleanup.push(async () => {
     for (const close of closers) await close()
@@ -274,6 +288,7 @@ async function fixture(
       await opened.close()
       opened = await prepared.open()
       for (const open of openers) await open()
+      await runReadies()
     },
   }
 }
@@ -1942,6 +1957,467 @@ it.concurrent('does not record a failed landing in the message log', async () =>
   await submitted(f, id)
   expect(await messageLog(f)).toEqual([])
 })
+const gatePass: LandingGateVerdict = { result: 'passed' }
+const gateBlock = (message: string): LandingGateVerdict => ({ result: 'blocked', message })
+const gateAt = (f: Awaited<ReturnType<typeof fixture>>) => f.host.need(WorkspacesApi)
+const gateProgress = (steps: LanderStep[]) =>
+  steps.filter((row) => row.runsGate !== undefined || row.gate !== undefined)
+const gateResult = (steps: LanderStep[], id: string) =>
+  steps.find((row) => row.gate?.id === id)?.gate
+const gatesRun = (steps: LanderStep[]) => steps.flatMap((row) => row.runsGate ?? [])
+const gateLog = (log: LanderEntry[]) => log.flatMap((line) => line.gate ?? [])
+/** The worktree index: the lander queue and the outcomes it kept. */
+const indexOf = async (f: Awaited<ReturnType<typeof fixture>>) =>
+  (await f.opened.harness.snapshot(Workspaces, ROOT_CONVERSATION_ID, context))!
+/** How many override attempts the result of a blocked submit says are left. */
+function attemptsLeft(result: string) {
+  const match =
+    /(\d+)\s+(?:of\s+\d+\s+)?(?:override\s+)?attempts?\s+(?:left|remaining)/i.exec(result) ??
+    /(?:override\s+)?attempts?\s+(?:left|remaining)\s*:?\s*(\d+)/i.exec(result)
+  expect(match).not.toBeNull()
+  return Number(match![1])
+}
+const overrideSpent = (result: string) => /no override attempt is left/i.test(result)
+/** `id`'s saved outcome and steps, once its submission left the lander. */
+async function submissionResult(f: Awaited<ReturnType<typeof fixture>>, id: ConversationId) {
+  await submitted(f, id)
+  const latest = Object.entries((await indexOf(f)).results)
+    .filter(([, result]) => result.conversationId === id)
+    .at(-1)
+  expect(latest).toBeDefined()
+  const [submission, result] = latest!
+  return { id: submission, ...result }
+}
+/** A submit through the tool: a normal one, or one that gives the gates `override` reasons. */
+const submitCall = (
+  f: Awaited<ReturnType<typeof fixture>>,
+  id: ConversationId,
+  override?: Record<string, string>,
+) =>
+  f.call(id, 'workspace', {
+    action: 'submit',
+    divergence: 'None',
+    ...(override ? { override } : {}),
+  })
+
+it.concurrent('runs two registered gates in order before the merge and lands when both pass', async () => {
+  const f = await fixture()
+  const ran: string[] = []
+  const seen: LandingGateContext[] = []
+  const gate = (id: string) => async (gateContext: LandingGateContext) => {
+    ran.push(id)
+    seen.push(gateContext)
+    return gatePass
+  }
+  const gates = gateAt(f)
+  gates.registerGate('audit', gate('audit'))
+  gates.registerGate('owner', gate('owner'))
+  const id = await f.create()
+  await f.service.ready(id, context)
+  const workspace = (await f.service.get(id, context))!
+  const tip = await commit(workspace.path)
+  expect(JSON.stringify(await submitCall(f, id))).toContain('Landed')
+  expect(ran).toEqual(['audit', 'owner'])
+  const saved = await submissionResult(f, id)
+  expect(gatesRun(saved.steps)).toEqual(['audit', 'owner'])
+  expect(gateResult(saved.steps, 'audit')).toEqual({ id: 'audit', result: 'passed' })
+  expect(gateResult(saved.steps, 'owner')).toEqual({ id: 'owner', result: 'passed' })
+  // Each gate gets the submission it checks, and no reason until an override submit brings one.
+  const checked = (gateContext: LandingGateContext) => ({
+    submissionId: gateContext.submissionId,
+    conversationId: gateContext.conversationId,
+    source: gateContext.source,
+    target: gateContext.target,
+    tip: gateContext.tip,
+    divergence: gateContext.divergence,
+    overrideReason: gateContext.overrideReason,
+  })
+  const expected = {
+    submissionId: saved.id,
+    conversationId: id,
+    source: workspace.source,
+    target: 'main',
+    tip,
+    divergence: 'None',
+    overrideReason: undefined,
+  }
+  expect(seen.map(checked)).toEqual([expected, expected])
+  for (const gateContext of seen) {
+    expect(gateContext.sourceEntry).toBeGreaterThan(0)
+    expect(gateContext.signal).toBeInstanceOf(AbortSignal)
+  }
+})
+it.concurrent('blocks a submit at the gates, names both failed gates, and never merges', async () => {
+  const f = await fixture()
+  const ran: string[] = []
+  const gates = gateAt(f)
+  gates.registerGate('audit', async () => {
+    ran.push('audit')
+    return gateBlock('The audit found no verification.')
+  })
+  gates.registerGate('owner', async () => {
+    ran.push('owner')
+    return gateBlock('The owner did not approve it.')
+  })
+  const id = await f.create()
+  await f.service.ready(id, context)
+  const workspace = (await f.service.get(id, context))!
+  const head = await git(f.projectRoot, 'rev-parse', 'main')
+  await commit(workspace.path)
+  const result = JSON.stringify(await submitCall(f, id))
+  // A block does not stop the gates after it.
+  expect(ran).toEqual(['audit', 'owner'])
+  // The result names each failed gate, its message, the retry with a reason, and the attempts left.
+  expect(result).toContain('audit')
+  expect(result).toContain('The audit found no verification.')
+  expect(result).toContain('owner')
+  expect(result).toContain('The owner did not approve it.')
+  expect(result).toMatch(/override/i)
+  expect(attemptsLeft(result)).toBe(3)
+  const saved = await submissionResult(f, id)
+  expect(saved.outcome).toBe('failed')
+  expect(gatesRun(saved.steps)).toEqual(['audit', 'owner'])
+  expect(gateResult(saved.steps, 'audit')).toEqual({
+    id: 'audit',
+    result: 'blocked',
+    message: 'The audit found no verification.',
+  })
+  expect(gateResult(saved.steps, 'owner')).toEqual({
+    id: 'owner',
+    result: 'blocked',
+    message: 'The owner did not approve it.',
+  })
+  // No merge ran and the target did not move.
+  expect(saved.steps.map((step) => step.step)).not.toContain('merging')
+  expect(await git(f.projectRoot, 'rev-parse', 'main')).toBe(head)
+})
+// Serial, like every test that reads a mock's history: `f.notice` records the warning of the gate error.
+it('reports a gate that throws as a technical error and warns about it', async () => {
+  const f = await fixture()
+  gateAt(f).registerGate('audit', async () => {
+    throw new Error('the task could not be read')
+  })
+  const id = await f.create()
+  await f.service.ready(id, context)
+  await commit((await f.service.get(id, context))!.path)
+  expect(JSON.stringify(await submitCall(f, id))).toContain('audit')
+  const saved = await submissionResult(f, id)
+  expect(saved.outcome).toBe('failed')
+  expect(gateResult(saved.steps, 'audit')).toEqual({
+    id: 'audit',
+    result: 'error',
+    message: expect.stringContaining('the task could not be read'),
+  })
+  // The warning notice names the gate, and the lander log holds the same row.
+  expect(f.notice.mock.calls.map(([message]) => message).join('\n')).toContain('audit')
+  expect(gateLog((await landerLog(f)).log)).toEqual([
+    expect.objectContaining({ id: 'audit', result: 'error' }),
+  ])
+})
+it.concurrent('rejects a gate ID that is already registered', async () => {
+  const f = await fixture()
+  const gates = gateAt(f)
+  gates.registerGate('audit', async () => gatePass)
+  // The registration fails with the ID it repeats.
+  expect(() => gates.registerGate('audit', async () => gatePass)).toThrow('audit')
+})
+it.concurrent('rejects an override that no gate failure of this tip allows', async () => {
+  const f = await fixture()
+  gateAt(f).registerGate('audit', async () => gateBlock('The audit found no verification.'))
+  const id = await f.create()
+  await f.service.ready(id, context)
+  const workspace = (await f.service.get(id, context))!
+  const tip = await commit(workspace.path)
+  const override = { audit: 'the user allowed it' }
+  // No normal submit failed at the gates yet: the call fails before the queue, and the gate never runs.
+  const first = JSON.stringify(await submitCall(f, id, override))
+  expect(first).toMatch(/override/i)
+  expect(first).not.toContain('The audit found no verification.')
+  expect((await indexOf(f)).queue).toHaveLength(0)
+  expect(
+    Object.values((await indexOf(f)).results).filter((result) => result.conversationId === id),
+  ).toHaveLength(0)
+  // A normal submit fails at the gates of this tip.
+  expect(JSON.stringify(await submitCall(f, id))).toContain('The audit found no verification.')
+  // A later tip needs its own normal submit first.
+  await commit(workspace.path, 'next.txt')
+  const next = JSON.stringify(await submitCall(f, id, override))
+  expect(next).toMatch(/override/i)
+  expect(next).not.toContain('The audit found no verification.')
+  expect((await indexOf(f)).queue).toHaveLength(0)
+  // The gate ran for the failed submit of the first tip only.
+  expect((await submissionResult(f, id)).tip).toBe(tip)
+})
+it.concurrent('gives each gate only its own override reason and reports the reasons of the landing', async () => {
+  const f = await fixture()
+  const reasons: Record<string, (string | undefined)[]> = { audit: [], owner: [] }
+  const gate = (id: 'audit' | 'owner') => async (gateContext: LandingGateContext) => {
+    reasons[id].push(gateContext.overrideReason)
+    return gateContext.overrideReason ? gatePass : gateBlock(`${id} needs a reason.`)
+  }
+  const gates = gateAt(f)
+  gates.registerGate('audit', gate('audit'))
+  gates.registerGate('owner', gate('owner'))
+  const id = await f.create()
+  await f.service.ready(id, context)
+  const workspace = (await f.service.get(id, context))!
+  await commit(workspace.path)
+  const blind = JSON.stringify(await submitCall(f, id))
+  expect(blind).toContain('audit needs a reason.')
+  expect(blind).toContain('owner needs a reason.')
+  const override = { audit: 'the user allowed the audit failure', owner: 'the owner approved it' }
+  expect(JSON.stringify(await submitCall(f, id, override))).toContain('Landed')
+  expect(reasons).toEqual({
+    audit: [undefined, 'the user allowed the audit failure'],
+    owner: [undefined, 'the owner approved it'],
+  })
+  // The landing event, and the saved outcome, carry the submitted reasons by gate ID.
+  const [event] = await f.host.eventLog.recent({ events: [SubmissionLanded] })
+  expect(event.data.override).toEqual(override)
+  const saved = await submissionResult(f, id)
+  expect(saved.override).toEqual(override)
+})
+it.concurrent('still blocks an override submit that leaves a failed gate without a reason', async () => {
+  const f = await fixture()
+  const gates = gateAt(f)
+  gates.registerGate('audit', async ({ overrideReason }) =>
+    overrideReason ? gatePass : gateBlock('The audit needs a reason.'),
+  )
+  gates.registerGate('owner', async ({ overrideReason }) =>
+    overrideReason ? gatePass : gateBlock('The owner needs a reason.'),
+  )
+  const id = await f.create()
+  await f.service.ready(id, context)
+  const workspace = (await f.service.get(id, context))!
+  const head = await git(f.projectRoot, 'rev-parse', 'main')
+  await commit(workspace.path)
+  expect(JSON.stringify(await submitCall(f, id))).toContain('The audit needs a reason.')
+  const result = JSON.stringify(
+    await submitCall(f, id, { audit: 'the user allowed the audit failure' }),
+  )
+  // The gate without a reason still blocks, and the submission does not merge.
+  expect(result).toContain('The owner needs a reason.')
+  expect(await git(f.projectRoot, 'rev-parse', 'main')).toBe(head)
+  const saved = await submissionResult(f, id)
+  expect(gateResult(saved.steps, 'audit')).toEqual({ id: 'audit', result: 'passed' })
+  expect(gateResult(saved.steps, 'owner')).toEqual({
+    id: 'owner',
+    result: 'blocked',
+    message: 'The owner needs a reason.',
+  })
+})
+it.concurrent('admits three override attempts per tip across a restart, refuses the fourth, and still lands a normal submit', async () => {
+  const f = await fixture()
+  const hold = join(f.directory, 'hold-audit')
+  await writeFile(hold, '')
+  gateAt(f).registerGate('audit', async () =>
+    (await access(hold).then(
+      () => true,
+      () => false,
+    ))
+      ? gateBlock('The audit still fails.')
+      : gatePass,
+  )
+  const id = await f.create()
+  await f.service.ready(id, context)
+  const workspace = (await f.service.get(id, context))!
+  await commit(workspace.path)
+  const override = { audit: 'the user allowed the audit failure' }
+  const attempt = async (reasons?: Record<string, string>) =>
+    JSON.stringify(await submitCall(f, id, reasons))
+  // A normal submit makes the gate eligible; the first override leaves two attempts.
+  expect(await attempt()).toContain('The audit still fails.')
+  expect(attemptsLeft(await attempt(override))).toBe(2)
+  // A later normal submit does not reset the count.
+  expect(attemptsLeft(await attempt())).toBe(2)
+  // The count is durable: it survives a restart.
+  await f.reopen()
+  expect(attemptsLeft(await attempt(override))).toBe(1)
+  expect(overrideSpent(await attempt(override))).toBe(true)
+  // The fourth attempt fails before it enters the queue, and runs no gate.
+  const refused = await attempt(override)
+  expect(refused).toMatch(/override/i)
+  expect(refused).not.toContain('The audit still fails.')
+  expect((await indexOf(f)).queue).toHaveLength(0)
+  // The limit does not block a normal submit, which lands once the gate passes.
+  await unlink(hold)
+  expect(await attempt()).toContain('Landed')
+})
+it.concurrent('takes over an identical override wait without counting an attempt or changing its reasons', async () => {
+  const f = await fixture()
+  const hold = join(f.directory, 'hold-override')
+  const reasons: (string | undefined)[] = []
+  gateAt(f).registerGate('audit', async ({ overrideReason }) => {
+    reasons.push(overrideReason)
+    if (overrideReason)
+      await until(() =>
+        access(hold).then(
+          () => true,
+          () => false,
+        ),
+      )
+    return gateBlock('The audit still fails.')
+  })
+  const id = await f.create()
+  await f.service.ready(id, context)
+  const workspace = (await f.service.get(id, context))!
+  await commit(workspace.path)
+  const override = { audit: 'the user allowed the audit failure' }
+  expect(JSON.stringify(await submitCall(f, id))).toContain('The audit still fails.')
+  // The override waits at the gate, so its submission is still in the queue.
+  const first = submitCall(f, id, override)
+  await until(() => reasons.length === 2)
+  const [entry] = (await indexOf(f)).queue
+  expect(entry.override).toEqual(override)
+  // An interrupted call: the identical one takes over the same queue entry and its wait.
+  await (await f.opened.harness.conversation(id, context))!.abort(context)
+  await first
+  const second = submitCall(f, id, override)
+  await parkedSubmit(f, id)
+  const [taken] = (await indexOf(f)).queue
+  expect(taken.id).toBe(entry.id)
+  expect(taken.wait?.task).not.toBe(entry.wait?.task)
+  expect(taken.override).toEqual(override)
+  await writeFile(hold, '')
+  const result = JSON.stringify(await second)
+  expect(result).toContain('The audit still fails.')
+  // One admitted attempt, and the gate still got the first reason only.
+  expect(attemptsLeft(result)).toBe(2)
+  expect(reasons).toEqual([undefined, 'the user allowed the audit failure'])
+  const saved = await submissionResult(f, id)
+  expect(saved.override).toEqual(override)
+})
+it.concurrent('still fails an override submit at a lander check', async () => {
+  const f = await lander({ checks: ['test ! -f fail.txt'] })
+  gateAt(f).registerGate('audit', async ({ overrideReason }) =>
+    overrideReason ? gatePass : gateBlock('The audit needs a reason.'),
+  )
+  const id = await f.create()
+  await f.service.ready(id, context)
+  const workspace = (await f.service.get(id, context))!
+  const head = await git(f.projectRoot, 'rev-parse', 'main')
+  await commit(workspace.path, 'fail.txt')
+  expect(JSON.stringify(await submitCall(f, id))).toContain('The audit needs a reason.')
+  // The reasons do not skip the checks.
+  expect(JSON.stringify(await submitCall(f, id, { audit: 'the user allowed it' }))).toContain(
+    'check failed twice',
+  )
+  expect(await git(f.projectRoot, 'rev-parse', 'main')).toBe(head)
+  const saved = await submissionResult(f, id)
+  expect(saved.outcome).toBe('failed')
+  expect(gateResult(saved.steps, 'audit')).toEqual({ id: 'audit', result: 'passed' })
+})
+it.concurrent('treats a captured gate that is gone when it must run as a technical error', async () => {
+  const f = await fixture()
+  const hold = join(f.directory, 'hold-first-gate')
+  const started = join(f.directory, 'first-gate-started')
+  const gates = gateAt(f)
+  gates.registerGate('audit', async () => {
+    await writeFile(started, '')
+    await until(() =>
+      access(hold).then(
+        () => true,
+        () => false,
+      ),
+    )
+    return gatePass
+  })
+  const removeOwner = gates.registerGate('owner', async () => gatePass)
+  const id = await f.create()
+  await f.service.ready(id, context)
+  const workspace = (await f.service.get(id, context))!
+  const head = await git(f.projectRoot, 'rev-parse', 'main')
+  await commit(workspace.path)
+  const result = submitCall(f, id)
+  // The first gate holds, so the second is still to run when its provider removes it.
+  await until(() =>
+    access(started).then(
+      () => true,
+      () => false,
+    ),
+  )
+  removeOwner()
+  await writeFile(hold, '')
+  expect(JSON.stringify(await result)).toContain('owner')
+  const saved = await submissionResult(f, id)
+  expect(gateResult(saved.steps, 'audit')).toEqual({ id: 'audit', result: 'passed' })
+  expect(gateResult(saved.steps, 'owner')).toMatchObject({ id: 'owner', result: 'error' })
+  expect(await git(f.projectRoot, 'rev-parse', 'main')).toBe(head)
+})
+it.concurrent('applies a gate registered after a submit only to the next submit', async () => {
+  const f = await fixture()
+  const hold = join(f.directory, 'hold-check')
+  f.host.projectSettings = async () => ({
+    lander: { checks: [`until test -f '${hold}'; do sleep 0.02; done; exit 1`] },
+  })
+  const id = await f.create()
+  await f.service.ready(id, context)
+  const workspace = (await f.service.get(id, context))!
+  await commit(workspace.path)
+  const first = submitCall(f, id)
+  await parkedSubmit(f, id)
+  const [entry] = (await indexOf(f)).queue
+  // The gates of this submission are already captured, so a later registration applies to the next one.
+  gateAt(f).registerGate('audit', async () => gateBlock('The audit needs a reason.'))
+  await writeFile(hold, '')
+  expect(JSON.stringify(await first)).toContain('check failed twice')
+  await until(async () => (await indexOf(f)).results[entry.id] !== undefined)
+  expect(gateProgress((await indexOf(f)).results[entry.id].steps)).toEqual([])
+  // The next submit runs it.
+  expect(JSON.stringify(await submitCall(f, id))).toContain('The audit needs a reason.')
+  const saved = await submissionResult(f, id)
+  expect(saved.id).not.toBe(entry.id)
+  expect(gateResult(saved.steps, 'audit')).toEqual({
+    id: 'audit',
+    result: 'blocked',
+    message: 'The audit needs a reason.',
+  })
+})
+it.concurrent('does not run a passed gate again when a reopened host resumes the submit', async () => {
+  const f = await fixture()
+  const runs: string[] = []
+  gateAt(f).registerGate('audit', async () => {
+    runs.push('audit')
+    return gatePass
+  })
+  const hold = join(f.directory, 'hold-check')
+  const checked = join(f.directory, 'check-started')
+  f.host.projectSettings = async () => ({
+    lander: { checks: [`touch '${checked}'; until test -f '${hold}'; do sleep 0.02; done`] },
+  })
+  const id = await f.create()
+  await f.service.ready(id, context)
+  await commit((await f.service.get(id, context))!.path)
+  await f.service.submit(id, 'None', context)
+  await until(() =>
+    access(checked).then(
+      () => true,
+      () => false,
+    ),
+  )
+  expect(runs).toEqual(['audit'])
+  await f.reopen()
+  await writeFile(hold, '')
+  expect((await submitted(f, id)).at(-1)).toContain('landed as')
+  expect(runs).toEqual(['audit'])
+})
+it.concurrent('gives a check failure no override shortcut', async () => {
+  const f = await lander({ checks: ['test ! -f fail.txt'] })
+  gateAt(f).registerGate('audit', async () => gatePass)
+  const id = await f.create()
+  await f.service.ready(id, context)
+  const workspace = (await f.service.get(id, context))!
+  const head = await git(f.projectRoot, 'rev-parse', 'main')
+  await commit(workspace.path, 'fail.txt')
+  expect(JSON.stringify(await submitCall(f, id))).toContain('check failed twice')
+  // The gate passed, so there is no failed gate an override could name: the call fails before the queue.
+  const result = JSON.stringify(await submitCall(f, id, { audit: 'the user allowed it' }))
+  expect(result).toMatch(/override/i)
+  expect(result).not.toContain('check failed twice')
+  expect((await indexOf(f)).queue).toHaveLength(0)
+  expect(await git(f.projectRoot, 'rev-parse', 'main')).toBe(head)
+})
+
 it.concurrent('lands two submissions in order onto a moved target and reports both', async () => {
   const f = await lander({ checks: ['test -f base.txt'] })
   const first = await f.create()

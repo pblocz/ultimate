@@ -170,6 +170,7 @@ export function useBranchMode({
         StartBranchAction,
         {
           text,
+          starter: conversation,
           family: settings.family,
           thinkingLevel: settings.thinkingLevel,
           ...(selected ? { path: selected.path } : {}),

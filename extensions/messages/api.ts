@@ -134,8 +134,6 @@ export const MessagesApi = defineApi<MessagesService>()('messages')
 export type MessagesWorkflowService = {
   /** The workflow's primary conversation inside this transaction; absent means no primary privilege. */
   primary(tx: Tx): Promise<ConversationId | undefined>
-  /** Whether this conversation holds the workflow's branch or standing coordinator permission. */
-  canMessageUser(tx: Tx, from: ConversationId): Promise<boolean>
   /** The existing full-app message instructions, including branch rules. */
   instructions(id: ConversationId, ctx: Context): Promise<string>
   /** Record the existing note when a side chat sends a message for its parent. */
@@ -166,12 +164,7 @@ export type MessagesWorkflowService = {
     ctx: Context,
   ): Promise<number>
 }
-/** Optional coding rules; their absence never authorizes user actions. */
+/** Optional coding rules; their absence never lets an agent settle the user's questions. */
 export const MessagesWorkflow = defineApi<MessagesWorkflowService>()('messages.workflow')
-
-/** Optional permission to ask from an ordinary user-created chat, independent of Coding. */
-export const UserQuestionPermission = defineApi<{
-  canAsk(tx: Tx, from: ConversationId): Promise<boolean>
-}>()('messages.user-question-permission')
 
 export const tier = 'core'

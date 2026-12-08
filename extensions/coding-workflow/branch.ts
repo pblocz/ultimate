@@ -107,17 +107,20 @@ export function branchRequirement(
   return isolated === undefined ? definition.isolate : isolated ? 'worktree' : 'none'
 }
 
-/** The root a branch started from conversation `from` forks: `root` when given, else its tree's, else the only one. */
+/**
+ * The root a branch started from conversation `from` forks: `root` when given, else the tree's of `from` when given,
+ * else the only one.
+ */
 export async function branchRoot(
   host: ExtensionHost,
-  from: number,
+  from: number | undefined,
   ctx: Context,
   root?: number,
 ): Promise<number> {
   const roots = (await host.harness().snapshot(Roots, ROOT_CONVERSATION_ID, ctx))?.roots ?? []
   const found =
     root ??
-    (await host.need(LineageApi).rootOf(from, ctx)) ??
+    (from === undefined ? undefined : await host.need(LineageApi).rootOf(from, ctx)) ??
     (roots.length === 1 ? roots[0] : undefined)
   if (found === undefined || !roots.includes(found))
     throw new Error(
@@ -201,15 +204,15 @@ async function applyIsolation(
 }
 
 /**
- * Make new branch `id` a coordinator started by `by`, in the caller's transaction, before its first input, and give it
- * the isolation `requirement` asks for in its folder `cwd` (default: the project root).
+ * Make new branch `id` a coordinator started by `by` (none when undefined), in the caller's transaction, before its
+ * first input, and give it the isolation `requirement` asks for in its folder `cwd` (default: the project root).
  */
 export async function configureCoordinator(
   host: ExtensionHost,
   tx: Tx,
   id: ConversationId,
   { coordinator, change }: Awaited<ReturnType<typeof coordinatorOf>>,
-  by: number,
+  by: number | undefined,
   {
     requirement,
     cwd = host.projectRoot,
@@ -231,9 +234,11 @@ export async function configureCoordinator(
         remove: filter?.remove?.filter((name) => !workflowTools.includes(name)) ?? [],
         add: [...new Set([...(filter?.add ?? []), 'conclude'])],
       }
-  const started = await tx.doc(Started, id)
-  started.by = by
-  started.at ??= Date.now()
+  if (by !== undefined) {
+    const started = await tx.doc(Started, id)
+    started.by = by
+    started.at ??= Date.now()
+  }
   // Last: the provider appends the checkout instructions to the definition's.
   return applyIsolation(host, tx, id, coordinator, requirement, cwd, ctx)
 }

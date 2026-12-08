@@ -58,7 +58,7 @@ const decisions: Question[] = [
   { text: 'Name', kind: 'text', ref: '5' },
 ]
 
-async function fixture(coding = true) {
+async function fixture(coding = true, questions = true) {
   const home = await temp('ultimate-messages-questions-')
   const prepared = await prepareHarness({
     home,
@@ -113,7 +113,7 @@ async function fixture(coding = true) {
   services.set('conversations', { concludedIn: async () => new Set() })
   prepared.registry.install(messagesExtension(host))
   if (coding) prepared.registry.install(codingWorkflow(host))
-  prepared.registry.install(questionsExtension(host))
+  if (questions) prepared.registry.install(questionsExtension(host))
   const observed: string[] = []
   /** Runs with each input the agent reads, as an agent's tool calls would during its turn. */
   let heard: ((text: string) => Promise<unknown>) | undefined
@@ -221,6 +221,9 @@ async function fixture(coding = true) {
   const action = (conversationId?: number) =>
     ({ host, conversationId, signal: new AbortController().signal }) as ActionContext
   const answer = (args: Parameters<typeof actions.answer>[0]) => actions.answer(args, action())
+  /** The user's answer as Messages records it, without the Questions card. */
+  const answerTyped = (messageId: number, text: string) =>
+    host.need(MessagesApi).answer(messageId, text, context)
   const dismiss = (messageId: number) => actions.dismiss({ messageId }, action())
   const settle = (by: number, args: { messageId: number; text: string; dismiss?: boolean }) =>
     messageActions.settle(args, action(by))
@@ -246,6 +249,7 @@ async function fixture(coding = true) {
     ask,
     post,
     answer,
+    answerTyped,
     dismiss,
     settle,
     log,
@@ -255,32 +259,42 @@ async function fixture(coding = true) {
   }
 }
 
-it.each([true, false])('answers an ordinary chat with Coding enabled: %s', async (coding) => {
-  const f = await fixture(coding)
-  const agent = await f.opened.root.agent(context)
-  const ordinary = await f.opened.harness.commit(async (tx) => {
-    const { id } = await tx.createConversation({ ownership: { kind: 'ownerless' } })
-    await configure(tx, id, { model: agent.model, tools: agent.tools })
-    ;(await tx.doc(Metadata, id)).label = 'chat'
-    return id
-  }, context)
-  const other = await f.ultimate()
-  const { error, message } = await f.ask(ordinary, {
-    text: 'Choose a test.',
-    questions: [decisions[0]],
-  })
-  expect(error).toBeUndefined()
-  await f.answer({
-    messageId: message!.id,
-    answers: [{ question: decisions[0].text, answer: 'all of it' }],
-  })
-  await f.settled()
-  // The parked call takes the answer as its result: the asker reads it, and nobody else does.
-  const results = async (id: ConversationId) =>
-    JSON.stringify((await f.entries(id)).filter((entry) => entry.kind === 'pi.tool-result'))
-  expect(await results(ordinary)).toContain('all of it')
-  expect(await results(other)).not.toContain('all of it')
-})
+it.each([
+  { coding: true, questions: true },
+  { coding: false, questions: true },
+  { coding: false, questions: false },
+])(
+  'answers an ordinary chat with Coding $coding and Questions $questions',
+  async ({ coding, questions }) => {
+    const f = await fixture(coding, questions)
+    const agent = await f.opened.root.agent(context)
+    const ordinary = await f.opened.harness.commit(async (tx) => {
+      const { id } = await tx.createConversation({ ownership: { kind: 'ownerless' } })
+      await configure(tx, id, { model: agent.model, tools: agent.tools })
+      ;(await tx.doc(Metadata, id)).label = 'chat'
+      return id
+    }, context)
+    const other = await f.ultimate()
+    const { error, message } = await f.ask(ordinary, {
+      text: 'Choose a test.',
+      questions: [decisions[0]],
+    })
+    expect(error).toBeUndefined()
+    expect(message).toMatchObject({ from: ordinary, to: 'user', reply: true })
+    if (questions)
+      await f.answer({
+        messageId: message!.id,
+        answers: [{ question: decisions[0].text, answer: 'all of it' }],
+      })
+    else await f.answerTyped(message!.id, 'all of it')
+    await f.settled()
+    // The parked call takes the answer as its result: the asker reads it, and nobody else does.
+    const results = async (id: ConversationId) =>
+      JSON.stringify((await f.entries(id)).filter((entry) => entry.kind === 'pi.tool-result'))
+    expect(await results(ordinary)).toContain('all of it')
+    expect(await results(other)).not.toContain('all of it')
+  },
+)
 
 describe('questions on a message', () => {
   it('are stored as the tool validated them, only on reply-expected messages to the user', async () => {

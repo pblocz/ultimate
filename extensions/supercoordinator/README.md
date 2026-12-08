@@ -9,6 +9,7 @@ This optional extension supplies the standing coordinator. Its default standing 
 - The `subagents.workflow` provider: the standing name, on-demand start, and the saved binding.
 - The `supercoordinator.binding` document, which keeps the last bound conversation ID.
 - The passive branch question notes: a reactor and the `board.notice` task (`questions.ts`, `notice.ts`).
+- The `coding-workflow.branch-starter` provider, which links a branch started without a starter to @ultimate.
 - The extra automation escalation alert: the `automation-alerts` reactor and the
   `supercoordinator.automation-alert` task (`escalations.ts`).
 - The title-bar wordmark and phone button, **Talk to @ultimate** (`subagents.ultimate`, `mod+0`), and
@@ -31,6 +32,13 @@ supplies its standing address. Without the provider, there is no implicit defaul
 events carry IDs and an outcome, not text. The reactor reads the bounded message log for the text. If a message was
 pruned, the note names only the message ID and the outcome. A note is a passive write. It does not start or steer a
 model turn. Without a bound coordinator, the reactor writes nothing and creates no conversation.
+
+### Branches started without a starter
+
+`startBranch` without `starter` asks the `coding-workflow.branch-starter` point for the branch's starter in the forking
+commit. This extension answers with the conversation that the standing index binds to `ultimate`, read from the
+document, and the branch records it as `Started.by`. Without a bound conversation it answers none, and it never opens
+one: the branch then has no starter. Disabled, it links nothing. The branch's tally line does not name the link.
 
 ### User input in a branch
 
