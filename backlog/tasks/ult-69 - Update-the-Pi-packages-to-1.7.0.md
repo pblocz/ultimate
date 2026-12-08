@@ -4,7 +4,7 @@ title: Update the Pi packages to 1.7.0
 status: In progress
 assignee: []
 created_date: '2026-12-08T02:54:57Z'
-updated_date: '2026-12-08T21:33:46Z'
+updated_date: '2026-12-08T22:08:35Z'
 labels:
   - dependencies
   - build
@@ -144,4 +144,6 @@ Evidence from a scratch copy of this repository (`/tmp/src17`) with 1.7.0 instal
 Rejected: update to 1.8.0 in the same task, because the request names 1.7.0 and a two-release jump mixes the fixes of two unrelated upgrades.
 Rejected: split the work per package, because the seven packages move together, and one patch and one marker pass covers them.
 Rejected: one task for the migration and one for the storage check, because the check proves the migration and needs no separate design.
+
+The user approved the change to criterion 4 in conversation #65223. Use the repository’s `pnpm check` type check in place of standalone `pnpm exec tsc --noEmit`. The standalone command fails on both 1.6.0 and 1.7.0 with the same missing declaration outputs and errors in the unchanged Claude Code package. The `vp check` type check passes on both versions. This changes verification only. Keep the Claude Code pin and compiler configuration unchanged.
 <!-- SECTION:NOTES:END -->
