@@ -4,7 +4,7 @@ title: Choose the branch's model family and thinking level in the Start branch d
 status: In progress
 assignee: []
 created_date: '2026-12-08T10:19:00Z'
-updated_date: '2026-12-08T14:45:36Z'
+updated_date: '2026-12-08T16:21:15Z'
 labels:
   - ui
   - ledger
@@ -114,4 +114,16 @@ Rejected: pill-style controls in the dialog: the same reads and request with mor
 Rejected: one shared control in the models extension, used by the dialog and the composer: it changes a second component and the composer's tests, and that export does not exist today (card 1028).
 Rejected: prove the family's model in a preview with `instance.model: null`: it needs a login and its own preview settings, and the user accepted the recorded family, the chosen level and the preview's pinned model as the evidence (card 1042).
 Refinement review: the reason for a family whose model has no login here comes from `branchDefaults` (`onFamily` in `lib/agents.ts` refuses it), so the dialog shows that answer's error and adds no check of its own (criterion 9).
+
+Implementation evidence (branch ultimate/2d418b-60462, commits 7f4e0685 and f4f78be0):
+
+- `pnpm test extensions/backlog/` = 53 tests passed, including the 5 new cases in `extensions/backlog/test/web/branch-start.test.ts` (families order and filter, Thinking levels and no level without reasoning, both reads' arguments, the held read, the no-login reason, the request with and without choices).
+- `pnpm check` passed (format, lint, types, deps, pi-upstream).
+- Criteria 11 and 12, preview: a throwaway e2e test on the project's faux-server harness (`prepareFauxServer` + Chromium through `playwright-core`), with a temporary project, a real ledger through the `backlog` CLI, and project families default=faux/faux-1 (off), review=faux/faux-2 (high), empty=none. Deleted after the run; the checks were:
+  - family select options `Coordinator default, Default, Review, Fast, Tiny, Design`, values `'', default, review, fast, tiny, design`; the family that runs no model (`empty`) was not offered.
+  - Thinking select options `off, minimal, low, medium, high`, value `off` for the coordinator default; after choosing review, value `high` and the line `Runs on faux/faux-2 at thinking high.`; after choosing medium, `Runs on faux/faux-2 at thinking medium.`
+  - Start at 390x844: `{"x":308.75,"y":629.1875,"width":56.25,"height":32}` (right edge 365, bottom 661.19, inside the viewport); the family select at 390 px measured scrollWidth 164 = clientWidth 164, so `Coordinator default` reads whole.
+  - Started branch #52: `models.family` = `{"name":"review"}`, agent thinkingLevel `medium`, agent model `faux/faux-2`.
+  - Divergence from criterion 11: the `instance` extension is disabled in the user's settings, so the preview was not an `instance start` and has no `instance.model` pin. The harness runs each family on its own model, which the families above set.
+- Review: read-only reviewer, range 56c0a915..7f4e0685, APPROVED with four non-blocking P3 findings; 7f4e0685 answered three (controls unmounted during a read, alphabetical families in the order test, an exact call list that depended on the harness cache).
 <!-- SECTION:NOTES:END -->
