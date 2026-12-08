@@ -4,7 +4,7 @@ title: Render mermaid diagrams as images, not Unicode art
 status: In progress
 assignee: []
 created_date: '2026-12-06T13:35:44Z'
-updated_date: '2026-12-08T21:32:01Z'
+updated_date: '2026-12-08T22:50:42Z'
 labels:
   - ui
 dependencies: []
@@ -58,16 +58,17 @@ A fenced `mermaid` block draws as an SVG image in every Markdown surface, in the
 
 ### Approach
 
-- lovely-mermaid stays. It draws the first frame, it serves the `text` value, and it is synchronous and already in the page: 0.26 ms for a small flowchart, 1.81 ms for the 13-node ULT-34 one.
-- The image comes from the `mermaid` package, taken with `await import('mermaid')` inside the renderer, so the build gives it its own chunk: about 660 KB for a first flowchart, and nothing on a page without a diagram. The whole diagrams facet chunk is 85 KB today.
+- lovely-mermaid stays. It draws the first frame, it serves the `text` value, and it is synchronous and already in the page.
+- The image comes from the `mermaid` package, taken with `await import('mermaid')` inside the renderer, so the build gives it its own chunk: nothing on a page without a diagram, and 92 KB (`mermaid.core`) plus 53 KB (`mermaid`) for a first flowchart, measured from the built bundle.
 - mermaid needs a DOM, so the renderer draws in an effect and keeps state. Initialize with `theme: 'dark'` or `'default'` from `ui.theme`, `themeVariables.background: 'transparent'` and the app's font stack, then `render` with a unique id and `securityLevel: 'strict'`.
 - The block keeps today's frame (`border`, `rounded-md`, `bg-terminal`, `p-3`), and the image sits on it.
+- A wide diagram scrolls inside the frame instead of shrinking: every diagram type config that mermaid scales to the block (`useMaxWidth`) takes its natural size, read from `mermaidAPI.defaultConfig`.
 - Each case shows one thing: while the fence streams, the source; in image mode before the image is ready, the art; the image when it is ready; the art plus a short error line when mermaid rejects the diagram or its chunk does not load; the source plus the line when no renderer can draw it.
 - The setting comes from a new `extensions/diagrams/server.ts` in the shape of `recentLimit` (`extensions/sidebar/server.ts:14`): `readSettings(userSettingsPath(host.userHome))` first, then `host.projectSettings()`, and the project value wins. The facet sets `reloadOnSettings`, every reinstall gives it a new `loadedAt` (`server/extensions.ts:1084`), and the web facet refetches with `useAction(..., { on: [loadedAt] })` as the sidebar does (`extensions/sidebar/ordinary.tsx:94`), so a change to either file reaches an open page without a reload.
 
 ### Scope
 
-**Size:** one branch: `extensions/diagrams/` (four new files, two changed) and one dependency.
+**Size:** one branch: `extensions/diagrams/` (four new files, two changed), one dependency, and the web type check.
 
 **Non-goals:**
 - Do not draw an image inside a tool result: a tool result is plain text (`web/src/components/ai/tool.tsx:144`), and a `mermaid` block there keeps the source.
@@ -81,11 +82,14 @@ A fenced `mermaid` block draws as an SVG image in every Markdown surface, in the
 
 **Files:**
 - `extensions/diagrams/refs.ts`: the config action and the shape of its value, browser-safe.
+- `extensions/diagrams/settings.ts`: `DEFAULT_MERMAID` and `configuredMermaid`, the pure part of the setting, browser-safe.
 - `extensions/diagrams/server.ts`: the config action, the project value over the user value, `reloadOnSettings`.
 - `extensions/diagrams/web.tsx`: the image, the art while it loads, the art for `text`, the source fallback, the error line.
 - `extensions/diagrams/README.md`: the setting, the two drawings and the error line.
 - `extensions/diagrams/test/diagrams.test.ts`: the setting's precedence and defaults.
-- `extensions/diagrams/test/web/diagrams.test.ts`: the cases the renderer shows.
+- `extensions/diagrams/test/web/diagrams.test.ts`: the cases the renderer shows, and mermaid rejecting a diagram.
+- `extensions/diagrams/test/web/diagrams-image.test.ts`: the image path, its frame, and the config of the theme and the natural widths.
+- `tsconfig.web.json`: lists `extensions/diagrams/settings.ts` for the web type check, as it lists `extensions/sidebar/chats.ts`.
 - `package.json`, `pnpm-lock.yaml`: `mermaid` pinned to an exact version.
 
 ### Decisions
@@ -96,9 +100,12 @@ A fenced `mermaid` block draws as an SVG image in every Markdown surface, in the
 4. The art shows while the image is not ready, and the image replaces it. [user, this conversation]
 5. When mermaid fails on a diagram lovely-mermaid drew, the art stays. [user, this conversation]
 6. A line under the block, in the app's error colour and wording, names the reason whenever a finished diagram cannot be drawn, by the image or by the art. [user, this conversation]
-7. The image library is `mermaid`, imported on demand. Rejected: `beautiful-mermaid`, because it bundles `elkjs` (1.6 MB) and costs more than mermaid's 660 KB first drawing. [user's direction in ULT-33, with the size measured this conversation]
+7. The image library is `mermaid`, pinned at 12.4.1 and imported on demand. Rejected: `beautiful-mermaid`, because it bundles `elkjs` (1.6 MB) and costs more than mermaid's first drawing. [user's direction in ULT-33, with the size measured this conversation]
 8. The settings key is `diagrams.mermaid`, with `"image"` and `"text"`, because an extension's settings sit under its name, as `sidebar.recentConversations` does. [user, this conversation]
 9. A change to either settings file reaches an open page without a reload, through `reloadOnSettings` and a new `loadedAt`. [answered by the code: `server/extensions.ts:1084` and `extensions/sidebar/ordinary.tsx:94`]
+10. A value that is neither `image` nor `text` falls back to `image` and raises one notice, as `recentLimit` does for its own setting. [answered by the sibling setting]
+11. A diagram keeps its natural width, so a wide one scrolls inside the block rather than shrinking to fit: the list of diagram types that mermaid scales comes from its own per-diagram defaults. [this conversation]
+12. The page pays 1.6 s more per web bundle build for the dependency, which the measured first drawing (146 KB) does not show. [measured this conversation]
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
