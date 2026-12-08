@@ -1,10 +1,10 @@
 ---
 id: ULT-33
 title: Render mermaid diagrams as images, not Unicode art
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-06T13:35:44Z'
-updated_date: '2026-12-08T21:29:13Z'
+updated_date: '2026-12-08T21:32:01Z'
 labels:
   - ui
 dependencies: []
