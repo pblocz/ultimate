@@ -1,10 +1,10 @@
 ---
 id: ULT-34.10
 title: Start a refinement or implementation branch for a task from the board
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-06T14:15:57Z'
-updated_date: '2026-12-07T18:05:09Z'
+updated_date: '2026-12-08T02:09:43Z'
 labels:
   - ui
   - ledger
@@ -40,6 +40,30 @@ A branch that the board starts gets its folder through `startBranch`'s `path`, a
 Refine this task before implementation.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Only active tasks in `To refine` or `To implement` offer Start branch. Check: `pnpm test extensions/backlog/test/web/branch-start.test.ts`; cover both views, both allowed statuses and refused statuses.
+- [ ] #2 A card and its task details open the same Start branch dialog for that task. Check: the Board test opens the dialog from each view and checks the task and both branch type explanations.
+- [ ] #3 The card still opens task details without opening Start branch. Check: the Board test uses the card's detail control and checks that the dialog stays closed.
+- [ ] #4 Only the dialog's Start button sends a branch start request. Check: the Board test opens and cancels the dialog without a `StartBranchAction` call.
+- [ ] #5 The dialog waits for both folder reads before it allows Start. Check: the Board test holds each read pending in turn and checks Start stays disabled.
+- [ ] #6 The default folder is the ledger checkout if listed, else Project root. Check: the Board test uses a listed checkout and an unlisted checkout.
+- [ ] #7 The picker follows the current folder list. Check: the Board test verifies names and order, reads on open and focus, a valid choice kept on refresh, and a fresh default on reopen.
+- [ ] #8 A failed folder list shows the reason and leaves Project root available. Check: the Board test rejects `BranchFoldersAction` and checks the inline error and root choice.
+- [ ] #9 The dialog blocks Start when the composer model check would block it. Check: the Board test covers a pending check, a missing model, an unavailable model, and a `branchDefaults` error.
+- [ ] #10 Start sends the agreed request. Check: the Board test checks the exact generated text, `settings.task`, the shown `path` for an override, no `path` for Project root, and no `starter`.
+- [ ] #11 The dialog cannot close while Start is pending. Check: the Board test tries Cancel, Escape and outside dismissal during a pending action.
+- [ ] #12 A pending start prevents a second start request. Check: the Board test attempts to submit twice before the first request returns and sees one action call.
+- [ ] #13 A failed start shows its reason inline and preserves a still-listed folder choice. Check: the Board test rejects `StartBranchAction` after an override.
+- [ ] #14 A successful start opens the returned branch without interrupting independent navigation. Check: the Board test resolves the action both on the Board and after the user leaves it.
+- [ ] #15 A `To refine` task starts refinement from its card. Check: in a preview with a temporary ledger, use the card, confirm the linked branch kind is `refinement`, and confirm the status stays `To refine`.
+- [ ] #16 A `To implement` task starts implementation from its task details. Check: in the same preview, use task details, confirm the linked branch kind is `implementation`, and confirm the ledger moves to `In progress`.
+- [ ] #17 The branch uses the folder shown at Start. Check: in the same preview, select a listed non-default folder and confirm the workspace source matches it, or confirm `cwd` matches it if the branch uses the shared folder.
+- [ ] #18 The dialog works at 390 px. Check: in the preview at that width, open the dialog, select a folder, and reach Start without clipping.
+- [ ] #19 The Backlog README and ledger skill explain the Board entry point. Check: read both files and confirm they describe how to start both types, with the folder choice in the README.
+- [ ] #20 The repository checks and existing branch start tests pass. Check: `pnpm check` and `pnpm test:e2e extensions/backlog/test/e2e/branch-task.test.ts extensions/coding-workflow/test/e2e/start-branch.test.ts extensions/supercoordinator/test/e2e/branch-starter.test.ts`.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -47,3 +71,64 @@ Refine this task before implementation.
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+The Board shows a task but cannot start a branch for it. The user must open a conversation and ask for a start or write a request in the Branch composer.
+
+**Why:** "I will go to the board and just select one of the tasks and say start branch and that will shoot the start branch pointing to that card."
+
+### Outcome
+
+The user can start a branch linked to the task from a Board card or task details, in the folder shown in one shared dialog.
+
+### Approach
+
+Add a separate Start branch button to both task views. Reuse the Backlog dialog pattern and the composer folder list and model checks. Read the ledger checkout through `LocationAction`. Call the existing `StartBranchAction` with `settings: {task: id}`, no `starter`, and the selected folder. The server checks the current status, links the task, and updates the ledger as before.
+
+### Scope
+
+**Size:** One branch. Five files in the Backlog extension. No changes to another component.
+
+**Non-goals:**
+- Do not change the Branch pill, the start action, question permissions, or the server's task status rules.
+- Do not add model choices, root choices, isolation controls, new folder settings, or a move after the start.
+- Do not add task editing (ULT-14) or record the start source (ULT-65).
+- Do not start in a folder other than the one shown when the user clicks Start.
+
+**Unchanged:** The start action checks the task status and the folder before the branch starts. With no explicit starter, `supercoordinator` can link an existing standing conversation, but it never opens one. A `To refine` start writes nothing to the ledger. A `To implement` start uses the existing event to move the task to `In progress`.
+
+**Files** (in `/repo/src`):
+- `extensions/backlog/web.tsx`: Add the card and detail buttons and mount one shared dialog.
+- `extensions/backlog/actions.tsx`: Add the dialog, folder and model checks, and start request.
+- `extensions/backlog/test/web/branch-start.test.ts`: Test the Board flow and action calls.
+- `extensions/backlog/README.md`: Explain the Board start and folder choice.
+- `extensions/backlog/skills/ledger/SKILL.md`: Explain the Board entry point for both branch types.
+
+### Decisions
+
+1. Use one task and one branch. Keep the milestone and dependencies. [user, #46977 card 752; ULT-64 decision 2]
+2. Add Start branch to the Board card and task details for active tasks in `To refine` and `To implement`. The card's detail button and Start branch button are separate controls. They open task details and the shared dialog, respectively. [user, ULT-34.10 and #46977 cards 726 and 998]
+3. Use a shared Start branch dialog with the task ID and title. Explain both types: `To refine` starts refinement, and `To implement` starts implementation. The server uses the current status, not the one from when the dialog opened. [user, #46977 cards 726 and 736; server rule in ULT-34.5]
+4. Use the folder names and order from `BranchFoldersAction`. Read on dialog open and window focus. Preselect `LocationAction.checkout` if listed, else Project root. Show the choice in the dialog. Let the user select another listed folder when there is one. Reset the choice for a new dialog. [user, #46977 cards 720, 740 and 746; ULT-46]
+5. Wait for both folder reads before allowing a choice or a start. Keep a user's choice on refresh if it is still listed. If the folder list fails, show its error in the dialog without a new toast. Allow Project root as the composer does. [user, #46977 cards 746 and 992; ULT-46]
+6. Match the composer default model check with `BranchDefaultsAction` and `useModels`. Show why Start is blocked. Do not add a model picker. If the existing action cannot resolve the project's sole root, show that error. [user, #46977 cards 758 and 1000; ULT-64.2 action contract]
+7. Start only on the dialog submit. Send the first input `Start work on ledger task ULT-n.` with the actual task ID. Send `settings: {task: id}` and the selected `path`, except omit `path` for Project root. Omit `starter`. Do not resolve or open a standing conversation from the Board. [user, #46977 cards 990 and 1006; ULT-64.2 decision 1]
+8. While the request runs, prevent dismissal and another submit. If it fails, show the reason inline and keep the folder choice if still listed. Do not retry automatically. If the action reports that the branch already started, keep its instruction to open the sidebar instead of sending again. [user, #46977 cards 988 and 1002; existing action error in `extensions/coding-workflow/start.ts`]
+9. On success, open the returned branch on the Agent surface. If the user left the Board during the request, do not move them back. [user, #46977 card 1002; composer navigation pattern]
+
+**Prerequisite evidence:** ULT-64.1 landed in `2000e5b0`; ULT-64.2 landed in `dfdee71d`. Both are `Done`. Keep ULT-64 as the dependency. Its epic record still needs to close before implementation starts.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Approved by the user on 2026-12-08 in #46977 (card 1006).
+Rejected: ship the detail button first and the Board card later: both use the same dialog and the same server action, so the split adds an approval and a landing without reducing the shared work (card 752).
+Rejected: add another branch start mechanism inside Backlog: ULT-64.2 already supplies a start with no `starter`.
+Independent refinement reviews: #47581 and #57224. The follow-up decisions are in the plan. The reviewed files and criteria use the `.test.ts` suffix because the test runner excludes `.test.tsx`.
+ULT-64.1 and ULT-64.2 have landed and are Done. ULT-64 remains the approved prerequisite and was still `To implement` at this write. No change to its record in this refinement.
+<!-- SECTION:NOTES:END -->
