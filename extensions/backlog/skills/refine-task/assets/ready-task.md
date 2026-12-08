@@ -28,6 +28,9 @@
 - `<path>`: <what changes there>
 - `<path>`: <what changes there>
 
+**Related tasks:** <only when a task matters to this work without an order requirement; drop this part when no such task matters>
+- ULT-<n>: <why it matters to this work>
+
 **Boundary:** <only when the work touches more than one component; drop this part for one component>
 
 ```mermaid
