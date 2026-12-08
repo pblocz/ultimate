@@ -4,7 +4,7 @@ title: Update the Pi packages to 1.7.0
 status: In progress
 assignee: []
 created_date: '2026-12-08T02:54:57Z'
-updated_date: '2026-12-08T22:17:54Z'
+updated_date: '2026-12-08T22:18:43Z'
 labels:
   - dependencies
   - build
@@ -122,6 +122,7 @@ Ultimate runs on the `@earendil-works` packages at 1.7.0, with its two renamed p
 - `test/pi-durable-input.test.ts`, `extensions/pause/test/pause.test.ts`, `extensions/telegram/test/e2e/telegram.test.ts`, `extensions/watchdog/test/watchdog.test.ts`, `extensions/coding-workflow/test/e2e/branch-settings.test.ts`, `extensions/conversations/test/conversations-summary.test.ts`, `extensions/subagents/test/subagents.test.ts`, `extensions/messages/test/parked.test.ts`: the test shapes.
 - The 28 files that hold a `Pi upstream: @earendil-works/...@1.6.0` marker, including `server/http.ts`, `lib/compaction.ts`, `lib/chapters.ts`, `lib/skills.ts`, `extensions/*/server.ts`, `web/src/sdk/*.ts` and `pnpm-workspace.yaml`.
 - `docs/pi-upstream.md`: the patch names, the prose that names 1.6.0, and the storage check section.
+- `extensions/conversations/test/conversations.test.ts`: correct the baseline raw-fork assertion to expect both sections that use branch data. Do not change runtime behavior.
 
 **Related tasks:**
 - ULT-62: it will track these dependency versions. It has no order requirement against this work.
