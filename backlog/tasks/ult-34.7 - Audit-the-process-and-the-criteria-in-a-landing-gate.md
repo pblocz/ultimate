@@ -4,7 +4,7 @@ title: Audit the process and the criteria in a landing gate
 status: In progress
 assignee: []
 created_date: '2026-12-06T14:04:21Z'
-updated_date: '2026-12-08T21:33:18Z'
+updated_date: '2026-12-08T22:16:15Z'
 labels:
   - workflow
 milestone: m-0
@@ -201,4 +201,12 @@ Refinement reviews: two independent refinement-review runs in #62703. Their find
 Rejected: two tasks (settings and gate first, the landing card and note second): the user chose one task and one branch (message 1087).
 Rejected: three tasks (settings, gate, report): three branches and three approvals for one component (message 1087).
 Rejected: the scope-change citation check in code from the original description: the user limited the audit to the task as written (messages 1079, 1081).
+
+Implementation decisions by the user in #65098:
+- The /repo AGENTS.md lines are made by this branch before landing (message 1240), and committed after review (user follow-up). The src pointer is committed in /repo after the landing.
+- Keep `reloadOnSettings = true` in server.ts so the `task` help text follows `backlog.workflow` (message 1244).
+- The parser needs a verdict for each criterion exactly once; the `accepted` list is validated only with an override reason, else ignored (message 1248).
+- The Start branch button waits for the board's workflow statuses, also in the task details (message 1250).
+- The ledger skill description changes to "record its evidence for the landing audit" (message 1255).
+Review: reviewer #67637 APPROVED d0318cd0..1d9b6040 with P3 findings only; findings 3, 5 and 7 fixed, finding 4 (ARG_MAX for very large submits) and finding 6 (AuditRecords growth) not changed.
 <!-- SECTION:NOTES:END -->
