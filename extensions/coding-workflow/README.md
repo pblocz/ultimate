@@ -11,7 +11,7 @@ messages, and schedules continue to work when this extension is absent.
 - The `workspaces.branches` extension point that the Lander uses.
 - The `coding-workflow.branch-settings` point, the branch's settings document and the `coding-workflow.branch-started`
   event ([Branch settings](#branch-settings)).
-- Permission for the standing coordinator and branches to message the user, and for the coordinator to settle questions for the user. It reads the role through `SubagentsApi.coordinator`.
+- Permission for the coordinator to settle questions for the user. It reads the role through `SubagentsApi.coordinator`.
 - Side-chat notes, and extra automation escalation messages when a coordinator is active.
 - The bundled `coordinator`, `worker`, `designer`, and `reviewer` definitions in `agents/`.
 - The Branch composer mode (`branchmode.tsx`): in the standing coordinator's own composer, the core's mode switch offers

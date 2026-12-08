@@ -38,7 +38,7 @@ import { subscribeToBranchQuestions } from '@ultimate/ext/supercoordinator/quest
 import { notice } from '@ultimate/ext/supercoordinator/notice.ts'
 import { BranchQuestionAsked, BranchQuestionResolved } from '@ultimate/shared/branch-questions.ts'
 import pauseExtension, { actions as pauseActions } from '@ultimate/ext/pause/server.ts'
-import { Messages, MessageSent } from '../api.ts'
+import { Messages, MessageSent, Started } from '../api.ts'
 import { checkQuestions, questionsParameter } from '../questions.ts'
 import { messageTools } from '../tools.ts'
 import { UserInputEvent } from '@ultimate/shared/events.ts'
@@ -165,6 +165,7 @@ async function fixture(
     want: provider,
     need: provider,
     onOpen: (callback: () => Promise<void>) => openers.push(callback),
+    onReady: () => {},
     onClose: (cleanup: () => Promise<void>) => closers.push(cleanup),
     resource: <T>(key: string, create: () => T) => {
       if (!resources.has(key)) resources.set(key, create())
@@ -547,11 +548,35 @@ it('delivers numeric and named messages without a workflow or primary privilege'
   })
   expect(sent.every((event) => !event.data.steer)).toBe(true)
 })
-it('does not grant user actions when the workflow is absent', async () => {
+const userRule = 'Every conversation except a subagent can use ask_user and report_user.'
+it.each([true, false])(
+  'states who can reach the user in the messages section, with coding-workflow: %s',
+  async (workflow) => {
+    const f = await fixture(undefined, undefined, workflow)
+    await (await f.recipient.submit({ type: 'input', content: 'Hello' }, context)).wait(context)
+    const view = await f.recipient.context(context)
+    expect(JSON.stringify(view.entries)).toContain(userRule)
+  },
+)
+/** `ask_user` from conversation `from`: the call parks, the answer resumes it, and the card is returned. */
+async function parkedAsk(f: Awaited<ReturnType<typeof fixture>>, from: ConversationId) {
+  const conversation = (await f.opened.harness.conversation(from, context))!
+  const running = await conversation.submit(
+    { type: 'input', content: 'PARKED Which path?' },
+    context,
+  )
+  const card = async () =>
+    (await f.log())!.messages.find((m) => m.from === from && m.parked !== undefined)
+  await until(async () => (await card()) !== undefined)
+  const question = (await card())!
+  await f.service().answer(question.id, 'Fast path', context)
+  expect((await running.wait(context)).status).toBe('done')
+  return question
+}
+it('lets a conversation report to the user but not settle questions when the workflow is absent', async () => {
   const f = await fixture(undefined, undefined, false)
-  await expect(
-    f.service().send(1, { to: 'user', text: 'Not authorized', reply: false }, 'denied', context),
-  ).rejects.toThrow('cannot report to the user')
+  await f.service().send(1, { to: 'user', text: 'Update', reply: false }, 'report', context)
+  expect((await f.log())!.messages).toMatchObject([{ from: 1, to: 'user', text: 'Update' }])
   await expect(
     actions.settle(
       { messageId: 1, text: 'Not authorized' },
@@ -561,7 +586,7 @@ it('does not grant user actions when the workflow is absent', async () => {
       },
     ),
   ).rejects.toThrow('The coding workflow is not available')
-  expect((await f.log())?.messages ?? []).toEqual([])
+  expect((await f.log())!.messages).toHaveLength(1)
 })
 it('keeps child messages restricted to their parent without a workflow', async () => {
   const f = await fixture(undefined, undefined, false)
@@ -928,22 +953,16 @@ it('allows one-way updates to the sender while answering', async () => {
     { from: f.recipient.id, to: 1, text: 'Progress', reply: false, state: 'delivered' },
   ])
 })
-it('refuses messages to the user from non-branch conversations other than @ultimate', async () => {
+it('lets an ordinary chat report to the user', async () => {
   const f = await fixture()
-  await f.send('@scout', 'SEND ' + JSON.stringify({ to: 'user', text: 'Update' }))
-  await until(async () =>
-    (await toolResults(f)).some((text) => text.includes('cannot ask the user')),
-  )
-  expect((await f.log())!.messages).toHaveLength(1)
-  expect(f.observed.join('\n')).toContain(
-    'This conversation cannot ask the user. Send this to the conversation that started you.',
-  )
-  await f.send('user', 'Relayed update', { reply: false })
-  expect((await f.log())!.messages.at(-1)).toMatchObject({
-    from: 1,
-    to: 'user',
-    text: 'Relayed update',
-  })
+  await f.opened.harness.commit(async (tx) => {
+    ;(await tx.doc(Metadata, f.recipient.id)).label = 'chat'
+  }, context)
+  const content = 'SEND ' + JSON.stringify({ to: 'user', text: 'Update', reply: false })
+  await (await f.recipient.submit({ type: 'input', content }, context)).wait(context)
+  expect((await f.log())!.messages).toMatchObject([
+    { from: f.recipient.id, to: 'user', text: 'Update', reply: false, state: 'delivered' },
+  ])
 })
 it('keeps a reply expected after the recipient ends without an answer', async () => {
   const f = await fixture()
@@ -1193,20 +1212,36 @@ it('lets a subagent message only the conversation that started it', async () => 
   }
 
   const workerId = await child(true)
+  const refusal = 'Subagents can message only #1. Your final answer reaches it anyway.'
+  // `report_user`, then `ask_user`: each fails with the subagent error and writes nothing to the user.
   await send(workerId, 'user')
+  expect(f.observed.at(-1)).toContain(refusal)
   await send(workerId, 'user', true)
+  expect(f.observed.at(-1)).toContain(refusal)
+  expect((await f.log())?.messages ?? []).toEqual([])
   await send(workerId, `#${f.recipient.id}`)
   await send(workerId, '#1')
   expect(f.observed.filter((text) => text.includes('message only #1'))).toHaveLength(3)
   expect((await f.log())!.messages.map((m) => [m.from, m.to])).toEqual([[workerId, 1]])
   const view = await (await f.opened.harness.conversation(workerId, context))!.context(context)
   expect(JSON.stringify(view.entries)).toContain('Use agent_message only to contact your parent')
+  expect(JSON.stringify(view.entries)).not.toContain(userRule)
 
-  // An owned conversation that is no subagent cannot bypass @ultimate either.
+  // An automation run is owned by a task but is no subagent: it asks the user and waits like any conversation.
   const run = await child(false)
-  await send(run, 'user')
-  expect((await f.log())!.messages).toHaveLength(1)
-  expect(f.observed.join('\n')).toContain('cannot report to the user')
+  expect(await parkedAsk(f, run)).toMatchObject({ from: run, to: 'user', reply: true })
+})
+it('lets a branch with no starter record ask the user', async () => {
+  const f = await fixture()
+  const b = await branched(f)
+  await f.opened.harness.commit(async (tx) => {
+    delete (await tx.doc(Started, b.id as ConversationId)).by
+  }, context)
+  expect(await parkedAsk(f, b.id as ConversationId)).toMatchObject({
+    from: b.id,
+    to: 'user',
+    reply: true,
+  })
 })
 it('refuses self, unknown ids, tally roots and unknown names with valid names', async () => {
   const f = await fixture()

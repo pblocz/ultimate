@@ -32,10 +32,7 @@ or keys, an option that is "Something else"/"Other" (the card adds it), a scale 
 
 ## Who can ask
 
-The active standing coordinator and branches can ask through the Coding rules. This extension also provides
-`messages.user-question-permission`: an ordinary user-created chat can ask, with or without Coding. The rule reads the
-`chat` label and the conversation record. A conversation with an owner or a parent cannot use it. Side chats and
-automation runs cannot use it.
+Every conversation except a subagent can ask. Messages owns this rule (see [Messages](../messages/README.md)).
 
 A question stays open until the user answers it (its card, or a Reply to that message) or dismisses it, or @ultimate
 settles it for them from what they said in its chat (messages' `settle`; the card then reads "@ultimate answered for
