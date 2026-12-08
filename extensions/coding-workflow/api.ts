@@ -1,6 +1,6 @@
 /**
- * Coding workflow: branch settings that other extensions register, the document that records them on a branch, and
- * the event of a branch started with them.
+ * Coding workflow: branch settings that other extensions register, the document that records them on a branch, the
+ * event of a branch started with them, and the point that names the starter of a branch started without one.
  */
 import type { Context } from '@earendil-works/chord/context'
 import type { JsonValue } from '@earendil-works/chord/json'
@@ -48,5 +48,15 @@ export const BranchSettingsDoc = defineDoc<Record<string, JsonValue>>({
   fork: 'initial',
   initial: () => ({}),
 })
+
+export type BranchStarterService = {
+  /**
+   * The conversation recorded as the starter of a branch that `startBranch` starts without `starter`, or undefined for
+   * none. Runs in the forking transaction after its first table write: read only documents, and open no conversation.
+   */
+  starter(tx: Tx): Promise<number | undefined>
+}
+/** Name the starter of a branch started without one; `supercoordinator` provides it. `want` it: it is optional. */
+export const BranchStarter = defineApi<BranchStarterService>()('coding-workflow.branch-starter')
 
 export { BranchStarted } from './refs.ts'

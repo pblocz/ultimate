@@ -94,6 +94,10 @@ branch wakes its starter. `note` leaves progress for the next run without waking
 the starter with the report. Without a landing, `conclude {text, wake: true}` sends
 the result and ends the branch. A branch shows `awaiting @ultimate` while its reply-expected message to @ultimate is open.
 
+A branch can have no starter (`startBranch` without `starter`). It still asks the user with `ask_user`, and its
+questions put a pointer in @ultimate's conversation. `conclude` ends it; its text goes nowhere. Its prompt has no lines
+that name a starter.
+
 The `beforeInput` hook lists delivered agent messages that still need an answer, next to the open questions to the user.
 It does not change the system prompt. The watchdog nudges for overdue replies and closes records after a second miss.
 
