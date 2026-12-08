@@ -4,7 +4,7 @@ title: Add a git history view to the side panel
 status: In progress
 assignee: []
 created_date: '2026-12-07T14:24:19Z'
-updated_date: '2026-12-08T23:44:15Z'
+updated_date: '2026-12-08T23:45:56Z'
 labels: []
 milestone: m-3
 dependencies: []
@@ -65,10 +65,10 @@ The right panel has a `Git` tab that draws the commits of a tracked repository f
 
 `extensions/project-git` already owns the tracked set (the project folder plus every `trackedRepos` entry, in `settings.ts`), the `git` wrapper (`support/run.ts`), the chip and its reads. The new work reuses all of them.
 
-- A `history` action reads one repository and one side. For the page it runs `git log` on the ref; for the marks it reads the commits that only that side has (`git rev-list <ref> --not <other>`); for the rest of the row it reads the author name, the author email, the date and the parents in the same `git log` format string.
-- `lanes.ts` turns the parents of a page into lanes and edges, with no React and no SVG, so the positions are testable on their own.
+- A `history` action reads one repository and one side. For the page it runs `git log` on the ref; for the marks it reads the commits that only that side has (`git rev-list <ref> --not @{upstream}`); for the rest of the row it reads the author name, the author email, the date and the parents in the same `git log` format string.
+- `lanes.tsx` turns the parents of a page into lanes and edges, with no React and no SVG, so the positions are testable on their own.
 - `panel.tsx` draws the rows: the graph in a fixed column, the subject, then the author name and email, the short hash and an absolute date. The Local and Remote toggle, the repository row and the empty cases complete it.
-- The panel reads with `useAction(HistoryAction, …, { every: 30_000 })`, as the chip reads its state every 30 seconds (`web.tsx`), so nothing runs while the panel is closed. On a phone the overlay keeps a panel mounted after the first open (`Overlay` in `web/src/app/primitives.tsx`), so the read is gated with `useRegionOpen('panels')` through the `enabled` option of `useAction`.
+- The panel reads with `useAction(HistoryAction, …, { every: 30_000 })`, as the chip reads its state every 30 seconds (`web.tsx`), so nothing runs while the panel is closed. On a phone the overlay keeps a panel mounted after the first open (`Overlay` in `web/src/app/primitives.tsx`), so the read is gated on the panels region's open state, through the `enabled` option of `useAction`. The SDK exports that state as `usePanels().open`.
 - `server.ts` adds `'history'` to its `pollActions`, as it already lists `'state'`, so a page that polls writes one trace record instead of one per read.
 - The look is drawing A of the reference mockup `/tmp/git-history-mock.html`: dots joined by lines, one lane per merge in green or blue, violet for the commits that are not pushed, amber for the commits that are not here yet, Local and Remote as a toggle.
 
@@ -90,11 +90,15 @@ The right panel has a `Git` tab that draws the commits of a tracked repository f
 **Files:**
 - `extensions/project-git/refs.ts`: the new action `project-git.history` and the types it shares with the panel: one commit, one page, the two sides.
 - `extensions/project-git/history.ts` (new): read one ref's log, 50 commits at a time, and mark each commit with the side that only has it.
-- `extensions/project-git/lanes.ts` (new): turn a page of commits and their parents into lane positions and the lines between them.
+- `extensions/project-git/lanes.tsx` (new): turn a page of commits and their parents into lane positions and the lines between them. It is a `.tsx` file with no JSX, because the web project's file list holds the extensions' `.tsx` files and a node-project test cannot import a browser `.tsx` module under project references.
 - `extensions/project-git/panel.tsx` (new): the toggle, the repository row, the rows, the graph drawing, the empty cases and Load more.
 - `extensions/project-git/web.tsx`: the panel contribution, a command that opens it, and the chip row click.
 - `extensions/project-git/server.ts`: wire the `history` action, and add `'history'` to `pollActions`.
-- `extensions/project-git/test/history.test.ts`, `test/lanes.test.ts`, `test/web/panel.test.ts` (new): the reader, the lane positions and the panel's markup.
+- `extensions/project-git/state.ts`: `readRefs` and `noteOf`, so the chip and the panel read a repository's branch and upstream the same way.
+- `extensions/project-git/label.tsx`: the `short` path helper, shared by a chip row and the panel's repository row.
+- `extensions/project-git/test/history.test.ts` (new), `extensions/project-git/test/web/panel.test.ts` (new), `extensions/project-git/test/web/lanes.test.ts` (new): the reader, the lane positions and the panel's markup. The lane test sits in `test/web` for the reason above.
+- `extensions/project-git/test/e2e/history.test.ts` (new): a real repository with a merge and a divergence.
+- `extensions/project-git/test/web/chip.test.ts`: the mocks the chip now needs for the panel state and `openPanel`.
 - `extensions/project-git/README.md`: a section that states the panel, its two sides, the marks, the page of 50 and the empty cases.
 
 **Related tasks:**
