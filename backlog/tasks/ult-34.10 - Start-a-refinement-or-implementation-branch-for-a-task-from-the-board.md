@@ -4,7 +4,7 @@ title: Start a refinement or implementation branch for a task from the board
 status: In progress
 assignee: []
 created_date: '2026-12-06T14:15:57Z'
-updated_date: '2026-12-08T02:13:32Z'
+updated_date: '2026-12-08T03:38:10Z'
 labels:
   - ui
   - ledger
@@ -131,4 +131,16 @@ Rejected: ship the detail button first and the Board card later: both use the sa
 Rejected: add another branch start mechanism inside Backlog: ULT-64.2 already supplies a start with no `starter`.
 Independent refinement reviews: #47581 and #57224. The follow-up decisions are in the plan. The reviewed files and criteria use the `.test.ts` suffix because the test runner excludes `.test.tsx`.
 ULT-64.1 and ULT-64.2 have landed and are Done. ULT-64 remains the approved prerequisite and was still `To implement` at this write. No change to its record in this refinement.
+
+Implementation commit `71f9123` on branch `ultimate/2d418b-57961`.
+
+Scope change approved by the user in #57961: a sixth file, `extensions/coding-workflow/ui.tsx`, re-exports `BranchDefaultsAction`, `BranchFoldersAction`, `StartBranchAction` and their types. `ultimate/api-only-imports` lets a browser `.tsx` file reach another extension only through its `ui.tsx`, which Coding Workflow did not have.
+
+Evidence for the preview criteria (a browser check on a temporary ledger, deleted after the run):
+- 15: a `To refine` task started refinement from its card; `BranchSettingsDoc` held `{id: 'TASK-1', kind: 'refinement'}` and the ledger kept `To refine`.
+- 16: a `To implement` task started implementation from its task details; the settings held `{id: 'TASK-2', kind: 'implementation'}` and the ledger moved to `In progress`.
+- 17: with the listed non-default folder `notes` chosen, the branch worked in `<home>/worktrees/130/notes`.
+- 18: at 390x844 the dialog's Start button sat at x 305..361, y 577..609, inside both bounds, and started the branch.
+
+Criterion 20: the three named e2e suites pass, 18 tests. `pnpm check` passes its format, lint, type and deps steps. Its `pi-upstream` step fails on `backlog/tasks/ult-68 - Upgrade-Pi-Durable-to-the-newest-version.md`, which commit `6fe60f6e` added before this branch; this branch does not touch it.
 <!-- SECTION:NOTES:END -->
