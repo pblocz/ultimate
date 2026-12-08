@@ -173,7 +173,13 @@ it('keeps the folder through model changes and a failed send, then clears it on 
   await expect(branch().mode.send('draft')).rejects.toThrow('Could not start')
   expect(state.action).toHaveBeenLastCalledWith(
     StartBranchAction,
-    { text: 'draft', path: inside.path, family: 'fast', thinkingLevel: 'low' },
+    {
+      text: 'draft',
+      starter: coordinator,
+      path: inside.path,
+      family: 'fast',
+      thinkingLevel: 'low',
+    },
     { conversationId: coordinator },
   )
   expect(render()).toContain('Branch folder: src')

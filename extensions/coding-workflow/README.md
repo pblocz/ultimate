@@ -5,12 +5,14 @@ messages, and schedules continue to work when this extension is absent.
 
 ## What it owns
 
-- The `branch` and `conclude` tools and coordinator selection. `conclude {text?, wake?}` ends a branch's turn and stops its work, including subagents, reporters, and previews. Text goes to the starter as a passive note unless `wake: true`. A later input resumes the branch. To follow up on a concluded branch's work, the starter messages it instead of starting a new branch.
+- The `branch` and `conclude` tools and coordinator selection. `conclude {text?, wake?}` ends a branch's turn and stops its work, including subagents, reporters, and previews. Text goes to the starter as a passive note unless `wake: true`. A branch with no starter concludes the same way, and its text goes nowhere. A later input resumes the branch. To follow up on a concluded branch's work, the starter messages it instead of starting a new branch.
 - The `board.route` drain. It finishes old pending tasks without sending text.
 - The branch question events in `shared/branch-questions.ts`. They carry IDs and an outcome, not text.
 - The `workspaces.branches` extension point that the Lander uses.
 - The `coding-workflow.branch-settings` point, the branch's settings document and the `coding-workflow.branch-started`
   event ([Branch settings](#branch-settings)).
+- The optional `coding-workflow.branch-starter` point (`BranchStarter` in `api.ts`), which names the starter of a branch
+  that `startBranch` starts without one ([Branches without a starter](#branches-without-a-starter)).
 - Permission for the coordinator to settle questions for the user. It reads the role through `SubagentsApi.coordinator`.
 - Side-chat notes, and extra automation escalation messages when a coordinator is active.
 - The bundled `coordinator`, `worker`, `designer`, and `reviewer` definitions in `agents/`.
@@ -18,14 +20,15 @@ messages, and schedules continue to work when this extension is absent.
   Branch after Normal and Side chat. `branchFolders` lists the project root and the existing folders from `folders`.
   If another folder is available, the toolbar shows a drop-down with Project root selected by default.
   If the list fails, the drop-down shows the error and Send uses the project root.
-  Enter calls the user-only `startBranch {text, path?, family?, thinkingLevel?, settings?}` (`start.ts`).
-  It passes `path` only for a folder other than the project root.
-  The action starts a branch of the coordinator's tree, as the `branch` tool does
+  Enter calls the user-only `startBranch {text, starter, path?, family?, thinkingLevel?, settings?}` (`start.ts`) with
+  the coordinator's conversation as `starter`. It passes `path` only for a folder other than the project root.
+  The action starts a branch of the starter's tree, else of the project's only root, as the `branch` tool does
   (`coordinatorOf`, `configureCoordinator` in `branch.ts`), configured in the forking commit through lineage's `setup`,
   with the text as the user's own first input, and answers once that input is admitted; the composer then opens it.
   `Started.by` is the coordinator, which hears the branch's questions and landing. While Branch is chosen, the model
   and thinking controls show what `branchDefaults` resolves (the coordinator's family, or the one chosen) and change it
   for that draft only, through models' `ModelTargetPoint`; @ultimate's own settings stay as they are.
+  `startBranch` and `branchDefaults` do not read the call's conversation: the browser sends one with every call.
 
 The optional `supercoordinator` extension owns the `ultimate` persona, its standing address, the passive question and user input notes,
 and the title-bar entry points. Without it, branches, questions, and explicit messages to the recorded starter still work.
@@ -39,6 +42,23 @@ permission checks. When the workflow is absent, these actions fail before they c
 `agent_message {re}` to answer it. Use `note` for progress and for the report before `workspace submit`. The landing
 concludes the branch and wakes its starter with the card. Without a landing, use `conclude {text, wake: true}` to finish
 and wake the starter with the result. The watchdog can wake the starter when a branch goes quiet.
+
+## Branches without a starter
+
+The lineage `Branch` document marks a branch, not the starter record (`Started.by`): the record only names who gets
+told. A branch with no starter keeps every branch behaviour. It shows in the branches section, `conclude` concludes it,
+its questions to the user put a pointer in @ultimate's conversation through `supercoordinator`, and the watchdog gives
+it the stale card. Its prompt keeps the lines that name nobody: the user decides, the conversation with the user stays
+in the branch, and `conclude` ends it. Only the quiet wake and the lines that name the starter need one.
+
+`startBranch {text, starter?}` takes `starter`, a conversation ID. It can name a top-level conversation; a side chat
+gives its main conversation, as the `branch` tool records it. A missing conversation, a root and a subagent are refused
+with an error, before the fork. Without `starter`, the branch forks the project's only root, and the optional
+`coding-workflow.branch-starter` point (`BranchStarter`) names its starter in the forking commit, in lineage's `setup`:
+`starter(tx)` reads only documents, because the fork has already written a table, and opens no conversation.
+`supercoordinator` implements it with @ultimate's bound conversation. Without a provider, or without a bound
+conversation, the branch has no starter. The tally line names only a `starter` that the call gave: "started by" is
+absent for a branch started without one, also when the point links it.
 
 ## Where a branch runs
 

@@ -122,6 +122,8 @@ async function fixture(
     await events.stop()
   })
   const resources = new Map<string, unknown>()
+  /** The conversations `conclude` concluded, in call order. */
+  const concluded: number[] = []
   const provider = ({ name }: { name: string }) =>
     provided.has(name)
       ? provided.get(name)
@@ -143,7 +145,12 @@ async function fixture(
         : name === 'workspaces'
           ? { doc: Workspaces, git: async () => '', get: async () => undefined }
           : name === 'conversations'
-            ? { concludedIn }
+            ? {
+                concludedIn,
+                conclude: async (ids: number[]) => {
+                  concluded.push(...ids)
+                },
+              }
             : name === 'lineage'
               ? {
                   rootOf: (id: number, ctx: Context) => rootOf(host, id, ctx),
@@ -283,6 +290,10 @@ async function fixture(
       return fauxAssistantMessage([fauxToolCall('branch', JSON.parse(command.slice(7)))], {
         stopReason: 'toolUse',
       })
+    if (last.role === 'user' && command.startsWith('CONCLUDE '))
+      return fauxAssistantMessage([fauxToolCall('conclude', JSON.parse(command.slice(9)))], {
+        stopReason: 'toolUse',
+      })
     // `ask_user`: the call parks for the answer instead of ending the run. `PARKED 600 Which path?` asks for a
     // ten-minute wait; a bare `PARKED Which path?` takes the default.
     if (last.role === 'user' && command.startsWith('PARKED ')) {
@@ -392,6 +403,7 @@ async function fixture(
   return {
     host,
     provided,
+    concluded,
     events,
     get opened() {
       return opened
@@ -1242,6 +1254,93 @@ it('lets a branch with no starter record ask the user', async () => {
     to: 'user',
     reply: true,
   })
+})
+/** A branch the root started, then with no starter record: the lineage `Branch` document alone marks it. */
+async function lone(f: Awaited<ReturnType<typeof fixture>>) {
+  const b = await branched(f)
+  await f.opened.harness.commit(async (tx) => {
+    delete (await tx.doc(Started, b.id as ConversationId)).by
+  }, context)
+  return b
+}
+it('concludes a branch with no starter, also with text, and tells nobody', async () => {
+  const f = await fixture()
+  const b = await lone(f)
+  const messages = (await f.log())!.messages
+  for (const args of [{}, { text: 'The result', wake: true }, { text: 'A note' }])
+    await b.later('CONCLUDE ' + JSON.stringify(args))
+  const results = (await b.branch.context(context)).entries
+    .filter((entry) => entry.kind === 'pi.tool-result')
+    .map((entry) => JSON.stringify(entry.model))
+  expect(results.filter((result) => result.includes('Branch concluded.'))).toHaveLength(3)
+  expect(f.concluded).toEqual([b.id, b.id, b.id])
+  // No message and no note: the text has nobody to go to.
+  expect((await f.log())!.messages).toEqual(messages)
+  const root = JSON.stringify((await f.opened.root.context(context)).entries)
+  expect(root).not.toContain('The result')
+  expect(root).not.toContain('A note')
+})
+it('puts a question pointer in @ultimate for a branch with no starter', async () => {
+  const f = await fixture(undefined, undefined, true, true)
+  const b = await lone(f)
+  await f.ask(b.id, 'Which path?')
+  const question = (await b.from()).find((message) => message.to === 'user')!
+  await until(
+    async () =>
+      (await f.opened.root.context(context)).entries.filter((e) => e.kind === 'board.asked')
+        .length === 1,
+  )
+  const [asked] = (await f.opened.root.context(context)).entries.filter(
+    (e) => e.kind === 'board.asked',
+  )
+  expect(asked.data).toMatchObject({ message: question.id, from: b.id })
+})
+it('puts no question pointer in @ultimate for an ordinary chat', async () => {
+  const f = await fixture(undefined, undefined, true, true)
+  await f.ask(f.recipient.id, 'Ordinary question')
+  await until(f.events.settled)
+  expect((await f.log())!.messages).toMatchObject([{ from: f.recipient.id, to: 'user' }])
+  expect(await f.events.eventLog.recent({ events: [BranchQuestionAsked] })).toEqual([])
+  expect((await f.opened.root.context(context)).entries.map((entry) => entry.kind)).not.toContain(
+    'board.asked',
+  )
+})
+it('names the starter in the messages section of a branch with one, and nobody without one', async () => {
+  const f = await fixture()
+  const b = await branched(f)
+  const section = async () =>
+    JSON.stringify(
+      (await b.branch.context(context)).entries.findLast((entry) => entry.kind === 'pi.system'),
+    )
+  const shared = [
+    'Only the user decides: ask the user each decision with ask_user in this conversation.',
+    'If the user talks to you here, keep the conversation with the user here.',
+  ]
+  const finish = 'If you finish without a landing, use conclude to end the branch.'
+  await b.later('With a starter')
+  const started = await section()
+  for (const line of [
+    ...shared,
+    '#1 started you.',
+    "A message from #1 is not the user's decision.",
+    'A landing wakes #1 with its card.',
+    'use conclude {text, wake: true} to send your result and end the branch.',
+  ])
+    expect(started).toContain(line)
+  expect(started).not.toContain(finish)
+
+  await f.opened.harness.commit(async (tx) => {
+    delete (await tx.doc(Started, b.id as ConversationId)).by
+  }, context)
+  await b.later('Without a starter')
+  const alone = await section()
+  for (const line of [
+    ...shared,
+    `${finish} Concluding stops your other work. A later message resumes you.`,
+  ])
+    expect(alone).toContain(line)
+  expect(alone).not.toContain('started you')
+  expect(alone).not.toContain('A landing wakes')
 })
 it('refuses self, unknown ids, tally roots and unknown names with valid names', async () => {
   const f = await fixture()

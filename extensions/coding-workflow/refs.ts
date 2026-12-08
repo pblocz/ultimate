@@ -1,4 +1,4 @@
-/** Coding workflow actions the browser calls: starting a branch from @ultimate's composer, and the branch-start event. Browser-safe. */
+/** Coding workflow actions the browser calls: starting a branch, and the branch-start event. Browser-safe. */
 import type { JsonValue } from '@earendil-works/chord/json'
 import { actionRef } from '@ultimate/shared/extension-api.ts'
 import { defineEvent } from '@ultimate/shared/events.ts'
@@ -15,7 +15,7 @@ export type BranchDefaults = {
   error?: string
 }
 
-/** `{family?, thinkingLevel?}` on @ultimate → what a branch started now would run on. */
+/** `{family?, thinkingLevel?}` → what a branch started now would run on. The call's conversation is not read. */
 export const BranchDefaultsAction = actionRef<BranchChoices, BranchDefaults>(
   'coding-workflow',
   'branchDefaults',
@@ -31,13 +31,22 @@ export const BranchFoldersAction = actionRef<null, BranchFolder[]>(
   'branchFolders',
 )
 /**
- * `{text, path?, family?, thinkingLevel?, settings?}` on @ultimate → `{id}`: start an isolated coordinator branch with
- * the text as the user's first input, resolved once that input is admitted. `path` names the folder the branch works
- * in, as the `branch` tool takes it; without it the branch starts at the project root. `settings` are branch settings
- * that extensions registered, by key, as the `branch` tool takes them. User-only.
+ * `{text, starter?, path?, family?, thinkingLevel?, settings?}` → `{id}`: start an isolated coordinator branch with
+ * the text as the user's first input, resolved once that input is admitted. The call's conversation is not read.
+ * `starter` names the conversation recorded as the branch's starter, which hears its questions and landing: a
+ * top-level conversation, or a side chat for its main conversation; a missing conversation, a root and a subagent are
+ * refused. The branch forks the starter's tree root, else the project's only root. Without `starter`, the optional
+ * `coding-workflow.branch-starter` point names the starter in the forking commit, else the branch has none. `path`
+ * names the folder the branch works in, as the `branch` tool takes it; without it the branch starts at the project
+ * root. `settings` are branch settings that extensions registered, by key, as the `branch` tool takes them. User-only.
  */
 export const StartBranchAction = actionRef<
-  BranchChoices & { text: string; path?: string; settings?: Record<string, JsonValue> },
+  BranchChoices & {
+    text: string
+    starter?: number
+    path?: string
+    settings?: Record<string, JsonValue>
+  },
   { id: number }
 >('coding-workflow', 'startBranch')
 
