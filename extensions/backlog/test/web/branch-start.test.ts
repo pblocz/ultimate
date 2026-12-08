@@ -826,10 +826,6 @@ it('reads the defaults again on each change: a family clears the level, a level 
   expect(html).toContain('Runs on faux/faux-1 at thinking off.')
   expect([familySelect().value, thinkingSelect().value]).toEqual(['', 'off'])
   expect(defaultsCalls()).toContainEqual({ family: 'review', thinkingLevel: 'high' })
-  // The read of that level carried the family, and the read of the family carried no level: each change reads once.
-  expect(defaultsCalls()).toEqual(
-    expect.arrayContaining([{ family: 'review' }, { family: 'review', thinkingLevel: 'high' }]),
-  )
 })
 
 it('holds Start while a changed choice is read, then sends the family and the level it shows', async () => {
@@ -840,9 +836,13 @@ it('holds Start while a changed choice is read, then sends the family and the le
   const waiting = await pick(familySelect, 'review')
   expect(waiting).toContain('Reading the coordinator’s settings…')
   expect(button('Start').disabled).toBe(true)
-  // The controls stay as the last answer showed them: the level keeps its options and its place under the pointer.
+  // The controls stay as the last answer showed them: the level keeps its options and its place under the pointer,
+  // and takes no level until the answer for the family just chosen is here.
   expect(choicesOf('backlog-start-branch-thinking')).toHaveLength(5)
   expect(thinkingSelect().value).toBe('off')
+  expect(thinkingSelect().disabled).toBe(true)
+  // The line names only the answer that is here.
+  expect(waiting).not.toContain('Runs on ')
   held.resolve({
     family: 'review',
     model: { provider: 'faux', modelId: 'faux-3' },

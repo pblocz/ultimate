@@ -400,6 +400,8 @@ function StartBranchSession({
   )
   // The level the answer holds is the one the branch runs at: a family brings its own, and a chosen level comes back.
   const thinking = answer?.thinkingLevel ?? 'off'
+  // The line names what the answer here resolves to: a held answer is out of date for the family just chosen.
+  const shown = defaults.data?.model
   // Every family that runs a model can start a branch; one that runs none says nothing about what would start.
   const named = (families?.families ?? []).filter((candidate) => runsOn(candidate)).map((c) => c.name)
   // The composer's own check, so the Board never starts what the composer would refuse.
@@ -517,6 +519,8 @@ function StartBranchSession({
             <Field htmlFor="backlog-start-branch-thinking" label="Thinking">
               <select
                 className={input}
+                // A held answer carries the level of the family the user has already left: take no level from it.
+                disabled={defaults.loading}
                 id="backlog-start-branch-thinking"
                 onChange={(event) => setLevel(event.target.value)}
                 value={thinking}
@@ -530,9 +534,9 @@ function StartBranchSession({
             </Field>
           )}
         </div>
-        {reference && (
+        {shown && (
           <p className="text-[12px] leading-snug text-muted-foreground">
-            Runs on {reference.provider}/{reference.modelId} at thinking {thinking}.
+            Runs on {shown.provider}/{shown.modelId} at thinking {thinking}.
           </p>
         )}
         {folders.error && (
