@@ -1,10 +1,10 @@
 ---
 id: ULT-64.2
 title: Start a branch with no starter, and link it through supercoordinator
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-08T00:11:33Z'
-updated_date: '2026-12-08T00:11:45Z'
+updated_date: '2026-12-08T00:54:53Z'
 labels:
   - coding-workflow
   - supercoordinator
