@@ -14,7 +14,9 @@ import {
   BranchFoldersAction,
   StartBranchAction,
 } from '@ultimate/ext/coding-workflow/ui.tsx'
-import type { BranchFolder } from '@ultimate/ext/coding-workflow/ui.tsx'
+import type { BranchDefaults, BranchFolder } from '@ultimate/ext/coding-workflow/ui.tsx'
+import { runsOn, useFamilies } from '@ultimate/ext/models/ui.tsx'
+import { familyTitle } from '@ultimate/lib/families.ts'
 import { AddMilestoneAction, CreateTaskAction, LocationAction } from './refs.ts'
 import type { Milestone, TaskSummary, WriteResult } from './refs.ts'
 
@@ -321,8 +323,8 @@ function NewMilestoneForm({
 
 /**
  * "Start branch": what a branch started on the open task runs on, before it starts. The session mounts at each
- * opening, so a folder chosen in an earlier opening never returns. The server reads the task's status when the start
- * runs, so the dialog names both kinds and chooses neither.
+ * opening, so a folder, family or level chosen in an earlier opening never returns. The server reads the task's status
+ * when the start runs, so the dialog names both kinds and chooses neither.
  */
 export function StartBranchDialog({
   task,
@@ -363,6 +365,9 @@ function StartBranchSession({
   const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState<string>()
   const [chosen, setChosen] = useState<string>()
+  // The family and level the user chose; absent ones are the coordinator's, as the composer's Branch mode sends them.
+  const [family, setFamily] = useState<string>()
+  const [level, setLevel] = useState<string>()
   // A start that runs cannot be dismissed or sent twice: the branch may exist already, so the dialog stays to say so.
   const running = useRef(false)
   // Each read reports its failure where the dialog shows it, never as a notice over the board.
@@ -370,18 +375,35 @@ function StartBranchSession({
   // The folders are read again when the window takes the focus, as the composer's picker does.
   const folders = useAction(BranchFoldersAction, null, { focus: true, onError: inline })
   const location = useAction(LocationAction, null, { onError: inline })
-  const defaults = useAction(BranchDefaultsAction, {}, { onError: inline })
+  // The composer's own read: the chosen family and level give its reasons for a branch started now.
+  const defaults = useAction(
+    BranchDefaultsAction,
+    { ...(family ? { family } : {}), ...(level ? { thinkingLevel: level } : {}) },
+    { onError: inline },
+  )
   const models = useModels()
+  const families = useFamilies()
   const list = folders.error ? undefined : folders.data
   const reading = folders.loading || location.loading
   const selected =
     (chosen ? list?.find((folder) => folder.path === chosen) : undefined) ??
     preferredFolder(list, location.data?.checkout)
-  const reference = defaults.data?.model
+  // The choices stay as the last answer showed them while a changed choice is read, so the controls stay under the
+  // pointer and keep the focus the change gave them; Start waits for that read in `blocked`.
+  const held = useRef<BranchDefaults | undefined>(undefined)
+  if (defaults.data) held.current = defaults.data
+  const answer = defaults.data ?? held.current
+  const reference = answer?.model
   const model = models?.models.find(
     (candidate) =>
       candidate.provider === reference?.provider && candidate.id === reference?.modelId,
   )
+  // The level the answer holds is the one the branch runs at: a family brings its own, and a chosen level comes back.
+  const thinking = answer?.thinkingLevel ?? 'off'
+  // The line names what the answer here resolves to: a held answer is out of date for the family just chosen.
+  const shown = defaults.data?.model
+  // Every family that runs a model can start a branch; one that runs none says nothing about what would start.
+  const named = (families?.families ?? []).filter((candidate) => runsOn(candidate)).map((c) => c.name)
   // The composer's own check, so the Board never starts what the composer would refuse.
   const blocked = reading
     ? 'Reading the folders…'
@@ -410,6 +432,8 @@ function StartBranchSession({
       .action(StartBranchAction, {
         text: `Start work on ledger task ${task.id}.`,
         settings: { task: task.id },
+        ...(family ? { family } : {}),
+        ...(level ? { thinkingLevel: level } : {}),
         ...(path ? { path } : {}),
       })
       .then(({ id }) => {
@@ -471,6 +495,50 @@ function StartBranchSession({
             ))}
           </select>
         </Field>
+        <div className={cn('grid gap-2', model?.reasoning ? 'grid-cols-2' : 'grid-cols-1')}>
+          <Field htmlFor="backlog-start-branch-family" label="Model family">
+            <select
+              className={input}
+              id="backlog-start-branch-family"
+              onChange={(event) => {
+                // Another family brings its own level, which the answer reports once it is read.
+                setFamily(event.target.value || undefined)
+                setLevel(undefined)
+              }}
+              value={family ?? ''}
+            >
+              <option value="">Coordinator default</option>
+              {named.map((name) => (
+                <option key={name} value={name}>
+                  {familyTitle(name)}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {model?.reasoning && (
+            <Field htmlFor="backlog-start-branch-thinking" label="Thinking">
+              <select
+                className={input}
+                // A held answer carries the level of the family the user has already left: take no level from it.
+                disabled={defaults.loading}
+                id="backlog-start-branch-thinking"
+                onChange={(event) => setLevel(event.target.value)}
+                value={thinking}
+              >
+                {model.thinkingLevels.map((choice) => (
+                  <option key={choice} value={choice}>
+                    {choice}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+        </div>
+        {shown && (
+          <p className="text-[12px] leading-snug text-muted-foreground">
+            Runs on {shown.provider}/{shown.modelId} at thinking {thinking}.
+          </p>
+        )}
         {folders.error && (
           <p className="text-[12px] leading-snug text-error" role="alert">
             {errorMessage(folders.error)} The branch starts at the project root.
