@@ -1,10 +1,10 @@
 ---
 id: ULT-64.1
 title: Let every conversation except a subagent message the user
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-08T00:11:32Z'
-updated_date: '2026-12-08T00:11:45Z'
+updated_date: '2026-12-08T00:20:18Z'
 labels:
   - messages
   - questions
