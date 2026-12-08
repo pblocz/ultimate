@@ -22,21 +22,32 @@ import {
   defineWebExtension,
   Dock,
   Header,
+  provide,
   StatusLine,
   useAction,
+  useDocOf,
   useExtensionUiState,
   useUltimate,
 } from '@/sdk'
 import { store } from '@/sdk/client'
+import { LandingCardAdditions } from '@ultimate/ext/workspaces/ui.tsx'
+import type { LandingCardAdditionsInput } from '@ultimate/ext/workspaces/ui.tsx'
 import { Confirm, NewMilestoneDialog, NewTaskDialog, StartBranchDialog, useWrite } from './actions.tsx'
 import { TaskInlineCode, TaskMentionLink } from './mention.tsx'
-import { ArchiveTaskAction, BoardAction, RemoveMilestoneAction, TaskAction } from './refs.ts'
+import {
+  ArchiveTaskAction,
+  AuditReportsDoc,
+  BoardAction,
+  RemoveMilestoneAction,
+  TaskAction,
+} from './refs.ts'
 import type {
   Board,
   ChecklistItem,
   Milestone,
   ReadError,
   TaskSummary,
+  Workflow,
   WriteResult,
 } from './refs.ts'
 
@@ -243,11 +254,11 @@ function Priority({ value }: { value: string }) {
 }
 
 /**
- * The statuses a branch starts from: the server's `parseBranchTask` accepts the same two, on the status it reads. A
- * task in another status has no branch to start, so neither view offers one.
+ * The statuses a branch starts from, as the board's workflow names them: the server's `parseBranchTask` accepts the same
+ * two, on the status it reads. A task in another status, or before the board is read, has no branch to start.
  */
-const startable = (status: string | undefined) =>
-  status === 'To refine' || status === 'To implement'
+const startable = (status: string | undefined, workflow: Workflow | undefined) =>
+  !!workflow && (status === workflow.refine || status === workflow.implement)
 
 function Card({
   task,
@@ -361,7 +372,7 @@ function BoardView({
                         <Card
                           milestone={milestoneOf(task.milestone, milestones)}
                           open={() => open(task.id)}
-                          onStart={startable(task.status) ? onStart : undefined}
+                          onStart={startable(task.status, board.workflow) ? onStart : undefined}
                           restoreFocus={(button) => restoreFocus(task.id, button)}
                           task={task}
                         />
@@ -458,7 +469,7 @@ function DetailView({
             <span className="rounded bg-muted px-1.5 py-0.5">{summary.status}</span>
           )}
           {summary?.priority && <Priority value={summary.priority} />}
-          {summary && startable(summary.status) && !archiving && (
+          {summary && startable(summary.status, board?.workflow) && !archiving && (
             <Button
               aria-label={`Start branch for ${id}`}
               className="ml-auto text-muted-foreground hover:text-foreground"
@@ -476,7 +487,7 @@ function DetailView({
               aria-label={`Archive ${id}`}
               className={cn(
                 'text-muted-foreground hover:text-error',
-                !startable(summary.status) && 'ml-auto',
+                !startable(summary.status, board?.workflow) && 'ml-auto',
               )}
               onClick={() => setArchiving(true)}
               size="xs"
@@ -751,13 +762,47 @@ function Backlog() {
         onStarted={started}
         open={starting !== null}
         task={starting}
+        workflow={board?.workflow}
       />
       <StatusLine />
     </>
   )
 }
 
+/**
+ * The landing card's addition for a submission whose task audit passed with findings: each finding and each accepted
+ * reason, on every card of that submission (the submitter and the entry it submitted at). Nothing for another one.
+ */
+export function useAuditFindings({ from, sourceEntry }: LandingCardAdditionsInput): ReactNode {
+  const reports = useDocOf(from, AuditReportsDoc)
+  const found = sourceEntry === undefined ? undefined : reports?.[String(sourceEntry)]
+  if (!found?.findings.length) return null
+  return (
+    <div className="text-muted-foreground" data-audit={found.audit}>
+      <p className="text-[11px]">
+        Task audit #{found.audit} of {found.task} passed with findings
+      </p>
+      <ul className="space-y-0.5">
+        {found.findings.map(({ subject, reason, accepted }, index) => (
+          // oxlint-disable-next-line react/no-array-index-key -- A finding has no id, and two can name the same file.
+          <li className="break-words" key={index}>
+            <span className="text-foreground/90">{subject}</span>{' '}
+            <span className="font-sans text-[12.5px]">{reason}</span>
+            {accepted && (
+              <span className="font-sans text-[12.5px]">
+                {' '}
+                <span className="text-warning">Accepted:</span> {accepted}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 export default defineWebExtension({
+  provides: [provide(LandingCardAdditions, useAuditFindings)],
   link: TaskMentionLink,
   inlineCode: TaskInlineCode,
   surfaces: [

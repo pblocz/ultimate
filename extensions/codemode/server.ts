@@ -479,7 +479,7 @@ export default function codemode(host: ExtensionHost) {
               nested,
               withAbortSignal(signal, context),
             )
-            if ('sleep' in returned || 'wait' in returned)
+            if ('kind' in returned)
               throw new Error(`Tool ${resolved.name} parked; code mode cannot wait for it`)
             const result: StructuredResult = returned
             signal.throwIfAborted()

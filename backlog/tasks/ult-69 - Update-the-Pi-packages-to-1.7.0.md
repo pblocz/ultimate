@@ -1,10 +1,10 @@
 ---
 id: ULT-69
 title: Update the Pi packages to 1.7.0
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-08T02:54:57Z'
-updated_date: '2026-12-08T02:56:18Z'
+updated_date: '2026-12-08T22:18:43Z'
 labels:
   - dependencies
   - build
@@ -29,7 +29,7 @@ There is no release named 1.6.5. The installed 1.6.0 is from 2026-11-20; upstrea
 - [ ] #1 Every `@earendil-works` dependency in the manifests names 1.7.0. Check: `grep -rn '"@earendil-works/[a-z-]*": "1\.6' package.json extensions/claude-code/package.json` prints nothing.
 - [ ] #2 The lock file resolves 1.7.0 for each package, and both renamed patches apply. Check: `pnpm install --frozen-lockfile` exits 0 and reports no patch error.
 - [ ] #3 The two patches are renamed and keep their content. Check: `ls patches` lists `@earendil-works__chord@1.7.0.patch` and `@earendil-works__pi-durable@1.7.0.patch` and no `@1.6.0.patch`, and `pnpm install` exits 0.
-- [ ] #4 No source or test code uses the 1.6.0 shape of a park, a hook result, a wrap or a transaction-form submission. Check: `pnpm exec tsc --noEmit` reports no error, which `pnpm check` runs.
+- [ ] #4 No source or test code uses the 1.6.0 shape of a park, a hook result, a wrap or a transaction-form submission. Check: `pnpm check` reports no type errors.
 - [ ] #5 No code still tests a signal state by its old fields. Check: `grep -rn "'expired' in state" extensions lib server test` prints nothing.
 - [ ] #6 The park detection of a nested codemode call reads the new shape. Check: `grep -rn "'kind' in returned" extensions/codemode/server.ts` prints one line, and `pnpm exec vitest run extensions/codemode` passes.
 - [ ] #7 Every `Pi upstream:` marker names the installed version. Check: `node scripts/pi-upstream.ts` prints its checkmark line, and `grep -rn 'Pi upstream: @earendil-works/[a-z-]*@1\.6\.0' --exclude-dir=node_modules .` prints nothing.
@@ -37,6 +37,7 @@ There is no release named 1.6.5. The installed 1.6.0 is from 2026-11-20; upstrea
 - [ ] #9 The test suite passes on the new packages, including the files that prove the patches and the tagged shapes. Check: `pnpm test` exits 0, and `pnpm exec vitest run test/ansi-output.test.ts test/pi-durable-input.test.ts test/compaction-summary.test.ts extensions/pause/test/pause.test.ts extensions/messages/test/parked.test.ts extensions/workspaces extensions/lineage` exits 0.
 - [ ] #10 `docs/pi-upstream.md` names 1.7.0 in its patch names and its prose, and holds a section that records a storage check for 1.7.0. Check: read the file; it holds a heading `Pi Durable 1.7.0 storage check` and no `@1.6.0.patch` name.
 - [ ] #11 A database written by Pi 1.6.0 opens under 1.7.0 with its history, and 1.6.0 still reads it. Check: the procedure that the storage check section records, with `PRAGMA quick_check` returning `ok` at each stage.
+- [ ] #12 The raw fork test expects the `lineage` and `messages` section differences. Check: `pnpm exec vitest run extensions/conversations/test/conversations.test.ts -t 'renders identical system prompt sections'` passes.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -121,6 +122,7 @@ Ultimate runs on the `@earendil-works` packages at 1.7.0, with its two renamed p
 - `test/pi-durable-input.test.ts`, `extensions/pause/test/pause.test.ts`, `extensions/telegram/test/e2e/telegram.test.ts`, `extensions/watchdog/test/watchdog.test.ts`, `extensions/coding-workflow/test/e2e/branch-settings.test.ts`, `extensions/conversations/test/conversations-summary.test.ts`, `extensions/subagents/test/subagents.test.ts`, `extensions/messages/test/parked.test.ts`: the test shapes.
 - The 28 files that hold a `Pi upstream: @earendil-works/...@1.6.0` marker, including `server/http.ts`, `lib/compaction.ts`, `lib/chapters.ts`, `lib/skills.ts`, `extensions/*/server.ts`, `web/src/sdk/*.ts` and `pnpm-workspace.yaml`.
 - `docs/pi-upstream.md`: the patch names, the prose that names 1.6.0, and the storage check section.
+- `extensions/conversations/test/conversations.test.ts`: correct the baseline raw-fork assertion to expect both sections that use branch data. Do not change runtime behavior.
 
 **Related tasks:**
 - ULT-62: it will track these dependency versions. It has no order requirement against this work.
@@ -144,4 +146,8 @@ Evidence from a scratch copy of this repository (`/tmp/src17`) with 1.7.0 instal
 Rejected: update to 1.8.0 in the same task, because the request names 1.7.0 and a two-release jump mixes the fixes of two unrelated upgrades.
 Rejected: split the work per package, because the seven packages move together, and one patch and one marker pass covers them.
 Rejected: one task for the migration and one for the storage check, because the check proves the migration and needs no separate design.
+
+The user approved the change to criterion 4 in conversation #65223. Use the repository’s `pnpm check` type check in place of standalone `pnpm exec tsc --noEmit`. The standalone command fails on both 1.6.0 and 1.7.0 with the same missing declaration outputs and errors in the unchanged Claude Code package. The `vp check` type check passes on both versions. This changes verification only. Keep the Claude Code pin and compiler configuration unchanged.
+
+The user approved one additional test correction in #65223 (decision 1269). In `extensions/conversations/test/conversations.test.ts`, expect the raw fork to differ in both `lineage` and `messages`. Both Pi 1.6.0 and 1.7.0 fail the old assertion; the `messages` section uses the branch data that a raw fork does not keep. Do not change runtime behavior. No milestone or dependency changes.
 <!-- SECTION:NOTES:END -->
