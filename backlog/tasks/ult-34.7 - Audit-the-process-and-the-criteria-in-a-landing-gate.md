@@ -1,10 +1,10 @@
 ---
 id: ULT-34.7
 title: Audit the process and the criteria in a landing gate
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-06T14:04:21Z'
-updated_date: '2026-12-08T22:16:15Z'
+updated_date: '2026-12-08T22:18:44Z'
 labels:
   - workflow
 milestone: m-0
@@ -38,58 +38,58 @@ Refine this task before implementation.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A submit without a task link lands, and no audit conversation starts. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`.
-- [ ] #2 A submit from a refinement branch lands, and no audit conversation starts. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`.
-- [ ] #3 An implementation task in another status blocks. The message names the task ID, the status and the required status. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`.
-- [ ] #4 An archived task blocks by code, and no audit conversation starts. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`.
-- [ ] #5 A missing task blocks by code, and no audit conversation starts. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`.
-- [ ] #6 A committed file with uncommitted changes in the worktree blocks by code. The message names the path, and no audit conversation starts. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`.
-- [ ] #7 An uncommitted file that the submit does not commit does not block. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`.
-- [ ] #8 A task in progress starts one audit conversation from `landing-audit` on the `fast` family. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts` reads its profile and family.
-- [ ] #9 The audit's first input holds the task ID, the ledger folder, the branch worktree, the target, the tip and the divergence. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`.
-- [ ] #10 A gate run after a host restart waits for the same audit conversation. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts` reopens the host during the audit, and one audit conversation exists.
-- [ ] #11 A gate that reaches its deadline stops the audit conversation. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`.
-- [ ] #12 A missing or invalid JSON block is a technical error. Check: `pnpm test extensions/backlog/test/server.test.ts`.
-- [ ] #13 An unmet criterion blocks. The message names the criterion number, the reason and the audit conversation ID. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`, with a faux audit answer.
-- [ ] #14 An extra file blocks. The message names the file and the audit conversation ID. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`, with a faux audit answer.
-- [ ] #15 A listed file that did not change does not block. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`, with a faux audit answer.
-- [ ] #16 An override reason reaches the audit's first input. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`, with a faux audit answer.
-- [ ] #17 An override reason does not pass a status block. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`, with a faux audit answer.
-- [ ] #18 On an override retry, a finding that the agent accepts does not block. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`, with a faux audit answer.
-- [ ] #19 A dirty pass leaves a `lineage.note` in the branch with each finding, each accepted reason and the audit conversation ID. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`, with a faux audit answer.
-- [ ] #20 A clean pass leaves no note. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`, with a faux audit answer.
-- [ ] #21 A block leaves no note. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`, with a faux audit answer.
-- [ ] #22 Every card of a dirty-pass submission shows its findings, landed or failed. Check: `pnpm test extensions/backlog/test/web/landing-audit.test.ts`.
-- [ ] #23 The card adds nothing for a clean pass. Check: `pnpm test extensions/backlog/test/web/landing-audit.test.ts`.
-- [ ] #24 The card adds nothing for another submission of the same branch. Check: `pnpm test extensions/backlog/test/web/landing-audit.test.ts`.
-- [ ] #25 Without `backlog.workflow`, the branch start, the reactor and the board behave as today. Check: the existing cases of `pnpm test extensions/backlog/` and `pnpm test:e2e extensions/backlog/` pass.
-- [ ] #26 Custom statuses select the branch type. Check: `pnpm test:e2e extensions/backlog/test/e2e/branch-task.test.ts``.
-- [ ] #27 Custom statuses set the status that the reactor writes. Check: `pnpm test:e2e extensions/backlog/test/e2e/branch-task.test.ts``.
-- [ ] #28 The `task` help text names the configured statuses. Check: `pnpm test:e2e extensions/backlog/test/e2e/branch-task.test.ts`` reads the tool help.
-- [ ] #29 Custom statuses move the Start branch button. Check: `pnpm test extensions/backlog/test/web/branch-start.test.ts`.
-- [ ] #30 The Start branch dialog text names the configured statuses. Check: `pnpm test extensions/backlog/test/web/branch-start.test.ts`.
-- [ ] #31 The persona states read-only work. Check: read `extensions/backlog/agents/landing-audit.md`.
-- [ ] #32 The persona gives Evidence over the acceptance criteria only, and Scope over the Files list, as two separate verdicts. Check: read `extensions/backlog/agents/landing-audit.md`.
-- [ ] #33 The persona states the override rule of decision 21. Check: read `extensions/backlog/agents/landing-audit.md`.
-- [ ] #34 The persona's JSON shape matches the parser. Check: compare `extensions/backlog/agents/landing-audit.md` with the parser in `extensions/backlog/audit.ts`.
-- [ ] #35 Ledger skill step 6 has no manual audit. Check: read step 6 of `extensions/backlog/skills/ledger/SKILL.md`.
-- [ ] #36 Step 6 states the commit-message evidence, the `coding-review` recommendation and the gate. Check: read step 6.
-- [ ] #37 Step 6 states the three rules of decision 20. Check: read step 6.
-- [ ] #38 `/workspace/AGENTS.md` step 3 has no manual audit line, and recommends a code review. Check: read the line.
-- [ ] #39 `/workspace/AGENTS.md` allows an image copy to `backlog/assets/<task id>/`, committed by name. Check: read the ledger rules.
-- [ ] #40 The README documents `backlog.workflow` and its defaults. Check: read `extensions/backlog/README.md`.
-- [ ] #41 The README states that other statuses need own copies of the skills. Check: read `extensions/backlog/README.md`.
-- [ ] #42 The README documents the gate. Check: read `extensions/backlog/README.md`.
-- [ ] #43 The project checks pass. Check: `pnpm check`.
-- [ ] #44 The work changes only the Files list. Check: compare both commit diffs with the list.
+- [x] #1 A submit without a task link lands, and no audit conversation starts. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`.
+- [x] #2 A submit from a refinement branch lands, and no audit conversation starts. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`.
+- [x] #3 An implementation task in another status blocks. The message names the task ID, the status and the required status. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`.
+- [x] #4 An archived task blocks by code, and no audit conversation starts. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`.
+- [x] #5 A missing task blocks by code, and no audit conversation starts. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`.
+- [x] #6 A committed file with uncommitted changes in the worktree blocks by code. The message names the path, and no audit conversation starts. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`.
+- [x] #7 An uncommitted file that the submit does not commit does not block. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`.
+- [x] #8 A task in progress starts one audit conversation from `landing-audit` on the `fast` family. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts` reads its profile and family.
+- [x] #9 The audit's first input holds the task ID, the ledger folder, the branch worktree, the target, the tip and the divergence. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`.
+- [x] #10 A gate run after a host restart waits for the same audit conversation. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts` reopens the host during the audit, and one audit conversation exists.
+- [x] #11 A gate that reaches its deadline stops the audit conversation. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`.
+- [x] #12 A missing or invalid JSON block is a technical error. Check: `pnpm test extensions/backlog/test/server.test.ts`.
+- [x] #13 An unmet criterion blocks. The message names the criterion number, the reason and the audit conversation ID. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`, with a faux audit answer.
+- [x] #14 An extra file blocks. The message names the file and the audit conversation ID. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`, with a faux audit answer.
+- [x] #15 A listed file that did not change does not block. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`, with a faux audit answer.
+- [x] #16 An override reason reaches the audit's first input. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`, with a faux audit answer.
+- [x] #17 An override reason does not pass a status block. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`, with a faux audit answer.
+- [x] #18 On an override retry, a finding that the agent accepts does not block. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`, with a faux audit answer.
+- [x] #19 A dirty pass leaves a `lineage.note` in the branch with each finding, each accepted reason and the audit conversation ID. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`, with a faux audit answer.
+- [x] #20 A clean pass leaves no note. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`, with a faux audit answer.
+- [x] #21 A block leaves no note. Check: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts`, with a faux audit answer.
+- [x] #22 Every card of a dirty-pass submission shows its findings, landed or failed. Check: `pnpm test extensions/backlog/test/web/landing-audit.test.ts`.
+- [x] #23 The card adds nothing for a clean pass. Check: `pnpm test extensions/backlog/test/web/landing-audit.test.ts`.
+- [x] #24 The card adds nothing for another submission of the same branch. Check: `pnpm test extensions/backlog/test/web/landing-audit.test.ts`.
+- [x] #25 Without `backlog.workflow`, the branch start, the reactor and the board behave as today. Check: the existing cases of `pnpm test extensions/backlog/` and `pnpm test:e2e extensions/backlog/` pass.
+- [x] #26 Custom statuses select the branch type. Check: `pnpm test:e2e extensions/backlog/test/e2e/branch-task.test.ts``.
+- [x] #27 Custom statuses set the status that the reactor writes. Check: `pnpm test:e2e extensions/backlog/test/e2e/branch-task.test.ts``.
+- [x] #28 The `task` help text names the configured statuses. Check: `pnpm test:e2e extensions/backlog/test/e2e/branch-task.test.ts`` reads the tool help.
+- [x] #29 Custom statuses move the Start branch button. Check: `pnpm test extensions/backlog/test/web/branch-start.test.ts`.
+- [x] #30 The Start branch dialog text names the configured statuses. Check: `pnpm test extensions/backlog/test/web/branch-start.test.ts`.
+- [x] #31 The persona states read-only work. Check: read `extensions/backlog/agents/landing-audit.md`.
+- [x] #32 The persona gives Evidence over the acceptance criteria only, and Scope over the Files list, as two separate verdicts. Check: read `extensions/backlog/agents/landing-audit.md`.
+- [x] #33 The persona states the override rule of decision 21. Check: read `extensions/backlog/agents/landing-audit.md`.
+- [x] #34 The persona's JSON shape matches the parser. Check: compare `extensions/backlog/agents/landing-audit.md` with the parser in `extensions/backlog/audit.ts`.
+- [x] #35 Ledger skill step 6 has no manual audit. Check: read step 6 of `extensions/backlog/skills/ledger/SKILL.md`.
+- [x] #36 Step 6 states the commit-message evidence, the `coding-review` recommendation and the gate. Check: read step 6.
+- [x] #37 Step 6 states the three rules of decision 20. Check: read step 6.
+- [x] #38 `/workspace/AGENTS.md` step 3 has no manual audit line, and recommends a code review. Check: read the line.
+- [x] #39 `/workspace/AGENTS.md` allows an image copy to `backlog/assets/<task id>/`, committed by name. Check: read the ledger rules.
+- [x] #40 The README documents `backlog.workflow` and its defaults. Check: read `extensions/backlog/README.md`.
+- [x] #41 The README states that other statuses need own copies of the skills. Check: read `extensions/backlog/README.md`.
+- [x] #42 The README documents the gate. Check: read `extensions/backlog/README.md`.
+- [x] #43 The project checks pass. Check: `pnpm check`.
+- [x] #44 The work changes only the Files list. Check: compare both commit diffs with the list.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -210,3 +210,29 @@ Implementation decisions by the user in #65098:
 - The ledger skill description changes to "record its evidence for the landing audit" (message 1255).
 Review: reviewer #67637 APPROVED d0318cd0..1d9b6040 with P3 findings only; findings 3, 5 and 7 fixed, finding 4 (ARG_MAX for very large submits) and finding 6 (AuditRecords growth) not changed.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as `5312b62c` on `ulti-agent-main` in `/repo/src` (merge of `990a9d3` from #65098), four commits. The `/workspace/AGENTS.md` change is in `/repo` as `06e8e14`. Not pushed.
+
+**What changed:** the Backlog extension registers the landing gate `backlog.audit`.
+- `audit.ts`: the gate. A submit with no task link, or from a refinement branch, passes. For an implementation branch, code blocks a wrong task status, an archived or missing task, and a committed file with uncommitted changes. Otherwise it starts one `landing-audit` subagent on the `fast` family with `read` and `bash`.
+- `agents/landing-audit.md`: the persona. Two separate verdicts, Evidence over the acceptance criteria and Scope over the Files list, answered as one JSON block. It states the override rule: a finding that the agent accepts with an override reason does not block.
+- `server.ts`, `refs.ts`, `actions.tsx`, `web.tsx`: the `backlog.workflow` statuses (defaults keep today's names), the block message with each finding and the audit conversation ID, the findings on every card of a dirty pass, and a `lineage.note` in the branch for a dirty pass only.
+- `README.md`, `skills/ledger/SKILL.md`: the gate, the settings, the note that other statuses need own copies of the skills, and step 6 without the manual audit.
+
+**Evidence on the landed tree:**
+- `vp check`: 1129 files formatted, no lint or type error in 991 files. `node scripts/deps.ts`: 68 extensions, 162 edges, no cycle. `node scripts/pi-upstream.ts`: 40 couplings, each present and marked.
+- `pnpm test` scope for the extension: 62 passed in 4 files, `server.test.ts` with 36 and `branch-start.test.ts` with 19.
+- e2e: `landing-audit.test.ts` and `branch-task.test.ts`, 11 passed. These need `ps`, which this container lacks, so the run used a scratch shim.
+- Criteria 31 to 42: read in the landed files. Criterion 35 confirmed: step 6 of the ledger skill holds no manual audit. Criteria 38 and 39 confirmed in `/workspace/AGENTS.md`.
+- Criterion 44: the diff holds the 13 files of the Files list and no other code path.
+- Criteria 6, 7 and 11 are proved by running the registered gate through a test probe, because `workspace submit` already refuses a dirty worktree.
+
+**Divergence:** the additions agreed with the user in #65098, all recorded in this task's notes: `reloadOnSettings = true` kept, the parser requiring each criterion exactly once, `accepted` valid only with an override reason, the Start branch button waiting for the board's statuses, and the ledger skill description changed with step 6.
+
+**Open, not changed:** review findings P3/4 (ARG_MAX on very large submits) and P3/6 (AuditRecords growth).
+
+**Pending:** the `src` pointer commit in `/repo`.
+<!-- SECTION:FINAL_SUMMARY:END -->
