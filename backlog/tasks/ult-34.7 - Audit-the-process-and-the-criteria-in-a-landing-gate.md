@@ -1,10 +1,10 @@
 ---
 id: ULT-34.7
 title: Audit the process and the criteria in a landing gate
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-06T14:04:21Z'
-updated_date: '2026-12-08T21:32:01Z'
+updated_date: '2026-12-08T21:33:18Z'
 labels:
   - workflow
 milestone: m-0
