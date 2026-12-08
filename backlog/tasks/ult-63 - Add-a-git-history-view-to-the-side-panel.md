@@ -4,7 +4,7 @@ title: Add a git history view to the side panel
 status: To implement
 assignee: []
 created_date: '2026-12-07T14:24:19Z'
-updated_date: '2026-12-08T22:28:22Z'
+updated_date: '2026-12-08T22:29:00Z'
 labels: []
 milestone: m-3
 dependencies: []
@@ -133,4 +133,6 @@ Reference pictures. Drawing A is the target look for the panel; B and C are the 
 ![Drawing A on a phone](../assets/ult-63/git-panel-phone.png)
 
 The mockup's source is [git-panel-mockup.html](../assets/ult-63/git-panel-mockup.html). It is a static page with sample commits of this repository, not a build of the app; open it in a browser and resize the window to see the phone layout.
+
+Correction to the first note above: the mockup is no longer a throwaway file in `/tmp`. It is in this ledger at `backlog/assets/ult-63/git-panel-mockup.html`, with its two pictures beside it.
 <!-- SECTION:NOTES:END -->
