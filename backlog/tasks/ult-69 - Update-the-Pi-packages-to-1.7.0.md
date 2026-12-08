@@ -4,7 +4,7 @@ title: Update the Pi packages to 1.7.0
 status: In progress
 assignee: []
 created_date: '2026-12-08T02:54:57Z'
-updated_date: '2026-12-08T22:10:07Z'
+updated_date: '2026-12-08T22:17:54Z'
 labels:
   - dependencies
   - build
@@ -37,6 +37,7 @@ There is no release named 1.6.5. The installed 1.6.0 is from 2026-11-20; upstrea
 - [ ] #9 The test suite passes on the new packages, including the files that prove the patches and the tagged shapes. Check: `pnpm test` exits 0, and `pnpm exec vitest run test/ansi-output.test.ts test/pi-durable-input.test.ts test/compaction-summary.test.ts extensions/pause/test/pause.test.ts extensions/messages/test/parked.test.ts extensions/workspaces extensions/lineage` exits 0.
 - [ ] #10 `docs/pi-upstream.md` names 1.7.0 in its patch names and its prose, and holds a section that records a storage check for 1.7.0. Check: read the file; it holds a heading `Pi Durable 1.7.0 storage check` and no `@1.6.0.patch` name.
 - [ ] #11 A database written by Pi 1.6.0 opens under 1.7.0 with its history, and 1.6.0 still reads it. Check: the procedure that the storage check section records, with `PRAGMA quick_check` returning `ok` at each stage.
+- [ ] #12 The raw fork test expects the `lineage` and `messages` section differences. Check: `pnpm exec vitest run extensions/conversations/test/conversations.test.ts -t 'renders identical system prompt sections'` passes.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -146,4 +147,6 @@ Rejected: split the work per package, because the seven packages move together, 
 Rejected: one task for the migration and one for the storage check, because the check proves the migration and needs no separate design.
 
 The user approved the change to criterion 4 in conversation #65223. Use the repository’s `pnpm check` type check in place of standalone `pnpm exec tsc --noEmit`. The standalone command fails on both 1.6.0 and 1.7.0 with the same missing declaration outputs and errors in the unchanged Claude Code package. The `vp check` type check passes on both versions. This changes verification only. Keep the Claude Code pin and compiler configuration unchanged.
+
+The user approved one additional test correction in #65223 (decision 1269). In `extensions/conversations/test/conversations.test.ts`, expect the raw fork to differ in both `lineage` and `messages`. Both Pi 1.6.0 and 1.7.0 fail the old assertion; the `messages` section uses the branch data that a raw fork does not keep. Do not change runtime behavior. No milestone or dependency changes.
 <!-- SECTION:NOTES:END -->
