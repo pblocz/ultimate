@@ -159,12 +159,16 @@ vi.mock('@/sdk', async () => ({
     },
   ],
   useModels: () => state.models,
+  // The landing card addition is not part of this flow.
+  provide: () => undefined,
+  useDocOf: () => undefined,
   useUltimate: () => ({
     surface: state.surface,
     switchConversation: (id: number) => state.switched.push(id),
     showSurface: (id: string) => state.surfaces.push(id),
   }),
 }))
+vi.mock('@ultimate/ext/workspaces/ui.tsx', () => ({ LandingCardAdditions: {} }))
 vi.mock('@ultimate/ext/models/ui.tsx', async () => {
   // The extension's real family helpers, so the list, its order and its titles stay the models extension's own.
   const { runsOn } = await import('@ultimate/ext/models/families.tsx')
@@ -239,6 +243,7 @@ const board: BoardData = {
   statuses: ['To refine', 'To implement', 'In progress', 'Done'],
   tasks: [refine, implement, working, closed],
   milestones: [],
+  workflow: { refine: 'To refine', implement: 'To implement', inProgress: 'In progress' },
 }
 const detail = (id: unknown): TaskDetail => ({
   ...(board.tasks.find((task) => task.id === id) ?? refine),

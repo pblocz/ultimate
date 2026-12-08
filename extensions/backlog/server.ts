@@ -9,12 +9,16 @@ import {
   BranchSettingsDoc,
   BranchStarted,
 } from '@ultimate/ext/coding-workflow/api.ts'
+import { LineageApi } from '@ultimate/ext/lineage/api.ts'
+import { SubagentsApi } from '@ultimate/ext/subagents/api.ts'
+import { WorkspacesApi } from '@ultimate/ext/workspaces/api.ts'
 import { implementAction } from '@ultimate/lib/actions.ts'
 import { exec } from '@ultimate/lib/exec.ts'
 import { strEnum } from '@ultimate/lib/schema.ts'
 import type { ActionContext } from '@ultimate/server/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { isMap, isScalar, parseDocument } from 'yaml'
+import { AUDIT_GATE, AuditReports, auditGate } from './audit.ts'
 import {
   AddMilestoneAction,
   ArchiveTaskAction,
@@ -32,6 +36,7 @@ import type {
   ReadResult,
   TaskDetail,
   TaskSummary,
+  Workflow,
   WriteResult,
 } from './refs.ts'
 
@@ -72,14 +77,33 @@ function reasonOf(error: unknown) {
   return text.trim().split(/\r?\n/).slice(-3).join(' ').slice(0, 300)
 }
 
+/** The `backlog` settings object; empty when unset or not an object. */
+async function backlogSettings(host: Pick<Host, 'projectSettings'>) {
+  const settings = (await host.projectSettings()).backlog
+  return settings && typeof settings === 'object' && !Array.isArray(settings) ? settings : {}
+}
+
 /** The ledger folder from `backlog.root`, resolved against the project root: `backlog/` when unset. */
 async function configuredRoot(host: Host) {
-  const settings = (await host.projectSettings()).backlog
-  const root =
-    settings && typeof settings === 'object' && !Array.isArray(settings) && settings.root
-      ? settings.root
-      : undefined
+  const { root } = await backlogSettings(host)
   return resolve(host.projectRoot, typeof root === 'string' && root.trim() ? root : 'backlog')
+}
+
+export const DEFAULT_WORKFLOW: Workflow = {
+  refine: 'To refine',
+  implement: 'To implement',
+  inProgress: 'In progress',
+}
+
+/** The workflow statuses from `backlog.workflow`: each one that is unset or not a nonblank text is the default. */
+export async function workflowOf(host: Pick<Host, 'projectSettings'>): Promise<Workflow> {
+  const { workflow } = await backlogSettings(host)
+  const given = workflow && typeof workflow === 'object' && !Array.isArray(workflow) ? workflow : {}
+  const status = (key: keyof Workflow) => {
+    const value = given[key]
+    return typeof value === 'string' && value.trim() ? value.trim() : DEFAULT_WORKFLOW[key]
+  }
+  return { refine: status('refine'), implement: status('implement'), inProgress: status('inProgress') }
 }
 
 /** The path git reported, resolved so that it compares with the ledger's own resolved path. */
@@ -225,7 +249,11 @@ async function cli(source: Source, cwd: string, ...args: string[]) {
   }
 }
 
-type TaskRecord = TaskDetail & { path: string; archived: boolean; parentTaskId?: string | null }
+export type TaskRecord = TaskDetail & {
+  path: string
+  archived: boolean
+  parentTaskId?: string | null
+}
 
 async function viewTask(source: Source, root: string, id: string): Promise<TaskRecord> {
   const stdout = await cli(source, root, 'task', 'view', id, '--json')
@@ -386,7 +414,9 @@ export const actions = {
     const source = actionSource(ctx)
     return read(source, async ({ root }) => {
       const revision = await revisionOf(root)
-      if (cached?.revision === revision) return cached
+      // The workflow is a project setting, not a part of the ledger: read it on each call.
+      const workflow = await workflowOf(ctx.host)
+      if (cached?.revision === revision) return { ...cached, workflow }
       const [list, order, milestones] = await Promise.all([
         cli(source, root, 'task', 'list', '--json'),
         cli(source, root, 'config', 'get', 'statuses'),
@@ -399,7 +429,13 @@ export const actions = {
       const configured = order.trim().split(/,\s*/).filter(Boolean)
       if (!configured.length) throw new Error('Backlog CLI returned no statuses')
       const statuses = [...new Set([...configured, ...summaries.map(({ status }) => status)])]
-      cached = { revision, statuses, tasks: summaries, milestones: milestonesOf(milestones) }
+      cached = {
+        revision,
+        statuses,
+        tasks: summaries,
+        milestones: milestonesOf(milestones),
+        workflow,
+      }
       return cached
     })
   }),
@@ -808,10 +844,6 @@ export function backlogTool(host: Host) {
   })
 }
 
-const TO_REFINE = 'To refine'
-const TO_IMPLEMENT = 'To implement'
-const IN_PROGRESS = 'In progress'
-
 async function activeTask(source: Source, root: string, id: string) {
   const task = await viewTask(source, root, id)
   if (task.archived) throw new Error(`Task ${task.id} is archived.`)
@@ -823,9 +855,26 @@ async function parseBranchTask(source: Source, setting: JsonValue) {
   const { root } = await locate(source.run, source.host)
   await ledgerConfig(root)
   const task = await activeTask(source, root, id)
-  if (task.status === TO_REFINE) return { id: task.id, kind: 'refinement' }
-  if (task.status === TO_IMPLEMENT) return { id: task.id, kind: 'implementation' }
-  throw new Error(`Task ${task.id} has status ${task.status}. Use ${TO_REFINE} or ${TO_IMPLEMENT}.`)
+  const { refine, implement } = await workflowOf(source.host)
+  if (task.status === refine) return { id: task.id, kind: 'refinement' }
+  if (task.status === implement) return { id: task.id, kind: 'implementation' }
+  throw new Error(`Task ${task.id} has status ${task.status}. Use ${refine} or ${implement}.`)
+}
+
+/**
+ * The task with ID `id` and the ledger folder that holds it, for the landing audit; undefined when the ledger has no such
+ * task. Any other failure (no ledger, no CLI) throws.
+ */
+async function ledgerTask(source: Source, id: string) {
+  const { root } = await locate(source.run, source.host)
+  await ledgerConfig(root)
+  try {
+    return { root, task: await viewTask(source, root, id) }
+  } catch (error) {
+    // Backlog.md 1.57.4 has no exit code or JSON for a missing task: only its message, "Task X not found.", says so.
+    if (error instanceof Failure && /\bnot found\b/i.test(error.message)) return undefined
+    throw error
+  }
 }
 
 function branchTask(setting: JsonValue | undefined) {
@@ -841,43 +890,65 @@ function branchTask(setting: JsonValue | undefined) {
   return undefined
 }
 
+/** A settings change reloads the extension, so the `task` help text names the statuses that `backlog.workflow` sets. */
+export const reloadOnSettings = true
+
+export const docs = [AuditReports]
+
 export default function backlogExtension(host: ExtensionHost) {
   host.want(BranchSettings)
-  let unregister: (() => void) | undefined
+  host.want(WorkspacesApi)
+  host.want(SubagentsApi)
+  host.want(LineageApi)
+  let unregister: (() => void)[] = []
   host.onOpen(async () => {
-    unregister?.()
-    unregister = host.want(BranchSettings)?.register({
+    for (const remove of unregister.splice(0)) remove()
+    const { refine, implement } = await workflowOf(host)
+    const setting = host.want(BranchSettings)?.register({
       key: 'task',
-      text: 'Backlog task ID in To refine or To implement, such as ULT-1.',
-      parse: (setting, ctx) => parseBranchTask(toolSource(host, ctx.abortSignal), setting),
+      text: `Backlog task ID in ${refine} or ${implement}, such as ULT-1.`,
+      parse: (given, ctx) => parseBranchTask(toolSource(host, ctx.abortSignal), given),
     })
+    const gate = host.want(WorkspacesApi)?.registerGate(
+      AUDIT_GATE,
+      auditGate(host, {
+        link: async (id, ctx) =>
+          branchTask((await host.harness().snapshot(BranchSettingsDoc, id, ctx))?.task),
+        task: (id, signal) => ledgerTask(toolSource(host, signal), id),
+        workflow: () => workflowOf(host),
+      }),
+    )
+    unregister = [setting, gate].filter((remove) => remove !== undefined)
   })
-  host.onClose(async () => unregister?.())
+  host.onClose(async () => {
+    for (const remove of unregister.splice(0)) remove()
+  })
   host.react('start-task', [BranchStarted], async (_tx, { data: { branch, settings } }) => {
     const link = branchTask(settings.task)
     if (link?.kind !== 'implementation') return
     const { id } = link
     const source = toolSource(host)
+    const { implement, inProgress } = await workflowOf(host)
     try {
       await write(source, {
         run: async (backlog, root) => {
           const task = await activeTask(source, root, id)
-          if (task.status === IN_PROGRESS) return undefined
-          if (task.status !== TO_IMPLEMENT)
-            throw new Error(`Expected ${TO_IMPLEMENT}, but the task has status ${task.status}.`)
+          if (task.status === inProgress) return undefined
+          if (task.status !== implement)
+            throw new Error(`Expected ${implement}, but the task has status ${task.status}.`)
           const path = resolve(dirname(root), task.path)
           // The write path leaves pre-existing changes out of its commit. Do not edit a file it cannot commit.
           if ((await changedPaths(source, root, path)).size)
             throw new Error('The task file has uncommitted changes.')
-          const stdout = await backlog('task', 'edit', id, '-s', IN_PROGRESS)
+          const stdout = await backlog('task', 'edit', id, '-s', inProgress)
           return { stdout, file: path }
         },
-        subject: () => `Ledger: edit ${id} - status ${IN_PROGRESS}`,
+        subject: () => `Ledger: edit ${id} - status ${inProgress}`,
       })
     } catch (error) {
       // Advance the event cursor after the notice. Do not retry a failed write.
       host.notice(
-        `Backlog: branch #${branch} could not move task ${id} to ${IN_PROGRESS}: ${reasonOf(error) || String(error)}`,
+        `Backlog: branch #${branch} could not move task ${id} to ${inProgress}: ${reasonOf(error) || String(error)}`,
       )
     }
   })
