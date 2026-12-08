@@ -1,10 +1,10 @@
 ---
 id: ULT-69
 title: Update the Pi packages to 1.7.0
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-08T02:54:57Z'
-updated_date: '2026-12-08T02:56:18Z'
+updated_date: '2026-12-08T21:33:46Z'
 labels:
   - dependencies
   - build
