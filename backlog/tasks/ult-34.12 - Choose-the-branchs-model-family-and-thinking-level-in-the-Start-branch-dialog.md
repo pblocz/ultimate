@@ -1,10 +1,10 @@
 ---
 id: ULT-34.12
 title: Choose the branch's model family and thinking level in the Start branch dialog
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-08T10:19:00Z'
-updated_date: '2026-12-08T16:21:15Z'
+updated_date: '2026-12-08T16:25:34Z'
 labels:
   - ui
   - ledger
@@ -27,28 +27,28 @@ The Start branch dialog starts the branch on the coordinator's family and thinki
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The Model family select offers `Coordinator default` first, then each family that runs a model, in the families order. Check: `pnpm test extensions/backlog/test/web/branch-start.test.ts`, in a case that reads the select's options.
-- [ ] #2 A resolved model without reasoning shows no Thinking select. Check: the same test, with a defaults answer whose model has `reasoning: false`.
-- [ ] #3 The Thinking select offers the levels of the model the choices resolve to, selected at the level the defaults answer holds, else `off`. Check: the same test reads the select's options and value.
-- [ ] #4 A family change reads the defaults again with `{family}` and clears a chosen level. Check: the same test checks the `branchDefaults` call arguments and the Thinking value.
-- [ ] #5 A level change reads the defaults again with `{family, thinkingLevel}`. Check: the same test checks the `branchDefaults` call arguments.
-- [ ] #6 When the answer holds a model, the line under the selects reads `Runs on <provider>/<modelId> at thinking <level>.` Check: the same test reads the rendered text.
-- [ ] #7 While a changed choice's read runs, Start stays disabled; when its answer holds an available model, Start is enabled. Check: the same test holds the read, then resolves it.
-- [ ] #8 Start sends the chosen `family` and `thinkingLevel`, and leaves out each one not chosen. Check: the same test reads the `startBranch` arguments for a start with both, and for a start with neither.
-- [ ] #9 A family whose model has no login here shows the reason the defaults answer holds and keeps Start disabled; another family enables it. Check: the same test with a defaults answer that holds that error.
-- [ ] #10 While the families are absent, the family select offers `Coordinator default` only, and Start still runs on the coordinator default. Check: the same test renders with no families.
-- [ ] #11 A branch started from the dialog on a chosen family and level records that family and runs at that level. Check: in a preview with a temporary ledger, start one from the dialog, then read the branch's `models.family` document (the chosen family) and its agent's thinking level (the chosen one); the model is the preview's pinned `instance.model`; report the three values.
-- [ ] #12 The dialog fits at 390 px with the two selects and the line, and Start is reachable. Check: in a preview at 390x844, report Start's bounds inside the viewport.
-- [ ] #13 The Backlog README explains the family and thinking choices and their defaults. Check: read `extensions/backlog/README.md`.
-- [ ] #14 The repository checks and the Backlog suites pass. Check: `pnpm check` and `pnpm test extensions/backlog/`.
+- [x] #1 The Model family select offers `Coordinator default` first, then each family that runs a model, in the families order. Check: `pnpm test extensions/backlog/test/web/branch-start.test.ts`, in a case that reads the select's options.
+- [x] #2 A resolved model without reasoning shows no Thinking select. Check: the same test, with a defaults answer whose model has `reasoning: false`.
+- [x] #3 The Thinking select offers the levels of the model the choices resolve to, selected at the level the defaults answer holds, else `off`. Check: the same test reads the select's options and value.
+- [x] #4 A family change reads the defaults again with `{family}` and clears a chosen level. Check: the same test checks the `branchDefaults` call arguments and the Thinking value.
+- [x] #5 A level change reads the defaults again with `{family, thinkingLevel}`. Check: the same test checks the `branchDefaults` call arguments.
+- [x] #6 When the answer holds a model, the line under the selects reads `Runs on <provider>/<modelId> at thinking <level>.` Check: the same test reads the rendered text.
+- [x] #7 While a changed choice's read runs, Start stays disabled; when its answer holds an available model, Start is enabled. Check: the same test holds the read, then resolves it.
+- [x] #8 Start sends the chosen `family` and `thinkingLevel`, and leaves out each one not chosen. Check: the same test reads the `startBranch` arguments for a start with both, and for a start with neither.
+- [x] #9 A family whose model has no login here shows the reason the defaults answer holds and keeps Start disabled; another family enables it. Check: the same test with a defaults answer that holds that error.
+- [x] #10 While the families are absent, the family select offers `Coordinator default` only, and Start still runs on the coordinator default. Check: the same test renders with no families.
+- [x] #11 A branch started from the dialog on a chosen family and level records that family and runs at that level. Check: in a preview with a temporary ledger, start one from the dialog, then read the branch's `models.family` document (the chosen family) and its agent's thinking level (the chosen one); the model is the preview's pinned `instance.model`; report the three values.
+- [x] #12 The dialog fits at 390 px with the two selects and the line, and Start is reachable. Check: in a preview at 390x844, report Start's bounds inside the viewport.
+- [x] #13 The Backlog README explains the family and thinking choices and their defaults. Check: read `extensions/backlog/README.md`.
+- [x] #14 The repository checks and the Backlog suites pass. Check: `pnpm check` and `pnpm test extensions/backlog/`.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -127,3 +127,27 @@ Implementation evidence (branch ultimate/2d418b-60462, commits 7f4e0685 and f4f7
   - Divergence from criterion 11: the `instance` extension is disabled in the user's settings, so the preview was not an `instance start` and has no `instance.model` pin. The harness runs each family on its own model, which the families above set.
 - Review: read-only reviewer, range 56c0a915..7f4e0685, APPROVED with four non-blocking P3 findings; 7f4e0685 answered three (controls unmounted during a read, alphabetical families in the order test, an exact call list that depended on the harness cache).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as `90c72c38` on `ulti-agent-main` in `/repo/src` (merge of `f9937a2` from #60462), in three commits. Not pushed.
+
+**What changed:** three files, all inside the approved Files list.
+- `extensions/backlog/actions.tsx`: two native selects beside Folder in the Start branch dialog, families from `useFamilies`, levels from the model the choices resolve to, a re-read of `coding-workflow.branchDefaults` on every change, a muted line that names the resolved model and level, and `family`/`thinkingLevel` sent only when chosen.
+- `extensions/backlog/test/web/branch-start.test.ts`: 5 more tests, 18 in the file.
+- `extensions/backlog/README.md`: the dialog's controls.
+
+The Branch pill, the composer controls, the models extension, `branchDefaults` and `startBranch` did not change. No remembered choice, no login control, no single-model choice.
+
+**Evidence on the landed tree:**
+- `vp check`: 1129 files formatted, no lint or type error in 988 files, `pi-upstream` included.
+- `extensions/backlog/` tests: 53 passed in 3 files, `branch-start.test.ts` with 18.
+- The look: approved by the user on #60462 card 1053 after a preview.
+- Criteria 11 and 12: the preview route differs from the plan because `instance` and `browser` are disabled in the user's settings. The evidence is a throwaway e2e run on the project's faux-server harness with Chromium through `playwright-core`, a temporary project, a real ledger, and families `faux/faux-1` off plus `faux/faux-2` high, so each family ran on its own model. The file was deleted after the run; the commands and output are in this task's notes.
+- The read-only review found two non-blocking points, both fixed in `f4f78be0` and `f9937a28`, and the third preview run confirmed the settled look.
+
+**Divergence:** none in design. The preview route above differs from the plan's `instance` route, and the user approved the look before the last two commits; the settled look did not change.
+
+**Pending:** the `src` pointer for this landing is not committed in `/repo`.
+<!-- SECTION:FINAL_SUMMARY:END -->
