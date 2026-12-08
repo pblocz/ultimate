@@ -536,6 +536,52 @@ it('opens one dialog from a card and from task details, naming the task and both
   expect(openDialogs()).toHaveLength(1)
 })
 
+it('follows the workflow statuses of the board: the button moves and the dialog names them', async () => {
+  // A project whose `backlog.workflow` renames the statuses: `Idea` and `Ready` start branches, `Doing` is in progress.
+  const renamed: BoardData = {
+    ...board,
+    statuses: ['Idea', 'Ready', 'Doing', 'To refine'],
+    tasks: [
+      { ...refine, status: 'Idea' },
+      { ...implement, status: 'Ready' },
+      { ...working, status: 'Doing' },
+      // The default name is a status like any other here: it starts nothing.
+      { ...closed, status: 'To refine' },
+    ],
+    workflow: { refine: 'Idea', implement: 'Ready', inProgress: 'Doing' },
+  }
+  answers.board = async () => ({ state: 'ready', data: renamed })
+  answers.task = async (id: unknown) => ({
+    state: 'ready',
+    data: { ...detail(id), ...renamed.tasks.find((task) => task.id === id) },
+  })
+  await draw()
+  control(`Start branch for ${refine.id}`)
+  control(`Start branch for ${implement.id}`)
+  for (const task of [working, closed]) {
+    expect(
+      state.records.filter((item) => item.props['aria-label'] === `Start branch for ${task.id}`),
+    ).toHaveLength(0)
+    card(task.id).onClick()
+    await draw()
+    expect(
+      state.records.filter((item) => item.props['aria-label'] === `Start branch for ${task.id}`),
+    ).toHaveLength(0)
+    state.ui.set('selected', null)
+    await draw()
+  }
+  card(implement.id).onClick()
+  await draw()
+  control(`Start branch for ${implement.id}`).onClick()
+  const dialog = render()
+  const terms = state.records
+    .filter((item) => item.type === 'dt')
+    .map((item) => textOf(item.props.children))
+  expect(terms).toEqual(['Idea', 'Ready'])
+  expect(dialog).toContain('moves it to Doing.')
+  expect(dialog).not.toContain('In progress')
+})
+
 it('keeps a card body opening the task details, without a dialog or a start', async () => {
   await draw()
   card(refine.id).onClick()

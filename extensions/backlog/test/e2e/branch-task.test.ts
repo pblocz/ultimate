@@ -38,14 +38,19 @@ const textOf = (content: unknown) =>
         .flatMap((part) => (part.type === 'text' ? [part.text!] : []))
         .join('')
 
-/** The statuses the project configures. Each kind of start has one. */
-const STATUSES = ['To refine', 'To implement', 'In progress', 'Done']
+/** The workflow statuses, as `backlog.workflow` names them; the defaults when a fixture sets none. */
+type Workflow = { refine: string; implement: string; inProgress: string }
+const DEFAULTS: Workflow = { refine: 'To refine', implement: 'To implement', inProgress: 'In progress' }
 
 /**
- * A committed ledger in `projectRoot`: two approved tasks, an archived task, and tasks in `Done` and `In progress`.
- * TASK-10 exists so a text filter on `TASK-1` finds two events, as the Backlog README warns.
+ * A committed ledger in `projectRoot`: two approved tasks, an archived task, and tasks in `Done` and in progress.
+ * TASK-10 exists so a text filter on `TASK-1` finds two events, as the Backlog README warns. With `workflow`, the
+ * ledger and the `backlog.workflow` setting use those statuses.
  */
-async function seedLedger(projectRoot: string) {
+async function seedLedger(projectRoot: string, workflow?: Workflow) {
+  const { refine, implement, inProgress } = workflow ?? DEFAULTS
+  // The statuses the project configures. Each kind of start has one.
+  const STATUSES = [refine, implement, inProgress, 'Done']
   const planning = join(projectRoot, 'planning')
   await mkdir(planning)
   const cli = async (...args: string[]) => (await run('backlog', args, { cwd: planning })).stdout
@@ -75,17 +80,17 @@ async function seedLedger(projectRoot: string) {
         `statuses: [${STATUSES.map((status) => `"${status}"`).join(', ')}]`,
       ),
   )
-  await cli('task', 'create', 'Refine the export button', '-s', 'To implement')
-  await cli('task', 'create', 'Build the export button', '-s', 'To implement')
+  await cli('task', 'create', 'Refine the export button', '-s', implement)
+  await cli('task', 'create', 'Build the export button', '-s', implement)
   await cli('task', 'create', 'Refine an archived task')
   await cli('task', 'archive', 'TASK-3')
   await cli('task', 'create', 'Close the export button', '-s', 'Done')
-  await cli('task', 'create', 'Improve the export button', '-s', 'In progress')
+  await cli('task', 'create', 'Improve the export button', '-s', inProgress)
   for (const number of [6, 7, 8, 9, 10]) await cli('task', 'create', `Placeholder ${number}`)
   await mkdir(join(projectRoot, '.ultimate'))
   await writeFile(
     join(projectRoot, '.ultimate/settings.json'),
-    JSON.stringify({ backlog: { root: 'planning/backlog' } }),
+    JSON.stringify({ backlog: { root: 'planning/backlog', ...(workflow ? { workflow } : {}) } }),
   )
   await git(projectRoot, 'add', '--', 'planning/backlog', '.ultimate/settings.json')
   await git(projectRoot, 'commit', '-qm', 'Initial ledger')
@@ -102,11 +107,11 @@ async function seedLedger(projectRoot: string) {
  * A host on a new project that has the committed ledger, the one tree a branch forks from, and @ultimate as its
  * standing agent. `BRANCH <json>` and `BACKLOG <json>` call those tools. The model answers `ok` otherwise.
  */
-async function fixture() {
+async function fixture(workflow?: Workflow) {
   const home = await temp('ultimate-backlog-branch-')
   const projectRoot = join(home, 'project')
   await mkdir(projectRoot)
-  const ledger = await seedLedger(projectRoot)
+  const ledger = await seedLedger(projectRoot, workflow)
   const agents = join(home, '.ultimate/agents')
   await mkdir(agents, { recursive: true })
   await writeFile(join(agents, 'ultimate.md'), '---\nname: ultimate\naddTools: [backlog]\n---\n')
@@ -391,4 +396,34 @@ it('starts a branch without task with no prompt section and no ledger write', as
   // Neither start wrote the ledger (criterion 20).
   expect(await f.head()).toBe(seeded)
   expect(await f.status()).toBe('')
+})
+
+it('uses the statuses of backlog.workflow for the branch type, the status write and the help text', async () => {
+  const f = await fixture({ refine: 'Idea', implement: 'Ready', inProgress: 'Doing' })
+  // The help text names the configured statuses, not the defaults (criterion 28).
+  const help = await f.toolHelp()
+  expect(help).toContain('task: Backlog task ID in Idea or Ready')
+  expect(help).not.toContain('To refine')
+
+  // A task in the configured implement status starts an implementation branch (criterion 26), and the start moves it
+  // to the configured in-progress status (criterion 27).
+  const seeded = await f.head()
+  const started = await f.startBranch({ text: 'Build the export button', settings: { task: 'TASK-2' } })
+  expect(started.data.error).toBeUndefined()
+  const id = started.data.result.id as number
+  expect(await f.settingsOf(id)).toEqual({ task: { id: 'TASK-2', kind: 'implementation' } })
+  await until(async () => (await f.head()) !== seeded)
+  expect(await f.view('TASK-2')).toMatchObject({ status: 'Doing' })
+  expect(await git(f.projectRoot, 'log', '-1', '--pretty=%s')).toBe('Ledger: edit TASK-2 - status Doing')
+
+  // A task in the configured refine status starts a refinement branch (criterion 26).
+  const refine = await f.startBranch({ text: 'Refine task 10', settings: { task: 'TASK-10' } })
+  expect(await f.settingsOf(refine.data.result.id as number)).toEqual({
+    task: { id: 'TASK-10', kind: 'refinement' },
+  })
+  // The default names are statuses like any other here: a task in `Doing` starts nothing.
+  expect(await f.branch({ prompt: 'Do the task', settings: { task: 'TASK-5' } })).toMatchObject({
+    isError: true,
+    text: expect.stringMatching(/status Doing\. Use Idea or Ready/),
+  })
 })

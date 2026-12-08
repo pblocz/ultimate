@@ -13,7 +13,13 @@ import { exec } from '@ultimate/lib/exec.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { temp } from '@ultimate/test/helpers.ts'
 import { describe, expect, it, vi } from 'vitest'
-import backlogExtension, { actions, backlogTool } from '../server.ts'
+import { auditGate, blockMessage, decide, noteText, parseAudit } from '../audit.ts'
+import backlogExtension, {
+  actions,
+  backlogTool,
+  DEFAULT_WORKFLOW,
+  workflowOf,
+} from '../server.ts'
 import type { WriteResult } from '../refs.ts'
 
 vi.mock('@ultimate/lib/exec.ts', async (original) => ({
@@ -822,5 +828,152 @@ describe('Backlog board writes', () => {
     // Every one of those was refused before the CLI ran.
     expect(script).not.toHaveBeenCalled()
     expect((await git(root, 'rev-parse', 'HEAD')).trim()).toBe(head)
+  })
+})
+
+describe('Backlog workflow statuses', () => {
+  const settings = (backlog: unknown) => ({
+    projectSettings: async () => ({ backlog }) as Awaited<ReturnType<ExtensionHost['projectSettings']>>,
+  })
+
+  it('reads backlog.workflow and keeps the default for each unset or blank status', async () => {
+    expect(await workflowOf(settings(undefined))).toEqual(DEFAULT_WORKFLOW)
+    expect(DEFAULT_WORKFLOW).toEqual({
+      refine: 'To refine',
+      implement: 'To implement',
+      inProgress: 'In progress',
+    })
+    expect(
+      await workflowOf(settings({ workflow: { refine: 'Idea', implement: ' ', inProgress: 3 } })),
+    ).toEqual({ refine: 'Idea', implement: 'To implement', inProgress: 'In progress' })
+    expect(
+      await workflowOf(
+        settings({ workflow: { refine: 'Idea', implement: 'Ready', inProgress: 'Doing' } }),
+      ),
+    ).toEqual({ refine: 'Idea', implement: 'Ready', inProgress: 'Doing' })
+  })
+})
+
+describe('Backlog landing audit', () => {
+  const block = (data: unknown) => `Summary.\n\n\`\`\`json\n${JSON.stringify(data, null, 2)}\n\`\`\`\n`
+  const clean = {
+    evidence: [
+      { criterion: 1, met: true, reason: 'Commit a1 ran the test.' },
+      { criterion: 2, met: true, reason: 'Commit a2 ran the test.' },
+    ],
+    scope: { extra: [], unchanged: [] },
+    accepted: [],
+  }
+
+  it('reads the last JSON block, and makes a missing or invalid block a technical error', () => {
+    expect(parseAudit(`An example: \`\`\`json\n{}\n\`\`\`\n${block(clean)}`, [1, 2])).toEqual(clean)
+    // No block, no JSON, the wrong shape: each throws, which the lander records as a technical error.
+    expect(() => parseAudit('All criteria are met.', [1, 2])).toThrow('no fenced JSON block')
+    expect(() => parseAudit('```json\n{ evidence: [] }\n```', [1, 2])).toThrow('not valid JSON')
+    expect(() => parseAudit(block([]), [1, 2])).toThrow('must be an object')
+    expect(() =>
+      parseAudit(block({ ...clean, evidence: clean.evidence.slice(0, 1) }), [1, 2]),
+    ).toThrow('no verdict for criteria 2')
+    expect(() =>
+      parseAudit(block({ ...clean, evidence: [...clean.evidence, clean.evidence[0]] }), [1, 2]),
+    ).toThrow('more than once')
+    expect(() => parseAudit(block({ ...clean, scope: { extra: [] } }), [1, 2])).toThrow(
+      'scope.unchanged must be an array',
+    )
+    // An accepted finding names an unmet criterion or an extra file: a met criterion is not a finding.
+    expect(() =>
+      parseAudit(block({ ...clean, accepted: [{ criterion: 1, reason: 'Fine.' }] }), [1, 2]),
+    ).toThrow('accepted[0] must name an unmet criterion or an extra file')
+  })
+
+  const findings = {
+    evidence: [
+      { criterion: 1, met: true, reason: 'Commit a1 ran the test.' },
+      { criterion: 2, met: false, reason: 'No source shows the check.' },
+    ],
+    scope: {
+      extra: [{ file: 'src/extra.ts', reason: 'The Files list does not name it.' }],
+      unchanged: ['docs/export.md'],
+    },
+    accepted: [
+      { criterion: 2, reason: 'The check runs after the landing.' },
+      { file: 'src/extra.ts', reason: 'The task notes add it.' },
+    ],
+  }
+
+  it('blocks unmet criteria and extra files, and names each with the audit conversation', () => {
+    const verdict = parseAudit(block(findings), [1, 2])
+    // Without an override reason, an accepted finding still blocks; a listed file that did not change never blocks.
+    const { blocking, passing } = decide(verdict)
+    expect(blocking.map((finding) => finding.subject)).toEqual(['Criterion 2', 'src/extra.ts'])
+    expect(passing).toEqual([
+      {
+        subject: 'docs/export.md',
+        reason: 'In the Files list, but the submit does not change it.',
+      },
+    ])
+    const message = blockMessage('TASK-1', 41, blocking)
+    expect(message).toContain('Task audit #41 of TASK-1 blocked the submit')
+    expect(message).toContain('- Criterion 2: No source shows the check.')
+    expect(message).toContain('- src/extra.ts: Not in the Files list: The Files list does not name it.')
+    expect(message).toContain('backlog.audit')
+  })
+
+  it('passes the findings the audit accepts for an override reason, with their reasons', () => {
+    const { blocking, passing } = decide(parseAudit(block(findings), [1, 2]), 'Approved.')
+    expect(blocking).toEqual([])
+    expect(passing.map((finding) => [finding.subject, finding.accepted])).toEqual([
+      ['Criterion 2', 'The check runs after the landing.'],
+      ['src/extra.ts', 'The task notes add it.'],
+      ['docs/export.md', undefined],
+    ])
+    const note = noteText({ task: 'TASK-1', audit: 41, findings: passing })
+    expect(note).toContain('Task audit #41 of TASK-1 passed with findings')
+    expect(note).toContain('Accepted: The check runs after the landing.')
+  })
+
+  it('blocks by code a task that is missing, archived or not in progress, and passes without a link', async () => {
+    const task = (fields: Record<string, unknown>) => ({
+      root: '/ledger',
+      task: { ...detail, id: 'TASK-1', status: 'In progress', archived: false, ...fields },
+    })
+    const run = (
+      link: { id: string; kind: string } | undefined,
+      found: ReturnType<typeof task> | undefined,
+      overrideReason?: string,
+    ) =>
+      auditGate({} as ExtensionHost, {
+        link: async () => link,
+        task: async () => found,
+        workflow: async () => DEFAULT_WORKFLOW,
+      })({
+        submissionId: 's1',
+        conversationId: 5,
+        sourceEntry: 9,
+        source: '/project',
+        target: 'main',
+        tip: 'abc',
+        divergence: 'None',
+        ...(overrideReason ? { overrideReason } : {}),
+        signal: new AbortController().signal,
+      })
+    const implementation = { id: 'TASK-1', kind: 'implementation' }
+    expect(await run(undefined, undefined)).toEqual({ result: 'passed' })
+    expect(await run({ id: 'TASK-1', kind: 'refinement' }, undefined)).toEqual({
+      result: 'passed',
+    })
+    expect(await run(implementation, undefined)).toEqual({
+      result: 'blocked',
+      message: 'Task TASK-1 is not in the ledger.',
+    })
+    expect(await run(implementation, task({ archived: true }))).toEqual({
+      result: 'blocked',
+      message: 'Task TASK-1 is archived.',
+    })
+    // The override reason is the agent's to read: the status check ignores it.
+    expect(await run(implementation, task({ status: 'Done' }), 'It is done.')).toEqual({
+      result: 'blocked',
+      message: 'Task TASK-1 has status Done. The audit needs In progress.',
+    })
   })
 })
