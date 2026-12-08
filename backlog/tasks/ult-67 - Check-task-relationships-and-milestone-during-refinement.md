@@ -1,10 +1,10 @@
 ---
 id: ULT-67
 title: Check task relationships and milestone during refinement
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-08T00:58:07Z'
-updated_date: '2026-12-08T02:20:45Z'
+updated_date: '2026-12-08T02:22:08Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -21,25 +21,25 @@ The user asked to add the check to Step 1 of `extensions/backlog/skills/refine-t
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Step 1 checks the current task's recorded dependencies before scope questions. Check: trace Step 1 with `backlog task view ULT-34.7 --json` and confirm the agent can read each listed dependency.
-- [ ] #2 Step 1 finds direct dependents by exact task ID. Check: run `backlog task list --json` in the ledger folder and trace the dependency match for `ULT-34.7`. Confirm it finds `ULT-34.9`.
-- [ ] #3 Step 1 uses multiple ledger searches and reads relevant matches. Check: trace the searches for `refinement skill` and `ready task template` for ULT-67. Show the task reads for ULT-56 and ULT-57.
-- [ ] #4 The check uses completed tasks as context, not as targets for dependency edits. Check: trace the ULT-57 match and confirm the plan can cite it without proposing an edit to ULT-57.
-- [ ] #5 Step 1 checks whether the milestone fits. Check: trace ULT-67 with its `m-0` milestone and a fixed example of the same task with an unsuitable milestone. Confirm the first needs no change and the second proposes a fitting existing milestone.
-- [ ] #6 The check proposes a new dependency only when the work requires an order. Check: use fixed examples of a missing dependency in each direction and a non-blocking overlap. Confirm only the two order requirements yield proposed links.
-- [ ] #7 The ready-task template records non-blocking context only when it matters. Check: draft Scope for a fixed overlap and for a task without a related match. Confirm that only the first has **Related tasks** with an ID and a reason.
-- [ ] #8 The agent asks separately about an edit to another task. Check: walk through a proposed reverse dependency and confirm that its own ask comes before the final approval.
-- [ ] #9 Step 8 writes only approved changes and only after final approval. Check: trace a proposed milestone change, an approved dependency change on another task, and a declined change. Show the planned tool calls after approval, and confirm there are no write calls with the final card pending or declined. Do not execute the calls.
-- [ ] #10 A dependency edit preserves unrelated links. Check: trace the planned `deps` list for a task with one approved addition, one approved removal, and one unrelated existing dependency. Confirm that the unrelated dependency stays in the list.
-- [ ] #11 A split does not copy the original task's dependencies or milestone to its children by default. Check: walk through the planned `create` calls for a split with approved changes on the original task. Confirm no child inherits those changes.
+- [x] #1 Step 1 checks the current task's recorded dependencies before scope questions. Check: trace Step 1 with `backlog task view ULT-34.7 --json` and confirm the agent can read each listed dependency.
+- [x] #2 Step 1 finds direct dependents by exact task ID. Check: run `backlog task list --json` in the ledger folder and trace the dependency match for `ULT-34.7`. Confirm it finds `ULT-34.9`.
+- [x] #3 Step 1 uses multiple ledger searches and reads relevant matches. Check: trace the searches for `refinement skill` and `ready task template` for ULT-67. Show the task reads for ULT-56 and ULT-57.
+- [x] #4 The check uses completed tasks as context, not as targets for dependency edits. Check: trace the ULT-57 match and confirm the plan can cite it without proposing an edit to ULT-57.
+- [x] #5 Step 1 checks whether the milestone fits. Check: trace ULT-67 with its `m-0` milestone and a fixed example of the same task with an unsuitable milestone. Confirm the first needs no change and the second proposes a fitting existing milestone.
+- [x] #6 The check proposes a new dependency only when the work requires an order. Check: use fixed examples of a missing dependency in each direction and a non-blocking overlap. Confirm only the two order requirements yield proposed links.
+- [x] #7 The ready-task template records non-blocking context only when it matters. Check: draft Scope for a fixed overlap and for a task without a related match. Confirm that only the first has **Related tasks** with an ID and a reason.
+- [x] #8 The agent asks separately about an edit to another task. Check: walk through a proposed reverse dependency and confirm that its own ask comes before the final approval.
+- [x] #9 Step 8 writes only approved changes and only after final approval. Check: trace a proposed milestone change, an approved dependency change on another task, and a declined change. Show the planned tool calls after approval, and confirm there are no write calls with the final card pending or declined. Do not execute the calls.
+- [x] #10 A dependency edit preserves unrelated links. Check: trace the planned `deps` list for a task with one approved addition, one approved removal, and one unrelated existing dependency. Confirm that the unrelated dependency stays in the list.
+- [x] #11 A split does not copy the original task's dependencies or milestone to its children by default. Check: walk through the planned `create` calls for a split with approved changes on the original task. Confirm no child inherits those changes.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -107,3 +107,19 @@ Independent refinement review identified four decisions and one CLI path correct
 
 Implementation decision on 2026-12-08 in #57935 (card 1013): the user approved one added sentence in Step 8. Read the task again just before its `deps` edit, and build the list from its current `dependencies`. This keeps a link that another branch adds during refinement (supports criterion 10).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as `b744692c` on `ulti-agent-main` in `/repo/src` (merge of `0f3a10a` from #57935). Not pushed.
+
+**What changed:** two files, as the task limits.
+- `refine-task/SKILL.md`: Step 1 gains the section "Check the relationships and the milestone". It reads each recorded dependency, finds direct dependents through `backlog task list --json` with an exact ID match, runs more than one `backlog task list --search` for overlaps, rechecks candidate tasks from ULT-56, and compares the milestone with the board. It sorts each finding into an order requirement, an overlap with no order, or no effect. Each proposal is its own ask, an edit to another task always gets its own ask, and a completed task is context only. Step 5 adds the **Related tasks** note. Step 8 writes an approved `milestone` or `deps` change, re-reads the task just before the edit, keeps every unrelated dependency, and writes each approved edit to another task with its own `backlog` `edit`. The split rule says not to copy the original dependencies or milestone to the children. The Rules gain "Never edit a completed task", and two rows go into the Signals table.
+- `assets/ready-task.md`: the **Related tasks** part under Scope, with its condition.
+
+**Evidence:** `vp check` passes on the landed tree, 1128 files formatted and no lint or type error in 986. The review of the wording asked for one added sentence in Step 8: read the task again just before its `deps` edit. The user approved it on card 1013 and it is in this task's notes.
+
+**Divergence:** the approved Step 8 sentence, plus wording from the independent review that a completed task takes no dependency change. No milestone or dependency change.
+
+**Pending:** the `src` pointer for this landing is not committed in `/repo`.
+<!-- SECTION:FINAL_SUMMARY:END -->
