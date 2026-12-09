@@ -4,10 +4,11 @@ title: A branch still messages the old conversation after the standing agent rot
 status: To refine
 assignee: []
 created_date: '2026-12-06T15:31:07Z'
-updated_date: '2026-12-09T19:49:31Z'
+updated_date: '2026-12-09T23:57:55Z'
 labels:
   - lineage
   - agents
+milestone: m-6
 dependencies: []
 priority: medium
 type: bug
