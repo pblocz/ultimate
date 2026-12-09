@@ -4,7 +4,7 @@ title: Edit a task from the Backlog board
 status: To refine
 assignee: []
 created_date: '2026-12-05T20:34:33Z'
-updated_date: '2026-12-06T16:29:32Z'
+updated_date: '2026-12-09T19:32:36Z'
 labels:
   - ui
   - ledger
@@ -28,3 +28,38 @@ The user's words: then another one for adding the ability to edit it.
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+## Triage 2026-12-09, checked at 98fac845
+
+Origin: #6387, "Create tasks for adding and removing tasks from backlog board. Also another one for milestones. Then another one for adding the ability to edit it". Created in ca57f79bc. Siblings: ULT-12, ULT-13.
+
+Record: type feature; no criteria and no plan; no open points.
+
+Estimate: complexity 3, effort 3, uncertainty 3; one branch.
+- One owner folder, `extensions/backlog`, with 5 or more files: `refs.ts` for a write action, `server.ts` for its implementation, `actions.tsx` for the form, `web.tsx` for the Edit control in the detail view, the tests and `README.md`. One point needs the user: the fields that a person may change.
+
+Claims tested:
+- "then another one for adding the ability to edit it", that the board cannot edit a task: holds. Evidence: `grep -rn "EditTask\|Edit task" extensions/backlog --include=*.tsx --include=*.ts --include=*.md` prints nothing, and `grep -n "New task" extensions/backlog/web.tsx` returns only line 708.
+- Title: the description is too short to limit the title.
+
+Paths checked: `extensions/backlog/web.tsx`, `extensions/backlog/actions.tsx`, `extensions/backlog/server.ts`, `extensions/backlog/refs.ts`, `extensions/backlog/README.md`.
+
+Context:
+- Today: `DetailView` (`extensions/backlog/web.tsx:435`) shows the description, the criteria, the plan, the notes, the comments and the summary as text, with **Start branch** and **Archive** only. The board writes through four actions (`extensions/backlog/README.md:69` to `:77`): `createTask`, `archiveTask`, `addMilestone`, `removeMilestone`. The `backlog` tool already edits 13 fields of a task (`extensions/backlog/README.md:85`).
+- ULT-12 (Done) leaves work to this task: "Out of scope: editing a task on the board (ULT-14), permanent delete, restore on the board." (`backlog/tasks/ult-12 - Add-and-remove-tasks-from-the-Backlog-board.md:58`).
+- ULT-34.10 (Done) leaves work to this task: "Do not add task editing (ULT-14) or record the start source (ULT-65)." (`backlog/tasks/ult-34.10 - Start-a-refinement-or-implementation-branch-for-a-task-from-the-board.md:99`).
+- ULT-34.11 (Done) leaves work to this task: "Do not add these fields to the Backlog surface. The board's New task form and its detail view stay as they are. ULT-14 owns editing a task from the board." (`backlog/tasks/ult-34.11 - Let-the-backlog-tools-create-and-edit-reach-every-field-of-a-task.md:68`).
+- related: ULT-12, the same board write path and `useWrite` in `extensions/backlog/actions.tsx`.
+- related: ULT-34.11, the `edit` action and its field list, which a board form would call.
+- related: ULT-34.10, the task detail view where an Edit control would sit beside Start branch.
+- Milestone: m-0; it fits, because ULT-12 and ULT-13 in it share the owner folder `extensions/backlog` and the subject, writing from the board.
+
+Questions for the user:
+- Does "the ability to edit it" in #6387 mean a task, a milestone, or both, because the title names only a task and the message can name either.
+- Which fields may a person change from the board, because the `backlog` tool already edits 13 fields and the board writes only through four actions.
+
+Not checked: the e2e test `extensions/backlog/test/e2e/board-writes.test.ts` was not run, because the absence claim needs no repro; the ULT-10 mention (`backlog/tasks/ult-10 - Commit-ledger-writes-to-the-ledgers-own-checkout.md:53`) gives no work to this task, only a note that this task lists no dependency on ULT-10.
+<!-- SECTION:NOTES:END -->
