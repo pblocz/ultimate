@@ -13,6 +13,9 @@ dependencies: []
 priority: medium
 type: feature
 ordinal: 30000
+complexity: 2
+effort: 3
+uncertainty: 3
 ---
 
 ## Description
