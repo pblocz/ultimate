@@ -4,7 +4,7 @@ title: Gather the details of a new task automatically, before refinement
 status: To refine
 assignee: []
 created_date: '2026-12-07T00:30:25Z'
-updated_date: '2026-12-09T19:57:19Z'
+updated_date: '2026-12-09T19:57:29Z'
 labels:
   - ledger
   - workflow
@@ -100,4 +100,6 @@ Questions for the user:
 - Where does the pre-refinement record live: appended to the implementation notes, as this note is, or in its own section of the description?, because the tool appends the notes and replaces the description.
 
 Not checked: the end-to-end run of an automation that polls the ledger and fires (`script.ask`, `Schedule` `every`), because the task reads these as options and a run needs a live automation. The UI, because the task changes no surface. The three trigger options were not tried against a live host.
+
+Correction to the triage note above: the `Other claims` line counts the seven `holds` results that the note lists one by one. No further claim was tested. The claim that was not tested is the end-to-end run of option 2, as `Not checked` says.
 <!-- SECTION:NOTES:END -->
