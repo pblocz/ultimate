@@ -4,10 +4,11 @@ title: Start a go-back before the message you pick, not after it
 status: To refine
 assignee: []
 created_date: '2026-12-06T14:13:55Z'
-updated_date: '2026-12-09T19:45:09Z'
+updated_date: '2026-12-09T23:57:52Z'
 labels:
   - ui
   - lineage
+milestone: m-6
 dependencies: []
 priority: medium
 type: feature
