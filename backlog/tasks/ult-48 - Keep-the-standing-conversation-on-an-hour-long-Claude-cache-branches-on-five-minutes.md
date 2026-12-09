@@ -6,6 +6,7 @@ title: >-
 status: To refine
 assignee: []
 created_date: '2026-12-06T18:57:19Z'
+updated_date: '2026-12-09T19:53:58Z'
 labels: []
 milestone: m-2
 dependencies: []
@@ -89,3 +90,47 @@ Anthropic prompt caching docs (lifetimes, multipliers, free renewal); Claude Cod
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+## Triage 2026-12-09, checked at 02f8310f
+
+Origin: #17493, not readable. Created in `a0954bdcd`. Siblings: none.
+
+Record: type none; no criteria and no plan; 1 open point in the task; the four Definition of Done items are unchecked.
+
+Estimate: complexity 4, effort 4, uncertainty 4; likely split.
+- Three owner folders: `extensions/keep-warm` (the gate and any hook), the user settings `~/.ultimate/settings.json` (its `extensions.disable` turns keep-warm off), and `/repo` (the start scripts that would set the environment variable). New tests and docs (DoD #2), one open point that needs the user, and one false claim.
+
+Claims tested:
+- "Ultimate asks for the five-minute tier on every `anthropic` request": holds. Evidence: `sed -n '29,44p' node_modules/@earendil-works/pi-ai/dist/api/anthropic-messages.js` prints `resolveCacheRetention` falling back to `"short"` and `getCacheControl` returning `{ type: "ephemeral" }` with no `ttl`; `tr '\0' '\n' < /proc/113/environ | grep '^PI_'` returns only `PI_CODING_AGENT_DIR` (pid 113 is `/opt/ultimate/server/main.ts`).
+- "`server/harness.ts` builds `stream` from the retry and idle-timeout settings only, with no `cacheRetention`": holds. Evidence: `sed -n '85,92p' server/harness.ts` returns `timeoutMs`, `maxRetryDelayMs` and `maxRetries` only.
+- "`extensions/keep-warm/server.ts` gates on `hourLong()`": holds. Evidence: `sed -n '44,46p' extensions/keep-warm/server.ts` returns `provider === 'claude-code' || (provider === 'anthropic' && process.env.PI_CACHE_RETENTION === 'long')`.
+- "`~/.ultimate/settings.json` disables `keep-warm` and `claude-code`": holds. Evidence: `sed -n '1,14p' ~/.ultimate/settings.json` lists both under `extensions.disable`.
+- "`wire` and `fast` already edit bodies there" (in `beforeProviderRequest`): false. Evidence: `grep -rn beforeProviderRequest --include=*.ts .` outside `node_modules` returns `extensions/wire/server.ts:132` only; `extensions/fast/server.ts:124` edits the payload in `onPayload`, and its comment says the tier goes in first so the `beforeProviderRequest` hooks of wire see it.
+- "Ultimate does not run it" (Pi's `CacheWarmer`): holds. Evidence: `grep -rn --exclude-dir=node_modules 'CacheWarmer|cacheWarming' --include=*.ts .` returns nothing.
+- "`@earendil-works/pi-claude-code` rewrites every relayed request to `{type:"ephemeral", ttl:"1h"}`": holds. Evidence: `grep -n ttl src/*.ts` in that package returns `claude-cli.ts:603`, `:610`, `:706` and `transcript.ts:346`, each `ttl: "1h"`.
+- "the captured request `wire/16080/00000207.json.gz` carries four `cache_control` markers": not tested. Evidence: `ls /home/node/.ultimate/projects/workspace-c52ddf65/wire/16080` returns `No such file or directory`; that folder holds 291 conversation folders, the lowest id 64.
+- Other claims: 4 hold, 2 not checked.
+- Title: the title and the description agree.
+
+Paths checked: `server/harness.ts`, `extensions/keep-warm/server.ts`, `extensions/conversations/summary.ts`, `extensions/lineage/server.ts`, `lib/agents.ts`, `lib/context-usage.ts`, `extensions/wire/server.ts`, `extensions/fast/server.ts`.
+
+Context:
+- Today: `server/harness.ts` sets no `cacheRetention`, so every `anthropic` generation resolves to `short` and sends `{type:"ephemeral"}`. `extensions/keep-warm` still runs a minute timer (`TICK = 60_000`) behind the `hourLong()` gate, and the user settings disable it. `extensions/conversations/summary.ts:289` and `extensions/lineage/server.ts:198` ask for `cacheRetention: 'none'`, and `lib/context-usage.ts:65` reads `cacheWrite1h`.
+- The task cites `HarnessSettings.stream.cacheRetention` at `types.d.ts:597`; `grep -n cacheRetention node_modules/@earendil-works/pi-durable/dist/harness/types.d.ts` returns line 594.
+- The upstream section holds: `git merge-base --is-ancestor 81a178cb HEAD` returns no, and the same check for `f54d8397` returns no, while `cba8151e` returns yes. There is no `upstream` remote: `git remote -v` lists `origin` only, so those commits are objects without a ref.
+- ULT-23 (To refine) and ULT-39 (To refine) only place ULT-48 in m-2: "m-2 fits, because ULT-11 (the usage chip), ULT-39 (throttle on a rate limit), ULT-44 (virtual limits) and ULT-48 share the subject of limits and usage." No task leaves work to this one.
+- related: ULT-23 and ULT-39, which name `server/harness.ts` for other outcomes; ULT-69 (Done) named `extensions/fast`.
+- Milestone: m-2 "Usage and limits"; it fits, because ULT-11 (the usage chip), ULT-39 and ULT-44 sit in it and share the subject of usage and limits.
+
+Suggestions:
+- type: `spike`, because the first check must show `ephemeral_1h_input_tokens` above zero, and the task ends with a report if the server downgrades a direct OAuth request.
+
+Questions for the user:
+- Where must the one-hour tier be switched on: the user's shell, the start scripts in `/repo`, or the project settings? The running server has no `PI_CACHE_RETENTION` and starts from `/usr/local/bin/ultimate-entrypoint`, and only the user knows which start path their host uses.
+- Do side chats and automation conversations count as standing conversations (one hour) or as branches (five minutes)? The task names only the standing conversation, branches and subagents, and the code gives every conversation the same harness settings.
+
+Not checked: the gap table and "`cacheWrite1h` is 0 in every conversation", because `ultimate.doc('pi.usage')` reports `cacheRead` and `cacheWrite` only, with no one-hour breakdown, and no command here queries the stored assistant messages; the four `cache_control` markers of the captured request, because the file is absent; the text of the upstream commits, because only their ancestry was checked.
+<!-- SECTION:NOTES:END -->
