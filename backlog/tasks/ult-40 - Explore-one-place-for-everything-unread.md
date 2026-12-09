@@ -4,10 +4,11 @@ title: Explore one place for everything unread
 status: To refine
 assignee: []
 created_date: '2026-12-06T15:02:50Z'
-updated_date: '2026-12-09T19:48:01Z'
+updated_date: '2026-12-09T23:57:53Z'
 labels:
   - ui
   - messages
+milestone: m-6
 dependencies: []
 priority: medium
 type: spike
