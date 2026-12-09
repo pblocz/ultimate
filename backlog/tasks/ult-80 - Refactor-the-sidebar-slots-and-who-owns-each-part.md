@@ -1,11 +1,10 @@
 ---
 id: ULT-80
-title: >-
-  Refactor the sidebar slots so each part has one owner and a name that matches
-  its place
+title: Refactor the sidebar slots and who owns each part
 status: To refine
 assignee: []
 created_date: '2026-12-09T23:35:25Z'
+updated_date: '2026-12-09T23:35:30Z'
 labels:
   - ui
   - sidebar
