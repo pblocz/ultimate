@@ -4,9 +4,11 @@ title: Pin a conversation to the top of the sidebar
 status: To refine
 assignee: []
 created_date: '2026-12-09T21:09:38Z'
+updated_date: '2026-12-09T21:11:00Z'
 labels:
   - ui
   - sidebar
+milestone: m-6
 dependencies: []
 priority: medium
 type: feature
