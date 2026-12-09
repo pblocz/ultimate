@@ -10,6 +10,9 @@ milestone: m-3
 dependencies: []
 type: bug
 ordinal: 88000
+complexity: 3
+effort: 3
+uncertainty: 4
 ---
 
 ## Description
