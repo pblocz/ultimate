@@ -14,6 +14,9 @@ references:
 priority: medium
 type: bug
 ordinal: 65000
+complexity: 2
+effort: 2
+uncertainty: 3
 ---
 
 ## Description
