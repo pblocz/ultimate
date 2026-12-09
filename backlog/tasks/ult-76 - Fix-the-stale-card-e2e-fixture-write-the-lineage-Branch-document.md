@@ -1,10 +1,10 @@
 ---
 id: ULT-76
 title: 'Fix the stale-card e2e fixture: write the lineage Branch document'
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-09T03:03:55Z'
-updated_date: '2026-12-09T03:07:21Z'
+updated_date: '2026-12-09T03:10:20Z'
 labels: []
 milestone: m-1
 dependencies: []
@@ -55,18 +55,18 @@ Refine this task before implementation.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The fixture `concluding()` in `extensions/workspaces/test/e2e/workspaces-integration.test.ts` writes the lineage `Branch` document, so the five stale-card tests pass. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts -t "stale card"` passes 5 of 5.
-- [ ] #2 The whole file still passes. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` passes 131 of 131.
-- [ ] #3 No product code changes: only the e2e test file changes. Check: `git diff --name-only` names only `extensions/workspaces/test/e2e/workspaces-integration.test.ts`.
-- [ ] #4 A predicate change fails at the fixture, not as a timeout. Check: the guard in `staleCard()` names the missing `Branch` document when the conversation carries none.
+- [x] #1 The fixture `concluding()` in `extensions/workspaces/test/e2e/workspaces-integration.test.ts` writes the lineage `Branch` document, so the five stale-card tests pass. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts -t "stale card"` passes 5 of 5.
+- [x] #2 The whole file still passes. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` passes 131 of 131.
+- [x] #3 No product code changes: only the e2e test file changes. Check: `git diff --name-only` names only `extensions/workspaces/test/e2e/workspaces-integration.test.ts`.
+- [x] #4 A predicate change fails at the fixture, not as a timeout. Check: the guard in `staleCard()` names the missing `Branch` document when the conversation carries none.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -82,3 +82,24 @@ Implementation evidence, commit 47b5230f (only `extensions/workspaces/test/e2e/w
 
 The write in `concluding()` is `{ from: ROOT_CONVERSATION_ID, at: 0, intent: 'test' }`, the same shape `extensions/watchdog/test/watchdog.test.ts` uses.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as `48fb37c8` on `ulti-agent-main` in `/repo/src` (merge of `47b5230` from #75133). Not pushed.
+
+**What changed:** one test file, `extensions/workspaces/test/e2e/workspaces-integration.test.ts`, 12 lines.
+- `concluding()` writes the lineage `Branch` document next to its `Started.by` write, with a comment saying why.
+- `staleCard()` guards the wait: it names the missing `Branch` document instead of timing out when a future predicate change drops it.
+
+No product code changed. `extensions/watchdog/quiet.ts` and `extensions/lineage/` are untouched, because ULT-64.2's rule stands: the lineage `Branch` document marks a branch, not its starter record.
+
+**Evidence on the landed tree:**
+- `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts`: 131 of 131 passed in 23.7 seconds, the five stale-card tests included. Before the change, from the same command, 5 failed at 31 seconds each.
+- `git diff --name-only`: this task's ledger record and the e2e test file only.
+- Criterion 4: the guard is in `staleCard()` and names the document.
+
+**Divergence:** none.
+
+**Follow-up, outside this task:** these five were the only reason the Workspaces e2e set stayed out of `lander.checks`. The first landing after I wired one check for `/repo/src` failed with exit 127 because the lander's own checkout had no `node_modules`; the branch ran the configured setup there, and the check then passed at the merged tip. The folder entry needs `isolates.worktree.setup` so a fresh lander checkout installs by itself.
+<!-- SECTION:FINAL_SUMMARY:END -->
