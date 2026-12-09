@@ -4,6 +4,7 @@ title: Triage the whole backlog in a broad first pass
 status: To refine
 assignee: []
 created_date: '2026-12-09T02:31:49Z'
+updated_date: '2026-12-09T20:04:32Z'
 labels:
   - backlog
   - skills
@@ -68,3 +69,46 @@ No acceptance criteria yet. This task is in `To refine`.
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+## Triage 2026-12-09, checked at 82edf0dc
+
+Origin: #57808, "Okay, let's call it backlog triage then. So I was thinking ... to implement some kind of dedicated triage skill and maybe later an automation that will do this first pass ...", and "So it should be as a hands-off thing, it should be recording on the task itself as on the node as a proposal. So it can be reviewed during the refinement" (entry 74175, `ultimate.entries(57808, { before: 74190 })`). Created in cd18ee2d. Siblings: none.
+
+Record: type none; no criteria and no plan; 4 open points in the task.
+
+Estimate: complexity 3, effort 3, uncertainty 4; likely split.
+- The change touches `extensions/backlog/skills/triage-task/` (the skill and its script) and the untracked draft at `/home/node/.ultimate/skills/triage-task/`, which is two owner folders. All 4 open points need the user.
+
+Claims tested:
+- "Nothing reads the whole ledger": false. Evidence: `grep -n -i 'milestone\|relationship' extensions/backlog/skills/refine-task/SKILL.md` prints line 46, "Read the board with `ultimate.action('backlog', 'board')`: it lists the statuses, the tasks and the milestones"; and `grep -l '^## Triage' backlog/tasks/*.md | wc -l` returns 41, so a broad first pass already runs on this board, one task at a time.
+- "a pass over 46 open tasks can make up to 46 commits": false today. Evidence: `grep -h '^status:' backlog/tasks/*.md | sort | uniq -c` prints 47 "To refine" and 41 "Done", so the board holds 47 open tasks.
+- "`extensions/backlog/skills/ledger/SKILL.md` is tracked in the extension now": holds. Evidence: `git ls-files extensions/backlog/skills/` lists that file.
+- "ULT-31 says 'The skill is not in the extension: it is the project skill'": holds. Evidence: `grep -n 'is not in the extension'` on the ULT-31 task prints line 26 with that sentence; its own triage note at line 54 already marks the sentence false.
+- "ULT-56 covers related code for a newly created task only": holds. Evidence: `sed -n '1,40p'` of the ULT-56 task prints "An automated step that runs when a task is created."
+- "ULT-8, ULT-56 and ULT-67 already hold parts of this work": holds. Evidence: ULT-67 holds `status: Done`, and `extensions/backlog/skills/refine-task/SKILL.md:58` holds the section "Check the relationships and the milestone".
+- "No acceptance criteria yet. This task is in `To refine`": holds. Evidence: the task-context script prints `RECORD: criteria 0/0 checked; Definition of Done 0/4 checked; plan no` and `status: To refine`.
+- Title: the title and the description agree.
+
+Paths checked: `extensions/backlog/skills/ledger/SKILL.md`, `extensions/backlog/skills/refine-task/SKILL.md`, `extensions/backlog/skills/`.
+
+Context:
+- Today: `extensions/backlog/skills/` holds only `ledger` and `refine-task`, and `git ls-files | grep -i triage` lists only this task file. A triage skill does exist outside the checkout, at `/home/node/.ultimate/skills/triage-task/SKILL.md` with `scripts/task-context.mjs`; `git log` shows 42 commits named "Ledger: triage", and 41 tasks hold a `## Triage` note.
+- ULT-8 (To refine) leaves the automation to itself and the pass to this task: "ULT-75 (To refine) leaves the automation to this task: 'The trigger: the user asks, or an automation runs it. ULT-8 explores the automation.'"
+- Decided: "it should be recording on the task itself as on the node as a proposal. So it can be reviewed during the refinement" (#57808, entry 74175).
+- related: ULT-56, the same pre-refinement gathering step with a different unit (one new task, not the whole board).
+- related: ULT-8, the automation trigger around ledger tasks; this task holds the pass itself.
+- related: ULT-67 (Done), the relationship and milestone check, which now runs inside refinement and not on the whole board.
+- Milestone: m-0 "Backlog extension"; it fits, because ULT-56, ULT-67 and ULT-31 in it share the owner folder `extensions/backlog` and the subject of this task.
+
+Suggestions:
+- type: `feature`, because the task has no type and the configured types hold `feature` for a new capability; it becomes an `epic` only if the user approves the parent option in open point 1.
+
+Questions for the user:
+- The draft skill at `/home/node/.ultimate/skills/triage-task/` and its 41 `## Triage` notes already do this pass. Is that draft the work of this task, so the task is now to land it in `extensions/backlog/skills/`, or does this task start a new design? The code and the ledger do not record who wrote the draft or which task holds it.
+- The draft writes a note even when a task has no proposal (Step 8: "If the task has nothing to report, still write the note"), and this task says "A task with no proposal gets no note". Which rule stands? Both are in writing today and the facts do not settle it.
+
+Not checked: no repro, because the task is not a bug. The 12 checks under "The checks in this task" were not tested against the board, because each one is a check that the future skill must run, not a statement about the code today. `scripts/task-context.mjs` was not run from the ledger checkout as a test of the draft. The 42 triage commits were counted, not read one by one.
+<!-- SECTION:NOTES:END -->
