@@ -4,7 +4,7 @@ title: 'Scoped task workflow: refine, approve, implement, audit'
 status: To refine
 assignee: []
 created_date: '2026-12-06T14:04:16Z'
-updated_date: '2026-12-06T16:29:35Z'
+updated_date: '2026-12-09T19:41:41Z'
 labels:
   - workflow
 milestone: m-0
@@ -99,4 +99,44 @@ Start decisions from #17425:
 3. Core changes (ULT-34.4, ULT-34.6, ULT-34.8) are small generic extension points that do nothing until used. The policy (audit gate, refinement skill, task link) lives in the backlog extension.
 4. Process tasks first (ULT-34.3, 34.1, 34.2, 34.8). The mechanics (34.4 to 34.7) start after the process has run on a few tasks.
 5. Each task runs in its own branch.
+
+## Triage 2026-12-09, checked at f8161b51
+
+Origin: #17425, "The entry point is always an idea from me, as I want to record it to not forget, but this means that the backlog mixes ideas and defined tasks.", and "I want to avoid scope creep that has been happening a lot". Created in 354181c38. Siblings: ULT-34.1 to ULT-34.8 (same commit), ULT-34.9 (later create in the same conversation).
+
+Record: type epic; no criteria and no plan; no open points in the task.
+Children: 11 of 13 Done; open: ULT-34.8, ULT-34.9. Both open children have all their dependencies Done (ULT-34.8: ULT-34.2, ULT-50; ULT-34.9: ULT-34.5, ULT-34.7).
+
+Estimate: complexity 3, effort 4, uncertainty 4; likely split.
+- The two open children span three owner folders: `extensions/coding-workflow/skills` (branch-work, coding-execution, coding-review), `extensions/workspaces` (the divergence string of `workspace submit`) and `extensions/backlog` (closing the task on landing). Neither child holds a criterion or a decision yet, so each needs the user before work starts. The notes say "Each task runs in its own branch", so the work is more than one branch.
+
+Claims tested:
+- "Today all 19 open tasks are ideas without acceptance criteria": false. Evidence: 47 task files carry `status: To refine` (the only open status), and 5 of them hold acceptance criteria: ult-27 7, ult-40 5, ult-36 4, ult-35 4, ult-38 2.
+- "The statuses are `To refine`, `To implement`, `In progress` and `Done`. `In Review` is removed": holds. Evidence: `backlog/config.yml` holds `statuses: ["To refine", "To implement", "In progress", "Done"]`.
+- Rejected "Backlog drafts for ideas: the tool and the board do not support them": false for the CLI. Evidence: `npx backlog draft --help` (1.57.4) lists `list`, `create`, `edit`, `archive`, `promote`; `grep -rni draft extensions/backlog/*.ts` prints nothing, so the reason holds only for the `backlog` tool and the board.
+- Rejected "a description cannot be edited after `milestone add`": holds. Evidence: `npx backlog milestone --help` lists `list`, `add`, `rename`, `remove`, `archive` only.
+- Rejected "the lander cannot ask": holds. Evidence: `grep -n ask extensions/coding-workflow/lander.tsx extensions/coding-workflow/landings.ts` prints nothing.
+- Rejected "the task format is not stable yet": not tested. The task format now names a Files section (`extensions/backlog/skills/refine-task/SKILL.md:144`), so the reason may no longer hold; a test needs the user's judgement.
+- Other claims: 2 hold, 3 not checked.
+- Title: the title claims less, so the task is wider than its name: the 13 children also cover the board UI, the Start branch dialog's model family and the tool's field coverage.
+
+Paths checked: `AGENTS.md`, `docs/`, `extensions/backlog/web.tsx`, `extensions/backlog/audit.ts`, `extensions/backlog/refs.ts`, `extensions/backlog/skills/refine-task/SKILL.md`, `extensions/coding-workflow/skills/branch-work/SKILL.md`, `extensions/coding-workflow/lander.tsx`, `extensions/coding-workflow/landings.ts`, `extensions/workspaces/README.md`.
+
+Context:
+- Today: `backlog/config.yml` holds the four statuses; a card and the detail view offer a "Start branch" button (`extensions/backlog/web.tsx:311,474`); `extensions/backlog/skills/refine-task/SKILL.md` is the refinement step; `extensions/backlog/audit.ts` runs the landing gate `backlog.audit`; the gates and `lander.checks` are documented in `extensions/workspaces/README.md:203,262`.
+- The scope-ask half is still open: `grep -n -i scope extensions/coding-workflow/skills/branch-work/SKILL.md` shows no ask step, and the "Known scope" of ULT-34.8 names `branch-work`, `coding-execution`, `coding-review` and the `workspace submit` divergence string.
+- Decision 3's "Later the board button starts it in a new branch" has landed in ULT-34.10 (Done): `extensions/backlog/web.tsx:311` shows `Start branch for ${task.id}`.
+- Decided: "Process tasks first (ULT-34.3, 34.1, 34.2, 34.8). The mechanics (34.4 to 34.7) start after the process has run on a few tasks." and "Each task runs in its own branch." (implementation notes, from #17425).
+- related: ULT-8 (To refine), the automated workflow around ledger tasks; it says "ULT-34 (scoped task workflow, #17425) is the first concrete part of this exploration".
+- related: ULT-43 (Done), which shares the decision that the branch asks the user and the file `extensions/coding-workflow/skills/branch-work/SKILL.md`.
+- Milestone: m-0 "Backlog extension"; it fits, because 13 of its tasks are these children and the other tasks are the backlog extension's own work.
+
+Suggestions: none.
+
+Questions for the user:
+- Does ULT-34 close when ULT-34.8 and ULT-34.9 land, because 11 of its 13 children are Done and the epic holds no criterion to check?
+- Is the stale count in the problem statement wanted, because it says "Today all 19 open tasks are ideas without acceptance criteria" while 47 tasks are open and 5 hold criteria today?
+- Should the rejected drafts option be reopened, because the Backlog CLI 1.57.4 has `backlog draft create` and `backlog draft promote`?
+
+Not checked: the two research findings (EPIC arXiv 2610.07534, FeatBench arXiv 2509.22237) need the network; the ULT-25 history that the problem statement cites needs its archived task record; the board's milestone rendering is not proven, because `grep -n milestone extensions/backlog/web.tsx | grep -i descr` prints only the tool description line and another renderer may draw a description.
 <!-- SECTION:NOTES:END -->
