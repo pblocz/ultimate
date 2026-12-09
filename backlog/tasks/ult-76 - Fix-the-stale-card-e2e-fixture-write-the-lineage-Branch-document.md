@@ -1,9 +1,10 @@
 ---
 id: ULT-76
 title: 'Fix the stale-card e2e fixture: write the lineage Branch document'
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-09T03:03:55Z'
+updated_date: '2026-12-09T03:04:04Z'
 labels: []
 milestone: m-1
 dependencies: []
@@ -51,6 +52,14 @@ These five are the only reason the Workspaces e2e set cannot join `lander.checks
 
 Refine this task before implementation.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The fixture `concluding()` in `extensions/workspaces/test/e2e/workspaces-integration.test.ts` writes the lineage `Branch` document, so the five stale-card tests pass. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts -t "stale card"` passes 5 of 5.
+- [ ] #2 The whole file still passes. Check: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts` passes 131 of 131.
+- [ ] #3 No product code changes: only the e2e test file changes. Check: `git diff --name-only` names only `extensions/workspaces/test/e2e/workspaces-integration.test.ts`.
+- [ ] #4 A predicate change fails at the fixture, not as a timeout. Check: the guard in `staleCard()` names the missing `Branch` document when the conversation carries none.
+<!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
