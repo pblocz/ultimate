@@ -1,10 +1,10 @@
 ---
 id: ULT-34.13
 title: Show the model family color and the thinking icon in the Start branch dialog
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-08T21:19:23Z'
-updated_date: '2026-12-09T02:32:40Z'
+updated_date: '2026-12-09T02:38:39Z'
 labels:
   - ui
   - ledger
@@ -27,36 +27,36 @@ The Start branch dialog offers the family and the thinking level as two native s
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The dialog renders no native select for the family or the level. Check: `pnpm test extensions/backlog/`, in a case that asserts no element carries the id `backlog-start-branch-family` or `backlog-start-branch-thinking`.
-- [ ] #2 Before the first answer arrives, both triggers are disabled and read `model…` and `thinking…`. Check: the same test holds the first `branchDefaults` read, then resolves it.
-- [ ] #3 The family trigger holds the color dot of the family the answer resolves to. Check: the same test reads the dot's background color.
-- [ ] #4 The family trigger reads `FamilyTitle (provider/modelId)` from the answer, as the composer's model button reads it. Check: the same test reads the trigger's text.
-- [ ] #5 The family list offers `Coordinator default` first, then each family that runs a model, in the families order. Check: the same test opens the list and reads the row texts in order.
-- [ ] #6 Each family row holds its color dot, its title, and `modelId · level`. Check: the same test reads one row's children.
-- [ ] #7 The family list checks the row of the family the answer resolves to, and only that row. Check: the same test reads the check marks.
-- [ ] #8 With no families loaded, the family trigger shows the `CpuIcon` and `provider/modelId`, and the list offers `Coordinator default` only. Check: the same test renders with no families.
-- [ ] #9 With no family and no model, the family trigger shows the `CpuIcon` and `no model`. Check: the same test with an answer that holds an error and no model.
-- [ ] #10 A family change reads `branchDefaults` again with `{family}` and clears the chosen level. Check: the same test checks the `branchDefaults` arguments and the thinking trigger after the change.
-- [ ] #11 While a changed choice is read, the thinking trigger is disabled and the family trigger is not. Check: the same test holds that read.
-- [ ] #12 The thinking trigger renders only when the resolved model reasons, and reads the level the answer holds. Check: the same test with a `reasoning: false` answer, and with a level.
-- [ ] #13 The thinking trigger's brain icon is brand-colored when the level is not `off` and muted at `off`. Check: the same test reads the icon's class.
-- [ ] #14 The thinking list offers the resolved model's `thinkingLevels` with a check on the current one. Check: the same test opens the list and reads the rows.
-- [ ] #15 A level change reads `branchDefaults` again with `{family, thinkingLevel}`. Check: the same test checks the `branchDefaults` arguments.
-- [ ] #16 Start sends the chosen `family` and `thinkingLevel` and leaves out each one not chosen. Check: the same test reads the `startBranch` arguments for a start with both and for a start with neither.
-- [ ] #17 A family whose model has no login here shows the answer's reason and keeps Start disabled. Check: the same test with an answer that holds that error.
-- [ ] #18 At 390x844 the two controls sit on their own rows, the family title reads whole, and Start is inside the viewport. Check: a preview at 390x844; report both triggers' bounds, the family title span's `scrollWidth` and `clientWidth`, and Start's bounds.
-- [ ] #19 The user approved the look of the two controls on a preview screenshot at 390x844 and at the desktop width. Check: the approval card in the implementation conversation.
-- [ ] #20 The Backlog README describes the two controls. Check: read `extensions/backlog/README.md`.
-- [ ] #21 The models README names the dialog where a family shows with its color, and lists the three exports. Check: read `extensions/models/README.md`.
-- [ ] #22 `pnpm check` and `pnpm test extensions/backlog/` pass. Check: run both.
+- [x] #1 The dialog renders no native select for the family or the level. Check: `pnpm test extensions/backlog/`, in a case that asserts no element carries the id `backlog-start-branch-family` or `backlog-start-branch-thinking`.
+- [x] #2 Before the first answer arrives, both triggers are disabled and read `model…` and `thinking…`. Check: the same test holds the first `branchDefaults` read, then resolves it.
+- [x] #3 The family trigger holds the color dot of the family the answer resolves to. Check: the same test reads the dot's background color.
+- [x] #4 The family trigger reads `FamilyTitle (provider/modelId)` from the answer, as the composer's model button reads it. Check: the same test reads the trigger's text.
+- [x] #5 The family list offers `Coordinator default` first, then each family that runs a model, in the families order. Check: the same test opens the list and reads the row texts in order.
+- [x] #6 Each family row holds its color dot, its title, and `modelId · level`. Check: the same test reads one row's children.
+- [x] #7 The family list checks the row of the family the answer resolves to, and only that row. Check: the same test reads the check marks.
+- [x] #8 With no families loaded, the family trigger shows the `CpuIcon` and `provider/modelId`, and the list offers `Coordinator default` only. Check: the same test renders with no families.
+- [x] #9 With no family and no model, the family trigger shows the `CpuIcon` and `no model`. Check: the same test with an answer that holds an error and no model.
+- [x] #10 A family change reads `branchDefaults` again with `{family}` and clears the chosen level. Check: the same test checks the `branchDefaults` arguments and the thinking trigger after the change.
+- [x] #11 While a changed choice is read, the thinking trigger is disabled and the family trigger is not. Check: the same test holds that read.
+- [x] #12 The thinking trigger renders only when the resolved model reasons, and reads the level the answer holds. Check: the same test with a `reasoning: false` answer, and with a level.
+- [x] #13 The thinking trigger's brain icon is brand-colored when the level is not `off` and muted at `off`. Check: the same test reads the icon's class.
+- [x] #14 The thinking list offers the resolved model's `thinkingLevels` with a check on the current one. Check: the same test opens the list and reads the rows.
+- [x] #15 A level change reads `branchDefaults` again with `{family, thinkingLevel}`. Check: the same test checks the `branchDefaults` arguments.
+- [x] #16 Start sends the chosen `family` and `thinkingLevel` and leaves out each one not chosen. Check: the same test reads the `startBranch` arguments for a start with both and for a start with neither.
+- [x] #17 A family whose model has no login here shows the answer's reason and keeps Start disabled. Check: the same test with an answer that holds that error.
+- [x] #18 At 390x844 the two controls sit on their own rows, the family title reads whole, and Start is inside the viewport. Check: a preview at 390x844; report both triggers' bounds, the family title span's `scrollWidth` and `clientWidth`, and Start's bounds.
+- [x] #19 The user approved the look of the two controls on a preview screenshot at 390x844 and at the desktop width. Check: the approval card in the implementation conversation.
+- [x] #20 The Backlog README describes the two controls. Check: read `extensions/backlog/README.md`.
+- [x] #21 The models README names the dialog where a family shows with its color, and lists the three exports. Check: read `extensions/models/README.md`.
+- [x] #22 `pnpm check` and `pnpm test extensions/backlog/` pass. Check: run both.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -156,3 +156,25 @@ Refinement review run twice (independent, isolation none). It found the three he
 
 **Pending:** the task is closed after the landing, by the starter whose card carries it.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as `351b47a3` on `ulti-agent-main` in `/repo/src` (merge of `b92c132` from #71248), four commits. Not pushed.
+
+**What changed:** the Start branch dialog offers the family and the level with the composer's Branch-mode controls.
+- `extensions/backlog/actions.tsx`: a family trigger with the color dot, the title and the model; a list with `Coordinator default` first and each family with its dot, title and `modelId · level`; a thinking trigger with the brain icon, brand-colored unless the level is `off`; a re-read of `coding-workflow.branchDefaults` on each change; the `Model` label above both controls with one shared chevron, the Folder choice included; `family` and `thinkingLevel` sent only when chosen.
+- `extensions/models/ui.tsx`: the three family helpers, exported through `ui.tsx` instead of copied.
+- `extensions/backlog/README.md` and `extensions/models/README.md`: the dialog's controls, and the export list.
+
+**Evidence on the landed tree:**
+- `vp check`: 1141 files formatted, no lint or type error in 1003 files.
+- `test/web/branch-start.test.ts` and the `extensions/models/` tests: 24 passed in 3 files, `branch-start.test.ts` with 22.
+- Criterion 20 and 21: read in the two READMEs.
+- Criterion 19: the user approved the look in the preview round on card 1308, and the preview screenshots came from the branch's throwaway browser run.
+- Scope: no path outside `extensions/backlog`, `extensions/models` and the ledger records.
+
+**Divergence, both from the preview approval round and recorded in this task's notes:** the `Model` label above the two controls, which decision 5 had left out, and the Folder choice drawing the dialog's own chevron so all three choices open the same way. The Folder choice keeps its behaviour; only its arrow is drawn by the dialog.
+
+**Pending:** the `src` pointer commit in `/repo`.
+<!-- SECTION:FINAL_SUMMARY:END -->
