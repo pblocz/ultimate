@@ -3,10 +3,10 @@ id: ULT-77
 title: >-
   Make question cards and reports clear in the refine-task and message-decisions
   skills
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-09T13:48:11Z'
-updated_date: '2026-12-09T13:50:56Z'
+updated_date: '2026-12-09T13:54:18Z'
 labels:
   - workflow
 dependencies: []
@@ -33,23 +33,23 @@ Text in the two skills that agents read when they write a card causes part of th
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `refine-task` names the review step by what it does, and does not contain the term "builder check". Check: `grep -in "builder check" extensions/backlog/skills/refine-task/SKILL.md` prints nothing.
-- [ ] #2 `refine-task` tells the agent to quote a decision, a non-goal or a criterion in an ask or a report, not to give only its number. Check: read the section "The rule for every ask" in `extensions/backlog/skills/refine-task/SKILL.md`: it states this rule.
-- [ ] #3 `refine-task` tells the agent to give the ID, the title and one line on what the task does, in each ask about a related task or a dependency. Check: read the section "Check the relationships and the milestone": it states this rule.
-- [ ] #4 `refine-task` tells the agent to give each non-goal its reason, and the task that owns that work if one does, in the non-goals ask. Check: read Step 5 of `extensions/backlog/skills/refine-task/SKILL.md`: it states this rule.
-- [ ] #5 `refine-task` tells the agent to describe the work that each cut covers, in the ask about cuts. Check: read Step 3 of `extensions/backlog/skills/refine-task/SKILL.md`: it states this rule.
-- [ ] #6 `message-decisions` tells the agent that the card text lets the user answer without other messages: what the decision is about, the facts that the options depend on, and what each option changes, with each task, decision or file given by its content. Check: read the section "Cards and updates" in `extensions/messages/skills/message-decisions/SKILL.md`: it states this rule.
-- [ ] #7 `message-decisions` tells the agent to write each option label in plain words that the user understands without its `detail`. Check: read the section "Cards and updates" in `extensions/messages/skills/message-decisions/SKILL.md`: it states this rule.
-- [ ] #8 The work changes only the two skill files. Check: `git diff --name-only <branch base>..HEAD` lists only `extensions/backlog/skills/refine-task/SKILL.md` and `extensions/messages/skills/message-decisions/SKILL.md`.
-- [ ] #9 The frontmatter of both skills is unchanged. Check: `git diff <branch base>..HEAD -- extensions/backlog/skills/refine-task/SKILL.md extensions/messages/skills/message-decisions/SKILL.md | grep -E '^[-+](name|description):'` prints nothing.
+- [x] #1 `refine-task` names the review step by what it does, and does not contain the term "builder check". Check: `grep -in "builder check" extensions/backlog/skills/refine-task/SKILL.md` prints nothing.
+- [x] #2 `refine-task` tells the agent to quote a decision, a non-goal or a criterion in an ask or a report, not to give only its number. Check: read the section "The rule for every ask" in `extensions/backlog/skills/refine-task/SKILL.md`: it states this rule.
+- [x] #3 `refine-task` tells the agent to give the ID, the title and one line on what the task does, in each ask about a related task or a dependency. Check: read the section "Check the relationships and the milestone": it states this rule.
+- [x] #4 `refine-task` tells the agent to give each non-goal its reason, and the task that owns that work if one does, in the non-goals ask. Check: read Step 5 of `extensions/backlog/skills/refine-task/SKILL.md`: it states this rule.
+- [x] #5 `refine-task` tells the agent to describe the work that each cut covers, in the ask about cuts. Check: read Step 3 of `extensions/backlog/skills/refine-task/SKILL.md`: it states this rule.
+- [x] #6 `message-decisions` tells the agent that the card text lets the user answer without other messages: what the decision is about, the facts that the options depend on, and what each option changes, with each task, decision or file given by its content. Check: read the section "Cards and updates" in `extensions/messages/skills/message-decisions/SKILL.md`: it states this rule.
+- [x] #7 `message-decisions` tells the agent to write each option label in plain words that the user understands without its `detail`. Check: read the section "Cards and updates" in `extensions/messages/skills/message-decisions/SKILL.md`: it states this rule.
+- [x] #8 The work changes only the two skill files. Check: `git diff --name-only <branch base>..HEAD` lists only `extensions/backlog/skills/refine-task/SKILL.md` and `extensions/messages/skills/message-decisions/SKILL.md`.
+- [x] #9 The frontmatter of both skills is unchanged. Check: `git diff <branch base>..HEAD -- extensions/backlog/skills/refine-task/SKILL.md extensions/messages/skills/message-decisions/SKILL.md | grep -E '^[-+](name|description):'` prints nothing.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -93,3 +93,22 @@ Edit the text of the two skills. Keep every step of `refine-task`, its order, it
 <!-- SECTION:NOTES:BEGIN -->
 Approved by the user on 2026-12-09 in #75626 (approval card, message 1333). The user skipped the milestone question, so the task has no milestone. Source: the conversation study in #75626 (data files in /tmp/clarity/, lost when the container is recreated).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed on 2026-12-09 as merge 3db2198 (work commit bc829ce) on ulti-agent-main, from branch #76428. Lander log: #24069. Not pushed. Divergence: None. The branch also rewrote the example card in message-decisions to follow the two new rules; that is in an allowed file.
+
+Evidence, checked in #75626 on the landed commit:
+1. `grep -in "builder check" extensions/backlog/skills/refine-task/SKILL.md` prints nothing. The method table now says "A second agent reviews the draft".
+2. "The rule for every ask" has rule 6: quote a decision, a non-goal or an acceptance criterion, not only its number.
+3. "Check the relationships and the milestone" says: in each ask about a related task or a dependency, give the ID, the title and one line on what that task does.
+4. Step 5, Non-goals: in the non-goals ask, give each non-goal its reason, and the ID, title and role of the task that owns that work.
+5. Step 3: for each cut, describe the work that it covers.
+6. message-decisions, "Cards and updates": the `text` lets the user answer without other messages (the subject, the facts, what each option changes), with each task, decision or file given by its content.
+7. message-decisions, "Cards and updates": each option label is in plain words that the user understands without its `detail`.
+8. `git diff --name-only 3db2198^1..3db2198` lists only the two skill files.
+9. `git diff 3db2198^1..3db2198 -- <both files> | grep -E '^[-+](name|description):'` prints nothing.
+
+The installed copies in /opt/ultimate match the source after the build reload (7db6c77b7fd8). The research behind the task is in /repo docs/reply-clarity-research.md (commit b6892a3).
+<!-- SECTION:FINAL_SUMMARY:END -->
