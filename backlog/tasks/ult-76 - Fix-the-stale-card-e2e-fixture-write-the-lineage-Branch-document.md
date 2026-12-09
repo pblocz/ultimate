@@ -1,10 +1,10 @@
 ---
 id: ULT-76
 title: 'Fix the stale-card e2e fixture: write the lineage Branch document'
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-09T03:03:55Z'
-updated_date: '2026-12-09T03:04:04Z'
+updated_date: '2026-12-09T03:04:08Z'
 labels: []
 milestone: m-1
 dependencies: []
