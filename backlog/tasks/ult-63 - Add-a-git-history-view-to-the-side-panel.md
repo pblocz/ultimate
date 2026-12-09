@@ -1,10 +1,10 @@
 ---
 id: ULT-63
 title: Add a git history view to the side panel
-status: Done
+status: In progress
 assignee: []
 created_date: '2026-12-07T14:24:19Z'
-updated_date: '2026-12-08T23:47:58Z'
+updated_date: '2026-12-09T02:11:55Z'
 labels: []
 milestone: m-3
 dependencies: []
@@ -161,6 +161,8 @@ Implementation evidence for the approved task, in 65843077 and 6be33407.
 Divergences from the approved plan: the lane test is test/web/lanes.test.ts and the module is lanes.tsx, because a node-project test cannot import a browser .tsx module under project references, and the web file list holds .tsx files, so no tsconfig change is needed and none was made. The drawing folds lanes past the fourth, and one read is capped at 2000 commits. The date pads the day to two digits but the order of day and month follows the browser locale. The panel gates its read on usePanels().open, because the SDK exports no useRegionOpen; it is the same value.
 
 Review: an independent reviewer read 393d4bbe..65843077 and reported NEEDS CHANGES on the Load more page size (fixed in 6be33407, with a test) and four non-blocking findings (the list blanking during a page load, fixed with keptFor; the ambiguous short upstream ref, now @{upstream}; the cap's dead button, fixed; the cost of --topo-order on every poll, kept for a deterministic lane order and named here).
+
+Follow-up from the user after the first landing, in a75424a0: the lane lines of two rows were dashed, and a long author name and email hid the date on a phone. The drawing now fills the height of its row, with a round dot outside the SVG, and the row's meta line reads the hash, the date, then the name and email, so the email is what a narrow row cuts. The task is opened again for this change and needs closing after it lands.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
