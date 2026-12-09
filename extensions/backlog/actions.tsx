@@ -706,39 +706,56 @@ function StartBranchSession({
           </div>
         </dl>
         <Field htmlFor="backlog-start-branch-folder" label="Folder">
-          <select
-            className={input}
-            disabled={reading}
-            id="backlog-start-branch-folder"
-            onChange={(event) => setChosen(event.target.value)}
-            value={selected?.path ?? ''}
-          >
-            {(list ?? [{ path: '', name: 'Project root' }]).map((folder) => (
-              <option key={folder.path} value={folder.path}>
-                {folder.name}
-              </option>
-            ))}
-          </select>
+          {/* The dialog's own chevron, so the folder and the two controls below it open the same way. */}
+          <div className="relative">
+            <select
+              className={cn(input, 'appearance-none pr-7')}
+              disabled={reading}
+              id="backlog-start-branch-folder"
+              onChange={(event) => setChosen(event.target.value)}
+              value={selected?.path ?? ''}
+            >
+              {(list ?? [{ path: '', name: 'Project root' }]).map((folder) => (
+                <option key={folder.path} value={folder.path}>
+                  {folder.name}
+                </option>
+              ))}
+            </select>
+            {/* 11px is the two controls' own 1px border plus their 2.5 padding, so all three chevrons line up. */}
+            <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-[11px] size-3 -translate-y-1/2 text-muted-foreground" />
+          </div>
         </Field>
-        <div className="flex flex-col gap-2">
-          <FamilyChoice
-            answer={answer}
-            onChange={(next) => {
-              // Another family brings its own level, which the answer reports once it is read.
-              setFamily(next)
-              setLevel(undefined)
-            }}
-          />
-          {(!answer || model?.reasoning) && (
-            <ThinkingChoice
-              // A held answer carries the level of the family the user has already left: take no level from it.
-              disabled={defaults.loading}
-              level={thinking}
-              levels={model?.thinkingLevels ?? []}
-              loading={!answer}
-              onChange={setLevel}
+        <div className="flex flex-col gap-1.5">
+          <span
+            className="text-[12.5px] font-medium text-foreground/90"
+            id="backlog-start-branch-model"
+          >
+            Model
+          </span>
+          <div
+            aria-labelledby="backlog-start-branch-model"
+            className="flex flex-col gap-2"
+            role="group"
+          >
+            <FamilyChoice
+              answer={answer}
+              onChange={(next) => {
+                // Another family brings its own level, which the answer reports once it is read.
+                setFamily(next)
+                setLevel(undefined)
+              }}
             />
-          )}
+            {(!answer || model?.reasoning) && (
+              <ThinkingChoice
+                // A held answer carries the level of the family the user has already left: take no level from it.
+                disabled={defaults.loading}
+                level={thinking}
+                levels={model?.thinkingLevels ?? []}
+                loading={!answer}
+                onChange={setLevel}
+              />
+            )}
+          </div>
         </div>
         {folders.error && (
           <p className="text-[12px] leading-snug text-error" role="alert">
