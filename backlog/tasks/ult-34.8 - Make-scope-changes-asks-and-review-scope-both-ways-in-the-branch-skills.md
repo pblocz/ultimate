@@ -15,6 +15,9 @@ parent_task_id: ULT-34
 priority: high
 type: docs
 ordinal: 42000
+complexity: 4
+effort: 3
+uncertainty: 4
 ---
 
 ## Description
