@@ -11,6 +11,9 @@ labels:
 dependencies: []
 priority: medium
 ordinal: 19000
+complexity: 3
+effort: 3
+uncertainty: 4
 ---
 
 ## Description
