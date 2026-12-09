@@ -17,6 +17,9 @@ parent_task_id: ULT-34
 priority: low
 type: enhancement
 ordinal: 46000
+complexity: 3
+effort: 3
+uncertainty: 4
 ---
 
 ## Description
