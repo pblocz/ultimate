@@ -11,6 +11,9 @@ labels:
 milestone: m-1
 dependencies: []
 ordinal: 72000
+complexity: 3
+effort: 3
+uncertainty: 3
 ---
 
 ## Description
