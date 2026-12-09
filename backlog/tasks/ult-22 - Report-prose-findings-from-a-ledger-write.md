@@ -12,6 +12,9 @@ dependencies:
   - ULT-18
 priority: low
 ordinal: 22000
+complexity: 2
+effort: 3
+uncertainty: 4
 ---
 
 ## Description
