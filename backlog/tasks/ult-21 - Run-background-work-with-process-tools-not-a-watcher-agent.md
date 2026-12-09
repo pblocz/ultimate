@@ -4,7 +4,7 @@ title: Run background work with process tools, not a watcher agent
 status: To refine
 assignee: []
 created_date: '2026-12-05T23:52:42Z'
-updated_date: '2026-12-06T16:29:33Z'
+updated_date: '2026-12-09T19:37:35Z'
 labels:
   - automation
   - tools
@@ -42,3 +42,45 @@ Out of scope until decided: replacing the watcher for its repair behaviour, and 
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+## Triage 2026-12-09, checked at 0a28f202
+
+Origin: #11229, "create a task to have a mechanism similar to pi-subtasks to have tools for bg_run bg_status bg_kill, etc to run things on the background, or have purely script automation, not the bodged solution right now that created an agent to create a script" (the description already quotes this message). Created in 6767b5f1c. Siblings: none (that commit created only ULT-21).
+
+Record: type none; no criteria and no plan; no numbered open points, but 5 research points and 2 allowed directions in the description.
+
+Estimate: complexity 4, effort 4, uncertainty 4; likely split.
+- The smallest plausible change touches extensions/automations (`supervisor.ts`, `server.ts`, `README.md`), `lib/process-group.ts`, and either a new extension for the tool surface or the host's cleanup: three owner folders.
+
+Claims tested:
+- "There is no process tool: `bg_run`, `bg_status`, `bg_kill` and similar appear nowhere in `/repo/src`": holds. Evidence: `grep -rn -E 'bg_run|bg_status|bg_kill|bg_list' .` matches only the ULT-21 task file, and the names passed to `defineTool({...})` in `extensions/*/server.ts` are automation, backlog, browser, codemode, compact, debug, goal, instance, mcp, memory, note, notify, plan, remember, restart, screenshot, setup, subagent, todo, voice_*, web_fetch, web_search, workspace.
+- "to run something in the background today, the only route is a script automation": false. Evidence: the bash call `nohup sh -c 'sleep 20; echo survived > /tmp/triage-21/marker' >/tmp/triage-21/out.log 2>&1 & echo started` returns `started`, then `pgrep -af 'sleep 20'` still lists the process 3 s later and `/tmp/triage-21/marker` holds `survived` 18 s later, so a command runs on after the call, with no record, status or kill.
+- "A watcher copies its model and tools from the caller": false. Evidence: `extensions/automations/agents/watcher.md:2-4` sets `family: tiny` and `tools: [read, write, edit, bash, automation]`, `supervisor.ts:285-288` loads that definition, and `/opt/ultimate/docs/subagents.md:10` lists `watcher` on the tiny family, so model and tools come from the definition file.
+- "`automation` has `run`, `runs`, `log`, `abort`, `pause`, `resume`": holds. Evidence: `extensions/automations/server.ts:137-152` lists `run`, `runs`, `log`, `abort`, `pause`, `resume` among its operations.
+- "Scripts live in `~/.ultimate/automations/<project>/<id>/` with an executable `run`, `state/`, `output.log` ... and `pid`": holds. Evidence: `extensions/automations/README.md:112` states it, and `find ~/.ultimate/automations` shows `run`, `output.log` and `state` in `workspace-c52ddf65/A3/`.
+- "`FIRE` triggers the automation; `DONE [text]` and exit 0 stop it; any other unplanned exit wakes the watcher, and the third failure escalates": holds. Evidence: `extensions/automations/README.md:30-32`.
+- "Inspection and control exist for automations, not for arbitrary processes": holds. Evidence: `extensions/automations/server.ts:137-152` holds the automation operations, and the bash tool at `extensions/coding-tools/server.ts:176` runs a command to its end and keeps no handle on it.
+- "`extensions/automations/agents/watcher.md` is a `watcher` agent whose only job is to write the `run` script, test it until one line prints FIRE, and repair it when it fails": holds. Evidence: `git ls-files extensions/automations/agents/` returns the file, and its body says "You own one script automation."
+- Title: the title claims more than the description or the code shows. It presumes the process-tool direction ("not a watcher agent"), while the description allows both directions and keeps replacing the watcher out of scope.
+
+Paths checked: `extensions/automations/agents/watcher.md`, `extensions/automations/supervisor.ts`, `extensions/automations/server.ts`, `extensions/automations/README.md`, `extensions/coding-tools/server.ts`, `lib/process-group.ts`.
+
+Context:
+- Today: `extensions/automations/supervisor.ts` starts a script with `spawnGroup` from `lib/process-group.ts`, records its pid file, holds output until the `Started` event, and stops the process group on pause or restart (`supervisor.ts:359-375`, `505-545`). The bash tool (`extensions/coding-tools/server.ts:176`) runs a command to its end and kills it on a cancel or a steer (`untilStopped`, line 79).
+- No task leaves work to this task: MENTIONS is empty.
+- related: ULT-59, the automations folder and where a script starts, with a different outcome.
+- related: ULT-72, the bash tool card in `extensions/coding-tools`, with a different outcome.
+- Milestone: none; m-4 fits, because its title is "Improvements to tools" and it holds ULT-49, ULT-66 and ULT-72, all about agent tools.
+
+Suggestions:
+- milestone: m-4 "Improvements to tools", because it holds the tasks about agent tool surfaces (ULT-49, ULT-66, ULT-72) and this task adds one.
+
+Questions for the user:
+- Which direction does the task take: process tools, pure script automation, or both, because the description allows both and the title presumes the first?
+- Does the `nohup` route through the bash tool already cover part of the need, because a backgrounded command survives the bash call but gives no status, no kill and no owner?
+
+Not checked: I did not read the e2e tests under `extensions/automations/test/`; I did not check how a process would be owned and cleaned up when a conversation concludes or the host restarts; the task holds no acceptance criteria, so there are none to test.
+<!-- SECTION:NOTES:END -->
