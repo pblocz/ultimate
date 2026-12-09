@@ -8,12 +8,14 @@
  * that has not settled.
  */
 import { createElement as h } from 'react'
-import type { ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { BrainIcon, CheckIcon, CpuIcon } from 'lucide-react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { Api } from '@/sdk/api.ts'
 import { createReads } from '@/sdk/reads.ts'
 import type { Store } from '@/sdk/store.ts'
+import { FamilyDot } from '@ultimate/ext/models/families.tsx'
 import type { Board as BoardData, TaskDetail, TaskSummary } from '../../refs.ts'
 
 type Recorded = { type: unknown; props: Record<string, unknown> }
@@ -24,6 +26,8 @@ const state = vi.hoisted(() => ({
   records: [] as Recorded[],
   /** The dialogs of the last render: whether each was open, and how it reports a dismissal. */
   dialogs: [] as { open: boolean; dismiss: (open: boolean) => void }[],
+  /** The two triggers of the last render, with the click the popover gives each one. */
+  triggers: [] as { label: string; onClick: () => void }[],
   /** Component state and refs, by the place that holds them: a render is the only commit this suite has. */
   slots: new Map<string, unknown>(),
   refs: new Map<string, { current: unknown }>(),
@@ -170,14 +174,57 @@ vi.mock('@/sdk', async () => ({
 }))
 vi.mock('@ultimate/ext/workspaces/ui.tsx', () => ({ LandingCardAdditions: {} }))
 vi.mock('@ultimate/ext/models/ui.tsx', async () => {
-  // The extension's real family helpers, so the list, its order and its titles stay the models extension's own.
-  const { runsOn } = await import('@ultimate/ext/models/families.tsx')
+  // The extension's real family pieces, so the list, its order, its titles and its dots stay the models extension's own.
+  const families = await import('@ultimate/ext/models/families.tsx')
   // The families reach a page as one shared copy: this case gives the dialog the ones it should offer.
-  return { runsOn, useFamilies: () => state.families }
+  return {
+    FamilyDot: families.FamilyDot,
+    familyOf: families.familyOf,
+    modelIdOf: families.modelIdOf,
+    runsOn: families.runsOn,
+    thinkingOf: families.thinkingOf,
+    useFamilies: () => state.families,
+  }
 })
 vi.mock('@/components/ai/message', () => ({
   MessageResponse: ({ children }: { children: ReactNode }) => children,
 }))
+// The lists the two controls open: the popover hands its trigger the click a person gives it, and draws its content
+// only while it is open, so a closed list creates no rows.
+vi.mock('@/components/ui/popover', async () => {
+  const { cloneElement, createContext, createElement, useContext } = await import('react')
+  const Shown = createContext<{ open: boolean; set: (next: boolean) => void }>({
+    open: false,
+    set: () => {},
+  })
+  return {
+    Popover: ({
+      open,
+      onOpenChange,
+      children,
+    }: {
+      open?: boolean
+      onOpenChange?: (open: boolean) => void
+      children: ReactNode
+    }) =>
+      createElement(
+        Shown.Provider,
+        { value: { open: Boolean(open), set: (next: boolean) => onOpenChange?.(next) } },
+        children,
+      ),
+    PopoverTrigger: ({ children }: { children: ReactElement<Record<string, unknown>> }) => {
+      const { open, set } = useContext(Shown)
+      const onClick = () => set(!open)
+      state.triggers.push({
+        label: String(children.props['aria-label']),
+        onClick,
+      })
+      return cloneElement(children, { onClick })
+    },
+    PopoverContent: ({ children }: { children: ReactNode }) =>
+      useContext(Shown).open ? createElement('div', { 'data-popover': '' }, children) : null,
+  }
+})
 // The dialog's portal needs a DOM: render its body where it stands, and keep the dismissal it reports.
 vi.mock('@/components/ui/dialog', () => ({
   Dialog: ({
@@ -265,7 +312,7 @@ const checkout = { ledger: '/project/planning/backlog', checkout: src.path, bran
  * follows Pi's model, and the last one runs no model at all. */
 const familyList = {
   families: [
-    { name: 'review', color: 'violet', model: 'faux/faux-3' },
+    { name: 'review', color: 'violet', model: 'faux/faux-3', thinking: 'high' },
     { name: 'default', color: 'sky', follows: 'openai/faux-0' },
     { name: 'unused', color: 'amber' },
   ],
@@ -316,6 +363,7 @@ const startCalls = () =>
 function render() {
   state.records.length = 0
   state.dialogs.length = 0
+  state.triggers.length = 0
   const html = renderToStaticMarkup(h(Surface))
   for (const effect of state.effects.splice(0)) {
     const release = effect()
@@ -343,8 +391,11 @@ function remount() {
 
 function textOf(children: unknown): string {
   if (typeof children === 'string') return children
+  if (typeof children === 'number') return String(children)
   if (Array.isArray(children)) return children.map(textOf).join('')
-  return ''
+  // The elements a control draws carry their own children, which this render created.
+  const element = children as { props?: { children?: unknown } } | null | undefined
+  return element?.props ? textOf(element.props.children) : ''
 }
 /** The one host control that carries this `aria-label`, as a click reaches it. */
 function control(label: string) {
@@ -352,7 +403,34 @@ function control(label: string) {
     (item) => typeof item.type === 'string' && item.props['aria-label'] === label,
   )
   expect(found, `no single control labelled ${label}`).toHaveLength(1)
-  return found[0].props as { onClick: () => void; disabled?: boolean }
+  return found[0].props as { onClick: () => void; disabled?: boolean } & Record<string, unknown>
+}
+/** The elements a control draws, in the order it draws them: a row's check, its dot and its two texts. */
+function parts(props: Record<string, unknown>) {
+  const flatten = (children: unknown): Recorded[] =>
+    Array.isArray(children)
+      ? children.flatMap((child) => flatten(child))
+      : children && typeof children === 'object'
+        ? [children as Recorded]
+        : []
+  return flatten(props.children)
+}
+/** The click the popover gives one of the two controls, which is how a person opens its list. */
+function trigger(label: string) {
+  const found = state.triggers.filter((item) => item.label === label)
+  expect(found, `no single trigger labelled ${label}`).toHaveLength(1)
+  return found[0].onClick
+}
+/** Open one of the two lists, then render what the dialog shows with it open. */
+function openList(label: string) {
+  trigger(label)()
+  return render()
+}
+/** The rows of an open list, by the marker each carries, in the order the list shows them. */
+function rows(marker: 'data-family' | 'data-level') {
+  return state.records.filter(
+    (item) => item.type === 'button' && typeof item.props[marker] === 'string',
+  )
 }
 /** The one button that reads this, which is how the dialog's own controls are named. */
 function button(text: string) {
@@ -383,17 +461,7 @@ function select() {
     onChange: (event: { target: { value: string } }) => void
   }
 }
-/** One of the dialog's native selects by its id: the folder, the model family, or the thinking level. */
-function picker(id: string) {
-  const found = state.records.filter((item) => item.type === 'select' && item.props.id === id)
-  expect(found, `no single select ${id}`).toHaveLength(1)
-  return found[0].props as {
-    value: string
-    disabled?: boolean
-    onChange: (event: { target: { value: string } }) => void
-  }
-}
-/** The options of one of the dialog's selects, as it lists them: a select's children are its options. */
+/** The options of the folder select, as it lists them: a select's children are its options. */
 function choicesOf(id: string) {
   const found = state.records.filter((item) => item.type === 'select' && item.props.id === id)
   expect(found, `no single select ${id}`).toHaveLength(1)
@@ -410,10 +478,14 @@ function choicesOf(id: string) {
   }))
 }
 const options = () => choicesOf('backlog-start-branch-folder')
-const familySelect = () => picker('backlog-start-branch-family')
-const thinkingSelect = () => picker('backlog-start-branch-thinking')
 const defaultsCalls = () =>
   calls().filter(([ref]) => ref.name === 'branchDefaults').map(([, args]) => args)
+/** The dots a family draws, as the background colors the page rendered. */
+function dotColors() {
+  return state.records
+    .filter((item) => item.type === 'span' && item.props['aria-hidden'] === true)
+    .map((item) => String((item.props.style as { backgroundColor?: string }).backgroundColor))
+}
 
 /** Render, let every read answer, render what the page shows once they have, and let that answer land too. */
 async function draw() {
@@ -433,14 +505,14 @@ async function openStart(task: string) {
 }
 
 /**
- * Choose the value of one of the dialog's selects, then let the read its change starts answer and render what the
- * dialog shows: a change renders first, and its read answers after it.
+ * Choose a row of an open list, then let the read its change starts answer and render what the dialog shows: a change
+ * renders first, and its read answers after it.
  */
-async function pick(
-  chosen: () => { onChange: (event: { target: { value: string } }) => void },
-  value: string,
-) {
-  chosen().onChange({ target: { value } })
+async function choose(label: string, marker: 'data-family' | 'data-level', value: string) {
+  openList(label)
+  const row = rows(marker).find((item) => item.props[marker] === value)
+  expect(row, `no row ${value} in the list of ${label}`).toBeDefined()
+  ;(row!.props.onClick as () => void)()
   render()
   await settled()
   return render()
@@ -817,83 +889,142 @@ function answerChoices(args: unknown) {
   }
 }
 
-it('offers Coordinator default, then each family that runs a model, in the families order', async () => {
+it('shows the family the answer resolves to, with the composer’s dot and text, in place of the two selects', async () => {
+  const defaults = deferred<unknown>()
+  answers.branchDefaults = () => defaults.promise
   await openStart(refine.id)
-  expect(choicesOf('backlog-start-branch-family')).toEqual([
-    { value: '', name: 'Coordinator default' },
-    { value: 'review', name: 'Review' },
-    { value: 'default', name: 'Default' },
-  ])
-  expect(familySelect().value).toBe('')
-  // Without the families the page holds, the coordinator default is the only choice, and the start runs on it.
-  state.families = undefined
-  remount()
-  await openStart(implement.id)
-  expect(choicesOf('backlog-start-branch-family')).toEqual([
-    { value: '', name: 'Coordinator default' },
-  ])
-  expect(render()).toContain('Runs on faux/faux-1 at thinking off.')
-  button('Start').onClick()
+  // Before the first answer: both controls are disabled and name what they wait for.
+  expect([control('Model family').disabled, control('Thinking').disabled]).toEqual([true, true])
+  expect(textOf(control('Model family').children)).toBe('model…')
+  expect(textOf(control('Thinking').children)).toBe('thinking…')
+  // One label names both controls, as the user asked on the preview round.
+  expect(
+    state.records.filter((item) => item.type === 'span' && textOf(item.props.children) === 'Model'),
+  ).toHaveLength(1)
+  // No native select offers the family or the level.
+  expect(
+    state.records.filter(
+      (item) =>
+        item.type === 'select' &&
+        ['backlog-start-branch-family', 'backlog-start-branch-thinking'].includes(
+          String(item.props.id),
+        ),
+    ),
+  ).toHaveLength(0)
+  defaults.resolve({ family: 'default', model: { provider: 'faux', modelId: 'faux-1' } })
   await settled()
-  expect(startCalls()[0]).not.toHaveProperty('family')
-  expect(startCalls()[0]).not.toHaveProperty('thinkingLevel')
+  render()
+  // The trigger reads what the composer's model button reads, and holds that family's dot.
+  expect(control('Model family').disabled).toBe(false)
+  expect(textOf(control('Model family').children)).toBe('Default (faux/faux-1)')
+  expect(dotColors()).toEqual(['#38bdf8'])
 })
 
-it('offers the level of the model the choices resolve to, and no level for a model without reasoning', async () => {
-  answers.branchDefaults = async (args) => answerChoices(args)
+it('lists Coordinator default, then each family that runs a model, in the families order, checking the resolved one', async () => {
   await openStart(refine.id)
-  expect(choicesOf('backlog-start-branch-thinking')).toEqual(
-    levels.map((level) => ({ value: level, name: level })),
-  )
-  expect(thinkingSelect().value).toBe('off')
-  // The answer's own level is the one the branch would run at.
+  openList('Model family')
+  expect(rows('data-family').map((row) => row.props['data-family'])).toEqual(['', 'review', 'default'])
+  // Each family row holds its color dot, its title, and the model and level it runs.
+  const review = rows('data-family').find((row) => row.props['data-family'] === 'review')!
+  expect(parts(review.props).find((item) => item.type === FamilyDot)?.props.color).toBe('violet')
+  expect(textOf(review.props.children)).toContain('Review')
+  expect(textOf(review.props.children)).toContain('faux-3 · high')
+  // The list checks the row of the family the answer resolves to, and only that row.
+  expect(rows('data-family').map((row) => row.props['aria-pressed'])).toEqual([
+    undefined,
+    false,
+    true,
+  ])
+  expect(
+    rows('data-family')
+      .slice(1)
+      .map((row) =>
+        String(parts(row.props).find((item) => item.type === CheckIcon)!.props.className),
+      ),
+  ).toEqual(['size-3.5 opacity-0', 'size-3.5 text-brand'])
+})
+
+it('shows the bare model when the page holds no families, and no model at all when the answer has none', async () => {
+  state.families = undefined
+  await openStart(refine.id)
+  // The trigger names the model behind the answer, and its list offers the coordinator default only.
+  expect(textOf(control('Model family').children)).toBe('faux/faux-1')
+  expect(parts(control('Model family')).map((item) => item.type)).toContain(CpuIcon)
+  openList('Model family')
+  expect(rows('data-family').map((row) => row.props['data-family'])).toEqual([''])
+  // No family and no model: the trigger says so, in the composer's warning color.
+  answers.branchDefaults = async () => ({ family: null, error: 'No conversation tree root' })
+  remount()
+  await openStart(implement.id)
+  expect(textOf(control('Model family').children)).toBe('no model')
+  expect(parts(control('Model family')).map((item) => item.type)).toContain(CpuIcon)
+})
+
+it('offers the level the answer holds, colors the brain unless the level is off, and no level for a model without reasoning', async () => {
   answers.branchDefaults = async () => ({
     family: 'default',
     model: { provider: 'faux', modelId: 'faux-1' },
     thinkingLevel: 'low',
   })
+  await openStart(refine.id)
+  expect(textOf(control('Thinking').children)).toBe('low')
+  const brain = () =>
+    String(parts(control('Thinking')).find((item) => item.type === BrainIcon)!.props.className)
+  expect(brain()).toBe('size-3.5 shrink-0 text-brand')
+  // The list offers the resolved model's levels, checking the one the answer holds.
+  openList('Thinking')
+  expect(rows('data-level').map((row) => row.props['data-level'])).toEqual(levels)
+  expect(
+    rows('data-level')
+      .filter((row) => row.props['aria-pressed'] === true)
+      .map((row) => row.props['data-level']),
+  ).toEqual(['low'])
+  // A level of off leaves the brain muted.
+  answers.branchDefaults = async () => ({
+    family: 'default',
+    model: { provider: 'faux', modelId: 'faux-1' },
+  })
   remount()
   await openStart(implement.id)
-  expect(thinkingSelect().value).toBe('low')
+  expect(textOf(control('Thinking').children)).toBe('off')
+  expect(brain()).toBe('size-3.5 shrink-0')
   // A model that does not reason has no level to choose.
   state.models = { models: [model({ reasoning: false })] }
   remount()
   await openStart(refine.id)
-  expect(
-    state.records.filter((item) => item.type === 'select' && item.props.id === 'backlog-start-branch-thinking'),
-  ).toHaveLength(0)
+  expect(state.records.filter((item) => item.props['aria-label'] === 'Thinking')).toHaveLength(0)
 })
 
 it('reads the defaults again on each change: a family clears the level, a level keeps the family', async () => {
   answers.branchDefaults = async (args) => answerChoices(args)
   await openStart(refine.id)
-  expect(await pick(familySelect, 'review')).toContain('Runs on faux/faux-3 at thinking medium.')
+  await choose('Model family', 'data-family', 'review')
   expect(defaultsCalls().at(-1)).toEqual({ family: 'review' })
-  expect(thinkingSelect().value).toBe('medium')
-  await pick(thinkingSelect, 'high')
+  expect(textOf(control('Model family').children)).toBe('Review (faux/faux-3)')
+  expect(textOf(control('Thinking').children)).toBe('medium')
+  await choose('Thinking', 'data-level', 'high')
   expect(defaultsCalls().at(-1)).toEqual({ family: 'review', thinkingLevel: 'high' })
   // Back to the coordinator default drops the level the family brought, so the dialog holds that answer again.
-  const html = await pick(familySelect, '')
-  expect(html).toContain('Runs on faux/faux-1 at thinking off.')
-  expect([familySelect().value, thinkingSelect().value]).toEqual(['', 'off'])
+  await choose('Model family', 'data-family', '')
+  expect(textOf(control('Model family').children)).toBe('Default (faux/faux-1)')
+  expect(textOf(control('Thinking').children)).toBe('off')
   expect(defaultsCalls()).toContainEqual({ family: 'review', thinkingLevel: 'high' })
 })
 
-it('holds Start while a changed choice is read, then sends the family and the level it shows', async () => {
+it('holds Start while a changed choice is read, keeps the family at another choice, and sends both it shows', async () => {
   const held = deferred<unknown>()
   answers.branchDefaults = async (args) =>
     (args as { family?: string }).family === 'review' ? held.promise : answerChoices(args)
   await openStart(refine.id)
-  const waiting = await pick(familySelect, 'review')
+  const waiting = await choose('Model family', 'data-family', 'review')
   expect(waiting).toContain('Reading the coordinator’s settings…')
   expect(button('Start').disabled).toBe(true)
-  // The controls stay as the last answer showed them: the level keeps its options and its place under the pointer,
-  // and takes no level until the answer for the family just chosen is here.
-  expect(choicesOf('backlog-start-branch-thinking')).toHaveLength(5)
-  expect(thinkingSelect().value).toBe('off')
-  expect(thinkingSelect().disabled).toBe(true)
-  // The line names only the answer that is here.
-  expect(waiting).not.toContain('Runs on ')
+  // The controls stay as the last answer showed them: the family takes another choice, the level none until the
+  // answer for the family just chosen is here.
+  expect(textOf(control('Model family').children)).toBe('Default (faux/faux-1)')
+  expect(control('Model family').disabled).toBe(false)
+  expect(textOf(control('Thinking').children)).toBe('off')
+  expect(control('Thinking').disabled).toBe(true)
   held.resolve({
     family: 'review',
     model: { provider: 'faux', modelId: 'faux-3' },
@@ -902,10 +1033,28 @@ it('holds Start while a changed choice is read, then sends the family and the le
   await settled()
   render()
   expect(button('Start').disabled).toBe(false)
-  await pick(thinkingSelect, 'high')
+  await choose('Thinking', 'data-level', 'high')
   button('Start').onClick()
   await settled()
   expect(startCalls()[0]).toMatchObject({ family: 'review', thinkingLevel: 'high' })
+})
+
+it('sends the family and the level it shows, and leaves out each one not chosen', async () => {
+  answers.branchDefaults = async (args) => answerChoices(args)
+  await openStart(refine.id)
+  // Neither chosen: the coordinator's own family and level start the branch.
+  button('Start').onClick()
+  await settled()
+  expect(startCalls()[0]).not.toHaveProperty('family')
+  expect(startCalls()[0]).not.toHaveProperty('thinkingLevel')
+
+  remount()
+  await openStart(implement.id)
+  await choose('Model family', 'data-family', 'review')
+  await choose('Thinking', 'data-level', 'high')
+  button('Start').onClick()
+  await settled()
+  expect(startCalls()[1]).toMatchObject({ family: 'review', thinkingLevel: 'high' })
 })
 
 it('names the reason a family without a login gives, and starts on a family that has one', async () => {
@@ -917,8 +1066,10 @@ it('names the reason a family without a login gives, and starts on a family that
     }
   }
   await openStart(refine.id)
-  expect(await pick(familySelect, 'review')).toContain('No login for faux/faux-3 (family review).')
+  expect(await choose('Model family', 'data-family', 'review')).toContain(
+    'No login for faux/faux-3 (family review).',
+  )
   expect(button('Start').disabled).toBe(true)
-  await pick(familySelect, '')
+  await choose('Model family', 'data-family', '')
   expect(button('Start').disabled).toBe(false)
 })
