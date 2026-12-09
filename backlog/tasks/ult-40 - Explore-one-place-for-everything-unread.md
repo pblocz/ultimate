@@ -12,6 +12,9 @@ dependencies: []
 priority: medium
 type: spike
 ordinal: 51000
+complexity: 4
+effort: 3
+uncertainty: 4
 ---
 
 ## Description
