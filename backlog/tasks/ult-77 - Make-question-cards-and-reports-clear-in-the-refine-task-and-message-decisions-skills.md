@@ -3,10 +3,10 @@ id: ULT-77
 title: >-
   Make question cards and reports clear in the refine-task and message-decisions
   skills
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-09T13:48:11Z'
-updated_date: '2026-12-09T13:48:26Z'
+updated_date: '2026-12-09T13:50:56Z'
 labels:
   - workflow
 dependencies: []
