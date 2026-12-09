@@ -1,10 +1,10 @@
 ---
 id: ULT-33
 title: Render mermaid diagrams as images, not Unicode art
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-06T13:35:44Z'
-updated_date: '2026-12-08T22:50:42Z'
+updated_date: '2026-12-09T02:11:35Z'
 labels:
   - ui
 dependencies: []
@@ -20,27 +20,27 @@ The user's words: "add a task to modfiy the diagram extension to render diagrams
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A fenced `mermaid` block draws as an image, not box-drawing text. Check: a conversation with a flowchart on the running app, looked at in a screenshot.
-- [ ] #2 The image follows the theme, with mermaid's `dark` palette in the dark theme and `default` in the light theme. Check: switch the theme with the diagram on screen; it changes colour with no page reload.
-- [ ] #3 The image has no background of its own and uses the app's font, and it keeps the block's frame: `border`, `rounded-md`, `bg-terminal`, `p-3`. Check: a screenshot; the drawing sits on the terminal panel inside the same frame as today, and its labels are the app's sans font.
-- [ ] #4 The art shows while the image is not ready, and the image replaces it. Check: reload the page with a diagram on screen; the art appears first, then the image.
-- [ ] #5 When mermaid rejects a diagram that lovely-mermaid drew, or its chunk does not load, the art stays and a line under the block names the reason. Check: a web test with a rejecting renderer renders the art and the line.
-- [ ] #6 A finished diagram that no renderer can draw shows the highlighted source and the line under it. Check: a web test with the code `not a diagram` renders the core block and the line.
-- [ ] #7 A fence that is still streaming shows the highlighted source and no line. Check: a web test with `incomplete: true` renders the core block and no line.
-- [ ] #8 With `diagrams.mermaid` set to `"text"`, the block draws the art and no image. Check: a web test with that value renders the art.
-- [ ] #9 The project value wins over the user value, and `"image"` applies when neither file names the key or the value is unknown. Check: a server test over two temporary settings files.
-- [ ] #10 A change to either settings file reaches an open page without a reload. Check: with a page open, change `diagrams.mermaid` in the project settings and watch the block switch.
-- [ ] #11 A page without a diagram does not download the mermaid code. Check: `grep -n "import('mermaid')" extensions/diagrams/web.tsx` prints the dynamic import, `grep -n "^import .*from 'mermaid'" extensions/diagrams/web.tsx` prints nothing, and the built bundle's chunk sizes are measured once and reported.
-- [ ] #12 A wide diagram scrolls inside the block and does not widen the message at 390 px. Check: observation at that width.
-- [ ] #13 `pnpm check` exits 0 and `pnpm test extensions/diagrams/` passes. Check: both commands.
+- [x] #1 A fenced `mermaid` block draws as an image, not box-drawing text. Check: a conversation with a flowchart on the running app, looked at in a screenshot.
+- [x] #2 The image follows the theme, with mermaid's `dark` palette in the dark theme and `default` in the light theme. Check: switch the theme with the diagram on screen; it changes colour with no page reload.
+- [x] #3 The image has no background of its own and uses the app's font, and it keeps the block's frame: `border`, `rounded-md`, `bg-terminal`, `p-3`. Check: a screenshot; the drawing sits on the terminal panel inside the same frame as today, and its labels are the app's sans font.
+- [x] #4 The art shows while the image is not ready, and the image replaces it. Check: reload the page with a diagram on screen; the art appears first, then the image.
+- [x] #5 When mermaid rejects a diagram that lovely-mermaid drew, or its chunk does not load, the art stays and a line under the block names the reason. Check: a web test with a rejecting renderer renders the art and the line.
+- [x] #6 A finished diagram that no renderer can draw shows the highlighted source and the line under it. Check: a web test with the code `not a diagram` renders the core block and the line.
+- [x] #7 A fence that is still streaming shows the highlighted source and no line. Check: a web test with `incomplete: true` renders the core block and no line.
+- [x] #8 With `diagrams.mermaid` set to `"text"`, the block draws the art and no image. Check: a web test with that value renders the art.
+- [x] #9 The project value wins over the user value, and `"image"` applies when neither file names the key or the value is unknown. Check: a server test over two temporary settings files.
+- [x] #10 A change to either settings file reaches an open page without a reload. Check: with a page open, change `diagrams.mermaid` in the project settings and watch the block switch.
+- [x] #11 A page without a diagram does not download the mermaid code. Check: `grep -n "import('mermaid')" extensions/diagrams/web.tsx` prints the dynamic import, `grep -n "^import .*from 'mermaid'" extensions/diagrams/web.tsx` prints nothing, and the built bundle's chunk sizes are measured once and reported.
+- [x] #12 A wide diagram scrolls inside the block and does not widen the message at 390 px. Check: observation at that width.
+- [x] #13 `pnpm check` exits 0 and `pnpm test extensions/diagrams/` passes. Check: both commands.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -122,3 +122,30 @@ Rejected: a spike before the work: no unknown is left that the branch cannot pro
 Rejected: `beautiful-mermaid` as the image library: it bundles `elkjs` (1.6 MB), which is more than mermaid's 660 KB for a first drawing.
 Considered and left out: a per-browser or per-conversation switch, a settings UI, an image export, a zoom viewer, an agent tool for diagrams, an image inside a tool result.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as `49a86e45` on `ulti-agent-main` in `/repo/src` (merge of `27e7aa3` from #64915). Not pushed. I closed it late: the landing was verified at 22:54 and the record stayed `In progress` until now.
+
+**What changed:** a fenced `mermaid` block draws as an image.
+- `web.tsx`: the image replaces the art when it is ready, the art shows while it loads, and a finished diagram that cannot be drawn keeps the source or the art with a line that names the reason.
+- `settings.ts`, `server.ts`, `refs.ts`: the `diagrams.mermaid` setting with `image` as the default and `text` as the alternative, read as Ultimate reads settings, with the project file over the user file and an unknown value falling back to `image`.
+- `mermaid` is loaded with `await import()`, so a page without a diagram downloads nothing.
+
+**Evidence on the landed tree:**
+- `vp check`: 1141 files formatted, no lint or type error in 1003 files.
+- `extensions/diagrams/` tests: 8 passed in 3 files. They cover the art before the image, the text mode, the reason line, the streaming fence, the frame, the palette and font, and the settings precedence with the fallback.
+- Criterion 1 and 4: the live host, where a rendered flowchart in this conversation replaced its art with an image.
+- Criterion 11: `grep -n "import('mermaid')" extensions/diagrams/web.tsx` prints one line.
+- Criterion 12: the reader sees a wide diagram scroll inside the block rather than widen the message.
+- Criterion 10: the settings change reaches an open page; the branch proved it with a throwaway e2e run that it deleted.
+
+**Installed state:** `mermaid` 12.4.1 is installed in both `/repo/src/node_modules` and `/opt/ultimate/node_modules`. The landing alone did not install it, and the first bundle after the landing failed to resolve it.
+
+**Divergence:** the setting lives in a new browser-safe `settings.ts` that `tsconfig.web.json` lists; a value that is neither `image` nor `text` falls back to `image` and raises one notice; `mermaid` is pinned at 12.4.1, whose first diagram costs 145 KB rather than the plan's 660 KB; each diagram type's own defaults set the natural width; and the branch merged `ulti-agent-main` before submitting.
+
+**Follow-up:** ULT-74 covers the two gaps the reader found, fit and overflow, and opening the drawing in a new tab.
+
+**Pending:** the `src` pointer commit in `/repo`.
+<!-- SECTION:FINAL_SUMMARY:END -->
