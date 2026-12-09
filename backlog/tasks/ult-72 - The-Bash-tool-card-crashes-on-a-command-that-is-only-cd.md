@@ -4,6 +4,7 @@ title: The Bash tool card crashes on a command that is only cd
 status: To refine
 assignee: []
 created_date: '2026-12-08T23:01:36Z'
+updated_date: '2026-12-09T17:37:50Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -60,3 +61,42 @@ Refine this task before implementation.
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+## Triage 2026-12-09, checked at e1778eac
+
+Origin: #45452, "Okay, file both as task, as bugs specifically." The earlier message (70990) gives the stack: "Extension `coding-tools` failed: a component threw. ... formatBashCommand@/opt/ultimate/extensions/coding-tools/bash-command.tsx:168:5". Created in dfa6490d9. Siblings: ULT-73, from the same create call (entry 71227).
+
+Record: type bug; no criteria and no plan; no open points in the task.
+
+Estimate: complexity 2, effort 2, uncertainty 3; one branch.
+- One owner folder, `extensions/coding-tools`: the fix is in `bash-command.tsx` and the test in `test/web/bash-command.test.ts`. The cause claim is false, so refinement must choose the input and the scope.
+
+Claims tested:
+- "A command that is only `cd <dir>`, for example `cd /tmp`" is the cause: false. Evidence: a vitest repro in `/tmp/triage-ULT-72` imports `formatBashCommand` and `formatBashCommand('cd /tmp')` returns `{"steps":[{"text":"cd /tmp","programs":["cd"],"heredocs":[]}],"summary":"cd"}`; nothing throws. `first.type === 'AndOr'` (line 156) is false for a lone command, so the shortcut is not entered.
+- Line 168 "reads `undefined`": fails for a different input. Evidence: the same repro throws `Cannot read properties of undefined (reading 'replace')` for `cd /tmp && time`, and also for `cd /tmp && timeout`, `cd /tmp && sudo` and `cd /tmp && env`. A second stage with no program name (`label` returns '') pushes no summary entry, so `summary.shift()` leaves the array empty.
+- "`steps.shift()` and `summary.shift()` empty both arrays": false. Evidence: an `AndOr` holds two or more commands, so `steps` keeps at least one entry after the shift; and `delete steps[0].operator` (line 166) would throw before line 168 if `steps` were empty. The line that the Direction proposes to guard cannot throw.
+- "Every command with more than one stage, such as `cd /repo/src && git status`, keeps two entries and does not fail": holds. Evidence: the repro returns `{"directory":"/repo/src","steps":[{"text":"git status","programs":["git status"],"heredocs":[]}],"summary":"git status"}`.
+- "Introduced by `0d7bd5a81`": holds. Evidence: `git blame -L 152,172` puts lines 153 to 168 on `0d7bd5a81` (2026-10-15, "feat(coding-tools): render bash commands from a real shell parse").
+- "No test in `extensions/coding-tools/test/` covers a lone `cd`": holds. Evidence: `grep -rn 'cd ' extensions/coding-tools/test/` returns two-stage forms only (`cd /work && ...`, `cd - && pwd`, `cd /path; pwd`).
+- "The stack above, from build `bf50562e0883`, generation 9": not tested. Evidence: `git log -1 bf50562e0883` prints `fatal: ambiguous argument`; the code is the same, because `diff /opt/ultimate/extensions/coding-tools/bash-command.tsx extensions/coding-tools/bash-command.tsx` prints nothing.
+- Title: 2, the title names a case that the code does not show.
+
+Paths checked: `extensions/coding-tools/bash-command.tsx`, `extensions/coding-tools/web.tsx`, `extensions/coding-tools/test/web/bash-command.test.ts`, `/opt/ultimate/extensions/coding-tools/bash-command.tsx`, `backlog/tasks/`, `backlog/milestones/m-4 - improvements-to-tools.md`.
+
+Context:
+- Today: `formatBashCommand` (`bash-command.tsx:114-171`) parses the command with `unbash` 5.1.0 into `steps` and a `summary`; the shortcut at lines 154 to 169 lifts a literal leading `cd <dir> &&` into `directory`. `Bash` calls it in a `useMemo` at `web.tsx:329`.
+- `formatBashCommand('cd /tmp || true')` returns the summary " || true": line 168 strips only a leading ` && `, so the `||` operator stays.
+- #45452 holds a code reading, not a repro from the user: entries 71002 and 71014 read the code and name the lone `cd`. The user's message 70990 gives the stack only.
+- related: ULT-73, a sibling from the same create call; it keeps a web build failure as a durable record, a different outcome.
+- No other file in `backlog/tasks/` names `bash-command` or `extensions/coding-tools`.
+- Milestone m-4 "Improvements to tools" states no goal beyond its title.
+
+Questions for the user:
+- Which input must the fix and the tests cover: the input that the triage reproduced (`cd /tmp && time`), a lone `cd` for safety, or both, because the title and the Cause section name the lone `cd`, which does not fail?
+- Is the `||` prefix in the summary (`cd /tmp || true` gives " || true") in this task's scope, or a separate task?
+
+Not checked: the `Bash` card render in a browser; I called the function that `web.tsx:329` calls. Build `bf50562e0883` and its generation 9.
+<!-- SECTION:NOTES:END -->
