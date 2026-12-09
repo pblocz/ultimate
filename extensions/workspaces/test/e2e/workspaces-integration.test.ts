@@ -29,7 +29,7 @@ import { createLander, landerCheckout, landerPath } from '../../lander.ts'
 import { Branches, CheckRan, SubmissionFailed, SubmissionLanded, WorkspacesApi } from '../../api.ts'
 import type { LandingGateContext, LandingGateVerdict } from '../../api.ts'
 import lineage, { leaveNote, startBranch } from '@ultimate/ext/lineage/server.ts'
-import { LineageApi, Roots } from '@ultimate/ext/lineage/api.ts'
+import { Branch, LineageApi, Roots } from '@ultimate/ext/lineage/api.ts'
 import {
   default as conversationsExtension,
   actions as conversationActions,
@@ -1260,6 +1260,10 @@ async function concluding() {
   await commit((await f.service.get(id, context))!.path, 'concluded.txt')
   await f.opened.harness.commit(async (tx) => {
     ;(await tx.doc(Started, id)).by = ROOT_CONVERSATION_ID
+    // The lineage Branch document marks a branch, not the Started.by record (watchdog README), and the
+    // watchdog writes its stale card for a branch only. Without it the card tests wait for nothing.
+    // `at: 0` is a synthetic entry id; no stale card test reads it.
+    ;(await tx.doc(Branch, id)).branch = { from: ROOT_CONVERSATION_ID, at: 0, intent: 'test' }
   }, context)
   return { f, id }
 }
@@ -1363,6 +1367,12 @@ it.concurrent('wakes the starter once with the card when stopping the landed bra
  */
 async function staleCard() {
   const { f, id } = await concluding()
+  // Fail at the fixture, not as a timeout below: a predicate that stops reading the lineage Branch document
+  // makes the watchdog write no card for this conversation.
+  expect(
+    (await f.opened.harness.snapshot(Branch, id, context))?.branch,
+    'the fixture conversation needs the lineage Branch document, or no stale card is written',
+  ).toBeDefined()
   // As in the server: the conversations hooks run after the watchdog's.
   f.prepared.extensionOrders.set('conversations', conversationsOrder)
   // The fixture host has no release hook; the watchdog's failure watch stops with the fixture.
