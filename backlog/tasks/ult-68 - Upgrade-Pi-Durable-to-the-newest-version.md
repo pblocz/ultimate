@@ -8,6 +8,9 @@ updated_date: '2026-12-09T20:04:47Z'
 labels: []
 dependencies: []
 ordinal: 81000
+complexity: 4
+effort: 4
+uncertainty: 4
 ---
 
 ## Description
