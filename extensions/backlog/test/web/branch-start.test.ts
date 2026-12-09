@@ -897,6 +897,10 @@ it('shows the family the answer resolves to, with the composer’s dot and text,
   expect([control('Model family').disabled, control('Thinking').disabled]).toEqual([true, true])
   expect(textOf(control('Model family').children)).toBe('model…')
   expect(textOf(control('Thinking').children)).toBe('thinking…')
+  // One label names both controls, as the user asked on the preview round.
+  expect(
+    state.records.filter((item) => item.type === 'span' && textOf(item.props.children) === 'Model'),
+  ).toHaveLength(1)
   // No native select offers the family or the level.
   expect(
     state.records.filter(
