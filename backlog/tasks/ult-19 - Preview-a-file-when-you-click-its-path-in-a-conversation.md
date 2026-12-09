@@ -4,7 +4,7 @@ title: Preview a file when you click its path in a conversation
 status: To refine
 assignee: []
 created_date: '2026-12-05T23:31:41Z'
-updated_date: '2026-12-06T16:29:32Z'
+updated_date: '2026-12-09T19:34:21Z'
 labels:
   - feature
   - ui
@@ -35,4 +35,41 @@ Starting point: `web/src/components/ai/message.tsx` renders message text and inl
 
 <!-- SECTION:NOTES:BEGIN -->
 Pointer found while filing: `web/src/components/file-chip.tsx` already draws a chip for a file by name and MIME type, with icons for image, audio, video, archive, spreadsheet and code. The click target for a preview may be this chip as well as a raw path in message text. `web/src` still has no code that opens a file.
+
+## Triage 2026-12-09, checked at 74babccb
+
+Origin: #10778, "add a task for showing a preview of a file when you click on it on the conversion". Created in 0d210c190. Siblings: none.
+
+Record: type none; no criteria and no plan; no open points.
+
+Estimate: complexity 3, effort 3, uncertainty 4; likely split.
+- Two owner folders: `web/` (message.tsx, file-chip.tsx and a preview component) and one server side that reads a file by path, because no extension action reads a file today.
+- Effort: several files on each side, a new vitest test for the file read, and a UI check; `web/` holds no unit test folder.
+- Uncertainty: two points need the user, the false pointer in the description and the click target that the note only guesses.
+
+Claims tested:
+- "Today a file path in a message is plain text or inline code with no action on click": holds. Evidence: `grep -rn -E "onClick|onDoubleClick" web/src/components/ai/message.tsx web/src/components/file-chip.tsx` returns 0 lines, `grep -rn -E "parsePath|filePath" web/src` prints nothing, and inline code only goes through the `inlineCode` renderers (message.tsx:98-112).
+- "`extensions/cloud/snapshot.ts` is the only place that mentions file opening": false. Evidence: `grep -rln -E "readFile\(|[^a-zA-Z]open\(" extensions server shared lib` returns 61 files outside the tests, and snapshot.ts:5 imports `open as openFile` to open a write handle for a snapshot (snapshot.ts:260), not to read a file for a person.
+- "`web/src` still has no code that opens a file": holds. Evidence: `grep -rn -E "createObjectURL|showOpenFilePicker|window\.open" web/src` returns nothing; the only reader is image-paste.tsx:132, a `FileReader` on a pasted blob and not on a path.
+- "`web/src/components/file-chip.tsx` already draws a chip for a file by name and MIME type, with icons for image, audio, video, archive, spreadsheet and code": holds. Evidence: file-chip.tsx:17-42 returns FileImageIcon, FileAudioIcon, FileVideoIcon, FileArchiveIcon, FileSpreadsheetIcon and FileCodeIcon, and FileChip (file-chip.tsx:50-88) draws them with no click handler.
+- "`web/src/components/ai/message.tsx` renders message text and inline code today": holds. Evidence: message.tsx:96-119.
+- Title: The title claims less, so the task is wider than its name.
+
+Paths checked: `web/src/components/ai/message.tsx`, `web/src/components/file-chip.tsx`, `web/src/components/image-paste.tsx`, `extensions/cloud/snapshot.ts`, `extensions/backlog/web.tsx`, `extensions/backlog/mention.tsx`.
+
+Context:
+- Today: the transcript renders Markdown, and inline code and links go through the extensions' `inlineCode` and `link` renderers (message.tsx:52-119). The backlog extension uses that hook to turn `ULT-12` inline code into a task chip (extensions/backlog/web.tsx:807, extensions/backlog/mention.tsx:67-70). The file chip shows the name, a type icon and a note, with no click action. The Git panel lists commits only (extensions/project-git/panel.tsx:1). No extension action reads a file by path: the only `read` actions are `automations.read(tx, id)` (extensions/automations/api.ts:23) and `prompt.build-details` (extensions/prompt/api.ts:8).
+- related: ULT-15, the same file `web/src/components/ai/message.tsx` and the same inline-code renderer hook, with a different outcome (a task ID in text).
+- related: ULT-33, the same file `web/src/components/ai/message.tsx`, with a different outcome (mermaid code blocks).
+- Milestone: none; m-3 fits, because its file names this task: "The user asked for this milestone while filing ULT-19 (file preview on click), and chose it over a file-preview milestone."
+
+Suggestions:
+- milestone: put this task in m-3 "Remote server UI", because the milestone file names this task and the task holds no milestone.
+- type: set the type to `feature`, because the task has no type and its labels are `feature` and `ui`.
+
+Questions for the user:
+- Which click targets must open a preview: a path in message text, the file chip of an attached file, or both? The description names a path in a message and the note also guesses the chip, so the facts do not settle it.
+- Did you choose m-3 for this task, or a file-preview milestone that the ledger does not hold? The m-3 file says you chose it over a file-preview milestone, but the task has no milestone and `backlog/milestones` holds m-0 to m-5.
+
+Not checked: the rendered message and chip in the running host, because I opened no UI, so no screenshot. `backlog task list --search` was not run; the similar tasks come from the shared paths only.
 <!-- SECTION:NOTES:END -->
