@@ -4,7 +4,7 @@ title: Show the model family color and the thinking icon in the Start branch dia
 status: In progress
 assignee: []
 created_date: '2026-12-08T21:19:23Z'
-updated_date: '2026-12-08T23:02:11Z'
+updated_date: '2026-12-09T02:32:40Z'
 labels:
   - ui
   - ledger
@@ -135,4 +135,24 @@ Rejected: a row of level buttons: six levels do not fit at 390 px (card 1211).
 Rejected: keep the `Runs on …` line: the family button already carries the family and the model (card 1226).
 Rejected: copy the family resolution rule into the dialog: it can drift from what the conversation shows (card 1261).
 Refinement review run twice (independent, isolation none). It found the three helpers the dialog cannot import, the loading state that would flash `no model`, and the models README sentence that the exports make false. All three are settled in this task.
+
+## Implementation round, branch #71248 (tip b92c1326)
+
+**Approved look, card 1311** (round two): the user first asked for two changes on round one (card 1308): one label that encompasses both controls, and the same chevron on the folder choice and the two model controls.
+
+- Decision 4 and 5 changed: a `Model` label now sits above both controls, and the two controls form a `role="group"` labelled by it. The thinking control leaves the group when the resolved model does not reason.
+- The folder choice keeps its native `<select>` and its behaviour; it hides the browser's arrow (`appearance-none pr-7`) and draws the dialog's own `ChevronDownIcon` at 11px from its right edge (its 1px border plus the 2.5 padding the two controls use). All three chevrons are the same icon at the same place.
+- `extensions/backlog/README.md` and the test record both.
+
+**Evidence**
+
+- Criteria 1-17: `extensions/backlog/test/web/branch-start.test.ts`, 22 cases, each named after the behaviour it proves. The suite has no DOM: it mocks `@/components/ui/popover` so a trigger hands the test its click and a closed list creates no rows (proved by deleting one `openList` call: the rows read `[]` and the case failed). The models ui mock re-exports the extension's real `FamilyDot`, `familyOf`, `modelIdOf`, `runsOn` and `thinkingOf`, so the rows, order, titles and dots stay the models extension's own.
+- Criterion 18 and the truncation: a throwaway e2e (`prepareFauxServer` + Chromium via `playwright-core`, a real ledger through the `backlog` CLI, project families default=faux/faux-1 off and review=faux/faux-2 high), deleted after the run. At 390x844: family control x 41, width 308, y 541.125; thinking control x 41, width 308, y 581.125 (its own row); family title span scrollWidth 40 = clientWidth 40; Start right 349, bottom 682.125, inside 844. A family whose model id cannot fit keeps its title whole (23 of 23 px) and truncates the model (385 of 227 px). Chevrons: x 326..338 at 390x844 and x 800..812 at 1280x900 for all three. The two controls' left border strips are byte-identical.
+- Criterion 19: approved on card 1311 ("Approve as is"). No `instance` preview is available (the `instance` extension is disabled here), so the round was shown as screenshots of that throwaway run.
+- Criteria 20-21: `extensions/backlog/README.md` (the Model label, the shared chevron, both lists) and `extensions/models/README.md` (the dialog among the places a family shows with its color, and `familyOf`, `thinkingOf`, `modelIdOf`).
+- Criterion 22: `pnpm check` passes. `pnpm test extensions/backlog/` passes (65 tests). `pnpm test` at the default worker count timed out 29 core cases in 7 files in this container (each such file passes alone in 6-10 s); `pnpm test --maxWorkers=2` passed all 250 files and 1732 tests.
+
+**Commits:** b6d46a0f (the two controls, the exports, the READMEs, the tests), b3afcf01 (the lists take the trigger's width), 8cec52ac (the `Model` label and the shared chevron), b92c1326 (README and test for them).
+
+**Pending:** the task is closed after the landing, by the starter whose card carries it.
 <!-- SECTION:NOTES:END -->
