@@ -12,6 +12,9 @@ dependencies: []
 priority: high
 type: epic
 ordinal: 34000
+complexity: 3
+effort: 4
+uncertainty: 4
 ---
 
 ## Description
