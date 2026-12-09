@@ -4,7 +4,7 @@ title: The Bash tool card crashes on a command that is only cd
 status: To refine
 assignee: []
 created_date: '2026-12-08T23:01:36Z'
-updated_date: '2026-12-09T17:37:50Z'
+updated_date: '2026-12-09T19:23:35Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -102,4 +102,19 @@ Questions for the user:
 - Is the `||` prefix in the summary (`cd /tmp || true` gives " || true") in this task's scope, or a separate task?
 
 Not checked: the `Bash` card render in a browser; I called the function that `web.tsx:329` calls. Build `bf50562e0883` and its generation 9.
+
+## Triage 2026-12-09, checked at 5deca096
+
+Correction of the triage note above. Only these lines change; the rest of that note stays valid.
+
+Claims tested:
+- "Every command with more than one stage, such as `cd /repo/src && git status`, keeps two entries and does not fail": false, not `holds`. Evidence: a vitest repro of `formatBashCommand` prints `OK` for `cd /repo/src && git status`, and `THROWS ... TypeError: Cannot read properties of undefined (reading 'replace')` for `cd /tmp && time` and `cd /tmp && FOO=1`. Both have two stages.
+
+Estimate: complexity 2, effort 2, uncertainty 4 (was 3); one branch.
+- The note above has two questions for the user, and the current skill scores two or more points that need the user as 4.
+
+Paths checked: `extensions/coding-tools/bash-command.tsx`, `extensions/coding-tools/web.tsx`, `extensions/coding-tools/test/web/bash-command.test.ts`.
+- This list replaces the one above, which named `backlog/` and a path outside the checkout.
+
+Removed: the line "Milestone m-4 states no goal beyond its title". Milestone: m-4; it fits, because ULT-49 and ULT-66 in m-4 also change how a tool behaves.
 <!-- SECTION:NOTES:END -->
