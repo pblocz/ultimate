@@ -4,7 +4,7 @@ title: 'Fix the stale-card e2e fixture: write the lineage Branch document'
 status: In progress
 assignee: []
 created_date: '2026-12-09T03:03:55Z'
-updated_date: '2026-12-09T03:04:08Z'
+updated_date: '2026-12-09T03:07:21Z'
 labels: []
 milestone: m-1
 dependencies: []
@@ -68,3 +68,17 @@ Refine this task before implementation.
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Implementation evidence, commit 47b5230f (only `extensions/workspaces/test/e2e/workspaces-integration.test.ts` changes).
+
+- Criterion 1: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts -t "stale card"` before the fix: 5 failed, `Error: Timed out` at `test/until.ts:11`. After the fix: 5 passed, 0.9 to 1.2 s each.
+- Criterion 2: `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts`: 131 passed.
+- Criterion 4 probe, reverted before the commit: set `(await tx.doc(Branch, id)).branch = undefined` in `concluding()` and run `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts -t "places a user input to a branch with an open stale card"`. It fails in 1.6 s with `AssertionError: the fixture conversation needs the lineage Branch document, or no stale card is written: expected undefined to be defined` at the guard in `staleCard()`, not as a timeout.
+- `pnpm check`: pass, `Found no warnings, lint errors, or type errors in 1003 files`.
+- No product code changes: `extensions/watchdog/quiet.ts` and `extensions/lineage/` are untouched.
+
+The write in `concluding()` is `{ from: ROOT_CONVERSATION_ID, at: 0, intent: 'test' }`, the same shape `extensions/watchdog/test/watchdog.test.ts` uses.
+<!-- SECTION:NOTES:END -->
