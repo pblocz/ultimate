@@ -12,6 +12,9 @@ milestone: m-0
 dependencies: []
 priority: medium
 ordinal: 52000
+complexity: 3
+effort: 3
+uncertainty: 4
 ---
 
 ## Description
