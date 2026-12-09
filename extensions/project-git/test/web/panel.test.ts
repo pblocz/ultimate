@@ -220,8 +220,9 @@ it('shows a commit as its subject, short hash, author with email and date, with 
     ],
   })
   const label = new Date(day).toLocaleDateString(undefined, { month: 'short', day: '2-digit' })
+  // The hash and the date come before the author, so a narrow row truncates the email and not the date.
   expect(commitRows(html)[0]).toBe(
-    `Add the Git panel 7b2e901 · Pablo Cabeza <pablo@example.test> · ${label}`,
+    `Add the Git panel 7b2e901 · ${label} · Pablo Cabeza <pablo@example.test>`,
   )
   // A commit of another year says which one.
   expect(commitRows(html)[1]).toContain(
@@ -239,14 +240,14 @@ it('marks the commits that only one side has', () => {
     commits: [commit({ unshared: true }), commit({ sha: 'b'.repeat(40) })],
   })
   // The dot of a commit the upstream lacks is violet; the next one keeps its lane's colour.
-  expect(local).toContain('fill-brand')
-  expect(local).not.toContain('fill-warning')
+  expect(local).toContain('bg-brand')
+  expect(local).not.toContain('bg-warning')
 
   const remote = panel(
     { ref: 'origin/main', commits: [commit({ unshared: true })] },
     { stored: { path: null, side: 'remote' } },
   )
-  expect(remote).toContain('fill-warning')
+  expect(remote).toContain('bg-warning')
 })
 
 it('names the ref of the side, with the count that only that side has', () => {
@@ -344,9 +345,12 @@ it('leaves the drawing of a merge to the lanes of the page', () => {
     ],
   })
   // A merge opens a second lane, which the last commit closes.
-  expect(html.match(/<circle/g)).toHaveLength(3)
+  expect(html.match(/data-git-commit/g)).toHaveLength(3)
   expect(html).toContain('stroke-emerald-500')
   expect(html).toContain('stroke-sky-500')
+  // The dot is a round span, not a circle of a drawing that fills its row.
+  expect(html).toContain('bg-emerald-500')
+  expect(html).not.toContain('<circle')
 })
 
 it('renders a row of the chip on its own, with the Sync it keeps', () => {

@@ -25,8 +25,9 @@ export type PanelState = { path: string | null; side: HistorySide; count?: numbe
 
 const INITIAL: PanelState = { path: null, side: 'local' }
 
-/** One row's height, the lane spacing, the dot's radius and the left pad of the drawing, in px. */
+/** The drawing's own height, in its coordinates: each row of the list is drawn as tall as the row it sits in. */
 const ROW = 36
+/** The lane spacing, the dot's radius and the left pad of the drawing, in px. */
 const LANE = 11
 const RADIUS = 4.2
 const PAD = 6
@@ -35,8 +36,8 @@ const FOLD = 4
 
 /** The colour of a lane and of its dot, green and blue as a graph in an editor; the marks keep violet and amber. */
 const lanes = [
-  { line: 'stroke-emerald-500', dot: 'fill-emerald-500' },
-  { line: 'stroke-sky-500', dot: 'fill-sky-500' },
+  { line: 'stroke-emerald-500', dot: 'bg-emerald-500' },
+  { line: 'stroke-sky-500', dot: 'bg-sky-500' },
 ] as const
 const laneStyle = (lane: number) => lanes[lane % lanes.length]
 
@@ -53,16 +54,22 @@ export type GraphProps = {
   width: number
   /** The class of this commit's own line: its lane's colour, or the mark's. */
   line: string
-  /** The class of the dot's fill. */
-  dot: string
 }
 
-/** One commit's place in the drawing: the lanes that pass it, the curves that join and open, and its dot. */
-export function Graph({ row, width, line, dot }: GraphProps) {
+/**
+ * One commit's lines: the lanes that pass it and the curves that join and open. It fills the row it is drawn in, with a
+ * viewBox as tall as the drawing, so the lines of two rows meet and read as one continuous line.
+ */
+export function Graph({ row, width, line }: GraphProps) {
   const own = at(row.lane)
   const middle = ROW / 2
   return (
-    <svg aria-hidden className="shrink-0" height={ROW} width={drawingWidth(width)}>
+    <svg
+      aria-hidden
+      className="absolute inset-0 size-full"
+      preserveAspectRatio="none"
+      viewBox={`0 0 ${drawingWidth(width)} ${ROW}`}
+    >
       {row.through.map((lane) => (
         <line
           className={laneStyle(lane).line}
@@ -75,10 +82,17 @@ export function Graph({ row, width, line, dot }: GraphProps) {
         />
       ))}
       {row.up && (
-        <line className={line} strokeWidth={1.4} x1={own} x2={own} y1={0} y2={middle - RADIUS} />
+        <line className={line} strokeWidth={1.4} x1={own} x2={own} y1={-1} y2={middle - RADIUS} />
       )}
       {row.down && (
-        <line className={line} strokeWidth={1.4} x1={own} x2={own} y1={middle + RADIUS} y2={ROW} />
+        <line
+          className={line}
+          strokeWidth={1.4}
+          x1={own}
+          x2={own}
+          y1={middle + RADIUS}
+          y2={ROW + 1}
+        />
       )}
       {row.joins.map((lane) => (
         <path
@@ -98,8 +112,25 @@ export function Graph({ row, width, line, dot }: GraphProps) {
           strokeWidth={1.4}
         />
       ))}
-      <circle className={dot} cx={own} cy={middle} r={RADIUS} />
     </svg>
+  )
+}
+
+/** The dot of one commit, at the middle of its row: round, whatever the stretch of the drawing around it. */
+export function Dot({ lane, className }: { lane: number; className: string }) {
+  const size = RADIUS * 2
+  return (
+    <span
+      aria-hidden
+      className={cn('absolute rounded-full', className)}
+      style={{
+        height: size,
+        left: at(lane),
+        top: '50%',
+        transform: 'translate(-50%, -50%)',
+        width: size,
+      }}
+    />
   )
 }
 
@@ -131,14 +162,17 @@ export function CommitRow({
 }) {
   const marked = commit.unshared === true
   const mark = side === 'local' ? 'stroke-brand' : 'stroke-warning'
-  const dot = marked ? (side === 'local' ? 'fill-brand' : 'fill-warning') : laneStyle(lane.lane).dot
+  const dot = marked ? (side === 'local' ? 'bg-brand' : 'bg-warning') : laneStyle(lane.lane).dot
   return (
     <li
       className="flex gap-1.5 pr-3 pl-1"
       data-git-commit={commit.sha}
       title={new Date(commit.date).toLocaleString()}
     >
-      <Graph dot={dot} line={marked ? mark : laneStyle(lane.lane).line} row={lane} width={width} />
+      <span className="relative shrink-0" style={{ width: drawingWidth(width) }}>
+        <Graph line={marked ? mark : laneStyle(lane.lane).line} row={lane} width={width} />
+        <Dot className={dot} lane={lane.lane} />
+      </span>
       <span className="min-w-0 flex-1 py-2 sm:py-1.5">
         <span
           className={cn(
@@ -148,9 +182,10 @@ export function CommitRow({
         >
           {commit.subject}
         </span>
+        {/* The hash and the date come first: a narrow phone cuts the author's email, never these. */}
         <span className="mt-px block truncate font-mono text-[10.5px] text-muted-foreground/70">
-          <span className="text-muted-foreground">{commit.short}</span> · {commit.author}{' '}
-          {`<${commit.email}>`} · {dayOf(commit.date, now)}
+          <span className="text-muted-foreground">{commit.short}</span> · {dayOf(commit.date, now)}{' '}
+          · {commit.author} {`<${commit.email}>`}
         </span>
       </span>
     </li>

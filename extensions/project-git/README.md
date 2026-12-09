@@ -124,17 +124,18 @@ Each side marks the commits that only it has. A violet dot is a commit that the 
 yet. An amber dot is a commit that the branch lacks: the work is not here yet. The line above the list says the ref of
 the side, and the count of its own commits, as `3 ahead` or `2 behind`.
 
-A row shows the subject, the short hash, the author's name, the author's email and the date (`Dec 08`, in the
-browser's order of the day and the month, with the year when the commit is not of this year). The full date and time
-are in the row's title. The first version is read-only: a click on a commit does nothing, and the panel opens no file
-and no diff.
+A row shows the subject, then the short hash, the date (`Dec 08`, in the browser's order of the day and the month,
+with the year when the commit is not of this year), and then the author's name and email. The hash and the date come
+before the author, so a narrow row cuts the email and not the date. The full date and time are in the row's title. The
+first version is read-only: a click on a commit does nothing, and the panel opens no file and no diff.
 
 ### The drawing
 
 An editor's commit graph shows a merge as a branch that leaves the list and comes back. The drawing does the same. Each
 commit has a lane, the lane of the first child that waits for it. A merge opens one lane for each other parent, and a
-lane that meets a commit which another lane already holds joins it there. The lanes are green and blue, in turn. The
-panel draws at most four lanes: a page with more folds its later lanes onto the fourth, so the rows keep their width.
+lane that meets a commit which another lane already holds joins it there. The drawing fills the height of its row, so
+the lanes of two rows meet and read as one continuous line. The lanes are green and blue, in turn. The panel draws at
+most four lanes: a page with more folds its later lanes onto the fourth, so the rows keep their width.
 
 ### The page
 
