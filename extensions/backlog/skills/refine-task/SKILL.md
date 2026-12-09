@@ -22,7 +22,7 @@ The method comes from the `brainstorming` skill of `obra/superpowers`, mapped on
 | Lay out the approaches | Step 3: how the idea is cut into tasks |
 | Size the work | Step 4 |
 | Write the design doc | Step 5: the ledger task is the design doc |
-| The builder check | Step 6: the `refinement-review` subagent |
+| A second agent reviews the draft | Step 6: the `refinement-review` subagent, an independent review of the draft |
 | Approve the design | Step 7: the ask card |
 | Nothing is built before the approval | Step 8: the ledger writes, after the click |
 
@@ -37,6 +37,7 @@ You decide nothing yourself. These rules say how each decision gets to the user:
 3. Sort each finding of the `refinement-review` subagent into one of two piles: `answered`, with its source as the context of an ask, or a decision for the user.
 4. Ask the non-goals, the Files list and the acceptance criteria each as their own ask, in small batches, before the approval.
 5. Raise a decision as soon as it comes up, before you build anything on it.
+6. In an ask or a report, quote a decision, a non-goal or an acceptance criterion. Do not give only its number: the user does not remember what "Decision 3" or "Criterion 11" says.
 
 The draft can hold a decision that is still open. Do not show it to the user before you ask that decision.
 
@@ -71,6 +72,8 @@ Sort each relationship that you find:
 - **No effect on this work:** leave it out.
 
 A completed task is context only. Cite it in the plan or in a **Related tasks** note when it matters. Do not propose to add or remove a dependency on a completed task. Never propose an edit to a completed task.
+
+In each ask about a related task or a dependency, give the ID, the title and one line on what that task does. The user cannot decide on an ID alone.
 
 Each proposal is a decision. Ask it as its own question as soon as it comes up: one ask for each dependency to add or remove, and one ask for a milestone change. An edit to another task, such as a dependency that another task must list, always gets its own ask before the final approval. Write nothing before the final approval (Step 8).
 
@@ -107,7 +110,7 @@ A cut that leaves the system broken between two tasks is not a cut. Drop it and 
 
 The cuts you drop and their reasons go into the task's notes in Step 8, so no later conversation proposes them again.
 
-Say what each cut costs and gains, which ones you drop and why, and which one you recommend. When the idea has one sensible cut, say so and explain why the others do not fit. Then let the user choose. Say in the question that it is about how this task's work goes into the ledger.
+For each cut, describe the work that it covers: which parts of the change go into which task. Say what each cut costs and gains, which ones you drop and why, and which one you recommend. When the idea has one sensible cut, say so and explain why the others do not fit. Then let the user choose. Say in the question that it is about how this task's work goes into the ledger.
 
 A cut of two or more tasks needs the user's agreement, and each task still meets Step 5.
 
@@ -136,7 +139,7 @@ Add an optional detail only if it changes what the implementer builds, may do, o
 - **Approach**: a short account of how the selected solution achieves the Outcome, before Scope gives the file details. Name the existing code or pattern to reuse when the choice affects the work. The Approach does not need to cite Decision numbers. It follows from the decisions, so it gets no ask of its own.
 - **Scope**: the limits of the work. Optional detail: a specific limit, such as a size, a count or a version.
   - **Size**: one branch, or the split that the user agreed.
-  - **Non-goals**, as "Do not" commands. Include the result that would make this a failure even if it works. When a sibling task owns the change, name it.
+  - **Non-goals**, as "Do not" commands. Include the result that would make this a failure even if it works. When a sibling task owns the change, name it. In the non-goals ask, give each non-goal its reason. When another task owns that work, give its ID, its title and what it does there.
   - **Unchanged**, only when it matters: the existing behavior that must stay the same. If the behavior needs a regression check, add an acceptance criterion for it.
   - **Files**, one line per file or folder that the work may change, and what changes there. This is the scope; the implementer asks before touching anything else. Name the repository when it is not the one that holds the ledger. A dependency change names the manifest and the lock file.
   - **Related tasks**, only when a task matters to this work without an order requirement (Step 1): one line per task, with its ID and the reason it matters. Omit the note when no such task matters. The note gets no ask of its own. Show it as the context of the ask that it affects. Include it in the approval summary.

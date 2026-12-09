@@ -7,13 +7,21 @@ description: Read before you open, answer, or settle a question card.
 
 ## Cards and updates
 
-When you need a decision and can use `ask_user`, give context in `text` and put the questions in `questions`. Use short labels, numbered `ref` values, lettered option `key` values, and `detail` for the reasons. Mark your recommendation with `recommended`. Use `preview` or attach images when they help the user decide. Do not add “Other,” a reply hint, or a second go question for the same decision. See `extensions/questions/README.md` in the installed application for kinds and answer syntax.
+When you need a decision and can use `ask_user`, put the context in `text` and the questions in `questions`. Write `text` so that the user can answer without other messages. It holds:
+
+- what the decision is about;
+- the facts that the options depend on;
+- what each option changes.
+
+Give each task, decision or file by its content, not only by a number or a name. For a task, give its ID, its title and what it does.
+
+Write each option label in plain words that the user understands without its `detail`. Do not shorten a label into a slogan or an internal term. Use numbered `ref` values, lettered option `key` values, and `detail` for the reasons. Mark your recommendation with `recommended`. Use `preview` or attach images when they help the user decide. Do not add “Other,” a reply hint, or a second go question for the same decision. See `extensions/questions/README.md` in the installed application for kinds and answer syntax.
 
 For example, pass these arguments for one choice:
 
 ```json
 {
-  "text": "Choose how to roll out the change.",
+  "text": "The new export format changes the files that every user downloads. Choose how to roll out the change. A small group can find problems before everyone gets the new files; a full rollout gives everyone the new format at once.",
   "questions": [
     {
       "ref": "1",
@@ -22,11 +30,15 @@ For example, pass these arguments for one choice:
       "options": [
         {
           "key": "a",
-          "label": "Pilot",
+          "label": "Start with a small group",
           "detail": "Check the result with a small group.",
           "recommended": true
         },
-        { "key": "b", "label": "Full rollout", "detail": "Apply the change for everyone at once." }
+        {
+          "key": "b",
+          "label": "Roll out to everyone",
+          "detail": "Apply the change for everyone at once."
+        }
       ]
     }
   ]
