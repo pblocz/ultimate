@@ -4,10 +4,11 @@ title: Preview a file when you click its path in a conversation
 status: To refine
 assignee: []
 created_date: '2026-12-05T23:31:41Z'
-updated_date: '2026-12-09T19:34:21Z'
+updated_date: '2026-12-09T23:57:50Z'
 labels:
   - feature
   - ui
+milestone: m-6
 dependencies: []
 priority: medium
 ordinal: 19000
