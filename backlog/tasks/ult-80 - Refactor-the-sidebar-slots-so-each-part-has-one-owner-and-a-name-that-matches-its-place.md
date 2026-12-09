@@ -1,0 +1,41 @@
+---
+id: ULT-80
+title: >-
+  Refactor the sidebar slots so each part has one owner and a name that matches
+  its place
+status: To refine
+assignee: []
+created_date: '2026-12-09T23:35:25Z'
+labels:
+  - ui
+  - sidebar
+  - refactor
+milestone: m-6
+dependencies: []
+priority: medium
+type: task
+ordinal: 95000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+The user's words: "create a task in the board to refactor the sidebar. The problem here is that the sidebar is seems to be very convoluted. So there is a sidebar top that is owned by coding workflow, but actually it's not at the top and it includes things like automations that are not part of the coding workflow. So clearly there is a lot of legacy tech depth related to the sidebar implementation right now and the slots."
+
+How the sidebar is built today:
+
+- The core app renders one slot, `sidebar` (`web/src/app/primitives.tsx`), and extensions fill it by order: the `coding-workflow` extension at order 100 (`extensions/coding-workflow/web.tsx`), then the `sidebar` extension with the ordinary chat list at order 200 (`extensions/sidebar/web.tsx`).
+- The coding-workflow component therefore owns almost the whole sidebar, whether or not the work is coding: the project tree, the `@ultimate` row, the Agents group, a nested slot, and the In flight section (`extensions/coding-workflow/sidebar.tsx`).
+- Its nested slot is named `sidebar.top`, but it renders after the project, the `@ultimate` row and the Agents group. `automations` adds its section there at order -20, and `dream` adds a chapter banner and an Awake section at -30 and -25. So the slot's name says top and its place is not the top.
+- Two points carry rows into the same list: `sidebar.under-ultimate` and `sidebar.unlisted` (`extensions/sidebar/ui.tsx`).
+
+The task must settle which extension owns each part of the sidebar, the insertion points that remain, and the names they get, so that a part is not named after the extension that happens to render it.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 Checks pass
+- [ ] #2 Docs updated
+- [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
+<!-- DOD:END -->
