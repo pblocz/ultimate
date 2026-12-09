@@ -1,10 +1,10 @@
 ---
 id: ULT-63
 title: Add a git history view to the side panel
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-07T14:24:19Z'
-updated_date: '2026-12-09T02:11:55Z'
+updated_date: '2026-12-09T02:14:28Z'
 labels: []
 milestone: m-3
 dependencies: []
@@ -168,25 +168,25 @@ Follow-up from the user after the first landing, in a75424a0: the lane lines of 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Landed as `13eb1a15` on `ulti-agent-main` in `/repo/src` (merge of `6be3340` from #71556), two commits. Not pushed.
+Landed in two steps on `ulti-agent-main` in `/repo/src`, not pushed.
+- `13eb1a15`: the panel, merge of `6be3340` from #71556.
+- `4ae74d9a`: the follow-up from two corrections the reader gave, merge of `a75424a`.
 
-**What changed:** the right panel gains a `Git` tab.
-- `panel.tsx`: the panel, its Local and Remote sides, the repository row, the 50-commit page with Load more, and the read on open, on a side or repository change, and every 30 seconds while open.
-- `lanes.tsx`: one lane per line of history, opened at a merge's other parent and closed where it joins, folded past the fourth lane.
-- `refs.ts`, `server.ts`, `state.ts`, `web.tsx`: the actions, the read-only log read, and the chip row that opens the panel on its repository, on Local.
-- `README.md`: the panel, the two sides, the violet and amber marks, the page of 50, the 30-second read, and each empty case.
+**What the follow-up changed, inside `extensions/project-git`:**
+- The lane drawing is continuous: each row's drawing fills the height of its row with `preserveAspectRatio="none"`, and the dot is a round span at the row's middle instead of an SVG circle, so a stretched drawing keeps the dot round. Consecutive rows' lanes meet with no gap.
+- A row's meta line reads the short hash, the date, then the author's name and email, so a narrow phone truncates the email and never the date. The README states the new order.
 
 **Evidence on the landed tree:**
 - `vp check`: 1141 files formatted, no lint or type error in 1003 files.
-- `extensions/project-git/` tests: 79 passed in 8 files, including `test/history.test.ts`, `test/web/panel.test.ts` and `test/web/lanes.test.ts`.
+- `extensions/project-git/` tests: 79 passed in 8 files, including the updated `test/web/panel.test.ts` with the new meta order.
 - `test/e2e/history.test.ts`: 2 passed, against a real repository.
-- Criterion 13: the diff outside `extensions/project-git` is this task's own ledger record and nothing else.
-- Criterion 15: the README states all six items.
-- Criterion 12 (the phone) rests on the throwaway e2e run that the branch reported and deleted.
+- Criterion 13: no path outside `extensions/project-git` changed, apart from this task's ledger record.
+- Criteria 7 and 8: the follow-up adds no write and no fetch; the log read is unchanged.
+- Criterion 12, the phone: measured at 390 px in a throwaway e2e the branch ran and deleted, with the lane continuity and the meta line `b6d7b8a · Dec 09 · Pablo Cabeza García <…>`.
 
-**Divergence, all inside `extensions/project-git`:** the lane module is `lanes.tsx` with `test/web/lanes.test.ts` (a node-project test cannot import a browser `.tsx`); lanes past the fourth fold into one column; one read caps at 2000 commits; a row's date follows the browser's day-month order; the panel gates its read on `usePanels().open`.
+**Divergence:** the lane module is `lanes.tsx` with `test/web/lanes.test.ts`; lanes past the fourth fold into one column; one read caps at 2000 commits; a row's date follows the browser's day-month order; the panel gates its read on `usePanels().open`.
 
-**Pre-existing and unrelated:** the e2e files `commit-events` and `commit-trailer` fail in this container because its Git is 2.39.5 and they need config-based hooks from Git 2.54.
+**Pre-existing and unrelated:** the e2e files `commit-events` and `commit-trailer` need config-based Git hooks from Git 2.54, and this container has 2.39.5.
 
 **Pending:** the `src` pointer commit in `/repo`.
 <!-- SECTION:FINAL_SUMMARY:END -->
