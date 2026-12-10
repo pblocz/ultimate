@@ -13,7 +13,7 @@ Question, answer, and failure sounds follow the default conversation. Landing so
 
 Only the primary standing agent sounds, read from the root's documents:
 
-- **Needs input:** any `ask_user` question (`messages`), from @ultimate or a branch.
+- **Needs input:** any `ask_user` question (`messages`), from any conversation.
 - **Finished:** its `report_user` update, or its answer to your typed input.
 - **Failed:** its run ended in an error (`ultimate.conversation-overview`); a stop or a reset does not.
 - **Landed:** a submission landed on the project's target branch (the `workspaces.landed` event), from any branch.

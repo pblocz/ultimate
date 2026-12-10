@@ -13,7 +13,7 @@ import { send } from './send.ts'
 export function messageTools(host: ExtensionHost) {
   const common = { text: str({ minLength: 1 }), images: opt(imagesParameter) }
   async function deliver(input: Parameters<typeof send>[2], api: ToolExecutionApi, ctx: Context) {
-    // Credit a side chat's main conversation only for agent traffic, never for user permission.
+    // Credit a side chat's main conversation only for agent traffic: the user sees the side chat itself.
     const from =
       input.to === 'user' ? api.conversationId : await actingAs(host, api.conversationId, ctx)
     const id =

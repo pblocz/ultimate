@@ -1,0 +1,245 @@
+<!doctype html>
+<html class="dark">
+<head>
+<meta charset="utf-8" />
+<style>
+  :root {
+    --background: oklch(0.178 0.003 270);
+    --foreground: oklch(0.87 0.004 270);
+    --muted-foreground: oklch(0.64 0.01 270);
+    --border: oklch(0.275 0.005 270);
+    --accent: oklch(0.255 0.006 270);
+    --brand: oklch(0.75 0.13 300);
+    --warning: oklch(0.82 0.13 80);
+    --sidebar: oklch(0.2 0.004 270);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 22px; background: var(--background); color: var(--foreground); font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+  h1 { font-size: 13px; font-weight: 500; margin: 0 0 4px; }
+  .intro { color: var(--muted-foreground); font-size: 12px; margin: 0 0 20px; max-width: 1000px; line-height: 1.5; }
+  .row { display: flex; gap: 18px; align-items: flex-start; }
+  .col { width: 348px; }
+  .cap { font-size: 11px; font-family: ui-monospace, monospace; color: var(--muted-foreground); margin: 0 0 6px; }
+  .cap b { color: var(--foreground); font-weight: 500; }
+  .panel { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--sidebar); }
+  .head { display: flex; align-items: center; justify-content: space-between; height: 34px; padding: 0 10px; border-bottom: 1px solid var(--border); font-family: ui-monospace, monospace; font-size: 11.5px; color: var(--muted-foreground); }
+  .tabs { display: flex; gap: 2px; }
+  .tab { font-family: ui-monospace, monospace; font-size: 10.5px; padding: 3px 7px; border-radius: 5px; color: var(--muted-foreground); }
+  .tab.on { background: var(--accent); color: var(--foreground); }
+  .repo { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-bottom: 1px solid var(--border); font-size: 11.5px; }
+  .repo .name { color: var(--foreground); }
+  .repo .path { color: var(--muted-foreground); font-family: ui-monospace, monospace; font-size: 10px; }
+  .repo .caret { margin-left: auto; color: var(--muted-foreground); font-size: 9px; }
+  .counts { padding: 5px 10px; border-bottom: 1px solid var(--border); font-family: ui-monospace, monospace; font-size: 10.5px; color: var(--muted-foreground); display: flex; gap: 8px; justify-content: space-between; }
+  .counts .ahead { color: var(--brand); }
+  .counts .behind { color: var(--warning); }
+  ul { list-style: none; margin: 0; padding: 0; overflow: hidden; }
+  li { display: flex; gap: 6px; padding: 0 10px 0 4px; overflow: hidden; }
+  li:hover { background: var(--accent); }
+  .g { width: 34px; flex: none; }
+  .g svg { display: block; }
+  .text { min-width: 0; flex: 1; padding: 4px 0 5px; overflow: hidden; }
+  .subject { display: block; font-size: 11.5px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta { display: block; margin-top: 1px; font-family: ui-monospace, monospace; font-size: 9.5px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta .sha { color: oklch(0.72 0.01 270); }
+  .legend { margin-top: 8px; font-size: 10px; font-family: ui-monospace, monospace; color: var(--muted-foreground); line-height: 1.7; }
+  .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  .empty { padding: 14px 12px; font-size: 11.5px; color: var(--muted-foreground); line-height: 1.6; }
+  .empty b { color: var(--foreground); font-weight: 500; }
+  @media (max-width: 520px) {
+    body { padding: 12px; }
+    .row { flex-direction: column; gap: 22px; }
+    .col { width: 100%; }
+    .subject { font-size: 12.5px; }
+    .meta { font-size: 10.5px; }
+    li { padding: 0 12px 0 6px; }
+    .text { padding: 7px 0 8px; }
+    .head { height: 38px; }
+  }
+</style>
+</head>
+<body>
+<h1>Git history panel: three drawings of one list</h1>
+<p class="intro">Mockup only. Sample commits of this repository, not a build of the app. Right-panel width (348 px) and the app's tokens. Each row: subject, then the author, the short hash and the date. The Local and the Remote side of the toggle show the same repository from its branch and from its upstream.</p>
+
+<div class="row">
+  <div class="col" id="c1">
+    <p class="cap"><b>A. Lanes from the commit parents</b> · Local</p>
+    <div class="panel">
+      <div class="head"><span>Git</span><span class="tabs"><span class="tab on">Local</span><span class="tab">Remote</span></span></div>
+      <div class="repo"><span class="name">src</span><span class="path">~/ulti-agent/src</span><span class="caret">▾</span></div>
+      <div class="counts"><span>ulti-agent-main → origin/ulti-agent-main</span><span class="ahead">3 ahead</span></div>
+      <ul id="a"></ul>
+    </div>
+    <div class="legend"><i style="background: var(--brand)"></i>not pushed yet</div>
+  </div>
+
+  <div class="col" id="c2">
+    <p class="cap"><b>A. Lanes from the commit parents</b> · Remote</p>
+    <div class="panel">
+      <div class="head"><span>Git</span><span class="tabs"><span class="tab">Local</span><span class="tab on">Remote</span></span></div>
+      <div class="repo"><span class="name">src</span><span class="path">~/ulti-agent/src</span><span class="caret">▾</span></div>
+      <div class="counts"><span>origin/ulti-agent-main</span><span class="behind">2 behind</span></div>
+      <ul id="b"></ul>
+    </div>
+    <div class="legend"><i style="background: var(--warning)"></i>not here yet</div>
+  </div>
+
+  <div class="col" id="c3">
+    <p class="cap"><b>B. One line, no lanes</b> · Local</p>
+    <div class="panel">
+      <div class="head"><span>Git</span><span class="tabs"><span class="tab on">Local</span><span class="tab">Remote</span></span></div>
+      <div class="repo"><span class="name">src</span><span class="path">~/ulti-agent/src</span><span class="caret">▾</span></div>
+      <div class="counts"><span>ulti-agent-main → origin/ulti-agent-main</span><span class="ahead">3 ahead</span></div>
+      <ul id="c"></ul>
+    </div>
+    <div class="legend">a merge is one dot: its second line is lost</div>
+  </div>
+
+  <div class="col" id="c4">
+    <p class="cap"><b>C. Dots, no lines</b> · Local</p>
+    <div class="panel">
+      <div class="head"><span>Git</span><span class="tabs"><span class="tab on">Local</span><span class="tab">Remote</span></span></div>
+      <div class="repo"><span class="name">src</span><span class="path">~/ulti-agent/src</span><span class="caret">▾</span></div>
+      <div class="counts"><span>ulti-agent-main → origin/ulti-agent-main</span><span class="ahead">3 ahead</span></div>
+      <ul id="d"></ul>
+    </div>
+    <div class="legend">no line says which commit follows which</div>
+  </div>
+</div>
+
+<script>
+const C = {
+  brand: 'oklch(0.75 0.13 300)',
+  success: 'oklch(0.76 0.14 155)',
+  warning: 'oklch(0.82 0.13 80)',
+  note: 'oklch(0.85 0.09 95)',
+  error: 'oklch(0.7 0.17 25)',
+  muted: 'oklch(0.5 0.01 270)',
+}
+const LANE = [C.success, "oklch(0.72 0.12 245)", "oklch(0.78 0.11 190)", C.error]
+const W = 12, RAD = 4.2, H = 34
+
+// [subject, sha, parents, side]; newest first, parents are indexes below
+const local = [
+  ['Ledger: edit ULT-63 - plan, acceptance criteria', 'a1c4f2e', [1], 'ahead'],
+  ['Add the History panel to project-git', '7b2e901', [2], 'ahead'],
+  ['Read the commit log of a tracked repository', '3d8a05c', [3], 'ahead'],
+  ['Merge 08c3b47 from #57961 into ulti-agent-main', '4e10820', [4, 6], 'shared'],
+  ['Ledger: close ULT-34.10', '450a975', [5], 'shared'],
+  ['Ledger: edit ULT-34.12 - notes', '9e67d29', [7], 'shared'],
+  ['Backlog: choose the branch model family', 'f1b4494', [7], 'shared'],
+  ['Merge 71f9123 from #57961 into ulti-agent-main', '08c3b47', [8, 9], 'shared'],
+  ['Ledger: create ULT-34.12', 'db53061', [10], 'shared'],
+  ['Start a branch from a board task', '71f9123', [10], 'shared'],
+  ['Backlog: take no level from a held answer', 'f9937a2', [11], 'shared'],
+  ['Ledger: create ULT-34.10', '08b09e8', [], 'shared'],
+]
+const remote = [
+  ['Ledger: create ULT-70', 'd0318cd', [1], 'behind'],
+  ['Ledger: edit ULT-34.7 - plan', 'efadbdc', [2], 'behind'],
+  ['Merge 08c3b47 from #57961 into ulti-agent-main', '4e10820', [3, 5], 'shared'],
+  ['Ledger: close ULT-34.10', '450a975', [4], 'shared'],
+  ['Backlog: choose the branch model family', 'f1b4494', [6], 'shared'],
+  ['Ledger: edit ULT-34.12 - notes', '9e67d29', [6], 'shared'],
+  ['Merge 71f9123 from #57961 into ulti-agent-main', '08c3b47', [7, 8], 'shared'],
+  ['Ledger: create ULT-34.12', 'db53061', [9], 'shared'],
+  ['Start a branch from a board task', '71f9123', [9], 'shared'],
+  ['Backlog: take no level from a held answer', 'f9937a2', [10], 'shared'],
+  ['Ledger: create ULT-34.10', '08b09e8', [], 'shared'],
+]
+const AUTHOR = 'Pablo Cabeza', DATE = '08 Dec'
+
+/** Lane positions for one ref, newest first: a merge opens the lane of its other parent. */
+function lanes(rows) {
+  const live = []
+  return rows.map((row, i) => {
+    const p = row[2]
+    let lane = live.findIndex((wait) => wait === i)
+    if (lane === -1) {
+      lane = live.findIndex((wait) => wait === null)
+      if (lane === -1) { lane = live.length; live.push(null) }
+    }
+    const closed = []
+    live.forEach((wait, l) => {
+      if (l !== lane && wait === i) {
+        closed.push(l)
+        live[l] = null
+      }
+    })
+    live[lane] = p.length ? p[0] : null
+    const extra = []
+    for (const parent of p.slice(1)) {
+      let slot = live.findIndex((wait) => wait === null)
+      if (slot === -1) { slot = live.length; live.push(null) }
+      live[slot] = parent
+      extra.push(slot)
+    }
+    return { lane, closed, extra, live: live.slice() }
+  })
+}
+
+const sideColor = (side) => (side === 'ahead' ? C.brand : side === 'behind' ? C.warning : undefined)
+
+function graph(row, lay, index, variant) {
+  const x = (l) => l * W + 6
+  const side = row[3]
+  const color = sideColor(side) ?? LANE[lay.lane % LANE.length]
+  const parts = []
+  if (variant === 'list') {
+    parts.push(`<circle cx="8" cy="${H / 2}" r="${RAD}" fill="${sideColor(side) ?? C.muted}"/>`)
+    return `<svg width="16" height="${H}">${parts.join('')}</svg>`
+  }
+  const top = index === 0
+  if (variant === 'line') {
+    const line = sideColor(side) ?? C.muted
+    if (!top) parts.push(`<line x1="${x(0)}" y1="0" x2="${x(0)}" y2="${H / 2 - RAD}" stroke="${line}" stroke-width="1.4"/>`)
+    parts.push(`<line x1="${x(0)}" y1="${H / 2 + RAD}" x2="${x(0)}" y2="${H}" stroke="${line}" stroke-width="1.4"/>`)
+    parts.push(`<circle cx="${x(0)}" cy="${H / 2}" r="${RAD}" fill="${sideColor(side) ?? C.muted}"/>`)
+    return `<svg width="16" height="${H}">${parts.join('')}</svg>`
+  }
+  // lanes: a vertical line per live lane, the commit's own line split around its dot
+  lay.live.forEach((wait, l) => {
+    if (wait === null) return
+    const laneRow = sideColor(row[3]) ?? LANE[l % LANE.length]
+    if (l === lay.lane) {
+      if (!top) parts.push(`<line x1="${x(l)}" y1="0" x2="${x(l)}" y2="${H / 2 - RAD}" stroke="${laneRow}" stroke-width="1.4"/>`)
+      parts.push(`<line x1="${x(l)}" y1="${H / 2 + RAD}" x2="${x(l)}" y2="${H}" stroke="${laneRow}" stroke-width="1.4"/>`)
+    } else {
+      parts.push(`<line x1="${x(l)}" y1="0" x2="${x(l)}" y2="${H}" stroke="${LANE[l % LANE.length]}" stroke-width="1.4"/>`)
+    }
+  })
+  for (const target of lay.extra) {
+    const from = x(lay.lane), to = x(target)
+    parts.push(`<path d="M ${from} ${H / 2} C ${from} ${H * 0.82}, ${to} ${H * 0.58}, ${to} ${H}" fill="none" stroke="${LANE[target % LANE.length]}" stroke-width="1.4"/>`)
+  }
+  for (const from of lay.closed) {
+    const a = x(from), b = x(lay.lane)
+    parts.push(`<path d="M ${a} 0 C ${a} ${H * 0.42}, ${b} ${H * 0.3}, ${b} ${H / 2}" fill="none" stroke="${LANE[from % LANE.length]}" stroke-width="1.4"/>`)
+  }
+  parts.push(`<circle cx="${x(lay.lane)}" cy="${H / 2}" r="${RAD}" fill="${color}"/>`)
+  const width = Math.max(lay.live.length, lay.lane + 1) * W + 6
+  return `<svg width="${width}" height="${H}">${parts.join('')}</svg>`
+}
+
+function render(id, rows, variant) {
+  const lay = lanes(rows)
+  document.getElementById(id).innerHTML = rows
+    .map((row, i) => `<li><span class="g">${graph(row, lay[i], i, variant)}</span><span class="text"><span class="subject">${row[0]}</span><span class="meta"><span class="sha">${row[1]}</span> · ${AUTHOR} · ${DATE}</span></span></li>`)
+    .join('')
+}
+
+render('a', local, 'lanes')
+render('b', remote, 'lanes')
+render('c', local, 'line')
+render('d', local, 'list')
+if (new URLSearchParams(location.search).get('only') === 'ab') {
+  render('a', local.slice(0, 9), 'lanes')
+  render('b', remote.slice(0, 9), 'lanes')
+  document.getElementById('c3').remove()
+  document.getElementById('c4').remove()
+  document.querySelector('.intro').textContent = 'Mockup only. Sample commits of this repository, not a build of the app. A phone shows the panel as a full-width overlay: the rows are 44 px tall, and the Local / Remote toggle sits in the overlay header.'
+}
+</script>
+</body>
+</html>

@@ -1,10 +1,10 @@
 ---
 id: ULT-64.2
 title: Start a branch with no starter, and link it through supercoordinator
-status: To implement
+status: Done
 assignee: []
 created_date: '2026-12-08T00:11:33Z'
-updated_date: '2026-12-08T00:11:45Z'
+updated_date: '2026-12-08T01:39:14Z'
 labels:
   - coding-workflow
   - supercoordinator
@@ -25,33 +25,33 @@ Task B of the ULT-64 epic. The user's words, from the ULT-64 refinement (#48318)
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `startBranch` with `starter` naming a conversation that is not the standing coordinator starts a branch with that conversation as `Started.by`. Check: `pnpm test:e2e extensions/coding-workflow/`.
-- [ ] #2 `startBranch` with `starter` naming a side chat records the side chat's main conversation as `Started.by`. Check: `pnpm test:e2e extensions/coding-workflow/`.
-- [ ] #3 `startBranch` with `starter` naming a root, a subagent or a missing conversation fails and starts no conversation. Check: `pnpm test:e2e extensions/coding-workflow/`.
-- [ ] #4 `startBranch` without `starter`, while the standing coordinator's conversation exists, starts a branch with that conversation as `Started.by`, written in the forking commit. Check: `pnpm test:e2e extensions/coding-workflow/`.
-- [ ] #5 `startBranch` without `starter`, with no bound standing coordinator conversation, starts a branch with no `Started.by` and creates no other conversation. Check: `pnpm test:e2e extensions/coding-workflow/`.
-- [ ] #6 `startBranch` without `starter`, with `supercoordinator` disabled, starts a branch with no `Started.by`. Check: `pnpm test:e2e extensions/coding-workflow/`.
-- [ ] #7 `startBranch` without `starter` ignores the call's conversation. Check: an e2e test that calls it with another branch as the call's conversation and gets the result of criterion 4.
-- [ ] #8 A branch started without `starter` is a branch of the project's root. Check: in the same e2e test, its conversation summary has `branchOf` set to the root.
-- [ ] #9 `branchDefaults` called from a conversation that is not the standing coordinator returns the coordinator's family. Check: `pnpm test:e2e extensions/coding-workflow/`.
-- [ ] #10 The Branch pill starts a branch with @ultimate's conversation as `Started.by`. Check: `pnpm test:e2e extensions/coding-workflow/` with the pill's arguments.
-- [ ] #11 `conclude` in a branch with no starter concludes the branch and returns `Branch concluded.`, also with `text`. Check: a test in `extensions/messages/test/messages.test.ts`.
-- [ ] #12 A question from a branch with no starter puts a `board.asked` pointer in the standing coordinator's conversation. Check: a test in `extensions/messages/test/messages.test.ts`.
-- [ ] #13 A question from an ordinary chat puts no `board.asked` pointer. Check: a test in `extensions/messages/test/messages.test.ts`.
-- [ ] #14 A branch with no starter gets the 48-hour stale card. Check: `pnpm test extensions/watchdog/`.
-- [ ] #15 A branch with no starter gets no quiet wake. Check: `pnpm test extensions/watchdog/`.
-- [ ] #16 The prompt of a branch with no starter holds the three lines of decision 10 and names no starter. Check: a test in `extensions/messages/test/messages.test.ts` that reads the `messages` section.
-- [ ] #17 The prompt of a branch with a starter keeps the lines that name the starter. Check: the same test, for a branch with a starter.
-- [ ] #18 The tally line of a branch started without `starter` has no "started by", also when `supercoordinator` links it. Check: `pnpm test:e2e extensions/coding-workflow/`.
-- [ ] #19 The branch start in `coding-workflow` does not read the standing coordinator. Check: `grep -n "SubagentsApi" extensions/coding-workflow/start.ts` prints nothing.
+- [x] #1 `startBranch` with `starter` naming a conversation that is not the standing coordinator starts a branch with that conversation as `Started.by`. Check: `pnpm test:e2e extensions/coding-workflow/`.
+- [x] #2 `startBranch` with `starter` naming a side chat records the side chat's main conversation as `Started.by`. Check: `pnpm test:e2e extensions/coding-workflow/`.
+- [x] #3 `startBranch` with `starter` naming a root, a subagent or a missing conversation fails and starts no conversation. Check: `pnpm test:e2e extensions/coding-workflow/`.
+- [x] #4 `startBranch` without `starter`, while the standing coordinator's conversation exists, starts a branch with that conversation as `Started.by`, written in the forking commit. Check: `pnpm test:e2e extensions/coding-workflow/`.
+- [x] #5 `startBranch` without `starter`, with no bound standing coordinator conversation, starts a branch with no `Started.by` and creates no other conversation. Check: `pnpm test:e2e extensions/coding-workflow/`.
+- [x] #6 `startBranch` without `starter`, with `supercoordinator` disabled, starts a branch with no `Started.by`. Check: `pnpm test:e2e extensions/coding-workflow/`.
+- [x] #7 `startBranch` without `starter` ignores the call's conversation. Check: an e2e test that calls it with another branch as the call's conversation and gets the result of criterion 4.
+- [x] #8 A branch started without `starter` is a branch of the project's root. Check: in the same e2e test, its conversation summary has `branchOf` set to the root.
+- [x] #9 `branchDefaults` called from a conversation that is not the standing coordinator returns the coordinator's family. Check: `pnpm test:e2e extensions/coding-workflow/`.
+- [x] #10 The Branch pill starts a branch with @ultimate's conversation as `Started.by`. Check: `pnpm test:e2e extensions/coding-workflow/` with the pill's arguments.
+- [x] #11 `conclude` in a branch with no starter concludes the branch and returns `Branch concluded.`, also with `text`. Check: a test in `extensions/messages/test/messages.test.ts`.
+- [x] #12 A question from a branch with no starter puts a `board.asked` pointer in the standing coordinator's conversation. Check: a test in `extensions/messages/test/messages.test.ts`.
+- [x] #13 A question from an ordinary chat puts no `board.asked` pointer. Check: a test in `extensions/messages/test/messages.test.ts`.
+- [x] #14 A branch with no starter gets the 48-hour stale card. Check: `pnpm test extensions/watchdog/`.
+- [x] #15 A branch with no starter gets no quiet wake. Check: `pnpm test extensions/watchdog/`.
+- [x] #16 The prompt of a branch with no starter holds the three lines of decision 10 and names no starter. Check: a test in `extensions/messages/test/messages.test.ts` that reads the `messages` section.
+- [x] #17 The prompt of a branch with a starter keeps the lines that name the starter. Check: the same test, for a branch with a starter.
+- [x] #18 The tally line of a branch started without `starter` has no "started by", also when `supercoordinator` links it. Check: `pnpm test:e2e extensions/coding-workflow/`.
+- [x] #19 The branch start in `coding-workflow` does not read the standing coordinator. Check: `grep -n "SubagentsApi" extensions/coding-workflow/start.ts` prints nothing.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -143,4 +143,21 @@ flowchart LR
 
 <!-- SECTION:NOTES:BEGIN -->
 Approved by the user on 2026-12-08 in #48318 (message 948).
+
+Implementation decision (user, #55235 message 986): `supercoordinator` implements `BranchStarter.starter(tx)` with a read of the `Standing` document (the bound `ultimate` conversation), not with `SubagentsApi.coordinator(ctx, tx)`. Reason: the point runs in the forking commit after the fork's first table write, and `coordinator(ctx, tx)` reads the conversation table, which throws `Tx.conversation() cannot read tables after the first table write`. Same behavior; no file outside the approved list changes.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed in dfdee71 (merge of a475a59 from #55235). `startBranch` and `branchDefaults` no longer need the standing coordinator's composer, and they do not read the call's conversation. `startBranch` takes an optional `starter`. A side chat gives its main conversation. A root, a subagent and a missing conversation are refused before the fork. Without `starter`, the branch forks the project's only root, and the optional `coding-workflow.branch-starter` point names its starter in the forking commit. `supercoordinator` implements the point with a read of the `Standing` document. This is the approved divergence from #55235 message 986: `SubagentsApi.coordinator(ctx, tx)` throws ReadAfterWrite there. The lineage `Branch` document now marks a branch for `conclude`, the question events, the watchdog stale card and the prompt lines. The Branch pill passes @ultimate as `starter`.
+
+Evidence:
+- AC 1-10, 18: `extensions/coding-workflow/test/e2e/start-branch.test.ts`. `pnpm test:e2e extensions/coding-workflow/ extensions/supercoordinator/` passed 31 of 31 tests, including `supercoordinator/test/e2e/branch-starter.test.ts`. The pill's arguments are also checked in `test/web/branchmode.test.ts`.
+- AC 11-13, 16, 17: four new tests in `extensions/messages/test/messages.test.ts`. They fail with the old `conclude.ts`, `posted.ts` and `server.ts`.
+- AC 14, 15: "gives a branch with no starter the stale card and no quiet wake" in `extensions/watchdog/test/watchdog.test.ts`. All 65 watchdog tests pass. The new test fails with the old `quiet.ts`.
+- AC 19: `grep -n "SubagentsApi" extensions/coding-workflow/start.ts` prints nothing.
+- `pnpm check` passes. An independent audit (#56897) approved the evidence and the scope.
+
+Failures that existed before this change: `definitions.test.ts` (refinement-review agent, which #55150 fixes), and the `binding.test.ts` timeout on this machine.
+<!-- SECTION:FINAL_SUMMARY:END -->

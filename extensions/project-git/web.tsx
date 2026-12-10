@@ -1,4 +1,8 @@
-/** The Git state chip: how far the tracked repositories are from their upstream branches, and their rows. */
+/**
+ * The Git state chip, how far the tracked repositories are from their upstream branches, its rows, the Git panel and
+ * the command that opens it.
+ */
+import { GitBranchIcon } from 'lucide-react'
 import { useState, useSyncExternalStore } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -10,11 +14,14 @@ import {
   errorMessage,
   formatAgo,
   useAction,
+  useExtensionUiState,
   useNow,
   useUltimate,
 } from '@/sdk'
 import type { UltimateActions } from '@/sdk'
-import { chipLabel, repoTally } from './label.tsx'
+import { chipLabel, repoTally, short } from './label.tsx'
+import { GitPanel } from './panel.tsx'
+import type { PanelState } from './panel.tsx'
 import { FetchAction, MergeAction, StateAction, SyncAction } from './refs.ts'
 import type { RepoReading, UpstreamState } from './refs.ts'
 
@@ -22,8 +29,20 @@ const statusButton =
   '-mx-1 flex cursor-pointer items-center gap-1.5 rounded-sm px-1 transition-colors hover:bg-accent data-[state=open]:bg-accent'
 
 const settingsFile = '.ultimate/settings.json'
-/** The home folder as `~`, so a long path fits the row; the home folder itself stays whole. */
-const short = (path: string) => path.replace(/^\/(?:home|Users)\/[^/]+(?=\/)/, '~')
+
+/**
+ * Open the Git panel on one repository's Local side: the state the panel keeps is the extension's own, so a click on
+ * a row reaches the panel that the shell mounts beside the conversation.
+ */
+export function openHistory(
+  openPanel: UltimateActions['openPanel'],
+  choose: (state: PanelState) => void,
+) {
+  return (repo: RepoReading) => {
+    choose({ path: repo.path, side: 'local' })
+    openPanel('git')
+  }
+}
 
 /**
  * One repository: its name, path and refs on the left, its counts, age and Sync on the right, the reason for a
@@ -33,28 +52,45 @@ export function Row({
   repo,
   now,
   onSync,
+  onOpen,
   syncing,
 }: {
   repo: RepoReading
   now: number
   onSync: (repo: RepoReading) => void
+  /** A click on the repository's own part opens its commits; the Sync button keeps its own click. */
+  onOpen?: (repo: RepoReading) => void
   syncing: boolean
 }) {
   const refs = [repo.branch, repo.upstream].filter(Boolean).join(' → ')
   const age =
     repo.fetchedAt === undefined ? undefined : formatAgo(repo.fetchedAt, now, { ago: true })
   const tally = repoTally(repo)
+  const name = (
+    <span className="min-w-0 flex-1">
+      <span className="block truncate text-[12px] text-foreground/90">{repo.name}</span>
+      <span className="block truncate text-[11px] text-muted-foreground/70" title={repo.path}>
+        {short(repo.path)}
+      </span>
+      {refs && <span className="block truncate text-[11px] text-muted-foreground/70">{refs}</span>}
+    </span>
+  )
   return (
     <div className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1 px-3 py-2" data-git-repo>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[12px] text-foreground/90">{repo.name}</span>
-        <span className="block truncate text-[11px] text-muted-foreground/70" title={repo.path}>
-          {short(repo.path)}
-        </span>
-        {refs && (
-          <span className="block truncate text-[11px] text-muted-foreground/70">{refs}</span>
-        )}
-      </span>
+      {onOpen ? (
+        <button
+          aria-label={`Show the commits of ${repo.name}`}
+          className="flex min-w-0 flex-1 cursor-pointer text-left hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          data-git-open
+          onClick={() => onOpen(repo)}
+          title={`Show the commits of ${repo.name}`}
+          type="button"
+        >
+          {name}
+        </button>
+      ) : (
+        name
+      )}
       <span className="flex shrink-0 flex-col items-end gap-0.5 text-right text-[11px] tabular-nums">
         <span
           className={cn(
@@ -100,9 +136,11 @@ export function Row({
 export function Details({
   state,
   refetch,
+  onOpen,
 }: {
   state: UpstreamState
   refetch?: () => Promise<unknown>
+  onOpen?: (repo: RepoReading) => void
 }) {
   const now = useNow(60_000, state.repos.length > 0)
   const [busy, setBusy] = useState(false)
@@ -128,6 +166,7 @@ export function Details({
             <Row
               key={repo.path}
               now={now}
+              onOpen={onOpen}
               onSync={(wanted) => void sync(wanted)}
               repo={repo}
               syncing={syncing.includes(repo.path)}
@@ -347,6 +386,8 @@ export function AskDialog() {
 function Chip() {
   // The open pages poll: a fetch runs only while somebody looks, as an editor's does. A failure keeps the last answer.
   const state = useAction(StateAction, null, { every: 30_000, onError: () => {} })
+  const [, setPanel] = useExtensionUiState<PanelState>('panel', { path: null, side: 'local' })
+  const { openPanel } = useUltimate()
   const label = state.data && chipLabel(state.data.repos)
   if (!state.data || !label) return null
   return (
@@ -368,7 +409,11 @@ function Chip() {
         className="w-80 max-w-[calc(100vw-2rem)] divide-y divide-border/70 p-0 font-mono text-[11px]"
         side="top"
       >
-        <Details refetch={state.refetch} state={state.data} />
+        <Details
+          onOpen={openHistory(openPanel, setPanel)}
+          refetch={state.refetch}
+          state={state.data}
+        />
       </PopoverContent>
     </Popover>
   )
@@ -376,4 +421,12 @@ function Chip() {
 
 export default defineWebExtension({
   slots: { 'statusline.right': [{ component: Chip, order: -1 }], overlay: [AskDialog] },
+  panels: [{ id: 'git', title: 'Git', icon: GitBranchIcon, component: GitPanel, order: 2.6 }],
+  commands: [
+    {
+      id: 'project-git.open',
+      title: 'Show Git history',
+      run: (context) => context.openPanel('git'),
+    },
+  ],
 })

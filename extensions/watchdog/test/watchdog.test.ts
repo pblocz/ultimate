@@ -1239,11 +1239,17 @@ it('reports a branch idle after 30 minutes, and one awaiting a reply only after 
   ])
 })
 
-async function quietBranch(f: Awaited<ReturnType<typeof fixture>>, title = 'Quiet branch') {
+/** A lineage branch, started by @ultimate unless `starter` is false. */
+async function quietBranch(
+  f: Awaited<ReturnType<typeof fixture>>,
+  title = 'Quiet branch',
+  starter = true,
+) {
   await f.settings()
   const branch = await f.conversation(title)
   await f.harness.commit(async (tx) => {
-    ;(await tx.doc(Started, branch)).by = f.ultimate
+    ;(await tx.doc(Branch, branch)).branch = { from: ROOT_CONVERSATION_ID, at: 0, intent: title }
+    if (starter) (await tx.doc(Started, branch)).by = f.ultimate
   }, context)
   return branch
 }
@@ -1464,6 +1470,21 @@ it.each(['Yes', 'dismiss', 'movement'])(
     expect((await messageLog(f)).filter((m) => m.from === id && m.to === 'user')).toHaveLength(1)
   },
 )
+
+it('gives a branch with no starter the stale card and no quiet wake', async () => {
+  const f = await fixture()
+  const id = await quietBranch(f, 'Lone branch', false)
+  await f.submit(id, 'do some work')
+  await until(async () => (await quietTasks(f, id)).some((t) => t.state.status === 'sleeping'))
+  f.advance(3_600_000)
+  await until(async () => (await messageLog(f)).some((m) => m.from === id && m.parked?.system))
+  const [card] = (await messageLog(f)).filter((m) => m.from === id && m.parked?.system)
+  expect(card.questions).toEqual([
+    { kind: 'confirm', ref: '1', text: `Conclude #${id} Lone branch?` },
+  ])
+  // The quiet check ran before the card: nobody was woken.
+  expect(await f.entries(f.ultimate, 'watchdog.quiet')).toHaveLength(0)
+})
 
 it('closes a stale card and ends its waiter when Pi continues without placing input', async () => {
   const f = await fixture()

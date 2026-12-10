@@ -1,10 +1,10 @@
 ---
 id: ULT-54
 title: Landers share one Landed list in the sidebar
-status: To refine
+status: In progress
 assignee: []
 created_date: '2026-12-06T20:43:35Z'
-updated_date: '2026-12-06T20:44:41Z'
+updated_date: '2026-12-10T11:01:09Z'
 labels:
   - ui
 milestone: m-1
@@ -14,6 +14,9 @@ references:
 priority: medium
 type: bug
 ordinal: 65000
+complexity: 2
+effort: 2
+uncertainty: 3
 ---
 
 ## Description
@@ -24,6 +27,21 @@ The user's words: "multiple landers do not display correctly, their landed seems
 The screenshot `docs/attachments/landers-sidebar.png` (conversation #27383) shows two conversations, both titled `Lander @lander` and idle. Each one shows `Landed 4` with the same four entries: Git Chip Sync (2 commits, 6m), Ledger Skill (2 commits, 53m), Branch-Parent Communica... (2 commits, 2h), Scoped Task Workflow (1 commit, 4h).
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A root's landing event carries the lander conversation id. Check: `pnpm test extensions/lineage/` runs `extensions/lineage/test/lineage.test.ts`, whose landing note names its lander.
+- [ ] #2 A lander's list holds only the landings whose recorded lander is that conversation. Check: `pnpm test extensions/coding-workflow/` runs the new filter cases in `test/web/landed-groups.test.ts` with two landers.
+- [ ] #3 A landing with no recorded lander appears in no lander's list. Check: the same filter test.
+- [ ] #4 A lander with no landings has no list and no toggle. Check: the same filter test.
+- [ ] #5 Two landers fold and unfold independently. Check: `pnpm test extensions/coding-workflow/` proves the two state keys differ.
+- [ ] #6 The lander name is the conversation title without `@`, so `lander` or `lander /repo/src`. Check: `pnpm test extensions/workspaces/` runs the lookup cases.
+- [ ] #7 The lander row reads `Lander` and its folder, keeps the age and the menu on the first line, and has the state word and the toggle on the second. Check: `pnpm test extensions/coding-workflow/` runs `test/web/lander-row.test.ts`.
+- [ ] #8 The toggle is not inside the conversation button. Check: the same render test asserts the toggle is not a descendant of that button.
+- [ ] #9 Clicking a lander's toggle folds its list without opening the conversation, and the other lander's list stays as it was. Check: observe both rows on the running app.
+- [ ] #10 A landing card that refers to a lander reads `@lander /repo/src`, not `@lander`. Check: observe a card in the lander's conversation on the running app.
+- [ ] #11 The user approved a preview round of the two landers before the landing. Check: the approval on the card.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -31,3 +49,121 @@ The screenshot `docs/attachments/landers-sidebar.png` (conversation #27383) show
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+The sidebar draws one landings list under every lander row. `useLandings` reads up to 20 landings from every listed root (`extensions/coding-workflow/sidebar.tsx:284`), and the loop over the Agents group passes that one list to a `Landed` section under each row whose label is `lander` (`sidebar.tsx:647`). The section's fold state is one key in `ext.conversations.closedSections` (`extensions/coding-workflow/section.tsx:19`) and its `+N more` state is one key in `ext.conversations.landedAll` (`landed.tsx:109`), so the copies fold and unfold together.
+
+Landers became one per source folder in ULT-7, and this project has two: `#30170` for `/repo` and `#24069` for `/repo/src`. Both rows also read `Lander @lander`, because the row's name comes from the label and the conversation title, which holds the folder, is never read (`sidebar.tsx:363`). Message cards have the same problem: the `AgentName` point that workspaces provides returns `lander` for either lander (`extensions/workspaces/web.tsx:149`). Each lander also costs two rows of sidebar space: a 44 px row and a 24 px `Landed` heading.
+
+**Why:** the user's words: "multiple landers do not display correctly, their landed seems to be a single list in sync", and "the lander UI with two landers takes too much space ... we should try to look at making it a bit more compact". Success: the reader tells the two landers apart at a glance, each list holds what that lander landed, and two landers take less room than today.
+
+### Outcome
+
+Each lander row names the folder it serves and carries its own `Landed` toggle, and each list holds only the landings that lander landed.
+
+### Approach
+
+The landing event carries the lander. A landing note already records the lander conversation in `lander` (`extensions/workspaces/refs.ts:47`). lineage's `RootEvent` landing variant gains `lander`, and `rootEvent` copies it from the note data (`extensions/lineage/server.ts:1113`), so the landing the browser reads carries it.
+
+The lander's name is its conversation title without the `@`: `lander` for the project's own repository, `lander <folder>` for another one. The title is set on every stand (`extensions/workspaces/workspaces.ts:283`). One lookup moves into workspaces' browser surface (`extensions/workspaces/ui.tsx`), and both the `AgentName` point that cards read (`extensions/workspaces/web.tsx:161`) and the coding workflow use it.
+
+The list is filtered per lander. A pure helper in `landings.ts` keeps the landings whose `lander` is the row's conversation id and leaves out a landing with no recorded lander. Each lander keys its fold state and its `+N more` state by its own conversation id.
+
+The row is a new component for landers only, so @ultimate's row and the other standing rows do not change. Its first line carries the mark, `Lander`, the folder in mono, then the age of the lander's latest landing and the row menu at the right. Its second line carries the state word, the queue count and, at the right, the `Landed` toggle. The toggle is a sibling of the conversation button, not a child, so a click folds the list instead of opening the conversation; the collapsible whose root wraps the row and the list in the sidebar holds both. A lander with no landings has no toggle and no list.
+
+### Scope
+
+**Size:** one branch: `extensions/lineage`, `extensions/workspaces` and `extensions/coding-workflow`, about twelve files with three test files and two READMEs.
+
+**Non-goals:**
+- Do not register a lander as a standing agent. It takes no messages and refuses every input (`extensions/workspaces/server.ts:231`), so an address would be dead, and the standing document would make it a selectable agent.
+- Do not change the row of @ultimate or of the other standing agents.
+- Do not change what a landing row looks like, how landings group by feature, the 20-landings-per-root read, the commit count or its Review range.
+- Do not change how a lander lands, its queue, its task or its checkout.
+- Do not change the lander conversation title format, `@lander` or `@lander <folder>`, because the name is read from it.
+- Do not show a landing with no recorded lander anywhere in the sidebar. Those landings stay in the root's notes, which History and the landing cards show.
+- Do not let the lander component take over the shared standing row. A failure would be @ultimate's row changing, or one lander showing another lander's landings.
+
+**Unchanged:** the `Landed` row's look and click targets; the `Section` component and the sections that use it (`In flight`, automations).
+
+**Files:**
+- `extensions/lineage/types.ts`: the landing variant of `RootEvent` gains `lander`.
+- `extensions/lineage/server.ts`: `rootEvent` copies the note's `lander`.
+- `extensions/lineage/test/lineage.test.ts`: the landing fixture names its lander, and the expected event carries it.
+- `extensions/workspaces/ui.tsx`: the lander name lookup, which reads the conversation title.
+- `extensions/workspaces/web.tsx`: the `AgentName` point provides that name.
+- `extensions/workspaces/README.md`: what a card shows for a lander.
+- `extensions/workspaces/test/`: the name lookup cases.
+- `extensions/coding-workflow/landings.ts`: the per-lander filter and the per-lander state keys.
+- `extensions/coding-workflow/landed.tsx`: the toggle, the list content, and the per-lander fold and `+N more` state.
+- `extensions/coding-workflow/lander.tsx`: the new lander row.
+- `extensions/coding-workflow/sidebar.tsx`: the lander rows, the collapsible wrapper, the per-lander landings.
+- `extensions/coding-workflow/test/web/landed-groups.test.ts`: the filter cases.
+- `extensions/coding-workflow/test/web/lander-row.test.ts` (new): the row's two lines and the toggle outside the conversation button.
+- `extensions/coding-workflow/README.md`: the lander row, the per-lander list and its states.
+
+**Related tasks:**
+- ULT-80 (Refactor the sidebar slots and who owns each part, To refine): it reworks who owns the sidebar parts in the same files (`sidebar.tsx`, `rows.tsx`). Either can go first; this task changes only the lander rows.
+
+**Boundary:**
+
+```mermaid
+flowchart LR
+  note["lineage note: the lander id"] -- "RootEvent.lander" --> list["the lander's Landed list"]
+  title["the lander title: lander + folder"] -- "the one name" --> row["the lander row and message cards"]
+  list --> row
+```
+
+### Decisions
+
+1. Each lander's Landed section shows the landings that lander landed. Rejected: filtering by the landing's repository folder, and one project-wide list shown once. [user]
+2. The lander's one name is its conversation title without `@`, and the row and the message card both read it. Rejected: registering the lander as a standing agent, because it takes no messages and refuses every input. [user]
+3. The row shows the name's first word as the bold title and the rest in the mono text, so a lander with a folder reads `Lander /repo/src`; a lander with no folder has no mono text. [user]
+4. A lander with no landings shows no Landed toggle and no list. [user]
+5. Each lander keys its own fold state and its own `+N more` state. [user]
+6. The lander row takes the two-line shape: the age and the row menu on the first line, the state word and the Landed toggle on the second line. [user]
+7. Only the lander rows take the new shape. [user]
+8. A landing with no recorded lander appears in no lander's list. [user]
+9. One task and one branch, with the preview approval before the landing. [user]
+10. The lander row is its own component, so the shared standing row and @ultimate's row do not change. [user]
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+## Triage 2026-12-09, checked at b7587a56
+
+Origin: #27383, "create a bug: multiple landers do not display correctly, their landed seems to be a single list in sync. Add this screenshot for context to it". Created in 580f23126. Siblings: none.
+
+Record: type bug; no acceptance criteria and no plan, 4 Definition of Done items and none checked; no open points.
+
+Estimate: complexity 2, effort 2, uncertainty 3; one branch.
+- One owner folder (`extensions/coding-workflow`: `sidebar.tsx`, `landings.ts` and one test file) and one render loop, so the spread is small; the shape of the list is the user's decision and the render was not run, so uncertainty is 3. A change in `extensions/workspaces` would make it two owner folders.
+
+Claims tested:
+- "multiple landers do not display correctly, their landed seems to be a single list in sync": not tested, because the sidebar render was not run. Evidence: `grep -n "Landed landings={landings}|const landings" extensions/coding-workflow/sidebar.tsx` prints `284: const landings = useLandings(rootRows.map((root) => root.id))` and `650: <Landed landings={landings} now={now} />`; line 650 sits in the loop at 646 that runs for each `conversation.label === 'lander'`, so one list from every listed root goes to every lander row.
+- The description of the screenshot, two rows titled `Lander @lander` with `Landed 4` and the same four rows: holds. Evidence: `docs/attachments/landers-sidebar.png` shows both rows with the same Git Chip Sync, Ledger Skill, Branch-Parent Communica... and Scoped Task Workflow rows.
+- Title: the title and the description agree, and the code shows one list under every lander.
+
+Paths checked: `extensions/coding-workflow/sidebar.tsx`, `extensions/coding-workflow/landed.tsx`, `extensions/coding-workflow/landings.ts`, `extensions/coding-workflow/lander.tsx`, `extensions/workspaces/web.tsx`, `docs/attachments/landers-sidebar.png`.
+
+Context:
+- Today: `sidebar.tsx:284` builds one landings list from every listed root and `sidebar.tsx:646-651` renders it under each row whose label is `lander`, so each lander repeats the same rows. A lander belongs to one source folder: `workspaces.ts:262` reads `index.landerConversations[source]`, and `extensions/workspaces/web.tsx:149` sets the label, so every lander row reads `Lander` from `extensions/conversations/marks.tsx:11`. No test renders the sidebar's lander rows: `grep -rln lander extensions/coding-workflow/test/` prints nothing.
+- related: ULT-34, names the same file `extensions/coding-workflow/landings.ts` in its triage note, with a different outcome.
+- Milestone: m-1; it fits, because its description names the lander and the one-folder coupling ("One folder: isolation, the lander, the checkout sweep, the checks and the push remote all read the project root and the project settings") and ULT-6, ULT-7 and ULT-59 work on branches and their folders.
+
+Questions for the user:
+- Which landings should each lander's Landed section show? The code gives each lander one source folder (`workspaces.ts:262`) and shows the whole project's landings under each row, so the answer is either the landings of that source or another rule; the description and the notes do not say.
+
+Not checked: the sidebar render, because no test in this run renders the whole sidebar; a test needs the host, the conversation store and a landing document.
+
+Approved by the user on 2026-12-10 in #90087.
+
+Rejected: split into two tasks (the lists, the naming and the event first, then the compact row after its own preview round): the user chose one branch with the preview approval inside it.
+
+Rejected: three tasks, one per extension folder: a three-line event change would hold up the rest.
+<!-- SECTION:NOTES:END -->

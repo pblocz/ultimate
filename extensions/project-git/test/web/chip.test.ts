@@ -20,6 +20,7 @@ const shell = vi.hoisted(() => ({
   action: vi.fn<(ref: { name: string }, args?: unknown) => Promise<unknown>>(),
   data: undefined as UpstreamState | undefined,
   now: 0,
+  openPanel: vi.fn<(id?: string) => void>(),
   showSurface: vi.fn<(id: string) => void>(),
   switchConversation: vi.fn<(id: number) => void>(),
 }))
@@ -38,8 +39,11 @@ vi.mock('@/sdk', async () => ({
   // The real ago formatter, read against the fixed clock that `useNow` answers.
   formatAgo: (await import('@ultimate/lib/ago.ts')).formatAgo,
   useAction: () => ({ data: shell.data }),
+  // The panel's own state, which a click on a row writes.
+  useExtensionUiState: () => [undefined, () => {}],
   useNow: () => shell.now,
   useUltimate: () => ({
+    openPanel: shell.openPanel,
     showSurface: shell.showSurface,
     switchConversation: shell.switchConversation,
   }),

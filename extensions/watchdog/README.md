@@ -13,11 +13,12 @@ Watchdog keeps the last 20 reported failures (`watchdog.reported` on the root, w
 After a successful run, `watchdog.quiet` waits 30 minutes by default. An ordinary chat only gets this check if it still owes a reply to another agent. If a turn clears that obligation, it cancels the old check without starting another. Reopening a concluded branch also arms a check, starting at the resume time instead of waiting for the first successful run. The check defers while the resumed branch has active work. A successful branch run replaces the previous quiet check.
 The old task stops unless it must finish a committed wake or conclusion. On open, the watchdog also stops
 superseded tasks left from earlier runs. A quiet branch with no pending work, landing,
-or open outbound message wakes its starter once per run. If the last input came from the user, the wake says so. A recipient that owes an answer gets one nudge, including a child
+or open outbound message wakes its starter once per run; a branch with no starter gets no wake. If the last input came from the user, the wake says so. A recipient that owes an answer gets one nudge, including a child
 explicitly asked to reply. A second quiet period without an answer marks the record `unanswered` and notifies its sender, unless
 that sender is concluded. An open branch created after the message arrived defers this check for its starter.
 
-A branch still unchanged after 48 hours gets a confirmation card in its own conversation. Active work or a pending
+A branch still unchanged after 48 hours gets a confirmation card in its own conversation, also a branch with no
+starter: the lineage `Branch` document marks a branch, not its starter record. Active work or a pending
 landing defers the card; an open agent message alone does not. The card answer goes to the watchdog, not to either
 model. Yes concludes the branch only if it is still idle. No starts a full new stale period from the answer. Dismiss
 closes the card without scheduling another check. New input or a new generation dismisses the old card, and

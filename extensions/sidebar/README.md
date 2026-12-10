@@ -1,6 +1,7 @@
-The Agent surface's sidebar: the ordinary conversation list with **New conversation**, and the points that let other
-extensions add sections to the sidebar. It depends only on core extensions. The optional coding workflow's project
-tree is a separate section of the `sidebar` slot (`extensions/coding-workflow/README.md`).
+The Agent surface's sidebar: the ordinary conversation list with **New conversation**, the chats pinned above it, and the
+points that let other extensions add sections to the sidebar. It depends only on core extensions. The optional coding
+workflow's project tree is a separate section of the `sidebar` slot (`extensions/coding-workflow/README.md`); its tree
+draws the `sidebar.top` slot that the pinned chats use.
 
 ## Ordinary conversations
 
@@ -27,10 +28,32 @@ Directly under **New conversation**, the most recent chats appear unfolded (up t
 `ext.conversations.openSections`, hidden when there is no overflow, and showing a pulsing dot on the folded header when an overflow chat is working.
 An amber dot marks an unread answer.
 
+A pinned chat leaves this list for the pinned group (`splitPinned`, `chats.ts`), so its title shows once. The recent
+slots and the overflow count apply to the unpinned chats. `No conversations yet.` tests the project's chat count, so
+it stays hidden while the pinned group holds its only chats.
+
 Set `"sidebar": { "recentConversations": 5 }` (or top-level `"recentConversations": 5`) in `~/.ultimate/settings.json`
 or `<project>/.ultimate/settings.json` (project over user; `0` folds all chats into **Conversations**). The `sidebar`
 server facet (`server.ts`, `reloadOnSettings = true`) exposes `config` (`ConfigAction`, `refs.ts`: no arguments →
 `{ recent: number }`), which the sidebar refetches live whenever a settings file is saved.
+
+## Pinned chats
+
+A chat the user returns to stays at the top of the sidebar until they unpin it. `Pin to top` in its `…` menu pins it
+and `Unpin` releases it; both go through `pinToggle` (`chats.ts`).
+
+The group (`PinnedConversations`, `pinned.tsx`) draws in the coding workflow's tree, between the automations section and
+**In flight**, and draws nothing while no chat is pinned. A pinned id whose conversation is gone, or is no longer an
+ordinary chat (a branch, a subagent, a side chat), is skipped and stays in the list as an unused pin. Several pinned
+chats show the newest pin first. With the coding workflow disabled the group has no place to draw and stays hidden.
+
+A pinned row copies the In flight branch row: the pin glyph, the state dot and the title, then its label tag, its state
+word and the age. It always says where the chat stands, `idle` included, and its dot turns amber for an answer the user
+has not read.
+
+The pins are the user's own sidebar state, `ext.conversations.pinned` in `state.tsx` (`usePins`): a `number[]` whose
+last entry is the newest pin. They survive a reload like `ext.conversations.seen` and `ext.conversations.openSections`,
+and no settings key holds them.
 
 ## A folding section
 
