@@ -4,7 +4,7 @@ title: Landers share one Landed list in the sidebar
 status: In progress
 assignee: []
 created_date: '2026-12-06T20:43:35Z'
-updated_date: '2026-12-10T11:01:09Z'
+updated_date: '2026-12-10T11:35:30Z'
 labels:
   - ui
 milestone: m-1
@@ -166,4 +166,39 @@ Approved by the user on 2026-12-10 in #90087.
 Rejected: split into two tasks (the lists, the naming and the event first, then the compact row after its own preview round): the user chose one branch with the preview approval inside it.
 
 Rejected: three tasks, one per extension folder: a three-line event change would hold up the rest.
+
+## Preview round 1, 2026-12-10
+
+Implemented in c05558fca on ultimate/2d418b-93372.
+
+How the round ran: this branch has no `instance` preview, and its checkout is not what the running host loads. The round therefore ran a throwaway e2e fixture, deleted after the round: it booted the full app on the faux provider with a git project and a `lib` submodule listed in the project's `folders` setting, made one real landing by each lander through the lander's own task, and drove the sidebar with Playwright. Command: `pnpm test:e2e extensions/coding-workflow/test/e2e/landers-preview.test.ts`, exit 0. It is not a live preview on the running host, so the user judges it from the images below.
+
+![Two lander rows, each with its own list](../assets/ult-54/two-landers.png)
+
+The two rows read `Lander` with `now`, `idle` and `Landed 1`, and `Lander lib` with the same; under each row is only what that lander landed: `Add a landing file · 1 commit` under the project's lander and `Change the library · 1 commit` under `lib`'s. The rows measured 2 sections, `landed:29` and `landed:90`, one row each.
+
+![Folding the lib lander's list](../assets/ult-54/folded-apart.png)
+
+A click on `lib`'s `Landed 1` folded its list (`landed:90` closed, 0 rows) and left the project's list open (`landed:29`, 1 row). The lander's conversation did not open: `[data-lander-log]` counted 0 after the click.
+
+![The row menu](../assets/ult-54/row-menu.png)
+
+The row menu sits on the first line, at its right, and offers only Compact context, as before.
+
+![The two rows in the light theme](../assets/ult-54/light-theme.png)
+
+Criteria 1 to 8 by command:
+
+- `pnpm test extensions/lineage/`: 8 files, 54 tests pass. The landing note in `test/lineage.test.ts` names its lander and the expected `landed` event carries `lander`. In the running fixture, `lineage.recent {id: 1, types: ['landed']}` returned the two landings with `lander: 29` and `lander: 90`, each on the repository it landed in.
+- `pnpm test extensions/coding-workflow/test/web/`: 4 files, 14 tests pass, including `landed-groups.test.ts` with two landers: each list holds only its own landings; a landing that recorded no lander is in no list; a lander with no landings has no group, so no list and no toggle; `landedKeys` differ per lander.
+- `pnpm test extensions/coding-workflow/test/web/lander-row.test.ts`: 3 tests pass. The row reads `Lander` and its folder, the age precedes the state word, and the toggle is not a descendant of the conversation button.
+- `pnpm test extensions/workspaces/`: 5 files, 27 tests pass, including the three lookup cases: `lander`, `lander /repo/src`, and no name for another conversation.
+- `pnpm test extensions/messages/test/web/` (38) and `pnpm test extensions/sidebar/test/` (9) pass.
+- `pnpm check`: clean.
+
+Criterion 10 is not observed in the app. In the seeded state no card addressed a lander: its conversation header shows the conversation title `@lander lib`, not the `AgentName` point. The name the point returns is `landerName`, which the workspaces cases cover, and `messages`' `Address` writes `@<name>`, so a card that names a lander reads `@lander lib`; I did not see one on the running app.
+
+Criterion 11 waits on the user's approval of this round.
+
+Not caused by this branch: `extensions/coding-workflow/test/definitions.test.ts` and 63 other tests of `pnpm test` fail at this branch's base commit 43ebe60ba too, with the same files (checked in a separate worktree of that commit): `refinement-review` is missing from the definitions owner list, and `host.onReady is not a function` in the messages fixture.
 <!-- SECTION:NOTES:END -->
