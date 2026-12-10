@@ -34,6 +34,7 @@
     "extensions/*/refs.ts",
     "extensions/messages/caller.ts",
     "extensions/workspaces/project-label.ts",
+    "extensions/workspaces/lander-name.ts",
     "extensions/cloud/types.ts",
     "extensions/conversations/types.ts",
     "extensions/dream/stage.ts",

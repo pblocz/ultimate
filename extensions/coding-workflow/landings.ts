@@ -6,6 +6,22 @@ export type Landing = Extract<RootEvent, { type: 'landed' }> & { root: number }
 /** Landings of one feature (or one untagged title), newest first. */
 export type LandingGroup = { label: string; feature?: string; landings: Landing[] }
 
+/**
+ * The landings lander `lander` made, newest first. A landing whose note recorded no lander belongs to no lander's list:
+ * it stays in the root's notes, which History and the landing cards show.
+ */
+export function landingsOf(landings: readonly Landing[], lander: number): Landing[] {
+  return landings.filter((landing) => landing.lander === lander)
+}
+
+/**
+ * The sidebar state keys of one lander's Landed list: its fold in `closedSections`, and the key of its `+N more` in
+ * `landedAll`. Keyed by conversation, so two landers fold and grow apart.
+ */
+export function landedKeys(lander: number) {
+  return { closed: `landed:${lander}`, all: String(lander) }
+}
+
 /** Landings (newest first) by feature, each group placed at its newest landing; untagged ones group by title. */
 export function groupLandings(landings: readonly Landing[]): LandingGroup[] {
   const groups = new Map<string, LandingGroup>()

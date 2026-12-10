@@ -1098,6 +1098,7 @@ function rootEvent(entry: EntryRecord): RootEvent | undefined {
     more?: unknown
     feature?: unknown
     title?: unknown
+    lander?: unknown
     text?: unknown
     repository?: unknown
   }
@@ -1123,6 +1124,7 @@ function rootEvent(entry: EntryRecord): RootEvent | undefined {
       ...(isRepository(data.repository) ? { repository: data.repository } : {}),
       ...(typeof data.feature === 'string' && data.feature ? { feature: data.feature } : {}),
       ...(typeof data.title === 'string' && data.title ? { title: data.title } : {}),
+      ...(typeof data.lander === 'number' ? { lander: data.lander } : {}),
       ...(from === undefined ? {} : { from }),
     }
   }

@@ -5,6 +5,7 @@
  */
 export { stateLabel, useWorkspaceConversations, useWorkspaceIndex, useWorkspaces } from './data.tsx'
 export type { WorkspaceConversation } from './data.tsx'
+export { landerName } from './lander-name.ts'
 export { CommitCount, LandingCardAdditions, Open, Review, useGithubRepo } from './landing.tsx'
 export type { LandingCardAdditionsInput } from './landing.tsx'
 export { Workspaces, useWorkspacesMeta } from './panel.tsx'

@@ -43,13 +43,14 @@ import {
   stateWord,
   waitingOnUser,
 } from '@ultimate/ext/messages/ui.tsx'
+import type { ConversationState } from '@ultimate/ext/messages/ui.tsx'
 import { InFlight, inFlight, MemoryRow, stillOpen, useMemorySummary } from './root.tsx'
 import type { Flight } from './root.tsx'
 import { Landed, useLandings } from './landed.tsx'
+import { landingsOf } from './landings.ts'
 import { MEMORY_SURFACE, useOpenMemory, useRoots } from '@ultimate/ext/lineage/ui.tsx'
 import { StandingDoc, talkToCoordinator, useCoordinator } from '@ultimate/ext/subagents/ui.tsx'
 import type { KeptWork } from '@ultimate/ext/conversations/types.ts'
-import { LanderState } from './lander.tsx'
 import { StandingPhase } from './ultimate.tsx'
 import { UnderUltimate, Unlisted, useShell, useSidebarState } from '@ultimate/ext/sidebar/ui.tsx'
 import { topLevelRows } from './listed.ts'
@@ -344,56 +345,83 @@ function Tree({
     }
     await setConclude(id, conclude)
   }
-  /** A standing agent's or the lander's row: status and age, the lander's latest landing, @ultimate's questions. */
+  /** A standing conversation's state word; @ultimate without a conversation yet waits or idles on the user's queue. */
+  const stateOf = (
+    conversation: ConversationSummary | undefined,
+    busy: boolean,
+  ): ConversationState => {
+    if (!conversation) return waiting > 0 ? 'waits' : 'idle'
+    const isUltimate =
+      coordinator !== undefined && (conversation === undefined || conversation.id === ultimateId)
+    return conversationState(
+      {
+        id: conversation.id,
+        kind: isUltimate ? 'primary' : 'other',
+        runState: overview[conversation.id]?.runState,
+        busy,
+        parked: parked.has(conversation.id),
+        primary: ultimateId,
+      },
+      log,
+    )
+  }
+  /** Its mark's presence: pulsing while it works or lands, waiting on the user, else idle. */
+  const presenceOf = (state: ConversationState, busy: boolean, landing: boolean) =>
+    state === 'working' || landing || (busy && state === 'waits')
+      ? 'working'
+      : state === 'waits'
+        ? 'waiting'
+        : 'idle'
+  /** A lander lands without a model run: its mark pulses for the landing too. */
+  const landingOf = (conversation: ConversationSummary) =>
+    workspaceIndex.queue.some(
+      (item) =>
+        item.state === 'landing' &&
+        workspaceIndex.landerConversations[item.source] === conversation.id,
+    )
+  /** A lander's row, with what it landed folding under it. */
+  const landerSection = (conversation: ConversationSummary) => {
+    const busy = working.has(conversation.id)
+    const state = stateOf(conversation, busy)
+    return (
+      <Landed
+        key={conversation.id}
+        lander={conversation.id}
+        landings={landingsOf(landings, conversation.id)}
+        now={now}
+        row={{
+          conversation,
+          index: workspaceIndex,
+          now,
+          presence: presenceOf(state, busy, landingOf(conversation)),
+          shown: conversation.id === shownTop?.id,
+          state,
+        }}
+      />
+    )
+  }
+  /** A standing agent's row: status and age, @ultimate's questions. */
   const standingRow = (conversation: ConversationSummary | undefined) => {
     const busy = conversation !== undefined && working.has(conversation.id)
     const latest = Math.max(conversation?.inputAt ?? 0, conversation?.answerAt ?? 0)
-    const lander = conversation?.label === 'lander'
     const isUltimate =
       coordinator !== undefined && (conversation === undefined || conversation.id === ultimateId)
     const shown = conversation !== undefined && conversation.id === shownTop?.id
-    // A lander lands without a model run: its dot pulses for the landing too.
-    const landing =
-      lander &&
-      workspaceIndex.queue.some(
-        (item) =>
-          item.state === 'landing' &&
-          workspaceIndex.landerConversations[item.source] === conversation.id,
-      )
-    const name = lander
-      ? 'lander'
-      : (Object.entries(standingIds ?? {}).find(([, id]) => id === conversation?.id)?.[0] ??
-        conversation?.title?.replace(/^@/, '') ??
-        coordinator?.name ??
-        '')
-    const state = conversation
-      ? conversationState(
-          {
-            id: conversation.id,
-            kind: isUltimate ? 'primary' : 'other',
-            runState: overview[conversation.id]?.runState,
-            busy,
-            parked: parked.has(conversation.id),
-            primary: ultimateId,
-          },
-          log,
-        )
-      : waiting > 0
-        ? 'waits'
-        : 'idle'
+    const name =
+      conversation?.label === 'lander'
+        ? 'lander'
+        : (Object.entries(standingIds ?? {}).find(([, id]) => id === conversation?.id)?.[0] ??
+          conversation?.title?.replace(/^@/, '') ??
+          coordinator?.name ??
+          '')
+    const state = stateOf(conversation, busy)
     return (
       <StandingRow
         conversation={conversation}
         key={conversation?.id ?? 'ultimate'}
         name={name}
         // Its mark keeps pulsing while it works, also when its word says what waits on you.
-        presence={
-          state === 'working' || landing || (busy && state === 'waits')
-            ? 'working'
-            : state === 'waits'
-              ? 'waiting'
-              : 'idle'
-        }
+        presence={presenceOf(state, busy, false)}
         onOpen={() =>
           conversation && !isUltimate
             ? actions.switchConversation(conversation.id)
@@ -401,25 +429,19 @@ function Tree({
         }
         shown={shown}
       >
-        {lander ? (
-          <LanderState id={conversation.id} index={workspaceIndex} now={now} state={state} />
+        {state === 'working' && conversation ? (
+          <StandingPhase id={conversation.id} />
         ) : (
-          <>
-            {state === 'working' && conversation ? (
-              <StandingPhase id={conversation.id} />
-            ) : (
-              // No count: the Inbox row under it carries how many wait on the user.
-              <span className={cn('shrink-0', stateTone[state])}>{stateWord(state)}</span>
-            )}
-            {latest > 0 && (
-              <span
-                className="ml-auto shrink-0 text-muted-foreground/80"
-                title={new Date(latest).toLocaleString()}
-              >
-                {formatAgo(latest, now)}
-              </span>
-            )}
-          </>
+          // No count: the Inbox row under it carries how many wait on the user.
+          <span className={cn('shrink-0', stateTone[state])}>{stateWord(state)}</span>
+        )}
+        {latest > 0 && (
+          <span
+            className="ml-auto shrink-0 text-muted-foreground/80"
+            title={new Date(latest).toLocaleString()}
+          >
+            {formatAgo(latest, now)}
+          </span>
         )}
       </StandingRow>
     )
@@ -644,14 +666,7 @@ function Tree({
             role="group"
           >
             {agents.map((conversation) =>
-              conversation.label === 'lander' ? (
-                <div key={conversation.id}>
-                  {tree(conversation)}
-                  <Landed landings={landings} now={now} />
-                </div>
-              ) : (
-                tree(conversation)
-              ),
+              conversation.label === 'lander' ? landerSection(conversation) : tree(conversation),
             )}
           </div>
         )}

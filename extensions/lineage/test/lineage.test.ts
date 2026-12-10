@@ -91,6 +91,8 @@ it.concurrent("lists a root's newest landings, notes, branches and compactions, 
       base: '0123456789',
       feature: 'Sidebar',
       title: 'Root row',
+      // The lander conversation that landed it: its own row lists what it landed.
+      lander: plain,
       commits: [
         { sha: 'abc1234', subject: 'Merge def5678 from #2 into main' },
         { sha: 'def5678', subject: 'feat(lineage): give the root its own row' },
@@ -106,6 +108,7 @@ it.concurrent("lists a root's newest landings, notes, branches and compactions, 
     feature: 'Sidebar',
     title: 'Root row',
     from: branch,
+    lander: plain,
   }
   // The fixture's project has no GitHub origin: landings carry no compare link.
   const recent = (await call('recent', { id: 1 })).result

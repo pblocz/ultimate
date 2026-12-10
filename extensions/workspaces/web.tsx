@@ -9,8 +9,10 @@ import {
   ProjectLabel,
   provide,
   useConversation,
+  useConversations,
   useTranscript,
 } from '@/sdk'
+import { landerName } from './lander-name.ts'
 import { useWorkspaceIndex } from './data.tsx'
 import { CommitCount, LandingCard, useGithubRepo } from './landing.tsx'
 import { LanderLogEntry, LanderReport, WorkspaceCall } from './log.tsx'
@@ -144,9 +146,16 @@ function LanderComposer({ core, dock }: { core: ReactNode; dock?: boolean }) {
   )
 }
 
-/** The lander's `@lander` name in message cards; landers from before their label are found in the index. */
+/**
+ * The lander's own name in message cards, `lander` or `lander <folder>`, so two landers read apart; landers from before
+ * their label are found in the index.
+ */
 function useLanderName(id: number) {
-  return Object.values(useWorkspaceIndex().landerConversations).includes(id) ? 'lander' : undefined
+  const conversations = useConversations()
+  return landerName(
+    useWorkspaceIndex(),
+    conversations.find((conversation) => conversation.id === id),
+  )
 }
 
 function useChildResult({ action, output }: { action: string; output: string }) {
