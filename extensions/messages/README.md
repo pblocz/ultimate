@@ -21,13 +21,11 @@ Three tools send messages. Each returns the message ID at once. There is no `mes
 A final answer stays in its conversation. Subagents still report their final answers to their parents.
 
 - **Who may message whom.** `send.ts` checks permission in the admission transaction, also for Codemode calls.
-  - The active standing coordinator and branches can use `ask_user` and `report_user`. `coding-workflow` supplies
-    this rule through `messages.workflow` (`canMessageUser`).
-  - An ordinary user-created chat can use `ask_user`. `questions` supplies this rule through
-    `messages.user-question-permission`. The rule reads trusted records: the `chat` label, no owner, and no parent.
-  - A subagent can send only to its parent. Its user-facing calls fail and go nowhere else.
-  - Side chats, automation runs, and other owned conversations cannot reach the user. A side chat cannot use the
-    permission of its main conversation.
+  - Every conversation except a subagent can use `ask_user` and `report_user`: @ultimate, branches, ordinary chats,
+    side chats and automation runs. This rule holds with or without `coding-workflow`.
+  - A subagent is a conversation in its owner's `Subagents` record. It can send only to its parent. Its user-facing
+    calls fail and go nowhere else.
+  - A side chat sends to the user as itself, not as its main conversation.
   - Automation runs and other top-level conversations can send `agent_message` to any agent. Self-messages and unknown conversations are
     refused. With `coding-workflow`, tallies are also refused (use `note`). The workspaces lander takes no model input.
     An unknown standing name lists the valid ones.
@@ -84,9 +82,10 @@ fallbacks below cover a card whose call is gone.
 - **Codemode.** A script cannot wait, so `ask_user` fails there with a guided error before any card commits, saying so;
   ask outside the script. Codemode's own bridge (`extensions/codemode/server.ts`) still refuses a returned park, as the
   second line of defence.
-- **Who can park.** A parked call assumes the user is present. Only conversations that can already reach the user can
-  call `ask_user`; an owned conversation (a side chat, an automation run, a subagent) cannot, so it cannot park. Nothing
-  ends a park but the answer, the dismissal, the timeout and Stop. An automated unblock is not built yet.
+- **Who can park.** A parked call assumes the user is present. Every conversation except a subagent can call
+  `ask_user` and park. An automation run can also wait on a card. While the run waits, the automation skips its later
+  fires, as for any run that is still running (`automations/scheduler.ts`). Nothing ends a park but the answer, the
+  dismissal, the timeout and Stop. An automated unblock is not built yet.
 
 ### Branch messages
 
@@ -94,6 +93,10 @@ A branch and its starter exchange text with `agent_message`, `note`, and `conclu
 branch wakes its starter. `note` leaves progress for the next run without waking the starter. The landing card wakes
 the starter with the report. Without a landing, `conclude {text, wake: true}` sends
 the result and ends the branch. A branch shows `awaiting @ultimate` while its reply-expected message to @ultimate is open.
+
+A branch can have no starter (`startBranch` without `starter`). It still asks the user with `ask_user`, and its
+questions put a pointer in @ultimate's conversation. `conclude` ends it; its text goes nowhere. Its prompt has no lines
+that name a starter.
 
 The `beforeInput` hook lists delivered agent messages that still need an answer, next to the open questions to the user.
 It does not change the system prompt. The watchdog nudges for overdue replies and closes records after a second miss.

@@ -3,7 +3,7 @@ import type { Context } from '@earendil-works/chord/context'
 import { defineDoc, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { ConversationId, TaskId, Tx } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
-import { Messages, MessageSent, MessagesWorkflow, UserQuestionPermission } from './api.ts'
+import { Messages, MessageSent, MessagesWorkflow } from './api.ts'
 import type { ImagesRef, Question } from './api.ts'
 import type { Via } from './refs.ts'
 import { checkQuestions, openQuestion } from './questions.ts'
@@ -144,23 +144,9 @@ export async function send(
       )
     if (from !== 'user' && to === 'user' && input.re !== undefined)
       throw new Error('Use re only to reply to another conversation')
-    if (to === 'user') {
-      if (from === 'user') throw new Error('The user cannot message themselves')
-      const id = from as ConversationId
-      const caller = await tx.conversation(id)
-      const workflowGrant =
-        !!caller && !caller.owner && (await host.want(MessagesWorkflow)?.canMessageUser(tx, id))
-      const questionGrant =
-        !workflowGrant &&
-        !!caller &&
-        !caller.owner &&
-        questions !== undefined &&
-        (await host.want(UserQuestionPermission)?.canAsk(tx, id))
-      if (!workflowGrant && !questionGrant)
-        throw new Error(
-          `This conversation cannot ${questions === undefined ? 'report to' : 'ask'} the user. Send this to the conversation that started you.`,
-        )
-    }
+    // Every conversation except a subagent may message the user: `checkParent` above refuses a subagent's message to
+    // anyone but its parent.
+    if (to === 'user' && from === 'user') throw new Error('The user cannot message themselves')
     if (answerId !== undefined) {
       const original = (await tx.doc(Messages, ROOT_CONVERSATION_ID)).messages.find(
         (m) => m.id === answerId,

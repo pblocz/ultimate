@@ -1,10 +1,10 @@
 ---
 id: ULT-64.1
 title: Let every conversation except a subagent message the user
-status: To implement
+status: Done
 assignee: []
 created_date: '2026-12-08T00:11:32Z'
-updated_date: '2026-12-08T00:11:45Z'
+updated_date: '2026-12-08T00:53:22Z'
 labels:
   - messages
   - questions
@@ -23,26 +23,26 @@ Task A of the ULT-64 epic. The user's words, from the ULT-64 refinement (#48318)
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 An ordinary chat can call `ask_user`. Check: a test in `test/questions.test.ts`.
-- [ ] #2 An ordinary chat can call `report_user`. Check: a test in `extensions/messages/test/messages.test.ts`.
-- [ ] #3 A side chat can call `ask_user`, and the message is from the side chat. Check: `pnpm test extensions/side-chat/`.
-- [ ] #4 A side chat can call `report_user`, and the message is from the side chat. Check: `pnpm test extensions/side-chat/`.
-- [ ] #5 An automation run, owned by a task and not in a `Subagents` record, can call `ask_user`. Check: a test in `extensions/messages/test/messages.test.ts`.
-- [ ] #6 A branch with no `Started.by` can call `ask_user`. Check: a test in `extensions/messages/test/messages.test.ts`.
-- [ ] #7 A subagent's `ask_user` fails with the subagent error and writes no message to `user`. Check: a test in `extensions/messages/test/messages.test.ts`.
-- [ ] #8 A subagent's `report_user` fails with the subagent error and writes no message to `user`. Check: a test in `extensions/messages/test/messages.test.ts`.
-- [ ] #9 With `coding-workflow` and `questions` disabled, an ordinary chat can call `ask_user`. Check: a test in `test/questions.test.ts`.
-- [ ] #10 The `messages` section of a conversation that is not a subagent states the rule, with or without `coding-workflow`. Check: a test in `extensions/messages/test/messages.test.ts`.
-- [ ] #11 No code or doc names the removed points or the old rules. Check: `grep -rn "canMessageUser\|UserQuestionPermission\|user-question-permission\|Ordinary chats can ask_user\|cannot use main's permission" extensions lib server shared web test docs` prints nothing.
-- [ ] #12 The `messages` README "Who can park" says that an automation run can wait on a card and that its later fires are skipped while it waits. Check: read `extensions/messages/README.md`.
+- [x] #1 An ordinary chat can call `ask_user`. Check: a test in `test/questions.test.ts`.
+- [x] #2 An ordinary chat can call `report_user`. Check: a test in `extensions/messages/test/messages.test.ts`.
+- [x] #3 A side chat can call `ask_user`, and the message is from the side chat. Check: `pnpm test extensions/side-chat/`.
+- [x] #4 A side chat can call `report_user`, and the message is from the side chat. Check: `pnpm test extensions/side-chat/`.
+- [x] #5 An automation run, owned by a task and not in a `Subagents` record, can call `ask_user`. Check: a test in `extensions/messages/test/messages.test.ts`.
+- [x] #6 A branch with no `Started.by` can call `ask_user`. Check: a test in `extensions/messages/test/messages.test.ts`.
+- [x] #7 A subagent's `ask_user` fails with the subagent error and writes no message to `user`. Check: a test in `extensions/messages/test/messages.test.ts`.
+- [x] #8 A subagent's `report_user` fails with the subagent error and writes no message to `user`. Check: a test in `extensions/messages/test/messages.test.ts`.
+- [x] #9 With `coding-workflow` and `questions` disabled, an ordinary chat can call `ask_user`. Check: a test in `test/questions.test.ts`.
+- [x] #10 The `messages` section of a conversation that is not a subagent states the rule, with or without `coding-workflow`. Check: a test in `extensions/messages/test/messages.test.ts`.
+- [x] #11 No code or doc names the removed points or the old rules. Check: `grep -rn "canMessageUser\|UserQuestionPermission\|user-question-permission\|Ordinary chats can ask_user\|cannot use main's permission" extensions lib server shared web test docs` prints nothing.
+- [x] #12 The `messages` README "Who can park" says that an automation run can wait on a card and that its later fires are skipped while it waits. Check: read `extensions/messages/README.md`.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -102,4 +102,31 @@ Port upstream `3aed7ab8c` ("Messages: any conversation except a subagent may mes
 
 <!-- SECTION:NOTES:BEGIN -->
 Approved by the user on 2026-12-08 in #48318 (message 948).
+
+Scope change approved by the user on 2026-12-08 in #54490 (message 953): fix two stale lines outside the Files list that described the old rule, `extensions/sounds/README.md` ("Needs input" line) and the comment in `extensions/messages/tools.ts` (`deliver`). Text only, no behaviour change.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as `2000e5b0` on `ulti-agent-main` in `/repo/src` (merge of `1e08cef` from #54490). Not pushed.
+
+**What changed:**
+- `messages/send.ts`: a message to `user` is refused only for a subagent, that is a conversation in its owner's `Subagents` record. This ports upstream `3aed7ab8c`.
+- `messages/api.ts`: `canMessageUser` and `UserQuestionPermission` removed. `questions/server.ts` and `coding-workflow/server.ts` lose their implementations.
+- The permission sentence moved from `coding-workflow`'s instructions to the `messages` protocol text, so the rule holds with or without `coding-workflow`.
+- READMEs of `messages`, `questions`, `coding-workflow`, `side-chat` and `sounds`, plus the two stale lines the user approved on message 953.
+- Tests: `extensions/messages/test/messages.test.ts`, `extensions/side-chat/test/side-chat.test.ts`, `test/questions.test.ts`.
+
+**Evidence on the landed tree:**
+- `vp check`: 1127 files formatted, no lint or type error in 985 files.
+- `messages`, `side-chat` and `questions` tests: 102 passed in 3 files.
+- `grep -rn "canMessageUser\|UserQuestionPermission\|user-question-permission\|Ordinary chats can ask_user\|cannot use main's permission" extensions lib server shared web test docs` prints nothing. The only matches in the tree are inside this task's own record.
+- Independent read-only audit on Opus 5.5: APPROVED for `43ebe60b..9c83b458`, all 12 criteria met.
+
+**Known unrelated failure:** `extensions/coding-workflow/test/definitions.test.ts` fails on the base too. It hardcodes the bundled agent owners and does not list `refinement-review`, which the backlog extension added on 2026-12-06 in `05ea5a43`, before this task.
+
+**Divergence:** three items, all reviewed and reported by the branch: an `onReady` fixture in `messages.test.ts` that 56 tests need, the moved permission sentence, and the two stale lines the user approved.
+
+**Pending:** `ulti-agent-main` is not pushed, and the `src` pointer in `/repo` is not committed.
+<!-- SECTION:FINAL_SUMMARY:END -->

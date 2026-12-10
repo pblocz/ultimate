@@ -3,13 +3,20 @@ import { mkdir, realpath, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fauxAssistantMessage } from '@earendil-works/pi-ai/providers/faux'
 import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
-import { AgentDoc, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
+import {
+  AgentDoc,
+  defineExtension,
+  defineTask,
+  ROOT_CONVERSATION_ID,
+} from '@earendil-works/pi-durable'
 import type { ConversationId } from '@earendil-works/pi-durable'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import { context } from '@ultimate/server/harness.ts'
 import { Metadata } from '@ultimate/server/metadata.ts'
 import { Branch, Roots } from '@ultimate/ext/lineage/api.ts'
 import { Started } from '@ultimate/ext/messages/api.ts'
+import { Side } from '@ultimate/ext/side-chat/server.ts'
+import { Standing, Subagents } from '@ultimate/ext/subagents/api.ts'
 import { Workspaces } from '@ultimate/ext/workspaces/workspaces.ts'
 import { fauxServer, post, seedTally, sourceCopy, temp, until } from '@ultimate/test/helpers.ts'
 
@@ -38,9 +45,12 @@ const textOf = (content: unknown) =>
  */
 async function fixture({
   git: repository = true,
+  standing = true,
   setup,
 }: {
   git?: boolean
+  /** Open @ultimate's conversation; without it the standing coordinator has none bound. */
+  standing?: boolean
   setup?: (paths: { home: string; projectRoot: string }) => Promise<object | undefined>
 } = {}) {
   const home = await temp('ultimate-start-branch-')
@@ -72,11 +82,14 @@ async function fixture({
   await server.harness.commit(async (tx) => {
     ;(await tx.doc(Roots, ROOT_CONVERSATION_ID)).roots = [ROOT_CONVERSATION_ID]
   }, context)
-  const standing = await post(server, '/api/extensions/subagents/actions/standing', {
-    args: { name: 'ultimate' },
-  })
-  expect(standing.status).toBe(200)
-  const main = standing.data.result as number
+  const opened = standing
+    ? await post(server, '/api/extensions/subagents/actions/standing', {
+        args: { name: 'ultimate' },
+      })
+    : undefined
+  expect(opened?.status ?? 200).toBe(200)
+  // Without @ultimate, calls come from the root, as from a page with no conversation shown.
+  const main = (opened?.data.result as number | undefined) ?? ROOT_CONVERSATION_ID
   const action = (name: string, args: unknown, conversationId = main) =>
     post(server, `/api/extensions/coding-workflow/actions/${name}`, { args, conversationId })
   const users = (id: number) =>
@@ -91,6 +104,27 @@ async function fixture({
     )
   return { server, main, action, users, projectRoot, home }
 }
+
+/** The starter recorded on branch `id`, or undefined for none. */
+const startedBy = (f: Awaited<ReturnType<typeof fixture>>, id: number) =>
+  f.server.harness.snapshot(Started, id as ConversationId, context).then((started) => started?.by)
+
+/** The line the root's model reads about branch `id`. */
+const tallyLine = (f: Awaited<ReturnType<typeof fixture>>, id: number) =>
+  f.server.harness.commit(async (tx) => {
+    const entries = (
+      await tx.scanEntries({ conversationId: ROOT_CONVERSATION_ID, order: 'ascending' }, 1000)
+    ).items
+    const entry = entries.find(
+      (item) =>
+        item.kind === 'lineage.branched' && (item.data as { branch?: number }).branch === id,
+    )
+    return textOf(entry?.model?.[0]?.content)
+  }, context)
+
+/** The number of stored conversations. */
+const conversationCount = async (f: Awaited<ReturnType<typeof fixture>>) =>
+  (await f.server.harness.commit((tx) => tx.scanConversations({}, 1000), context)).items.length
 
 /** The isolation record of branch `id`: its checkout, or undefined while none is made. */
 const workspaceOf = (f: Awaited<ReturnType<typeof fixture>>, id: number) =>
@@ -113,7 +147,10 @@ it('starts an isolated coordinator branch with the user’s request as its first
   expect(defaults.data.result.error).toBeUndefined()
   expect(defaults.data.result.model).toBeDefined()
 
-  const started = await f.action('startBranch', { text: '  Build the export button  ' })
+  const started = await f.action('startBranch', {
+    text: '  Build the export button  ',
+    starter: f.main,
+  })
   expect(started.status).toBe(200)
   const id = started.data.result.id as number
   // The request is admitted when the action answers, not only scheduled: an input sent right after it follows it.
@@ -166,13 +203,12 @@ it('starts a shared branch of a folder that cannot be isolated, as the `branch` 
   expect(await f.users(id)).toEqual(['Sort the notes'])
 })
 
-it('refuses an empty request, another conversation, and an unknown family, starting nothing', async () => {
+it('refuses an empty request and an unknown family, starting nothing', async () => {
   const f = await fixture()
   const count = async () =>
     (await f.server.harness.commit((tx) => tx.scanConversations({}, 1000), context)).items.length
   const before = await count()
   expect((await f.action('startBranch', { text: '   ' })).data.error).toMatch(/what the branch/)
-  expect((await f.action('startBranch', { text: 'Work' }, 1)).data.error).toMatch(/from @ultimate/)
   expect((await f.action('startBranch', { text: 'Work', family: 'nope' })).data.error).toMatch(
     /Unknown family: nope/,
   )
@@ -185,6 +221,125 @@ it('refuses an empty request, another conversation, and an unknown family, start
   ).toMatch(/does not support thinking level max/)
   expect(await count()).toBe(before)
 })
+
+it('starts a branch for the conversation `starter` names, and for the main conversation of a side chat', async () => {
+  const f = await fixture({ git: false })
+  const other = (
+    await f.server.harness.createConversation({ ownership: { kind: 'ownerless' } }, context)
+  ).id as number
+  const side = (
+    await f.server.harness.createConversation({ ownership: { kind: 'ownerless' } }, context)
+  ).id as number
+  await f.server.harness.commit(async (tx) => {
+    ;(await tx.doc(Side, side as ConversationId)).of = other
+  }, context)
+
+  const started = await f.action('startBranch', { text: 'For another chat', starter: other })
+  expect(started.data.error).toBeUndefined()
+  const id = started.data.result.id as number
+  expect(await startedBy(f, id)).toBe(other)
+  expect(await tallyLine(f, id)).toContain(`started by #${other} from`)
+
+  const fromSide = await f.action('startBranch', { text: 'For a side chat', starter: side })
+  expect(fromSide.data.error).toBeUndefined()
+  expect(await startedBy(f, fromSide.data.result.id)).toBe(other)
+})
+
+it('refuses a root, a subagent and a missing conversation as the starter, starting nothing', async () => {
+  const f = await fixture({ git: false })
+  const Owner = defineTask<null, { phase: 'done' }, null>({
+    name: 'start-branch-test.owner',
+    version: 1,
+    initial: () => ({ phase: 'done' }),
+    phases: {
+      done: (_task, runtime, ctx) =>
+        runtime.commit(
+          () => ({ status: 'terminal', outcome: { status: 'completed', result: null } }),
+          ctx,
+        ),
+    },
+    abort: (_task, runtime, ctx) =>
+      runtime.commit(() => ({ status: 'terminal', outcome: { status: 'aborted' } }), ctx),
+  })
+  f.server.host.registry.install(defineExtension({ name: 'start-branch-owner', tasks: [Owner] }))
+  const child = await f.server.harness.commit(async (tx) => {
+    const taskId = await tx.createTask(Owner, null, {
+      conversationId: f.main as ConversationId,
+      ownership: { kind: 'conversation' },
+      background: true,
+    })
+    const { id } = await tx.createConversation({ ownership: { kind: 'task', taskId } })
+    ;(await tx.doc(Subagents, f.main as ConversationId)).agents[String(id)] = {
+      conversationId: id,
+      agent: 'worker',
+      background: true,
+      reported: [],
+    }
+    return id
+  }, context)
+  const before = await conversationCount(f)
+  const start = async (starter: number) =>
+    (await f.action('startBranch', { text: 'Work', starter })).data.error as string
+  expect(await start(ROOT_CONVERSATION_ID)).toMatch(/#1 is a root/)
+  expect(await start(child)).toMatch(new RegExp(`#${child} is a subagent`))
+  expect(await start(9999)).toMatch(/No conversation #9999/)
+  expect(await conversationCount(f)).toBe(before)
+})
+
+it('links a branch started without `starter` to @ultimate, whichever conversation calls it', async () => {
+  const f = await fixture({ git: false })
+  const first = await f.action('startBranch', { text: 'First', starter: f.main })
+  const caller = first.data.result.id as number
+  // The call's conversation is another branch: it is not read.
+  const started = await f.action('startBranch', { text: 'From the Board' }, caller)
+  expect(started.data.error).toBeUndefined()
+  const id = started.data.result.id as number
+  // Written in the forking commit: the action answers with it already there.
+  expect(await startedBy(f, id)).toBe(f.main)
+  await until(() => f.server.conversations().some((conversation) => conversation.id === id))
+  expect(f.server.conversations().find((conversation) => conversation.id === id)?.branchOf).toEqual(
+    expect.objectContaining({ conversationId: ROOT_CONVERSATION_ID }),
+  )
+  // The tally names only a starter the call gave.
+  expect(await tallyLine(f, id)).not.toContain('started by')
+  expect(await tallyLine(f, caller)).toContain(`started by #${f.main} (@ultimate) from`)
+
+  // The defaults do not read the call's conversation either.
+  const own = await f.action('branchDefaults', {})
+  const other = await f.action('branchDefaults', {}, caller)
+  expect(other.data.result.error).toBeUndefined()
+  expect(other.data.result.family).toBe(own.data.result.family)
+  expect(other.data.result.model).toEqual(own.data.result.model)
+})
+
+it.each([
+  ['@ultimate has no conversation', undefined],
+  ['supercoordinator is disabled', { extensions: { disable: ['supercoordinator'] } }],
+])(
+  'starts a branch with no starter when %s, opening no other conversation',
+  async (_, settings) => {
+    const f = await fixture({ git: false, standing: false, setup: async () => settings })
+    if (settings) {
+      // A binding in the standing index: without the extension, nothing links a branch to it.
+      const bound = await f.server.harness.createConversation(
+        { ownership: { kind: 'ownerless' } },
+        context,
+      )
+      await f.server.harness.commit(async (tx) => {
+        ;(await tx.doc(Standing, ROOT_CONVERSATION_ID)).ultimate = bound.id
+      }, context)
+    }
+    const before = await conversationCount(f)
+    const started = await f.action('startBranch', { text: 'On its own' })
+    expect(started.data.error).toBeUndefined()
+    const id = started.data.result.id as number
+    expect(await startedBy(f, id)).toBeUndefined()
+    expect(await tallyLine(f, id)).not.toContain('started by')
+    await (await f.server.harness.conversation(id as ConversationId, context))!.waitForIdle(context)
+    expect(await f.users(id)).toEqual(['On its own'])
+    expect(await conversationCount(f)).toBe(before + 1)
+  },
+)
 
 it('lists the project root and the folders setting, leaving out a folder that is not there', async () => {
   const f = await fixture({

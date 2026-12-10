@@ -6,6 +6,7 @@ import {
   CircleAlertIcon,
   Columns3Icon,
   FlagIcon,
+  GitBranchPlusIcon,
   ListChecksIcon,
   PlusIcon,
   Trash2Icon,
@@ -21,21 +22,32 @@ import {
   defineWebExtension,
   Dock,
   Header,
+  provide,
   StatusLine,
   useAction,
+  useDocOf,
   useExtensionUiState,
   useUltimate,
 } from '@/sdk'
 import { store } from '@/sdk/client'
-import { Confirm, NewMilestoneDialog, NewTaskDialog, useWrite } from './actions.tsx'
+import { LandingCardAdditions } from '@ultimate/ext/workspaces/ui.tsx'
+import type { LandingCardAdditionsInput } from '@ultimate/ext/workspaces/ui.tsx'
+import { Confirm, NewMilestoneDialog, NewTaskDialog, StartBranchDialog, useWrite } from './actions.tsx'
 import { TaskInlineCode, TaskMentionLink } from './mention.tsx'
-import { ArchiveTaskAction, BoardAction, RemoveMilestoneAction, TaskAction } from './refs.ts'
+import {
+  ArchiveTaskAction,
+  AuditReportsDoc,
+  BoardAction,
+  RemoveMilestoneAction,
+  TaskAction,
+} from './refs.ts'
 import type {
   Board,
   ChecklistItem,
   Milestone,
   ReadError,
   TaskSummary,
+  Workflow,
   WriteResult,
 } from './refs.ts'
 
@@ -241,47 +253,74 @@ function Priority({ value }: { value: string }) {
   )
 }
 
+/**
+ * The statuses a branch starts from, as the board's workflow names them: the server's `parseBranchTask` accepts the same
+ * two, on the status it reads. A task in another status, or before the board is read, has no branch to start.
+ */
+const startable = (status: string | undefined, workflow: Workflow | undefined) =>
+  !!workflow && (status === workflow.refine || status === workflow.implement)
+
 function Card({
   task,
   milestone,
   open,
+  onStart,
   restoreFocus,
 }: {
   task: TaskSummary
   milestone?: MilestoneRef
   open: () => void
+  onStart?: (task: TaskSummary) => void
   restoreFocus: (button: HTMLButtonElement | null) => void
 }) {
   return (
-    <button
-      className="block w-full cursor-pointer rounded-md border border-border/70 bg-card px-2.5 py-2 text-left outline-none hover:border-brand/50 hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring"
-      onClick={open}
-      ref={restoreFocus}
-      type="button"
-    >
-      <span className="flex items-start justify-between gap-2">
-        <span className="font-mono text-[11px] text-muted-foreground">{task.id}</span>
-        {task.priority && <Priority value={task.priority} />}
-      </span>
-      <span className="mt-1 block text-[13px] leading-snug font-medium wrap-anywhere">
-        {task.title}
-      </span>
-      {task.labels.length > 0 && (
-        <span className="mt-2 flex flex-wrap gap-1">
-          {task.labels.map((label) => (
-            <span
-              className="rounded bg-muted px-1.5 py-0.5 text-[10px] leading-none wrap-anywhere text-muted-foreground"
-              key={label}
-            >
-              {label}
-            </span>
-          ))}
+    <div className="group/card rounded-md border border-border/70 bg-card transition-colors hover:border-brand/50 hover:bg-accent/50 focus-within:border-brand/50">
+      <button
+        className="block w-full cursor-pointer rounded-md px-2.5 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        data-open-task={task.id}
+        onClick={open}
+        ref={restoreFocus}
+        type="button"
+      >
+        <span className="flex items-start justify-between gap-2">
+          <span className="font-mono text-[11px] text-muted-foreground">{task.id}</span>
+          {task.priority && <Priority value={task.priority} />}
         </span>
+        <span className="mt-1 block text-[13px] leading-snug font-medium wrap-anywhere">
+          {task.title}
+        </span>
+        {task.labels.length > 0 && (
+          <span className="mt-2 flex flex-wrap gap-1">
+            {task.labels.map((label) => (
+              <span
+                className="rounded bg-muted px-1.5 py-0.5 text-[10px] leading-none wrap-anywhere text-muted-foreground"
+                key={label}
+              >
+                {label}
+              </span>
+            ))}
+          </span>
+        )}
+        <span className="mt-2 block">
+          <TaskMeta task={task} milestone={milestone} />
+        </span>
+      </button>
+      {onStart && (
+        <div className="flex justify-end px-1.5 pb-1.5">
+          <Button
+            aria-label={`Start branch for ${task.id}`}
+            className="text-muted-foreground hover:text-foreground"
+            onClick={() => onStart(task)}
+            size="xs"
+            type="button"
+            variant="ghost"
+          >
+            <GitBranchPlusIcon />
+            Start branch
+          </Button>
+        </div>
       )}
-      <span className="mt-2 block">
-        <TaskMeta task={task} milestone={milestone} />
-      </span>
-    </button>
+    </div>
   )
 }
 
@@ -290,12 +329,14 @@ function BoardView({
   open,
   restoreFocus,
   onAddMilestone,
+  onStart,
   onWrote,
 }: {
   board: Board
   open: (id: string) => void
   restoreFocus: (id: string, button: HTMLButtonElement | null) => void
   onAddMilestone: () => void
+  onStart: (task: TaskSummary) => void
   onWrote: (result: WriteResult) => void
 }) {
   const { tasks, statuses, milestones } = board
@@ -331,6 +372,7 @@ function BoardView({
                         <Card
                           milestone={milestoneOf(task.milestone, milestones)}
                           open={() => open(task.id)}
+                          onStart={startable(task.status, board.workflow) ? onStart : undefined}
                           restoreFocus={(button) => restoreFocus(task.id, button)}
                           task={task}
                         />
@@ -395,12 +437,14 @@ function DetailView({
   board,
   live,
   back,
+  onStart,
   onArchive,
 }: {
   id: string
   board?: Board
   live: boolean
   back: () => void
+  onStart: (task: TaskSummary) => void
   onArchive: (result: WriteResult) => void
 }) {
   const query = useAction(TaskAction, id, {
@@ -425,10 +469,26 @@ function DetailView({
             <span className="rounded bg-muted px-1.5 py-0.5">{summary.status}</span>
           )}
           {summary?.priority && <Priority value={summary.priority} />}
+          {summary && startable(summary.status, board?.workflow) && !archiving && (
+            <Button
+              aria-label={`Start branch for ${id}`}
+              className="ml-auto text-muted-foreground hover:text-foreground"
+              onClick={() => onStart(summary)}
+              size="xs"
+              type="button"
+              variant="ghost"
+            >
+              <GitBranchPlusIcon />
+              Start branch
+            </Button>
+          )}
           {summary && !archiving && (
             <Button
               aria-label={`Archive ${id}`}
-              className="ml-auto text-muted-foreground hover:text-error"
+              className={cn(
+                'text-muted-foreground hover:text-error',
+                !startable(summary.status, board?.workflow) && 'ml-auto',
+              )}
               onClick={() => setArchiving(true)}
               size="xs"
               type="button"
@@ -545,9 +605,13 @@ function showMilestones() {
 
 function Backlog() {
   const visible = useSyncExternalStore(subscribe, () => document.visibilityState === 'visible')
-  const live = useUltimate().surface === 'backlog' && visible
+  const ultimate = useUltimate()
+  const { showSurface, switchConversation } = ultimate
+  const live = ultimate.surface === 'backlog' && visible
   const [selected, setSelected] = useExtensionUiState<string | null>('selected', null)
   const [creating, setCreating] = useState<'task' | 'milestone' | null>(null)
+  // The task the Start branch dialog is open on: one dialog serves the card and the detail view.
+  const [starting, setStarting] = useState<TaskSummary | null>(null)
   const returnFocus = useRef<string | null>(null)
   const boardHeading = useRef<HTMLHeadingElement | null>(null)
   const backToBoard = useRef(false)
@@ -574,6 +638,12 @@ function Backlog() {
     backToBoard.current = false
     boardHeading.current?.focus()
   }, [selected])
+  // A started branch is the work the user asked for: the Board opens it on the Agent surface.
+  const started = (id: number) => {
+    setStarting(null)
+    switchConversation(id)
+    showSurface('agent')
+  }
   return (
     <>
       <Header>
@@ -599,6 +669,7 @@ function Backlog() {
                   setSelected(null)
                   wrote(done)
                 }}
+                onStart={setStarting}
               />
             ) : (
               <>
@@ -647,6 +718,7 @@ function Backlog() {
                   <BoardView
                     board={board}
                     onAddMilestone={() => setCreating('milestone')}
+                    onStart={setStarting}
                     onWrote={wrote}
                     open={setSelected}
                     restoreFocus={(id, button) => {
@@ -685,12 +757,52 @@ function Backlog() {
         onWrote={wrote}
         open={creating === 'milestone'}
       />
+      <StartBranchDialog
+        close={() => setStarting(null)}
+        onStarted={started}
+        open={starting !== null}
+        task={starting}
+        workflow={board?.workflow}
+      />
       <StatusLine />
     </>
   )
 }
 
+/**
+ * The landing card's addition for a submission whose task audit passed with findings: each finding and each accepted
+ * reason, on every card of that submission (the submitter and the entry it submitted at). Nothing for another one.
+ */
+export function useAuditFindings({ from, sourceEntry }: LandingCardAdditionsInput): ReactNode {
+  const reports = useDocOf(from, AuditReportsDoc)
+  const found = sourceEntry === undefined ? undefined : reports?.[String(sourceEntry)]
+  if (!found?.findings.length) return null
+  return (
+    <div className="text-muted-foreground" data-audit={found.audit}>
+      <p className="text-[11px]">
+        Task audit #{found.audit} of {found.task} passed with findings
+      </p>
+      <ul className="space-y-0.5">
+        {found.findings.map(({ subject, reason, accepted }, index) => (
+          // oxlint-disable-next-line react/no-array-index-key -- A finding has no id, and two can name the same file.
+          <li className="break-words" key={index}>
+            <span className="text-foreground/90">{subject}</span>{' '}
+            <span className="font-sans text-[12.5px]">{reason}</span>
+            {accepted && (
+              <span className="font-sans text-[12.5px]">
+                {' '}
+                <span className="text-warning">Accepted:</span> {accepted}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 export default defineWebExtension({
+  provides: [provide(LandingCardAdditions, useAuditFindings)],
   link: TaskMentionLink,
   inlineCode: TaskInlineCode,
   surfaces: [

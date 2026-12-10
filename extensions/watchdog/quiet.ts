@@ -270,7 +270,14 @@ export function quietWatch(host: ExtensionHost) {
           }
           return {
             status: 'running',
-            checkpoint: { phase: 'wake', ended, stale, wakes, branch: starter !== undefined },
+            // Every lineage branch gets the stale card, with or without a starter; only the quiet wake needs one.
+            checkpoint: {
+              phase: 'wake',
+              ended,
+              stale,
+              wakes,
+              branch: !!(await tx.doc(Branch, id)).branch,
+            },
           }
         }, ctx),
       wake: async ({ input, state: { checkpoint } }, runtime, ctx) => {
@@ -291,7 +298,7 @@ export function quietWatch(host: ExtensionHost) {
               if (!message || !isOwed(message) || message.nudged) return
               if ((await conversations().concludedIn(tx)).has(wake.to)) return
             }
-            await target.submit(tx, {
+            await target.admit(tx, {
               type: 'input',
               whenBusy: 'followUp',
               content: wake.text,
@@ -395,7 +402,7 @@ export function quietWatch(host: ExtensionHost) {
         }
         // The answer commit delivers the answer on the card's signal and closes the card.
         const signal = await runtime.readSignal(messagesApi().questionAnswered, String(card), ctx)
-        const answer = signal && 'value' in signal ? signal.value : undefined
+        const answer = signal?.kind === 'value' ? signal.value : undefined
         const choice =
           answer?.outcome === 'answered'
             ? (answer.answers[0]?.answer ?? answer.text).trim().toLowerCase()

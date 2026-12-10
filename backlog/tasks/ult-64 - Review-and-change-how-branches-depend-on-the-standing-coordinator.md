@@ -1,10 +1,10 @@
 ---
 id: ULT-64
 title: Review and change how branches depend on the standing coordinator
-status: To implement
+status: Done
 assignee: []
 created_date: '2026-12-07T18:05:06Z'
-updated_date: '2026-12-08T00:11:46Z'
+updated_date: '2026-12-08T02:10:14Z'
 labels:
   - coding-workflow
   - questions
@@ -30,10 +30,10 @@ Trace the full behavior in refinement. Decide what a Board start needs from the 
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -70,3 +70,18 @@ Rejected: one task: it holds two outcomes in five components, so the review and 
 Rejected: three tasks (A, B1 branch identity, B2 start and link): B1 alone changes nothing visible, because every branch still has a starter until B2.
 Rejected: B before A: a branch with no starter would land with no way to ask the user.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Both children landed and are closed, so the epic is complete.
+
+- ULT-64.1 "Let every conversation except a subagent message the user": landed as `2000e5b0`, 12 of 12 criteria. `messages/send.ts` refuses a message to `user` only for a subagent, and `canMessageUser` and `UserQuestionPermission` are gone.
+- ULT-64.2 "Start a branch with no starter, and link it through supercoordinator": landed as `dfdee71d`, 19 of 19 criteria. `startBranch` takes an optional `starter`, the `coding-workflow.branch-starter` point lets `supercoordinator` name the starter in the forking commit, and the lineage `Branch` document marks a branch.
+
+**Evidence:** `vp check` passes on the landed tree. The `coding-workflow`, `watchdog` and `messages` suites pass, and `start-branch.test.ts` with `branch-starter.test.ts` pass in 14 tests. Independent read-only audits on Opus 5.5 approved both children.
+
+**What decoupling remains, by task:** ULT-34.10 uses the new direct branch start from the Board with no `starter`. ULT-65 explores recording who started a branch, and follows from card 918.
+
+No push. The `src` pointer for these landings is not committed in `/repo`.
+<!-- SECTION:FINAL_SUMMARY:END -->

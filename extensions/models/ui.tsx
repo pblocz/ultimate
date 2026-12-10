@@ -8,8 +8,11 @@ export {
   agentsPanel,
   FamilyDot,
   FamilyLabel,
+  familyOf,
+  modelIdOf,
   refreshFamilies,
   runsOn,
+  thinkingOf,
   useFamilies,
 } from './families.tsx'
 export type { FamiliesView, FamilyView } from './refs.ts'

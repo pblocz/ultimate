@@ -1,7 +1,7 @@
 import { bool, obj, opt, str } from '@earendil-works/pi-schema'
 import { defineTool, GenerationTask } from '@earendil-works/pi-durable'
 import { ConversationsApi } from '@ultimate/ext/conversations/api.ts'
-import { LineageApi } from '@ultimate/ext/lineage/api.ts'
+import { Branch, LineageApi } from '@ultimate/ext/lineage/api.ts'
 import { MessagesApi, Started } from '@ultimate/ext/messages/api.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 
@@ -19,15 +19,17 @@ export function concludeTool(host: ExtensionHost) {
       if (api.callId.includes('/'))
         throw new Error('Call conclude directly; a Codemode script cannot end the turn')
       const id = api.conversationId
+      if (!(await host.harness().snapshot(Branch, id, ctx))?.branch)
+        throw new Error('Only a branch can call conclude')
       const starter = (await host.harness().snapshot(Started, id, ctx))?.by
-      if (starter === undefined) throw new Error('Only a branch with a starter can call conclude')
       const keep = (await api.getTask(api.taskId, ctx))?.owner
       if (
         keep === undefined ||
         (await api.getTask(keep, ctx))?.kind !== GenerationTask.definition.name
       )
         throw new Error('Cannot find the generation that called conclude')
-      if (text !== undefined) {
+      // A branch with no starter has nobody to tell: its text is only informative, and conclusion is the cleanup.
+      if (text !== undefined && starter !== undefined) {
         if (wake)
           await host
             .need(MessagesApi)
