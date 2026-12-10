@@ -4,7 +4,7 @@ title: Pin a conversation to the top of the sidebar
 status: In progress
 assignee: []
 created_date: '2026-12-09T21:09:38Z'
-updated_date: '2026-12-10T01:03:17Z'
+updated_date: '2026-12-10T01:07:13Z'
 labels:
   - ui
   - sidebar
@@ -150,4 +150,6 @@ At phone width (390 px) the group keeps its two lines and the title truncates; e
 The pins are durable UI state: after pinning, the root's `ultimate.ui` document held `{"ext.conversations.pinned":[41]}`, and the group still held the pin after a reload. Renaming from both menus still works.
 
 Divergence from the approved mock: the second line starts under the title, not about 30 px further right. Everything else follows the mock.
+
+Final commit of the branch: bd946aca (the menu reads the pins only while it is open, so `test/web/ordinary-row.test.ts` is unchanged and the Files list holds nine files). The screenshots above come from that commit.
 <!-- SECTION:NOTES:END -->
