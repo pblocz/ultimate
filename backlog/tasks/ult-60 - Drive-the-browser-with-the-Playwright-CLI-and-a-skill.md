@@ -4,7 +4,7 @@ title: Drive the browser with the Playwright CLI and a skill
 status: In progress
 assignee: []
 created_date: '2026-12-07T02:53:12Z'
-updated_date: '2026-12-10T12:00:09Z'
+updated_date: '2026-12-10T12:49:53Z'
 labels:
   - agents
   - tools
@@ -173,4 +173,6 @@ Approved by the user on 2026-12-10 in #89943.
 Rejected: an epic with two child tasks, one per repository: the user chose one task for both parts; a /repo-only child has no /repo/src submit for the landing gate to audit.
 Rejected: a task that also removes the browser extension: the user did not ask for it, and other installs use the upstream extension.
 Rejected: the CLI inside playwright-core 1.63.0: it has no idle timeout, so a forgotten browser daemon stays until a recreate.
+
+Criterion 19 evidence, #94382, 2026-12-10: one eval iteration in /home/node/.ultimate/skills-workspace/drive-browser-workspace/ (evals.json, iteration-1/<eval>/<run>/grading.json and notes.md). The user approved the two read-only prompts before the runs (message 1523). With the skill: phone-layout 6/6 PASS (#95061), page-hook-state 7/7 PASS (#95086). Baseline, told not to read the skill: phone-layout 4/6 (#95114), page-hook-state 4/7 (#95100); both FAIL on "uses playwright-cli, no own script" and "session c<id>", and the page-hook baseline FAILs "window.ultimate without a manual sessionStorage step". Before landing, ~/.playwright/cli.config.json pointed to /tmp/ult60/cli.config.json (worktree driven.js) for the runs, then back to the /shared path. User feedback in the branch (message 1529): "Looks good, submit the branch".
 <!-- SECTION:NOTES:END -->
