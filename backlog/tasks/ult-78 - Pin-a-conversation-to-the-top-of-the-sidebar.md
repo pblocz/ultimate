@@ -4,7 +4,7 @@ title: Pin a conversation to the top of the sidebar
 status: In progress
 assignee: []
 created_date: '2026-12-09T21:09:38Z'
-updated_date: '2026-12-10T00:23:56Z'
+updated_date: '2026-12-10T01:03:17Z'
 labels:
   - ui
   - sidebar
@@ -126,4 +126,28 @@ The approved look, drawn from the app's own compiled stylesheet on the running h
 ![The pinned group between automations and In flight, and the menu on an ordinary chat and on a pinned chat](../assets/ult-78/pinned-chats.png)
 
 Panel A: the group in place, between the automations section and In flight, with the In flight branch row's two lines. Panel B: the menu of an ordinary chat, with `Pin to top`. Panel C: the menu of a pinned chat, with `Unpin`.
+
+Implemented in 895a0592, then observed in the running app of a throwaway e2e fixture booted from that commit: the full app on the faux provider, three chats with the `Sidebar pins` feature tag, driven by Playwright. The fixture file was deleted after the run; `pnpm test extensions/sidebar/` holds the committed tests.
+
+The group between the @ultimate block and the rest of the sidebar, the newest pin first, with the label tag, the state word and the age:
+
+![The pinned group in the running app](../assets/ult-78/pinned-group.png)
+
+`Pin to top` on an ordinary chat, `Unpin` on a pinned chat:
+
+![The menu of an ordinary chat](../assets/ult-78/pin-menu.png)
+
+![The menu of a pinned chat](../assets/ult-78/unpin-menu.png)
+
+Every chat pinned: the ordinary list is empty, `No conversations yet.` is not shown, and New conversation stands alone:
+
+![Every chat pinned](../assets/ult-78/all-pinned.png)
+
+At phone width (390 px) the group keeps its two lines and the title truncates; each row measured 315 px wide with no overflow, and the menu trigger stays visible there:
+
+![The group at phone width](../assets/ult-78/pinned-phone.png)
+
+The pins are durable UI state: after pinning, the root's `ultimate.ui` document held `{"ext.conversations.pinned":[41]}`, and the group still held the pin after a reload. Renaming from both menus still works.
+
+Divergence from the approved mock: the second line starts under the title, not about 30 px further right. Everything else follows the mock.
 <!-- SECTION:NOTES:END -->
