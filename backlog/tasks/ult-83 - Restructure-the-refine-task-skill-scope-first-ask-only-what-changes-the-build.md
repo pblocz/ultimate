@@ -6,7 +6,7 @@ title: >-
 status: To implement
 assignee: []
 created_date: '2026-12-10T20:01:13Z'
-updated_date: '2026-12-10T21:02:54Z'
+updated_date: '2026-12-10T21:21:09Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -134,4 +134,10 @@ Scope change approved by the user on 2026-12-10 in #96219, after the first synth
 - Evidence for criterion 13: the first run gave 4 questions (ULT-34.9) and 2 questions (ULT-82) against a median of 20, and drafts with too much implementation detail. A second run follows with the examples.
 
 Change approved by the user on 2026-12-10 in #96219: the task keeps each visual that backs its explanation (a diagram from the discussion, the approved mock), next to the part that it explains, and the approval card shows it. No fixed diagram section in the template, so the agent makes visuals as needed. The ULT-34.4 example in `references/examples.md` holds a boundary diagram as the reference. Applied in the override: `SKILL.md` Steps 6 and 8, `references/visuals.md`, `references/examples.md`, `assets/ready-task.md`.
+
+Changes approved by the user on 2026-12-10 in #96219, after an Opus review of the override (branch #99351, 15 findings):
+- No routine question about a split or about how the work goes into the ledger. Most earlier refinements had a clear scope and size, and the question was useless. When the discussion finds work that does not fit the scope (a change in another module, a problem next to this one), the agent proposes a follow-up task in its own question, and the ledger write creates it in the first status.
+- The context of each step is the agent's message in the conversation, and the ask_user card holds a short summary and the question. Markdown and images in the card are ULT-82's work, not this task's.
+- Applied as the agent's choices: the scope is played back as the normal path before any edge-case question; a vague idea gets one open question (`kind: 'text'`) first; the closed decisions include the plan, the parent, `backlog/decisions/`, the docs and the named conversations; a choice the user corrects becomes a decision; a review finding that adds scope goes to the user; the reviewer does not report a `[user]` line as too much; an update replaces its criteria with the CLI (`--acceptance-criteria`) so that no old criterion blocks the landing audit; a small change with nothing open goes straight to the approval card; "Calls I made" is now "Choices I made"; the examples have no trap lines; images wait in `/home/node/refine/<task id>/`; `verify-ui` is named.
+- `rg` is not installed in this container. The checks of criteria 7 and 11 must use `grep -rn` instead.
 <!-- SECTION:NOTES:END -->
