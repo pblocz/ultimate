@@ -4,7 +4,7 @@ title: Landers share one Landed list in the sidebar
 status: In progress
 assignee: []
 created_date: '2026-12-06T20:43:35Z'
-updated_date: '2026-12-10T11:35:30Z'
+updated_date: '2026-12-10T12:00:22Z'
 labels:
   - ui
 milestone: m-1
@@ -201,4 +201,10 @@ Criterion 10 is not observed in the app. In the seeded state no card addressed a
 Criterion 11 waits on the user's approval of this round.
 
 Not caused by this branch: `extensions/coding-workflow/test/definitions.test.ts` and 63 other tests of `pnpm test` fail at this branch's base commit 43ebe60ba too, with the same files (checked in a separate worktree of that commit): `refinement-review` is missing from the definitions owner list, and `host.onReady is not a function` in the messages fixture.
+
+## Approved 2026-12-10, round 1
+
+The user approved the preview round on the card: "Approve as it is". The card carried the two lander rows with their own lists, and named what changed: the two-line row, the per-lander list, the per-lander fold, and the lander's one name.
+
+The throwaway fixture `extensions/coding-workflow/test/e2e/landers-preview.test.ts` is deleted; it was never committed. The screenshots above stay in `backlog/assets/ult-54/`.
 <!-- SECTION:NOTES:END -->
