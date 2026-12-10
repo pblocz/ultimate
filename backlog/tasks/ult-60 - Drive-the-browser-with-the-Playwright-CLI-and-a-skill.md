@@ -1,10 +1,10 @@
 ---
 id: ULT-60
 title: Drive the browser with the Playwright CLI and a skill
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-07T02:53:12Z'
-updated_date: '2026-12-10T11:08:10Z'
+updated_date: '2026-12-10T12:00:09Z'
 labels:
   - agents
   - tools
