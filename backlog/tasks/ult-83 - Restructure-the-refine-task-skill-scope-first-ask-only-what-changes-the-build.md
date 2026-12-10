@@ -6,7 +6,7 @@ title: >-
 status: To implement
 assignee: []
 created_date: '2026-12-10T20:01:13Z'
-updated_date: '2026-12-10T20:09:01Z'
+updated_date: '2026-12-10T20:43:52Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -48,6 +48,8 @@ Data from the review of 25 refinement sessions (6 to 10 December): 505 question 
 - [ ] #11 `README.md` and `skills/ledger/SKILL.md` hold no description of the old flow. Check: `rg "two piles" extensions/backlog` prints nothing
 - [ ] #12 The e2e test `extensions/backlog/test/e2e/branch-task.test.ts` passes. Check: run it
 - [ ] #13 One test refinement with a scripted user, like the ULT-50 test in #33285, runs on the new skill. Its number of cards, its time and its draft length go into the task notes next to the old median of 20 cards. Check: the note in the task
+- [ ] #14 `skills/refine-task/references/examples.md` holds annotated examples of a good ready task (a UI change, a contract change, a small change), and `SKILL.md` Step 6 tells the agent to read it before each draft. Check: read both files
+- [ ] #15 The override files `/shared/skills/refine-task/` and `/home/node/.ultimate/agents/refinement-review.md` are deleted after the landing. Check: `ls /shared/skills/refine-task /home/node/.ultimate/agents/refinement-review.md` fails for both
 <!-- AC:END -->
 
 ## Definition of Done
@@ -124,4 +126,10 @@ Rewrite `refine-task` with the `skill-creator` structure: `SKILL.md` holds the w
 Approved by the user on 2026-12-10 in #96219. The refinement took place in that conversation, as a first test of the new style: one approval card that holds the whole draft.
 Rejected: keep the current flow and only remove rules: it does not fix the narrow start.
 Rejected: two levels of refinement (light and full): the short draft for a small change covers it inside one flow.
+
+Scope change approved by the user on 2026-12-10 in #96219, after the first synthetic test (branches #96667 for ULT-34.9 and #96630 for ULT-82, run on a user override of the skill):
+- The skill guides the level of detail of a draft with annotated examples of good tasks, not with a hard limit on length or on the number of criteria. New file: `skills/refine-task/references/examples.md`.
+- The scope boundary (the Files list and the non-goals) stays exact. For UI work, the look (the approved mock, and the size, color, spacing and states that the user sees) is part of the task. Micromanagement is the "how" inside the boundary: line numbers, internal names, call order, helper lists.
+- The override files `~/.ultimate/skills/refine-task/` and `~/.ultimate/agents/refinement-review.md` (in `/shared/skills` and the user agents folder, outside the submodule) hold the tested version. Copy them into `extensions/backlog/`, then delete the override after the landing, or the override hides the extension skill.
+- Evidence for criterion 13: the first run gave 4 questions (ULT-34.9) and 2 questions (ULT-82) against a median of 20, and drafts with too much implementation detail. A second run follows with the examples.
 <!-- SECTION:NOTES:END -->
