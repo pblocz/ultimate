@@ -1,10 +1,10 @@
 ---
 id: ULT-78
 title: Pin a conversation to the top of the sidebar
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-09T21:09:38Z'
-updated_date: '2026-12-10T00:19:39Z'
+updated_date: '2026-12-10T00:23:56Z'
 labels:
   - ui
   - sidebar
