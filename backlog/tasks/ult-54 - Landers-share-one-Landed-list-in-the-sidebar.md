@@ -1,10 +1,10 @@
 ---
 id: ULT-54
 title: Landers share one Landed list in the sidebar
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-06T20:43:35Z'
-updated_date: '2026-12-10T10:59:56Z'
+updated_date: '2026-12-10T11:01:09Z'
 labels:
   - ui
 milestone: m-1
