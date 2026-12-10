@@ -11,7 +11,9 @@ import {
   DEFAULT_RECENT,
   isUnseen,
   nextSeenAt,
+  pinToggle,
   splitChats,
+  splitPinned,
 } from '../chats.ts'
 import { recentLimit } from '../server.ts'
 
@@ -40,6 +42,35 @@ it('splits sorted ordinary chats into recent and overflow with default 5', () =>
     recent: [],
     overflow: sorted.slice(0, 3),
   })
+})
+
+it('keeps the pinned chats out of the ordinary list, the newest pin first, and drops ids that are gone', () => {
+  const items: ConversationSummary[] = [
+    { id: 1, label: 'chat', busy: false, inputAt: 1000 },
+    { id: 2, label: 'chat', busy: false, inputAt: 2000 },
+    { id: 3, label: 'chat', busy: false, inputAt: 3000 },
+    { id: 4, label: 'branch', busy: false, inputAt: 4000 },
+  ]
+  const sorted = chats(items)
+  expect(sorted.map((item) => item.id)).toEqual([3, 2, 1])
+
+  // Nothing pinned: every chat stays in the ordinary list.
+  expect(splitPinned(sorted, [])).toEqual({ pinned: [], rest: sorted })
+
+  // The last pin is the newest one, and a pinned chat leaves the ordinary list.
+  const { pinned, rest } = splitPinned(sorted, [1, 3])
+  expect(pinned.map((item) => item.id)).toEqual([3, 1])
+  expect(rest.map((item) => item.id)).toEqual([2])
+
+  // An id whose conversation is gone, or is no longer a chat, is skipped; unpinning puts the chat back in its place.
+  expect(splitPinned(sorted, [99, 4])).toEqual({ pinned: [], rest: sorted })
+  expect(splitPinned(sorted, [3]).rest.map((item) => item.id)).toEqual([2, 1])
+})
+
+it('adds a pin as the newest one and removes it when the chat is already pinned', () => {
+  expect(pinToggle([], 4)).toEqual([4])
+  expect(pinToggle([4], 7)).toEqual([4, 7])
+  expect(pinToggle([4, 7], 4)).toEqual([7])
 })
 
 it('reads recentConversations from project settings over user settings and falls back on invalid values', async () => {
