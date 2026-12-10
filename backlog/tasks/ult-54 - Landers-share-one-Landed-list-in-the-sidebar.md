@@ -4,7 +4,7 @@ title: Landers share one Landed list in the sidebar
 status: In progress
 assignee: []
 created_date: '2026-12-06T20:43:35Z'
-updated_date: '2026-12-10T12:00:22Z'
+updated_date: '2026-12-10T12:16:40Z'
 labels:
   - ui
 milestone: m-1
@@ -207,4 +207,13 @@ Not caused by this branch: `extensions/coding-workflow/test/definitions.test.ts`
 The user approved the preview round on the card: "Approve as it is". The card carried the two lander rows with their own lists, and named what changed: the two-line row, the per-lander list, the per-lander fold, and the lander's one name.
 
 The throwaway fixture `extensions/coding-workflow/test/e2e/landers-preview.test.ts` is deleted; it was never committed. The screenshots above stay in `backlog/assets/ult-54/`.
+
+## After the approval, 2026-12-10
+
+One fix after the round, commit 4967868 (branch tip f572bbd with the pointer): the second line said `working` while a submission landed, because the lander's task makes its conversation busy. It says `landing` in the brand colour again, as the one-line row did, and `lander-row.test.ts` covers it (15 tests in `extensions/coding-workflow/test/web/`). The approved screenshots show idle rows, so they do not show this word.
+
+The landing audit blocked the first submit on two points:
+
+- Criterion 10 is not observable on the running app. I looked for a card that names a lander in three states and found none: the lander conversation's header shows the conversation title `@lander lib` (not the `AgentName` point), the Tasks panel names the submitter of a landing (`#85`), and the Review panel's recipient picker needs a review before it opens. No card in the product addresses a lander today, so the name the point returns is covered by the `landerName` cases and the `@<name>` that `messages`' `Address` writes.
+- Three files are not in the plan's Files list, each for a reason: `extensions/coding-workflow/rows.tsx` moves the standing row's menu into `CompactMenu` so the lander row reuses it; `extensions/workspaces/lander-name.ts` holds the name lookup that `ui.tsx` re-exports, as `project-label.ts` does; `tsconfig.web.json` lists that new browser module for the type check.
 <!-- SECTION:NOTES:END -->
