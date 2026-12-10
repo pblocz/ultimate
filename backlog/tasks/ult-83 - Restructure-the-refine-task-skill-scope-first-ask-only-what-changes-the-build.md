@@ -3,9 +3,10 @@ id: ULT-83
 title: >-
   Restructure the refine-task skill: scope first, ask only what changes the
   build
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-10T20:01:13Z'
+updated_date: '2026-12-10T20:09:01Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -32,6 +33,23 @@ On one question at a time: "it is much better to drip feed the questions one by 
 Data from the review of 25 refinement sessions (6 to 10 December): 505 question cards, median 20 per session, maximum 49; 57% answered with the recommended option and no note; 86 cards for non-goals, files and criteria, almost all "Yes"; finished tasks with 430 to 3,000 words of plan and 10 to 44 criteria.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 `SKILL.md` has 150 lines or fewer. Check: `wc -l extensions/backlog/skills/refine-task/SKILL.md`
+- [ ] #2 `SKILL.md` lets the agent ask a question only when the answer changes what gets built and nothing already answers it; every other choice is a call stated with a reason. Check: read the section
+- [ ] #3 `SKILL.md` asks one question per message, from the scope to the details, sent to the user. Check: read the section
+- [ ] #4 `SKILL.md` describes the first message and the playback of each settled part. Check: read the section
+- [ ] #5 `SKILL.md` makes the agent show a visual without a request, and links `references/visuals.md` with a note on when to read it. Check: read the section
+- [ ] #6 `SKILL.md` holds the edge-case rule. Check: read the section
+- [ ] #7 The approval card holds the non-goals, the files, the criteria and "Calls I made", and no separate card asks for them. Check: `rg "each as their own ask" extensions/backlog` prints nothing, and `assets/ready-task.md` holds "Calls I made"
+- [ ] #8 A small change skips the review. Check: read the section
+- [ ] #9 `agents/refinement-review.md` uses three piles (answered, minor, the user) and reports too much detail. Check: read the file
+- [ ] #10 Every file in `references/` appears in the table of reference files in `SKILL.md`, with a note on when to read it. Check: compare `ls skills/refine-task/references` with the table
+- [ ] #11 `README.md` and `skills/ledger/SKILL.md` hold no description of the old flow. Check: `rg "two piles" extensions/backlog` prints nothing
+- [ ] #12 The e2e test `extensions/backlog/test/e2e/branch-task.test.ts` passes. Check: run it
+- [ ] #13 One test refinement with a scripted user, like the ULT-50 test in #33285, runs on the new skill. Its number of cards, its time and its draft length go into the task notes next to the old median of 20 cards. Check: the note in the task
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -39,3 +57,71 @@ Data from the review of 25 refinement sessions (6 to 10 December): 505 question 
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+Refinement sessions take 1 to 12 hours, with a median of 20 question cards and up to 49. They go into detail before the scope is settled, edge cases make the design larger, and the user must ask for each visual. The cause: `refine-task` removed the rule of its source, the `brainstorming` skill of obra/superpowers, "state your call and your reason as a proposal they can correct", and made every detail a question for the user.
+
+**Why:** "They do seem very thorough, but also takes ages and are very heavy and sometimes it feels very narrow very fast." Success: a refinement goes from the scope to the details, asks only as needed, one question per message, and gives visuals without a request.
+
+### Outcome
+
+A refinement goes from the scope to the details. It asks the user only what changes the build, one question per message, and shows visuals without a request.
+
+### Approach
+
+Rewrite `refine-task` with the `skill-creator` structure: `SKILL.md` holds the workflow, and the bulk material moves to `references/` with a note on when to read each file. The workflow:
+
+1. Look before you ask: the task, the related tasks, the code and the existing behavior. Reuse the existing behavior by default.
+2. A first message of about 200 words: the request in the agent's words, how the system works today, and the one question that changes the most. When the why is missing, that question is the why.
+3. A conversation from the scope to the details. One question per message, sent to the user. Ask only when the answer changes what gets built and nothing answers it; every other choice is a call, stated with a reason. Play back each part when it is settled. Show a visual whenever seeing is easier than reading.
+4. The approaches, in a message of their own, with a recommendation and how the work goes into the ledger.
+5. Size. A small change gets a short draft and no review.
+6. Draft and one review. Three piles: answered, minor (a call of the agent, listed in "Calls I made"), and the user (asked one at a time).
+7. One approval card: the summary, the non-goals, the files, the criteria and "Calls I made".
+8. The ledger write, then the report.
+
+### Scope
+
+**Size:** one branch, one component (the backlog extension's skills and agent, Markdown only).
+
+**Non-goals:**
+- Do not change the rule that questions go to the user, not to the parent of the branch.
+- Do not change the rule that nothing goes into the ledger before the approval click.
+- Do not change `message-decisions`, the rules of ULT-77, or the `ask_user` tool.
+- Do not change the extension code, the statuses or the landing audit.
+- Do not take in ULT-56 (gather the details of a new task automatically) or ULT-82 (render Markdown in the ask_user card).
+
+**Files** (in `/repo/src/extensions/backlog/`):
+- `skills/refine-task/SKILL.md`: rewrite, 150 lines at most.
+- `skills/refine-task/references/relationships.md` (new): the relationship and milestone check, moved from Step 1.
+- `skills/refine-task/references/visuals.md` (new): when to show and how: a mermaid diagram, a mock with the app's CSS, an HTML page in `backlog/assets/<id>/`.
+- `skills/refine-task/references/ledger-write.md` (new): the ledger write after the approval, moved from Step 8.
+- `skills/refine-task/assets/ready-task.md`: a shorter template, with a new "Calls I made" part.
+- `agents/refinement-review.md`: three piles (answered, minor, the user), and a report of the places where the draft gives too much detail.
+- `skills/ledger/SKILL.md` and `README.md`: the lines that describe the old flow.
+
+### Decisions
+
+1. The non-goals, the Files list and the criteria go onto the approval card, with no separate card for each. [user, #96219]
+2. "Never decide anything yourself" means: a question goes to the user, not to the parent of the branch. It does not mean that every detail is a question. [user, #96219]
+3. One question per message, never a report of many points, from the scope to the details, and only as needed. [user, #96219]
+
+### Calls I made
+
+- The limit of 150 lines is my own. `skill-creator` only sets 500 lines.
+- The edge-case rule goes into `SKILL.md`: an edge case gets its own handling only when it is likely, or when it loses data or breaks work. Any other edge case uses the existing behavior or becomes a follow-up.
+- The Signals table goes away.
+- A minor finding of the review is a call of the agent, stated in "Calls I made", not a card.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Approved by the user on 2026-12-10 in #96219. The refinement took place in that conversation, as a first test of the new style: one approval card that holds the whole draft.
+Rejected: keep the current flow and only remove rules: it does not fix the narrow start.
+Rejected: two levels of refinement (light and full): the short draft for a small change covers it inside one flow.
+<!-- SECTION:NOTES:END -->
