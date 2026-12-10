@@ -1,10 +1,10 @@
 ---
 id: ULT-54
 title: Landers share one Landed list in the sidebar
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-06T20:43:35Z'
-updated_date: '2026-12-10T13:32:23Z'
+updated_date: '2026-12-10T19:16:42Z'
 labels:
   - ui
 milestone: m-1
@@ -29,25 +29,25 @@ The screenshot `docs/attachments/landers-sidebar.png` (conversation #27383) show
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A root's landing event carries the lander conversation id. Check: `pnpm test extensions/lineage/` runs `extensions/lineage/test/lineage.test.ts`, whose landing note names its lander.
-- [ ] #2 A lander's list holds only the landings whose recorded lander is that conversation. Check: `pnpm test extensions/coding-workflow/` runs the new filter cases in `test/web/landed-groups.test.ts` with two landers.
-- [ ] #3 A landing with no recorded lander appears in no lander's list. Check: the same filter test.
-- [ ] #4 A lander with no landings has no list and no toggle. Check: the same filter test.
-- [ ] #5 Two landers fold and unfold independently. Check: `pnpm test extensions/coding-workflow/` proves the two state keys differ.
-- [ ] #6 The lander name is the conversation title without `@`, so `lander` or `lander /repo/src`. Check: `pnpm test extensions/workspaces/` runs the lookup cases.
-- [ ] #7 The lander row reads `Lander` and its folder, keeps the age and the menu on the first line, and has the state word and the toggle on the second. Check: `pnpm test extensions/coding-workflow/` runs `test/web/lander-row.test.ts`.
-- [ ] #8 The toggle is not inside the conversation button. Check: the same render test asserts the toggle is not a descendant of that button.
-- [ ] #9 Clicking a lander's toggle folds its list without opening the conversation, and the other lander's list stays as it was. Check: observe both rows on the running app.
+- [x] #1 A root's landing event carries the lander conversation id. Check: `pnpm test extensions/lineage/` runs `extensions/lineage/test/lineage.test.ts`, whose landing note names its lander.
+- [x] #2 A lander's list holds only the landings whose recorded lander is that conversation. Check: `pnpm test extensions/coding-workflow/` runs the new filter cases in `test/web/landed-groups.test.ts` with two landers.
+- [x] #3 A landing with no recorded lander appears in no lander's list. Check: the same filter test.
+- [x] #4 A lander with no landings has no list and no toggle. Check: the same filter test.
+- [x] #5 Two landers fold and unfold independently. Check: `pnpm test extensions/coding-workflow/` proves the two state keys differ.
+- [x] #6 The lander name is the conversation title without `@`, so `lander` or `lander /repo/src`. Check: `pnpm test extensions/workspaces/` runs the lookup cases.
+- [x] #7 The lander row reads `Lander` and its folder, keeps the age and the menu on the first line, and has the state word and the toggle on the second. Check: `pnpm test extensions/coding-workflow/` runs `test/web/lander-row.test.ts`.
+- [x] #8 The toggle is not inside the conversation button. Check: the same render test asserts the toggle is not a descendant of that button.
+- [x] #9 Clicking a lander's toggle folds its list without opening the conversation, and the other lander's list stays as it was. Check: observe both rows on the running app.
 - [ ] #10 A landing card that refers to a lander reads `@lander /repo/src`, not `@lander`. Check: observe a card in the lander's conversation on the running app.
-- [ ] #11 The user approved a preview round of the two landers before the landing. Check: the approval on the card.
+- [x] #11 The user approved a preview round of the two landers before the landing. Check: the approval on the card.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -225,3 +225,17 @@ So criterion 10's behaviour is in place and proved at the card. What I still can
 
 The workspace is 4 commits behind main (ULT-60 landed in `extensions/self` and the startup scripts). I did not merge main, as the project instructions say the lander merges.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed in /repo as 1c4bc01, a merge of af4c8b0 from #93372; /repo/src tip b8966f01. Not pushed.
+
+What landed: each lander's Landed list holds only the landings that lander landed, each lander keys its own fold and `+N more` state, the landing event carries the lander conversation id, a lander's one name is its conversation title without `@`, and lander rows have their own two-line component (commit c05558fca, fix 4967868e1, evidence test ecc63da53). Docs updated in extensions/coding-workflow/README.md and extensions/workspaces/README.md.
+
+Checks re-run on the landed tree on 2026-12-10, with CI=true to let pnpm reach its dependency check: `pnpm test extensions/lineage/` 8 files, 54 tests pass (criterion 1); `pnpm test extensions/coding-workflow/test/web/` 4 files, 15 tests pass (criteria 2, 3, 4, 5, 7, 8); `pnpm test extensions/workspaces/` 5 files, 28 tests pass (criterion 6, and criterion 10's card test); `pnpm check` clean over 1008 files.
+
+Criterion 9 rests on the approved preview round of 2026-12-10, which drove both rows in a throwaway e2e fixture: folding lib's list left the project's list open and opened no conversation (backlog/assets/ult-54/folded-apart.png). Criterion 11 is that approval: "Approve as it is" on the card of #93372.
+
+Criterion 10 is not checked as an app observation: no card in the product asks the name point for a lander today, so its behaviour is proved at the card by extensions/workspaces/test/web/lander-name.test.ts. The landing gate backlog.audit was overridden with that reason, which also records the three files outside the plan (rows.tsx, lander-name.ts, tsconfig.web.json).
+<!-- SECTION:FINAL_SUMMARY:END -->
