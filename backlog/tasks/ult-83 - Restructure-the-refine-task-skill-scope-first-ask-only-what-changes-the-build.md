@@ -6,7 +6,7 @@ title: >-
 status: To implement
 assignee: []
 created_date: '2026-12-10T20:01:13Z'
-updated_date: '2026-12-10T20:43:52Z'
+updated_date: '2026-12-10T21:02:54Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -132,4 +132,6 @@ Scope change approved by the user on 2026-12-10 in #96219, after the first synth
 - The scope boundary (the Files list and the non-goals) stays exact. For UI work, the look (the approved mock, and the size, color, spacing and states that the user sees) is part of the task. Micromanagement is the "how" inside the boundary: line numbers, internal names, call order, helper lists.
 - The override files `~/.ultimate/skills/refine-task/` and `~/.ultimate/agents/refinement-review.md` (in `/shared/skills` and the user agents folder, outside the submodule) hold the tested version. Copy them into `extensions/backlog/`, then delete the override after the landing, or the override hides the extension skill.
 - Evidence for criterion 13: the first run gave 4 questions (ULT-34.9) and 2 questions (ULT-82) against a median of 20, and drafts with too much implementation detail. A second run follows with the examples.
+
+Change approved by the user on 2026-12-10 in #96219: the task keeps each visual that backs its explanation (a diagram from the discussion, the approved mock), next to the part that it explains, and the approval card shows it. No fixed diagram section in the template, so the agent makes visuals as needed. The ULT-34.4 example in `references/examples.md` holds a boundary diagram as the reference. Applied in the override: `SKILL.md` Steps 6 and 8, `references/visuals.md`, `references/examples.md`, `assets/ready-task.md`.
 <!-- SECTION:NOTES:END -->
