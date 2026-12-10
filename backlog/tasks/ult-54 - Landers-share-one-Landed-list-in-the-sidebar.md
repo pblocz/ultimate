@@ -4,7 +4,7 @@ title: Landers share one Landed list in the sidebar
 status: In progress
 assignee: []
 created_date: '2026-12-06T20:43:35Z'
-updated_date: '2026-12-10T12:16:40Z'
+updated_date: '2026-12-10T13:32:23Z'
 labels:
   - ui
 milestone: m-1
@@ -216,4 +216,12 @@ The landing audit blocked the first submit on two points:
 
 - Criterion 10 is not observable on the running app. I looked for a card that names a lander in three states and found none: the lander conversation's header shows the conversation title `@lander lib` (not the `AgentName` point), the Tasks panel names the submitter of a landing (`#85`), and the Review panel's recipient picker needs a review before it opens. No card in the product addresses a lander today, so the name the point returns is covered by the `landerName` cases and the `@<name>` that `messages`' `Address` writes.
 - Three files are not in the plan's Files list, each for a reason: `extensions/coding-workflow/rows.tsx` moves the standing row's menu into `CompactMenu` so the lander row reuses it; `extensions/workspaces/lander-name.ts` holds the name lookup that `ui.tsx` re-exports, as `project-label.ts` does; `tsconfig.web.json` lists that new browser module for the type check.
+
+## Criterion 10 at the card, 2026-12-10
+
+`extensions/workspaces/test/web/lander-name.test.ts` now also renders the `Address` card of `extensions/messages/cards.tsx` with the name that `web.tsx` provides: it reads `@lander /repo/src` for the submodule's lander, `@lander` for the project's, and a conversation link for a conversation that is no lander. Commit ecc63da5; `pnpm test extensions/workspaces/` runs 28 tests and `pnpm check` is clean.
+
+So criterion 10's behaviour is in place and proved at the card. What I still cannot do is observe it on the app: no card in the product asks the name point for a lander yet, for the three reasons in the note above. The branch tip is ecc63da5, with the pointer commit 402fbe2 in /repo.
+
+The workspace is 4 commits behind main (ULT-60 landed in `extensions/self` and the startup scripts). I did not merge main, as the project instructions say the lander merges.
 <!-- SECTION:NOTES:END -->
