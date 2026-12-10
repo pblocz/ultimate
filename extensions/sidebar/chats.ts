@@ -23,6 +23,29 @@ export const validRecent = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0
 
 /**
+ * The pins with `id` added as the newest one or removed: the menu's one item pins a chat and unpins it.
+ */
+export const pinToggle = (pins: readonly number[], id: number): number[] =>
+  pins.includes(id) ? pins.filter((pinned) => pinned !== id) : [...pins, id]
+
+/**
+ * Divide the sorted ordinary chats into the `pinned` ones, the newest pin first, and the `rest` that the ordinary list
+ * keeps. A pinned id whose chat is gone, or is no longer an ordinary chat, is skipped.
+ */
+export function splitPinned<T extends { id: number }>(
+  chats: readonly T[],
+  pins: readonly number[],
+) {
+  const byId = new Map(chats.map((chat) => [chat.id, chat]))
+  const pinned = pins
+    .toReversed()
+    .map((id) => byId.get(id))
+    .filter((chat): chat is T => chat !== undefined)
+  const shown = new Set(pinned.map((chat) => chat.id))
+  return { pinned, rest: chats.filter((chat) => !shown.has(chat.id)) }
+}
+
+/**
  * Divide sorted ordinary conversations into the `recent` ones shown directly below New conversation and the older
  * `overflow` ones tucked into the folded Conversations section.
  */

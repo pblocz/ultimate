@@ -1,4 +1,4 @@
-import { EllipsisIcon, FoldVerticalIcon, PencilIcon } from 'lucide-react'
+import { EllipsisIcon, FoldVerticalIcon, PencilIcon, PinIcon } from 'lucide-react'
 import { useRef, useState } from 'react'
 import {
   DropdownMenu,
@@ -12,10 +12,18 @@ import { store } from '@/sdk/client'
 import { ConversationPhase, RenameAction, SummaryHistory } from '@ultimate/ext/conversations/ui.tsx'
 import type { OverviewRow } from '@ultimate/ext/conversations/types.ts'
 import { conversationState, StateMark, stateTone, stateWord } from '@ultimate/ext/messages/ui.tsx'
+import type { ConversationState } from '@ultimate/ext/messages/ui.tsx'
 import type { MessagesData } from '@ultimate/ext/messages/refs.ts'
+import { pinToggle } from './chats.ts'
+import { usePins } from './state.tsx'
 
 const notifyError = (error: unknown) =>
   store.notify({ level: 'error', message: errorMessage(error) })
+
+/** Saves a chat's new title; an empty one clears it. A failure shows as a notification. */
+export function saveTitle(id: number, value: string) {
+  void api.action(RenameAction, { id, title: value.trim() }).catch(notifyError)
+}
 
 /** Idle chats stay on one line. A run or a state that needs attention adds a line below the title. */
 export function OrdinaryRow({
@@ -43,8 +51,6 @@ export function OrdinaryRow({
 }) {
   const [editing, setEditing] = useState(false)
   const cancelled = useRef(false)
-  // The menu must close before the title input takes focus.
-  const renameAfterMenu = useRef(false)
   const row = useRef<HTMLButtonElement>(null)
   const { id, busy } = conversation
   const { activity, runState } = overview ?? {}
@@ -128,10 +134,7 @@ export function OrdinaryRow({
           defaultValue={conversation.title ?? ''}
           onBlur={(event) => {
             setEditing(false)
-            if (!cancelled.current)
-              void api
-                .action(RenameAction, { id, title: event.currentTarget.value.trim() })
-                .catch(notifyError)
+            if (!cancelled.current) saveTitle(id, event.currentTarget.value)
           }}
           onFocus={(event) => event.currentTarget.select()}
           onKeyDown={(event) => {
@@ -143,45 +146,89 @@ export function OrdinaryRow({
           }}
         />
       ) : (
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger
-            aria-label="Conversation actions"
-            className={cn(
-              'absolute top-1 right-1 flex size-5 cursor-pointer items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring data-[state=open]:bg-sidebar-accent data-[state=open]:text-foreground',
-              docked &&
-                'invisible group-focus-within:visible group-hover:visible pointer-coarse:visible data-[state=open]:visible',
-            )}
-          >
-            <EllipsisIcon className="size-3.5" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="start"
-            className="w-44 [&_[role=menuitem]]:cursor-pointer"
-            onCloseAutoFocus={(event) => {
-              if (!renameAfterMenu.current) return
-              renameAfterMenu.current = false
-              event.preventDefault()
-              rename()
-            }}
-          >
-            <DropdownMenuItem
-              className="text-[12.5px]"
-              onSelect={() => (renameAfterMenu.current = true)}
-            >
-              <PencilIcon />
-              Rename
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              className="text-[12.5px]"
-              disabled={conversation.busy || state === 'paused'}
-              onSelect={() => void api.compact(undefined, id).catch(notifyError)}
-            >
-              <FoldVerticalIcon />
-              Compact context
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <div className="absolute top-1 right-1">
+          <ChatMenu conversation={conversation} docked={docked} onRename={rename} state={state} />
+        </div>
       )}
     </div>
+  )
+}
+
+/**
+ * A chat row's `…` menu: rename the chat, compact its context, and pin it to the top of the sidebar or unpin it. The
+ * caller places it in its own `group relative` row.
+ */
+export function ChatMenu({
+  conversation,
+  state,
+  docked,
+  onRename,
+}: {
+  conversation: ConversationSummary
+  state: ConversationState
+  docked: boolean
+  onRename: () => void
+}) {
+  // The menu must close before the title input takes focus.
+  const renameAfterMenu = useRef(false)
+  const { id } = conversation
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger
+        aria-label="Conversation actions"
+        className={cn(
+          'flex size-5 cursor-pointer items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring data-[state=open]:bg-sidebar-accent data-[state=open]:text-foreground',
+          docked &&
+            'invisible group-focus-within:visible group-hover:visible pointer-coarse:visible data-[state=open]:visible',
+        )}
+      >
+        <EllipsisIcon className="size-3.5" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        className="w-44 [&_[role=menuitem]]:cursor-pointer"
+        onCloseAutoFocus={(event) => {
+          if (!renameAfterMenu.current) return
+          renameAfterMenu.current = false
+          event.preventDefault()
+          onRename()
+        }}
+      >
+        <DropdownMenuItem
+          className="text-[12.5px]"
+          onSelect={() => (renameAfterMenu.current = true)}
+        >
+          <PencilIcon />
+          Rename
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          className="text-[12.5px]"
+          disabled={conversation.busy || state === 'paused'}
+          onSelect={() => void api.compact(undefined, id).catch(notifyError)}
+        >
+          <FoldVerticalIcon />
+          Compact context
+        </DropdownMenuItem>
+        <PinItem id={id} />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+/**
+ * The menu's last item: pin the chat to the top of the sidebar, or unpin it. It reads the pins when the menu opens, so a
+ * closed row does not subscribe to them.
+ */
+function PinItem({ id }: { id: number }) {
+  const [pins, setPins] = usePins()
+  const pinned = pins.includes(id)
+  return (
+    <DropdownMenuItem
+      className="text-[12.5px]"
+      onSelect={() => setPins((previous) => pinToggle(previous, id))}
+    >
+      <PinIcon />
+      {pinned ? 'Unpin' : 'Pin to top'}
+    </DropdownMenuItem>
   )
 }

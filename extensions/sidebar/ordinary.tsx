@@ -26,11 +26,12 @@ import {
   landing,
   nextSeenAt,
   splitChats,
+  splitPinned,
 } from './chats.ts'
 import { ConfigAction } from './refs.ts'
 import { OrdinaryRow } from './row.tsx'
 import { Section } from './section.tsx'
-import { useShell, useSidebarState } from './state.tsx'
+import { usePins, useShell, useSidebarState } from './state.tsx'
 
 /**
  * The ordinary conversation list at the sidebar's bottom: New conversation, the most recent chats directly below it
@@ -46,35 +47,12 @@ export function OrdinaryConversations() {
 }
 
 function ChatList({ parked }: { parked?: ReadonlySet<number> }) {
-  // Opening a chat closes the phone overlay on the first click. Use its menu for Rename there.
-  const docked = useViewport() !== 'phone'
-  const conversations = useConversations()
-  const overview = useOverview()
-  const log = useDocOf(1, MessagesDoc) ?? emptyMessages
-  const primary = useCoordinator()?.id
-  const tasks = useTasks()
-  const foreground = useMemo(
-    () =>
-      new Set<number>(
-        Object.values(tasks?.tasks ?? {})
-          .filter((task) => !task.background)
-          .map((task) => task.conversationId),
-      ),
-    [tasks],
-  )
-  const list = useMemo(
-    () =>
-      chats(conversations).map((chat) => {
-        const busy = chatBusy(chat.id, overview[chat.id]?.runState, foreground, parked)
-        return busy === chat.busy ? chat : { ...chat, busy }
-      }),
-    [conversations, overview, foreground, parked],
-  )
+  const { conversations, docked, list, log, now, overview, primary, seen, setSeen, shownId } =
+    useChatRows(parked)
+  const [pins] = usePins()
+  // A pinned chat leaves the ordinary list, where it would show a second time.
+  const { rest } = splitPinned(list, pins)
   const actions = useShell()
-  // Beside another surface (Memory) no conversation shows, so no row is highlighted.
-  const shownConversation = useStore((state) => state.view?.conversation.id ?? state.requested)
-  const shownId = actions.surface === 'agent' ? shownConversation : undefined
-  const [seen, setSeen] = useSidebarState<Record<string, number>>('seen', {})
   const shownSummary =
     shownId === undefined
       ? undefined
@@ -88,11 +66,10 @@ function ChatList({ parked }: { parked?: ReadonlySet<number> }) {
       return next === undefined ? previous : { ...previous, [shownId]: next }
     })
   }, [shownId, shownSummary, seenUpdate, setSeen])
-  const now = useNow(60_000)
   const loadedAt = useSystem()?.extensions.find((extension) => extension.name === 'sidebar')?.server
     ?.loadedAt
   const config = useAction(ConfigAction, null, { on: [loadedAt] })
-  const { recent, overflow } = splitChats(list, config.data?.recent ?? DEFAULT_RECENT)
+  const { recent, overflow } = splitChats(rest, config.data?.recent ?? DEFAULT_RECENT)
   const overflowIndicator = overflow.some((chat) => chat.busy)
     ? 'working'
     : overflow.some((chat) => isUnseen(chat, seen, shownId))
@@ -146,6 +123,44 @@ function ChatList({ parked }: { parked?: ReadonlySet<number> }) {
       )}
     </nav>
   )
+}
+
+/**
+ * What every chat row reads: the ordinary chats with their live busy state, the chat on show, the answers the user has
+ * seen, the clock, and the fields a row adds to its own summary. The pinned group (`pinned.tsx`) and the ordinary list
+ * both use it, so a chat reads the same in either place.
+ */
+export function useChatRows(parked?: ReadonlySet<number>) {
+  // Opening a chat closes the phone overlay on the first click. Use its menu for Rename there.
+  const docked = useViewport() !== 'phone'
+  const conversations = useConversations()
+  const overview = useOverview()
+  const log = useDocOf(1, MessagesDoc) ?? emptyMessages
+  const primary = useCoordinator()?.id
+  const tasks = useTasks()
+  const foreground = useMemo(
+    () =>
+      new Set<number>(
+        Object.values(tasks?.tasks ?? {})
+          .filter((task) => !task.background)
+          .map((task) => task.conversationId),
+      ),
+    [tasks],
+  )
+  const list = useMemo(
+    () =>
+      chats(conversations).map((chat) => {
+        const busy = chatBusy(chat.id, overview[chat.id]?.runState, foreground, parked)
+        return busy === chat.busy ? chat : { ...chat, busy }
+      }),
+    [conversations, overview, foreground, parked],
+  )
+  // Beside another surface (Memory) no conversation shows, so no row is highlighted.
+  const shownConversation = useStore((state) => state.view?.conversation.id ?? state.requested)
+  const shownId = useUltimate().surface === 'agent' ? shownConversation : undefined
+  const [seen, setSeen] = useSidebarState<Record<string, number>>('seen', {})
+  const now = useNow(60_000)
+  return { conversations, docked, list, log, now, overview, primary, seen, setSeen, shownId }
 }
 
 /** The ordinary conversations, which the coding tree leaves to this list (`Unlisted`). */
