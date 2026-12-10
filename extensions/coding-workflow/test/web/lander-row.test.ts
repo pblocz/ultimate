@@ -28,7 +28,7 @@ const index = {
 }
 
 /** A lander of another repository, one submission waiting, one landing made two hours ago. */
-const render = () =>
+const render = (landing = false) =>
   renderToStaticMarkup(
     createElement(LanderRow, {
       conversation: { id: 9, title: '@lander /repo/src', busy: false },
@@ -40,9 +40,10 @@ const render = () =>
         },
       } as never,
       now: 14_400_000,
-      presence: 'idle',
+      presence: landing ? 'working' : 'idle',
       shown: false,
-      state: 'idle',
+      state: landing ? 'working' : 'idle',
+      landing,
       toggle: createElement('button', { 'data-landed-toggle': true, type: 'button' }, 'Landed 4'),
     }),
   )
@@ -62,6 +63,12 @@ it('shows its state word and its queue on the second line, below the age', () =>
   expect(html).toContain('queue 1')
   expect(html.indexOf('>2h</span>')).toBeLessThan(html.indexOf('>idle</span>'))
   expect(html.indexOf('>idle</span>')).toBeLessThan(html.indexOf('data-landed-toggle'))
+})
+
+it('says landing while a submission lands, in the brand colour', () => {
+  const html = render(true)
+  expect(html).toContain('>landing</span>')
+  expect(html).toContain('text-brand')
 })
 
 it('leaves the Landed toggle outside the conversation button, so a click folds instead of opening', () => {

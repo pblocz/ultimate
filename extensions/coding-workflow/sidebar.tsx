@@ -396,6 +396,7 @@ function Tree({
           presence: presenceOf(state, busy, landingOf(conversation)),
           shown: conversation.id === shownTop?.id,
           state,
+          landing: landingOf(conversation),
         }}
       />
     )

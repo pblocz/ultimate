@@ -17,6 +17,8 @@ export type LanderRowProps = {
   presence: Presence
   shown: boolean
   state: ConversationState
+  /** One of its submissions is landing now. */
+  landing: boolean
   /** The `Landed` toggle, absent when the lander has landed nothing. */
   toggle?: ReactNode
 }
@@ -34,6 +36,7 @@ export function LanderRow({
   presence,
   shown,
   state,
+  landing,
   toggle,
 }: LanderRowProps) {
   const actions = useShell()
@@ -80,7 +83,12 @@ export function LanderRow({
           )}
         </span>
         <span className="flex w-full min-w-0 items-center gap-2 pr-16 font-mono text-[10px] leading-4 text-muted-foreground">
-          <span className={cn('shrink-0', stateTone[state])}>{stateWord(state)}</span>
+          {/* It lands without a model run: its word says what it is doing now, not only its conversation state. */}
+          {landing ? (
+            <span className="shrink-0 text-brand">landing</span>
+          ) : (
+            <span className={cn('shrink-0', stateTone[state])}>{stateWord(state)}</span>
+          )}
           {queued > 0 && <span className="shrink-0 text-foreground/80">queue {queued}</span>}
         </span>
       </button>
