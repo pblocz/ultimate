@@ -1,10 +1,10 @@
 ---
 id: ULT-38
 title: Show the task type as a badge on a Backlog card
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-06T14:26:14Z'
-updated_date: '2026-12-09T19:43:57Z'
+updated_date: '2026-12-11T02:14:04Z'
 labels:
   - ui
   - ledger
@@ -30,6 +30,12 @@ The ledger keeps a type for each task: bug, feature, enhancement, task, chore, d
 <!-- AC:BEGIN -->
 - [ ] #1 A card shows the type of its task as a badge.
 - [ ] #2 A card whose task has no type shows no badge.
+- [ ] #3 The board read returns the type of each task, and null when the task has none. Check: `pnpm test extensions/backlog/`, with a board case whose task has `type`.
+- [ ] #4 A card whose task has a type shows a tinted chip with that word beside the priority. Check: `pnpm test extensions/backlog/`, and the running app.
+- [ ] #5 A card whose task has no type shows no type chip. Check: `pnpm test extensions/backlog/`.
+- [ ] #6 The task view header shows the same chip after the status. Check: the running app.
+- [ ] #7 A type outside the map, and `task`, shows its word in the neutral chip. Check: a test case for an unmapped value.
+- [ ] #8 The chip stays readable in the light theme and in the dark theme. Check: screenshots of the board in both themes.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -39,6 +45,54 @@ The ledger keeps a type for each task: bug, feature, enhancement, task, chore, d
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+A Backlog card shows the task ID, the priority, the title, the labels, the acceptance-criteria count and the milestone. It shows no type. The ledger keeps a type for each task, from the eight in `backlog/config.yml`, and `backlog task list --json` returns it. The board read keeps eight fields and drops `type`, so neither the card nor the task view can show it.
+
+**Why:** "add a task also for showing the type of card on the board, right now there is no badge for that". Success: a glance at the board names the kind of work without opening the task.
+
+### Outcome
+
+A card shows the type of its task as a tinted chip beside the priority, the task view shows the same chip in its header, and a task with no type shows neither.
+
+### Approach
+
+The board read passes `type` through in the task record that it already returns, so one field reaches both screens. The chip uses the box of the priority chip (hairline border, 10px mono, first letter capitalized) and takes the fill and the text color of its type. Seven types have a hue from the palette of the conversation feature tags. `task` and a type outside the map show the neutral chip that a `Medium` priority shows. The approved look is in `backlog/assets/ult-38/board-card.png`.
+
+### Scope
+
+**Size:** small change, one folder: `extensions/backlog` (source, README and tests).
+
+**Follow-up tasks:**
+- ULT-87 Set the task type when you create a task on the board: the New task form gets a Type control with the ledger's configured types, and the board passes the choice to `createTask`. It is not in this task, because this task only shows what the ledger holds.
+
+**Non-goals:**
+- Do not let a person set or change the type from the board. ULT-14 (Edit a task from the Backlog board) owns editing a task; ULT-87 owns the New task form.
+- Do not add a glyph or an icon per type.
+- Do not read the configured type list for the display: the map is fixed, and `task` or an unknown type stays neutral.
+- Do not change the priority chip, the labels, the title or the counts row.
+
+**Related tasks:**
+- ULT-35 Mark subtasks and dependencies on a Backlog card: it adds marks to the same card. The type chip stays in the top row, so those marks keep the counts row.
+
+### Decisions
+
+1. The type shows on the card and in the task view header. [user]
+2. The chip sits beside the priority in the card's top row, and after the status in the task view header. [user]
+3. The chip is tinted: a fill and a text color from the type's hue, inside the box of the priority chip. [user]
+4. The hue map: bug rose, feature sky, enhancement violet, chore amber, docs teal, spike orange, epic indigo; `task` and any other type stay neutral. [user]
+
+### Choices I made
+
+- The chip keeps the ledger's word and capitalizes it, the way the priority chip capitalizes its word.
+- No icon per type: at 10px, eight glyphs are hard to tell apart.
+- The map is fixed in the code, not read from the ledger: a project's own type still shows its word, in the neutral chip.
+- One record feeds both screens, so the card and the task view cannot disagree.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -72,4 +126,17 @@ Questions for the user:
 - Should the task view that a card opens also show the type? The description names the card only, and the task view (`extensions/backlog/web.tsx:468-513`) shows the status, the priority, the criteria count and the milestone without a type, so the two screens would differ.
 
 Not checked: the card render in a browser (no preview run), and the board tests that a change would touch (`extensions/backlog/test/server.test.ts`, `extensions/backlog/test/web/`); triage ran no test suite.
+
+## Refinement 2026-12-11, approved in #103063
+
+Approved by the user on 2026-12-11 in #103063.
+
+Rejected: card only, because the same record feeds the card and the task view, and the two screens would differ.
+Rejected: the chip first in the label row, because it groups the type with the labels, and the task view header would still show a chip, so the two screens would differ.
+Rejected: the word with a tag icon in the counts row, because the counts row holds counts, and ULT-35 adds marks there.
+Rejected: colored text only, without a fill, because the type must stand out on a crowded board.
+
+Follow-up: ULT-87 "Set the task type when you create a task on the board" adds a Type control to the New task form, in milestone m-0.
+
+The approved look is `backlog/assets/ult-38/board-card.png`: placement A with the tinted chip, in the dark and the light theme.
 <!-- SECTION:NOTES:END -->
