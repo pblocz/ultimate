@@ -3,10 +3,10 @@ id: ULT-83
 title: >-
   Restructure the refine-task skill: scope first, ask only what changes the
   build
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-10T20:01:13Z'
-updated_date: '2026-12-11T01:11:22Z'
+updated_date: '2026-12-11T01:14:57Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -35,29 +35,29 @@ Data from the review of 25 refinement sessions (6 to 10 December): 505 question 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `SKILL.md` has 150 lines or fewer. Check: `wc -l extensions/backlog/skills/refine-task/SKILL.md`
-- [ ] #2 `SKILL.md` lets the agent ask a question only when the answer changes what gets built and nothing already answers it; every other choice is a call stated with a reason. Check: read the section
-- [ ] #3 `SKILL.md` asks one question per message, from the scope to the details, sent to the user. Check: read the section
-- [ ] #4 `SKILL.md` describes the first message and the playback of each settled part. Check: read the section
-- [ ] #5 `SKILL.md` makes the agent show a visual without a request, and links `references/visuals.md` with a note on when to read it. Check: read the section
-- [ ] #6 `SKILL.md` holds the edge-case rule. Check: read the section
-- [ ] #7 The approval card holds the non-goals, the files, the criteria and "Calls I made", and no separate card asks for them. Check: `rg "each as their own ask" extensions/backlog` prints nothing, and `assets/ready-task.md` holds "Calls I made"
-- [ ] #8 A small change skips the review. Check: read the section
-- [ ] #9 `agents/refinement-review.md` uses three piles (answered, minor, the user) and reports too much detail. Check: read the file
-- [ ] #10 Every file in `references/` appears in the table of reference files in `SKILL.md`, with a note on when to read it. Check: compare `ls skills/refine-task/references` with the table
-- [ ] #11 `README.md` and `skills/ledger/SKILL.md` hold no description of the old flow. Check: `rg "two piles" extensions/backlog` prints nothing
-- [ ] #12 The e2e test `extensions/backlog/test/e2e/branch-task.test.ts` passes. Check: run it
-- [ ] #13 One test refinement with a scripted user, like the ULT-50 test in #33285, runs on the new skill. Its number of cards, its time and its draft length go into the task notes next to the old median of 20 cards. Check: the note in the task
-- [ ] #14 `skills/refine-task/references/examples.md` holds annotated examples of a good ready task (a UI change, a contract change, a small change), and `SKILL.md` Step 6 tells the agent to read it before each draft. Check: read both files
-- [ ] #15 The override files `/shared/skills/refine-task/` and `/home/node/.ultimate/agents/refinement-review.md` are deleted after the landing. Check: `ls /shared/skills/refine-task /home/node/.ultimate/agents/refinement-review.md` fails for both
+- [x] #1 `SKILL.md` has 150 lines or fewer. Check: `wc -l extensions/backlog/skills/refine-task/SKILL.md`
+- [x] #2 `SKILL.md` lets the agent ask a question only when the answer changes what gets built and nothing already answers it; every other choice is a call stated with a reason. Check: read the section
+- [x] #3 `SKILL.md` asks one question per message, from the scope to the details, sent to the user. Check: read the section
+- [x] #4 `SKILL.md` describes the first message and the playback of each settled part. Check: read the section
+- [x] #5 `SKILL.md` makes the agent show a visual without a request, and links `references/visuals.md` with a note on when to read it. Check: read the section
+- [x] #6 `SKILL.md` holds the edge-case rule. Check: read the section
+- [x] #7 The approval card holds the non-goals, the files, the criteria and "Calls I made", and no separate card asks for them. Check: `rg "each as their own ask" extensions/backlog` prints nothing, and `assets/ready-task.md` holds "Calls I made"
+- [x] #8 A small change skips the review. Check: read the section
+- [x] #9 `agents/refinement-review.md` uses three piles (answered, minor, the user) and reports too much detail. Check: read the file
+- [x] #10 Every file in `references/` appears in the table of reference files in `SKILL.md`, with a note on when to read it. Check: compare `ls skills/refine-task/references` with the table
+- [x] #11 `README.md` and `skills/ledger/SKILL.md` hold no description of the old flow. Check: `rg "two piles" extensions/backlog` prints nothing
+- [x] #12 The e2e test `extensions/backlog/test/e2e/branch-task.test.ts` passes. Check: run it
+- [x] #13 One test refinement with a scripted user, like the ULT-50 test in #33285, runs on the new skill. Its number of cards, its time and its draft length go into the task notes next to the old median of 20 cards. Check: the note in the task
+- [x] #14 `skills/refine-task/references/examples.md` holds annotated examples of a good ready task (a UI change, a contract change, a small change), and `SKILL.md` Step 6 tells the agent to read it before each draft. Check: read both files
+- [x] #15 The override files `/shared/skills/refine-task/` and `/home/node/.ultimate/agents/refinement-review.md` are deleted after the landing. Check: `ls /shared/skills/refine-task /home/node/.ultimate/agents/refinement-review.md` fails for both
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -182,3 +182,17 @@ Evidence, branch #100607, 2026-12-11. Nine files, all Markdown, in `extensions/b
 
 Correction of the evidence note above: the commit of this branch that holds the nine files is `21eb7425`, not `e0b`.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as `434596d` (merge of branch `21eb742` of #100607 into `ulti-agent-main`). The `refine-task` skill is rewritten to the tested flow: a first message of about 200 words, then a discussion from the scope to the details, one question per message, a question only when its answer changes what gets built, the agent's own choices stated with their reason, visuals without a request, and the edge-case rule. `SKILL.md` is 134 lines and moves the bulk to `references/` (the relationship check, the visuals, three annotated examples, the ledger write). The template gains "Choices I made". `refinement-review` sorts findings into three piles and reports too much detail. The extension README and the ledger skill describe the new flow.
+
+Evidence in the task notes: `wc -l` 134; the two greps print nothing; `pnpm check` exits 0; `pnpm test:e2e extensions/backlog/test/e2e/branch-task.test.ts` passes 5 tests; one test refinement with a scripted user gave 3 questions, 4 min 49 s and an 86-line draft against the old median of 20 questions.
+
+The audit passed with three accepted findings, all record-level and not code: criterion 7 names "Calls I made", which the approved note of 2026-12-10 renamed to "Choices I made"; criterion 14 names Step 6 for reading the examples, which the shipped numbering puts in Step 5; criterion 15 asks for the override deletion after the landing, which a branch cannot do, so both override paths were deleted just before the submit, with the user's agreement.
+
+The two override paths are gone: `/shared/skills/refine-task/` and `/home/node/.ultimate/agents/refinement-review.md`. No override hides the landed extension skill.
+
+Two record fixes made during the work, both approved by notes: the plan's Files list now names `skills/refine-task/references/examples.md` (added by the scope change of 2026-12-10), and `references/examples.md` names its own step as Step 5, matching the shipped numbering.
+<!-- SECTION:FINAL_SUMMARY:END -->
