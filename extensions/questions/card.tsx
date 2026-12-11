@@ -16,9 +16,8 @@ import {
 import type { Question } from '@ultimate/ext/messages/refs.ts'
 import { MessagesDoc } from '@ultimate/ext/messages/ui.tsx'
 import type { AnsweredCard } from '@ultimate/ext/messages/ui.tsx'
-import { replyOf } from '@ultimate/lib/answer-reply.ts'
-import type { ReplyPart } from '@ultimate/lib/answer-reply.ts'
-import { plainText } from '@ultimate/lib/plain-text.ts'
+import { plainText, replyOf } from '@ultimate/ext/messages/ui.tsx'
+import type { ReplyPart } from '@ultimate/ext/messages/ui.tsx'
 import { keyCard, openQuestions, waitsOnUser } from './open.tsx'
 import type { Message } from './open.tsx'
 import { brief, ChosenOption, QuestionItem, QuestionText } from './question.tsx'
@@ -29,7 +28,6 @@ import {
   answerOf,
   choiceForKey,
   choices,
-  folded,
   keyOf,
   pickDraft,
   pickIndices,
@@ -233,7 +231,7 @@ function AnsweredQuestion({
           {position(question, index)}
         </span>
         <span className="min-w-0 shrink truncate text-[13px] leading-snug text-foreground/85">
-          {folded(question)}
+          {plainText(question.text)}
         </span>
         <span className="ml-auto flex min-w-0 shrink-[2] items-center gap-1.5 font-mono text-[11px]">
           {part?.answer ? (

@@ -1,5 +1,4 @@
 import type { Question } from '@ultimate/ext/messages/refs.ts'
-import { plainText } from '@ultimate/lib/plain-text.ts'
 
 /**
  * A choice on the card: a declared option, Yes/No for a confirmation, a step of a scale, or the typed
@@ -105,6 +104,3 @@ export const answered = (questions: Question[], drafts: Record<number, Draft | u
 
 /** A question's position label: its own number when the message gave one, else its place on the card. */
 export const position = (question: Question, index: number) => question.ref ?? String(index + 1)
-
-/** A question on one line, for a folded card or a list: its words, without the marks it may write. */
-export const folded = (question: Question) => plainText(question.text)

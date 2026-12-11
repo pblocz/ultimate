@@ -580,6 +580,8 @@ describe('settling for the user', () => {
 
 describe('answer text', () => {
   it('names options by letter, several by letters, typed and rated answers by number, and unnumbered ones by text', () => {
+    // The one-line form of a question is messages'; the test passes one that would keep a topic on its line.
+    const oneLine = (text: string) => text
     expect(
       answerText(
         [
@@ -588,6 +590,7 @@ describe('answer text', () => {
           { question: 'Name', answer: 'only the keyboard one' },
         ],
         decisions,
+        oneLine,
       ),
     ).toBe('1a. all of it\n\n2b. e2e\n\n5: only the keyboard one')
     // A multi answer is a list, so a label may hold a comma; regression for life#25770's refused "Finance, coarse only".
@@ -604,17 +607,21 @@ describe('answer text', () => {
             ],
           },
         ],
+        oneLine,
       ),
     ).toBe('2a,c. unit, fast, lint')
     // A typed "Something else…" names no option: the number alone.
-    expect(answerText([{ question: 'Scope', answer: 'neither' }], decisions)).toBe('1: neither')
+    expect(answerText([{ question: 'Scope', answer: 'neither' }], decisions, oneLine)).toBe(
+      '1: neither',
+    )
     expect(
       answerText(
         [{ question: 'Land it?', answer: 'Yes' }],
         [{ text: 'Land it?', kind: 'confirm' }],
+        oneLine,
       ),
     ).toBe('Land it?: Yes')
-    expect(answerText([], decisions, 'Just a thought.')).toBe('Just a thought.')
+    expect(answerText([], decisions, oneLine, 'Just a thought.')).toBe('Just a thought.')
   })
 
   it('drops fields that do not apply to a kind and trims what it keeps', () => {

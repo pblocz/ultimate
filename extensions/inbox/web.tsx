@@ -31,13 +31,14 @@ import {
   emptyMessages,
   MessageImages,
   MessagesDoc,
+  questionLine,
   stateTone,
 } from '@ultimate/ext/messages/ui.tsx'
 import type { Message } from '@ultimate/ext/messages/refs.ts'
 import { MessageQuestions } from '@ultimate/ext/questions/ui.tsx'
 import { UnderUltimate } from '@ultimate/ext/sidebar/ui.tsx'
 import { openDefaultConversation, useDefaultConversation } from '@ultimate/ext/subagents/ui.tsx'
-import { answeredToday, inboxItems, lead, previewUrl, questionLine, selection } from './items.tsx'
+import { answeredToday, inboxItems, lead, previewUrl, selection } from './items.tsx'
 
 const SURFACE = 'inbox'
 const HOUR = 60 * 60_000

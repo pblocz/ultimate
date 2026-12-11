@@ -4,7 +4,6 @@ import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { Messages, MessagesApi } from '@ultimate/ext/messages/api.ts'
 import type { Question } from '@ultimate/ext/messages/api.ts'
 import { implementAction } from '@ultimate/lib/actions.ts'
-import { plainText } from '@ultimate/lib/plain-text.ts'
 import { openQuestion as open } from '@ultimate/lib/message-state.ts'
 import { AnswerAction, DismissAction } from './refs.ts'
 import type { Answer } from './refs.ts'
@@ -45,13 +44,18 @@ function keysOf(question: Question, labels: string[]) {
  * card's field follows the answers. The question text stays off the line, so its own blank lines and lists cannot
  * split the answer; the card above the reply remembers the question.
  */
-export function answerText(answers: Answer[], questions: Question[], note?: string) {
+export function answerText(
+  answers: Answer[],
+  questions: Question[],
+  oneLine: (text: string) => string,
+  note?: string,
+) {
   const lines = answers.map(({ question, answer: given }) => {
     const q = questions.find((candidate) => candidate.text === question)!
     const labels = [given].flat()
     const keys = keysOf(q, labels)
     const answer = labels.join(', ')
-    if (!q.ref) return `${plainText(q.text)}: ${answer}`
+    if (!q.ref) return `${oneLine(q.text)}: ${answer}`
     return keys ? `${q.ref}${keys}. ${answer}` : `${q.ref}: ${answer}`
   })
   if (note?.trim()) lines.push(answers.length ? `Note: ${note.trim()}` : note.trim())
@@ -85,7 +89,12 @@ export const actions = {
       if (!message || !open(message)) throw new Error(NOT_OPEN)
       if (text !== undefined) return text
       checkAnswers(answers, message.questions ?? [])
-      return answerText(answers, message.questions ?? [], note)
+      return answerText(
+        answers,
+        message.questions ?? [],
+        (value) => host.need(MessagesApi).oneLine(value),
+        note,
+      )
     }, context)
     return {
       id: await host

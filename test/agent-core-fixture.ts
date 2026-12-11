@@ -54,6 +54,7 @@ const facets = {
     'images',
     'log',
     'parked',
+    'plain',
     'questions',
     'refs',
     'send',

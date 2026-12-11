@@ -118,6 +118,11 @@ export type MessagesService = {
   label(id: number | 'user', ctx: Context): Promise<string>
   /** The same question summary that the message cards use. */
   summary(message: Pick<Message, 'text' | 'questions'>): string
+  /**
+   * `text` as one line without its Markdown marks: a question in an Inbox row, a push body, a notice or a spoken line.
+   * A link reads as its text, and a text's blocks join with one space.
+   */
+  oneLine(text: string): string
   /** Send a one-way message from conversation `from` to `to` (`#id`, `@name` or `user`), once per `requestId`. */
   send(
     from: number,

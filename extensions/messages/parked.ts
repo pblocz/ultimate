@@ -9,7 +9,7 @@
 import { defineSignal } from '@earendil-works/pi-durable'
 import type { TaskId } from '@earendil-works/pi-durable'
 import { arr, num, obj, opt, str } from '@earendil-works/pi-schema'
-import { replyOf } from '@ultimate/lib/answer-reply.ts'
+import { replyOf } from './plain.ts'
 import { strEnum } from '@ultimate/lib/schema.ts'
 import type { Question } from './refs.ts'
 

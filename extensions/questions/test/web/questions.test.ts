@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { keyCard, newestAsked, openQuestions, waiting } from '../../open.tsx'
-import { folded } from '../../state.tsx'
 
 const question = { text: 'Keep the preview?', kind: 'confirm' as const }
 const open = {
@@ -13,15 +12,6 @@ const open = {
 }
 
 describe('message answer cards', () => {
-  it('folds a question to one line, without its marks', () => {
-    expect(
-      folded({
-        text: '**Decide** this now:\n\nHere are the facts:\n\n- `one`\n- two',
-        kind: 'choice',
-      }),
-    ).toBe('Decide this now: Here are the facts: one two')
-    expect(folded(question)).toBe('Keep the preview?')
-  })
   it('shows questions only while the message waits on the user', () => {
     expect(openQuestions(open)).toEqual([question])
     expect(openQuestions({ ...open, state: 'answered' })).toEqual([])

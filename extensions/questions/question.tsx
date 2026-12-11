@@ -4,9 +4,9 @@ import type { KeyboardEvent, ReactNode } from 'react'
 import { MessageResponse } from '@/components/ai/message'
 import { cn } from '@/sdk'
 import type { Question } from '@ultimate/ext/messages/refs.ts'
-import { plainText } from '@ultimate/lib/plain-text.ts'
+import { plainText } from '@ultimate/ext/messages/ui.tsx'
 import { InlineMarks } from './marks.tsx'
-import { answerOf, choices, folded, keyOf, position } from './state.tsx'
+import { answerOf, choices, keyOf, position } from './state.tsx'
 import type { Choice, Draft } from './state.tsx'
 
 /** A check that pops in when it mounts: the moment a choice lands. */
@@ -341,7 +341,7 @@ export function QuestionItem({
         current ? 'border-border/80 bg-background/50' : 'border-transparent',
       )}
     >
-      <legend className="sr-only">{folded(question)}</legend>
+      <legend className="sr-only">{plainText(question.text)}</legend>
       {current ? (
         <QuestionText
           mark={
@@ -376,7 +376,7 @@ export function QuestionItem({
             {done ? <Check className="size-2.5" /> : position(question, index)}
           </span>
           <span className="min-w-0 shrink truncate text-[13px] leading-snug text-foreground/85">
-            {folded(question)}
+            {plainText(question.text)}
           </span>
           <span
             className={cn(

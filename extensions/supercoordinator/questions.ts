@@ -3,7 +3,6 @@ import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { ConversationId, Tx } from '@earendil-works/pi-durable'
 import { Messages, MessagesApi } from '@ultimate/ext/messages/api.ts'
 import { SubagentsApi } from '@ultimate/ext/subagents/api.ts'
-import { plainText } from '@ultimate/lib/plain-text.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { BranchQuestionAsked, BranchQuestionResolved } from '@ultimate/shared/branch-questions.ts'
 import { notice } from './notice.ts'
@@ -45,9 +44,9 @@ export function subscribeToBranchQuestions(host: ExtensionHost) {
             from,
             ...(question?.call === undefined ? {} : { call: question.call }),
             summary: question?.questions?.length
-              ? `asks you ${question.questions.length} question${question.questions.length === 1 ? '' : 's'} · ${plainText(question.questions[0].text)}`
+              ? `asks you ${question.questions.length} question${question.questions.length === 1 ? '' : 's'} · ${messages.oneLine(question.questions[0].text)}`
               : question
-                ? `asks you · ${plainText(question.text)}`
+                ? `asks you · ${messages.oneLine(question.text)}`
                 : `asked you · message ${message}`,
           },
           content: `${question ? `${about}: ${messages.summary(question)}` : about}. The user answers there; their answer reaches you as a note.`,
