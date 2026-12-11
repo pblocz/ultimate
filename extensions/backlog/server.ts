@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto'
 import { readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, resolve } from 'node:path'
 import type { JsonValue } from '@earendil-works/chord/json'
-import { defineExtension, defineTool, section } from '@earendil-works/pi-durable'
+import { defineExtension, defineTask, defineTool, section } from '@earendil-works/pi-durable'
+import type { ConversationId } from '@earendil-works/pi-durable'
 import { arr, int, obj, opt, str } from '@earendil-works/pi-schema'
 import {
   BranchSettings,
@@ -11,14 +12,15 @@ import {
 } from '@ultimate/ext/coding-workflow/api.ts'
 import { LineageApi } from '@ultimate/ext/lineage/api.ts'
 import { SubagentsApi } from '@ultimate/ext/subagents/api.ts'
-import { WorkspacesApi } from '@ultimate/ext/workspaces/api.ts'
+import { SubmissionLanded, WorkspacesApi } from '@ultimate/ext/workspaces/api.ts'
+import type { LandedData } from '@ultimate/ext/workspaces/refs.ts'
 import { implementAction } from '@ultimate/lib/actions.ts'
 import { exec } from '@ultimate/lib/exec.ts'
 import { strEnum } from '@ultimate/lib/schema.ts'
 import type { ActionContext } from '@ultimate/server/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { isMap, isScalar, parseDocument } from 'yaml'
-import { AUDIT_GATE, AuditReports, auditGate } from './audit.ts'
+import { AUDIT_GATE, AuditReports, auditGate, ClosingAudits } from './audit.ts'
 import {
   AddMilestoneAction,
   ArchiveTaskAction,
@@ -30,6 +32,7 @@ import {
 } from './refs.ts'
 import type {
   Board,
+  ClosingAudit,
   LedgerLocation,
   Milestone,
   ReadError,
@@ -665,6 +668,48 @@ async function write(source: Source, request: WriteRequest): Promise<WriteResult
   })
 }
 
+type CloseDetails = {
+  summary: string
+  checkAcceptance: string[]
+  uncheckAcceptance?: string[]
+  checkDone?: string[]
+  file?: string
+}
+
+/** The tool and the landing close use the same CLI edit and commit. Prepare inside the ledger write queue. */
+async function closeTask(
+  source: Source,
+  id: string,
+  prepare: (root: string, final: string) => CloseDetails | undefined | Promise<CloseDetails | undefined>,
+) {
+  let status = ''
+  const result = await write(source, {
+    run: async (backlog, root) => {
+      const statuses = (await backlog('config', 'get', 'statuses')).trim().split(/,\s*/).filter(Boolean)
+      const final = statuses.at(-1)
+      if (!final) throw new Error('The Backlog configuration lists no statuses.')
+      status = final
+      const details = await prepare(root, final)
+      if (!details) return undefined
+      const stdout = await backlog(
+        'task',
+        'edit',
+        id,
+        '-s',
+        final,
+        '--final-summary',
+        details.summary,
+        ...details.checkAcceptance.flatMap((index) => ['--check-ac', index]),
+        ...(details.uncheckAcceptance ?? []).flatMap((index) => ['--uncheck-ac', index]),
+        ...(details.checkDone ?? []).flatMap((index) => ['--check-dod', index]),
+      )
+      return details.file ? { stdout, file: details.file } : stdout
+    },
+    subject: () => `Ledger: close ${id}`,
+  })
+  return { ...result, status }
+}
+
 const describe = ({ subject, ledger, checkout, branch, commit }: WriteResult) =>
   commit
     ? `${subject} in ${ledger}; committed ${commit} in ${checkout} on ${branch}.`
@@ -761,29 +806,7 @@ export function backlogTool(host: Host) {
         const summary = value(args.summary, 'summary')
         const checkAcceptance = indexes(args.checkAcceptance, 'checkAcceptance')
         const checkDone = indexes(args.checkDefinitionOfDone, 'checkDefinitionOfDone')
-        const result = await write(source, {
-          run: async (backlog) => {
-            // The task closes into the last configured status, which is the ledger's final one.
-            const statuses = (await backlog('config', 'get', 'statuses'))
-              .trim()
-              .split(/,\s*/)
-              .filter(Boolean)
-            const final = statuses.at(-1)
-            if (!final) throw new Error('The Backlog configuration lists no statuses.')
-            return backlog(
-              'task',
-              'edit',
-              id,
-              '-s',
-              final,
-              '--final-summary',
-              summary,
-              ...checkAcceptance.flatMap((index) => ['--check-ac', index]),
-              ...checkDone.flatMap((index) => ['--check-dod', index]),
-            )
-          },
-          subject: () => `Ledger: close ${id}`,
-        })
+        const result = await closeTask(source, id, () => ({ summary, checkAcceptance, checkDone }))
         return answer(result)
       }
       const flags: string[] = []
@@ -890,10 +913,101 @@ function branchTask(setting: JsonValue | undefined) {
   return undefined
 }
 
+function landingSummary(landing: LandedData, audit: ClosingAudit) {
+  const { sha, target, lander, commitCount, pushed, override } = landing
+  const line = `Landed as ${sha} on ${target} (#${lander}), ${commitCount} commits${pushed ? `, pushed to ${pushed}` : ''}.`
+  const reasons = [
+    ...Object.entries(override ?? {}).map(([gate, reason]) => `- Override for ${gate}: ${reason}`),
+    ...audit.criteria.flatMap(({ index, accepted }) =>
+      accepted ? [`- Criterion ${index} remains unchecked. Accepted: ${accepted}`] : [],
+    ),
+  ]
+  return [line, reasons.join('\n'), audit.summary].filter(Boolean).join('\n\n')
+}
+
+/** Close only the audited task, with its current status and criteria checked inside the write queue. */
+async function closeLandedTask(host: ExtensionHost, landing: LandedData, audit: ClosingAudit) {
+  const { task: id } = audit
+  const source = toolSource(host)
+  let note: string | undefined
+  try {
+    const { inProgress } = await workflowOf(host)
+    const { status, commit } = await closeTask(source, id, async (root, final) => {
+      if (root !== audit.ledger) throw new Error('The ledger changed after the audit.')
+      const task = await viewTask(source, root, id)
+      if (task.status === final && !task.archived) return undefined
+      if (task.archived || task.status !== inProgress) {
+        note = `Task ${id} did not close after landing. Its status is ${task.status}${task.archived ? ' (archived)' : ''}.`
+        return undefined
+      }
+      if (
+        task.acceptanceCriteria.length !== audit.criteria.length ||
+        task.acceptanceCriteria.some(({ index, text }) =>
+          !audit.criteria.some((criterion) => criterion.index === index && criterion.text === text),
+        )
+      ) {
+        note = `Task ${id} did not close after landing. Its acceptance criteria changed after the audit.`
+        return undefined
+      }
+      const file = resolve(dirname(root), task.path)
+      // The write path leaves pre-existing changes out of its commit. Do not edit a file it cannot commit.
+      if ((await changedPaths(source, root, file)).size)
+        throw new Error('The task file has uncommitted changes.')
+      const met = new Set(audit.criteria.filter((criterion) => criterion.met).map(({ index }) => index))
+      return {
+        summary: landingSummary(landing, audit),
+        checkAcceptance: [...met].map(String),
+        uncheckAcceptance: task.acceptanceCriteria
+          .filter(({ index, checked }) => checked && !met.has(index))
+          .map(({ index }) => String(index)),
+        file,
+      }
+    })
+    if (commit) note = `Task ${id} closed to ${status} after landing. Ledger commit: ${commit}.`
+  } catch (error) {
+    // The work landed already. Report the failed ledger write and do not retry it.
+    note = `Task ${id} did not close after landing: ${reasonOf(error) || String(error)}`
+    host.notice(`Backlog: branch #${landing.conversationId}: ${note}`)
+  }
+  return note
+}
+
+/** Deliver the note outside the reactor transaction. Lineage must start its own transaction to write it. */
+function closeNoteTask(host: ExtensionHost) {
+  return defineTask<
+    { branch: number; task: string; submission: string; note: string },
+    { phase: 'deliver' },
+    null
+  >({
+    name: 'backlog.close-note',
+    version: 1,
+    initial: () => ({ phase: 'deliver' }),
+    phases: {
+      deliver: async ({ input }, runtime, ctx) => {
+        const { branch, task, submission, note } = input
+        try {
+          await host.want(LineageApi)?.leaveNote(branch, note, {
+            from: runtime.conversationId,
+            requestId: `backlog.close-note:${submission}`,
+          })
+        } catch (error) {
+          host.notice(`Backlog: could not note the close of ${task} in branch #${branch}: ${reasonOf(error) || String(error)}`)
+        }
+        await runtime.commit(
+          () => ({ status: 'terminal', outcome: { status: 'completed', result: null } }),
+          ctx,
+        )
+      },
+    },
+    abort: (_task, runtime, ctx) =>
+      runtime.commit(() => ({ status: 'terminal', outcome: { status: 'aborted' } }), ctx),
+  })
+}
+
 /** A settings change reloads the extension, so the `task` help text names the statuses that `backlog.workflow` sets. */
 export const reloadOnSettings = true
 
-export const docs = [AuditReports]
+export const docs = [AuditReports, ClosingAudits]
 
 export default function backlogExtension(host: ExtensionHost) {
   host.want(BranchSettings)
@@ -952,8 +1066,28 @@ export default function backlogExtension(host: ExtensionHost) {
       )
     }
   })
+  const CloseNote = closeNoteTask(host)
+  host.react('close-task', [SubmissionLanded], async (tx, { data: landing }) => {
+    const branch = landing.conversationId as ConversationId
+    const link = branchTask((await tx.doc(BranchSettingsDoc, branch)).task)
+    if (link?.kind !== 'implementation') return
+    const audits = await tx.doc(ClosingAudits, branch)
+    const audit = audits[landing.submission]
+    if (audit?.task !== link.id) return
+    const note = await closeLandedTask(host, landing, audit)
+    if (note)
+      await tx.createTask(
+        CloseNote,
+        { branch, task: link.id, submission: landing.submission, note },
+        // The lander owns the work so conclusion of the submitting branch cannot cancel delivery.
+        { conversationId: landing.lander as ConversationId, ownership: { kind: 'conversation' }, background: true },
+      )
+    // The cursor and verdict removal commit together. A duplicate event cannot close a reopened task.
+    delete audits[landing.submission]
+  })
   return defineExtension({
     name: 'backlog',
+    tasks: [CloseNote],
     tools: [backlogTool(host)],
     sections: [
       section('ledger_task', async (input, ctx) => {

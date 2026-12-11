@@ -44,10 +44,11 @@ An override reason can accept a finding that blocks: an unmet criterion or an ex
 
 ## Answer
 
-Write a short summary first: the unmet criteria, the extra files and the accepted findings, each with its reason. Then end your answer with exactly one fenced JSON block of this shape, and nothing after it:
+List the unmet criteria, the extra files and the accepted findings first, each with its reason. End your answer with exactly one fenced JSON block of this shape, and nothing after it:
 
 ```json
 {
+  "summary": "The export button now saves the report. The export tests passed. The deployed host check remains open.",
   "evidence": [
     { "criterion": 1, "met": true, "reason": "Commit 1a2b3c4 ran `pnpm test extensions/my-app/` and it passed." },
     { "criterion": 2, "met": false, "reason": "No source shows that the check ran." }
@@ -60,6 +61,7 @@ Write a short summary first: the unmet criteria, the extra files and the accepte
 }
 ```
 
+- `summary` is the closing summary for the ledger task. Write a few sentences about what the work changed and what the evidence proved. Mention any limits that remain. Do not claim a landing or push: they have not happened yet.
 - `evidence` has one entry for each acceptance criterion: `criterion` is its number, `met` is `true` or `false`, and `reason` is a nonblank text.
 - `scope.extra` lists each changed file outside the Files list, with `file` and `reason`. `scope.unchanged` lists each listed file that did not change. Use empty arrays when there is none.
 - `accepted` lists each accepted finding: `{ "criterion": <number>, "reason": <text> }` for an unmet criterion, or `{ "file": <path>, "reason": <text> }` for an extra file. Use an empty array when there is none.

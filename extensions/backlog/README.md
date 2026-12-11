@@ -152,9 +152,19 @@ An unmet criterion or a changed file outside the Files list blocks. The message 
 
 A block can be overridden like any gate: submit again with `override: {'backlog.audit': '<reason>'}`. Only the agent reads the reason. It accepts a finding when the reason gives a clear cause that the task does not contradict, and every other finding still blocks. The status and worktree checks ignore the reason.
 
-A pass with a finding that does not block, or with an accepted finding, is a pass with findings. The landing cards of that submission show each finding and each accepted reason, and the branch gets the same text as a note with the audit conversation `#id`. A clean pass and a block add nothing more: the lander rows and the submit result show them.
+A pass with a finding that does not block, or with an accepted finding, is a pass with findings. The landing cards of that submission show each finding and each accepted reason, and the branch gets the same text as a note with the audit conversation `#id`. A clean pass and a block add no findings note or card.
 
 The `backlog.audits` document on the root maps each submission to its audit conversation. A gate run after a host restart waits for the same conversation, so one submission has at most one audit. At the gate's deadline or a lander cancel, the gate stops the audit conversation. A host close keeps it.
+
+## Close a task after landing
+
+When an implementation branch lands, the extension uses the audit verdict for that submission to close the task. It moves the task to the last configured status and commits only its file as `Ledger: close <task>`. A failed push does not stop the close.
+
+The final summary starts with the landing commit, target, lander and number of commits. It records a successful push and any override reasons. The audit supplies the closing sentences. If it supplies none, the host records a warning that names the audit. The task still closes with the landing details.
+
+The close checks only the acceptance criteria that the audit found met. It records the reason for each criterion that an override accepted and leaves it unchecked. It does not change the Definition of Done items.
+
+A landing without an implementation task link or a kept verdict does not write the ledger. A repeated delivery of the same landing does not write it again. If the task's status is no longer `inProgress` or its acceptance criteria changed, the extension does not close it. The branch gets a note with the reason, unless the task is already closed. After a close, the branch gets a note with the task ID, final status and ledger commit. If the write fails, the host records a warning and the branch gets a note. The extension does not retry the write.
 
 ## Refining an idea into a task
 

@@ -889,6 +889,17 @@ describe('Backlog landing audit', () => {
     expect(parseAudit(stray, [1, 2]).accepted).toEqual([])
   })
 
+  it('keeps the closing summary when present without requiring it for the verdict', () => {
+    const closingSummary = 'The export works. The tests passed.'
+    expect(parseAudit(block({ ...clean, summary: ` ${closingSummary} ` }), [1, 2])).toEqual({
+      ...clean,
+      summary: closingSummary,
+    })
+    for (const absent of [undefined, '  ', 42]) {
+      expect(parseAudit(block({ ...clean, summary: absent }), [1, 2])).toEqual(clean)
+    }
+  })
+
   const findings = {
     evidence: [
       { criterion: 1, met: true, reason: 'Commit a1 ran the test.' },

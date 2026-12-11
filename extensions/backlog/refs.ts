@@ -104,6 +104,14 @@ export type AuditReport = {
   findings: AuditFinding[]
 }
 
+/** The evidence a passed submission keeps until its landing can close the task. */
+export type ClosingAudit = {
+  task: string
+  ledger: string
+  summary?: string
+  criteria: { index: number; text: string; met: boolean; accepted?: string }[]
+}
+
 /**
  * The reports of the landing audits that passed with findings, on the submitting conversation, by the entry the
  * submit was made at (`sourceEntry` of the landing): every card of that submission shows them.
