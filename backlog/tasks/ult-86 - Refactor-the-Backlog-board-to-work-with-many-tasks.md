@@ -4,7 +4,7 @@ title: Refactor the Backlog board to work with many tasks
 status: In progress
 assignee: []
 created_date: '2026-12-11T01:55:59Z'
-updated_date: '2026-12-11T13:58:00Z'
+updated_date: '2026-12-11T14:08:33Z'
 labels:
   - ui
   - ledger
@@ -144,4 +144,30 @@ Evidence:
 Choices inside the approved plan: the phone draws no column header, since the approved phone mock goes from the tabs to the cards and the fold control belongs to the wide layout. The card body reserves the icon's width, so the title never runs under the branch control.
 
 The whole suite was attempted twice. The failing files were server tests of other extensions that timed out (30 s) while another conversation ran its own suite in worktree `106929` on the same machine (load average 15); each of them passes alone. No test outside `extensions/backlog/` was touched.
+
+Delivered screenshots, taken by `pnpm test:e2e extensions/backlog/` with `BACKLOG_SHOTS=<dir>` on src commit `dda47b84b`. Each one is the built feature, not a mock:
+
+Desktop, 1280 px, thirteen tasks. Six cards in To refine, then `show 2 more`; the filter row counts `13 of 13 tasks`; each column header holds its count and its fold control; the first card of each status shows its priority and the branch icon after it.
+
+![The board at desktop width](../assets/ult-86/built-board-desktop.png)
+
+Desktop, 1280 px, Done folded. The strip is 34 px wide and holds the name and the count 3; To refine widened from 202 px to 281 px, and the other open columns with it.
+
+![The board with Done folded](../assets/ult-86/built-board-desktop-folded.png)
+
+Phone, 390 px. One status column, a row of status tabs with a count each, and the first status chosen. `To refine 8` is chosen, so the column shows its eight tasks and the first six cards.
+
+![The board at phone width](../assets/ult-86/built-board-phone.png)
+
+Phone, 390 px, Done chosen. The Done tab is the one marked, the To refine tab is not, and the column shows the three Done tasks. The Milestones section below the board looks as it does today.
+
+![The board on a phone with Done chosen](../assets/ult-86/built-board-phone-done.png)
+
+Task details, from the `board-writes` e2e, unchanged: the header with `Back to board`, the ID, the status, Archive, the title and the marks, then Description, Acceptance criteria, Definition of done, Notes and Comments.
+
+![The task details](../assets/ult-86/built-detail-view.png)
+
+The Milestones section, from the same e2e run, unchanged: each milestone row with its progress, `0/1 done`, and its bar, beside `New milestone`.
+
+![The Milestones section](../assets/ult-86/built-milestones.png)
 <!-- SECTION:NOTES:END -->
