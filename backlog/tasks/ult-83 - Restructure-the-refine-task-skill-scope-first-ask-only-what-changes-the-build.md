@@ -6,7 +6,7 @@ title: >-
 status: In progress
 assignee: []
 created_date: '2026-12-10T20:01:13Z'
-updated_date: '2026-12-11T00:54:05Z'
+updated_date: '2026-12-11T01:02:09Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -102,7 +102,8 @@ Rewrite `refine-task` with the `skill-creator` structure: `SKILL.md` holds the w
 - `skills/refine-task/references/relationships.md` (new): the relationship and milestone check, moved from Step 1.
 - `skills/refine-task/references/visuals.md` (new): when to show and how: a mermaid diagram, a mock with the app's CSS, an HTML page in `backlog/assets/<id>/`.
 - `skills/refine-task/references/ledger-write.md` (new): the ledger write after the approval, moved from Step 8.
-- `skills/refine-task/assets/ready-task.md`: a shorter template, with a new "Calls I made" part.
+- `skills/refine-task/references/examples.md` (new): three approved tasks at the right level of detail, with notes, added by the approved scope change of 2026-12-10.
+- `skills/refine-task/assets/ready-task.md`: a shorter template, with a new "Choices I made" part.
 - `agents/refinement-review.md`: three piles (answered, minor, the user), and a report of the places where the draft gives too much detail.
 - `skills/ledger/SKILL.md` and `README.md`: the lines that describe the old flow.
 
@@ -147,4 +148,6 @@ Change approved by the user on 2026-12-10 in #96219: the refinement checks the w
 - Step 5: if the task changes the design, the Files list includes the design document, and one criterion checks that it explains the new design and its reason.
 - Step 6: the reviewer checks the draft against the design documents; a conflict, or a design change without a document update, goes to the user.
 The skill no longer reads Backlog decision records (`backlog/decisions/`): the project does not use ADRs any more. A lasting decision goes into the design documents (`references/ledger-write.md`).
+
+Plan updated on 2026-12-11 in branch #100607, before the implementation started: the Files list names `skills/refine-task/references/examples.md` (the file that the approved scope change of 2026-12-10 added), and the template part is named "Choices I made" as that note approved. No other plan text changed.
 <!-- SECTION:NOTES:END -->
