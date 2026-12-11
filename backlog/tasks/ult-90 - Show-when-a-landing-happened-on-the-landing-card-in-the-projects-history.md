@@ -1,10 +1,10 @@
 ---
 id: ULT-90
 title: Show when a landing happened on the landing card in the project's history
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-11T18:01:47Z'
-updated_date: '2026-12-11T19:23:57Z'
+updated_date: '2026-12-11T19:25:43Z'
 labels:
   - ui
   - workspaces
