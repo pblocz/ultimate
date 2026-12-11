@@ -156,22 +156,26 @@ it('runs facet readiness on hot enable, reload, and reacquire, while failed repl
   const { home, projectRoot, server } = await fixture()
   const log = join(home, 'lifecycle.log')
   const name = 'channel-probe'
-  // Each load is a new instance; the watcher can report one save twice, so lines name their instance.
+  delete (globalThis as { channelProbeStale?: unknown }).channelProbeStale
+  // Each load is a new instance; the watcher can report one save twice, and an unchanged file reloads from Vite's
+  // module cache, so a handler uses the port and number of its own load, never the module's current ones.
   const source = (version: number) => `import { defineExtension } from '@earendil-works/pi-durable'
 import { appendFile } from 'node:fs/promises'
-let hostRef, port, instance
-const line = (event) => appendFile(${JSON.stringify(log)}, event + '-${version}-' + instance + '\\n')
-export const registerReady = () => hostRef.onReady(async () => appendFile(${JSON.stringify(log)}, 'stale-ready\\n'))
+let port, instance
+const line = (event, id) => appendFile(${JSON.stringify(log)}, event + '-${version}-' + id + '\\n')
 export default host => {
-  hostRef = host
-  instance = globalThis.__channelProbe = (globalThis.__channelProbe ?? 0) + 1
-  port = host.channelHost()
-  host.onOpen(async () => line('open'))
-  host.onReady(async () => line('ready'))
-  host.onRelease(async () => line('release'))
+  const own = host.channelHost()
+  const id = (globalThis.__channelProbe = (globalThis.__channelProbe ?? 0) + 1)
+  port = own
+  instance = id
+  // The first load keeps a ready registration for the test to call after that load is gone.
+  globalThis.channelProbeStale ??= () => host.onReady(async () => appendFile(${JSON.stringify(log)}, 'stale-ready\\n'))
+  host.onOpen(async () => line('open', id))
+  host.onReady(async () => line('ready', id))
+  host.onRelease(async () => line('release', id))
   host.onClose(async () => {
-    try { await port.conversations.list(); await line('close-open') }
-    catch (error) { await line('close-' + error.code) }
+    try { await own.conversations.list(); await line('close-open', id) }
+    catch (error) { await line('close-' + error.code, id) }
   })
   return defineExtension({ name: '${name}' })
 }
@@ -188,7 +192,7 @@ export const actions = {
     server.vite.watcher.emit('add', file)
     await until(() => server.extensions.action(name, 'version') !== undefined)
     await until(async () => (await read(log)).includes(`ready-1-${await instance()}`))
-    const stale = (await server.vite.ssrLoadModule(file)).registerReady as () => void
+    const stale = (globalThis as { channelProbeStale?: () => void }).channelProbeStale!
 
     await writeFile(
       file,

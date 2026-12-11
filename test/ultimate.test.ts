@@ -34,11 +34,13 @@ type Server = Awaited<ReturnType<typeof fauxServer>>
 vi.setConfig({ testTimeout: 60_000 })
 const servers: Server[] = []
 const homes: string[] = []
-// Tests run concurrently, each on its own server; close them all once the file is done.
+// Tests run concurrently, each on its own server; close them all once the file is done. The 17 closes take 1.5 s on an
+// idle machine and pass the 5 s hook limit when other files run beside this one, so the hook gets the test limit too.
+// oxlint-disable-next-line ultimate/no-test-timeout -- shared worker thread; see the comment above
 afterAll(async () => {
   await Promise.all(servers.splice(0).map((server) => server.close()))
   for (const home of homes.splice(0)) await removeTemp(home)
-})
+}, 60_000)
 function textOf(content: unknown): string {
   return typeof content === 'string'
     ? content
