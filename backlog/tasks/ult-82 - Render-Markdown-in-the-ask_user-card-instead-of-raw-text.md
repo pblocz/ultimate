@@ -4,7 +4,7 @@ title: Render Markdown in the ask_user card instead of raw text
 status: In progress
 assignee: []
 created_date: '2026-12-10T12:50:13Z'
-updated_date: '2026-12-11T02:33:44Z'
+updated_date: '2026-12-11T04:18:17Z'
 labels:
   - ui
   - messages
@@ -151,4 +151,27 @@ Rejected: leaving the answer line to a follow-up task: the card would render the
 Milestone stays `m-6` (Conversation improvements): the visible change is the conversation's question card. No dependency added; ULT-85 overlaps on the `questions` schema text without an order between them.
 
 The approved mocks are committed in `backlog/assets/ult-82/`.
+
+Implementation in branch #106929 (src `ultimate/2d418b-106929`), one commit.
+
+What changed:
+- `lib/plain-text.ts` (new): one line of a Markdown text, marks dropped; used by the folded line, Inbox row, push body, notice and Voice.
+- `lib/answer-reply.ts` (new): the card reply read per question by its number (`1a. label`, `3: text`, `Note: ...`); `messages/parked.ts` `answersTo` now delegates to it.
+- `extensions/questions/server.ts`: the reply names each answer by its number alone (`1a. label`); a question without a `ref` keeps its plain topic.
+- `extensions/questions/question.tsx`: the open question text leaves the header button and renders as Markdown above its options through `MessageResponse`; an option label and detail render inline marks (`extensions/questions/marks.tsx`, new); folded lines and the preview header show one line without marks.
+- `extensions/questions/card.tsx`: the answered card (question text as Markdown, the chosen option under it, the note, the heading with when, questions folded or one open), provided through the new `messages.answered` point from `extensions/messages/points.tsx`; `extensions/messages/cards.tsx` draws it in place of the reply text and keeps its plain block for a typed reply or a reply in the old format.
+- `extensions/messages/cards.tsx`: a card answered after its call was stopped keeps its bubble.
+- Contract text: `extensions/messages/questions.ts` schema descriptions, `extensions/messages/refs.ts`, `extensions/questions/README.md` and `extensions/messages/skills/message-decisions/SKILL.md` name `text`, `label`, `detail`, `preview` as Markdown and no other field.
+- One-line places: `extensions/inbox/items.tsx` (`questionLine`), `extensions/push/rules.ts`, `extensions/supercoordinator/questions.ts`, `extensions/voice-live/server.ts`, `extensions/messages/questions.ts` (`gist`).
+- `web/src/index.css`: the question text reads at 13px beside its options.
+
+Checks run in the branch:
+- `pnpm check`: format, lint, types, deps and pi-upstream pass (1155 files formatted, 1015 checked).
+- `pnpm test extensions/questions/ extensions/messages/ extensions/inbox/ extensions/push/ test/questions.test.ts test/plain-text.test.ts test/answer-reply.test.ts`: 13 files, 165 tests pass.
+- `pnpm test extensions/voice-live/`: 13 tests pass, including a Voice case that reads the question and options without marks.
+- `pnpm test extensions/watchdog/test/watchdog.test.ts`: 65 tests pass after its stale-confirmation test writes the new reply line.
+- `pnpm test:e2e extensions/questions/`: 9 tests pass, including the new `question-markdown.test.ts`: Markdown paragraphs and bullets, the chosen option and note after a reload, an answer after a stopped call, a folded two-question card, the `@ultimate answered for you` and `You dismissed it` headings.
+- Screenshots from `ULT82_SHOTS` compared with `backlog/assets/ult-82/card-markdown.png` and `answered-card.png`: the number mark beside the text, the options or the chosen option under it, the same borders and 13px text.
+
+Host limit, not this branch: a full `pnpm test` run times out in 12 to 14 unrelated heavy files (`test/ultimate.test.ts`, `test/extension-enablement.test.ts`, `test/extension-styles.test.ts`, conversations, lineage, onboarding) while the machine load is above 12 on 8 cores. Each of them passes alone.
 <!-- SECTION:NOTES:END -->
