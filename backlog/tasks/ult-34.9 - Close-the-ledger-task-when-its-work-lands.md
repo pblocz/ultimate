@@ -1,10 +1,10 @@
 ---
 id: ULT-34.9
 title: Close the ledger task when its work lands
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-06T14:15:57Z'
-updated_date: '2026-12-11T01:24:28Z'
+updated_date: '2026-12-11T01:27:17Z'
 labels:
   - coding-workflow
   - ledger
