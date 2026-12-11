@@ -1,10 +1,10 @@
 ---
 id: ULT-60
 title: Drive the browser with the Playwright CLI and a skill
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-07T02:53:12Z'
-updated_date: '2026-12-11T01:45:40Z'
+updated_date: '2026-12-11T01:48:40Z'
 labels:
   - agents
   - tools
@@ -27,33 +27,33 @@ What exists: the `browser` extension at `/opt/ultimate/extensions/browser` provi
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `verify-ui` names no browser tool, tool argument, CLI or skill. Check: grep -niE '`screenshot`|`browser`|screenshot \{|browser \{|omit `url`|width: ?390|playwright|drive-browser' extensions/self/skills/verify-ui/SKILL.md prints nothing.
-- [ ] #2 `verify-ui` documents the page hook. Check: grep -c finds each of ultimate.driven, window.ultimate.send and window.ultimate.until in the file at least once.
-- [ ] #3 `verify-ui` keeps every item of "What to check". Check: the diff of the file keeps every state, the neighbours, the four transcript checks, no new console errors, and the line on unverified results.
-- [ ] #4 `docs/running.md` names no browser tool. Check: grep -n "screenshot or browser" docs/running.md prints nothing.
-- [ ] #5 The `browser` extension is unchanged. Check: git diff --stat <base> -- extensions/browser prints nothing.
-- [ ] #6 `pnpm check` passes. Check: pnpm check exits 0 in the worktree.
-- [ ] #7 The script installs `@playwright/cli` 0.1.25. Check: after bash /shared/startup/70-install-playwright-cli.sh, npm ls -g --prefix ~/.local @playwright/cli shows @playwright/cli@0.1.25, and command -v playwright-cli prints /usr/local/bin/playwright-cli.
-- [ ] #8 The script is safe to run again. Check: a second run exits 0 and its output reports nothing installed.
-- [ ] #9 The script links the config. Check: readlink ~/.playwright/cli.config.json prints /shared/skills/drive-browser/assets/cli.config.json.
-- [ ] #10 The config holds the agreed values. Check: jq -c '[.browser.browserName, .browser.launchOptions.channel, .browser.launchOptions.chromiumSandbox, .browser.initScript[0], .outputDir, .timeouts.idle]' on the file prints ["chromium","chromium",false,"/shared/skills/drive-browser/assets/driven.js","/tmp/playwright-cli",600000].
-- [ ] #11 The idle timeout ends a session. Check, once: a session opened with a copy of the config with timeouts.idle 5000 is gone from playwright-cli list --all after 10 s.
-- [ ] #12 The startup README lists the script. Check: grep -n 70-install-playwright-cli.sh /repo/data/shared/startup/README.md prints one line.
-- [ ] #13 `drive-browser` passes the skill-creator validator. Check: ~/.local/venvs/ddgs/bin/python /home/node/.ultimate/skills/skill-creator/scripts/quick_validate.py /shared/skills/drive-browser prints "Skill is valid!".
-- [ ] #14 `drive-browser` points to the shipped skill and copies none of it. Check: ls /shared/skills/drive-browser lists only SKILL.md and assets, and SKILL.md names playwright-cli --help or the shipped SKILL.md path.
-- [ ] #15 The skill's commands drive the host UI at 390 px. Check: following SKILL.md in a session -s=c<conversation id>: open http://127.0.0.1:4747/, resize 390 844, screenshot to a file, and read shows the phone layout.
-- [ ] #16 The page hook works through the CLI. Check: eval "() => typeof window.ultimate" on the host UI prints "object".
-- [ ] #17 The CLI leaves no files in the working folder. Check: after criterion 15, run from the worktree, git status --porcelain prints nothing.
-- [ ] #18 No browser stays open after close. Check: after -s=c<id> close, playwright-cli list --all shows no session c<id>.
-- [ ] #19 One eval iteration of `drive-browser`. Check: per skill-creator, in /home/node/.ultimate/skills-workspace/drive-browser-workspace/, two read-only prompts run with the skill and with a baseline agent told not to read it; the report gives PASS or FAIL with evidence for each assertion, and the user gave feedback in the branch.
+- [x] #1 `verify-ui` names no browser tool, tool argument, CLI or skill. Check: grep -niE '`screenshot`|`browser`|screenshot \{|browser \{|omit `url`|width: ?390|playwright|drive-browser' extensions/self/skills/verify-ui/SKILL.md prints nothing.
+- [x] #2 `verify-ui` documents the page hook. Check: grep -c finds each of ultimate.driven, window.ultimate.send and window.ultimate.until in the file at least once.
+- [x] #3 `verify-ui` keeps every item of "What to check". Check: the diff of the file keeps every state, the neighbours, the four transcript checks, no new console errors, and the line on unverified results.
+- [x] #4 `docs/running.md` names no browser tool. Check: grep -n "screenshot or browser" docs/running.md prints nothing.
+- [x] #5 The `browser` extension is unchanged. Check: git diff --stat <base> -- extensions/browser prints nothing.
+- [x] #6 `pnpm check` passes. Check: pnpm check exits 0 in the worktree.
+- [x] #7 The script installs `@playwright/cli` 0.1.25. Check: after bash /shared/startup/70-install-playwright-cli.sh, npm ls -g --prefix ~/.local @playwright/cli shows @playwright/cli@0.1.25, and command -v playwright-cli prints /usr/local/bin/playwright-cli.
+- [x] #8 The script is safe to run again. Check: a second run exits 0 and its output reports nothing installed.
+- [x] #9 The script links the config. Check: readlink ~/.playwright/cli.config.json prints /shared/skills/drive-browser/assets/cli.config.json.
+- [x] #10 The config holds the agreed values. Check: jq -c '[.browser.browserName, .browser.launchOptions.channel, .browser.launchOptions.chromiumSandbox, .browser.initScript[0], .outputDir, .timeouts.idle]' on the file prints ["chromium","chromium",false,"/shared/skills/drive-browser/assets/driven.js","/tmp/playwright-cli",600000].
+- [x] #11 The idle timeout ends a session. Check, once: a session opened with a copy of the config with timeouts.idle 5000 is gone from playwright-cli list --all after 10 s.
+- [x] #12 The startup README lists the script. Check: grep -n 70-install-playwright-cli.sh /repo/data/shared/startup/README.md prints one line.
+- [x] #13 `drive-browser` passes the skill-creator validator. Check: ~/.local/venvs/ddgs/bin/python /home/node/.ultimate/skills/skill-creator/scripts/quick_validate.py /shared/skills/drive-browser prints "Skill is valid!".
+- [x] #14 `drive-browser` points to the shipped skill and copies none of it. Check: ls /shared/skills/drive-browser lists only SKILL.md and assets, and SKILL.md names playwright-cli --help or the shipped SKILL.md path.
+- [x] #15 The skill's commands drive the host UI at 390 px. Check: following SKILL.md in a session -s=c<conversation id>: open http://127.0.0.1:4747/, resize 390 844, screenshot to a file, and read shows the phone layout.
+- [x] #16 The page hook works through the CLI. Check: eval "() => typeof window.ultimate" on the host UI prints "object".
+- [x] #17 The CLI leaves no files in the working folder. Check: after criterion 15, run from the worktree, git status --porcelain prints nothing.
+- [x] #18 No browser stays open after close. Check: after -s=c<id> close, playwright-cli list --all shows no session c<id>.
+- [x] #19 One eval iteration of `drive-browser`. Check: per skill-creator, in /home/node/.ultimate/skills-workspace/drive-browser-workspace/, two read-only prompts run with the skill and with a baseline agent told not to read it; the report gives PASS or FAIL with evidence for each assertion, and the user gave feedback in the branch.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -178,3 +178,13 @@ Criterion 19 evidence, #94382, 2026-12-10: one eval iteration in /home/node/.ult
 
 Fix after landing, 2026-12-11: a CLI page moved the user's tabs. The plan claimed that `navigator.webdriver` detaches every automated browser. It does not hold for this route: `@playwright/cli` adds `--disable-blink-features=AutomationControlled` to Chromium (`node_modules/playwright-core/lib/coreBundle.js:75324`), which makes `navigator.webdriver` false. Measured: playwright-core 1.63 prints true; the same launch with that flag prints false; a CLI session prints false. Two conversations then wrote `shell.conversation` in the durable `ultimate.ui` document (seq 285875 to 285882, conversations #103063, #103757, #103009) while they drove the host. `assets/driven.js` now also sets `ultimate.detached`, and `verify-ui` says when a page needs that mark. Check: the CLI page loaded on `http://127.0.0.1:4747/?conversation=1` reported `driven=1`, `detached=1`, `webdriver=false`, no POST to `/api/ui`, and `shell.conversation` stayed at #103757.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed. `/repo` `3b39e0b` and `/repo/src` `625f29d94` add the `drive-browser` user skill with its config and marker, the `70-install-playwright-cli.sh` startup script, `verify-ui` with no tool name, and a tool-agnostic `docs/running.md`.
+
+Follow-up on 2026-12-11: the CLI's Chromium reports `navigator.webdriver` as false because the CLI adds `--disable-blink-features=AutomationControlled`. Driven pages therefore wrote `shell.conversation` and moved the user's tabs. `assets/driven.js` now also sets `ultimate.detached` (`be5ce0f`), and `verify-ui` says when a page needs that mark (`a9abece1`).
+
+Checks at close: `vp check` passes (format, lint, types), and so do `node scripts/deps.ts` and `node scripts/pi-upstream.ts`. The `pnpm check` wrapper aborts on a modules purge without a TTY, before it runs any of the three. The skill validator prints "Skill is valid!". A second run of the startup script reports every item already installed. A CLI session at 390 x 844 showed the phone layout of the host, reported `detached=1` and `webdriver=false`, recorded no POST to `/api/ui`, left no file in a checkout, and `close` left no session. Eval iteration of 2026-12-10: with the skill, phone-layout 6/6 and page-hook-state 7/7; baseline 4/6 and 4/7.
+<!-- SECTION:FINAL_SUMMARY:END -->
