@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@ultimate'
 created_date: '2026-12-11T19:50:41Z'
-updated_date: '2026-12-11T19:54:32Z'
+updated_date: '2026-12-11T19:55:01Z'
 labels:
   - agents
   - tools
@@ -106,6 +106,17 @@ Checks from the branch checkout, session c122974:
 - Criterion 8: this is a check after the landing, as the criterion says. In the branch, `readlink /home/node/.playwright/cli.config.json` prints `/shared/skills/drive-browser/assets/cli.config.json`, and the target still holds the config before this change because `/shared` mounts `data/shared` of the main checkout. The value becomes `true` when this commit lands on `main`.
 
 The branch did not change `driven.js`, the startup scripts or the shipped skill of the CLI package.
+
+Post-landing check of criterion 8, run by @ultimate in #122379 after `e85faec` landed on main:
+
+- `readlink /home/node/.playwright/cli.config.json` prints `/shared/skills/drive-browser/assets/cli.config.json`.
+- `node -e "const c=require('/shared/skills/drive-browser/assets/cli.config.json'); console.log(c.allowUnrestrictedFileAccess)"` prints `true`.
+- The other config values still print `["chromium","chromium",false,"/shared/skills/drive-browser/assets/driven.js","/tmp/playwright-cli",600000]`.
+- `grep -n allowUnrestrictedFileAccess /shared/skills/drive-browser/SKILL.md` prints line 25, the new bullet.
+- `playwright-cli -s=c122379 open --config=/shared/skills/drive-browser/assets/cli.config.json file:///tmp/playwright-cli/file-url-check.html` prints `- Page URL: file:///tmp/playwright-cli/file-url-check.html` and no blocked error.
+- `eval` then returns `file-url-check`, `ok` and `rgb(17, 34, 51)`, and `close` answers `Browser 'c122379' is closed`.
+
+Criterion 8 therefore holds after the landing. The branch could not show it before the landing, because `/shared` holds the main checkout's copy of `data/shared`.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
