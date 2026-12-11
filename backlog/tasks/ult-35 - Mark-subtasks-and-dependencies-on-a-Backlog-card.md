@@ -1,10 +1,10 @@
 ---
 id: ULT-35
 title: Mark subtasks and dependencies on a Backlog card
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-06T14:10:33Z'
-updated_date: '2026-12-11T02:49:22Z'
+updated_date: '2026-12-11T03:11:24Z'
 labels:
   - ui
   - ledger
@@ -28,12 +28,12 @@ Today a card shows the task ID, the priority, the title, the labels, the accepta
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A card whose task has subtasks shows a mark with the number of its subtasks. Check: `pnpm test extensions/backlog/`, a render case for 13 subtasks.
-- [ ] #2 A card whose task has dependencies shows the number of them Done over the number of them. Check: the same suite, one dependency Done and one not, which renders `1/2`.
-- [ ] #3 A dependency in the ledger's last configured status counts as Done, and a dependency in any other status does not. Check: the same suite, with a status the ledger does not configure.
-- [ ] #4 A task with no subtasks and no dependencies shows neither mark. Check: the same suite.
-- [ ] #5 A screen reader reads each mark as text that names what it counts: `13 subtasks`, `1/2 dependencies complete`. Check: the same suite, on the rendered text.
-- [ ] #6 The card looks as the approved mock does: the marks after the criteria count, before the milestone, in the row's size and color. Check: a screenshot of the running board next to `backlog/assets/ult-35/card-marks.png`.
+- [x] #1 A card whose task has subtasks shows a mark with the number of its subtasks. Check: `pnpm test extensions/backlog/`, a render case for 13 subtasks.
+- [x] #2 A card whose task has dependencies shows the number of them Done over the number of them. Check: the same suite, one dependency Done and one not, which renders `1/2`.
+- [x] #3 A dependency in the ledger's last configured status counts as Done, and a dependency in any other status does not. Check: the same suite, with a status the ledger does not configure.
+- [x] #4 A task with no subtasks and no dependencies shows neither mark. Check: the same suite.
+- [x] #5 A screen reader reads each mark as text that names what it counts: `13 subtasks`, `1/2 dependencies complete`. Check: the same suite, on the rendered text.
+- [x] #6 The card looks as the approved mock does: the marks after the criteria count, before the milestone, in the row's size and color. Check: a screenshot of the running board next to `backlog/assets/ult-35/card-marks.png`.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -154,3 +154,11 @@ The detail view header showed the same marks in the same screenshot run, in the 
 
 Checks: `pnpm check` passed. `pnpm test extensions/backlog/` passed 70 tests. `pnpm test:e2e extensions/backlog/` passed 23 tests. The board read counts both relations from its one `backlog task list --json` call, so a card adds no CLI call.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as ed0738704f93e8cea8c017eae50b1582e2da11c8 on ulti-agent-main (#24069), 2 commits.
+
+The board card now shows two marks in its meta row, after the acceptance criteria count and before the milestone. A child arrow gives the number of tasks that name this card's task as their parent, and a chain gives the dependencies Done over all of them. The detail view header renders the same row. The board read counts both relations from its one task list call, and a dependency counts as Done only when its task holds the ledger's last configured status. The task notes hold the screenshot of the running board beside the approved mock, and the commit records that the backlog fast tests, the backlog e2e tests and pnpm check passed. A limit stays: the full pnpm test timed out 45 core tests on the shared host while another agent ran e2e suites, and no acceptance criterion depends on that run. This audit does not land or push the work.
+<!-- SECTION:FINAL_SUMMARY:END -->
