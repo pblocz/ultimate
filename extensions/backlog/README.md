@@ -35,9 +35,9 @@ Three statuses drive the branch workflow. `backlog.workflow` names them, and eac
 }
 ```
 
-The branch start, the start reactor, the landing audit, the `task` help text of the `branch` tool, the **Start branch** button and its dialog read these statuses. The `board` action returns them as `workflow`. A settings change reloads the extension, so the help text follows it. The ledger must configure each status in its `config.yml`.
+A project can use different status names without a source change. The server, the board, and the `branch` tool help use the same setting so the controls and checks use the same names. The branch start, the start reactor, and the landing audit read the setting on the server. The `board` action returns the statuses as `workflow`. A settings change reloads the extension, so the tool help follows it. The ledger must configure each status in its `config.yml`.
 
-The skills in `skills/` use the default names. A project with other statuses needs its own copies of the `ledger` and `refine-task` skills with its statuses. Put them in the project's `.ultimate/skills/` with the same names: a project skill replaces the extension's skill of that name.
+The skills in `skills/` use the default names. They do not insert setting values into the skill text at runtime. This keeps the default instructions simple. If a project uses other statuses, give it copies of the `ledger` and `refine-task` skills with its status names. Put the copies in the project's `.ultimate/skills/` with the same names so they replace the bundled skills.
 
 The rest of this README uses the default names.
 

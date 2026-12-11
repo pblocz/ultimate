@@ -1,0 +1,29 @@
+# Core and extensions
+
+Ultimate can run an ordinary conversation without Git, a coding workflow, or a browser. The host supplies shared services. Extensions add features and choose how to use those services.
+
+## What each layer owns
+
+| Layer                | Responsibility                                                                                                                           |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Pi Durable           | Runs the agent and its tools. Keeps the state that lets a run resume after an interruption.                                              |
+| Ultimate host        | Starts the runtime, finds and loads extensions, and supplies their shared interfaces. The host does not start a network listener.        |
+| Core-tier extensions | Supply services that other extensions can rely on, such as prompts, conversations, models, and messages. They stay enabled.              |
+| Optional extensions  | Add features such as the browser channel, coding workflows, Git worktrees, and the Backlog task workflow. A feature owns its own policy. |
+
+The host reuses Pi Durable instead of adding a second agent loop or conversation store. See [Pi integration](../pi-upstream.md) and [durability](../durability.md).
+
+## Why the dependency points toward core
+
+A core-tier extension depends only on other core-tier extensions. That rule keeps an ordinary conversation available when an optional feature is absent. For example, the message service does not need a coding coordinator to deliver a message. An optional extension can provide a coding-specific action without making that action part of the common service.
+
+If a shared service needs an optional contribution, it defines an **extension point**, an interface that another extension can fill. The shared service calls the interface, not the optional extension. This lets an installation add or replace the provider without a change to core.
+
+The same separation applies to channels. A channel owns how it receives and delivers messages. It calls `ChannelHost` to use the shared conversation runtime instead of starting its own agent runner.
+
+## Related guides
+
+- [Core tier](../extensions/core-tier.md): dependency rules, the checks that enforce them, and examples of extension points.
+- [Extension host](../extensions/server.md): extension discovery, interfaces, and lifecycle.
+- [Channel host](../extensions/channel-host.md): the interface channels use to start, resume, and observe conversations.
+- [Conversations and branches](conversations-and-branches.md): why conversation history is separate from files and Git integration.
