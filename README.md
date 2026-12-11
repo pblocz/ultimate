@@ -213,6 +213,9 @@ stays docked on every surface, and the choice is durable: reloads, other tabs, a
 conventions. Everything that is not core plumbing is an extension folder with a `server.ts` (agent) and/or `web.tsx`
 (UI) facet; [extensions/README.md](extensions/README.md) is the guide to writing them.
 
+- [Core and extensions](docs/architecture/core-and-extensions.md): what the core owns and why the coding workflow stays optional.
+- [Conversations and branches](docs/architecture/conversations-and-branches.md): why conversation history, Git worktrees, and landings are separate.
+
 ## Develop
 
 ```bash
