@@ -4,7 +4,7 @@ title: Show when a landing happened on the landing card in the project's history
 status: To implement
 assignee: []
 created_date: '2026-12-11T18:01:47Z'
-updated_date: '2026-12-11T19:23:33Z'
+updated_date: '2026-12-11T19:23:57Z'
 labels:
   - ui
   - workspaces
@@ -124,4 +124,6 @@ Rejected: both (`5m · 18:07`): the right side of the landed line gets busy.
 Rejected: putting the time on the `workspace submit` tool card in the same task: the card is a different design. It is a later task, not agreed yet.
 
 The landing's time is not stored today. A conversation entry has no timestamp, and `at` in `workspaces.landed` and in the outcome record is the submitting entry's number, so this task records the time with the outcome. Older notes have no time and show none.
+
+Correction to the Description: it says the landing time must come from the note entry itself, `entry.at`. No such field exists. `EntryRecord` in `@earendil-works/pi-durable` carries no timestamp, so a card cannot read a time from its entry. The time is recorded with the outcome, as the plan says.
 <!-- SECTION:NOTES:END -->
