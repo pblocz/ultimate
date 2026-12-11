@@ -32,6 +32,7 @@ import {
 } from './refs.ts'
 import type {
   Board,
+  BoardTask,
   ClosingAudit,
   LedgerLocation,
   Milestone,
@@ -358,6 +359,9 @@ async function revisionOf(root: string) {
     .digest('hex')
 }
 
+/** A task as `backlog task list --json` prints it: its summary, its parent and the tasks it waits on. */
+type ListedTask = TaskSummary & { parentTaskId?: string | null; dependencies?: string[] }
+
 function taskSummary(task: TaskSummary): TaskSummary {
   const {
     id,
@@ -387,6 +391,34 @@ function taskSummary(task: TaskSummary): TaskSummary {
     acceptanceCriteriaCompleted,
     acceptanceCriteriaCount,
   }
+}
+
+/**
+ * The board tasks, each with its relations. The one list call gives every task's parent and dependencies, so both
+ * marks come from it: a subtask is a board task that names this task as its parent, and a dependency is Done when its
+ * task holds the ledger's last configured status, the status a close moves a task to. A task the list does not hold,
+ * such as an archived one, counts as neither a subtask nor a Done dependency.
+ */
+function boardTasks(listed: ListedTask[], done: string): BoardTask[] {
+  const statusOf = new Map(listed.map(({ id, status }) => [id.toLowerCase(), status]))
+  const children = new Map<string, number>()
+  for (const { parentTaskId } of listed) {
+    if (!parentTaskId) continue
+    const parent = parentTaskId.toLowerCase()
+    children.set(parent, (children.get(parent) ?? 0) + 1)
+  }
+  return listed.map((task) => {
+    const summary = taskSummary(task)
+    const dependencies = Array.isArray(task.dependencies) ? task.dependencies : []
+    return {
+      ...summary,
+      relations: {
+        subtasks: children.get(summary.id.toLowerCase()) ?? 0,
+        dependencies: dependencies.length,
+        dependenciesDone: dependencies.filter((id) => statusOf.get(id.toLowerCase()) === done).length,
+      },
+    }
+  })
 }
 
 function milestonesOf(stdout: string): Milestone[] {
@@ -425,12 +457,13 @@ export const actions = {
         cli(source, root, 'config', 'get', 'statuses'),
         cli(source, root, 'milestone', 'list', '--show-completed', '--plain'),
       ])
-      const { kind, tasks } = JSON.parse(list) as { kind: string; tasks: TaskSummary[] }
+      const { kind, tasks } = JSON.parse(list) as { kind: string; tasks: ListedTask[] }
       if (kind !== 'task-list' || !Array.isArray(tasks))
         throw new Error('Invalid Backlog task list')
-      const summaries = tasks.map(taskSummary)
       const configured = order.trim().split(/,\s*/).filter(Boolean)
       if (!configured.length) throw new Error('Backlog CLI returned no statuses')
+      // The board read appends a status the ledger does not configure, so its last entry is not always the done one.
+      const summaries = boardTasks(tasks, configured[configured.length - 1])
       const statuses = [...new Set([...configured, ...summaries.map(({ status }) => status)])]
       cached = {
         revision,
