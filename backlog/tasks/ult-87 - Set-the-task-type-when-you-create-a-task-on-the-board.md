@@ -4,7 +4,7 @@ title: Set the task type when you create a task on the board
 status: In progress
 assignee: []
 created_date: '2026-12-11T02:13:52Z'
-updated_date: '2026-12-11T02:49:23Z'
+updated_date: '2026-12-11T03:15:59Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -108,4 +108,18 @@ Facts checked while refining:
 - The ledger held 98 tasks, 45 of them without a type, at 2026-12-11.
 
 Follow-up to ULT-38 "Show the task type as a badge on a Backlog card". No dependency and no milestone change.
+
+## Implementation 2026-12-11
+
+The New task dialog offers Type beside Status, and Milestone on its own full-width row. The board read returns `types`, read with `backlog config get types`, and `createTask` passes a chosen type with `--type`.
+
+Evidence, on the implementation branch:
+
+- Criterion 1: `pnpm test extensions/backlog/` passed, 67 tests. The board read case returns `types: ['bug', 'feature', 'migration']`, in the ledger's order, with `migration` outside the CLI's seven defaults.
+- Criterion 2: `pnpm test:e2e extensions/backlog/` passed, 23 tests. The dialog's Type select lists `None`, `enhancement`, `bug`, `migration`, the order the test ledger configures.
+- Criterion 3: the same e2e test reads `backlog/tasks/task-2 - Ship-the-board-writes.md` and finds `type: enhancement`.
+- Criterion 4: the same e2e test creates a task with Type left at None and finds no `type` line in its file.
+- Criterion 5: the dialog at 1280 px and at 390 px. The screenshot from the e2e run is [board-new-task-dialog.png](assets/ult-87/board-new-task-dialog.png), and at phone width [board-new-task-dialog-phone.png](assets/ult-87/board-new-task-dialog-phone.png), next to the approved `new-task-dialog.png` in the same folder.
+
+`pnpm check` passed: format, lint, types, import boundaries, the extension graph and the Pi couplings.
 <!-- SECTION:NOTES:END -->
