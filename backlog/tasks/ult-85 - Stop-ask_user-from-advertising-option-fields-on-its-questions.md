@@ -1,10 +1,10 @@
 ---
 id: ULT-85
 title: Stop ask_user from advertising option fields on its questions
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-11T01:26:06Z'
-updated_date: '2026-12-11T01:36:37Z'
+updated_date: '2026-12-11T01:51:44Z'
 labels:
   - questions
   - messages
