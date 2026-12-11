@@ -1,10 +1,10 @@
 ---
 id: ULT-34.9
 title: Close the ledger task when its work lands
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-06T14:15:57Z'
-updated_date: '2026-12-11T01:27:17Z'
+updated_date: '2026-12-11T02:59:41Z'
 labels:
   - coding-workflow
   - ledger
@@ -36,25 +36,25 @@ Refine this task before implementation.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A landed implementation branch closes its task into the last configured status. The ledger commit subject is `Ledger: close TASK-1`, and the task file is its only change. Check: `pnpm test:e2e extensions/backlog/` after a real landing.
-- [ ] #2 The final summary starts with `Landed as <sha> on <target> (#<lander>), N commits`, then `pushed to <remote>/<target>` when the push succeeded, then the override reasons when the submit had any. Check: the same suite reads the final summary of the task.
-- [ ] #3 The final summary holds the sentences of the `landing-audit` answer below the landing line. Check: the same suite, with a fixed audit answer.
-- [ ] #4 Only the criteria that the audit found met are checked. A criterion that an override accepted stays unchecked and appears in the summary with its reason. Check: the same suite, with an override that accepts one unmet criterion.
-- [ ] #5 No Definition of Done item is checked. Check: the same suite reads the task file.
-- [ ] #6 An audit answer without a closing summary does not stop the submit: the task closes with the landing line alone, and a warning names the audit. Check: the same suite, with a fixed answer without a summary, and the recorded warnings.
-- [ ] #7 A landing whose submission has no kept verdict writes no ledger. Check: the same e2e suite.
-- [ ] #8 A second delivery of the same landing event writes no second ledger commit. Check: the same e2e suite delivers the event twice.
-- [ ] #9 A landing of a refinement branch, and a landing of a branch with no task link, write no ledger. Check: the same e2e suite.
-- [ ] #10 A task in another status than the in-progress one is not moved, and the branch gets a note with the task ID and its status. Check: the same e2e suite, with a status change after the audit.
-- [ ] #11 A close leaves a note in the branch with the task ID, the status it closed into and the ledger commit. Check: the same e2e suite.
-- [ ] #12 The extension README and step 7 of the `ledger` skill describe the automatic close. Check: read `extensions/backlog/README.md` and `extensions/backlog/skills/ledger/SKILL.md`.
+- [x] #1 A landed implementation branch closes its task into the last configured status. The ledger commit subject is `Ledger: close TASK-1`, and the task file is its only change. Check: `pnpm test:e2e extensions/backlog/` after a real landing.
+- [x] #2 The final summary starts with `Landed as <sha> on <target> (#<lander>), N commits`, then `pushed to <remote>/<target>` when the push succeeded, then the override reasons when the submit had any. Check: the same suite reads the final summary of the task.
+- [x] #3 The final summary holds the sentences of the `landing-audit` answer below the landing line. Check: the same suite, with a fixed audit answer.
+- [x] #4 Only the criteria that the audit found met are checked. A criterion that an override accepted stays unchecked and appears in the summary with its reason. Check: the same suite, with an override that accepts one unmet criterion.
+- [x] #5 No Definition of Done item is checked. Check: the same suite reads the task file.
+- [x] #6 An audit answer without a closing summary does not stop the submit: the task closes with the landing line alone, and a warning names the audit. Check: the same suite, with a fixed answer without a summary, and the recorded warnings.
+- [x] #7 A landing whose submission has no kept verdict writes no ledger. Check: the same e2e suite.
+- [x] #8 A second delivery of the same landing event writes no second ledger commit. Check: the same e2e suite delivers the event twice.
+- [x] #9 A landing of a refinement branch, and a landing of a branch with no task link, write no ledger. Check: the same e2e suite.
+- [x] #10 A task in another status than the in-progress one is not moved, and the branch gets a note with the task ID and its status. Check: the same e2e suite, with a status change after the audit.
+- [x] #11 A close leaves a note in the branch with the task ID, the status it closed into and the ledger commit. Check: the same e2e suite.
+- [x] #12 The extension README and step 7 of the `ledger` skill describe the automatic close. Check: read `extensions/backlog/README.md` and `extensions/backlog/skills/ledger/SKILL.md`.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
@@ -200,3 +200,15 @@ Rejected: a closing summary built from the landing event alone: it repeats the c
 Rejected: checking every acceptance criterion at the close: the record would claim a criterion that the audit found unmet.
 Rejected: stopping a submit whose audit answer has no closing summary. The user's words: "we shouldn't use edge cases to derive how this works. We should probably add some logging, maybe a warning that the submit did not have any summary, so we can then look at that."
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 8f111cf87d5522b33f7cc11a1cf5d793455ca92f on ulti-agent-main (#102653), 2 commits: 8a0d32ae "Close audited ledger tasks after landing" and the merge 8f111cf8. The task stayed In progress because the close feature landed inside this same submit, so no close of its own ran.
+
+Evidence, at this close:
+- `vitest run --config test/e2e/vitest.config.ts extensions/backlog/` prints 5 files and 23 tests passed in 58.89 s, with exit code 0. This is the suite that criteria 1 to 11 name, including `landing-audit.test.ts` with its 11 tests: a close after a push that writes only the task file, a duplicate landing that writes nothing, a missing audit summary, a status changed after the audit, and a criterion changed text with the same number.
+- Criterion 12: `extensions/backlog/README.md` holds the section "Close a task after landing" at lines 159 to 167, and step 7 of `extensions/backlog/skills/ledger/SKILL.md` is "Close after landing (Done)".
+- The feature works on a live landing: ULT-85 closed itself when 78503a3f landed, with six criteria checked and the commit subject `Ledger: close ULT-85`.
+- A later landing, e19e0981 from the parent repository, wrote no close. That is the papercut this task does not cover: a branch started in `/repo` holds the ledger in `/repo/src`, so the close needs the ledger's checkout, not the branch's.
+<!-- SECTION:FINAL_SUMMARY:END -->

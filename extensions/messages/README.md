@@ -52,6 +52,8 @@ user's answer becomes the call's own result in the same turn, so the model acts 
 run. A question from another extension's `messages.send` still ends that sender's turn and arrives as an input; the
 fallbacks below cover a card whose call is gone.
 
+The schema lists only valid fields. A check before schema validation gives a targeted error if a question has a field that belongs on an option.
+
 - **The park.** `ask-user.ts` commits the card through `send()`, which also writes the message's park marker
   (`parked: { task, signalKey, deadline }`, `api.ts`) in the same transaction, and then returns a `ToolPark` sleeping on
   the signal `messages.question-answered` (`parked.ts`), keyed by the message ID, until that deadline. The marker and

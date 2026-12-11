@@ -26,6 +26,20 @@ export type TaskDetail = TaskSummary & {
   subtasks: string[]
 }
 
+/**
+ * What a task's place in the ledger adds to its summary. The board read has every task at once, so it counts both
+ * relations; a read of one task knows its own lists but not the status of the tasks it waits on.
+ */
+export type TaskRelations = {
+  /** The board tasks that name this task as their parent. */
+  subtasks: number
+  dependencies: number
+  /** The dependencies whose task holds the ledger's last configured status. */
+  dependenciesDone: number
+}
+
+export type BoardTask = TaskSummary & { relations: TaskRelations }
+
 export type Milestone = { id: string; title: string; done: number; total: number }
 
 /**
@@ -37,7 +51,9 @@ export type Workflow = { refine: string; implement: string; inProgress: string }
 export type Board = {
   revision: string
   statuses: string[]
-  tasks: TaskSummary[]
+  /** The types the ledger configures, in its order, for the New task dialog. */
+  types: string[]
+  tasks: BoardTask[]
   milestones: Milestone[]
   workflow: Workflow
 }
@@ -73,6 +89,7 @@ export type WriteResult = {
 export type NewTask = {
   title: string
   description?: string
+  type?: string
   status?: string
   milestone?: string
 }

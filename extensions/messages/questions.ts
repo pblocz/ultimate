@@ -24,14 +24,6 @@ const optionSchema = obj({
   recommended: opt(bool({ description: 'Your pick.' })),
   preview: opt(str({ description: 'Markdown shown beside the option.' })),
 })
-const misplacedOptionField = 'Belongs on each entry of options, not on the question.'
-const optionOnlyFields = ['key', 'detail', 'recommended', 'preview'] as const
-type QuestionInput = Question & {
-  key?: string
-  detail?: string
-  recommended?: boolean
-  preview?: string
-}
 /** The `questions` parameter of `ask_user`. */
 export const questionsParameter = arr(
   obj({
@@ -52,15 +44,11 @@ export const questionsParameter = arr(
       }),
     ),
     placeholder: opt(str()),
-    key: opt(str({ description: misplacedOptionField })),
-    detail: opt(str({ description: misplacedOptionField })),
-    recommended: opt(bool({ description: misplacedOptionField })),
-    preview: opt(str({ description: misplacedOptionField })),
   }),
   {
     minItems: 1,
     description:
-      'The questions shown on the answer card: choice (one option), multi (any), confirm (yes/no), text (typed), scale (min–max with end labels). The card adds "Something else…" and a note field itself. A question accepts only `text`, `kind`, `ref`, `options`, `scale`, `placeholder`; `key`, `detail`, `recommended`, `preview` belong on each entry of `options`.',
+      'The questions shown on the answer card: choice (one option), multi (any), confirm (yes/no), text (typed), scale (min–max with end labels). The card adds "Something else…" and a note field itself.',
   },
 )
 
@@ -69,18 +57,12 @@ export const questionsParameter = arr(
  * choice needs two options with distinct labels and keys, a scale an ascending range of at most 10 steps, and the
  * questions and their numbers must be distinct. Fields that do not apply to a kind are dropped.
  */
-export function checkQuestions(questions: QuestionInput[]): Question[] {
+export function checkQuestions(questions: Question[]): Question[] {
   if (!questions.length) throw new Error('questions must name at least one question')
   const refs = new Set<string>()
   const texts = new Set<string>()
   return questions.map((question, index) => {
     const where = `question ${question.ref ?? index + 1}`
-    for (const field of optionOnlyFields) {
-      if (question[field] !== undefined)
-        throw new Error(
-          `${where}: '${field}' belongs on options, not on the question. Put it inside each entry of "options"`,
-        )
-    }
     const text = question.text.trim()
     if (!text) throw new Error(`${where} has no text`)
     if (texts.has(text)) throw new Error(`${where} repeats another question's text`)

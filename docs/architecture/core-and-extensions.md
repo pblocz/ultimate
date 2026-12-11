@@ -21,6 +21,15 @@ If a shared service needs an optional contribution, it defines an **extension po
 
 The same separation applies to channels. A channel owns how it receives and delivers messages. It calls `ChannelHost` to use the shared conversation runtime instead of starting its own agent runner.
 
+## Where helpers belong
+
+Use `lib/` for general utilities and stateless helpers that implement core behavior. A helper in `lib/` must not import an extension. If a helper implements behavior that an extension owns, keep it in that extension, even when other extensions use it.
+
+To find the owner, ask which feature's requirements would cause the helper to change. A core-tier extension still owns its feature behavior. Share a helper through the owner's [extension contract](../extensions/contracts.md) when another extension needs it. If a lower layer needs an optional contribution, use an extension point instead of an import from that extension.
+
+- [ULT-28: Show Git status in a status-line chip](../../backlog/tasks/ult-28%20-%20Show-the-Git-state-of-a-checkout-in-a-status-line-chip.md). The task rejected a Git helper in `lib/` and kept the chip in `project-git`. Other extensions can use the shared Git helpers from the [Git support package](../../extensions/project-git/README.md), which lives with `project-git`.
+- [ULT-82: Render Markdown in the `ask_user` card](../../backlog/tasks/ult-82%20-%20Render-Markdown-in-the-ask_user-card-instead-of-raw-text.md). This is an example of how to apply the rule. Keep the reply parser and the one-line question format in `messages`, which owns the question and reply format. Keep card rendering in `questions`. Let `questions` supply the answered card through a point that `messages` declares, so `messages` does not import `questions`.
+
 ## Related guides
 
 - [Core tier](../extensions/core-tier.md): dependency rules, the checks that enforce them, and examples of extension points.

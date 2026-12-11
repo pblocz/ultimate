@@ -33,6 +33,7 @@ import { store } from '@/sdk/client'
 import { LandingCardAdditions } from '@ultimate/ext/workspaces/ui.tsx'
 import type { LandingCardAdditionsInput } from '@ultimate/ext/workspaces/ui.tsx'
 import { Confirm, NewMilestoneDialog, NewTaskDialog, StartBranchDialog, useWrite } from './actions.tsx'
+import { TaskMarks } from './marks.tsx'
 import { TaskInlineCode, TaskMentionLink } from './mention.tsx'
 import {
   ArchiveTaskAction,
@@ -43,9 +44,11 @@ import {
 } from './refs.ts'
 import type {
   Board,
+  BoardTask,
   ChecklistItem,
   Milestone,
   ReadError,
+  TaskRelations,
   TaskSummary,
   Workflow,
   WriteResult,
@@ -208,7 +211,15 @@ function MilestoneRow({
   )
 }
 
-function TaskMeta({ task, milestone }: { task: TaskSummary; milestone?: MilestoneRef }) {
+function TaskMeta({
+  task,
+  relations,
+  milestone,
+}: {
+  task: TaskSummary
+  relations?: TaskRelations
+  milestone?: MilestoneRef
+}) {
   const ac = `${task.acceptanceCriteriaCompleted}/${task.acceptanceCriteriaCount}`
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-muted-foreground">
@@ -217,6 +228,7 @@ function TaskMeta({ task, milestone }: { task: TaskSummary; milestone?: Mileston
         {ac}
         <span className="sr-only"> acceptance criteria complete</span>
       </span>
+      <TaskMarks relations={relations} />
       {milestone && (
         <span
           className="inline-flex min-w-0 items-start gap-1"
@@ -267,7 +279,7 @@ function Card({
   onStart,
   restoreFocus,
 }: {
-  task: TaskSummary
+  task: BoardTask
   milestone?: MilestoneRef
   open: () => void
   onStart?: (task: TaskSummary) => void
@@ -302,7 +314,7 @@ function Card({
           </span>
         )}
         <span className="mt-2 block">
-          <TaskMeta task={task} milestone={milestone} />
+          <TaskMeta task={task} relations={task.relations} milestone={milestone} />
         </span>
       </button>
       {onStart && (
@@ -456,7 +468,9 @@ function DetailView({
   const { pending, failure, run } = useWrite(onArchive)
   const result = query.data
   const task = result?.state === 'ready' ? result.data : undefined
-  const summary = task ?? board?.tasks.find((item) => item.id === id)
+  // The marks count both relations over the whole ledger, which only the board read has.
+  const boardTask = board?.tasks.find((item) => item.id === id)
+  const summary = task ?? boardTask
   return (
     <article className="mx-auto max-w-3xl pb-2">
       <Button className="-ml-2 mb-2" onClick={back} size="sm" variant="ghost">
@@ -509,6 +523,7 @@ function DetailView({
         {summary && (
           <TaskMeta
             task={summary}
+            relations={boardTask?.relations}
             milestone={milestoneOf(summary.milestone, board?.milestones ?? [])}
           />
         )}
@@ -751,6 +766,7 @@ function Backlog() {
         }}
         open={creating === 'task'}
         statuses={board?.statuses ?? []}
+        types={board?.types ?? []}
       />
       <NewMilestoneDialog
         close={() => setCreating(null)}

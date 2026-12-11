@@ -73,11 +73,11 @@ No restart, no reload.
   `api.ts` on the server and its `ui.tsx` in the browser; type imports are free. Lint enforces both.
 - Import the core and other extensions by name, such as `@ultimate/ext/messages/api.ts` or `@ultimate/lib/exec.ts`,
   never by a relative path that leaves the folder; see [import by name](../docs/extensions/contracts.md#import-by-name).
-- Shared pure helpers live in the top-level `lib/`, not in another extension: `exec.ts` (run a program),
-  `json-file.ts` (read, atomic write, serialised update), `settings.ts`, `secrets.ts` (read-only), `cloud.ts` (the
-  user's cloud settings), `entries.ts` (`isInput`) and `agents.ts` (agent definitions and their discovery). Import them freely; they reload with the
-  extensions that import them. `lib/` holds no state and imports no extension or `web/` code; only `agents.ts` reads
-  the core project trust decision at runtime. `lib/` runs no Git.
+- Use `lib/` for general utilities and stateless helpers for core behavior. Keep feature helpers with the extension
+  that owns the behavior. See [where helpers belong](../docs/architecture/core-and-extensions.md#where-helpers-belong).
+  Examples in `lib/` are `exec.ts` (run a program), `json-file.ts` (read, atomic write, serialised update), and
+  `entries.ts` (`isInput`). The helpers reload with the extensions that import them. `lib/` holds no state and imports
+  no extension or `web/` code. Only `agents.ts` reads the core project trust decision at runtime. `lib/` runs no Git.
 - Git helpers for user repositories are the local package `ultimate-project-git-support`
   (`extensions/project-git/support/`): `run` (the `git` wrapper), `checkout` (isolation checks), `github`,
   `backup-identity` (a project's GitHub key), `token-weight` and `reset-report`. An extension that uses them declares

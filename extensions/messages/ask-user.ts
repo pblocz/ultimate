@@ -10,6 +10,7 @@ import type { Context } from '@earendil-works/chord/context'
 import { defineTool, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { ToolExecutionApi, ToolExecutionResult, ToolPark } from '@earendil-works/pi-durable'
 import { int, obj, opt, str } from '@earendil-works/pi-schema'
+import type { Static } from '@earendil-works/pi-schema'
 import { imagesParameter } from '@ultimate/lib/entries.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { Messages } from './api.ts'
@@ -77,21 +78,46 @@ export function askUserTool(host: ExtensionHost) {
     if (state.kind === 'expired') return text(timedOut(message, timeoutMs))
     return text(answeredResult(message, await settled(message, state.value, ctx)))
   }
+  const parameters = obj({
+    text: str({ minLength: 1 }),
+    images: opt(imagesParameter),
+    questions: questionsParameter,
+    // The bounds live in `parkTimeout()`, whose guided error tells the model what to do; the schema only names them.
+    timeout: opt(
+      int({
+        description: `Optional seconds to wait for the answer; default ${timeoutText(PARKED_DEADLINE_MS)}, from ${PARKED_BOUNDS_TEXT}.`,
+      }),
+    ),
+  })
   return defineTool({
     name: 'ask_user',
-    description:
-      'Ask for a decision when user input is needed. Supply both text and questions. Put key, detail, recommended, and preview on options, not on the question. Attach images when useful. The call parks and returns the answer in this turn; act on that result. Do not call it from Codemode. If the message-decisions skill is listed and readable, read it for card and reply details.',
-    parameters: obj({
-      text: str({ minLength: 1 }),
-      images: opt(imagesParameter),
-      questions: questionsParameter,
-      // The bounds live in `parkTimeout()`, whose guided error tells the model what to do; the schema only names them.
-      timeout: opt(
-        int({
-          description: `Optional seconds to wait for the answer; default ${timeoutText(PARKED_DEADLINE_MS)}, from ${PARKED_BOUNDS_TEXT}.`,
-        }),
-      ),
-    }),
+    description: [
+      'Ask for a decision when you need user input. The top-level text gives the context for the card.',
+      'A question has text and kind. A choice or multi question has options.',
+      'An option has a label and can have key, detail, recommended, and preview.',
+      'Attach images when useful. The call parks and returns the answer in this turn. Act on that result.',
+      'Do not call it from Codemode. If you can read the message-decisions skill, read it for card and reply details.',
+      'Example:',
+      '{"text":"Both checks are available.","questions":[{"text":"Which check should run?","kind":"choice","options":[{"key":"a","label":"Quick check"},{"key":"b","label":"Full check"}]}]}',
+    ].join('\n'),
+    parameters,
+    prepareArguments(args) {
+      // Give a specific error for misplaced option fields. Leave other checks to the schema.
+      const input = args as Static<typeof parameters>
+      if (!Array.isArray(input?.questions)) return input
+      for (const [index, question] of input.questions.entries()) {
+        if (!question || typeof question !== 'object') continue
+        const field = ['key', 'detail', 'recommended', 'preview'].find((name) =>
+          Object.hasOwn(question, name),
+        )
+        if (field === undefined) continue
+        const ref = typeof question.ref === 'string' ? question.ref : index + 1
+        throw new Error(
+          `question ${ref}: '${field}' belongs on options, not on the question. Put it inside each entry of "options"`,
+        )
+      }
+      return input
+    },
     // The card and its park marker commit with the call's receipt; the wake reads the answer it was delivered.
     replay: 'safe',
     async execute(input, api, ctx) {

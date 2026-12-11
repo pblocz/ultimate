@@ -61,6 +61,19 @@ it('keeps the source while a Mermaid fence is still streaming, and names no reas
   )
 })
 
+it('shows no control while a fence streams, in the text mode, or without a drawing', async () => {
+  const failed = await drawingOf('not a diagram', 'dark')
+  for (const html of [
+    block({ incomplete: true }),
+    block({ mode: 'text' }),
+    block({ drawing: undefined }),
+    block({ drawing: failed }),
+    block({ drawing: failed, art: undefined }),
+    block({ drawing: failed, mode: 'text' }),
+  ])
+    expect(html).not.toContain('<button')
+})
+
 it('keeps the source when no drawing can draw the diagram, and names the last reason', async () => {
   const drawing = await drawingOf('not a diagram', 'dark')
   expect(block({ art: undefined, drawing })).toContain(

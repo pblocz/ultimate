@@ -55,7 +55,8 @@ An extension's `api.ts` is its whole server-side surface for others, so lint (`l
   `defineEvent('<folder>.<event>')` and `actionRef('<folder>', name)`.
 - `api-only-imports`: a server-side `.ts` file imports another extension's runtime code only from its `api.ts`, a
   browser `.tsx` file only from its `ui.tsx`, and its `api.ts` or `refs.ts` only as types; types come with
-  `import type`, pure helpers from `lib/`.
+  `import type`. Use `lib/` for general utilities and stateless helpers for core behavior. Use the owner's contract
+  for feature helpers. See [where helpers belong](../architecture/core-and-extensions.md#where-helpers-belong).
 - `no-relative-escape`: a relative import stays inside its extension folder, tests included. Everything outside it
   is imported by name (below).
 

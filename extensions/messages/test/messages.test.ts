@@ -39,8 +39,8 @@ import { notice } from '@ultimate/ext/supercoordinator/notice.ts'
 import { BranchQuestionAsked, BranchQuestionResolved } from '@ultimate/shared/branch-questions.ts'
 import pauseExtension, { actions as pauseActions } from '@ultimate/ext/pause/server.ts'
 import { Messages, MessageSent, Started } from '../api.ts'
-import { checkQuestions, questionsParameter } from '../questions.ts'
-import { messageTools } from '../tools.ts'
+import { askUserTool } from '../ask-user.ts'
+import { checkQuestions } from '../questions.ts'
 import { UserInputEvent } from '@ultimate/shared/events.ts'
 import type { MessagesService } from '../api.ts'
 import type { Question } from '../refs.ts'
@@ -1098,18 +1098,36 @@ it('atomically admits only one answer-card reply through the Messages service', 
 
 it('parks ask_user until the answer arrives as its result in the same run', async () => {
   const f = await fixture()
+  const text = 'Both paths are available.'
+  const questions: Question[] = [
+    {
+      text: 'Which path?',
+      kind: 'choice',
+      options: [
+        {
+          key: 'a',
+          label: 'Fast path',
+          detail: 'Lower latency',
+          recommended: true,
+          preview: '`fast()`',
+        },
+        { key: 'b', label: 'Safe path' },
+      ],
+    },
+  ]
   const running = await f.opened.root.submit(
-    { type: 'input', content: 'PARKED Which path?' },
+    { type: 'input', content: `SEND ${JSON.stringify({ to: 'user', text, questions })}` },
     context,
   )
   await until(async () => (await f.log())!.messages.some((m) => m.parked !== undefined))
   const question = (await f.log())!.messages.find((m) => m.parked !== undefined)!
   // The card commits with its park marker, and the run waits instead of asking the model again.
-  expect(question).toMatchObject({ from: 1, to: 'user', state: 'delivered', reply: true })
+  expect(question).toMatchObject({ from: 1, to: 'user', state: 'delivered', reply: true, text })
+  expect(question.questions).toEqual(questions)
   expect(question.parked!.signalKey).toBe(String(question.id))
   expect(question.parked!.deadline).toBeGreaterThan(question.at)
   expect(f.observed).toHaveLength(1)
-  await f.service().answer(question.id, 'Fast path', context)
+  await f.service().answer(question.id, 'a. Which path?: Fast path', context)
   const settled = await running.wait(context)
   expect(settled.status).toBe('done')
   // The answer reached the model as the call's result, without a second input and without a second card.
@@ -2340,52 +2358,101 @@ it('does not reply automatically to a stored message from another Ultimate', asy
   expect(actions).not.toHaveProperty('remote')
   expect(actions).not.toHaveProperty('remoteReply')
 })
-it('guides option-level fields placed on a question and preserves valid question normalization', () => {
-  const schema = questionsParameter as unknown as {
-    description?: string
-    items?: {
-      properties?: {
-        options?: {
-          items?: { properties?: { label?: { description?: string } } }
+it('publishes a closed question schema with option fields on options only', () => {
+  const { parameters } = askUserTool({} as ExtensionHost)
+  const question = (
+    parameters as unknown as {
+      properties: {
+        questions: {
+          items: {
+            additionalProperties: boolean
+            properties: {
+              text: { description?: string }
+              options: { items: { properties: Record<string, { description?: string }> } }
+            }
+          }
         }
       }
     }
-  }
-  expect(schema.description).toContain(
-    'A question accepts only `text`, `kind`, `ref`, `options`, `scale`, `placeholder`; `key`, `detail`, `recommended`, `preview` belong on each entry of `options`.',
-  )
-  expect(schema.items?.properties?.options?.items?.properties?.label?.description).toBe(
-    "A few words in Markdown; the reasoning goes in the option's `detail`.",
-  )
-  const askUser = messageTools({} as unknown as ExtensionHost).find((t) => t.name === 'ask_user')
-  expect(askUser?.description).toContain('Put key, detail, recommended, and preview on options')
-  expect(askUser?.description).toContain('message-decisions')
+  ).properties.questions.items
+  expect(question.additionalProperties).toBe(false)
+  expect(Object.keys(question.properties).toSorted()).toEqual([
+    'kind',
+    'options',
+    'placeholder',
+    'ref',
+    'scale',
+    'text',
+  ])
+  expect(Object.keys(question.properties.options.items.properties).toSorted()).toEqual([
+    'detail',
+    'key',
+    'label',
+    'preview',
+    'recommended',
+  ])
+  // The card renders these four fields as Markdown; every other field is plain text.
+  expect(question.properties.text.description).toContain('Markdown')
+  for (const field of ['label', 'detail', 'preview'])
+    expect(question.properties.options.items.properties[field]?.description).toContain('Markdown')
+})
 
-  const validator = compile(questionsParameter)
-  for (const [field, value] of [
-    ['key', 'a'],
-    ['detail', 'Reasoning put on the question by mistake'],
-    ['recommended', true],
-    ['preview', '```ts\nconst x = 1\n```'],
-  ] as const) {
-    const misshaped = [
+it('describes each level of ask_user arguments and gives a valid choice example', () => {
+  const { parameters, description } = askUserTool({} as ExtensionHost)
+  expect(description).toContain('The top-level text gives the context for the card.')
+  expect(description).toContain('A question has text and kind.')
+  expect(description).toContain(
+    'An option has a label and can have key, detail, recommended, and preview.',
+  )
+  expect(description).toContain('message-decisions')
+  const example = JSON.parse(description.match(/^Example:\n(.+)$/m)?.[1] ?? '')
+  expect(compile(parameters).validate(example)).toEqual({ ok: true, value: example })
+  expect(example.questions).toMatchObject([
+    { kind: 'choice', options: [{ key: 'a' }, { key: 'b' }] },
+  ])
+})
+
+it.each([
+  ['key', 'a', undefined],
+  ['detail', 'Reason for the option', '4'],
+  ['recommended', false, undefined],
+  ['preview', '`fast()`', undefined],
+])('guides a misplaced %s before ask_user sends a card', async (field, value, ref) => {
+  const f = await fixture()
+  await f.send('user', 'Both paths are available.', {
+    questions: [
       {
         text: 'Which path?',
-        kind: 'choice' as const,
+        kind: 'choice',
+        ref,
         [field]: value,
         options: [{ label: 'Fast' }, { label: 'Safe' }],
       },
-    ]
-    expect(validator.validate(misshaped)).toEqual({ ok: true, value: misshaped })
-    expect(() => checkQuestions(misshaped)).toThrow(
-      `question 1: '${field}' belongs on options, not on the question. Put it inside each entry of "options"`,
-    )
-    const withRef = [{ ...misshaped[0], ref: '4' }]
-    expect(() => checkQuestions(withRef)).toThrow(
-      `question 4: '${field}' belongs on options, not on the question. Put it inside each entry of "options"`,
-    )
-  }
+    ],
+  })
+  expect(f.observed[1]).toContain(
+    `question ${ref ?? 1}: '${field}' belongs on options, not on the question. Put it inside each entry of "options"`,
+  )
+  expect((await f.log())?.messages ?? []).toEqual([])
+})
 
+it.each([
+  [
+    'questions.0.extra: unknown field',
+    { questions: [{ text: 'Proceed?', kind: 'confirm', extra: true }] },
+  ],
+  ['text: missing', { text: undefined, questions: [{ text: 'Proceed?', kind: 'confirm' }] }],
+  ['questions.0.text: missing', { questions: [{ kind: 'confirm' }] }],
+  ['questions.0.kind: missing', { questions: [{ text: 'Proceed?' }] }],
+])('rejects %s with standard validation before ask_user sends a card', async (error, args) => {
+  const f = await fixture()
+  await f.send('user', 'The check is complete.', args)
+  expect(f.observed[1]).toContain('Validation failed for tool "ask_user":')
+  expect(f.observed[1]).toContain(`- ${error}`)
+  expect((await f.log())?.messages ?? []).toEqual([])
+})
+
+it('normalizes valid questions and rejects duplicate keys and refs', () => {
   expect(
     checkQuestions([
       {
