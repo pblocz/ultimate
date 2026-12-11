@@ -4,6 +4,7 @@ title: Let a Playwright session open a local HTML mock file
 status: To refine
 assignee: []
 created_date: '2026-12-11T19:50:41Z'
+updated_date: '2026-12-11T19:51:01Z'
 labels:
   - agents
   - tools
@@ -53,6 +54,19 @@ Decided approach: set the key in the drive-browser config, and name the key in t
 Result of the key: the CLI also stops limiting the paths of the files that it reads and writes. A screenshot with `--filename`, or an upload, can then use any path, not only the workspace folder and `/tmp/playwright-cli`. No failure in the logs shows a need for that power.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The config sets the key at the top level. Check: in the branch checkout, `node -e "const c=require('./data/shared/skills/drive-browser/assets/cli.config.json'); console.log(c.allowUnrestrictedFileAccess)"` prints `true`.
+- [ ] #2 The other config values stay as they were. Check: in the branch checkout, `node -e "const c=require('./data/shared/skills/drive-browser/assets/cli.config.json'); console.log(JSON.stringify([c.browser.browserName, c.browser.launchOptions.channel, c.browser.launchOptions.chromiumSandbox, c.browser.initScript[0], c.outputDir, c.timeouts.idle]))"` prints `["chromium","chromium",false,"/shared/skills/drive-browser/assets/driven.js","/tmp/playwright-cli",600000]`.
+- [ ] #3 A local HTML file opens with the changed config. Check: after `printf '<!doctype html><title>file-url-check</title><body style="background:#123"><h1 id=t>ok</h1>' > /tmp/playwright-cli/file-url-check.html`, the command `playwright-cli -s=c<conversation id> open --config=<branch checkout>/data/shared/skills/drive-browser/assets/cli.config.json file:///tmp/playwright-cli/file-url-check.html` prints `- Page URL: file:///tmp/playwright-cli/file-url-check.html` and prints no `protocol is blocked`.
+- [ ] #4 The page reads back after that open. Check: `playwright-cli -s=c<conversation id> eval "() => ({title: document.title, text: document.getElementById('t').textContent, bg: getComputedStyle(document.body).backgroundColor})"` prints `file-url-check`, `ok` and `rgb(17, 34, 51)`.
+- [ ] #5 An HTTP page still opens with the changed config. Check: `playwright-cli -s=c<conversation id> open --config=<branch checkout>/data/shared/skills/drive-browser/assets/cli.config.json http://127.0.0.1:4747/` prints `- Page URL: http://127.0.0.1:4747/`.
+- [ ] #6 No browser of the check stays open. Check: `playwright-cli list --all` prints no line with the session of the check after `playwright-cli -s=c<conversation id> close`.
+- [ ] #7 The skill names the key. Check: in the branch checkout, `grep -n allowUnrestrictedFileAccess data/shared/skills/drive-browser/SKILL.md` prints one line, and that line gives the reason, the error text that the key prevents, and the file path limit that the key removes.
+- [ ] #8 The installed config link still reaches the file after the landing. Check: `readlink /home/node/.playwright/cli.config.json` prints `/shared/skills/drive-browser/assets/cli.config.json`, and `node -e "console.log(require('/shared/skills/drive-browser/assets/cli.config.json').allowUnrestrictedFileAccess)"` prints `true`.
+- [ ] #9 The change is one commit in `/repo` that names only `data/shared/skills/drive-browser/assets/cli.config.json` and `data/shared/skills/drive-browser/SKILL.md`, and its message holds each check command above with its result.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -60,3 +74,20 @@ Result of the key: the CLI also stops limiting the paths of the files that it re
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Steps:
+
+1. Add `"allowUnrestrictedFileAccess": true` as a top-level key of `data/shared/skills/drive-browser/assets/cli.config.json`. Keep the existing keys and their order.
+2. Add one bullet to the "Configuration" list of `data/shared/skills/drive-browser/SKILL.md`, in the list of what the config sets. State the reason, the error text that the key prevents, and the file path limit that the key removes.
+3. Run the checks with the config from the branch checkout. The live `/shared` path holds the old file until the landing, because `/shared` is the mount of `/repo/data/shared` in the main checkout.
+4. Commit in `/repo` with both files by name.
+
+No restart and no reinstall is needed: `playwright-cli` reads the config at each `open`.
+
+After the landing, check the live path once: `node -e "console.log(require('/shared/skills/drive-browser/assets/cli.config.json').allowUnrestrictedFileAccess)"` prints `true`. Record that result in this task, because the branch cannot show it.
+
+The branch must not change `data/shared/skills/drive-browser/assets/driven.js`, the startup scripts, or the shipped skill of the CLI package.
+<!-- SECTION:NOTES:END -->
