@@ -16,8 +16,13 @@ For visual checks, look at the page in a browser that you can drive. If the proj
 
 - Mark the page before it loads: set the sessionStorage key `ultimate.driven` to `1` in a script that runs before the
   page's own scripts. An Ultimate page with that mark, the host or a preview, installs `window.ultimate`
-  (`web/src/sdk/test-hook.ts`). Every automated browser gets its own UI state, so a driven page never moves the
-  user's tabs.
+  (`web/src/sdk/test-hook.ts`). This mark does not detach the page.
+- A detached page keeps its selection and panels to itself, so it never moves the user's tabs. A page counts as
+  automated, and is detached, only when its browser reports `navigator.webdriver`. Some browser drivers report it as
+  false, so read that value in the page you drive. When it is false, also set the sessionStorage key
+  `ultimate.detached` to `1` before load. Without that mark, the page writes its selection to the shared UI state
+  (`POST /api/ui`), and every open tab, the user's included, follows it: the user is moved to the conversation or the
+  panel that you open.
 - Keep image files outside your checkout. Look at the light and the dark theme, and at a phone width of 390 pixels.
 - Read the page's console errors and failed requests after each step.
 - `window.ultimate` methods return promises: call them from an async function, as in
