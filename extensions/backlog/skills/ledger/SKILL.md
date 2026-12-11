@@ -35,7 +35,7 @@ These steps use `To refine`, `To implement`, `In progress`, and `Done` as exampl
    - Put evidence that is not a command result, such as a preview approval or a screenshot, in the task notes with `edit` and `notes`.
    - Link a screenshot in the notes as a Markdown image link. Follow the project instructions for the place of the image file.
    - A criterion that can only be proved after the landing blocks the first submit. Explain it in the `override` reason for `backlog.audit` when you submit again.
-7. **Close after landing (`Done`).** Confirm that the work landed. Run any checks that need the landed result. Use `close` with a final summary that cites the landing and the evidence. Check only the acceptance criteria and Definition of Done items that the evidence proves. Automatic close is planned in ULT-34.9.
+7. **Confirm the close after landing (`Done`).** The Backlog extension closes the task after an audited implementation branch lands. The branch note gives the final status and ledger commit. The final summary records the landing and the audit evidence. The extension checks only the criteria that the audit found met. It does not change the Definition of Done items. If the task did not close, check the branch note or the host notices before you use `close` manually.
 
 ## Return an approved task to refinement
 

@@ -13,10 +13,13 @@ import type { ConversationId } from '@earendil-works/pi-durable'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import { context } from '@ultimate/server/harness.ts'
 import { Roots } from '@ultimate/ext/lineage/api.ts'
+import type { LandedData } from '@ultimate/ext/workspaces/refs.ts'
 import { writeFamilies } from '@ultimate/lib/families-settings.ts'
 import { Family, Profile } from '@ultimate/shared/conversation-configuration.ts'
+import type { EventRecord } from '@ultimate/shared/events.ts'
 import { fauxServer, held, post, seedTally, sourceCopy, temp, until } from '@ultimate/test/helpers.ts'
 import { AuditReports } from '../../audit.ts'
+import type { TaskDetail } from '../../refs.ts'
 
 let ultimateRoot: string
 beforeAll(async () => {
@@ -26,12 +29,33 @@ beforeAll(async () => {
   await mkdir(probe, { recursive: true })
   await writeFile(
     join(probe, 'server.ts'),
-    `import { gatesOf, runGate } from '@ultimate/ext/workspaces/gates.ts'
+    `import { join } from 'node:path'
+import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
+import { SubmissionLanded } from '@ultimate/ext/workspaces/api.ts'
+import { gatesOf, runGate } from '@ultimate/ext/workspaces/gates.ts'
+import { NoticeEvent } from '@ultimate/shared/events.ts'
 export const actions = {
+  landings: (_args, { host }) => host.eventLog.recent({ events: [SubmissionLanded] }),
+  warnings: async (_args, { host }) => (await host.eventLog.recent({ events: [NoticeEvent] }))
+    .filter(({ data }) => data.extension === 'backlog' && data.level === 'warning')
+    .map(({ data }) => data.message),
+  closeCursor: async (_args, { host }) => (await host.eventLog.reactors())
+    .find(({ name }) => name === 'backlog/close-task'),
+  redeliver: (data, { host }) => host.harness().commit(
+    (tx) => host.emit(tx, SubmissionLanded, data), BACKGROUND_CONTEXT,
+  ),
   gate: async ({ deadline, ...input }, { host }) => {
     const gate = gatesOf(host).get('backlog.audit')
     if (!gate) throw new Error('backlog.audit is not registered')
     return runGate(gate, input, undefined, { deadline })
+  },
+  omitAudit: (_args, { host }) => gatesOf(host).delete('backlog.audit'),
+  editAfterAudit: (args, { host, exec }) => {
+    gatesOf(host).set('audit-probe.edit', async ({ source }) => {
+      await exec('backlog', ['task', 'edit', 'TASK-1', ...args], { cwd: join(source, 'planning') })
+      await exec('git', ['commit', '-qm', 'Edit TASK-1 after the audit', '--', 'planning/backlog/tasks'], { cwd: source })
+      return { result: 'passed' }
+    })
   },
 }
 export default { name: 'audit-probe' }
@@ -57,19 +81,23 @@ const textOf = (content: unknown) =>
 /** How the audit's first input starts: the route answers a conversation that holds it as the audit. */
 const AUDIT_INPUT = 'Audit this submit against its ledger task.'
 
-/** An audit answer: a summary, then the JSON block the gate reads. */
+const CLOSING_SUMMARY = 'The export works. The audit checked the evidence for the export.'
+
+/** An audit answer: findings in prose, then the JSON block with the closing summary. */
 const verdict = (data: {
+  omitSummary?: boolean
   unmet?: number[]
   extra?: string[]
   unchanged?: string[]
   accepted?: ({ criterion: number } | { file: string })[]
 }) =>
   [
-    'Summary of the audit.',
+    'Findings of the audit.',
     '',
     '```json',
     JSON.stringify(
       {
+        ...(data.omitSummary ? {} : { summary: CLOSING_SUMMARY }),
         evidence: [1, 2].map((criterion) =>
           data.unmet?.includes(criterion)
             ? { criterion, met: false, reason: `No commit message shows check ${criterion}.` }
@@ -94,7 +122,11 @@ const verdict = (data: {
  * A committed ledger: TASK-1 and TASK-3 approved with two acceptance criteria each, and TASK-2 to refine. The project
  * runs the `fast` family on the faux model, so the audit runs on that family.
  */
-async function seedProject(home: string, projectRoot: string) {
+async function seedProject(
+  home: string,
+  projectRoot: string,
+  { push, final = 'Done' }: { push?: 'accept' | 'reject'; final?: string },
+) {
   const planning = join(projectRoot, 'planning')
   await mkdir(planning, { recursive: true })
   const cli = async (...args: string[]) => (await run('backlog', args, { cwd: planning })).stdout
@@ -117,7 +149,7 @@ async function seedProject(home: string, projectRoot: string) {
     config,
     (await readFile(config, 'utf8'))
       .replace(/^default_status: .*$/m, 'default_status: "To refine"')
-      .replace(/^statuses: .*$/m, 'statuses: ["To refine", "To implement", "In progress", "Done"]'),
+      .replace(/^statuses: .*$/m, `statuses: ["To refine", "To implement", "In progress", "${final}"]`),
   )
   const approved = (title: string) =>
     cli(
@@ -132,6 +164,8 @@ async function seedProject(home: string, projectRoot: string) {
       'The export works.',
       '--ac',
       'The docs name the export.',
+      '--dod',
+      'Review the work.',
     )
   await approved('Build the export button')
   await cli('task', 'create', 'Refine the import')
@@ -139,19 +173,26 @@ async function seedProject(home: string, projectRoot: string) {
   await mkdir(join(projectRoot, '.ultimate'))
   await writeFile(
     join(projectRoot, '.ultimate/settings.json'),
-    JSON.stringify({ backlog: { root: 'planning/backlog' } }),
+    JSON.stringify({ backlog: { root: 'planning/backlog' }, ...(push ? { lander: { push: 'origin' } } : {}) }),
   )
   await git(projectRoot, 'add', '--', 'planning/backlog', '.ultimate/settings.json')
   await git(projectRoot, 'commit', '-qm', 'Initial ledger')
+  const remote = join(home, 'remote')
+  if (push) {
+    // A non-bare remote refuses a push to its checked-out branch.
+    await git(home, 'clone', '-q', ...(push === 'accept' ? ['--bare'] : []), projectRoot, remote)
+    if (push === 'reject') await git(remote, 'config', 'receive.denyCurrentBranch', 'refuse')
+    await git(projectRoot, 'remote', 'add', 'origin', remote)
+  }
   await writeFamilies(home, projectRoot, { families: { fast: { model: 'faux/faux-1' } } })
-  return { cli }
+  return { cli, remote }
 }
 
-async function fixture() {
+async function fixture(options: Parameters<typeof seedProject>[2] = {}) {
   const home = await temp('ultimate-backlog-audit-')
   const projectRoot = join(home, 'project')
   await mkdir(projectRoot)
-  const { cli } = await seedProject(home, projectRoot)
+  const { cli, remote } = await seedProject(home, projectRoot, options)
 
   /** What the audit answers next; the test sets it before each submit. */
   let auditReply: FauxResponseFactory = () => fauxAssistantMessage(verdict({}))
@@ -200,7 +241,7 @@ async function fixture() {
       context,
     )
   const view = async (id: string) =>
-    JSON.parse(await cli('task', 'view', id, '--json')).task as { status: string }
+    JSON.parse(await cli('task', 'view', id, '--json')).task as TaskDetail
 
   /** Start a branch, on task `task` when given, and wait until its start is done and its task is in progress. */
   async function start(task?: string) {
@@ -261,16 +302,33 @@ async function fixture() {
     return textOf((entry?.model?.[0] as { content?: unknown } | undefined)?.content)
   }
 
-  /** The audit notes left in branch `id`. */
-  const auditNotes = async (id: number) =>
+  /** The notes left in branch `id`. */
+  const notes = async (id: number) =>
     (await entriesOf(id))
       .filter((entry) => entry.kind === 'lineage.note')
       .map((entry) => (entry.data as { text: string }).text)
-      .filter((text) => text.startsWith('Task audit'))
+
+  const closeNotes = async (id: number) =>
+    (await notes(id)).filter((text) => /^Task TASK-\d+ (?:closed|did not close)/.test(text))
+  const probe = (action: string, args: unknown = null) =>
+    post(server, `/api/extensions/audit-probe/actions/${action}`, { args })
+  const waitForClose = (event: number) => until(async () => {
+    const close = (await probe('closeCursor')).data.result as { cursor: number; failure?: unknown }
+    expect(close?.failure).toBeUndefined()
+    return (close?.cursor ?? 0) >= event
+  })
+  const landed = async (branch: number) => {
+    const events = (await probe('landings')).data.result as EventRecord<LandedData>[]
+    const event = events.find(({ data }) => data.conversationId === branch)
+    expect(event).toBeDefined()
+    await waitForClose(event!.id)
+    return event!
+  }
 
   return {
     home,
     projectRoot,
+    remote,
     cli,
     get server() {
       return server
@@ -293,7 +351,26 @@ async function fixture() {
     lastResult,
     audits,
     firstInput,
-    auditNotes,
+    auditNotes: async (id: number) => (await notes(id)).filter((text) => text.startsWith('Task audit')),
+    closeNotes,
+    async waitForCloseNote(id: number) {
+      await until(async () => (await closeNotes(id)).length > 0)
+      return closeNotes(id)
+    },
+    landed,
+    async landerOutcome({ lander, submission }: LandedData) {
+      return (await entriesOf(lander))
+        .filter((entry) => entry.kind === 'ultimate.lander')
+        .map((entry) => entry.data as { submission: string; outcome?: string; reason?: string })
+        .find((entry) => entry.submission === submission && entry.outcome)
+    },
+    async redeliver(data: LandedData) {
+      const event = (await probe('redeliver', data)).data.result as EventRecord<LandedData>
+      await waitForClose(event.id)
+    },
+    warnings: async () => (await probe('warnings')).data.result as string[],
+    omitAudit: () => probe('omitAudit'),
+    editAfterAudit: (args: string[]) => probe('editAfterAudit', args),
     reports: (id: number) => server.harness.snapshot(AuditReports, id as ConversationId, context),
     family: async (id: number) =>
       (await server.harness.snapshot(Family, id as ConversationId, context))?.name,
@@ -314,11 +391,18 @@ it('lands a submit without a task link and one from a refinement branch, with no
   const plain = await f.start()
   await f.commit(plain.cwd, 'notes.md')
   expect(await f.submit(plain.id)).toContain('Landed')
+  const plainLanding = await f.landed(plain.id)
+  expect(await git(f.projectRoot, 'rev-parse', 'HEAD')).toBe(plainLanding.data.sha)
   // Criterion 2: a refinement branch lands as before.
   const refinement = await f.start('TASK-2')
   await f.commit(refinement.cwd, 'refinement.md')
   expect(await f.submit(refinement.id)).toContain('Landed')
+  const { data: landing } = await f.landed(refinement.id)
   expect(await f.audits()).toEqual([])
+  expect(await f.view('TASK-2')).toMatchObject({ status: 'To refine', finalSummary: null })
+  expect(await git(f.projectRoot, 'rev-parse', 'HEAD')).toBe(landing.sha)
+  expect(await f.closeNotes(plain.id)).toEqual([])
+  expect(await f.closeNotes(refinement.id)).toEqual([])
 })
 
 it('blocks by code a task out of progress, archived or missing, and committed files with uncommitted changes', async () => {
@@ -455,6 +539,7 @@ it('blocks unmet criteria and extra files, then passes what the audit accepts fo
   // Criterion 14: the extra file, and the audit conversation.
   expect(blocked).toContain('- src/extra.ts: Not in the Files list')
   expect(blocked).not.toContain('Landed')
+  expect((await f.view('TASK-1')).status).toBe('In progress')
   // Criterion 21: a block leaves no note and no report.
   expect(await f.auditNotes(branch.id)).toEqual([])
   expect(Object.keys((await f.reports(branch.id)) ?? {})).toEqual([])
@@ -468,7 +553,19 @@ it('blocks unmet criteria and extra files, then passes what the audit accepts fo
     }),
   )
   const reason = 'Check 2 runs on the deployed host. The task notes add src/extra.ts.'
+  // A manual check of criterion 2 must not survive a verdict that accepted it as unmet.
+  expect((await f.editAfterAudit(['--check-ac', '2'])).status).toBe(200)
   expect(await f.submit(branch.id, { 'backlog.audit': reason })).toContain('Landed')
+  const { data: landing } = await f.landed(branch.id)
+  const task = await f.view('TASK-1')
+  expect(task.status).toBe('Done')
+  expect(task.acceptanceCriteria.filter(({ checked }) => checked).map(({ index }) => index)).toEqual([1])
+  expect(task.finalSummary).toBe(
+    `Landed as ${landing.sha} on main (#${landing.lander}), ${landing.commitCount} commits.\n\n` +
+      `- Override for backlog.audit: ${reason}\n` +
+      '- Criterion 2 remains unchecked. Accepted: The override reason explains it.\n\n' +
+      CLOSING_SUMMARY,
+  )
   const [, second, ...more] = await f.audits()
   expect(more).toEqual([])
   // Criterion 16: the override reason reaches the audit's first input.
@@ -480,6 +577,98 @@ it('blocks unmet criteria and extra files, then passes what the audit accepts fo
   expect(notes[0]).toContain('- Criterion 2: No commit message shows check 2.')
   expect(notes[0]).toContain('- src/extra.ts: Not in the Files list')
   expect(notes[0]).toContain('Accepted: The override reason explains it.')
+})
+
+it('closes the task after a push, writes only its file, and ignores a duplicate landing', async () => {
+  const f = await fixture({ push: 'accept', final: 'Complete' })
+  const branch = await f.start('TASK-1')
+  await f.commit(branch.cwd, 'src/export.ts')
+  expect(await f.submit(branch.id)).toContain('Landed')
+  const { data: landing } = await f.landed(branch.id)
+  expect(await git(f.remote, 'rev-parse', 'refs/heads/main')).toBe(landing.sha)
+  expect(await f.view('TASK-1')).toMatchObject({
+    status: 'Complete',
+    finalSummary: `Landed as ${landing.sha} on main (#${landing.lander}), ${landing.commitCount} commits, pushed to origin/main.\n\n${CLOSING_SUMMARY}`,
+    acceptanceCriteria: [{ index: 1, checked: true }, { index: 2, checked: true }],
+    definitionOfDone: [{ index: 1, checked: false }],
+  })
+  const close = await git(f.projectRoot, 'rev-parse', '--short', 'HEAD')
+  expect(await git(f.projectRoot, 'show', '-s', '--format=%s', close)).toBe('Ledger: close TASK-1')
+  expect(await git(f.projectRoot, 'show', '--format=', '--name-only', close)).toBe(
+    'planning/backlog/tasks/task-1 - Build-the-export-button.md',
+  )
+  expect(await f.waitForCloseNote(branch.id)).toEqual([
+    `Task TASK-1 closed to Complete after landing. Ledger commit: ${close}.`,
+  ])
+  await f.redeliver(landing)
+  expect(await git(f.projectRoot, 'rev-parse', '--short', 'HEAD')).toBe(close)
+  expect(await f.closeNotes(branch.id)).toHaveLength(1)
+})
+
+it('closes with only the landing line when the audit has no summary and the push fails', async () => {
+  const f = await fixture({ push: 'reject' })
+  const branch = await f.start('TASK-1')
+  await f.commit(branch.cwd, 'src/export.ts')
+  f.answer(verdict({ omitSummary: true }))
+  expect(await f.submit(branch.id)).toContain('Landed')
+  const { data: landing } = await f.landed(branch.id)
+  expect(await f.landerOutcome(landing)).toMatchObject({
+    outcome: 'landed',
+    reason: expect.stringContaining('Push failed:'),
+  })
+  expect(landing.pushed).toBeUndefined()
+  expect(await f.view('TASK-1')).toMatchObject({
+    status: 'Done',
+    finalSummary: `Landed as ${landing.sha} on main (#${landing.lander}), ${landing.commitCount} commits.`,
+  })
+  const [audit] = await f.audits()
+  await until(async () => (await f.warnings()).some(
+    (message) => message.includes(`task audit #${audit} of TASK-1 has no closing summary`),
+  ))
+})
+
+it('does not write the task for a landing with no kept verdict', async () => {
+  const f = await fixture()
+  const branch = await f.start('TASK-1')
+  await f.commit(branch.cwd, 'src/export.ts')
+  // A submit that entered the queue without the audit gate can still land.
+  expect((await f.omitAudit()).data.result).toBe(true)
+  expect(await f.submit(branch.id)).toContain('Landed')
+  const { data: landing } = await f.landed(branch.id)
+  expect(await git(f.projectRoot, 'rev-parse', 'HEAD')).toBe(landing.sha)
+  expect(await f.view('TASK-1')).toMatchObject({ status: 'In progress', finalSummary: null })
+  expect(await f.closeNotes(branch.id)).toEqual([])
+})
+
+it('does not close a task if its status changes after the audit', async () => {
+  const f = await fixture()
+  const branch = await f.start('TASK-1')
+  await f.commit(branch.cwd, 'src/export.ts')
+  expect((await f.editAfterAudit(['-s', 'To implement'])).status).toBe(200)
+  expect(await f.submit(branch.id)).toContain('Landed')
+  const { data: landing } = await f.landed(branch.id)
+  expect(await f.view('TASK-1')).toMatchObject({ status: 'To implement', finalSummary: null })
+  expect(await git(f.projectRoot, 'rev-parse', 'HEAD')).toBe(landing.sha)
+  expect(await f.waitForCloseNote(branch.id)).toEqual([
+    'Task TASK-1 did not close after landing. Its status is To implement.',
+  ])
+})
+
+it('does not close a task if a criterion changes text but keeps its number', async () => {
+  const f = await fixture()
+  const branch = await f.start('TASK-1')
+  await f.commit(branch.cwd, 'src/export.ts')
+  expect((await f.editAfterAudit([
+    '--acceptance-criteria', 'The export works.',
+    '--acceptance-criteria', 'The docs name the import.',
+  ])).status).toBe(200)
+  expect(await f.submit(branch.id)).toContain('Landed')
+  const { data: landing } = await f.landed(branch.id)
+  expect(await f.view('TASK-1')).toMatchObject({ status: 'In progress', finalSummary: null })
+  expect(await git(f.projectRoot, 'rev-parse', 'HEAD')).toBe(landing.sha)
+  expect(await f.waitForCloseNote(branch.id)).toEqual([
+    'Task TASK-1 did not close after landing. Its acceptance criteria changed after the audit.',
+  ])
 })
 
 it('waits for the same audit after a host restart', async () => {

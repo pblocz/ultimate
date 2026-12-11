@@ -15,7 +15,7 @@ import { discoverAgents, hostDefault } from '@ultimate/lib/agents.ts'
 import { exec } from '@ultimate/lib/exec.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { AuditReportsDoc } from './refs.ts'
-import type { AuditFinding, AuditReport, TaskDetail, Workflow } from './refs.ts'
+import type { AuditFinding, AuditReport, ClosingAudit, TaskDetail, Workflow } from './refs.ts'
 
 /** The gate ID, which an override names. */
 export const AUDIT_GATE = 'backlog.audit'
@@ -43,6 +43,17 @@ export const AuditReports = defineDoc<Record<string, AuditReport>>({
   initial: () => ({}),
 })
 
+/** The closing evidence on the submitting branch, by submission ID, until the landing reacts to it. */
+export const ClosingAudits = defineDoc<Record<string, ClosingAudit>>({
+  kind: 'backlog.closing-audits',
+  checkpointWhen: () => false,
+  version: 1,
+  scope: 'conversation',
+  history: 'latest',
+  fork: 'initial',
+  initial: () => ({}),
+})
+
 /** What the gate reads from the rest of the extension. */
 export type AuditSources = {
   /** The task link of branch `id`, from its branch settings; undefined without one. */
@@ -60,6 +71,7 @@ export type AuditVerdict = {
   evidence: { criterion: number; met: boolean; reason: string }[]
   scope: { extra: { file: string; reason: string }[]; unchanged: string[] }
   accepted: ({ criterion: number; reason: string } | { file: string; reason: string })[]
+  summary?: string
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -127,7 +139,9 @@ export function parseAudit(answer: string, criteria: number[], override = false)
       return { file: item.file, reason }
     throw new Error(`accepted[${index}] must name an unmet criterion or an extra file`)
   })
-  return { evidence, scope: { extra, unchanged }, accepted }
+  // The closing summary is not a gate verdict. An absent or invalid summary never blocks a submit.
+  const summary = typeof data.summary === 'string' ? data.summary.trim() : ''
+  return { evidence, scope: { extra, unchanged }, accepted, ...(summary ? { summary } : {}) }
 }
 
 /** The finding the verdict gives: blocking ones, and the ones that pass (accepted or never blocking). */
@@ -293,6 +307,21 @@ export function auditGate(host: ExtensionHost, sources: AuditSources): LandingGa
     if (blocking.length) return blocked(blockMessage(task.id, audit, blocking))
     if (passing.length)
       await keepFindings(host, gate, { task: task.id, audit, findings: passing }, ctx)
+    await host.harness().commit(async (tx) => {
+      const audits = await tx.doc(ClosingAudits, gate.conversationId as ConversationId)
+      audits[gate.submissionId] = {
+        task: task.id,
+        ledger: root,
+        ...(verdict.summary ? { summary: verdict.summary } : {}),
+        criteria: task.acceptanceCriteria.map((criterion) => {
+          const { index } = criterion
+          const met = verdict.evidence.some((entry) => entry.criterion === index && entry.met)
+          const accepted = verdict.accepted.find((entry) => 'criterion' in entry && entry.criterion === index)?.reason
+          return { index, text: criterion.text, met, ...(accepted ? { accepted } : {}) }
+        }),
+      }
+    }, ctx)
+    if (!verdict.summary) host.notice(`Backlog: task audit #${audit} of ${task.id} has no closing summary.`)
     return { result: 'passed' }
   }
 }
