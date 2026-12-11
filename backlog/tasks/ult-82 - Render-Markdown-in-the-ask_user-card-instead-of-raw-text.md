@@ -1,10 +1,10 @@
 ---
 id: ULT-82
 title: Render Markdown in the ask_user card instead of raw text
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-10T12:50:13Z'
-updated_date: '2026-12-11T12:57:30Z'
+updated_date: '2026-12-11T14:02:48Z'
 labels:
   - ui
   - messages
@@ -34,17 +34,17 @@ The work makes the question text and the option text render as Markdown where th
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A question whose text holds two paragraphs and a bullet list draws them as paragraphs and bullets, with no `-` or `**` on show. Check: `pnpm test:e2e extensions/questions/`, with a case that renders such a card.
-- [ ] #2 A folded question draws one line, without `**`, backticks or a leading `-`. Check: `pnpm test extensions/questions/`.
-- [ ] #3 An option's label and detail render inline marks: a code span becomes a code element and no backtick remains. Check: `pnpm test extensions/questions/`.
-- [ ] #4 The reply reads `1a. <label>` for an option, `3: <text>` for a typed answer and `Note: <text>` for the note. Check: `pnpm test extensions/questions/`.
-- [ ] #5 Each answer reaches its own question, whatever the question text holds: a blank line, a colon or a list. Check: `pnpm test extensions/messages/`, with a case for a multi-paragraph question.
-- [ ] #6 An answered card draws its questions with the chosen option marked, and the note; it draws the same after a reload and when the answer came after the call was stopped. Check: `pnpm test:e2e extensions/questions/`, which answers a card, reloads the page and reads the card again.
-- [ ] #7 An answered card offers no note field, button or key, and its heading reads `You answered` with when; @ultimate's settlement reads `@ultimate answered for you`, and a dismissal `You dismissed it`. Check: the same end-to-end case.
-- [ ] #8 The helper keeps the words of a Markdown text and drops its marks: bold, code spans, links, headings, list marks and paragraph breaks. Check: `pnpm test`.
-- [ ] #9 The Inbox row, the push body, the notice in @ultimate's chat and Voice's lines show a question without marks. Check: `pnpm test extensions/inbox/`, `pnpm test extensions/push/`, `pnpm test extensions/voice-live/` and the case for the notice.
-- [ ] #10 The `ask_user` contract names the question's `text` and the option's `label`, `detail` and `preview` as Markdown, and no other field. Check: `grep -n Markdown extensions/messages/questions.ts extensions/messages/refs.ts extensions/questions/README.md extensions/messages/skills/message-decisions/SKILL.md` reads a line for each field.
-- [ ] #11 The open and the answered card have the shape of the two approved mocks: the number mark beside the text, the options or the chosen option under it, the same borders and text sizes. Check: the e2e case's screenshots next to `card-markdown.png` and `answered-card.png`.
+- [x] #1 A question whose text holds two paragraphs and a bullet list draws them as paragraphs and bullets, with no `-` or `**` on show. Check: `pnpm test:e2e extensions/questions/`, with a case that renders such a card.
+- [x] #2 A folded question draws one line, without `**`, backticks or a leading `-`. Check: `pnpm test extensions/questions/`.
+- [x] #3 An option's label and detail render inline marks: a code span becomes a code element and no backtick remains. Check: `pnpm test extensions/questions/`.
+- [x] #4 The reply reads `1a. <label>` for an option, `3: <text>` for a typed answer and `Note: <text>` for the note. Check: `pnpm test extensions/questions/`.
+- [x] #5 Each answer reaches its own question, whatever the question text holds: a blank line, a colon or a list. Check: `pnpm test extensions/messages/`, with a case for a multi-paragraph question.
+- [x] #6 An answered card draws its questions with the chosen option marked, and the note; it draws the same after a reload and when the answer came after the call was stopped. Check: `pnpm test:e2e extensions/questions/`, which answers a card, reloads the page and reads the card again.
+- [x] #7 An answered card offers no note field, button or key, and its heading reads `You answered` with when; @ultimate's settlement reads `@ultimate answered for you`, and a dismissal `You dismissed it`. Check: the same end-to-end case.
+- [x] #8 The helper keeps the words of a Markdown text and drops its marks: bold, code spans, links, headings, list marks and paragraph breaks. Check: `pnpm test`.
+- [x] #9 The Inbox row, the push body, the notice in @ultimate's chat and Voice's lines show a question without marks. Check: `pnpm test extensions/inbox/`, `pnpm test extensions/push/`, `pnpm test extensions/voice-live/` and the case for the notice.
+- [x] #10 The `ask_user` contract names the question's `text` and the option's `label`, `detail` and `preview` as Markdown, and no other field. Check: `grep -n Markdown extensions/messages/questions.ts extensions/messages/refs.ts extensions/questions/README.md extensions/messages/skills/message-decisions/SKILL.md` reads a line for each field.
+- [x] #11 The open and the answered card have the shape of the two approved mocks: the number mark beside the text, the options or the chosen option under it, the same borders and text sizes. Check: the e2e case's screenshots next to `card-markdown.png` and `answered-card.png`.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -247,4 +247,19 @@ Criterion 11: the cards as delivered, captured with `ULT82_SHOTS=<dir> pnpm test
 ![Two questions, the second folded to one line with its answer, and the first open with the chosen option under it](../assets/ult-82/answered-two-delivered.png)
 
 Compared with the approved mocks `card-markdown.png` and `answered-card.png`: the number mark sits beside the text, the options or the chosen option under it, and the borders and 13px text match. The task-mention chip on ULT-54 in the second picture is the app's own mention rendering in the test fixture, not part of the card.
+
+Main merged, as the lander asked and the user confirmed (2026-12-11).
+
+- src: merge `9870f0c8` into the branch, commit `0aa6520e`. One conflict, in `extensions/messages/test/messages.test.ts`: main's ULT-85 rewrote the `ask_user` schema test. I kept main's schema-shape test and added assertions that the `text`, `label`, `detail` and `preview` descriptions say Markdown. `extensions/messages/questions.ts` auto-merged: ULT-85's closed question schema with the Markdown descriptions.
+- Parent: merge `52848ae` (main), `src` pointer set to `0aa6520e`, commit `c73e60f`. Main's workflow wording in `data/agents/server/workspace/AGENTS.md` came in with it.
+- Overlap check with the landed work: no other landing touches the question card. ULT-85 landed the same schema file and the `ask_user` argument description; both sides are kept, and its new `prepareArguments` check does not touch this change. The helper ownership doc (`57b99126`) is the guidance this hotfix follows.
+- Checks on the merged tree: `pnpm check` passes; full `pnpm test --maxWorkers=2` passes (260 files, 1816 tests); `pnpm test:e2e extensions/questions/ extensions/inbox/` passes (10 tests), and the screenshots were captured again at `27d38c12` plus the merge.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as d2f1c48f6ce1c6f31f3464da1faf46da09eb0c1d on main (#30170), 5 commits.
+
+The question card now draws a question's text and an option's label and detail as Markdown, the reply names each answer by its number alone, and an answered card keeps its questions with the chosen option and the note, after a reload and after a call that was stopped. The one-line question form and the reply parser live in extensions/messages/plain.ts, read by the browser through messages/ui.tsx and by server extensions through MessagesApi.oneLine, and lib/ gains no feature helper. The checks for the eleven criteria ran and passed, including the two end-to-end suites, the notice, push and Voice cases, and the delivered screenshots compared with the approved mocks. One limit remains: the full pnpm test suite passes with --maxWorkers=2 only, because the configured 8 workers time out in web-build tests on this shared host, and each of those files passes alone. Nothing is landed or pushed yet.
+<!-- SECTION:FINAL_SUMMARY:END -->

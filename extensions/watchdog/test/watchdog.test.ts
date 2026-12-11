@@ -1452,7 +1452,7 @@ it.each(['Yes', 'dismiss', 'movement'])(
     }, context)
     if (decision === 'movement') await f.submit(id, 'keep working')
     else if (decision === 'dismiss') await f.messages.dismiss(card.id, context)
-    else await f.messages.answer(card.id, `1. ${card.questions![0].text}: ${decision}`, context)
+    else await f.messages.answer(card.id, `1: ${decision}`, context)
     await until(
       async () =>
         (await messageLog(f)).find((message) => message.id === card.id)?.state ===

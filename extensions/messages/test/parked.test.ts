@@ -25,7 +25,7 @@ const which = { text: 'Which path?', kind: 'choice' as const, ref: '1' }
 const more = { text: 'Anything else?', kind: 'text' as const, ref: '2' }
 
 it('reads a card answer per question, and a reply that names none as unanswered', () => {
-  expect(answersTo([which, more], '1a. Which path?: Fast path', 'answered')).toEqual([
+  expect(answersTo([which, more], '1a. Fast path', 'answered')).toEqual([
     { ref: '1', question: 'Which path?', status: 'answered', answer: 'Fast path' },
     { ref: '2', question: 'Anything else?', status: 'skipped' },
   ])
@@ -44,6 +44,30 @@ it('reads a card answer per question, and a reply that names none as unanswered'
   expect(answersTo([which, more], 'Note: later', 'dismissed')).toEqual([
     { ref: '1', question: 'Which path?', status: 'skipped' },
     { ref: '2', question: 'Anything else?', status: 'skipped' },
+  ])
+})
+
+it('puts each answer on its own question whatever the question text holds', () => {
+  // The card writes one line per answer, named by the number: a blank line, a colon or a list in the question's own
+  // text cannot split the answer that follows it.
+  const long = {
+    text: 'The audit blocked the submit.\n\nHere are the facts:\n\n- criterion 10\n- three files',
+    kind: 'choice' as const,
+    ref: '1',
+    options: [
+      { label: 'Override it', key: 'a' },
+      { label: 'Change it first', key: 'b' },
+    ],
+  }
+  const later = { text: 'When?', kind: 'text' as const, ref: '2' }
+  expect(answersTo([long, later], '1a. Override it\n\n2: tomorrow', 'answered')).toEqual([
+    {
+      ref: '1',
+      question: long.text,
+      status: 'answered',
+      answer: 'Override it',
+    },
+    { ref: '2', question: 'When?', status: 'answered', answer: 'tomorrow' },
   ])
 })
 
@@ -69,8 +93,8 @@ const outputText = ({ output }: ToolExecutionResult | ToolPark) =>
 it('answers a woken call with the delivered answer, never a second card', async () => {
   const answer = {
     outcome: 'answered' as const,
-    text: '1a. Which path?: Fast path',
-    answers: answersTo([which], '1a. Which path?: Fast path', 'answered'),
+    text: '1a. Fast path',
+    answers: answersTo([which], '1a. Fast path', 'answered'),
   }
   const { run } = call(said(answer))
   expect(outputText(await run())).toBe(answeredResult(7, answer))
@@ -83,7 +107,7 @@ it('prefers the answer the board recorded over the signal copy', async () => {
       id: 8,
       from: 'user',
       to: 1,
-      text: '1a. Which path?: Fast path',
+      text: '1a. Fast path',
       at: 2,
       reply: false,
       re: 7,

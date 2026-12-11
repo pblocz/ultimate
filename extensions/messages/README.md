@@ -173,7 +173,8 @@ are a conversation id, `'user'` or, in old messages, `'remote'`; `state` is `sen
   messages.
 
 There is no user posting action: users type in a conversation or answer a card. `host.want(MessagesApi)` (`api.ts`)
-exposes `send` for messages from a conversation, and `answer` for the user's reply to a question.
+exposes `send` for messages from a conversation, `answer` for the user's reply to a question, and `oneLine` for a
+question's text in one line without its Markdown marks (a push body, a notice, a spoken line).
 
 ## Files
 
@@ -185,6 +186,9 @@ Server side, imported in one direction (`log`, `images`, `addresses`, `questions
 - `delivery.ts`: the `board.delivery` task, its `deliver`, `open`, and `reply` phases.
 - `addresses.ts`: resolving `to`, sender names, and a subagent's parent.
 - `images.ts`, `questions.ts`, `log.ts`: forwarded images, questions and the `board.open` line, the bounded log.
+- `plain.ts`: the question and reply text forms, pure: a text on one line without its marks, a message's first question
+  in one line, and a card's answer reply read per question by its number. The browser reads them through `ui.tsx`;
+  server code reads the one-line form through `MessagesApi.oneLine`.
 
 `coding-workflow` owns `branch.ts` and `route.ts`, and emits the branch question events. `supercoordinator` owns the
 passive `board.notice` task. Both use `messages.workflow` or `MessagesApi`; generic message files import neither.
@@ -199,6 +203,8 @@ state, and the words a row's state line uses.
 
 - **Cards:** typed messages and replies render as compact cards with Source / Return navigation, showing whether a reply is expected and the delivery mode. An `agent_message`, `ask_user`, or `report_user` call renders as an outgoing card with its live state; a `branch` call as a
   branch-start card.
+- **Points:** `questions` provides the open card on `messages.answers` and the answered card on `messages.answered`;
+  messages renders either in place of its own text, and keeps a plain reply that names no question.
 - **Compact mode** (@ultimate's conversation): tool calls and thinking fold into “worked · N steps” rows, while
   messages, branch starts, workspace outcomes, setup cards and answers stay. Its messages to you are bubbles in its
   accent with the answer card beneath; one sent from codemode is a bubble too, under a quiet “sent with codemode” line.

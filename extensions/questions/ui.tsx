@@ -1,3 +1,3 @@
-/** Questions for other extensions' browser code: which messages wait on the user, and the card that answers one. */
+/** Questions for other extensions' browser code: which messages wait on the user, and the cards that answer one. */
 export { waiting } from './open.tsx'
-export { MessageQuestions } from './card.tsx'
+export { MessageAnswered, MessageQuestions } from './card.tsx'

@@ -10,20 +10,26 @@ A card whose call is gone, stopped or timed out still takes its answer, as an in
 
 ```ts
 type Question = {
-  text: string
+  text: string // Markdown
   kind: 'choice' | 'multi' | 'confirm' | 'text' | 'scale'
   ref?: string // the message's own number, "2"
   options?: {
-    label: string
+    label: string // Markdown
     key?: string
-    detail?: string
+    detail?: string // Markdown
     recommended?: boolean
-    preview?: string
+    preview?: string // Markdown
   }[]
   scale?: { min: number; max: number; low?: string; high?: string }
   placeholder?: string
 }
 ```
+
+Four fields are Markdown: the question's `text` and an option's `label`, `detail` and `preview`. They render as
+Markdown on the card: paragraphs, lists, bold, code spans and links in a question's text; strong text and code spans in
+a label or a detail, which sit in a button and hold no blocks; a link in them shows as its text. Every other field is
+plain text. The folded line, the `preview` header, the Inbox row, the push body, the notice and Voice read a text in
+one line, without its marks.
 
 The tool refuses, naming the question: no questions, a choice or multi with fewer than two options or repeated labels
 or keys, an option that is "Something else"/"Other" (the card adds it), a scale without an ascending range of at most
@@ -42,7 +48,8 @@ with a line listing it by its questions (see [Messages](../messages/README.md)).
 
 ## Card
 
-Under the outgoing `ask_user` card in the asker's transcript, through messages’ `MessageAnswers` point. One question is
+Under the outgoing `ask_user` card in the asker's transcript, through messages’ `MessageAnswers` point. A question's
+text draws as Markdown above its options, with its number mark beside it. One question is
 open at a time; the others fold to a line with their answer (`1b drop them`) or “not answered”, and a dot per question
 shows progress. Kinds: `choice` (one option), `multi` (any), `confirm` (Yes/No), `scale` (numbered steps with end
 labels) and `text` (a field); options offer “Something else…” with an inline field, and an option's Markdown `preview`
@@ -58,6 +65,13 @@ and sends from the last one; ⇧Enter accepts every pick and sends; `/` focuses 
 conversation's newest open card takes these keys; they leave alone input/textarea editing and keys pressed in another
 card, on another control or in the panel, whose cards take no global keys.
 
+Once the user answers or dismisses, messages draws the answered card through its `MessageAnswered` point, in place of
+the reply text: the heading reads `You answered` (or `@ultimate answered for you`, `You dismissed it`) with when, and
+the questions stay with the chosen option under each and the note. A question folds to one line with its answer, or
+opens on a click; a one-question card starts open. The card reads the message and its reply, so it draws the same
+after a reload and after a call that was stopped. A reply typed without the card's numbering keeps its plain text
+block.
+
 ## Where open questions wait
 
 The Inbox (`extensions/inbox`) lists every message that waits on the user, oldest first, and shows this card under the
@@ -69,8 +83,8 @@ open questions" opens the To-dos tab; meanwhile @ultimate's mark is amber, and a
 Both are user-only.
 
 - `answer { messageId, answers: [{ question, answer }], note? }`, a multi answer as its list of labels, validates against the message's questions, refusing
-  unknown or duplicate answers, and posts a normal user reply to the sender with `re: messageId`, one paragraph per
-  answer in the message's own numbering: `1a. Topic: option` for an option, `2a,c. Topic: a, c` for several, `3: text` for typed text or a rating (`Topic: answer` when the message numbered
+  unknown or duplicate answers, and posts a normal user reply to the sender with `re: messageId`, one line per
+  answer in the message's own numbering: `1a. option` for an option, `2a,c. a, c` for several, `3: text` for typed text or a rating (`Topic: answer` when the message numbered
   nothing), then `Note: …`; with no answers the note alone is the reply. Returns `{ id }`. `answer { messageId, text }`
   posts `text` instead, for a message with or without questions. Messages admission atomically verifies that the
   original remains open, so concurrent answers produce exactly one reply; normal Messages delivery wakes the sender.

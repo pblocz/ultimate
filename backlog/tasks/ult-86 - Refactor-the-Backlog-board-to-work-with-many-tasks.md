@@ -4,7 +4,7 @@ title: Refactor the Backlog board to work with many tasks
 status: In progress
 assignee: []
 created_date: '2026-12-11T01:55:59Z'
-updated_date: '2026-12-11T13:00:58Z'
+updated_date: '2026-12-11T14:08:42Z'
 labels:
   - ui
   - ledger
@@ -130,4 +130,46 @@ Rejected: replacing the columns with a dense list, because the board's columns s
 Facts measured on the running host on 2026-12-11, before the approval: the board was 8,671 px tall at 1280 px and 13,916 px tall at 390 px; the To refine column held 47 cards at 6,944 px; a card was 139 to 160 px tall in a 200 px column.
 
 One refinement review ran before this approval. It found no blocking gap; its minor points are settled in the draft: a filter change returns a column to 6 cards, `All milestones` clears only the milestone choice, and the mocks are attached.
+
+Implemented on branch `ultimate/2d418b-117194`, src commit `dda47b84b` (parent commit `0192747`).
+
+Changed files, all in `extensions/backlog/`: `web.tsx`, `README.md`, `test/web/board.test.ts` (new), `test/e2e/board-layout.test.ts` (new).
+
+Evidence:
+- `pnpm check` passes (formatting, lint, types, dependency graph, Pi couplings).
+- `pnpm test extensions/backlog/` passes: 76 tests, 5 of them new in `test/web/board.test.ts`.
+- `pnpm test:e2e extensions/backlog/` passes: 26 tests, 2 of them new in `test/e2e/board-layout.test.ts`. Run with `BACKLOG_SHOTS=<dir>` to get `board-desktop.png`, `board-desktop-folded.png`, `board-phone.png` and `board-phone-done.png`.
+- Measured on that layout test: the folded strip is 34 px, the open columns widen by more than 40 px, the tab row sits at the frame's top after a scroll, the chosen tab and the fold survive a close and reopen of the surface, the filter does not, and a return from the task details keeps the filter.
+
+Choices inside the approved plan: the phone draws no column header, since the approved phone mock goes from the tabs to the cards and the fold control belongs to the wide layout. The card body reserves the icon's width, so the title never runs under the branch control.
+
+The whole suite was attempted twice. The failing files were server tests of other extensions that timed out (30 s) while another conversation ran its own suite in worktree `106929` on the same machine (load average 15); each of them passes alone. No test outside `extensions/backlog/` was touched.
+
+Delivered screenshots, taken by `pnpm test:e2e extensions/backlog/` with `BACKLOG_SHOTS=<dir>` on src commit `dda47b84b`. Each one is the built feature, not a mock:
+
+Desktop, 1280 px, thirteen tasks. Six cards in To refine, then `show 2 more`; the filter row counts `13 of 13 tasks`; each column header holds its count and its fold control; the first card of each status shows its priority and the branch icon after it.
+
+![The board at desktop width](../assets/ult-86/built-board-desktop.png)
+
+Desktop, 1280 px, Done folded. The strip is 34 px wide and holds the name and the count 3; To refine widened from 202 px to 281 px, and the other open columns with it.
+
+![The board with Done folded](../assets/ult-86/built-board-desktop-folded.png)
+
+Phone, 390 px. One status column, a row of status tabs with a count each, and the first status chosen. `To refine 8` is chosen, so the column shows its eight tasks and the first six cards.
+
+![The board at phone width](../assets/ult-86/built-board-phone.png)
+
+Phone, 390 px, Done chosen. The Done tab is the one marked, the To refine tab is not, and the column shows the three Done tasks. The Milestones section below the board looks as it does today.
+
+![The board on a phone with Done chosen](../assets/ult-86/built-board-phone-done.png)
+
+Task details, from the `board-writes` e2e, unchanged: the header with `Back to board`, the ID, the status, Archive, the title and the marks, then Description, Acceptance criteria, Definition of done, Notes and Comments.
+
+![The task details](../assets/ult-86/built-detail-view.png)
+
+The Milestones section, from the same e2e run, unchanged: each milestone row with its progress, `0/1 done`, and its bar, beside `New milestone`.
+
+![The Milestones section](../assets/ult-86/built-milestones.png)
+
+Correction to the folded screenshot above: I did not measure the exact width of To refine before and after the fold. The layout test asserts only that an open column widens by more than 40 px when Done folds, and that the strip is 34 px. Read `built-board-desktop-folded.png` as the proof that the open columns take the free width, not as a measurement of 281 px.
 <!-- SECTION:NOTES:END -->

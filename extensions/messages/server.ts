@@ -15,6 +15,7 @@ import { Standing, SubagentsApi } from '@ultimate/ext/subagents/api.ts'
 import { Messages, MessagesApi, MessagesWorkflow } from './api.ts'
 import { QuestionAnswered } from './parked.ts'
 import { gist, openQuestion, openQuestionsNote } from './questions.ts'
+import { plainText } from './plain.ts'
 import { messageTools } from './tools.ts'
 import { callerOf } from './caller.ts'
 import { CallerAction, SettleAction } from './refs.ts'
@@ -239,6 +240,7 @@ export default function messages(host: ExtensionHost) {
     parent: (id, ctx) => parentOf(host, id, ctx),
     label: (id, ctx) => senderName(host, id, ctx),
     summary: gist,
+    oneLine: plainText,
     openQuestions: async (ctx) =>
       (
         (await host.harness().snapshot(Messages, ROOT_CONVERSATION_ID, ctx))?.messages ?? []

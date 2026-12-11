@@ -1323,6 +1323,24 @@ it('puts no question pointer in @ultimate for an ordinary chat', async () => {
     'board.asked',
   )
 })
+it('shows a question in the notice to @ultimate without its Markdown marks', async () => {
+  const f = await fixture(undefined, undefined, true, true)
+  const b = await lone(f)
+  await f.ask(b.id, 'Decide this', {
+    questions: [
+      { ref: '1', text: 'Use the **smaller** change?\n\n- first\n- second', kind: 'confirm' },
+    ],
+  })
+  const notices = async () =>
+    (await f.opened.root.context(context)).entries.filter((e) => e.kind === 'board.asked')
+  await until(async () => (await notices()).length === 1)
+  const [asked] = await notices()
+  expect(asked.data).toMatchObject({
+    summary: 'asks you 1 question · Use the smaller change? first second',
+  })
+  expect(JSON.stringify(asked.model)).toContain('questions 1. Use the smaller change? first second')
+  expect(JSON.stringify(asked)).not.toContain('**')
+})
 it('names the starter in the messages section of a branch with one, and nobody without one', async () => {
   const f = await fixture()
   const b = await branched(f)
@@ -2348,7 +2366,10 @@ it('publishes a closed question schema with option fields on options only', () =
         questions: {
           items: {
             additionalProperties: boolean
-            properties: { options: { items: { properties: Record<string, unknown> } } }
+            properties: {
+              text: { description?: string }
+              options: { items: { properties: Record<string, { description?: string }> } }
+            }
           }
         }
       }
@@ -2370,6 +2391,10 @@ it('publishes a closed question schema with option fields on options only', () =
     'preview',
     'recommended',
   ])
+  // The card renders these four fields as Markdown; every other field is plain text.
+  expect(question.properties.text.description).toContain('Markdown')
+  for (const field of ['label', 'detail', 'preview'])
+    expect(question.properties.options.items.properties[field]?.description).toContain('Markdown')
 })
 
 it('describes each level of ask_user arguments and gives a valid choice example', () => {

@@ -181,18 +181,21 @@ async function write(
   return settled.entry
 }
 
-function questionsText(questions: Question[]) {
+/** A text as Voice reads it aloud: one line without its marks, as the messages extension writes it. */
+type OneLine = (text: string) => string
+
+function questionsText(questions: Question[], oneLine: OneLine) {
   return questions
     .map((q, i) =>
       [
-        `${q.ref ?? i + 1}. ${q.text}`,
+        `${q.ref ?? i + 1}. ${oneLine(q.text)}`,
         ...(q.options ?? []).map(
           (o, j) =>
-            `${o.key ?? String.fromCharCode(97 + j)}: ${o.label}${o.detail ? ` — ${o.detail}` : ''}${o.recommended ? ' (the asker’s pick)' : ''}`,
+            `${o.key ?? String.fromCharCode(97 + j)}: ${oneLine(o.label)}${o.detail ? ` — ${oneLine(o.detail)}` : ''}${o.recommended ? ' (the asker’s pick)' : ''}`,
         ),
         ...(q.scale
           ? [
-              `Scale ${q.scale.min} (${q.scale.low ?? ''}) to ${q.scale.max} (${q.scale.high ?? ''})`,
+              `Scale ${q.scale.min} (${oneLine(q.scale.low ?? '')}) to ${q.scale.max} (${oneLine(q.scale.high ?? '')})`,
             ]
           : []),
       ].join('\n'),
@@ -209,10 +212,13 @@ function askerOf(host: ExtensionHost, message: Pick<Message, 'from'>, main: numb
 
 /** One open question to the user in full, the way Voice reads it out. */
 function questionText(host: ExtensionHost, message: Message, main: number | undefined) {
+  const oneLine = (value: string) => host.need(MessagesApi).oneLine(value)
   return [
     `Message ${message.id} from ${askerOf(host, message, main)}, asked ${formatAgo(message.at, Date.now(), { ago: true })}:`,
     message.text,
-    ...(message.questions?.length ? ['', `Questions:\n${questionsText(message.questions)}`] : []),
+    ...(message.questions?.length
+      ? ['', `Questions:\n${questionsText(message.questions, oneLine)}`]
+      : []),
   ].join('\n')
 }
 
@@ -274,8 +280,8 @@ async function answerVoice(
 }
 
 /** A question to the user as Voice speaks it: its text, then its questions. */
-const questionLine = (message: Pick<Message, 'text' | 'questions'>) =>
-  `${message.text}${message.questions?.length ? `\n\nQuestions:\n${questionsText(message.questions)}` : ''}`
+const questionLine = (message: Pick<Message, 'text' | 'questions'>, oneLine: OneLine) =>
+  `${message.text}${message.questions?.length ? `\n\nQuestions:\n${questionsText(message.questions, oneLine)}` : ''}`
 
 export function answerTask(host: ExtensionHost) {
   return defineTask<
@@ -419,7 +425,14 @@ export function answerTask(host: ExtensionHost) {
           await asking.stop()
         }
         if (early)
-          await answerVoice(host, input.voice, line, questionLine(early), undefined, 'question')
+          await answerVoice(
+            host,
+            input.voice,
+            line,
+            questionLine(early, (value) => host.need(MessagesApi).oneLine(value)),
+            undefined,
+            'question',
+          )
         const settled = await running
         if (settled.status !== 'done' || settled.type !== 'input') {
           // Said out loud too: the user waits by ear, so a silent failure looks like nothing happened.
@@ -486,7 +499,7 @@ export function answerTask(host: ExtensionHost) {
               m.call &&
               [...calls].some((call) => m.call === call || m.call!.startsWith(`${call}/`)),
           )
-          return sent ? questionLine(sent) : plain
+          return sent ? questionLine(sent, (value) => host.need(MessagesApi).oneLine(value)) : plain
         }, ctx)
         await answerVoice(
           host,

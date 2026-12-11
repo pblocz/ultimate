@@ -19,6 +19,7 @@ export type Push = {
   urgency: 'high' | 'normal'
 }
 
+/** What a push shows of a text before the messages extension reads a question on one line: its first line, clipped. */
 const preview = (text: string) => {
   const line = (
     text
@@ -52,6 +53,7 @@ export function questionPush(
   message: Pick<Message, 'id' | 'from' | 'to' | 'reply' | 'text' | 'questions'>,
   ultimate: number | undefined,
   title: string | undefined,
+  oneLine: (text: string) => string,
 ): Push | undefined {
   if (message.to !== 'user' || !message.reply || typeof message.from !== 'number') return undefined
   const approve = approval(message.questions)
@@ -60,7 +62,7 @@ export function questionPush(
     title: message.from === ultimate ? 'Ultimate' : title || `#${message.from}`,
     body: preview(
       questions.length === 1
-        ? questions[0].text
+        ? oneLine(questions[0].text)
         : questions.length
           ? `${preview(message.text)} (${questions.length} questions)`
           : message.text,

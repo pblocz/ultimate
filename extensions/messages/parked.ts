@@ -9,6 +9,7 @@
 import { defineSignal } from '@earendil-works/pi-durable'
 import type { TaskId } from '@earendil-works/pi-durable'
 import { arr, num, obj, opt, str } from '@earendil-works/pi-schema'
+import { replyOf } from './plain.ts'
 import { strEnum } from '@ultimate/lib/schema.ts'
 import type { Question } from './refs.ts'
 
@@ -93,48 +94,29 @@ export const answerOf = (
 })
 
 /**
- * The answer text's part per question: the card writes one paragraph per question, numbered by its `ref`
- * (`1a. Which path?: Fast path`, `2: anything`), or named by the question itself when the message numbered nothing.
- * A reply typed without the card's numbering names no question: every one is `unanswered`, which the text carries.
+ * The answer text's part per question: the card writes one line per answer, numbered by its `ref`
+ * (`1a. Fast path`, `2: anything`), or named by the question itself when the message numbered nothing. A reply
+ * typed without the card's numbering names no question: every one is `unanswered`, which the text carries.
  */
 export function answersTo(
   questions: Question[],
   text: string,
   outcome: Answer['outcome'],
 ): Given[] {
-  const blocks = text
-    .split('\n\n')
-    .map((block) => block.trim())
-    .filter(Boolean)
-  const claimed = questions.map((question) => blockOf(blocks, question))
+  const { parts } = replyOf(questions, text)
+  const any = parts.some((part) => part !== undefined)
   return questions.map((question, index) => {
     const given = { ...(question.ref ? { ref: question.ref } : {}), question: question.text }
     if (outcome === 'dismissed') return { ...given, status: 'skipped' as const }
-    const block = claimed[index]
-    if (block === undefined)
-      return {
-        ...given,
-        status: claimed.some((other) => other !== undefined)
-          ? ('skipped' as const)
-          : ('unanswered' as const),
-      }
-    const answer = answerIn(block, question)
-    return { ...given, status: 'answered' as const, ...(answer ? { answer } : {}) }
+    const part = parts[index]
+    if (part === undefined)
+      return { ...given, status: any ? ('skipped' as const) : ('unanswered' as const) }
+    return {
+      ...given,
+      status: 'answered' as const,
+      ...(part.answer ? { answer: part.answer } : {}),
+    }
   })
-}
-/** The paragraph that answers `question`: the one naming it, else the one its number starts. */
-function blockOf(blocks: string[], question: Question) {
-  const named = blocks.find((block) => block.includes(`${question.text}:`))
-  if (named !== undefined) return named
-  if (question.ref === undefined) return undefined
-  const pattern = new RegExp(`^${question.ref}(?!\\d)`)
-  return blocks.find((block) => pattern.test(block))
-}
-/** What the answer part of `block` says: after the question, or after the number of a typed answer. */
-function answerIn(block: string, question: Question) {
-  const at = block.indexOf(`${question.text}:`)
-  const start = at >= 0 ? at + `${question.text}:`.length : block.indexOf(':') + 1
-  return block.slice(start).trim()
 }
 
 /** What the model reads as a parked call's result: the answer, and which questions of the card it left. */

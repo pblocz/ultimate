@@ -9,7 +9,7 @@ import { onCommit } from '@ultimate/lib/commits.ts'
 import { readSecret } from '@ultimate/lib/secrets.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import type { OverviewState } from '@ultimate/ext/conversations/types.ts'
-import { Messages, MessageSent } from '@ultimate/ext/messages/api.ts'
+import { Messages, MessagesApi, MessageSent } from '@ultimate/ext/messages/api.ts'
 import { SecretsApi } from '@ultimate/ext/secrets/api.ts'
 import { SubagentsApi } from '@ultimate/ext/subagents/api.ts'
 import { SubmissionLanded } from '@ultimate/ext/workspaces/api.ts'
@@ -106,7 +106,9 @@ export default function pushExtension(host: ExtensionHost) {
       if (!message) return
       const ultimate = (await host.want(SubagentsApi)?.coordinator(context, tx))?.id
       const title = host.conversations().find((each) => each.id === data.from)?.title
-      const push = questionPush(message, ultimate, title)
+      const push = questionPush(message, ultimate, title, (text) =>
+        host.need(MessagesApi).oneLine(text),
+      )
       if (push) deliver(host, push)
     },
     { from: 'now' },

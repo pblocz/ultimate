@@ -44,9 +44,9 @@ export function subscribeToBranchQuestions(host: ExtensionHost) {
             from,
             ...(question?.call === undefined ? {} : { call: question.call }),
             summary: question?.questions?.length
-              ? `asks you ${question.questions.length} question${question.questions.length === 1 ? '' : 's'} · ${question.questions[0].text}`
+              ? `asks you ${question.questions.length} question${question.questions.length === 1 ? '' : 's'} · ${messages.oneLine(question.questions[0].text)}`
               : question
-                ? `asks you · ${question.text.split('\n')[0]}`
+                ? `asks you · ${messages.oneLine(question.text)}`
                 : `asked you · message ${message}`,
           },
           content: `${question ? `${about}: ${messages.summary(question)}` : about}. The user answers there; their answer reaches you as a note.`,

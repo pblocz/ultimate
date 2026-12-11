@@ -9,6 +9,7 @@ import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { ConversationId, Tx } from '@earendil-works/pi-durable'
 import { formatAgo } from '@ultimate/lib/ago.ts'
 import { openQuestion } from '@ultimate/lib/message-state.ts'
+import { plainText } from './plain.ts'
 import { Messages } from './api.ts'
 import type { Message } from './api.ts'
 import type { Question } from './refs.ts'
@@ -16,17 +17,21 @@ import type { Question } from './refs.ts'
 const optionSchema = obj({
   label: str({
     minLength: 1,
-    description: "A few words; the reasoning goes in the option's `detail`.",
+    description: "A few words in Markdown; the reasoning goes in the option's `detail`.",
   }),
   key: opt(str({ pattern: '^[a-z]$', description: 'Its letter, "a".' })),
-  detail: opt(str()),
+  detail: opt(str({ description: 'Markdown, shown under the label.' })),
   recommended: opt(bool({ description: 'Your pick.' })),
   preview: opt(str({ description: 'Markdown shown beside the option.' })),
 })
 /** The `questions` parameter of `ask_user`. */
 export const questionsParameter = arr(
   obj({
-    text: str({ minLength: 1 }),
+    text: str({
+      minLength: 1,
+      description:
+        'Markdown: paragraphs, lists, bold, code spans and links render on the card, as they do in the message text.',
+    }),
     kind: strEnum(['choice', 'multi', 'confirm', 'text', 'scale']),
     ref: opt(str({ pattern: '^\\d+$', description: 'Its number, "2".' })),
     options: opt(arr(optionSchema)),
@@ -112,10 +117,12 @@ export { openQuestion }
 /** A message in one line: its questions by number, else its first line that asks something, else its first line, clipped. */
 export const gist = (message: Pick<Message, 'text' | 'questions'>) => {
   const lines = message.questions?.length
-    ? [`questions ${message.questions.map((q, i) => `${q.ref ?? i + 1}. ${q.text}`).join('; ')}`]
+    ? [
+        `questions ${message.questions.map((q, i) => `${q.ref ?? i + 1}. ${plainText(q.text)}`).join('; ')}`,
+      ]
     : message.text
         .split('\n')
-        .map((line) => line.replace(/\*\*/g, '').trim())
+        .map((line) => plainText(line))
         .filter(Boolean)
   const line = lines.find((candidate) => candidate.includes('?')) ?? lines[0] ?? ''
   return line.length > 100 ? `${line.slice(0, 99)}…` : line

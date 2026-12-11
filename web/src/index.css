@@ -431,6 +431,29 @@
   font-size: 13.5px;
 }
 
+/*
+ * A question's text on its card reads at its options' size, with the paragraphs and lists still apart. The
+ * transcript's prose rule above sets 15px on every `.markdown`; the two classes here match its weight, and this rule
+ * comes later.
+ */
+[role='log'] [data-ui='question-text'] .markdown.markdown {
+  font-size: 13px;
+  line-height: 1.5;
+  letter-spacing: 0;
+  & :is(p, ul, ol, blockquote) {
+    margin-block: 0.55em;
+  }
+  & [data-streamdown='list-item'] {
+    padding-block: 0.1em;
+  }
+  & :is(h1, h2, h3, h4, h5, h6) {
+    margin-top: 0.9em;
+    margin-bottom: 0.35em;
+    font-size: 1em;
+    line-height: 1.35;
+  }
+}
+
 /* The user's own turns read at the same size. */
 [role='log'] .is-user > div > p {
   font-size: 15px;

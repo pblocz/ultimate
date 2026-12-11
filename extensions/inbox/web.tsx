@@ -31,6 +31,7 @@ import {
   emptyMessages,
   MessageImages,
   MessagesDoc,
+  questionLine,
   stateTone,
 } from '@ultimate/ext/messages/ui.tsx'
 import type { Message } from '@ultimate/ext/messages/refs.ts'
@@ -97,7 +98,7 @@ function Row({
   selected: boolean
   onSelect: () => void
 }) {
-  const gist = item.questions?.[0]?.text
+  const gist = questionLine(item)
   const more = (item.questions?.length ?? 0) > 1 ? ` +${item.questions!.length - 1}` : ''
   return (
     <button

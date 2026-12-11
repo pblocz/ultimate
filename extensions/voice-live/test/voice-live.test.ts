@@ -193,7 +193,9 @@ async function fixture() {
       )
       if (text.startsWith('A new question for the user arrived')) {
         announced.push(text)
-        return call('voice_say', { text: 'A branch has a question. Want it now?' })
+        return answer.startsWith('READ ')
+          ? call('voice_question', { message: Number(/\d+/.exec(answer)![0]) })
+          : call('voice_say', { text: 'A branch has a question. Want it now?' })
       }
       if (last.role === 'toolResult' && last.toolName === 'voice_answer')
         return call('voice_say', { text: 'Sent. Nothing else waits.' })
@@ -420,6 +422,56 @@ it('announces a branch question that opens during a session and settles exactly 
     text: '1. yes',
   })
   expect((await f.entries(f.main)).filter((e) => e.kind === 'voice.utterance')).toHaveLength(0)
+})
+
+it('reads a question to Voice without its Markdown marks', async () => {
+  const f = await fixture()
+  const message = await f.server.harness.commit(async (tx) => {
+    const log = await tx.doc(Messages, ROOT_CONVERSATION_ID)
+    const id = log.next++
+    log.messages.push({
+      id,
+      from: f.main,
+      to: 'user',
+      text: 'Decide this.',
+      at: Date.now(),
+      reply: true,
+      state: 'delivered',
+      questions: [
+        {
+          ref: '1',
+          text: 'Use the **smaller** `pnpm` change?\n\n- first\n- second',
+          kind: 'choice',
+          options: [
+            { key: 'a', label: 'Run `pnpm check` **now**', detail: 'The **detail**.' },
+            { key: 'b', label: 'Wait' },
+          ],
+        },
+      ],
+    })
+    return id
+  }, context)
+  f.setAnswer(`READ ${message}`)
+  await f.action('asked', { message })
+  await (await f.server.harness.conversation(f.voice, context))!.waitForIdle(context)
+  // The announcement and the line that shows the card carry the question without marks.
+  expect(f.announced[0]).toContain('questions 1. Use the smaller pnpm change? first second')
+  const shown = (await f.entries(f.voice)).filter((e) => e.kind === 'voice.line')
+  expect(shown.map((e) => e.data)).toContainEqual({
+    role: 'action',
+    text: 'Inbox · questions 1. Use the smaller pnpm change? first second',
+    go: { message },
+  })
+  // And Voice reads the question and its options without them too.
+  const read = JSON.stringify(
+    (await f.entries(f.voice))
+      .filter((e) => e.kind === 'pi.tool-result')
+      .map((entry) => entry.model),
+  )
+  expect(read).toContain('1. Use the smaller pnpm change? first second')
+  expect(read).toContain('a: Run pnpm check now — The detail.')
+  expect(read).not.toContain('**')
+  expect(read).not.toContain('`')
 })
 
 it('briefs each session, waits for the brief before the first line, and lets only the newest reach Voice', async () => {

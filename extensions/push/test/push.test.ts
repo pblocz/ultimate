@@ -66,6 +66,7 @@ it('offers Approve only when every question has a recommended answer', () => {
     reply: true,
     text: 'Two decisions.',
   }
+  const oneLine = (text: string) => text
   const both = questionPush(
     {
       ...asked,
@@ -80,6 +81,7 @@ it('offers Approve only when every question has a recommended answer', () => {
     },
     1,
     'Phone layout',
+    oneLine,
   )
   expect(both).toMatchObject({
     title: 'Phone layout',
@@ -94,8 +96,52 @@ it('offers Approve only when every question has a recommended answer', () => {
     { ...asked, questions: [{ text: 'Name?', kind: 'text' }] },
     1,
     undefined,
+    oneLine,
   )
   expect(open).toMatchObject({ title: '#12', body: 'Name?', message: 7 })
   expect(open?.approve).toBeUndefined()
-  expect(questionPush({ ...asked, reply: false }, 1, undefined)).toBeUndefined()
+  expect(questionPush({ ...asked, reply: false }, 1, undefined, oneLine)).toBeUndefined()
+})
+
+it('shows a question in a push through the messages one-line form', () => {
+  // The messages extension owns the one-line question form; this test passes it and checks that the push uses it.
+  const oneLine = (text: string) =>
+    text
+      .replaceAll('**', '')
+      .replaceAll('`', '')
+      .replace(/^\s*[-*+]\s+/gm, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+  const asked = {
+    id: 7,
+    from: 12,
+    to: 'user' as const,
+    reply: true,
+    text: '**Two** decisions.',
+  }
+  expect(
+    questionPush(
+      {
+        ...asked,
+        questions: [{ text: 'Use `pnpm` or **curl**?\n\n- one\n- two', kind: 'text' }],
+      },
+      1,
+      undefined,
+      oneLine,
+    )?.body,
+  ).toBe('Use pnpm or curl? one two')
+  expect(
+    questionPush(
+      {
+        ...asked,
+        questions: [
+          { text: 'a?', kind: 'text' },
+          { text: 'b?', kind: 'text' },
+        ],
+      },
+      1,
+      undefined,
+      oneLine,
+    )?.body,
+  ).toBe('Two decisions. (2 questions)')
 })
