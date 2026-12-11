@@ -1,10 +1,10 @@
 ---
 id: ULT-87
 title: Set the task type when you create a task on the board
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-11T02:13:52Z'
-updated_date: '2026-12-11T02:47:51Z'
+updated_date: '2026-12-11T02:49:23Z'
 labels: []
 milestone: m-0
 dependencies: []
