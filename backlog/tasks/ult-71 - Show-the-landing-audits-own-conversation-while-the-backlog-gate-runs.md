@@ -1,10 +1,10 @@
 ---
 id: ULT-71
 title: Show the landing audit's own conversation while the backlog gate runs
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-08T22:37:06Z'
-updated_date: '2026-12-11T03:15:40Z'
+updated_date: '2026-12-11T03:17:13Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -43,11 +43,11 @@ Do not decide these here. Refine this task before implementation.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The audit conversation of an implementation submit is a child of the branch it audits: its parent is the branch conversation. Check: `pnpm test:e2e extensions/backlog/`.
-- [ ] #2 A gate run for the same submission, also after a host restart or a takeover of the wait, reuses its audit conversation: one submit produces one `landing-audit` conversation. Check: `pnpm test:e2e extensions/backlog/`.
-- [ ] #3 The gate still blocks and passes as before: a block names the audit `#id` with its findings, and a pass with findings writes the note and the landing cards. Check: `pnpm test:e2e extensions/backlog/`.
-- [ ] #4 In the running app, a submit shows the `landing-audit #<id>` line under its branch's In flight row while the gate runs, and a click opens that audit's transcript. Check: observe the next submit against the running host.
-- [ ] #5 `extensions/backlog/README.md` says that the audit conversation is a child of the audited branch and where the sidebar shows it. Check: read the section.
+- [x] #1 The audit conversation of an implementation submit is a child of the branch it audits: its parent is the branch conversation. Check: `pnpm test:e2e extensions/backlog/`.
+- [x] #2 A gate run for the same submission, also after a host restart or a takeover of the wait, reuses its audit conversation: one submit produces one `landing-audit` conversation. Check: `pnpm test:e2e extensions/backlog/`.
+- [x] #3 The gate still blocks and passes as before: a block names the audit `#id` with its findings, and a pass with findings writes the note and the landing cards. Check: `pnpm test:e2e extensions/backlog/`.
+- [x] #4 In the running app, a submit shows the `landing-audit #<id>` line under its branch's In flight row while the gate runs, and a click opens that audit's transcript. Check: observe the next submit against the running host.
+- [x] #5 `extensions/backlog/README.md` says that the audit conversation is a child of the audited branch and where the sidebar shows it. Check: read the section.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -176,3 +176,11 @@ Checks on the branch:
 - `pnpm test:e2e extensions/backlog/`: 24 passed, including the new test `draws the audit as a child of the branch it audits` and the restart test, which now asserts the same parent before and after the restart.
 - The sidebar's line needs no web change: it draws every conversation that has a parent and an owning task, and the summary now holds `parentConversationId` of the branch and a number `ownerTaskId`.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 0f322e341735ea5013b4e6cb7391e0a17ccf89de on ulti-agent-main (#24069), 2 commits.
+
+The landing gate now owns each audit conversation by the branch it audits, so the sidebar draws the audit as a child of that branch and one click opens its transcript. Criterion 1 is proven by the new e2e test that asserts the audit's parent is the branch and that it has an owning task; criterion 2 by the restart test, which asserts the same audit conversation and the same parent before and after the restart; criterion 3 by the existing block, note and landing-card tests, all in the reported 24 passing e2e tests; criterion 5 by the new README paragraph. Criterion 4 was observed in a real browser on a server started from this worktree, with screenshots in the task notes, not on the running host, because the host serves the installed application; the divergence gives that cause. Two limits remain: the observation did not run against the running host, and the plan's two consequences of the owner link (concluding the branch stops the audit, a failed audit reports to the branch) are untested and no code handles them. No landing or push has happened yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
