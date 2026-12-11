@@ -158,12 +158,12 @@ The `backlog.audits` document on the root maps each submission to its audit conv
 
 ## Refining an idea into a task
 
-The extension ships the `refine-task` skill in `skills/refine-task/`. It turns a task in the idea state into a task that an implementer can follow without a conversation, and it ends with one approval ask. The skill holds the Definition of Ready of ULT-34. `skills/refine-task/assets/ready-task.md` holds the current format of a ready task, and Step 5 of `skills/refine-task/SKILL.md` holds the rule for each part.
+The extension ships the `refine-task` skill in `skills/refine-task/`. It turns a task in the idea state into a short task that an implementer can build, and it ends with one approval ask. `skills/refine-task/assets/ready-task.md` holds the template of a ready task, and `SKILL.md` holds the eight steps of a refinement.
 
-The method follows the `brainstorming` skill of `obra/superpowers`: read the project before the first question, play the request back, lay out how the idea is cut into tasks, size the work, and gate the write on the user's click. `SKILL.md` holds the mapping.
+The method comes from the `brainstorming` skill of `obra/superpowers`. `SKILL.md` keeps its point: when the agent knows why the user wants the work, it makes the small choices itself and asks the user only what changes the build. The skill reads the project before the first question, sends a first message of about 200 words, and discusses from the scope to the details, one question per message. It shows a visual without a request. `references/` holds the material that applies at one step only: the relationship check, the visuals, the annotated examples and the ledger write.
 
 The skill writes the refined spec into the plan field and the criteria into the acceptance criteria field. This keeps the description as the idea in the user's words. The approval goes into the task: the status `To implement` when the ledger configures it, and an approval note in every case.
 
 ## The refinement review
 
-The extension ships the `refinement-review` agent in `agents/`. The skill starts it with `subagent` before the approval ask. It reads the draft as the implementer, cannot ask anyone, and returns only the questions where a wrong guess would change what gets built, sorted into two piles: answered by the project, with its source, and a decision for the user. The skill shows each answer as the context of an ask, and asks the user each decision on its own, one at a time.
+The extension ships the `refinement-review` agent in `agents/`. The skill starts it with `subagent` before the approval ask. It reads the draft as the implementer and cannot ask anyone. It returns the gaps where a wrong guess would change what gets built, sorted into three piles: answered by the project, with its source; minor, which a sensible implementer settles without a change to what the user gets; and the user. It also reports the places where the draft gives too much detail. The skill fixes the answered findings, makes the minor ones as its own choices, and asks the user each of the others on its own, the most important first.
