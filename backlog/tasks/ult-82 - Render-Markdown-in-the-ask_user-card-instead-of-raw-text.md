@@ -4,7 +4,7 @@ title: Render Markdown in the ask_user card instead of raw text
 status: In progress
 assignee: []
 created_date: '2026-12-10T12:50:13Z'
-updated_date: '2026-12-11T12:30:09Z'
+updated_date: '2026-12-11T12:41:49Z'
 labels:
   - ui
   - messages
@@ -218,4 +218,17 @@ Hotfix applied to this task:
 - The answered card still comes from `questions` through a point that `messages` declares, so `messages` does not import `questions` (decision 6).
 
 Design reading of the guidance: the `messages.answered` point follows the import direction (a lower layer renders a point, the feature provides it); only the two helper files moved.
+
+Hotfix applied in src `579633c5` (parent pointer `05760b9`), after the user's direction and the new helper guidance:
+
+- The one-line question form and the reply parser now live in `extensions/messages/plain.ts`. The browser reads them through `messages/ui.tsx`; server extensions read the one-line form through `MessagesApi.oneLine` (declared in `api.ts`, implemented in `server.ts`). `lib/` gains no feature helper; the two `lib/` files and their root tests are gone (the parser test is `extensions/messages/test/plain.test.ts`).
+- The Inbox row's question line and the card's folded line call the messages helper directly; the extra helpers in `inbox/items.tsx` and `questions/state.tsx` are gone.
+- The push keeps its own `**` strip for the message text and landing titles; the question body goes through `MessagesApi.oneLine`.
+- The answered-card point and its provider stay as declared: `messages.answered` in `messages/points.tsx`, rendered by `messages/cards.tsx`, provided by `questions/web.tsx`.
+
+Checks with this state:
+- `pnpm check` passes (1154 files formatted, 1014 checked, 68 extensions with no cycles).
+- `pnpm test` for messages, questions, inbox, push, voice-live, watchdog, the root questions test and agent-core: 17 files, 250 tests pass.
+- `pnpm test:e2e extensions/questions/`: 9 tests pass, and the screenshots match `card-markdown.png` and `answered-card.png`.
+- Full `pnpm test --maxWorkers=2`: 259 files, 1794 tests pass in 7m24s. The configured 8 workers still time out in three web-build tests on this host; each passes at 2 workers and alone.
 <!-- SECTION:NOTES:END -->
