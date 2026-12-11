@@ -1,10 +1,10 @@
 ---
 id: ULT-38
 title: Show the task type as a badge on a Backlog card
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-06T14:26:14Z'
-updated_date: '2026-12-11T18:12:31Z'
+updated_date: '2026-12-11T18:14:29Z'
 labels:
   - ui
   - ledger
@@ -28,12 +28,12 @@ The ledger keeps a type for each task: bug, feature, enhancement, task, chore, d
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The board read returns the type of each task, and null when the task has none. Check: `pnpm test extensions/backlog/`, with a board case whose task has `type`.
-- [ ] #2 A card whose task has a type shows a tinted chip with that word beside the priority. Check: `pnpm test extensions/backlog/`, and the running app.
-- [ ] #3 A card whose task has no type shows no type chip. Check: `pnpm test extensions/backlog/`.
-- [ ] #4 The task view header shows the same chip after the status. Check: the running app.
-- [ ] #5 A type outside the map, and `task`, shows its word in the neutral chip. Check: a test case for an unmapped value.
-- [ ] #6 The chip stays readable in the light theme and in the dark theme. Check: screenshots of the board in both themes.
+- [x] #1 The board read returns the type of each task, and null when the task has none. Check: `pnpm test extensions/backlog/`, with a board case whose task has `type`.
+- [x] #2 A card whose task has a type shows a tinted chip with that word beside the priority. Check: `pnpm test extensions/backlog/`, and the running app.
+- [x] #3 A card whose task has no type shows no type chip. Check: `pnpm test extensions/backlog/`.
+- [x] #4 The task view header shows the same chip after the status. Check: the running app.
+- [x] #5 A type outside the map, and `task`, shows its word in the neutral chip. Check: a test case for an unmapped value.
+- [x] #6 The chip stays readable in the light theme and in the dark theme. Check: screenshots of the board in both themes.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -183,3 +183,11 @@ The board in the light theme above shows the same Spike chip on `ULT-40`, and th
 
 Checks: `pnpm check` passed. `pnpm test extensions/backlog/` passed 79 tests. `pnpm test:e2e extensions/backlog/` passed 26 tests. The screenshots come from a server started from this branch's checkout at `http://127.0.0.1:4799`, because the running host serves the installed application. The board and the task view showed no console errors, at 1280 px and at 390 px width.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as ec3679c7b6661bf89abe6aa1526b73c0e1ff17d4 on ulti-agent-main (#24069), 2 commits.
+
+The board read now returns the type of each task, as null when the task has none, so the card and the task view header can both draw it. A card shows a tinted type chip beside the priority, the detail header shows the same chip after the status, and a task with no type shows no chip. Bug, feature, enhancement, chore, docs, spike and epic each take a hue; `task` and a type outside the map show their word in the neutral chip of a Medium priority. The unit tests cover the board field, the card order and fill, the neutral chip and the missing-type case, and the screenshots of a server started from this branch show each kind in the light and the dark theme at desktop and phone width. `pnpm check`, `pnpm test extensions/backlog/` and `pnpm test:e2e extensions/backlog/` passed. The task is not landed or pushed.
+<!-- SECTION:FINAL_SUMMARY:END -->
