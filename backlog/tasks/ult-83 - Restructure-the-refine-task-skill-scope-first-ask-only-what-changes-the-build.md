@@ -6,7 +6,7 @@ title: >-
 status: To implement
 assignee: []
 created_date: '2026-12-10T20:01:13Z'
-updated_date: '2026-12-10T21:21:09Z'
+updated_date: '2026-12-11T00:31:50Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -140,4 +140,11 @@ Changes approved by the user on 2026-12-10 in #96219, after an Opus review of th
 - The context of each step is the agent's message in the conversation, and the ask_user card holds a short summary and the question. Markdown and images in the card are ULT-82's work, not this task's.
 - Applied as the agent's choices: the scope is played back as the normal path before any edge-case question; a vague idea gets one open question (`kind: 'text'`) first; the closed decisions include the plan, the parent, `backlog/decisions/`, the docs and the named conversations; a choice the user corrects becomes a decision; a review finding that adds scope goes to the user; the reviewer does not report a `[user]` line as too much; an update replaces its criteria with the CLI (`--acceptance-criteria`) so that no old criterion blocks the landing audit; a small change with nothing open goes straight to the approval card; "Calls I made" is now "Choices I made"; the examples have no trap lines; images wait in `/home/node/refine/<task id>/`; `verify-ui` is named.
 - `rg` is not installed in this container. The checks of criteria 7 and 11 must use `grep -rn` instead.
+
+Change approved by the user on 2026-12-10 in #96219: the refinement checks the work against the project's design documents, in four places. The skill does not name paths; the project's documentation rules (for this project, the `self-docs` skill) name where the design documents are.
+- Step 1: read the design documents that the work touches; their design decisions are closed decisions.
+- Step 2: a conflict with a design document is always a question for the user (follow the design, or change it), with the document and its rule named.
+- Step 5: if the task changes the design, the Files list includes the design document, and one criterion checks that it explains the new design and its reason.
+- Step 6: the reviewer checks the draft against the design documents; a conflict, or a design change without a document update, goes to the user.
+The skill no longer reads Backlog decision records (`backlog/decisions/`): the project does not use ADRs any more. A lasting decision goes into the design documents (`references/ledger-write.md`).
 <!-- SECTION:NOTES:END -->
