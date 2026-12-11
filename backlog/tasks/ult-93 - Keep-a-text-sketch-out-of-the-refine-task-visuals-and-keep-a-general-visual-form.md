@@ -3,10 +3,10 @@ id: ULT-93
 title: >-
   Keep a text sketch out of the refine-task visuals and keep a general visual
   form
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-11T20:01:38Z'
-updated_date: '2026-12-11T20:02:29Z'
+updated_date: '2026-12-11T20:02:54Z'
 labels:
   - backlog
   - skills
