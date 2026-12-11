@@ -20,7 +20,7 @@ import { strEnum } from '@ultimate/lib/schema.ts'
 import type { ActionContext } from '@ultimate/server/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { isMap, isScalar, parseDocument } from 'yaml'
-import { AUDIT_GATE, AuditReports, auditGate, ClosingAudits } from './audit.ts'
+import { AUDIT_GATE, AuditAnchor, AuditReports, auditGate, ClosingAudits } from './audit.ts'
 import {
   AddMilestoneAction,
   ArchiveTaskAction,
@@ -1087,7 +1087,7 @@ export default function backlogExtension(host: ExtensionHost) {
   })
   return defineExtension({
     name: 'backlog',
-    tasks: [CloseNote],
+    tasks: [AuditAnchor, CloseNote],
     tools: [backlogTool(host)],
     sections: [
       section('ledger_task', async (input, ctx) => {

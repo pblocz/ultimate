@@ -156,6 +156,8 @@ A pass with a finding that does not block, or with an accepted finding, is a pas
 
 The `backlog.audits` document on the root maps each submission to its audit conversation. A gate run after a host restart waits for the same conversation, so one submission has at most one audit. At the gate's deadline or a lander cancel, the gate stops the audit conversation. A host close keeps it.
 
+The audit conversation is a child of the branch it audits: the gate creates one task owned by that branch, and the audit belongs to that task. The sidebar draws a branch's children, so the branch's In flight row shows one `landing-audit #<id>` line for each submission while the gate runs, and a click opens the audit's transcript. After the gate finishes, the audit stays under that branch's Sub-agents group.
+
 ## Close a task after landing
 
 When an implementation branch lands, the extension uses the audit verdict for that submission to close the task. It moves the task to the last configured status and commits only its file as `Ledger: close <task>`. A failed push does not stop the close.
