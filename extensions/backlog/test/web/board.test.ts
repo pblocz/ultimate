@@ -167,6 +167,7 @@ const relations = { subtasks: 0, dependencies: 0, dependenciesDone: 0 }
 /** A board task, with every field a test does not name left empty. */
 function made(fields: Partial<BoardTask> & Pick<BoardTask, 'id' | 'status' | 'title'>): BoardTask {
   return {
+    type: null,
     priority: null,
     labels: [],
     milestone: null,
@@ -182,6 +183,7 @@ const tasks: BoardTask[] = [
     id: 'ULT-1',
     title: 'Refactor the board filter',
     status: 'To refine',
+    type: 'bug',
     priority: 'high',
     labels: ['ui'],
     milestone: 'm-1',
@@ -190,6 +192,7 @@ const tasks: BoardTask[] = [
     id: 'ULT-2',
     title: 'Add swim lanes to the Backlog board',
     status: 'To refine',
+    type: 'enhancement',
     labels: ['ui', 'ledger'],
     milestone: 'm-1',
   }),
@@ -446,7 +449,9 @@ it('draws a card as today, with the branch control in its ID row after the prior
   // The body of the card ends at its own button, so its parts are inside it, in the order of the mock.
   const body = html.slice(at, html.indexOf('</button>', at))
   expect(body.indexOf('>ULT-1<')).toBeGreaterThan(-1)
-  expect(body.indexOf('>high<')).toBeGreaterThan(body.indexOf('>ULT-1<'))
+  // The type chip precedes the priority, and both follow the ID, as the approved mock draws them.
+  expect(body.indexOf('>bug<')).toBeGreaterThan(body.indexOf('>ULT-1<'))
+  expect(body.indexOf('>high<')).toBeGreaterThan(body.indexOf('>bug<'))
   expect(body).toContain('Refactor the board filter')
   expect(body).toContain('>ui<')
   expect(body).toContain('0/0')
@@ -459,4 +464,53 @@ it('draws a card as today, with the branch control in its ID row after the prior
   expect(
     state.records.filter((item) => item.props['aria-label'] === 'Start branch for ULT-10'),
   ).toHaveLength(0)
+})
+
+/** The type chips on screen, by their word, in the order the board draws them. */
+const typeChips = () =>
+  state.records.flatMap((item) =>
+    typeof item.props['data-task-type'] === 'string' ? [item.props['data-task-type']] : [],
+  )
+/** The one card whose body opens the task details, as a click reaches it. */
+function openCard(id: string) {
+  const found = state.records.filter((item) => item.props['data-open-task'] === id)
+  expect(found, `no single card for ${id}`).toHaveLength(1)
+  ;(found[0].props.onClick as () => void)()
+}
+
+it('shows a tinted type chip beside the priority, a neutral one for an unmapped type or task, and none without a type', () => {
+  state.board = {
+    ...board,
+    tasks: [
+      made({ id: 'ULT-1', title: 'A bug', status: 'To refine', type: 'bug', priority: 'high' }),
+      made({ id: 'ULT-2', title: 'A migration', status: 'To refine', type: 'migration' }),
+      made({ id: 'ULT-3', title: 'A plain task', status: 'To refine', type: 'task' }),
+      made({ id: 'ULT-4', title: 'No type', status: 'To refine' }),
+    ],
+  }
+  render()
+  expect(typeChips()).toEqual(['bug', 'migration', 'task'])
+  const chip = (word: string) =>
+    String(state.records.find((item) => item.props['data-task-type'] === word)?.props.className)
+  expect(chip('bug')).toContain('bg-rose-500/10')
+  // A type the map does not hold, and `task`, keep the neutral chip of a Medium priority.
+  expect(chip('migration')).toContain('border-border/70 text-muted-foreground')
+  expect(chip('task')).toContain('border-border/70 text-muted-foreground')
+})
+
+it('shows the type chip in the task view header after the status, and none for a task without a type', () => {
+  render()
+  openCard('ULT-1')
+  const html = render()
+  expect(html).toContain('Back to board')
+  const header = html.slice(html.indexOf('>ULT-1<'), html.indexOf('<h1'))
+  expect(header.indexOf('>bug<')).toBeGreaterThan(header.indexOf('>To refine<'))
+  expect(header.indexOf('>high<')).toBeGreaterThan(header.indexOf('>bug<'))
+  expect(typeChips()).toEqual(['bug'])
+  // The task without a type shows no chip in either view.
+  state.ui.set('selected', null)
+  render()
+  openCard('ULT-6')
+  render()
+  expect(typeChips()).toEqual([])
 })

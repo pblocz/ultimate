@@ -5,6 +5,8 @@ export type TaskSummary = {
   id: string
   title: string
   status: string
+  /** The ledger's word for the kind of work, such as `bug`; null when the task has no type. */
+  type: string | null
   priority: string | null
   labels: string[]
   milestone: string | null

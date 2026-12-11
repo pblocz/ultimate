@@ -29,6 +29,10 @@ The Ultimate host needs the `backlog` executable and an existing ledger. The def
 }
 ```
 
+## A card's type
+
+A card shows the type its task holds in the ledger, as a tinted chip beside the priority. The chip keeps the ledger's word, so `bug` shows as Bug. The seven kinds bug, feature, enhancement, chore, docs, spike and epic each take a hue; a type outside that list, and `task`, show their word in the plain chip of a Medium priority. A task with no type shows no chip. The detail view header shows the same chip after the status.
+
 ## A card's marks
 
 A card shows the number of tasks it groups and how many of the tasks it waits on are Done. The marks sit after the acceptance criteria count and before the milestone, in the row's own size and colour. The subtask mark counts every board task that names this task as its parent. The dependency mark reads the dependencies whose task holds the ledger's last configured status, the status a close moves a task to. A task with neither shows no mark. The detail view header shows the same marks; its Dependencies and Subtasks sections stay as they are.
@@ -125,7 +129,7 @@ Only the ledger folder is committed, so pending changes of other paths stay as t
 
 The read actions take no ledger write:
 
-- `board` returns the status columns, the types the ledger configures, the tasks with their relations, the milestone progress and the workflow statuses. A task's relations are its subtask count, its dependency count and how many of those dependencies are Done.
+- `board` returns the status columns, the types the ledger configures, the tasks with their relations, the milestone progress and the workflow statuses. A task's relations are its subtask count, its dependency count and how many of those dependencies are Done. A task also carries its type, or null when it has none.
 - `task` takes a task ID and returns its description, acceptance criteria, definition of done, plan, notes, comments and summary.
 - `location` returns where the ledger is, which checkout holds it and on which branch a write commits.
 

@@ -367,6 +367,7 @@ function taskSummary(task: TaskSummary): TaskSummary {
     id,
     title,
     status,
+    type,
     priority,
     labels,
     milestone,
@@ -385,6 +386,8 @@ function taskSummary(task: TaskSummary): TaskSummary {
     id,
     title,
     status,
+    // The CLI prints a task without a type as null, and an older ledger may print nothing at all.
+    type: typeof type === 'string' ? type : null,
     priority,
     labels,
     milestone,
