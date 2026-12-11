@@ -4,7 +4,7 @@ title: Render Markdown in the ask_user card instead of raw text
 status: In progress
 assignee: []
 created_date: '2026-12-10T12:50:13Z'
-updated_date: '2026-12-11T12:41:49Z'
+updated_date: '2026-12-11T12:52:10Z'
 labels:
   - ui
   - messages
@@ -116,11 +116,11 @@ The approved look of the answered card, open and folded:
 - `extensions/questions/card.tsx`: the answered card, drawn from the message and its reply; the `MessageAnswered` component.
 - `extensions/questions/ui.tsx` and `extensions/questions/web.tsx`: the browser export of the answered card and its provider on `messages.answered`.
 - `extensions/questions/server.ts`: the reply text, one line per answer, with the one-line form passed in for a question that has no `ref`.
-- `extensions/questions/README.md` and `extensions/messages/skills/message-decisions/SKILL.md`: the Markdown fields and the answer line, for the agents that write them.
+- `extensions/questions/README.md`, `extensions/messages/README.md` and `extensions/messages/skills/message-decisions/SKILL.md`: the Markdown fields, the answer line, the answered-card point and the `MessagesApi.oneLine` member, for the people and agents that use them.
 - `extensions/inbox/web.tsx`, `extensions/push/rules.ts`, `extensions/push/server.ts`, `extensions/supercoordinator/questions.ts`, `extensions/voice-live/server.ts`: the question text in one line, without marks, through the messages contract.
 - `web/src/index.css`: the question text reads at 13px beside its options, as the mock shows, instead of the transcript's 15px prose.
 - `tsconfig.web.json`: the messages file list that the web type check includes.
-- Tests: `extensions/messages/test/plain.test.ts` (the one-line form, the question line, the reply parse), `extensions/messages/test/parked.test.ts`, `extensions/questions/test/answer-text.test.ts`, `extensions/questions/test/web/`, `extensions/questions/test/e2e/`, `extensions/inbox/test/`, `extensions/push/test/`, `extensions/voice-live/test/`, `extensions/watchdog/test/`, and `test/agent-core-fixture.ts` (its pinned file list gains `messages/plain.ts`).
+- Tests: `extensions/messages/test/plain.test.ts` (the one-line form, the question line, the reply parse), `extensions/messages/test/parked.test.ts`, `extensions/messages/test/messages.test.ts` (the notice case), `test/questions.test.ts` (the answer line), `extensions/questions/test/answer-text.test.ts`, `extensions/questions/test/web/`, `extensions/questions/test/e2e/` (the folded line and the answered card), `extensions/inbox/test/web/` and `extensions/inbox/test/e2e/` (the row), `extensions/push/test/`, `extensions/voice-live/test/`, `extensions/watchdog/test/`, and `test/agent-core-fixture.ts` (its pinned file list gains `messages/plain.ts`).
 
 **Related tasks:**
 - ULT-85 (Stop `ask_user` from advertising option fields on its questions): rewrites the same `questions` schema descriptions. Either branch goes first; ULT-85 keeps its field-placement text and this task adds which fields are Markdown.
