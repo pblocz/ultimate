@@ -1,10 +1,10 @@
 ---
 id: ULT-82
 title: Render Markdown in the ask_user card instead of raw text
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-10T12:50:13Z'
-updated_date: '2026-12-11T02:24:17Z'
+updated_date: '2026-12-11T02:33:44Z'
 labels:
   - ui
   - messages
