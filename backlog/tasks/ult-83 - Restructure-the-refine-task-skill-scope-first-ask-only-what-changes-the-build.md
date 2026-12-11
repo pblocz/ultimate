@@ -3,10 +3,10 @@ id: ULT-83
 title: >-
   Restructure the refine-task skill: scope first, ask only what changes the
   build
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-10T20:01:13Z'
-updated_date: '2026-12-11T00:31:50Z'
+updated_date: '2026-12-11T00:54:05Z'
 labels: []
 milestone: m-0
 dependencies: []
