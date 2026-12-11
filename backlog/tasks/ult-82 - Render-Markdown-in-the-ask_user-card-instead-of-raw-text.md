@@ -4,7 +4,7 @@ title: Render Markdown in the ask_user card instead of raw text
 status: In progress
 assignee: []
 created_date: '2026-12-10T12:50:13Z'
-updated_date: '2026-12-11T12:57:30Z'
+updated_date: '2026-12-11T13:57:37Z'
 labels:
   - ui
   - messages
@@ -247,4 +247,11 @@ Criterion 11: the cards as delivered, captured with `ULT82_SHOTS=<dir> pnpm test
 ![Two questions, the second folded to one line with its answer, and the first open with the chosen option under it](../assets/ult-82/answered-two-delivered.png)
 
 Compared with the approved mocks `card-markdown.png` and `answered-card.png`: the number mark sits beside the text, the options or the chosen option under it, and the borders and 13px text match. The task-mention chip on ULT-54 in the second picture is the app's own mention rendering in the test fixture, not part of the card.
+
+Main merged, as the lander asked and the user confirmed (2026-12-11).
+
+- src: merge `9870f0c8` into the branch, commit `0aa6520e`. One conflict, in `extensions/messages/test/messages.test.ts`: main's ULT-85 rewrote the `ask_user` schema test. I kept main's schema-shape test and added assertions that the `text`, `label`, `detail` and `preview` descriptions say Markdown. `extensions/messages/questions.ts` auto-merged: ULT-85's closed question schema with the Markdown descriptions.
+- Parent: merge `52848ae` (main), `src` pointer set to `0aa6520e`, commit `c73e60f`. Main's workflow wording in `data/agents/server/workspace/AGENTS.md` came in with it.
+- Overlap check with the landed work: no other landing touches the question card. ULT-85 landed the same schema file and the `ask_user` argument description; both sides are kept, and its new `prepareArguments` check does not touch this change. The helper ownership doc (`57b99126`) is the guidance this hotfix follows.
+- Checks on the merged tree: `pnpm check` passes; full `pnpm test --maxWorkers=2` passes (260 files, 1816 tests); `pnpm test:e2e extensions/questions/ extensions/inbox/` passes (10 tests), and the screenshots were captured again at `27d38c12` plus the merge.
 <!-- SECTION:NOTES:END -->
