@@ -4,7 +4,7 @@ title: Render Markdown in the ask_user card instead of raw text
 status: In progress
 assignee: []
 created_date: '2026-12-10T12:50:13Z'
-updated_date: '2026-12-11T12:52:35Z'
+updated_date: '2026-12-11T12:57:30Z'
 labels:
   - ui
   - messages
@@ -237,4 +237,14 @@ Audit follow-up (src `27d38c12`):
 - The Inbox row now has a render test: `extensions/inbox/test/e2e/inbox-row.test.ts` opens the Inbox on a question whose text writes bold, a code span and a list, and reads the row without its marks. `pnpm test:e2e extensions/inbox/` passes.
 - The folded line now has a render test: the two-question case in `extensions/questions/test/e2e/question-markdown.test.ts` writes marks in the question it folds, and reads the folded line before answering. `pnpm test:e2e extensions/questions/` passes (9 tests).
 - The plan's Files list now names `extensions/messages/README.md`, `extensions/messages/test/messages.test.ts`, `test/questions.test.ts`, `extensions/inbox/test/web/` and `extensions/inbox/test/e2e/`.
+
+Criterion 11: the cards as delivered, captured with `ULT82_SHOTS=<dir> pnpm test:e2e extensions/questions/test/e2e/question-markdown.test.ts` at src `27d38c12`.
+
+![The open card as delivered: the number mark beside the Markdown text, two paragraphs and a bullet list, and the options under it with an inline code span and the my-pick chip](../assets/ult-82/card-markdown-delivered.png)
+
+![The answered card as delivered: one question, its heading with You answered and when, the question text with the check mark, the chosen option under it, and the note](../assets/ult-82/answered-card-delivered.png)
+
+![Two questions, the second folded to one line with its answer, and the first open with the chosen option under it](../assets/ult-82/answered-two-delivered.png)
+
+Compared with the approved mocks `card-markdown.png` and `answered-card.png`: the number mark sits beside the text, the options or the chosen option under it, and the borders and 13px text match. The task-mention chip on ULT-54 in the second picture is the app's own mention rendering in the test fixture, not part of the card.
 <!-- SECTION:NOTES:END -->
