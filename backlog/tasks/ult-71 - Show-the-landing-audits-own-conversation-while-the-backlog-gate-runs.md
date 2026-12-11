@@ -4,7 +4,7 @@ title: Show the landing audit's own conversation while the backlog gate runs
 status: In progress
 assignee: []
 created_date: '2026-12-08T22:37:06Z'
-updated_date: '2026-12-11T02:55:48Z'
+updated_date: '2026-12-11T03:15:40Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -154,4 +154,25 @@ Approved by the user on 2026-12-11 in #107539 (message 1647), after the refineme
 Rejected: the same line behind a `backlog` setting in `<project>/.ultimate/settings.json`, because the setting hides the one thing the user asked to see, and the line costs one row.
 
 The triage's question ("is the missing part a link from the branch to that row, or a live view inside the branch?") is answered: a link from the branch, drawn by the sidebar's existing subagent line, with no live view.
+
+## Evidence for criterion 4, 2026-12-11, branch #110277 at f790226c
+
+Criterion 4 asks to observe the next submit in the running app. The running host serves the installed application at `/opt/ultimate` and the shared workspace, so a change in this worktree does not reach it. I looked at a server of this worktree instead, in a real browser page with the production bundle.
+
+How: a temporary e2e test in `extensions/backlog/test/e2e/landing-audit.test.ts` started the project server as `pnpm test:e2e` does, started a branch on TASK-1, committed `src/export.ts`, and held the audit answer so the gate stayed running. It then opened the page in headless Chromium with the `ultimate.driven` and `ultimate.detached` marks. The test was deleted after the run and is not in the commit.
+
+While the gate ran, the In flight row of the branch read `└ landing-audit #120 working` (the page text of the row was `└\nlanding-audit #120\nworking`).
+
+![The audit line under the branch's In flight row](../assets/ult-71/in-flight-line.png)
+
+A click on that line opened the audit's transcript, and the page URL became `?conversation=120`. The header read `coordinator / landing-audit TASK-1 · audit of #64 #120`, and the transcript showed the audit's input with the task, the ledger folder, the worktree, the target, the tip, the divergence and the override reason.
+
+![The audit transcript that a click opened](../assets/ult-71/opened-audit.png)
+
+Checks on the branch:
+
+- `pnpm check`: format, lint, types pass.
+- `pnpm test extensions/backlog/`: 66 passed.
+- `pnpm test:e2e extensions/backlog/`: 24 passed, including the new test `draws the audit as a child of the branch it audits` and the restart test, which now asserts the same parent before and after the restart.
+- The sidebar's line needs no web change: it draws every conversation that has a parent and an owning task, and the summary now holds `parentConversationId` of the branch and a number `ownerTaskId`.
 <!-- SECTION:NOTES:END -->
