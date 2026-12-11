@@ -4,7 +4,7 @@ title: Add fit and overflow modes and an open-in-new-tab button to a rendered di
 status: In progress
 assignee: []
 created_date: '2026-12-08T23:06:24Z'
-updated_date: '2026-12-11T02:56:36Z'
+updated_date: '2026-12-11T04:43:17Z'
 labels: []
 dependencies: []
 type: enhancement
@@ -166,4 +166,39 @@ Rejected: showing a drawing at its own size first: the user chose fitted first.
 Rejected: a page-wide or remembered mode: the user kept the mode per diagram.
 Rejected: a raster image in the new tab: mermaid writes labels as embedded HTML, which a canvas or an `img` does not render, and the drawing asks for `var(--font-sans)`, which does not exist in a separate document.
 Rejected: zoom, pan, crop and a full-screen viewer: the two sizes cover the need.
+
+## Implementation evidence, 53fe856e
+
+Rendered in a running page (a throwaway Playwright test on a faux server, deleted after the run), beside the approved mock:
+
+| Fitted, hovered | Its own size, hovered |
+| --- | --- |
+| ![A wide flowchart fitted to the block, with the fit and open controls in its top right corner](../assets/ult-74/fitted.png) | ![The same flowchart at its own size, cut off at the block's right edge where it scrolls](../assets/ult-74/own-size.png) |
+
+| Light theme, hovered | Phone, 390 px, no hover |
+| --- | --- |
+| ![The same block in the light theme with the light mermaid palette](../assets/ult-74/light-theme.png) | ![The block at 390 px with both controls visible without hover](../assets/ult-74/phone-390.png) |
+
+| The new tab, dark | The new tab, light |
+| --- | --- |
+| ![The drawing alone on the app's dark terminal colour, in the app's font](../assets/ult-74/new-tab-dark.png) | ![The drawing alone on the app's light terminal colour, in the app's font](../assets/ult-74/new-tab-light.png) |
+
+Measured in the same page, dark theme, 1280 px window:
+
+- Fitted: the drawing 632 px in the block's 656 px content box, `scrollWidth` equal to `clientWidth` (no sideways scroll).
+- Own size, after one click: 744 px, `scrollWidth` 768 over `clientWidth` 656; the control then read "Fit the diagram to the block", and a second click fitted it again.
+- An XY chart, which mermaid writes as `width="100%"` with an inline `max-width: 700px`: 632 px fitted, 700 px with a scroll at its own size, and the fit control in both states.
+- A drawing narrower than the block (360 px of 656 px) showed only the open button.
+- Controls `opacity: 0` unhovered at 1280 px and `1` while hovered; `1` with no hover at 390 px, with a coarse pointer and with a mouse.
+- The new tab: `blob:` URL, `<body>` background `oklch(0.155 0.003 270)` dark and `oklch(0.955 0.003 270)` light (the block's own colour), one Inter face loaded, labels at the same scale as the block (120 px there against 102 px in the 632/744-fitted block), no script element.
+
+`pnpm check` passed. `pnpm test extensions/diagrams/` passed, 15 tests. The full `pnpm test` timed out in 11 heavy fixture files under a load average of 11 to 16 on 8 CPUs; those files pass alone (`extensions/conversations/test/conversations.test.ts`, 16 tests, 35 s).
+
+Code review: three rounds, the last APPROVED for `85f0f4291..0d85d50de`. Its findings changed the work: a diagram type mermaid fits to the page now gets the two sizes, the controls stay visible at phone width with a mouse, the new tab loads the app's font face, and the size rules match the block's own SVG and not an icon it embeds.
+
+Choices made during the work:
+
+- The controls stay visible under the `sm` breakpoint as well as on a coarse pointer: criterion 2 says "always at phone width", which a 390 px window with a mouse did not meet under the plan's touch-screen rule.
+- An open tab's blob URL lives until the page that made it unloads, so a reader who opens many diagrams holds one small page each. Releasing it earlier would break a reload of that tab.
+- A diagram that states no width at all (neither `width` nor an inline `max-width`) shows no fit control: there is no size to switch to.
 <!-- SECTION:NOTES:END -->
