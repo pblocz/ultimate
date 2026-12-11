@@ -72,7 +72,7 @@ import { openQuestion } from '@ultimate/lib/message-state.ts'
 import { callerOf } from './caller.ts'
 import { MessagesDoc } from './refs.ts'
 import type { Message, Remote } from './refs.ts'
-import { AgentName, MessageAnswers } from './points.tsx'
+import { AgentName, MessageAnswered, MessageAnswers } from './points.tsx'
 
 /** What an optional extension shows under a message to the user: questions' answer card. */
 const Answers = ({ message }: { message: Message }) => (
@@ -334,45 +334,56 @@ function AttachedAnswer({ answer, question }: { answer: Message; question: Messa
   const standing = useDocOf(1, StandingDoc)
   const name = Object.entries(standing ?? {}).find(([, id]) => id === via?.conversation)?.[0]
   const viaName = name ? `@${name}` : `#${via?.conversation ?? answer.from}`
+  const settled = settledLabel(question, answer, viaName)
   const { showSurface, switchConversation } = useUltimate()
+  const source =
+    via?.entry === undefined ? undefined : (
+      <button
+        className="flex shrink-0 cursor-pointer items-center gap-1 hover:text-foreground"
+        data-settled-from={via.entry}
+        onClick={() => {
+          events.emit('messages:open', { conversation: via.conversation, entry: via.entry })
+          showSurface('agent')
+          switchConversation(via.conversation)
+        }}
+        title="Show the source of this answer"
+        type="button"
+      >
+        <SquareArrowOutUpRightIcon className="size-3" />
+        from your message
+      </button>
+    )
+  // The questions extension draws the answered card from the same pair; a reply that names no question keeps a line.
   return (
-    <div className="border-t border-border/60 px-3 py-2.5" data-compact-answer={answer.id}>
-      <div className="flex items-center gap-2 font-mono text-[11px] text-muted-foreground">
-        <CornerDownRightIcon className={cn('size-3.5 shrink-0', accent.name)} />
-        <span className={cn('font-semibold', accent.name)}>
-          {settledLabel(question, answer, viaName)}
-        </span>
-        {via?.entry !== undefined && (
-          <button
-            className="flex cursor-pointer items-center gap-1 hover:text-foreground"
-            data-settled-from={via.entry}
-            onClick={() => {
-              events.emit('messages:open', { conversation: via.conversation, entry: via.entry })
-              showSurface('agent')
-              switchConversation(via.conversation)
-            }}
-            title="Show the source of this answer"
-            type="button"
-          >
-            <SquareArrowOutUpRightIcon className="size-3" />
-            from your message
-          </button>
-        )}
-        <time
-          className="ml-auto"
-          dateTime={new Date(answer.at).toISOString()}
-          title={new Date(answer.at).toLocaleString()}
-        >
-          {formatAgo(answer.at, now)}
-        </time>
-      </div>
-      {(!dismissed || via) && (
-        <UserText
-          className="mt-1.5 rounded-md border border-border/70 bg-secondary/60 px-3 py-2 text-[13px] leading-relaxed"
-          text={answer.text}
-        />
-      )}
-    </div>
+    <Provided
+      input={{ question, answer, settled, ...(source === undefined ? {} : { source }) }}
+      point={MessageAnswered}
+    >
+      {(card) =>
+        card ?? (
+          <div className="border-t border-border/60 px-3 py-2.5" data-compact-answer={answer.id}>
+            <div className="flex items-center gap-2 font-mono text-[11px] text-muted-foreground">
+              <CornerDownRightIcon className={cn('size-3.5 shrink-0', accent.name)} />
+              <span className={cn('font-semibold', accent.name)}>{settled}</span>
+              {source}
+              <time
+                className="ml-auto shrink-0"
+                dateTime={new Date(answer.at).toISOString()}
+                title={new Date(answer.at).toLocaleString()}
+              >
+                {formatAgo(answer.at, now)}
+              </time>
+            </div>
+            {(!dismissed || via) && (
+              <UserText
+                className="mt-1.5 rounded-md border border-border/70 bg-secondary/60 px-3 py-2 text-[13px] leading-relaxed"
+                text={answer.text}
+              />
+            )}
+          </div>
+        )
+      }
+    </Provided>
   )
 }
 
@@ -446,11 +457,13 @@ export function MessageCall({ call, core }: { call: ToolCallView; core: ReactNod
   const message =
     (sent ? log?.messages.find((m) => m.id === Number(sent[1])) : undefined) ??
     log?.messages.find((m) => m.call === call.id)
-  // A Stop ends a parked `ask_user` call, but its card stays open and answerable: it keeps its place. Any other
+  // A Stop ends a parked `ask_user` call, but its card stays open and answerable: it keeps its place. Once the user
+  // answers or dismisses it, that card stays too, so the record of what was asked and answered is not lost. Any other
   // failed call keeps the generic card with its error.
+  const settled = message?.state === 'answered' || message?.state === 'dismissed'
   if (
     (call.status === 'error' || call.status === 'interrupted') &&
-    !(message && openQuestion(message))
+    !(message && (openQuestion(message) || settled))
   )
     return core
   const { to, text, reply, steer } = call.args as {

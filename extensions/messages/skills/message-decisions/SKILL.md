@@ -17,6 +17,8 @@ Give each task, decision or file by its content, not only by a number or a name.
 
 Write each option label in plain words that the user understands without its `detail`. Do not shorten a label into a slogan or an internal term. Use numbered `ref` values, lettered option `key` values, and `detail` for the reasons. Mark your recommendation with `recommended`. Use `preview` or attach images when they help the user decide. Do not add “Other,” a reply hint, or a second go question for the same decision. See `extensions/questions/README.md` in the installed application for kinds and answer syntax.
 
+The question's `text` is Markdown, and so are an option's `label`, `detail` and `preview`: a short list, a bold word, a code span or a link renders on the card. Use no heading, table or code block in a label or a detail: they sit in a button. Every other field is plain text, and a folded line, a notification and Voice read these four without their marks. A long account belongs in `text`, above the questions.
+
 For example, pass these arguments for one choice:
 
 ```json

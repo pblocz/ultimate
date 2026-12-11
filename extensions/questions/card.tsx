@@ -1,14 +1,27 @@
-import { CornerDownRightIcon, MessageCircleQuestionIcon, Undo2Icon } from 'lucide-react'
+import { CheckIcon, CornerDownRightIcon, MessageCircleQuestionIcon, Undo2Icon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
-import { api, cn, errorMessage, useConversation, useDocOf, useViewport } from '@/sdk'
+import {
+  api,
+  cn,
+  errorMessage,
+  formatAgo,
+  useConversation,
+  useDocOf,
+  useNow,
+  useViewport,
+} from '@/sdk'
 import type { Question } from '@ultimate/ext/messages/refs.ts'
 import { MessagesDoc } from '@ultimate/ext/messages/ui.tsx'
+import type { AnsweredCard } from '@ultimate/ext/messages/ui.tsx'
+import { replyOf } from '@ultimate/lib/answer-reply.ts'
+import type { ReplyPart } from '@ultimate/lib/answer-reply.ts'
+import { plainText } from '@ultimate/lib/plain-text.ts'
 import { keyCard, openQuestions, waitsOnUser } from './open.tsx'
 import type { Message } from './open.tsx'
-import { brief, QuestionItem } from './question.tsx'
+import { brief, ChosenOption, QuestionItem, QuestionText } from './question.tsx'
 import { AnswerAction, DismissAction } from './refs.ts'
 import type { Answer } from './refs.ts'
 import {
@@ -16,9 +29,11 @@ import {
   answerOf,
   choiceForKey,
   choices,
+  folded,
   keyOf,
   pickDraft,
   pickIndices,
+  position,
 } from './state.tsx'
 import type { Draft } from './state.tsx'
 
@@ -175,6 +190,177 @@ function Summary({
         </li>
       )}
     </ul>
+  )
+}
+
+/** The options a reply's answer chose: by the keys it names, or by the one label it says when it names no key. */
+function chosenOf(question: Question, part: ReplyPart) {
+  const list = choices(question)
+  if (part.keys)
+    return list.flatMap((choice, index) =>
+      choice.key && part.keys.split(',').includes(choice.key) ? [{ choice, index }] : [],
+    )
+  const at = list.findIndex((choice) => !choice.custom && choice.label === part.answer.trim())
+  return at >= 0 ? [{ choice: list[at], index: at }] : []
+}
+
+/**
+ * One question of an answered card: folded to a line with its answer, or open with its text as Markdown and the chosen
+ * option under it, as the card drew them while it was open.
+ */
+function AnsweredQuestion({
+  question,
+  index,
+  part,
+  open,
+  onOpen,
+}: {
+  question: Question
+  index: number
+  part: ReplyPart | undefined
+  open: boolean
+  onOpen: () => void
+}) {
+  if (!open)
+    return (
+      <button
+        type="button"
+        aria-expanded={false}
+        onClick={onOpen}
+        className="flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring/50"
+      >
+        <span className="flex size-5 shrink-0 items-center justify-center rounded-full border border-muted-foreground/40 font-mono text-[10px] text-muted-foreground">
+          {position(question, index)}
+        </span>
+        <span className="min-w-0 shrink truncate text-[13px] leading-snug text-foreground/85">
+          {folded(question)}
+        </span>
+        <span className="ml-auto flex min-w-0 shrink-[2] items-center gap-1.5 font-mono text-[11px]">
+          {part?.answer ? (
+            <>
+              <span className="shrink-0 text-brand">
+                {position(question, index)}
+                {part.keys}
+              </span>
+              <span className="truncate font-sans text-xs text-foreground/80">
+                {plainText(part.answer)}
+              </span>
+            </>
+          ) : (
+            <span className="whitespace-nowrap text-muted-foreground/60">not answered</span>
+          )}
+        </span>
+      </button>
+    )
+  const chosen = part ? chosenOf(question, part) : []
+  return (
+    <div>
+      <QuestionText
+        mark={
+          part ? (
+            <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-brand/15 text-brand">
+              <CheckIcon className="size-2.5" />
+            </span>
+          ) : (
+            <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border border-muted-foreground/40 font-mono text-[10px] text-muted-foreground">
+              {position(question, index)}
+            </span>
+          )
+        }
+        text={question.text}
+      >
+        <div className="mt-2 space-y-1.5">
+          {chosen.length ? (
+            chosen.map(({ choice, index: at }) => (
+              <ChosenOption
+                key={at}
+                choice={choice}
+                hint={keyOf(question, at) ?? ''}
+                multi={question.kind === 'multi'}
+              />
+            ))
+          ) : part?.answer ? (
+            <div className="rounded-md border border-brand/50 bg-brand/10 px-2.5 py-2 text-[13px] leading-snug whitespace-pre-wrap text-foreground">
+              {part.answer}
+            </div>
+          ) : (
+            <p className="px-2.5 text-xs text-muted-foreground/70">Not answered.</p>
+          )}
+        </div>
+      </QuestionText>
+    </div>
+  )
+}
+
+/**
+ * A message that asked the user questions, once they answered or dismissed it: the questions stay with the chosen
+ * option under each and the note, read from the message and its reply, so they draw again after a reload. A reply
+ * that names no question keeps the plain text block the messages extension draws instead.
+ */
+export function MessageAnswered({ question, answer, settled, source }: AnsweredCard) {
+  const now = useNow(60000)
+  const questions = question.questions ?? []
+  const dismissed = question.state === 'dismissed'
+  const { parts, note } = replyOf(questions, answer.text)
+  const [open, setOpen] = useState<number | undefined>(questions.length === 1 ? 0 : undefined)
+  // A card answered before answers read by their number wrote the question into the reply: it keeps its text block.
+  const legacy = questions.some((item, index) => {
+    const words = parts[index]?.answer
+    return (
+      words !== undefined &&
+      (words.startsWith(`${item.text}: `) || words.startsWith(`${plainText(item.text)}: `))
+    )
+  })
+  // A message that asked no question keeps the plain reply text; so does a typed reply, which names no question.
+  if (legacy || !questions.length || (!dismissed && !parts.some((part) => part !== undefined)))
+    return null
+  const words = dismissed ? (answer.via ? answer.text.trim() : undefined) : note
+  return (
+    <div
+      className="border-t border-border/60 px-3 py-2.5"
+      data-answered-card={answer.id}
+      data-compact-answer={answer.id}
+    >
+      <div className="flex items-center gap-2 font-mono text-[11px] text-muted-foreground">
+        <MessageCircleQuestionIcon className="size-3.5 shrink-0 text-brand" />
+        <span className="text-foreground">
+          {questions.length === 1 ? '1 question' : `${questions.length} questions`}
+        </span>
+        <span className="ml-auto flex min-w-0 items-center gap-2">
+          <Progress done={questions.map((_, index) => dismissed || !!parts[index])} />
+          <CornerDownRightIcon className="size-3.5 shrink-0 text-brand" />
+          <span className="shrink-0 font-semibold text-brand">{settled}</span>
+          {source}
+          <time
+            className="shrink-0"
+            dateTime={new Date(answer.at).toISOString()}
+            title={new Date(answer.at).toLocaleString()}
+          >
+            {formatAgo(answer.at, now)}
+          </time>
+        </span>
+      </div>
+      <div className="mt-1 space-y-0.5 px-1.5">
+        {questions.map((item, index) => (
+          // oxlint-disable-next-line react/no-array-index-key -- Answers correspond to fixed question positions.
+          <div key={index} data-question={index}>
+            <AnsweredQuestion
+              question={item}
+              index={index}
+              part={parts[index]}
+              open={open === index}
+              onOpen={() => setOpen(open === index ? undefined : index)}
+            />
+          </div>
+        ))}
+      </div>
+      {words && (
+        <p className="mt-1.5 flex gap-2 px-2.5 text-[13px] leading-relaxed">
+          <span className="shrink-0 font-mono text-[11px] text-muted-foreground">note</span>
+          <span className="min-w-0 whitespace-pre-wrap text-foreground">{words}</span>
+        </p>
+      )}
+    </div>
   )
 }
 

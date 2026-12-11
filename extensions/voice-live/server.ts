@@ -23,6 +23,7 @@ import { implementAction } from '@ultimate/lib/actions.ts'
 import { readSecret } from '@ultimate/lib/secrets.ts'
 import { formatAgo } from '@ultimate/lib/ago.ts'
 import { openQuestion } from '@ultimate/lib/message-state.ts'
+import { plainText } from '@ultimate/lib/plain-text.ts'
 import { Messages, MessagesApi } from '@ultimate/ext/messages/api.ts'
 import type { Message, Question } from '@ultimate/ext/messages/api.ts'
 import { Standing, SubagentsApi } from '@ultimate/ext/subagents/api.ts'
@@ -185,14 +186,14 @@ function questionsText(questions: Question[]) {
   return questions
     .map((q, i) =>
       [
-        `${q.ref ?? i + 1}. ${q.text}`,
+        `${q.ref ?? i + 1}. ${plainText(q.text)}`,
         ...(q.options ?? []).map(
           (o, j) =>
-            `${o.key ?? String.fromCharCode(97 + j)}: ${o.label}${o.detail ? ` — ${o.detail}` : ''}${o.recommended ? ' (the asker’s pick)' : ''}`,
+            `${o.key ?? String.fromCharCode(97 + j)}: ${plainText(o.label)}${o.detail ? ` — ${plainText(o.detail)}` : ''}${o.recommended ? ' (the asker’s pick)' : ''}`,
         ),
         ...(q.scale
           ? [
-              `Scale ${q.scale.min} (${q.scale.low ?? ''}) to ${q.scale.max} (${q.scale.high ?? ''})`,
+              `Scale ${q.scale.min} (${plainText(q.scale.low ?? '')}) to ${q.scale.max} (${plainText(q.scale.high ?? '')})`,
             ]
           : []),
       ].join('\n'),

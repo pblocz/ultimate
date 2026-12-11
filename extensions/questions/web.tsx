@@ -1,6 +1,6 @@
 import { defineWebExtension, provide } from '@/sdk'
-import { MessageAnswers } from '@ultimate/ext/messages/ui.tsx'
-import { MessageQuestions } from './card.tsx'
+import { MessageAnswered, MessageAnswers } from '@ultimate/ext/messages/ui.tsx'
+import { MessageAnswered as Answered, MessageQuestions } from './card.tsx'
 
 export default defineWebExtension({
   entries: {
@@ -15,5 +15,8 @@ export default defineWebExtension({
       run: (context) => context.openPanel('todos'),
     },
   ],
-  provides: [provide(MessageAnswers, (message) => <MessageQuestions message={message} />)],
+  provides: [
+    provide(MessageAnswers, (message) => <MessageQuestions message={message} />),
+    provide(MessageAnswered, (card) => <Answered {...card} />),
+  ],
 })

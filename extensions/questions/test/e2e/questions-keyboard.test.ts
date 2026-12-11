@@ -138,7 +138,7 @@ it('answers a decisions card with letters, arrows and Enter', async () => {
     (await log())?.messages.find((m) => m.re === asked.id && m.from === 'user')
   await until(async () => !!(await answer()))
   expect((await answer())!.text).toBe(
-    "1c. Branch starts in the context: leave as is\n\n2a. Boxer's copied agents/ultimate.md: assess a way to add tools without forking it\n\n3b. Land it: no, change something first\n\nNote: Also rename the tab.\nAnd soon.",
+    '1c. leave as is\n\n2a. assess a way to add tools without forking it\n\n3b. no, change something first\n\nNote: Also rename the tab.\nAnd soon.',
   )
   await card.waitFor({ state: 'detached' })
   // The parked call takes the answer as its result and @ultimate's turn ends: an ask submitted while it runs steers
@@ -157,7 +157,7 @@ it('answers a decisions card with letters, arrows and Enter', async () => {
   const picked = async () =>
     (await log())?.messages.find((m) => m.re === second.id && m.from === 'user')
   await until(async () => !!(await picked()))
-  expect((await picked())!.text).toMatch(/^1a\. .+\n\n2a\. .+\n\n3a\. Land it: yes$/)
+  expect((await picked())!.text).toMatch(/^1a\. .+\n\n2a\. .+\n\n3a\. yes$/)
 })
 
 it('sends a held answer when the page is left inside the undo window', async () => {
@@ -169,5 +169,5 @@ it('sends a held answer when the page is left inside the undo window', async () 
   const answer = async () =>
     (await log())?.messages.find((m) => m.re === asked.id && m.from === 'user')
   await until(async () => !!(await answer()))
-  expect((await answer())!.text).toMatch(/^1a\. .+\n\n2a\. .+\n\n3a\. Land it: yes$/)
+  expect((await answer())!.text).toMatch(/^1a\. .+\n\n2a\. .+\n\n3a\. yes$/)
 })

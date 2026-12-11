@@ -37,7 +37,7 @@ import type { Message } from '@ultimate/ext/messages/refs.ts'
 import { MessageQuestions } from '@ultimate/ext/questions/ui.tsx'
 import { UnderUltimate } from '@ultimate/ext/sidebar/ui.tsx'
 import { openDefaultConversation, useDefaultConversation } from '@ultimate/ext/subagents/ui.tsx'
-import { answeredToday, inboxItems, lead, previewUrl, selection } from './items.tsx'
+import { answeredToday, inboxItems, lead, previewUrl, questionLine, selection } from './items.tsx'
 
 const SURFACE = 'inbox'
 const HOUR = 60 * 60_000
@@ -97,7 +97,7 @@ function Row({
   selected: boolean
   onSelect: () => void
 }) {
-  const gist = item.questions?.[0]?.text
+  const gist = questionLine(item)
   const more = (item.questions?.length ?? 0) > 1 ? ` +${item.questions!.length - 1}` : ''
   return (
     <button

@@ -1,9 +1,14 @@
 /** What the Inbox lists and how its selection moves: pure, over the Messages log. */
 import { waiting } from '@ultimate/ext/questions/ui.tsx'
 import type { Message } from '@ultimate/ext/messages/refs.ts'
+import { plainText } from '@ultimate/lib/plain-text.ts'
 
 /** Every message that waits on the user, oldest first: the Inbox's items. */
 export const inboxItems = (messages: readonly Message[]) => waiting(messages).toReversed()
+
+/** A row's question in one line, without its Markdown marks: the first question the message asks. */
+export const questionLine = (message: Message) =>
+  message.questions?.length ? plainText(message.questions[0].text) : undefined
 
 /**
  * The item to show: `selected` while it still waits, else the one that took its place (`index`, where it was), so

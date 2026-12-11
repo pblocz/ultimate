@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { inboxItems, selection } from '../../items.tsx'
+import { inboxItems, questionLine, selection } from '../../items.tsx'
 import type { Message } from '@ultimate/ext/messages/refs.ts'
 
 // questions' ui.tsx also exports its answer card, whose imports need the running app.
@@ -28,6 +28,22 @@ const log = [
 
 it('lists exactly the open questions to the user, oldest first', () => {
   expect(inboxItems(log).map((m) => m.id)).toEqual([1, 3, 7])
+})
+
+it("shows a row's question on one line, without its Markdown marks", () => {
+  expect(
+    questionLine(
+      ask(1, 100, {
+        questions: [
+          {
+            text: 'Use **bold** and `code`?\n\nHere are the facts:\n\n- one\n- two',
+            kind: 'choice',
+          },
+        ],
+      }),
+    ),
+  ).toBe('Use bold and code? Here are the facts: one two')
+  expect(questionLine(ask(2, 200))).toBeUndefined()
 })
 
 it('moves on to the next oldest when the shown item is answered', () => {

@@ -99,3 +99,37 @@ it('offers Approve only when every question has a recommended answer', () => {
   expect(open?.approve).toBeUndefined()
   expect(questionPush({ ...asked, reply: false }, 1, undefined)).toBeUndefined()
 })
+
+it('shows a question in a push without its Markdown marks', () => {
+  const asked = {
+    id: 7,
+    from: 12,
+    to: 'user' as const,
+    reply: true,
+    text: '**Two** decisions.',
+  }
+  expect(
+    questionPush(
+      {
+        ...asked,
+        questions: [{ text: 'Use `pnpm` or **curl**?\n\n- one\n- two', kind: 'text' }],
+      },
+      1,
+      undefined,
+    )?.body,
+  ).toBe('Use pnpm or curl? one two')
+  // The message text of a several-question push loses its marks as well.
+  expect(
+    questionPush(
+      {
+        ...asked,
+        questions: [
+          { text: 'a?', kind: 'text' },
+          { text: 'b?', kind: 'text' },
+        ],
+      },
+      1,
+      undefined,
+    )?.body,
+  ).toBe('Two decisions. (2 questions)')
+})

@@ -1305,6 +1305,24 @@ it('puts no question pointer in @ultimate for an ordinary chat', async () => {
     'board.asked',
   )
 })
+it('shows a question in the notice to @ultimate without its Markdown marks', async () => {
+  const f = await fixture(undefined, undefined, true, true)
+  const b = await lone(f)
+  await f.ask(b.id, 'Decide this', {
+    questions: [
+      { ref: '1', text: 'Use the **smaller** change?\n\n- first\n- second', kind: 'confirm' },
+    ],
+  })
+  const notices = async () =>
+    (await f.opened.root.context(context)).entries.filter((e) => e.kind === 'board.asked')
+  await until(async () => (await notices()).length === 1)
+  const [asked] = await notices()
+  expect(asked.data).toMatchObject({
+    summary: 'asks you 1 question · Use the smaller change? first second',
+  })
+  expect(JSON.stringify(asked.model)).toContain('questions 1. Use the smaller change? first second')
+  expect(JSON.stringify(asked)).not.toContain('**')
+})
 it('names the starter in the messages section of a branch with one, and nobody without one', async () => {
   const f = await fixture()
   const b = await branched(f)
@@ -2337,7 +2355,7 @@ it('guides option-level fields placed on a question and preserves valid question
     'A question accepts only `text`, `kind`, `ref`, `options`, `scale`, `placeholder`; `key`, `detail`, `recommended`, `preview` belong on each entry of `options`.',
   )
   expect(schema.items?.properties?.options?.items?.properties?.label?.description).toBe(
-    "A few words; the reasoning goes in the option's `detail`.",
+    "A few words in Markdown; the reasoning goes in the option's `detail`.",
   )
   const askUser = messageTools({} as unknown as ExtensionHost).find((t) => t.name === 'ask_user')
   expect(askUser?.description).toContain('Put key, detail, recommended, and preview on options')

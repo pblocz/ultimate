@@ -24,8 +24,9 @@ export type Remote = {
 /**
  * One question an agent asks the user with a message, as the `ask_user` tool's `questions` argument declares it: the
  * answer card renders exactly this. `ref` is the number the message gives it ("2") and an option's `key` its letter
- * ("a"), so an answer can name them. An option's `preview` is Markdown shown beside it (a diff, a sketch); `scale`
- * bounds a numbered rating with its end labels; `placeholder` hints a typed answer.
+ * ("a"), so an answer can name them. The question's `text` is Markdown, and so are an option's `label`, `detail` and
+ * `preview` (a diff, a sketch, shown beside the option); every other field is plain text. `scale` bounds a numbered
+ * rating with its end labels; `placeholder` hints a typed answer.
  */
 export type Question = {
   text: string

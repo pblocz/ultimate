@@ -3,6 +3,7 @@ import type { OverviewRow } from '@ultimate/ext/conversations/types.ts'
 import type { Message, Question } from '@ultimate/ext/messages/api.ts'
 import type { LandedData } from '@ultimate/ext/workspaces/api.ts'
 import type { Answer } from '@ultimate/ext/questions/refs.ts'
+import { plainText } from '@ultimate/lib/plain-text.ts'
 
 /** A push's JSON, as the service worker (web/public/sw.js) shows it. */
 export type Push = {
@@ -20,12 +21,7 @@ export type Push = {
 }
 
 const preview = (text: string) => {
-  const line = (
-    text
-      .replaceAll('**', '')
-      .split('\n')
-      .find((each) => each.trim()) ?? ''
-  ).trim()
+  const line = plainText(text)
   return line.length > 180 ? `${line.slice(0, 179)}…` : line
 }
 

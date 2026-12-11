@@ -422,13 +422,13 @@ describe('questions on a message', () => {
     await f.settled()
     const reply = (await f.log()).messages.find((m) => m.re === message!.id)!
     expect(reply.text).toBe(
-      '1b. Scope: the format only\n\n2a,c. Suites: unit, lint\n\n3: Yes\n\n4: 4\n\n5: Questions\n\nNote: Also rename the tab.',
+      '1b. the format only\n\n2a,c. unit, lint\n\n3: Yes\n\n4: 4\n\n5: Questions\n\nNote: Also rename the tab.',
     )
     expect((await f.log()).messages.find((m) => m.id === message!.id)?.state).toBe('answered')
     // The parked call returns the answer as its result.
     expect(
       JSON.stringify((await f.entries(id)).filter((entry) => entry.kind === 'pi.tool-result')),
-    ).toContain('2a,c. Suites: unit, lint')
+    ).toContain('2a,c. unit, lint')
     await expect(
       f.answer({ messageId: message!.id, answers: [{ question: 'Scope', answer: 'all of it' }] }),
     ).rejects.toThrow('These questions are no longer open')
@@ -589,7 +589,7 @@ describe('answer text', () => {
         ],
         decisions,
       ),
-    ).toBe('1a. Scope: all of it\n\n2b. Suites: e2e\n\n5: only the keyboard one')
+    ).toBe('1a. all of it\n\n2b. e2e\n\n5: only the keyboard one')
     // A multi answer is a list, so a label may hold a comma; regression for life#25770's refused "Finance, coarse only".
     expect(
       answerText(
@@ -605,7 +605,7 @@ describe('answer text', () => {
           },
         ],
       ),
-    ).toBe('2a,c. Suites: unit, fast, lint')
+    ).toBe('2a,c. unit, fast, lint')
     // A typed "Something else…" names no option: the number alone.
     expect(answerText([{ question: 'Scope', answer: 'neither' }], decisions)).toBe('1: neither')
     expect(

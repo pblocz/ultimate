@@ -4,6 +4,7 @@ import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { Messages, MessagesApi } from '@ultimate/ext/messages/api.ts'
 import type { Question } from '@ultimate/ext/messages/api.ts'
 import { implementAction } from '@ultimate/lib/actions.ts'
+import { plainText } from '@ultimate/lib/plain-text.ts'
 import { openQuestion as open } from '@ultimate/lib/message-state.ts'
 import { AnswerAction, DismissAction } from './refs.ts'
 import type { Answer } from './refs.ts'
@@ -39,9 +40,10 @@ function keysOf(question: Question, labels: string[]) {
   return keys.length === labels.length ? keys.join(',') : ''
 }
 /**
- * The reply naming each answer by the message's own numbering: `1a. Topic: label` for an option (`2a,c.` for
+ * The reply naming each answer by the message's own numbering: `1a. label` for an option (`2a,c. label, label` for
  * several), `3: text` for typed text or a rating, `Topic: answer` when the message numbered nothing; a note from the
- * card's field follows the answers.
+ * card's field follows the answers. The question text stays off the line, so its own blank lines and lists cannot
+ * split the answer; the card above the reply remembers the question.
  */
 export function answerText(answers: Answer[], questions: Question[], note?: string) {
   const lines = answers.map(({ question, answer: given }) => {
@@ -49,8 +51,8 @@ export function answerText(answers: Answer[], questions: Question[], note?: stri
     const labels = [given].flat()
     const keys = keysOf(q, labels)
     const answer = labels.join(', ')
-    if (!q.ref) return `${q.text}: ${answer}`
-    return keys ? `${q.ref}${keys}. ${q.text}: ${answer}` : `${q.ref}: ${answer}`
+    if (!q.ref) return `${plainText(q.text)}: ${answer}`
+    return keys ? `${q.ref}${keys}. ${answer}` : `${q.ref}: ${answer}`
   })
   if (note?.trim()) lines.push(answers.length ? `Note: ${note.trim()}` : note.trim())
   return lines.join('\n\n')

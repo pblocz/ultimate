@@ -4,7 +4,9 @@ import type { KeyboardEvent, ReactNode } from 'react'
 import { MessageResponse } from '@/components/ai/message'
 import { cn } from '@/sdk'
 import type { Question } from '@ultimate/ext/messages/refs.ts'
-import { answerOf, choices, keyOf, position } from './state.tsx'
+import { plainText } from '@ultimate/lib/plain-text.ts'
+import { InlineMarks } from './marks.tsx'
+import { answerOf, choices, folded, keyOf, position } from './state.tsx'
 import type { Choice, Draft } from './state.tsx'
 
 /** A check that pops in when it mounts: the moment a choice lands. */
@@ -107,20 +109,79 @@ function Option({
         className="group/option flex min-h-9 w-full cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2 text-left text-[13px] leading-snug outline-none focus-visible:ring-2 focus-visible:ring-ring/50 motion-safe:active:scale-[0.995] max-md:min-h-11"
       >
         <Mark hint={hint} chosen={chosen} multi={multi} />
-        <span className="min-w-0 flex-1 pt-px">
-          <span className={choice.custom && !chosen ? 'text-muted-foreground' : 'text-foreground'}>
-            {choice.label}
-          </span>
-          {choice.detail && (
-            <span className="mt-0.5 block text-xs text-muted-foreground">{choice.detail}</span>
-          )}
-        </span>
-        {choice.recommended && (
-          <span className="mt-0.5 shrink-0 rounded-full border border-brand/30 bg-brand/10 px-1.5 py-px font-mono text-[10px] text-brand">
-            my pick
+        <OptionWords choice={choice} chosen={chosen} />
+      </button>
+      {children}
+    </div>
+  )
+}
+
+/** An option's label and detail, in their inline marks, and @ultimate's pick when it is one. */
+function OptionWords({ choice, chosen }: { choice: Choice; chosen: boolean }) {
+  return (
+    <>
+      <span
+        className={cn(
+          'min-w-0 flex-1 pt-px',
+          choice.custom && !chosen ? 'text-muted-foreground' : 'text-foreground',
+        )}
+      >
+        <InlineMarks text={choice.label} />
+        {choice.detail && (
+          <span className="mt-0.5 block text-xs text-muted-foreground">
+            <InlineMarks text={choice.detail} />
           </span>
         )}
-      </button>
+      </span>
+      {choice.recommended && (
+        <span className="mt-0.5 shrink-0 rounded-full border border-brand/30 bg-brand/10 px-1.5 py-px font-mono text-[10px] text-brand">
+          my pick
+        </span>
+      )}
+    </>
+  )
+}
+
+/**
+ * An option as an answered card draws it: the same row, marked as chosen, with no click of its own.
+ */
+export function ChosenOption({
+  choice,
+  hint,
+  multi,
+}: {
+  choice: Choice
+  hint: string
+  multi: boolean
+}) {
+  return (
+    <div className="rounded-md border border-brand/50 bg-brand/10" data-chosen-option>
+      <div className="flex min-h-9 w-full items-start gap-2.5 rounded-md px-2.5 py-2 text-left text-[13px] leading-snug">
+        <Mark hint={hint} chosen multi={multi} />
+        <OptionWords choice={choice} chosen />
+      </div>
+    </div>
+  )
+}
+
+/** A question's text as Markdown, with its number mark beside it: the open card and the answered card draw the same. */
+export function QuestionText({
+  mark,
+  text,
+  children,
+}: {
+  mark: ReactNode
+  text: string
+  children?: ReactNode
+}) {
+  return (
+    <div className="px-2.5 pt-2 pb-1" data-ui="question-text">
+      <div className="flex items-start gap-2.5">
+        {mark}
+        <div className="min-w-0 flex-1 text-[13px] leading-snug">
+          <MessageResponse>{text}</MessageResponse>
+        </div>
+      </div>
       {children}
     </div>
   )
@@ -280,38 +341,43 @@ export function QuestionItem({
         current ? 'border-border/80 bg-background/50' : 'border-transparent',
       )}
     >
-      <legend className="sr-only">{question.text}</legend>
-      <button
-        type="button"
-        tabIndex={current ? -1 : 0}
-        aria-expanded={current}
-        onClick={onOpen}
-        className={cn(
-          'flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
-          current ? 'cursor-default' : 'cursor-pointer hover:bg-muted/40',
-        )}
-      >
-        <span
-          className={cn(
-            'flex size-5 shrink-0 items-center justify-center rounded-full font-mono text-[10px] transition-colors duration-200',
-            done
-              ? 'bg-brand/15 text-brand'
-              : current
-                ? 'border border-foreground/30 text-foreground'
+      <legend className="sr-only">{folded(question)}</legend>
+      {current ? (
+        <QuestionText
+          mark={
+            <span
+              className={cn(
+                'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border font-mono text-[10px]',
+                done
+                  ? 'border-brand/50 bg-brand/15 text-brand'
+                  : 'border-foreground/30 text-foreground',
+              )}
+            >
+              {position(question, index)}
+            </span>
+          }
+          text={question.text}
+        />
+      ) : (
+        <button
+          type="button"
+          aria-expanded={false}
+          onClick={onOpen}
+          className="flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring/50"
+        >
+          <span
+            className={cn(
+              'flex size-5 shrink-0 items-center justify-center rounded-full font-mono text-[10px] transition-colors duration-200',
+              done
+                ? 'bg-brand/15 text-brand'
                 : 'border border-dashed border-muted-foreground/40 text-muted-foreground',
-          )}
-        >
-          {done && !current ? <Check className="size-2.5" /> : position(question, index)}
-        </span>
-        <span
-          className={cn(
-            'min-w-0 text-[13px] leading-snug',
-            current ? 'flex-1 text-foreground' : 'shrink truncate text-foreground/85',
-          )}
-        >
-          {question.text}
-        </span>
-        {!current && (
+            )}
+          >
+            {done ? <Check className="size-2.5" /> : position(question, index)}
+          </span>
+          <span className="min-w-0 shrink truncate text-[13px] leading-snug text-foreground/85">
+            {folded(question)}
+          </span>
           <span
             className={cn(
               'ml-auto flex min-w-0 shrink-[2] items-center gap-1.5 font-mono text-[11px]',
@@ -329,11 +395,8 @@ export function QuestionItem({
               <span className="whitespace-nowrap">not answered</span>
             )}
           </span>
-        )}
-        {current && multi && (
-          <span className="shrink-0 font-mono text-[11px] text-muted-foreground">pick any</span>
-        )}
-      </button>
+        </button>
+      )}
       <div
         className={cn(
           'grid transition-[grid-template-rows] duration-200 ease-out',
@@ -356,7 +419,7 @@ export function QuestionItem({
                 <div className="relative min-h-24 min-w-0">
                   <div className="flex min-w-0 flex-col rounded-md border border-border/70 bg-background/70 @lg:absolute @lg:inset-0">
                     <div className="border-b border-border/60 px-2.5 py-1 font-mono text-[10px] text-muted-foreground">
-                      preview · {list[shown]?.label}
+                      preview · {plainText(list[shown]?.label ?? '')}
                     </div>
                     <div className="min-h-0 min-w-0 flex-1 overflow-auto px-2.5 py-2 text-xs leading-relaxed">
                       {list[shown]?.preview ? (
