@@ -1,10 +1,10 @@
 ---
 id: ULT-71
 title: Show the landing audit's own conversation while the backlog gate runs
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-08T22:37:06Z'
-updated_date: '2026-12-11T02:51:54Z'
+updated_date: '2026-12-11T02:55:48Z'
 labels: []
 milestone: m-0
 dependencies: []
