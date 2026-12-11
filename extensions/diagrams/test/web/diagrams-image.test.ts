@@ -56,7 +56,7 @@ it('shows the image in place of the art, fitted to the block, inside the block f
     }),
   )
   expect(html).toContain(
-    '<div class="w-full overflow-x-auto rounded-md border bg-terminal p-3 [&amp;_svg]:h-auto [&amp;_svg]:max-w-full"><svg id="ultimate-mermaid-1" viewBox="0 0 10 10"></svg></div>',
+    '<div class="w-full overflow-x-auto rounded-md border bg-terminal p-3 [&amp;&gt;svg]:h-auto [&amp;&gt;svg]:max-w-full"><svg id="ultimate-mermaid-1" viewBox="0 0 10 10"></svg></div>',
   )
 })
 
@@ -90,9 +90,18 @@ it('shows the open button on every drawing, whatever its size and mode', () => {
 })
 
 it('keeps the drawing at its own size, with a sideways scroll, when it is not fitted', () => {
-  expect(picture({ wide: true })).toContain('[&amp;_svg]:max-w-full')
+  expect(picture({ wide: true })).toContain('[&amp;&gt;svg]:max-w-full')
   expect(picture({ wide: true, fitted: false })).not.toContain('max-w-full')
   expect(picture({ wide: true, fitted: false })).toContain('overflow-x-auto')
+})
+
+it("sizes the block's own drawing, and no icon a diagram embeds", () => {
+  for (const fitted of [true, false]) {
+    const html = picture({ wide: true, fitted, natural: 700 })
+    const frame = /class="(w-full[^"]*)"/.exec(html)?.[1] ?? ''
+    expect(frame).toContain('&gt;svg')
+    expect(frame).not.toContain('_svg')
+  }
 })
 
 it('builds the page the open button shows: the drawing, the block colour, the app font and its faces', () => {
@@ -106,7 +115,7 @@ it('builds the page the open button shows: the drawing, the block colour, the ap
   // The face itself, because a page of its own loads none of the app's.
   expect(page).toContain(faces)
   expect(page).toContain("content=\"script-src 'none'; object-src 'none'; base-uri 'none'\"")
-  expect(page).toContain('svg { height: auto; max-width: 100%; }')
+  expect(page).toContain('body > svg { height: auto; max-width: 100%; }')
 })
 
 it('states the width a diagram mermaid fits to the page asks for, when it shows at its own size', () => {
@@ -122,7 +131,7 @@ it('states the width a diagram mermaid fits to the page asks for, when it shows 
   )
   // Its `width="100%"` says nothing about the size it wants, so the frame states it for the drawing.
   expect(own).toContain('style="--diagram-width:700px"')
-  expect(own).toContain('[&amp;_svg]:w-[var(--diagram-width)]')
+  expect(own).toContain('[&amp;&gt;svg]:w-[var(--diagram-width)]')
   expect(picture({ wide: true })).not.toContain('--diagram-width')
   expect(picture({ wide: true })).not.toContain('w-[var(--diagram-width)]')
 })

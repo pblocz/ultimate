@@ -11,8 +11,9 @@ control, because shrinking it would only make its labels smaller. Clicking the f
 size, and the block scrolls sideways for that drawing only; clicking it again fits the drawing to the block. The control
 stays while the drawing shows at its own size, even after the block grows wider than the drawing. The choice belongs to
 one block in one page: a reload starts fitted again, and no setting holds it. The block measures itself, and the
-drawing's own width is the `width` mermaid writes into the SVG, so a diagram type that asks for a share of the block
-(`100%`) counts as fitted.
+drawing's own width is the `width` mermaid writes into the SVG. A diagram type that mermaid fits to the page says
+`width="100%"` instead and states its size as an inline `max-width`; the block reads that as the drawing's own width, so
+the own-size mode still shows it at that size. A drawing that states neither keeps no fit control.
 
 ## Opening the drawing
 
@@ -22,8 +23,8 @@ top-level `data:` URL. Both come from the running page, because the drawing keep
 `var(--font-sans)`: without them the picture would show serif labels on white. The blob URL lives as long as the page
 that made it.
 
-The corner controls show while the block is hovered, and always on a touch screen. They never show while a fence
-streams, in the `text` mode, or when a finished diagram could not be drawn.
+The corner controls show while the block is hovered, and always at phone width and on a touch screen. They never show
+while a fence streams, in the `text` mode, or when a finished diagram could not be drawn.
 
 The image arrives after the block first shows something, so the block shows the Unicode art of `lovely-mermaid` in the
 meantime and replaces it when the drawing is ready. In the `text` mode it keeps the art: `lovely-mermaid` draws

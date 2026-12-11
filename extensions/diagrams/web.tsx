@@ -91,10 +91,10 @@ export async function drawingOf(code: string, theme: Theme): Promise<Drawing> {
 const FRAME = 'w-full overflow-x-auto rounded-md border bg-terminal p-3'
 
 /** The same frame with the drawing fitted to the block: it shrinks, so nothing scrolls sideways. */
-const FITTED = '[&_svg]:h-auto [&_svg]:max-w-full'
+const FITTED = '[&>svg]:h-auto [&>svg]:max-w-full'
 
 /** The same frame with the drawing at the width it asks for, which a diagram fitted to the page does not state. */
-const SIZED = '[&_svg]:w-[var(--diagram-width)]'
+const SIZED = '[&>svg]:w-[var(--diagram-width)]'
 
 const TEXT_FAILURE = 'Could not draw the diagram as text.'
 
@@ -116,7 +116,8 @@ type Fit = { natural?: number; wide: boolean }
 
 /** The fit of the drawing inside `box`: see `naturalOf`; the block's content box is its client box less its padding. */
 function fitOf(box: HTMLElement): Fit {
-  const svg = box.querySelector('svg')
+  // The block's own drawing is its only direct SVG child: an icon an architecture diagram embeds is a nested one.
+  const svg = box.querySelector<SVGSVGElement>(':scope > svg')
   const natural = svg ? naturalOf(svg) : undefined
   if (natural === undefined) return { wide: false }
   const style = getComputedStyle(box)
@@ -147,20 +148,32 @@ function useFit(box: RefObject<HTMLDivElement | null>, image: string): Fit {
 }
 
 /**
- * The app's own `@font-face` rules, with each `url()` resolved against this page: a page of its own loads the font the
- * drawing asks for, and a blob URL leaves a relative URL nothing to resolve against.
+ * The app's own `@font-face` rules, with each `url()` resolved against the sheet that writes it: a page of its own
+ * loads the font the drawing asks for, and a blob URL leaves a relative URL nothing to resolve against.
  */
 function fontFaces(): string {
   const faces: string[] = []
   for (const sheet of document.styleSheets)
-    for (const rule of sheet.cssRules)
+    for (const rule of rulesOf(sheet))
       if (rule instanceof CSSFontFaceRule)
         faces.push(
           rule.cssText.replace(/url\((["']?)([^"')]+)\1\)/g, (whole, _quote, url: string) =>
-            url.startsWith('data:') ? whole : `url("${new URL(url, document.baseURI).href}")`,
+            url.startsWith('data:')
+              ? whole
+              : `url("${new URL(url, sheet.href ?? document.baseURI).href}")`,
           ),
         )
   return faces.join('\n')
+}
+
+/** The rules of `sheet`; a sheet from another origin keeps its rules to itself. */
+function rulesOf(sheet: CSSStyleSheet): CSSRule[] {
+  try {
+    return [...sheet.cssRules]
+  } catch {
+    // Reading a cross-origin sheet throws in the browser, and such a sheet holds no face of the app's own.
+    return []
+  }
 }
 
 /**
@@ -187,7 +200,7 @@ export function pageOf(image: string, background: string, font: string, faces = 
     min-height: 100vh;
     padding: 24px;
   }
-  svg { height: auto; max-width: 100%; }
+  body > svg { height: auto; max-width: 100%; }
 </style>
 </head>
 <body>${image}</body>
