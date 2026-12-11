@@ -4,7 +4,7 @@ title: Render Markdown in the ask_user card instead of raw text
 status: In progress
 assignee: []
 created_date: '2026-12-10T12:50:13Z'
-updated_date: '2026-12-11T12:52:10Z'
+updated_date: '2026-12-11T12:52:35Z'
 labels:
   - ui
   - messages
@@ -231,4 +231,10 @@ Checks with this state:
 - `pnpm test` for messages, questions, inbox, push, voice-live, watchdog, the root questions test and agent-core: 17 files, 250 tests pass.
 - `pnpm test:e2e extensions/questions/`: 9 tests pass, and the screenshots match `card-markdown.png` and `answered-card.png`.
 - Full `pnpm test --maxWorkers=2`: 259 files, 1794 tests pass in 7m24s. The configured 8 workers still time out in three web-build tests on this host; each passes at 2 workers and alone.
+
+Audit follow-up (src `27d38c12`):
+
+- The Inbox row now has a render test: `extensions/inbox/test/e2e/inbox-row.test.ts` opens the Inbox on a question whose text writes bold, a code span and a list, and reads the row without its marks. `pnpm test:e2e extensions/inbox/` passes.
+- The folded line now has a render test: the two-question case in `extensions/questions/test/e2e/question-markdown.test.ts` writes marks in the question it folds, and reads the folded line before answering. `pnpm test:e2e extensions/questions/` passes (9 tests).
+- The plan's Files list now names `extensions/messages/README.md`, `extensions/messages/test/messages.test.ts`, `test/questions.test.ts`, `extensions/inbox/test/web/` and `extensions/inbox/test/e2e/`.
 <!-- SECTION:NOTES:END -->
