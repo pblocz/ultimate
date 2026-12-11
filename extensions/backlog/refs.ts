@@ -37,6 +37,8 @@ export type Workflow = { refine: string; implement: string; inProgress: string }
 export type Board = {
   revision: string
   statuses: string[]
+  /** The types the ledger configures, in its order, for the New task dialog. */
+  types: string[]
   tasks: TaskSummary[]
   milestones: Milestone[]
   workflow: Workflow
@@ -73,6 +75,7 @@ export type WriteResult = {
 export type NewTask = {
   title: string
   description?: string
+  type?: string
   status?: string
   milestone?: string
 }

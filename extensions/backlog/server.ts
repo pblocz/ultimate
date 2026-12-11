@@ -420,9 +420,10 @@ export const actions = {
       // The workflow is a project setting, not a part of the ledger: read it on each call.
       const workflow = await workflowOf(ctx.host)
       if (cached?.revision === revision) return { ...cached, workflow }
-      const [list, order, milestones] = await Promise.all([
+      const [list, order, types, milestones] = await Promise.all([
         cli(source, root, 'task', 'list', '--json'),
         cli(source, root, 'config', 'get', 'statuses'),
+        cli(source, root, 'config', 'get', 'types'),
         cli(source, root, 'milestone', 'list', '--show-completed', '--plain'),
       ])
       const { kind, tasks } = JSON.parse(list) as { kind: string; tasks: TaskSummary[] }
@@ -431,10 +432,13 @@ export const actions = {
       const summaries = tasks.map(taskSummary)
       const configured = order.trim().split(/,\s*/).filter(Boolean)
       if (!configured.length) throw new Error('Backlog CLI returned no statuses')
+      // The CLI prints its default types when the ledger configures none, so the list is never empty.
+      const configuredTypes = types.trim().split(/,\s*/).filter(Boolean)
       const statuses = [...new Set([...configured, ...summaries.map(({ status }) => status)])]
       cached = {
         revision,
         statuses,
+        types: configuredTypes,
         tasks: summaries,
         milestones: milestonesOf(milestones),
         workflow,
@@ -487,6 +491,7 @@ export const actions = {
     const input = fields(args)
     const title = value(input.title, 'title')
     const description = maybe(input.description, 'description')
+    const type = maybe(input.type, 'type')
     const status = maybe(input.status, 'status')
     const milestone = maybe(input.milestone, 'milestone')
     return write(actionSource(ctx), {
@@ -496,6 +501,7 @@ export const actions = {
           'create',
           title,
           ...(description ? ['-d', description] : []),
+          ...(type ? ['--type', type] : []),
           ...(status ? ['-s', status] : []),
           ...(milestone ? ['-m', milestone] : []),
         ),

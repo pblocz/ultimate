@@ -288,6 +288,7 @@ const closed: TaskSummary = {
 const board: BoardData = {
   revision: 'r1',
   statuses: ['To refine', 'To implement', 'In progress', 'Done'],
+  types: ['bug', 'feature'],
   tasks: [refine, implement, working, closed],
   milestones: [],
   workflow: { refine: 'To refine', implement: 'To implement', inProgress: 'In progress' },

@@ -1,6 +1,6 @@
 // fast-test-reason: the board writes the ledger through the Backlog CLI, which needs a real checkout, a real ledger and a real browser, as extensions/backlog/test/e2e/mentions.test.ts does.
 import { execFile } from 'node:child_process'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { chromium } from 'playwright-core'
@@ -38,7 +38,9 @@ async function settleNotices(page: Page) {
  * A project with a committed ledger, the host on it, and the Backlog surface open in a browser. `seed` writes the
  * ledger's first tasks and milestones through the CLI, as a project would have them.
  */
-async function openBoard(seed: (cli: (...args: string[]) => Promise<unknown>) => Promise<void>) {
+async function openBoard(
+  seed: (cli: (...args: string[]) => Promise<unknown>, projectRoot: string) => Promise<void>,
+) {
   const home = await temp('ultimate-backlog-board-')
   cleanup.push(() => removeTemp(home))
   const userHome = join(home, 'user')
@@ -64,7 +66,7 @@ async function openBoard(seed: (cli: (...args: string[]) => Promise<unknown>) =>
     '--check-branches',
     'false',
   )
-  await seed(cli)
+  await seed(cli, projectRoot)
   // A write commits only what it changed, so the ledger starts committed, as a real project's does.
   await run('git', ['add', '-A'], { cwd: projectRoot })
   await run('git', ['commit', '--quiet', '-m', 'Ledger'], { cwd: projectRoot })
@@ -99,21 +101,40 @@ async function openBoard(seed: (cli: (...args: string[]) => Promise<unknown>) =>
 }
 
 it('starts a task from the board and archives it from its detail view', async () => {
-  const { errors, page, projectRoot } = await openBoard(async (cli) => {
+  const { errors, page, projectRoot } = await openBoard(async (cli, root) => {
     await cli('task', 'create', 'Seed task', '-d', 'The task the board starts with.')
+    // The ledger's own type order, with a type that is not one of the CLI's default seven.
+    const config = join(root, 'backlog/config.yml')
+    await writeFile(
+      config,
+      `${await readFile(config, 'utf8')}types: ["enhancement", "bug", "migration"]\n`,
+    )
   })
   await page.getByText('Seed task').waitFor()
 
   await page.getByRole('button', { name: 'New task' }).click()
+  // Type offers None first, then the types the ledger configures in its own order.
+  await expect
+    .poll(() => page.locator('#backlog-new-task-type option').allTextContents())
+    .toEqual(['None', 'enhancement', 'bug', 'migration'])
   await page.locator('#backlog-new-task-title').fill('Ship the board writes')
   await page.locator('#backlog-new-task-description').fill('A person starts a task without a shell.')
+  await page.locator('#backlog-new-task-type').selectOption({ label: 'enhancement' })
   await page.locator('#backlog-new-task-status').selectOption({ label: 'In Progress' })
   await shoot(page, 'new-task-dialog')
+  // A phone width, where the Type and Status fields share the row and keep their words whole.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await shoot(page, 'new-task-dialog-phone')
+  await page.setViewportSize({ width: 1280, height: 900 })
   await page.getByRole('button', { name: 'Create task' }).click()
 
   // The board opens the task the CLI made, and says what it committed.
   await page.getByRole('heading', { name: 'Ship the board writes', level: 1 }).waitFor()
   await expect.poll(() => subject(projectRoot)).toBe('Ledger: create TASK-2')
+  // The type the dialog offered reaches the ledger.
+  expect(
+    await readFile(join(projectRoot, 'backlog/tasks/task-2 - Ship-the-board-writes.md'), 'utf8'),
+  ).toContain('type: enhancement')
   await page.getByText('Ledger: create TASK-2', { exact: false }).waitFor()
   await page.getByRole('button', { name: 'Archive TASK-2' }).waitFor()
   await shoot(page, 'notice')
@@ -135,6 +156,17 @@ it('starts a task from the board and archives it from its detail view', async ()
   await expect.poll(() => subject(projectRoot)).toBe('Ledger: archive TASK-2')
   await page.getByText('Ledger: archive TASK-2', { exact: false }).waitFor()
   await shoot(page, 'board-after-archive')
+
+  // A create that leaves Type at None records no type, so a task made as before reads as it did.
+  await page.getByRole('button', { name: 'New task' }).click()
+  await expect.poll(() => page.locator('#backlog-new-task-type').inputValue()).toBe('')
+  await page.locator('#backlog-new-task-title').fill('A task with no type')
+  await page.getByRole('button', { name: 'Create task' }).click()
+  await page.getByRole('heading', { name: 'A task with no type', level: 1 }).waitFor()
+  await expect.poll(() => subject(projectRoot)).toBe('Ledger: create TASK-3')
+  expect(
+    await readFile(join(projectRoot, 'backlog/tasks/task-3 - A-task-with-no-type.md'), 'utf8'),
+  ).not.toMatch(/^type:/m)
   expect(errors).toEqual([])
 })
 

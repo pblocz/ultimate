@@ -751,6 +751,7 @@ function Backlog() {
         }}
         open={creating === 'task'}
         statuses={board?.statuses ?? []}
+        types={board?.types ?? []}
       />
       <NewMilestoneDialog
         close={() => setCreating(null)}
