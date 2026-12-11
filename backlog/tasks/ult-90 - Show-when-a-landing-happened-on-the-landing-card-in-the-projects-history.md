@@ -4,10 +4,11 @@ title: Show when a landing happened on the landing card in the project's history
 status: To refine
 assignee: []
 created_date: '2026-12-11T18:01:47Z'
+updated_date: '2026-12-11T18:01:51Z'
 labels:
   - ui
   - workspaces
-  - lando
+  - lander
 milestone: m-6
 dependencies: []
 priority: medium
