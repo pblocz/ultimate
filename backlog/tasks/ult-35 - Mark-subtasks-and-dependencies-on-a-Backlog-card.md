@@ -1,10 +1,10 @@
 ---
 id: ULT-35
 title: Mark subtasks and dependencies on a Backlog card
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-06T14:10:33Z'
-updated_date: '2026-12-09T19:43:47Z'
+updated_date: '2026-12-11T02:23:52Z'
 labels:
   - ui
   - ledger
@@ -32,6 +32,12 @@ Today a card shows the task ID, the priority, the title, the labels, the accepta
 - [ ] #2 A card whose task has dependencies shows a mark with the number of dependencies.
 - [ ] #3 A task with neither shows no mark.
 - [ ] #4 A screen reader reads each mark as text that names what it counts.
+- [ ] #5 A card whose task has subtasks shows a mark with the number of its subtasks. Check: `pnpm test extensions/backlog/`, a render case for 13 subtasks.
+- [ ] #6 A card whose task has dependencies shows the number of them Done over the number of them. Check: the same suite, one dependency Done and one not, which renders `1/2`.
+- [ ] #7 A dependency in the ledger's last configured status counts as Done, and a dependency in any other status does not. Check: the same suite, with a status the ledger does not configure.
+- [ ] #8 A task with no subtasks and no dependencies shows neither mark. Check: the same suite.
+- [ ] #9 A screen reader reads each mark as text that names what it counts: `13 subtasks`, `1/2 dependencies complete`. Check: the same suite, on the rendered text.
+- [ ] #10 The card looks as the approved mock does: the marks after the criteria count, before the milestone, in the row's size and color. Check: a screenshot of the running board next to `backlog/assets/ult-35/card-marks.png`.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -41,6 +47,58 @@ Today a card shows the task ID, the priority, the title, the labels, the accepta
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+A board card says nothing about a task's place in the ledger's tree. A task that groups 13 subtasks looks like any other card, and so does a task that waits on another one. The only place that shows both relations is the task detail view.
+
+**Why:** "as a follow up task I would like to add to the cards to show if it has subtasks or dependencies." Success: from the board, a person sees which cards are parents, and how much of what they wait on is done, without opening each task.
+
+### Outcome
+
+A card shows the number of subtasks of its task, and the number of its Done dependencies over all of them, in the meta row beside the acceptance criteria count.
+
+### Approach
+
+The two marks sit in the meta row, after the acceptance criteria count and before the milestone: a child arrow with the number of subtasks (`↳ 13`), then a chain with the dependencies Done over all of them (`1/2`). They take the row's look: a 12 px icon, the number in the row's mono size, the muted color, and one line of screen-reader text each. The row already wraps, so a narrow card keeps working.
+
+The header of the detail view renders the same meta row, so it shows the same two marks. The Dependencies and Subtasks sections of the detail view stay as they are.
+
+![The marks on four cards, and the same marks in the detail view header](../assets/ult-35/card-marks.png)
+
+The data comes from the board read's one CLI call. That call returns the parent of each task and its dependencies, but not the list of a task's subtasks, so the subtask count is the number of board tasks that name this task as their parent. No extra CLI call is added.
+
+A dependency counts as Done when its task holds the ledger's last configured status, the status the `close` action moves a task to. The board read appends a status that the ledger does not configure, so its last entry is not always the done status.
+
+### Scope
+
+**Size:** small change, `extensions/backlog`.
+
+**Non-goals:**
+- Do not make a mark a control or a link. The card opens the task, and ULT-36 makes the IDs in the detail view links.
+- Do not change the Dependencies and Subtasks sections of the detail view.
+- Do not add a mark to the task mention chip.
+- Do not count only the unfinished subtasks, or add a second number to either mark.
+
+**Files:** `extensions/backlog/` (source, README, tests).
+
+**Related tasks:** ULT-36 shows dependency and subtask IDs as links in a task, the same two lists in the detail view. No order between the two tasks.
+
+### Decisions
+
+1. The dependency mark shows both numbers, the ones Done over all of them, as the acceptance criteria count does. [user] Rejected: counting only the ones not Done yet, because 11 of the 14 cards with dependencies would then show nothing.
+
+### Choices I made
+
+- The subtask mark counts all children, not the Done ones: the user asked to see that a task has subtasks.
+- The marks show on the card and in the detail view header, because the two places render one meta row; separating them would be new code.
+- Child arrow and chain icons: the criteria count uses a list-checks icon, so the other two marks need shapes that read apart from it at 12 px.
+- A task with no subtasks and no dependencies shows no mark, so most cards look as they do today.
+- A relation to an archived task counts as the board shows it: an archived child is not counted, and an archived dependency counts as not Done. No live task refers to an archived one today: the 4 archived tasks have no live children and no live dependents.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -75,4 +133,11 @@ Questions for the user:
 - Does the dependency mark count every dependency, or only the ones that are not Done? The criteria say "the number of dependencies" and the code cannot settle the meaning.
 
 Not checked: the card render in a browser, because the mark does not exist yet; the board e2e tests were not run.
+
+Approved by the user on 2026-12-11 in #105095.
+
+Rejected: counting only the dependencies that are not Done, because 11 of the 14 cards with dependencies would then show nothing.
+Rejected: counting every dependency as one plain number, because the card then cannot say whether the task still waits on something. The user chose the two numbers of the acceptance criteria count.
+
+The visual moved to `backlog/assets/ult-35/card-marks.png`.
 <!-- SECTION:NOTES:END -->
