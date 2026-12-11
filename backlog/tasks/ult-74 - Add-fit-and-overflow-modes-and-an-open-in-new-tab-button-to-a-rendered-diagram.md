@@ -4,7 +4,7 @@ title: Add fit and overflow modes and an open-in-new-tab button to a rendered di
 status: In progress
 assignee: []
 created_date: '2026-12-08T23:06:24Z'
-updated_date: '2026-12-11T04:43:17Z'
+updated_date: '2026-12-11T10:39:44Z'
 labels: []
 dependencies: []
 type: enhancement
@@ -201,4 +201,15 @@ Choices made during the work:
 - The controls stay visible under the `sm` breakpoint as well as on a coarse pointer: criterion 2 says "always at phone width", which a 390 px window with a mouse did not meet under the plan's touch-screen rule.
 - An open tab's blob URL lives until the page that made it unloads, so a reader who opens many diagrams holds one small page each. Releasing it earlier would break a reload of that tab.
 - A diagram that states no width at all (neither `width` nor an inline `max-width`) shows no fit control: there is no size to switch to.
+
+## Touch size, chosen by the user on 2026-12-11 in #110406
+
+The controls were 22 px square with a 14 px icon on every screen, which is small for a finger. The user chose the middle of
+three sizes shown at 390 px: 32 px square with a 16 px icon on a touch screen, on a patch of the block's colour so both
+icons stay readable where they sit over a drawing. A pointer keeps the mock's size, so the desktop look is unchanged.
+`backlog/assets/ult-74/phone-390.png` shows the chosen size; the patch covers the top-right corner of the drawing in that
+example, which the user accepted.
+
+Measured after the change: a 390 px page with a coarse pointer reported the two buttons at 32 by 32 px with 16 px icons,
+visible with no hover; a 1280 px page with a mouse reported 22 by 22 px, hidden until the block is hovered (`b2f91602`).
 <!-- SECTION:NOTES:END -->
