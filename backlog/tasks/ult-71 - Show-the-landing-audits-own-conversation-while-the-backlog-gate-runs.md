@@ -1,10 +1,10 @@
 ---
 id: ULT-71
 title: Show the landing audit's own conversation while the backlog gate runs
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-08T22:37:06Z'
-updated_date: '2026-12-09T20:05:24Z'
+updated_date: '2026-12-11T02:51:54Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -41,6 +41,15 @@ The gate decides whether a submit lands. When it blocks, the branch and the user
 Do not decide these here. Refine this task before implementation.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The audit conversation of an implementation submit is a child of the branch it audits: its parent is the branch conversation. Check: `pnpm test:e2e extensions/backlog/`.
+- [ ] #2 A gate run for the same submission, also after a host restart or a takeover of the wait, reuses its audit conversation: one submit produces one `landing-audit` conversation. Check: `pnpm test:e2e extensions/backlog/`.
+- [ ] #3 The gate still blocks and passes as before: a block names the audit `#id` with its findings, and a pass with findings writes the note and the landing cards. Check: `pnpm test:e2e extensions/backlog/`.
+- [ ] #4 In the running app, a submit shows the `landing-audit #<id>` line under its branch's In flight row while the gate runs, and a click opens that audit's transcript. Check: observe the next submit against the running host.
+- [ ] #5 `extensions/backlog/README.md` says that the audit conversation is a child of the audited branch and where the sidebar shows it. Check: read the section.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -48,6 +57,59 @@ Do not decide these here. Refine this task before implementation.
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+The landing gate `backlog.audit` starts one `landing-audit` conversation per implementation submit. Nobody can see it while it decides. The gate creates the conversation with no owner, so the sidebar puts it with the old chats in the folded **Earlier** section: 24 such rows sit there in this project. The branch that submits shows no line or link that leads to the audit, so its reads and its verdict become visible only after the gate blocks and its message names the `#id`.
+
+![The audit rows inside the folded Earlier section](../assets/ult-71/audit-in-earlier.png)
+
+**Why:** the user's words: "it doesn't show anywhere so you can really see what it's doing. You can normally do this for branches." Success: while a submit waits, the branch shows the audit, and one click opens its transcript.
+
+### Outcome
+
+While the landing gate runs, the submitting branch's In flight row carries a `landing-audit #<id>` line, and a click opens that audit's transcript.
+
+### Approach
+
+The gate gives the audit an owner: the branch it audits. It creates a background task owned by that branch conversation and passes that task as the audit's owner. The audit's conversation record then carries the branch as its parent, which is the one link the sidebar reads. The sidebar's existing rendering does the rest: under the branch row the line reads `└ ◍ landing-audit #105528   working`, and after the landing the audit folds under the branch's `Sub-agents` group.
+
+The gate's commit is not bound to the branch conversation, so the new task names the branch conversation explicitly. The closing task in the same extension does the same for the lander.
+
+The `backlog.audits` document stays keyed by submission, so a restart or a takeover of the wait finds the same audit conversation. A new submission, including an override, starts a new audit.
+
+Two consequences follow from the owner, and no code handles them:
+
+- Concluding the branch while the gate runs stops the audit, and that submit fails.
+- A failed audit's failure report goes to the branch, not to the default conversation.
+
+### Scope
+
+**Size:** small change, `extensions/backlog`.
+
+**Non-goals:**
+- Do not change the block message, the findings note or the landing cards. They already name the audit `#id`.
+- Do not migrate the existing ownerless audits. They stay in Earlier.
+- Do not add a setting; the line always shows.
+- Do not stream the audit's messages into the branch conversation.
+- Do not change how the audit agent reads or decides.
+
+**Files:** `extensions/backlog/` (the gate, its README and its tests). No other folder.
+
+### Decisions
+
+1. How the audit's conversation shows: a line under its branch, always, with no setting. Rejected: the same line behind a `backlog` setting, because the setting hides the one thing the user asked to see. [user]
+
+### Choices I made
+
+- The owner is the branch, not the lander: the submit call, its result and the block message are in the branch conversation.
+- No new UI: the line and the `Sub-agents` group already render a branch's children.
+- One audit conversation per submission stays: a branch with several submits shows several lines, as its other subagents do, and the per-submission record stays the idempotent key.
+- The title stays `TASK · audit of #<branch>`.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -86,4 +148,10 @@ Questions for the user:
 - The audit conversation is already a sidebar row that a person can open while it runs. Is the missing part a link from the branch to that row, or a live view inside the branch?
 
 Not checked: the web and e2e suites (`extensions/backlog/test/web/landing-audit.test.ts`, `extensions/backlog/test/e2e/landing-audit.test.ts`); the sidebar row was read in the code and not seen on a running host; no repro, because the task holds no bug.
+
+Approved by the user on 2026-12-11 in #107539 (message 1647), after the refinement message that showed the audit rows inside the folded Earlier section.
+
+Rejected: the same line behind a `backlog` setting in `<project>/.ultimate/settings.json`, because the setting hides the one thing the user asked to see, and the line costs one row.
+
+The triage's question ("is the missing part a link from the branch to that row, or a live view inside the branch?") is answered: a link from the branch, drawn by the sidebar's existing subagent line, with no live view.
 <!-- SECTION:NOTES:END -->
