@@ -1,10 +1,10 @@
 ---
 id: ULT-35
 title: Mark subtasks and dependencies on a Backlog card
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-06T14:10:33Z'
-updated_date: '2026-12-11T02:24:09Z'
+updated_date: '2026-12-11T02:32:35Z'
 labels:
   - ui
   - ledger
