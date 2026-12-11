@@ -1,11 +1,11 @@
 ---
 id: ULT-92
 title: Let a Playwright session open a local HTML mock file
-status: In progress
+status: To implement
 assignee:
   - '@ultimate'
 created_date: '2026-12-11T19:50:41Z'
-updated_date: '2026-12-11T19:51:04Z'
+updated_date: '2026-12-11T19:51:15Z'
 labels:
   - agents
   - tools
