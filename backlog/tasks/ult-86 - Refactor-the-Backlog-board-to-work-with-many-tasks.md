@@ -4,7 +4,7 @@ title: Refactor the Backlog board to work with many tasks
 status: In progress
 assignee: []
 created_date: '2026-12-11T01:55:59Z'
-updated_date: '2026-12-11T14:08:33Z'
+updated_date: '2026-12-11T14:08:42Z'
 labels:
   - ui
   - ledger
@@ -170,4 +170,6 @@ Task details, from the `board-writes` e2e, unchanged: the header with `Back to b
 The Milestones section, from the same e2e run, unchanged: each milestone row with its progress, `0/1 done`, and its bar, beside `New milestone`.
 
 ![The Milestones section](../assets/ult-86/built-milestones.png)
+
+Correction to the folded screenshot above: I did not measure the exact width of To refine before and after the fold. The layout test asserts only that an open column widens by more than 40 px when Done folds, and that the strip is 34 px. Read `built-board-desktop-folded.png` as the proof that the open columns take the free width, not as a measurement of 281 px.
 <!-- SECTION:NOTES:END -->
