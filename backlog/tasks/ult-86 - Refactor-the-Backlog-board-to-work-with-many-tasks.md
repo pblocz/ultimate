@@ -4,7 +4,7 @@ title: Refactor the Backlog board to work with many tasks
 status: In progress
 assignee: []
 created_date: '2026-12-11T01:55:59Z'
-updated_date: '2026-12-11T13:00:58Z'
+updated_date: '2026-12-11T13:58:00Z'
 labels:
   - ui
   - ledger
@@ -130,4 +130,18 @@ Rejected: replacing the columns with a dense list, because the board's columns s
 Facts measured on the running host on 2026-12-11, before the approval: the board was 8,671 px tall at 1280 px and 13,916 px tall at 390 px; the To refine column held 47 cards at 6,944 px; a card was 139 to 160 px tall in a 200 px column.
 
 One refinement review ran before this approval. It found no blocking gap; its minor points are settled in the draft: a filter change returns a column to 6 cards, `All milestones` clears only the milestone choice, and the mocks are attached.
+
+Implemented on branch `ultimate/2d418b-117194`, src commit `dda47b84b` (parent commit `0192747`).
+
+Changed files, all in `extensions/backlog/`: `web.tsx`, `README.md`, `test/web/board.test.ts` (new), `test/e2e/board-layout.test.ts` (new).
+
+Evidence:
+- `pnpm check` passes (formatting, lint, types, dependency graph, Pi couplings).
+- `pnpm test extensions/backlog/` passes: 76 tests, 5 of them new in `test/web/board.test.ts`.
+- `pnpm test:e2e extensions/backlog/` passes: 26 tests, 2 of them new in `test/e2e/board-layout.test.ts`. Run with `BACKLOG_SHOTS=<dir>` to get `board-desktop.png`, `board-desktop-folded.png`, `board-phone.png` and `board-phone-done.png`.
+- Measured on that layout test: the folded strip is 34 px, the open columns widen by more than 40 px, the tab row sits at the frame's top after a scroll, the chosen tab and the fold survive a close and reopen of the surface, the filter does not, and a return from the task details keeps the filter.
+
+Choices inside the approved plan: the phone draws no column header, since the approved phone mock goes from the tabs to the cards and the fold control belongs to the wide layout. The card body reserves the icon's width, so the title never runs under the branch control.
+
+The whole suite was attempted twice. The failing files were server tests of other extensions that timed out (30 s) while another conversation ran its own suite in worktree `106929` on the same machine (load average 15); each of them passes alone. No test outside `extensions/backlog/` was touched.
 <!-- SECTION:NOTES:END -->
