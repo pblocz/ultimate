@@ -4,7 +4,7 @@ title: Render Markdown in the ask_user card instead of raw text
 status: In progress
 assignee: []
 created_date: '2026-12-10T12:50:13Z'
-updated_date: '2026-12-11T05:03:33Z'
+updated_date: '2026-12-11T12:57:30Z'
 labels:
   - ui
   - messages
@@ -76,11 +76,11 @@ A question card renders its Markdown, and an answered card keeps its questions w
 
 An open question's text leaves the header `<button>` and draws as Markdown above its options through `MessageResponse`, the app's Markdown renderer, as an option's `preview` already does. An option is a button, which holds only phrasing content, so its label and detail render inline marks only.
 
-An answered card draws the same question text, with the chosen option in its row under it, in place of the text block that the reply occupies today. It leaves out the note field, the buttons, the keys and the undo bar, and its heading keeps the current wording: `You answered`, `@ultimate answered for you`, `You dismissed it`, with when. Every question starts folded to one line with its answer on the right, and opens on a click; a one-question card starts open. The card is built from the message and its reply, so it draws after a reload and after a call that was stopped.
+An answered card draws the same question text, with the chosen option in its row under it, in place of the text block that the reply occupies today. It leaves out the note field, the buttons, the keys and the undo bar, and its heading keeps the current wording: `You answered`, `@ultimate answered for you`, `You dismissed it`, with when. Every question starts folded to one line with its answer on the right, and opens on a click; a one-question card starts open. The card is built from the message and its reply, so it draws after a reload and after a call that was stopped. `messages` declares the point that the answer block renders, and `questions` provides the card there, so `messages` does not import `questions`.
 
 The reply that the card sends names each answer by its question number and option letters only, so it reads `1a. Override the audit with these reasons`, `3: tomorrow`, and `Note: ...`. The code that reads an answer per question follows that shape instead of matching the question's text, so a multi-paragraph question cannot break it.
 
-Every place that shows a question text in one line shows it without marks: a folded question, the `preview` header, the Inbox row, the push body, the notice in @ultimate's chat and Voice's lines. One small helper in `lib/` does that.
+Every place that shows a question text in one line shows it without marks: a folded question, the `preview` header, the Inbox row, the push body, the notice in @ultimate's chat and Voice's lines. The `messages` extension owns that one-line question form and the reply parser (`extensions/messages/plain.ts`): browser code reads them through `messages/ui.tsx`, and server code reads the one-line form through a documented `MessagesApi.oneLine` member. `lib/` gains no feature helper.
 
 The approved look of the open card:
 
@@ -92,7 +92,7 @@ The approved look of the answered card, open and folded:
 
 ### Scope
 
-**Size:** one branch: `extensions/questions`, the answer block in `extensions/messages`, one shared helper in `lib/`, and the contract text. The look was approved on mocks, so the branch needs no separate preview round.
+**Size:** one branch: `extensions/questions`, the card pieces in `extensions/messages` (the one-line form, the reply parser, the answered-card point), the places that show a question in one line, and the contract text. The look was approved on mocks, so the branch needs no separate preview round.
 
 **Non-goals:**
 - Do not change the message text above the card. It already renders Markdown.
@@ -104,16 +104,23 @@ The approved look of the answered card, open and folded:
 - Do not redraw a card that was answered before this change: its reply stays the text block it is today.
 
 **Files:**
+- `extensions/messages/plain.ts` (new): the one-line form of a text (`plainText`), a message's first question in one line (`questionLine`), and the reply read per question by its number (`replyOf`). Pure, with no imports.
+- `extensions/messages/api.ts` and `extensions/messages/server.ts`: the `MessagesApi.oneLine` member that gives server extensions the one-line form, and its implementation.
+- `extensions/messages/ui.tsx`: the browser contract for `plainText`, `questionLine` and `replyOf`.
+- `extensions/messages/points.tsx`: the `messages.answered` point the answer block renders.
+- `extensions/messages/cards.tsx`: the answer block draws the answered card in place of the reply text when the reply carries answers; a card answered after its call was stopped keeps its bubble.
+- `extensions/messages/parked.ts`: reading an answer per question through `replyOf`.
+- `extensions/messages/questions.ts` and `extensions/messages/refs.ts`: the one-line gist through `plainText`; the contract names the Markdown fields.
 - `extensions/questions/question.tsx`: the open question's Markdown block, the inline marks in an option, the folded line and the `preview` header without marks.
-- `extensions/questions/card.tsx`: the answered card, drawn from the message and its reply.
-- `extensions/messages/cards.tsx`: the answer block draws the answered card in place of the reply text when the reply carries answers.
-- `extensions/questions/server.ts`: the reply text, one line per answer.
-- `extensions/messages/parked.ts`: reading an answer per question from that line.
-- `lib/plain-text.ts` (new) and `tsconfig.web.json`: the helper that keeps the words of a Markdown text on one line and drops its marks, and the file list of the web type check.
-- `extensions/inbox/web.tsx`, `extensions/push/rules.ts`, `extensions/supercoordinator/questions.ts`, `extensions/voice-live/server.ts`: the question text in one line, without marks.
-- `extensions/messages/refs.ts` and `extensions/messages/questions.ts`: the contract names the Markdown fields.
-- `extensions/questions/README.md` and `extensions/messages/skills/message-decisions/SKILL.md`: the same fields and the answer line, for the agents that write them.
-- Tests: `extensions/questions/test/web/`, `extensions/questions/test/e2e/`, `extensions/messages/test/`, `extensions/inbox/test/`, `extensions/push/test/`, and the helper's case in `test/`.
+- `extensions/questions/marks.tsx` (new): an option's inline bold and code span, so a code span becomes a code element.
+- `extensions/questions/card.tsx`: the answered card, drawn from the message and its reply; the `MessageAnswered` component.
+- `extensions/questions/ui.tsx` and `extensions/questions/web.tsx`: the browser export of the answered card and its provider on `messages.answered`.
+- `extensions/questions/server.ts`: the reply text, one line per answer, with the one-line form passed in for a question that has no `ref`.
+- `extensions/questions/README.md`, `extensions/messages/README.md` and `extensions/messages/skills/message-decisions/SKILL.md`: the Markdown fields, the answer line, the answered-card point and the `MessagesApi.oneLine` member, for the people and agents that use them.
+- `extensions/inbox/web.tsx`, `extensions/push/rules.ts`, `extensions/push/server.ts`, `extensions/supercoordinator/questions.ts`, `extensions/voice-live/server.ts`: the question text in one line, without marks, through the messages contract.
+- `web/src/index.css`: the question text reads at 13px beside its options, as the mock shows, instead of the transcript's 15px prose.
+- `tsconfig.web.json`: the messages file list that the web type check includes.
+- Tests: `extensions/messages/test/plain.test.ts` (the one-line form, the question line, the reply parse), `extensions/messages/test/parked.test.ts`, `extensions/messages/test/messages.test.ts` (the notice case), `test/questions.test.ts` (the answer line), `extensions/questions/test/answer-text.test.ts`, `extensions/questions/test/web/`, `extensions/questions/test/e2e/` (the folded line and the answered card), `extensions/inbox/test/web/` and `extensions/inbox/test/e2e/` (the row), `extensions/push/test/`, `extensions/voice-live/test/`, `extensions/watchdog/test/`, and `test/agent-core-fixture.ts` (its pinned file list gains `messages/plain.ts`).
 
 **Related tasks:**
 - ULT-85 (Stop `ask_user` from advertising option fields on its questions): rewrites the same `questions` schema descriptions. Either branch goes first; ULT-85 keeps its field-placement text and this task adds which fields are Markdown.
@@ -125,16 +132,18 @@ The approved look of the answered card, open and folded:
 3. An answered card keeps its questions, rendered, with the chosen option under each question; it draws after Send and again after a reload. The note field, the buttons, the keys and the undo bar are gone. [user]
 4. The answer line under the card is not drawn for a question card, because the card carries the answers. A typed reply that answers no question keeps its line. [user]
 5. The answer line is fixed in this task, not in a follow-up. [user]
+6. The reply parser and the one-line question form stay in `messages`, which owns the question and reply format; `questions` keeps the card rendering and provides the answered card through a point that `messages` declares. [user]
 
 ### Choices I made
 
 - The reply names each answer by its numbers only: `1a. <label>`, `2a,c. <labels>`, `3: <text>`, then `Note: <text>`. The card above carries the question. A question without a `ref` keeps its plain topic before the label, and the lines follow the card's order, so every line still names its question.
 - The reply text stays the one record of an answer: a typed reply that reads like a card reply draws as one, as it does today.
 - An option's inline marks cover bold and code spans; a link in a label or a detail shows as its text, because a click there picks the option.
-- One helper strips the marks for every one-line place, so no place shows `**`, backticks or a leading `-`.
+- One helper in `messages` strips the marks for every one-line place, so no place shows `**`, backticks or a leading `-`.
 - An answered card starts with every question folded; a click opens one. A one-question card starts open, as it is the whole card.
 - A dismissed card draws its questions under `You dismissed it`, with @ultimate's reason as the note when it settled the card and no note when you clicked Dismiss.
 - The card's other values stay: borders, text sizes, the number and key marks, and the "my pick" chip.
+- Server extensions that need the one-line form call `MessagesApi.oneLine`; the browser reads it from `messages/ui.tsx`. `api.ts` keeps to contracts, so it declares no function re-export.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -197,4 +206,45 @@ The task Files list does not name several files the approved behaviour needs. Th
 - `extensions/questions/marks.tsx`: an option's inline marks, so a code span becomes a code element.
 - `web/src/index.css`: the question text at 13px beside its options (the transcript sets 15px).
 - Tests: `extensions/questions/test/answer-text.test.ts`, `test/answer-reply.test.ts`, `extensions/voice-live/test/voice-live.test.ts`, `extensions/watchdog/test/watchdog.test.ts`, `test/agent-core-fixture.ts`.
+
+User direction, 2026-12-11, #106929: after reading the new "Where helpers belong" guidance in `docs/architecture/core-and-extensions.md` (commit 57b99126), the user asked for a small hotfix on scope and design.
+
+What the refinement in this task got wrong: it put the one-line question helper in `lib/`, and it did not name the pieces the approved behaviour needs (the answered-card point and its provider, the inline-marks module, the 13px style, and several tests).
+
+Hotfix applied to this task:
+- The one-line question form and the reply parser now belong to `messages` (`extensions/messages/plain.ts`), the extension that owns the question and the reply format. Browser code reads them through `messages/ui.tsx`; server extensions read the one-line form through a documented `MessagesApi.oneLine` member.
+- `lib/` gains no feature helper; `lib/plain-text.ts` and `lib/answer-reply.ts` are not part of the change.
+- The Files list above names the point (`extensions/messages/points.tsx`, `ui.tsx`, `extensions/questions/ui.tsx`, `web.tsx`), `extensions/questions/marks.tsx`, `web/src/index.css` and the tests.
+- The answered card still comes from `questions` through a point that `messages` declares, so `messages` does not import `questions` (decision 6).
+
+Design reading of the guidance: the `messages.answered` point follows the import direction (a lower layer renders a point, the feature provides it); only the two helper files moved.
+
+Hotfix applied in src `579633c5` (parent pointer `05760b9`), after the user's direction and the new helper guidance:
+
+- The one-line question form and the reply parser now live in `extensions/messages/plain.ts`. The browser reads them through `messages/ui.tsx`; server extensions read the one-line form through `MessagesApi.oneLine` (declared in `api.ts`, implemented in `server.ts`). `lib/` gains no feature helper; the two `lib/` files and their root tests are gone (the parser test is `extensions/messages/test/plain.test.ts`).
+- The Inbox row's question line and the card's folded line call the messages helper directly; the extra helpers in `inbox/items.tsx` and `questions/state.tsx` are gone.
+- The push keeps its own `**` strip for the message text and landing titles; the question body goes through `MessagesApi.oneLine`.
+- The answered-card point and its provider stay as declared: `messages.answered` in `messages/points.tsx`, rendered by `messages/cards.tsx`, provided by `questions/web.tsx`.
+
+Checks with this state:
+- `pnpm check` passes (1154 files formatted, 1014 checked, 68 extensions with no cycles).
+- `pnpm test` for messages, questions, inbox, push, voice-live, watchdog, the root questions test and agent-core: 17 files, 250 tests pass.
+- `pnpm test:e2e extensions/questions/`: 9 tests pass, and the screenshots match `card-markdown.png` and `answered-card.png`.
+- Full `pnpm test --maxWorkers=2`: 259 files, 1794 tests pass in 7m24s. The configured 8 workers still time out in three web-build tests on this host; each passes at 2 workers and alone.
+
+Audit follow-up (src `27d38c12`):
+
+- The Inbox row now has a render test: `extensions/inbox/test/e2e/inbox-row.test.ts` opens the Inbox on a question whose text writes bold, a code span and a list, and reads the row without its marks. `pnpm test:e2e extensions/inbox/` passes.
+- The folded line now has a render test: the two-question case in `extensions/questions/test/e2e/question-markdown.test.ts` writes marks in the question it folds, and reads the folded line before answering. `pnpm test:e2e extensions/questions/` passes (9 tests).
+- The plan's Files list now names `extensions/messages/README.md`, `extensions/messages/test/messages.test.ts`, `test/questions.test.ts`, `extensions/inbox/test/web/` and `extensions/inbox/test/e2e/`.
+
+Criterion 11: the cards as delivered, captured with `ULT82_SHOTS=<dir> pnpm test:e2e extensions/questions/test/e2e/question-markdown.test.ts` at src `27d38c12`.
+
+![The open card as delivered: the number mark beside the Markdown text, two paragraphs and a bullet list, and the options under it with an inline code span and the my-pick chip](../assets/ult-82/card-markdown-delivered.png)
+
+![The answered card as delivered: one question, its heading with You answered and when, the question text with the check mark, the chosen option under it, and the note](../assets/ult-82/answered-card-delivered.png)
+
+![Two questions, the second folded to one line with its answer, and the first open with the chosen option under it](../assets/ult-82/answered-two-delivered.png)
+
+Compared with the approved mocks `card-markdown.png` and `answered-card.png`: the number mark sits beside the text, the options or the chosen option under it, and the borders and 13px text match. The task-mention chip on ULT-54 in the second picture is the app's own mention rendering in the test fixture, not part of the card.
 <!-- SECTION:NOTES:END -->
