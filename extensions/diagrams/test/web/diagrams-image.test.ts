@@ -95,11 +95,34 @@ it('keeps the drawing at its own size, with a sideways scroll, when it is not fi
   expect(picture({ wide: true, fitted: false })).toContain('overflow-x-auto')
 })
 
-it('builds the page the open button shows: the drawing, the block colour and the app font', () => {
-  const page = pageOf(image, 'oklch(0.155 0.003 270)', "'Inter Variable', Inter, sans-serif")
+it('builds the page the open button shows: the drawing, the block colour, the app font and its faces', () => {
+  const faces =
+    '@font-face { font-family: "Inter Variable"; src: url("http://host/assets/inter.woff2"); }'
+  const page = pageOf(image, 'oklch(0.155 0.003 270)', "'Inter Variable', Inter, sans-serif", faces)
   expect(page).toContain(`<body>${image}</body>`)
   expect(page).toContain('background: oklch(0.155 0.003 270)')
   // The drawing asks for `var(--font-sans)`, which a document of its own does not define.
   expect(page).toContain("--font-sans: 'Inter Variable', Inter, sans-serif;")
+  // The face itself, because a page of its own loads none of the app's.
+  expect(page).toContain(faces)
+  expect(page).toContain("content=\"script-src 'none'; object-src 'none'; base-uri 'none'\"")
   expect(page).toContain('svg { height: auto; max-width: 100%; }')
+})
+
+it('states the width a diagram mermaid fits to the page asks for, when it shows at its own size', () => {
+  const own = renderToStaticMarkup(
+    pictureBlock({
+      image: '<svg width="100%" style="max-width: 700px;"></svg>',
+      natural: 700,
+      wide: true,
+      fitted: false,
+      onToggle: noop,
+      onOpen: noop,
+    }),
+  )
+  // Its `width="100%"` says nothing about the size it wants, so the frame states it for the drawing.
+  expect(own).toContain('style="--diagram-width:700px"')
+  expect(own).toContain('[&amp;_svg]:w-[var(--diagram-width)]')
+  expect(picture({ wide: true })).not.toContain('--diagram-width')
+  expect(picture({ wide: true })).not.toContain('w-[var(--diagram-width)]')
 })

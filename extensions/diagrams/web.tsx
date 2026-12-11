@@ -1,7 +1,7 @@
 import { render as artOf } from 'lovely-mermaid'
 import { ExpandIcon, SquareArrowOutUpRightIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { ReactNode, RefObject } from 'react'
+import type { CSSProperties, ReactNode, RefObject } from 'react'
 import type { CodeBlockRenderer } from '@/sdk'
 import { defineWebExtension, errorMessage, useAction, useStore, useSystem } from '@/sdk'
 import { ConfigAction } from './refs.ts'
@@ -93,55 +93,90 @@ const FRAME = 'w-full overflow-x-auto rounded-md border bg-terminal p-3'
 /** The same frame with the drawing fitted to the block: it shrinks, so nothing scrolls sideways. */
 const FITTED = '[&_svg]:h-auto [&_svg]:max-w-full'
 
+/** The same frame with the drawing at the width it asks for, which a diagram fitted to the page does not state. */
+const SIZED = '[&_svg]:w-[var(--diagram-width)]'
+
 const TEXT_FAILURE = 'Could not draw the diagram as text.'
 
 /** The width `clientWidth` can lose when it rounds to whole pixels. */
 const SLACK = 1
 
 /**
- * Whether the drawing asks for more width than the block offers, so a control can offer the two sizes. mermaid writes
- * the size it asks for as the SVG's `width`; the block's content box is its client box less the frame's padding.
+ * The width a drawing asks for, in CSS pixels: its `width`, or the cap mermaid writes for the diagram types that it
+ * fits to the page (`width="100%"` with an inline `max-width`).
  */
-function overflows(box: HTMLElement): boolean {
-  const width = box.querySelector('svg')?.getAttribute('width') ?? ''
-  // A drawing that asks for a share of the block (`100%`) already fits it, and one without a width has no size to fit.
-  if (width.endsWith('%')) return false
-  const natural = Number.parseFloat(width)
-  if (!Number.isFinite(natural)) return false
+function naturalOf(svg: SVGSVGElement): number | undefined {
+  const width = svg.getAttribute('width') ?? ''
+  const natural = Number.parseFloat(width.endsWith('%') ? svg.style.maxWidth : width)
+  return Number.isFinite(natural) ? natural : undefined
+}
+
+/** How a drawing sits in the block: the width it asks for, and whether that is more than the block offers. */
+type Fit = { natural?: number; wide: boolean }
+
+/** The fit of the drawing inside `box`: see `naturalOf`; the block's content box is its client box less its padding. */
+function fitOf(box: HTMLElement): Fit {
+  const svg = box.querySelector('svg')
+  const natural = svg ? naturalOf(svg) : undefined
+  if (natural === undefined) return { wide: false }
   const style = getComputedStyle(box)
   const room =
     box.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight)
-  return natural > room + SLACK
+  return { natural, wide: natural > room + SLACK }
 }
 
-/** Whether the drawing is wider than the block, measured again when the block or the drawing changes. */
-function useWider(box: RefObject<HTMLDivElement | null>, image: string): boolean {
+/** The fit of the drawing, measured again when the block or the drawing changes. */
+function useFit(box: RefObject<HTMLDivElement | null>, image: string): Fit {
+  const [natural, setNatural] = useState<number>()
   const [wide, setWide] = useState(false)
   useEffect(() => {
     const element = box.current
     if (!element) return undefined
-    const measure = () => setWide(overflows(element))
+    const measure = () => {
+      const fit = fitOf(element)
+      setNatural(fit.natural)
+      setWide(fit.wide)
+    }
     measure()
     // The block changes width with the panel, the window, and a message opened on a phone.
     const observer = new ResizeObserver(measure)
     observer.observe(element)
     return () => observer.disconnect()
   }, [box, image])
-  return wide
+  return { natural, wide }
+}
+
+/**
+ * The app's own `@font-face` rules, with each `url()` resolved against this page: a page of its own loads the font the
+ * drawing asks for, and a blob URL leaves a relative URL nothing to resolve against.
+ */
+function fontFaces(): string {
+  const faces: string[] = []
+  for (const sheet of document.styleSheets)
+    for (const rule of sheet.cssRules)
+      if (rule instanceof CSSFontFaceRule)
+        faces.push(
+          rule.cssText.replace(/url\((["']?)([^"')]+)\1\)/g, (whole, _quote, url: string) =>
+            url.startsWith('data:') ? whole : `url("${new URL(url, document.baseURI).href}")`,
+          ),
+        )
+  return faces.join('\n')
 }
 
 /**
  * The page the open button shows: the drawing on the block's own colour, in the app's font. Both come from the running
  * page, because the drawing keeps no background and asks for `var(--font-sans)`: outside the app that gives serif
- * labels on white.
+ * labels on white. The policy leaves the drawing no script to run.
  */
-export function pageOf(image: string, background: string, font: string): string {
+export function pageOf(image: string, background: string, font: string, faces = ''): string {
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="script-src 'none'; object-src 'none'; base-uri 'none'">
 <title>Diagram</title>
 <style>
+  ${faces}
   :root { --font-sans: ${font}; }
   html, body { margin: 0; background: ${background}; }
   body {
@@ -163,15 +198,20 @@ export function pageOf(image: string, background: string, font: string): string 
 function openInNewTab(box: HTMLDivElement | null, image: string): void {
   const background = box ? getComputedStyle(box).backgroundColor : 'transparent'
   const font = getComputedStyle(document.documentElement).getPropertyValue('--font-sans').trim()
-  const page = pageOf(image, background, font || 'ui-sans-serif, system-ui, sans-serif')
+  const page = pageOf(
+    image,
+    background,
+    font || 'ui-sans-serif, system-ui, sans-serif',
+    fontFaces(),
+  )
   // Chrome refuses a top-level `data:` URL, so the page travels as a blob. That URL lives as long as this page does.
   const url = URL.createObjectURL(new Blob([page], { type: 'text/html' }))
   window.open(url, '_blank', 'noopener')
 }
 
-/** The corner controls show while the drawing is hovered, and always on a touch screen. */
+/** The corner controls show while the drawing is hovered, and always on a narrow block or a touch screen. */
 const CONTROLS =
-  'absolute top-1.5 right-1.5 flex items-center text-muted-foreground opacity-0 transition-opacity group-hover/diagram:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100'
+  'absolute top-1.5 right-1.5 flex items-center text-muted-foreground opacity-0 transition-opacity group-hover/diagram:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 max-sm:opacity-100'
 
 /** One corner control: an icon, and the action it takes as its label. */
 const control = (label: string, onClick: () => void, icon: ReactNode) => (
@@ -189,6 +229,8 @@ const control = (label: string, onClick: () => void, icon: ReactNode) => (
 export type PictureProps = {
   /** The drawing, as mermaid wrote it. */
   image: string
+  /** The width the drawing asks for, in CSS pixels; `undefined` when it asks for none. */
+  natural?: number
   /** The drawing is wider than the block, so it can be fitted to it. */
   wide: boolean
   /** The drawing is fitted to the block; otherwise it keeps its own size and the block scrolls. */
@@ -205,37 +247,45 @@ export type PictureProps = {
  */
 export const pictureBlock = ({
   image,
+  natural,
   wide,
   fitted,
   frame,
   onToggle,
   onOpen,
-}: PictureProps): ReactNode => (
-  <div className="group/diagram relative">
-    <div
-      className={fitted ? `${FRAME} ${FITTED}` : FRAME}
-      dangerouslySetInnerHTML={{ __html: image }}
-      ref={frame}
-    />
-    <div className={CONTROLS}>
-      {(wide || !fitted) &&
-        control(
-          fitted ? 'Show the diagram at its own size' : 'Fit the diagram to the block',
-          onToggle,
-          <ExpandIcon />,
-        )}
-      {control('Open the diagram in a new tab', onOpen, <SquareArrowOutUpRightIcon />)}
+}: PictureProps): ReactNode => {
+  // A diagram type that mermaid fits to the page needs its own width stated, which its `width` does not carry.
+  const own = !fitted && natural !== undefined
+  const className = fitted ? `${FRAME} ${FITTED}` : own ? `${FRAME} ${SIZED}` : FRAME
+  return (
+    <div className="group/diagram relative">
+      <div
+        className={className}
+        dangerouslySetInnerHTML={{ __html: image }}
+        ref={frame}
+        style={own ? ({ '--diagram-width': `${natural}px` } as CSSProperties) : undefined}
+      />
+      <div className={CONTROLS}>
+        {(wide || !fitted) &&
+          control(
+            fitted ? 'Show the diagram at its own size' : 'Fit the diagram to the block',
+            onToggle,
+            <ExpandIcon />,
+          )}
+        {control('Open the diagram in a new tab', onOpen, <SquareArrowOutUpRightIcon />)}
+      </div>
     </div>
-  </div>
-)
+  )
+}
 
 /** A drawing the reader can fit to the block or leave at its own size, and open in a new tab. */
 function Picture({ image }: { image: string }) {
   const [fitted, setFitted] = useState(true)
   const box = useRef<HTMLDivElement>(null)
-  const wide = useWider(box, image)
+  const { natural, wide } = useFit(box, image)
   return pictureBlock({
     image,
+    natural,
     wide,
     fitted,
     frame: box,
