@@ -16,6 +16,12 @@ The Ultimate host needs the `backlog` executable and an existing ledger. The def
 }
 ```
 
+## A card's marks
+
+A card shows the number of tasks it groups and how many of the tasks it waits on are Done. The marks sit after the acceptance criteria count and before the milestone, in the row's own size and colour. The subtask mark counts every board task that names this task as its parent. The dependency mark reads the dependencies whose task holds the ledger's last configured status, the status a close moves a task to. A task with neither shows no mark. The detail view header shows the same marks; its Dependencies and Subtasks sections stay as they are.
+
+The board read counts both relations from its one `backlog task list --json` call, so a card adds no CLI call. A task the list does not hold, such as an archived one, counts as neither a subtask nor a Done dependency.
+
 ## Workflow statuses
 
 Three statuses drive the branch workflow. `backlog.workflow` names them, and each one that is unset or blank keeps its default:
@@ -70,7 +76,7 @@ The `location` action reports `ledger`, `checkout` and `branch` for the current 
 
 The board writes through four actions in `refs.ts`. Each action uses the CLI and returns the commit subject.
 
-- `createTask {title, description?, status?, milestone?}` with **New task**: `backlog task create`. The board opens the new task, using the ID the CLI printed.
+- `createTask {title, description?, type?, status?, milestone?}` with **New task**: `backlog task create`. The dialog offers None first, then the types that `backlog config get types` reports, in the ledger's order. It passes a chosen type with `--type`, and leaves it out for None. The board opens the new task, using the ID the CLI printed.
 - `archiveTask {id}` with **Archive** in the detail view: `backlog task archive`. The task leaves the board, and the ledger keeps its ID, its record and its links. An archived task stays out of the board, so the surface offers no restore: `backlog task restore` in a terminal brings it back.
 - `addMilestone {title}` with **New milestone**: `backlog milestone add`.
 - `removeMilestone {milestone}` with the removal on a milestone row: `backlog milestone remove <name> --task-handling keep`. The milestone leaves the board and the ledger archives it. Its tasks stay, and each one keeps the milestone value it has, so the board shows that task's milestone ID as a reference the ledger no longer lists.
@@ -106,7 +112,7 @@ Only the ledger folder is committed, so pending changes of other paths stay as t
 
 The read actions take no ledger write:
 
-- `board` returns the status columns, the tasks, the milestone progress and the workflow statuses.
+- `board` returns the status columns, the types the ledger configures, the tasks with their relations, the milestone progress and the workflow statuses. A task's relations are its subtask count, its dependency count and how many of those dependencies are Done.
 - `task` takes a task ID and returns its description, acceptance criteria, definition of done, plan, notes, comments and summary.
 - `location` returns where the ledger is, which checkout holds it and on which branch a write commits.
 
@@ -155,6 +161,8 @@ A block can be overridden like any gate: submit again with `override: {'backlog.
 A pass with a finding that does not block, or with an accepted finding, is a pass with findings. The landing cards of that submission show each finding and each accepted reason, and the branch gets the same text as a note with the audit conversation `#id`. A clean pass and a block add no findings note or card.
 
 The `backlog.audits` document on the root maps each submission to its audit conversation. A gate run after a host restart waits for the same conversation, so one submission has at most one audit. At the gate's deadline or a lander cancel, the gate stops the audit conversation. A host close keeps it.
+
+The audit conversation is a child of the branch it audits: the gate creates one task owned by that branch, and the audit belongs to that task. The sidebar draws a branch's children, so the branch's In flight row shows one `landing-audit #<id>` line for each submission while the gate runs, and a click opens the audit's transcript. After the gate finishes, the audit stays under that branch's Sub-agents group.
 
 ## Close a task after landing
 

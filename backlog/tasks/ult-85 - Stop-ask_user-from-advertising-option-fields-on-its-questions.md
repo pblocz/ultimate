@@ -1,10 +1,10 @@
 ---
 id: ULT-85
 title: Stop ask_user from advertising option fields on its questions
-status: To implement
+status: Done
 assignee: []
 created_date: '2026-12-11T01:26:06Z'
-updated_date: '2026-12-11T01:36:37Z'
+updated_date: '2026-12-11T01:57:37Z'
 labels:
   - questions
   - messages
@@ -45,12 +45,12 @@ Verification: recount the stored `ask_user` calls by error group and compare the
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The `ask_user` schema lists `key`, `detail`, `recommended`, and `preview` on options only, and the question schema rejects extra fields. Check: `pnpm test extensions/messages/`.
-- [ ] #2 The `ask_user` help distinguishes card context, question fields, and option fields. Its one choice example passes the published schema. Check: `pnpm test extensions/messages/`.
-- [ ] #3 A call with any of the four option fields on a question gets the existing error that tells the agent to put it inside an entry of `options`. The tool sends no card. Check: `pnpm test extensions/messages/`.
-- [ ] #4 A call with another unknown field on an otherwise valid question gets the standard validation error with the field path. The tool sends no card. Check: `pnpm test extensions/messages/`.
-- [ ] #5 The tool still rejects a call that omits card context, question text, or question kind. Check: `pnpm test extensions/messages/`.
-- [ ] #6 Valid calls still send the same questions and resume with the user's answer. Check: `pnpm test extensions/messages/`.
+- [x] #1 The `ask_user` schema lists `key`, `detail`, `recommended`, and `preview` on options only, and the question schema rejects extra fields. Check: `pnpm test extensions/messages/`.
+- [x] #2 The `ask_user` help distinguishes card context, question fields, and option fields. Its one choice example passes the published schema. Check: `pnpm test extensions/messages/`.
+- [x] #3 A call with any of the four option fields on a question gets the existing error that tells the agent to put it inside an entry of `options`. The tool sends no card. Check: `pnpm test extensions/messages/`.
+- [x] #4 A call with another unknown field on an otherwise valid question gets the standard validation error with the field path. The tool sends no card. Check: `pnpm test extensions/messages/`.
+- [x] #5 The tool still rejects a call that omits card context, question text, or question kind. Check: `pnpm test extensions/messages/`.
+- [x] #6 Valid calls still send the same questions and resume with the user's answer. Check: `pnpm test extensions/messages/`.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -109,3 +109,11 @@ Approved by the user on 2026-12-11 in #102751 (message 1596).
 
 Rejected: open the question schema and reject unknown fields later: the existing `prepareArguments` hook preserves the guided error without weakening the schema or duplicating its valid field list.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 78503a3f3d895bd841b0858a3e78d9b85fb6f329 on ulti-agent-main (#24069), 2 commits.
+
+The ask_user tool no longer lists key, detail, recommended and preview as fields of a question. The question schema stays closed, and a new prepareArguments hook gives the existing guided error before schema validation when one of those four fields is placed on a question, so no card is sent. The tool help now separates card context, question fields and option fields, and carries one valid choice example that the schema accepts. The tests cover the closed schema, the help text and its example, each misplaced field, an unknown question field, the three missing-field cases, and the parked call that keeps its questions and resumes with the user answer. The branch reports that pnpm test extensions/messages/ passed with 133 tests, together with pnpm check and the shared questions tests. The misplaced-field rate against real calls remains an observation for later, as the task records. No landing or push has happened.
+<!-- SECTION:FINAL_SUMMARY:END -->

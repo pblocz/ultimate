@@ -146,40 +146,51 @@ function FormDialog({
   )
 }
 
-/** "New task": a title, a description, the status it starts in and an optional milestone. */
+/** "New task": a title, a description, the type and status it starts in and an optional milestone. */
 export function NewTaskDialog({
   open,
   close,
   statuses,
+  types,
   milestones,
   onWrote,
 }: {
   open: boolean
   close: () => void
   statuses: string[]
+  types: string[]
   milestones: Milestone[]
   onWrote: (result: WriteResult) => void
 }) {
   return (
     <FormDialog close={close} open={open}>
-      <NewTaskForm close={close} milestones={milestones} onWrote={onWrote} statuses={statuses} />
+      <NewTaskForm
+        close={close}
+        milestones={milestones}
+        onWrote={onWrote}
+        statuses={statuses}
+        types={types}
+      />
     </FormDialog>
   )
 }
 
 function NewTaskForm({
   statuses,
+  types,
   milestones,
   close,
   onWrote,
 }: {
   statuses: string[]
+  types: string[]
   milestones: Milestone[]
   close: () => void
   onWrote: (result: WriteResult) => void
 }) {
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
+  const [type, setType] = useState('')
   const [status, setStatus] = useState(statuses[0] ?? '')
   const [milestone, setMilestone] = useState('')
   const { pending, failure, run } = useWrite((result) => {
@@ -191,6 +202,7 @@ function NewTaskForm({
       api.action(CreateTaskAction, {
         title,
         ...(description.trim() ? { description } : {}),
+        ...(type ? { type } : {}),
         ...(status ? { status } : {}),
         ...(milestone ? { milestone } : {}),
       }),
@@ -231,6 +243,21 @@ function NewTaskForm({
           />
         </Field>
         <div className="grid grid-cols-2 gap-2">
+          <Field htmlFor="backlog-new-task-type" label="Type">
+            <select
+              className={input}
+              id="backlog-new-task-type"
+              onChange={(event) => setType(event.target.value)}
+              value={type}
+            >
+              <option value="">None</option>
+              {types.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </Field>
           <Field htmlFor="backlog-new-task-status" label="Status">
             <select
               className={input}
@@ -245,22 +272,22 @@ function NewTaskForm({
               ))}
             </select>
           </Field>
-          <Field htmlFor="backlog-new-task-milestone" label="Milestone">
-            <select
-              className={input}
-              id="backlog-new-task-milestone"
-              onChange={(event) => setMilestone(event.target.value)}
-              value={milestone}
-            >
-              <option value="">None</option>
-              {milestones.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.title}
-                </option>
-              ))}
-            </select>
-          </Field>
         </div>
+        <Field htmlFor="backlog-new-task-milestone" label="Milestone">
+          <select
+            className={input}
+            id="backlog-new-task-milestone"
+            onChange={(event) => setMilestone(event.target.value)}
+            value={milestone}
+          >
+            <option value="">None</option>
+            {milestones.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.title}
+              </option>
+            ))}
+          </select>
+        </Field>
       </div>
       <Footer
         cancel={close}

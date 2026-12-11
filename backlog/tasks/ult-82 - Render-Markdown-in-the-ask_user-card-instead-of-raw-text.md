@@ -1,9 +1,10 @@
 ---
 id: ULT-82
 title: Render Markdown in the ask_user card instead of raw text
-status: To refine
+status: In progress
 assignee: []
 created_date: '2026-12-10T12:50:13Z'
+updated_date: '2026-12-11T05:03:33Z'
 labels:
   - ui
   - messages
@@ -31,6 +32,21 @@ How the card renders today, from the code:
 The work makes the question text and the option text render as Markdown where that is the intent, and states in the tool contract which fields are Markdown.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A question whose text holds two paragraphs and a bullet list draws them as paragraphs and bullets, with no `-` or `**` on show. Check: `pnpm test:e2e extensions/questions/`, with a case that renders such a card.
+- [ ] #2 A folded question draws one line, without `**`, backticks or a leading `-`. Check: `pnpm test extensions/questions/`.
+- [ ] #3 An option's label and detail render inline marks: a code span becomes a code element and no backtick remains. Check: `pnpm test extensions/questions/`.
+- [ ] #4 The reply reads `1a. <label>` for an option, `3: <text>` for a typed answer and `Note: <text>` for the note. Check: `pnpm test extensions/questions/`.
+- [ ] #5 Each answer reaches its own question, whatever the question text holds: a blank line, a colon or a list. Check: `pnpm test extensions/messages/`, with a case for a multi-paragraph question.
+- [ ] #6 An answered card draws its questions with the chosen option marked, and the note; it draws the same after a reload and when the answer came after the call was stopped. Check: `pnpm test:e2e extensions/questions/`, which answers a card, reloads the page and reads the card again.
+- [ ] #7 An answered card offers no note field, button or key, and its heading reads `You answered` with when; @ultimate's settlement reads `@ultimate answered for you`, and a dismissal `You dismissed it`. Check: the same end-to-end case.
+- [ ] #8 The helper keeps the words of a Markdown text and drops its marks: bold, code spans, links, headings, list marks and paragraph breaks. Check: `pnpm test`.
+- [ ] #9 The Inbox row, the push body, the notice in @ultimate's chat and Voice's lines show a question without marks. Check: `pnpm test extensions/inbox/`, `pnpm test extensions/push/`, `pnpm test extensions/voice-live/` and the case for the notice.
+- [ ] #10 The `ask_user` contract names the question's `text` and the option's `label`, `detail` and `preview` as Markdown, and no other field. Check: `grep -n Markdown extensions/messages/questions.ts extensions/messages/refs.ts extensions/questions/README.md extensions/messages/skills/message-decisions/SKILL.md` reads a line for each field.
+- [ ] #11 The open and the answered card have the shape of the two approved mocks: the number mark beside the text, the options or the chosen option under it, the same borders and text sizes. Check: the e2e case's screenshots next to `card-markdown.png` and `answered-card.png`.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -38,3 +54,147 @@ The work makes the question text and the option text render as Markdown where th
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+An agent that writes Markdown in a question shows its marks to the user, and once the user answers, the question is gone.
+
+The card draws a question's `text` as plain text, and an option's `label` and `detail` as plain text. Only an option's `preview` goes through the app's Markdown renderer. The contract agrees with the card: `extensions/messages/refs.ts` names only `preview` as Markdown. In the delivered cards this is 6 of 121 question texts and 77 of 628 option labels and details; three of the six question texts hold multi-paragraph accounts with lists, up to 3457 characters.
+
+The answer then replaces the card. Under the message, the reply repeats the whole question with its marks, in plain text, and the chosen option comes last. After a reload only that reply remains, so the question cannot be read again.
+
+**Why:** "showing markdown properly in an ask user card... when the card wants to show evidence for an ask, it's just unreadable", and "the question disappears once you click on an option and if I need to go back to reference it... there is no way of seeing it". Success: a card's evidence reads as the agent wrote it, and the question and the answer stay readable afterwards.
+
+### Outcome
+
+A question card renders its Markdown, and an answered card keeps its questions with the chosen answers, today and after a reload.
+
+### Approach
+
+An open question's text leaves the header `<button>` and draws as Markdown above its options through `MessageResponse`, the app's Markdown renderer, as an option's `preview` already does. An option is a button, which holds only phrasing content, so its label and detail render inline marks only.
+
+An answered card draws the same question text, with the chosen option in its row under it, in place of the text block that the reply occupies today. It leaves out the note field, the buttons, the keys and the undo bar, and its heading keeps the current wording: `You answered`, `@ultimate answered for you`, `You dismissed it`, with when. Every question starts folded to one line with its answer on the right, and opens on a click; a one-question card starts open. The card is built from the message and its reply, so it draws after a reload and after a call that was stopped.
+
+The reply that the card sends names each answer by its question number and option letters only, so it reads `1a. Override the audit with these reasons`, `3: tomorrow`, and `Note: ...`. The code that reads an answer per question follows that shape instead of matching the question's text, so a multi-paragraph question cannot break it.
+
+Every place that shows a question text in one line shows it without marks: a folded question, the `preview` header, the Inbox row, the push body, the notice in @ultimate's chat and Voice's lines. One small helper in `lib/` does that.
+
+The approved look of the open card:
+
+![The open card: the question text as Markdown above its options](../assets/ult-82/card-markdown.png)
+
+The approved look of the answered card, open and folded:
+
+![The answered card: the question kept, the chosen option under it, and a folded question with its answer](../assets/ult-82/answered-card.png)
+
+### Scope
+
+**Size:** one branch: `extensions/questions`, the answer block in `extensions/messages`, one shared helper in `lib/`, and the contract text. The look was approved on mocks, so the branch needs no separate preview round.
+
+**Non-goals:**
+- Do not change the message text above the card. It already renders Markdown.
+- Do not change where an agent puts its evidence, or the rules for a card's message text. ULT-77 owns those rules; this task only names which fields are Markdown.
+- Do not change the controls of an open card: the note field, the buttons, the keys and the undo window stay.
+- Do not cap, fold or scroll a long question text. An opened question grows to hold it.
+- Do not render Markdown in a `placeholder`, a `scale` end label, the push title, or a place that shows a message text.
+- Do not change what a typed reply or a dismissal sends to the agent.
+- Do not redraw a card that was answered before this change: its reply stays the text block it is today.
+
+**Files:**
+- `extensions/questions/question.tsx`: the open question's Markdown block, the inline marks in an option, the folded line and the `preview` header without marks.
+- `extensions/questions/card.tsx`: the answered card, drawn from the message and its reply.
+- `extensions/messages/cards.tsx`: the answer block draws the answered card in place of the reply text when the reply carries answers.
+- `extensions/questions/server.ts`: the reply text, one line per answer.
+- `extensions/messages/parked.ts`: reading an answer per question from that line.
+- `lib/plain-text.ts` (new) and `tsconfig.web.json`: the helper that keeps the words of a Markdown text on one line and drops its marks, and the file list of the web type check.
+- `extensions/inbox/web.tsx`, `extensions/push/rules.ts`, `extensions/supercoordinator/questions.ts`, `extensions/voice-live/server.ts`: the question text in one line, without marks.
+- `extensions/messages/refs.ts` and `extensions/messages/questions.ts`: the contract names the Markdown fields.
+- `extensions/questions/README.md` and `extensions/messages/skills/message-decisions/SKILL.md`: the same fields and the answer line, for the agents that write them.
+- Tests: `extensions/questions/test/web/`, `extensions/questions/test/e2e/`, `extensions/messages/test/`, `extensions/inbox/test/`, `extensions/push/test/`, and the helper's case in `test/`.
+
+**Related tasks:**
+- ULT-85 (Stop `ask_user` from advertising option fields on its questions): rewrites the same `questions` schema descriptions. Either branch goes first; ULT-85 keeps its field-placement text and this task adds which fields are Markdown.
+
+### Decisions
+
+1. The question text, and the options' labels and details, render Markdown. [user]
+2. The open question's text breaks out of the header line and draws as a Markdown block above its options, so paragraphs, lists, code spans and links render. [user]
+3. An answered card keeps its questions, rendered, with the chosen option under each question; it draws after Send and again after a reload. The note field, the buttons, the keys and the undo bar are gone. [user]
+4. The answer line under the card is not drawn for a question card, because the card carries the answers. A typed reply that answers no question keeps its line. [user]
+5. The answer line is fixed in this task, not in a follow-up. [user]
+
+### Choices I made
+
+- The reply names each answer by its numbers only: `1a. <label>`, `2a,c. <labels>`, `3: <text>`, then `Note: <text>`. The card above carries the question. A question without a `ref` keeps its plain topic before the label, and the lines follow the card's order, so every line still names its question.
+- The reply text stays the one record of an answer: a typed reply that reads like a card reply draws as one, as it does today.
+- An option's inline marks cover bold and code spans; a link in a label or a detail shows as its text, because a click there picks the option.
+- One helper strips the marks for every one-line place, so no place shows `**`, backticks or a leading `-`.
+- An answered card starts with every question folded; a click opens one. A one-question card starts open, as it is the whole card.
+- A dismissed card draws its questions under `You dismissed it`, with @ultimate's reason as the note when it settled the card and no note when you clicked Dismiss.
+- The card's other values stay: borders, text sizes, the number and key marks, and the "my pick" chip.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Approved by the user on 2026-12-11 in #103009.
+
+Rejected: keeping the question text in the header line with inline marks only: a list or a second paragraph stays a wall of prose, so the evidence remains unreadable.
+
+Rejected: drawing the answer as a single quiet line instead of the chosen option's row: the row shows the choice among its alternatives, which is what the user wants to read back.
+
+Rejected: leaving the answer line to a follow-up task: the card would render the question while the answer under it keeps the raw text.
+
+Milestone stays `m-6` (Conversation improvements): the visible change is the conversation's question card. No dependency added; ULT-85 overlaps on the `questions` schema text without an order between them.
+
+The approved mocks are committed in `backlog/assets/ult-82/`.
+
+Implementation in branch #106929 (src `ultimate/2d418b-106929`), one commit.
+
+What changed:
+- `lib/plain-text.ts` (new): one line of a Markdown text, marks dropped; used by the folded line, Inbox row, push body, notice and Voice.
+- `lib/answer-reply.ts` (new): the card reply read per question by its number (`1a. label`, `3: text`, `Note: ...`); `messages/parked.ts` `answersTo` now delegates to it.
+- `extensions/questions/server.ts`: the reply names each answer by its number alone (`1a. label`); a question without a `ref` keeps its plain topic.
+- `extensions/questions/question.tsx`: the open question text leaves the header button and renders as Markdown above its options through `MessageResponse`; an option label and detail render inline marks (`extensions/questions/marks.tsx`, new); folded lines and the preview header show one line without marks.
+- `extensions/questions/card.tsx`: the answered card (question text as Markdown, the chosen option under it, the note, the heading with when, questions folded or one open), provided through the new `messages.answered` point from `extensions/messages/points.tsx`; `extensions/messages/cards.tsx` draws it in place of the reply text and keeps its plain block for a typed reply or a reply in the old format.
+- `extensions/messages/cards.tsx`: a card answered after its call was stopped keeps its bubble.
+- Contract text: `extensions/messages/questions.ts` schema descriptions, `extensions/messages/refs.ts`, `extensions/questions/README.md` and `extensions/messages/skills/message-decisions/SKILL.md` name `text`, `label`, `detail`, `preview` as Markdown and no other field.
+- One-line places: `extensions/inbox/items.tsx` (`questionLine`), `extensions/push/rules.ts`, `extensions/supercoordinator/questions.ts`, `extensions/voice-live/server.ts`, `extensions/messages/questions.ts` (`gist`).
+- `web/src/index.css`: the question text reads at 13px beside its options.
+
+Checks run in the branch:
+- `pnpm check`: format, lint, types, deps and pi-upstream pass (1155 files formatted, 1015 checked).
+- `pnpm test extensions/questions/ extensions/messages/ extensions/inbox/ extensions/push/ test/questions.test.ts test/plain-text.test.ts test/answer-reply.test.ts`: 13 files, 165 tests pass.
+- `pnpm test extensions/voice-live/`: 13 tests pass, including a Voice case that reads the question and options without marks.
+- `pnpm test extensions/watchdog/test/watchdog.test.ts`: 65 tests pass after its stale-confirmation test writes the new reply line.
+- `pnpm test:e2e extensions/questions/`: 9 tests pass, including the new `question-markdown.test.ts`: Markdown paragraphs and bullets, the chosen option and note after a reload, an answer after a stopped call, a folded two-question card, the `@ultimate answered for you` and `You dismissed it` headings.
+- Screenshots from `ULT82_SHOTS` compared with `backlog/assets/ult-82/card-markdown.png` and `answered-card.png`: the number mark beside the text, the options or the chosen option under it, the same borders and 13px text.
+
+Host limit, not this branch: a full `pnpm test` run times out in 12 to 14 unrelated heavy files (`test/ultimate.test.ts`, `test/extension-enablement.test.ts`, `test/extension-styles.test.ts`, conversations, lineage, onboarding) while the machine load is above 12 on 8 cores. Each of them passes alone.
+
+Final state after the last edits (src `a9cbda1c`, parent pointer `82781c9`):
+
+- `pnpm check` passes (1156 files formatted; 1016 files checked).
+- `pnpm test extensions/questions/ extensions/messages/ extensions/inbox/ extensions/push/ test/plain-text.test.ts test/answer-reply.test.ts test/questions.test.ts`: 14 files, 166 tests pass.
+- `pnpm test:e2e extensions/questions/`: 9 tests pass.
+- A full `pnpm test` (8 workers) still times out in `test/agent-core.test.ts`, `test/extension-enablement.test.ts`, `test/extension-styles.test.ts` and `test/ultimate.test.ts` on this host; each of those passes alone with the same commit. The cause is load on the shared 8-core machine, not the change.
+
+Three files beyond the plan's list: `lib/answer-reply.ts` (the reply parse shared by `messages/parked.ts` and the answered card, so the browser does not import the signal module), `extensions/questions/marks.tsx` (an option's inline marks, testable without the app), and one rule in `web/src/index.css` (the question text at 13px; the transcript's prose rule sets 15px with higher weight). `extensions/messages/cards.tsx` `MessageCall` also keeps a stopped call's card once it is answered, which criterion 6 needs.
+
+After the first submit, the audit and a full test run found two things:
+
+1. `test/agent-core-fixture.ts` builds a core-only source from a pinned file list. It now copies `lib/answer-reply.ts` and `lib/plain-text.ts`, which `messages/parked.ts` and `messages/questions.ts` import; its six tests pass again.
+2. On this host, `pnpm test` with the configured 8 workers times out in `test/extension-enablement.test.ts`, `test/extension-styles.test.ts` and `extensions/supercoordinator/test/binding.test.ts`, which build the web bundle or copy the source per server. The same full run with `--maxWorkers=2` passes: 260 test files, 1794 tests, 8m24s. The three files also pass together at 2 workers. `pnpm check` passes.
+
+The task Files list does not name several files the approved behaviour needs. The branch stopped here, as the project requires, to ask for that scope change:
+- `extensions/messages/points.tsx`, `extensions/messages/ui.tsx`, `extensions/questions/ui.tsx`, `extensions/questions/web.tsx`: the new `messages.answered` point and the questions extension that provides it (the answered card replaces the reply text, as decision 3 asks).
+- `extensions/questions/state.tsx`: the `folded` helper for a question's one line.
+- `extensions/inbox/items.tsx`: the `questionLine` helper for the Inbox row.
+- `lib/answer-reply.ts`: the reply read per question, shared by `messages/parked.ts` and the answered card.
+- `extensions/questions/marks.tsx`: an option's inline marks, so a code span becomes a code element.
+- `web/src/index.css`: the question text at 13px beside its options (the transcript sets 15px).
+- Tests: `extensions/questions/test/answer-text.test.ts`, `test/answer-reply.test.ts`, `extensions/voice-live/test/voice-live.test.ts`, `extensions/watchdog/test/watchdog.test.ts`, `test/agent-core-fixture.ts`.
+<!-- SECTION:NOTES:END -->

@@ -57,6 +57,8 @@ const detail = {
 const reads: Record<string, string> = {
   'task list --json': JSON.stringify({ kind: 'task-list', tasks: [summary] }),
   'config get statuses': 'Ready, Building, Done\n',
+  // `migration` is not one of the eight types the CLI lists by default.
+  'config get types': 'bug, feature, migration\n',
   'milestone list --show-completed --plain':
     'Active milestones (1):\n  m-2: First: read only (1/3 done)\n\nCompleted milestones (1):\n  m-1: Setup (2/2 done)\n',
   'task view WORK-1.2 --json': JSON.stringify({
@@ -202,7 +204,11 @@ const noChange: Script = () => 'Updated task WORK-1.2\n'
 /** The writes the board's actions run: each one changes the ledger as the CLI does, and says so. */
 const boardWrites: Script = async (args, cwd) => {
   const line = args.join(' ')
-  if (line === 'task create A new task -d Why it exists -s In Progress -m m-0') {
+  // A create that leaves Type at None sends no `--type`.
+  if (
+    line === 'task create A new task -d Why it exists --type epic -s In Progress -m m-0' ||
+    line === 'task create A new task -d Why it exists -s In Progress -m m-0'
+  ) {
     await writeFile(join(cwd, 'tasks', 'work-2 - A-new-task.md'), 'A new task.\n')
     return 'Created task WORK-2\nFile: tasks/work-2 - A-new-task.md\n'
   }
@@ -260,15 +266,61 @@ describe('Backlog reads', () => {
     })
   })
 
+  it('returns the configured types in the ledger order, a type outside the defaults included', async () => {
+    const { ctx } = await fixture('relative')
+    await expect(actions.board(null, ctx)).resolves.toMatchObject({
+      state: 'ready',
+      data: { types: ['bug', 'feature', 'migration'] },
+    })
+  })
+
+  it('marks the subtasks and the Done dependencies of every task from the one list call', async () => {
+    const { ctx } = await fixture()
+    const original = reads['task list --json']
+    const tasks = [
+      {
+        ...summary,
+        id: 'WORK-1',
+        status: 'Building',
+        dependencies: ['WORK-2', 'WORK-4', 'WORK-3'],
+      },
+      { ...summary, id: 'WORK-2', status: 'Done' },
+      // The ledger does not configure Shipped, so it counts as not Done, though it is the board's last status.
+      { ...summary, id: 'WORK-3', status: 'Shipped' },
+      { ...summary, id: 'WORK-4', status: 'Done' },
+      { ...summary, id: 'WORK-1.1', parentTaskId: 'WORK-1' },
+      { ...summary, id: 'WORK-1.2', parentTaskId: 'WORK-1' },
+    ]
+    reads['task list --json'] = JSON.stringify({ kind: 'task-list', tasks })
+    try {
+      await expect(actions.board(null, ctx)).resolves.toMatchObject({
+        state: 'ready',
+        data: {
+          statuses: ['Ready', 'Building', 'Done', 'Shipped'],
+          tasks: [
+            { id: 'WORK-1', relations: { subtasks: 2, dependencies: 3, dependenciesDone: 2 } },
+            { id: 'WORK-2', relations: { subtasks: 0, dependencies: 0, dependenciesDone: 0 } },
+            { id: 'WORK-3', relations: { subtasks: 0, dependencies: 0, dependenciesDone: 0 } },
+            { id: 'WORK-4', relations: { subtasks: 0, dependencies: 0, dependenciesDone: 0 } },
+            { id: 'WORK-1.1', relations: { subtasks: 0, dependencies: 0, dependenciesDone: 0 } },
+            { id: 'WORK-1.2', relations: { subtasks: 0, dependencies: 0, dependenciesDone: 0 } },
+          ],
+        },
+      })
+    } finally {
+      reads['task list --json'] = original
+    }
+  })
+
   it('skips the CLI for an unchanged ledger and detects an in-place task edit', async () => {
     const { ctx, exec: fake, file } = await fixture()
     const before = await actions.board(null, ctx)
     expect(await actions.board(null, ctx)).toEqual(before)
-    expect(cliCalls(fake)).toHaveLength(3)
+    expect(cliCalls(fake)).toHaveLength(4)
     await writeFile(file, 'task after edit')
     const after = await actions.board(null, ctx)
     expect(after).not.toEqual(before)
-    expect(cliCalls(fake)).toHaveLength(6)
+    expect(cliCalls(fake)).toHaveLength(8)
   })
 
   it('returns the selected subtask and no local source path', async () => {
@@ -673,7 +725,7 @@ describe('Backlog task branch starts', () => {
 })
 
 describe('Backlog board writes', () => {
-  it('starts a task with the status and the milestone the board asked for, and reports its ID', async () => {
+  it('starts a task with the type, status and milestone the board asked for, and reports its ID', async () => {
     const root = await repository()
     await ledgerIn(root)
     const ctx = actionContext(hostFor(root), runner(boardWrites))
@@ -683,6 +735,7 @@ describe('Backlog board writes', () => {
         {
           title: 'A new task',
           description: 'Why it exists',
+          type: 'epic',
           status: 'In Progress',
           milestone: 'm-0',
         },
@@ -819,6 +872,9 @@ describe('Backlog board writes', () => {
     expect(() => actions.createTask(null, ctx)).toThrow('title is a non-empty text value')
     expect(() => actions.createTask({ title: 'A task', status: ' -s' }, ctx)).toThrow(
       'status must not start with "-"',
+    )
+    expect(() => actions.createTask({ title: 'A task', type: ' --type' }, ctx)).toThrow(
+      'type must not start with "-"',
     )
     expect(() => actions.archiveTask({ id: '../etc' }, ctx)).toThrow('Expected a Backlog task ID')
     expect(() => actions.addMilestone({}, ctx)).toThrow('title is a non-empty text value')

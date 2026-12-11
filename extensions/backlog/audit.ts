@@ -5,7 +5,12 @@
  */
 import { BACKGROUND_CONTEXT, withAbortSignal } from '@earendil-works/chord/context'
 import type { Context } from '@earendil-works/chord/context'
-import { AssistantEntry, defineDoc, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
+import {
+  AssistantEntry,
+  defineDoc,
+  defineTask,
+  ROOT_CONVERSATION_ID,
+} from '@earendil-works/pi-durable'
 import type { ConversationId } from '@earendil-works/pi-durable'
 import { LineageApi } from '@ultimate/ext/lineage/api.ts'
 import { SubagentsApi } from '@ultimate/ext/subagents/api.ts'
@@ -21,6 +26,25 @@ import type { AuditFinding, AuditReport, ClosingAudit, TaskDetail, Workflow } fr
 export const AUDIT_GATE = 'backlog.audit'
 /** The agent definition the audit runs from. */
 export const AUDIT_AGENT = 'landing-audit'
+
+/**
+ * The link from an audit conversation to the branch that started it: a conversation's owner must be a task, so the gate
+ * creates one task owned by the branch per audit. It ends at once; only the ownership link it carries matters.
+ */
+export const AuditAnchor = defineTask<null, { phase: 'done' }, null>({
+  name: 'backlog.audit-anchor',
+  version: 1,
+  initial: () => ({ phase: 'done' }),
+  phases: {
+    done: (_task, runtime, context) =>
+      runtime.commit(
+        () => ({ status: 'terminal', outcome: { status: 'completed', result: null } }),
+        context,
+      ),
+  },
+  abort: (_task, runtime, context) =>
+    runtime.commit(() => ({ status: 'terminal', outcome: { status: 'aborted' } }), context),
+})
 
 /** The audit conversation of each submission, by submission ID, on the root: a gate run after a restart finds it. */
 export const AuditRecords = defineDoc<Record<string, { conversation: ConversationId }>>({
@@ -330,6 +354,9 @@ export function auditGate(host: ExtensionHost, sources: AuditSources): LandingGa
  * The audit conversation of this submission: the one the record names, or a new one from the `landing-audit`
  * definition in the branch worktree. The record and the conversation commit together, so a gate run after a restart
  * finds it and one submission has at most one audit conversation.
+ *
+ * The branch owns the audit through a task, so the sidebar draws the audit as one line under the branch's In flight row
+ * and a click opens its transcript. The gate's commit is bound to the lander, so the anchor names the branch itself.
  */
 async function startAudit(
   host: ExtensionHost,
@@ -357,8 +384,12 @@ async function startAudit(
     const records = await tx.doc(AuditRecords, ROOT_CONVERSATION_ID)
     const recorded = records[gate.submissionId]
     if (recorded) return recorded.conversation
+    const owner = await tx.createTask(AuditAnchor, null, {
+      conversationId: gate.conversationId as ConversationId,
+      ownership: { kind: 'conversation' },
+    })
     const { id } = await subagents.createChild(tx, {
-      owner: { kind: 'ownerless' },
+      owner: { kind: 'task', taskId: owner },
       definition,
       parentAgent,
       modelRuntime: host.modelRuntime,
