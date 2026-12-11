@@ -1,10 +1,10 @@
 ---
 id: ULT-38
 title: Show the task type as a badge on a Backlog card
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-06T14:26:14Z'
-updated_date: '2026-12-11T02:14:10Z'
+updated_date: '2026-12-11T17:56:14Z'
 labels:
   - ui
   - ledger
