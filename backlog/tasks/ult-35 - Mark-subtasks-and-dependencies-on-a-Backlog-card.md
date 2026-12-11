@@ -4,7 +4,7 @@ title: Mark subtasks and dependencies on a Backlog card
 status: In progress
 assignee: []
 created_date: '2026-12-06T14:10:33Z'
-updated_date: '2026-12-11T02:32:35Z'
+updated_date: '2026-12-11T02:49:22Z'
 labels:
   - ui
   - ledger
@@ -136,4 +136,21 @@ Rejected: counting only the dependencies that are not Done, because 11 of the 14
 Rejected: counting every dependency as one plain number, because the card then cannot say whether the task still waits on something. The user chose the two numbers of the acceptance criteria count.
 
 The visual moved to `backlog/assets/ult-35/card-marks.png`.
+
+## Implementation 2026-12-11
+
+Commit `0d65ccc5` in the branch `ultimate/2d418b-106811`, in `extensions/backlog`.
+
+- Criterion 1: `pnpm test extensions/backlog/` renders `13 subtasks` for a task with 13 subtasks, in `test/web/card-marks.test.ts`.
+- Criterion 2: the same suite renders `1/2 dependencies complete` for one dependency Done and one not Done. `test/server.test.ts` renders `2/3` for two of three dependencies Done.
+- Criterion 3: the server suite gives a dependency in `Shipped` no Done count. The ledger does not configure `Shipped`, and the board read then puts it last in `statuses`.
+- Criterion 4: the same suite renders nothing for a task with no subtasks and no dependencies, and for a board task with no relations.
+- Criterion 5: the same suite reads the rendered text `13 subtasks` and `1/2 dependencies complete`, which is what a screen reader speaks.
+- Criterion 6: the screenshot of the running board on the branch at `http://127.0.0.1:4799` beside the mock, dark theme:
+
+![The running board beside the mock](../assets/ult-35/board-marks.png)
+
+The detail view header showed the same marks in the same screenshot run, in the dark theme, the light theme and at 390 px width.
+
+Checks: `pnpm check` passed. `pnpm test extensions/backlog/` passed 70 tests. `pnpm test:e2e extensions/backlog/` passed 23 tests. The board read counts both relations from its one `backlog task list --json` call, so a card adds no CLI call.
 <!-- SECTION:NOTES:END -->
