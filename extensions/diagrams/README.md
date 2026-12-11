@@ -1,8 +1,8 @@
 Draws fenced `mermaid` blocks in web Markdown as pictures.
 
 A complete block draws as an SVG image from `mermaid` (`web.tsx`): the palette of the current theme, no background of
-its own, the app's sans font, at the drawing's own width. The drawing starts fitted to the block: it shrinks to the
-block's width and never widens the message, and the block keeps its terminal panel frame.
+its own, the app's sans font. The drawing starts fitted to the block: it shrinks to the block's width and never widens
+the message, and the block keeps its terminal panel frame.
 
 ## The two sizes
 
