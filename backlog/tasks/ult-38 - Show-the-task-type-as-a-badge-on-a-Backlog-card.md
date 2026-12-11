@@ -4,7 +4,7 @@ title: Show the task type as a badge on a Backlog card
 status: In progress
 assignee: []
 created_date: '2026-12-06T14:26:14Z'
-updated_date: '2026-12-11T17:56:14Z'
+updated_date: '2026-12-11T18:12:31Z'
 labels:
   - ui
   - ledger
@@ -137,4 +137,49 @@ Rejected: colored text only, without a fill, because the type must stand out on 
 Follow-up: ULT-87 "Set the task type when you create a task on the board" adds a Type control to the New task form, in milestone m-0.
 
 The approved look is `backlog/assets/ult-38/board-card.png`: placement A with the tinted chip, in the dark and the light theme.
+
+## Implementation 2026-12-11
+
+Commit `8a6a1a87` on `ultimate/2d418b-119491`, in `extensions/backlog`.
+
+- Criterion 1: the board read returns `type: 'bug'` for a task with that type, and `type: null` for a task without one, in `test/server.test.ts`.
+- Criterion 2: `test/web/board.test.ts` renders the `bug` chip with the rose fill beside the `high` priority chip. The running board in the dark theme:
+
+![The running board in the dark theme](../assets/ult-38/board-dark.png)
+
+- Criterion 3: the same suite draws three chips for four cards, so the task without a type shows none. The light theme board shows `ULT-8` and `ULT-17` with a priority and no type chip:
+
+![The running board in the light theme](../assets/ult-38/board-light.png)
+
+- Criterion 4: the same suite opens a card and reads the chip after the status in the task view header. The running task view header of `ULT-42`:
+
+![The task view header in the dark theme](../assets/ult-38/task-view-dark.png)
+
+![The task view header in the light theme](../assets/ult-38/task-view-light.png)
+
+- Criterion 5: the same suite reads the neutral border of the priority chip for `migration`, a type outside the map, and for `task`. The running `task` chip in both themes:
+
+![The Task chip in the dark theme](../assets/ult-38/task-dark.png)
+
+![The Task chip in the light theme](../assets/ult-38/task-light.png)
+
+- Criterion 6: the running board shows a readable chip of each of the eight kinds in the light and the dark theme. Epic `ULT-34`, chore `ULT-34.1`, docs `ULT-34.2` and feature `ULT-34.3`:
+
+![Epic, chore, docs and feature chips in the dark theme](../assets/ult-38/kinds-dark.png)
+
+![Epic, chore, docs and feature chips in the light theme](../assets/ult-38/kinds-light.png)
+
+Enhancement `ULT-34.9`:
+
+![The Enhancement chip in the dark theme](../assets/ult-38/enhancement-dark.png)
+
+![The Enhancement chip in the light theme](../assets/ult-38/enhancement-light.png)
+
+Spike `ULT-5`:
+
+![The Spike chip in the dark theme](../assets/ult-38/spike-dark.png)
+
+The board in the light theme above shows the same Spike chip on `ULT-40`, and the Bug chip on `ULT-42`.
+
+Checks: `pnpm check` passed. `pnpm test extensions/backlog/` passed 79 tests. `pnpm test:e2e extensions/backlog/` passed 26 tests. The screenshots come from a server started from this branch's checkout at `http://127.0.0.1:4799`, because the running host serves the installed application. The board and the task view showed no console errors, at 1280 px and at 390 px width.
 <!-- SECTION:NOTES:END -->
