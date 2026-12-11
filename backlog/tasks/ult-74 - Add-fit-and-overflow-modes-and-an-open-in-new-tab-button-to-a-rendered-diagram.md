@@ -1,10 +1,10 @@
 ---
 id: ULT-74
 title: Add fit and overflow modes and an open-in-new-tab button to a rendered diagram
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-08T23:06:24Z'
-updated_date: '2026-12-11T02:52:21Z'
+updated_date: '2026-12-11T02:56:36Z'
 labels: []
 dependencies: []
 type: enhancement
