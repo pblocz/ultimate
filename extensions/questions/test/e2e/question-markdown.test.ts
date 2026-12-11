@@ -47,7 +47,7 @@ const twoQuestions: JsonValue[] = [
     ],
   },
   {
-    text: 'How should the second thing show?',
+    text: 'How should the **second** thing show?\n\n- in the title\n- in the handle',
     kind: 'choice',
     ref: '2',
     options: [
@@ -207,7 +207,13 @@ it('draws the answered card when the answer came after its call was stopped', as
 })
 
 it('folds each question of an answered card to a line with its answer', async () => {
-  const { page, asked } = await openCard(false, 'ask two')
+  const { page, asked, card } = await openCard(false, 'ask two')
+  // A folded question shows one line, without the marks its text writes.
+  const folded = card.locator('button[aria-expanded="false"]').last()
+  const foldedText = (await folded.innerText()).replace(/\s+/g, ' ').trim()
+  expect(foldedText).toContain('How should the second thing show? in the title in the handle')
+  expect(foldedText).not.toContain('**')
+  expect(foldedText).not.toContain('`')
   // The composer keeps focus on desktop; the card takes the keys once the user leaves it.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   // The first answer stays on its question; ↓ opens the next, and Enter sends both once each has one.
