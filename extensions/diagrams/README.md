@@ -1,8 +1,29 @@
 Draws fenced `mermaid` blocks in web Markdown as pictures.
 
 A complete block draws as an SVG image from `mermaid` (`web.tsx`): the palette of the current theme, no background of
-its own, the app's sans font, at the drawing's own width. A wide diagram scrolls inside the block and never widens the
-message, and the block keeps its terminal panel frame.
+its own, the app's sans font, at the drawing's own width. The drawing starts fitted to the block: it shrinks to the
+block's width and never widens the message, and the block keeps its terminal panel frame.
+
+## The two sizes
+
+A drawing wider than the block shows a fit control in its top right corner; a drawing that already fits shows no fit
+control, because shrinking it would only make its labels smaller. Clicking the fit control shows the drawing at its own
+size, and the block scrolls sideways for that drawing only; clicking it again fits the drawing to the block. The control
+stays while the drawing shows at its own size, even after the block grows wider than the drawing. The choice belongs to
+one block in one page: a reload starts fitted again, and no setting holds it. The block measures itself, and the
+drawing's own width is the `width` mermaid writes into the SVG, so a diagram type that asks for a share of the block
+(`100%`) counts as fitted.
+
+## Opening the drawing
+
+The button in the same corner opens the drawing in a new tab. It builds a small page of its own from the SVG, the
+block's own colour as the background and the app's font stack, then opens that page from a blob URL: Chrome refuses a
+top-level `data:` URL. Both come from the running page, because the drawing keeps no background and asks for
+`var(--font-sans)`: without them the picture would show serif labels on white. The blob URL lives as long as the page
+that made it.
+
+The corner controls show while the block is hovered, and always on a touch screen. They never show while a fence
+streams, in the `text` mode, or when a finished diagram could not be drawn.
 
 The image arrives after the block first shows something, so the block shows the Unicode art of `lovely-mermaid` in the
 meantime and replaces it when the drawing is ready. In the `text` mode it keeps the art: `lovely-mermaid` draws
