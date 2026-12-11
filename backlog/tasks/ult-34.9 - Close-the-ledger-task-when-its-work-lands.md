@@ -1,10 +1,10 @@
 ---
 id: ULT-34.9
 title: Close the ledger task when its work lands
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-06T14:15:57Z'
-updated_date: '2026-12-09T19:45:10Z'
+updated_date: '2026-12-11T01:24:28Z'
 labels:
   - coding-workflow
   - ledger
@@ -34,6 +34,22 @@ The branch-task link (ULT-34.5) and the landing gate (ULT-34.7) already name the
 Refine this task before implementation.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A landed implementation branch closes its task into the last configured status. The ledger commit subject is `Ledger: close TASK-1`, and the task file is its only change. Check: `pnpm test:e2e extensions/backlog/` after a real landing.
+- [ ] #2 The final summary starts with `Landed as <sha> on <target> (#<lander>), N commits`, then `pushed to <remote>/<target>` when the push succeeded, then the override reasons when the submit had any. Check: the same suite reads the final summary of the task.
+- [ ] #3 The final summary holds the sentences of the `landing-audit` answer below the landing line. Check: the same suite, with a fixed audit answer.
+- [ ] #4 Only the criteria that the audit found met are checked. A criterion that an override accepted stays unchecked and appears in the summary with its reason. Check: the same suite, with an override that accepts one unmet criterion.
+- [ ] #5 No Definition of Done item is checked. Check: the same suite reads the task file.
+- [ ] #6 An audit answer without a closing summary does not stop the submit: the task closes with the landing line alone, and a warning names the audit. Check: the same suite, with a fixed answer without a summary, and the recorded warnings.
+- [ ] #7 A landing whose submission has no kept verdict writes no ledger. Check: the same e2e suite.
+- [ ] #8 A second delivery of the same landing event writes no second ledger commit. Check: the same e2e suite delivers the event twice.
+- [ ] #9 A landing of a refinement branch, and a landing of a branch with no task link, write no ledger. Check: the same e2e suite.
+- [ ] #10 A task in another status than the in-progress one is not moved, and the branch gets a note with the task ID and its status. Check: the same e2e suite, with a status change after the audit.
+- [ ] #11 A close leaves a note in the branch with the task ID, the status it closed into and the ledger commit. Check: the same e2e suite.
+- [ ] #12 The extension README and step 7 of the `ledger` skill describe the automatic close. Check: read `extensions/backlog/README.md` and `extensions/backlog/skills/ledger/SKILL.md`.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -41,6 +57,96 @@ Refine this task before implementation.
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+A ledger task stays in the in-progress status after its work lands. The board then shows work as unfinished that is already on the target branch, and the record rots.
+
+**Why:** the parent epic ULT-34 ends its flow with the move to the last status at landing. ULT-34.7 built the landing gate and wrote "Do not write the ledger from the gate, and do not close the task. ULT-34.9 owns the close." Step 7 of the `ledger` skill tells the branch to close the task after the landing, but `workspace submit` concludes the branch, so the branch cannot do it reliably.
+
+### Outcome
+
+When a branch with an implementation task lands, the task closes into the ledger's last configured status (`Done` in this project), with a final summary that names the landing and cites the evidence that the audit judged.
+
+### Approach
+
+The backlog extension already reacts to branch events: after a start, it moves the task into the in-progress status of `backlog.workflow`. A second reaction listens for `workspaces.landed`, which the lander emits in the commit that records the outcome, and closes the task of the landed branch. The ledger write reuses the close path of the `backlog` tool, and its commit holds the task file only. Its subject reads `Ledger: close <task>`.
+
+A landing also happens when only the push fails, so the close does not depend on the push.
+
+The audit gate keeps its per-criterion verdict for the submission, so the reaction after the merge checks exactly the criteria that the evidence proved. The `landing-audit` agent writes the closing summary as part of its answer, from the material it already read, and the reaction writes the landing line above it.
+
+```mermaid
+flowchart LR
+  sub["workspace submit"] --> gate["backlog.audit<br/>Evidence and Scope"]
+  gate -- block --> fix["Branch fixes it"]
+  gate -- pass --> checks["Lander checks"]
+  checks -- fail --> fix
+  checks -- pass --> merge["Merge into the target"]
+  merge --> landed["workspaces.landed"]
+  landed --> close["Close the ledger task"]
+  close --> ledger["Last status, final summary,<br/>ledger commit"]
+  close --> note["Note in the branch"]
+  merge -.-> push["The push can fail:<br/>the task still closes"]
+```
+
+The final summary of the task then reads:
+
+```
+Landed as 1c4bc01 on ulti-agent-main (#93372), 3 commits, pushed to origin/ulti-agent-main.
+
+The close reacts to workspaces.landed, which the lander emits in the commit that
+records the outcome, and writes the ledger from the audited verdict. The audit gate
+now keeps its per-criterion verdict for each submission. A missing closing summary
+does not stop a submit: the warning names the audit so the gap can be looked at.
+```
+
+### Scope
+
+**Size:** one branch, `extensions/backlog`.
+
+**Non-goals:**
+- Do not reopen a task when a landing fails. The close runs after the merge, so a failed landing never moved the task.
+- Do not change the gate's verdicts, its block messages or its findings notes. ULT-34.7 owns them.
+- Do not add a setting to turn the close off.
+- Do not change the board or the task card. They show the status they read.
+- Do not stop a submit because the audit answer has no closing summary.
+
+**Files:**
+- `extensions/backlog/audit.ts`: the verdict is kept for the submission.
+- `extensions/backlog/server.ts`: the close after a landing.
+- `extensions/backlog/refs.ts`: the types of the kept verdict.
+- `extensions/backlog/agents/landing-audit.md`: the closing summary it writes.
+- `extensions/backlog/README.md`: the close after landing.
+- `extensions/backlog/skills/ledger/SKILL.md`: step 7 matches the automatic close.
+- `extensions/backlog/test/server.test.ts`: the answer with and without a summary.
+- `extensions/backlog/test/e2e/landing-audit.test.ts`: the close after a real landing.
+
+**Related tasks:**
+- ULT-34.7 (Done) Audit the process and the criteria in a landing gate: it builds the gate and the verdict that this close reads.
+- ULT-34.6 (Done) Add landing gates and a submit override to the lander: it emits the event this close reacts to.
+
+### Decisions
+
+1. Where the close runs: after the merge, from `workspaces.landed`. [user] Rejected: inside the `backlog.audit` gate, because a gate passes before the checks, the merge and the push, so a failed landing would leave a closed task with no code on the target.
+2. What the final summary holds: the `landing-audit` agent writes it, and the extension writes the landing line above it. [user] Rejected: a summary built from the landing event alone, because it repeats the commit subjects and says nothing about the evidence.
+3. Which criteria the close checks: only the ones that the audit found met. A criterion that an override accepted stays unchecked, and its reason goes into the summary. [user] Rejected: checking every criterion, because the record would claim a criterion that the audit found unmet.
+4. A missing closing summary: the submit still lands. The task closes with the landing line alone, and the host records a warning that names the audit, so the gap can be looked at. [user]
+
+### Choices I made
+
+- An implementation branch only. A refinement branch, or a landing with no task link, writes no ledger.
+- A landing whose submission has no kept verdict writes no ledger. A landing from before this change has none, so old landings stay for a manual close.
+- A task that is already in the last configured status is skipped, so a second delivery of the same landing changes nothing.
+- A task in another status than the in-progress one is not moved. The branch gets a note with the task ID and its status.
+- The close needs the criteria numbers of the task to match the audit's. A task whose criteria changed in between is not closed, and the branch gets a note.
+- The Definition of Done items stay unchecked, because the audit judges only the acceptance criteria.
+- A failed ledger write is reported as a notice and a note in the branch. It is not retried.
+- A close leaves a note in the branch: the task ID, the status it closed into and the ledger commit.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -83,4 +189,14 @@ Questions for the user:
 - When a submit overrides a blocked audit, does the close still move the task to `Done`, and what does it record? The gate holds the override reason, and the close is the durable record.
 
 Not checked: the audit end-to-end suite `extensions/backlog/test/e2e/landing-audit.test.ts`, so the runtime behaviour comes from reading the code; the board and the other UI surfaces; no repro, because the task holds no bug or repro.
+
+Approved by the user on 2026-12-11 in #100738.
+
+Refined with `refine-task`. The three open points of the triage are closed as decisions 1 to 3, and the user added decision 4.
+
+Rejected: closing inside the `backlog.audit` gate: a gate passes before the checks, the merge and the push, so a failed landing would leave a closed task with no code on the target.
+Rejected: reopening the task on `workspaces.landing-failed`: an undo path with two ledger writes and a status that moves to `Done` and back on screen.
+Rejected: a closing summary built from the landing event alone: it repeats the commit subjects and says nothing about the evidence.
+Rejected: checking every acceptance criterion at the close: the record would claim a criterion that the audit found unmet.
+Rejected: stopping a submit whose audit answer has no closing summary. The user's words: "we shouldn't use edge cases to derive how this works. We should probably add some logging, maybe a warning that the submit did not have any summary, so we can then look at that."
 <!-- SECTION:NOTES:END -->
