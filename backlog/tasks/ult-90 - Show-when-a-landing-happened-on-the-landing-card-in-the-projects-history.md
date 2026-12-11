@@ -1,10 +1,10 @@
 ---
 id: ULT-90
 title: Show when a landing happened on the landing card in the project's history
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-11T18:01:47Z'
-updated_date: '2026-12-11T19:25:43Z'
+updated_date: '2026-12-11T20:04:11Z'
 labels:
   - ui
   - workspaces
@@ -40,12 +40,12 @@ Open points for refinement: which format the note shows, a clock time like the l
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 The note in the project's history shows the clock time of the landing at the right end of the landed line. Check: a rendered card in `pnpm test extensions/workspaces/`, and the app after a landing.
-- [ ] #2 The report card shows the same clock time in the same place, in the starting conversation's transcript and in the branch. Check: the same suite.
-- [ ] #3 The time carries the full date and time in its tooltip. Check: the same suite.
-- [ ] #4 A landing whose record has no time shows no time, with no empty slot. Check: the same suite.
-- [ ] #5 The lander's log keeps its clock time with seconds. Check: `pnpm test extensions/workspaces/`.
-- [ ] #6 The `workspaces.landed` event carries the landing's time, and the landing note's data carries it. Check: `pnpm test:e2e extensions/workspaces/` and `pnpm test extensions/lineage/`.
-- [ ] #7 The workspaces and lineage READMEs say that the landing cards show the landing's time. Check: read both files.
+- [x] #2 The report card shows the same clock time in the same place, in the starting conversation's transcript and in the branch. Check: the same suite.
+- [x] #3 The time carries the full date and time in its tooltip. Check: the same suite.
+- [x] #4 A landing whose record has no time shows no time, with no empty slot. Check: the same suite.
+- [x] #5 The lander's log keeps its clock time with seconds. Check: `pnpm test extensions/workspaces/`.
+- [x] #6 The `workspaces.landed` event carries the landing's time, and the landing note's data carries it. Check: `pnpm test:e2e extensions/workspaces/` and `pnpm test extensions/lineage/`.
+- [x] #7 The workspaces and lineage READMEs say that the landing cards show the landing's time. Check: read both files.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -127,3 +127,14 @@ The landing's time is not stored today. A conversation entry has no timestamp, a
 
 Correction to the Description: it says the landing time must come from the note entry itself, `entry.at`. No such field exists. `EntryRecord` in `@earendil-works/pi-durable` carries no timestamp, so a card cannot read a time from its entry. The time is recorded with the outcome, as the plan says.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 141481f0f250cfd045ff53ccd88436514fb21f7e on main (#30170), 3 commits.
+
+- Override for backlog.audit: Criterion 1 has two halves. The rendered card half is proved by `pnpm test extensions/workspaces/`: `LandingNote` renders the clock time and its tooltip. The second half, the app after a landing, can only be proved after this lands, because the running host serves the installed app and its lander does not record `landedAt` yet. Every landing after this one will show it.
+- Criterion 1 remains unchecked. Accepted: The override reason says the app after a landing can be checked only after this lands, because the running host serves the installed app whose lander does not record `landedAt` yet. The divergence states the same limit, and the task does not contradict it.
+
+The landing cards now show when the landing happened. The lander records the moment as `landedAt` in its outcome, the `workspaces.landed` event and the landing note's data, and the report card in the submitter's transcript and the note in the project's history show it as `18:07` at the right end of the landed line, with the full date and time in the tooltip. A landing recorded before this change, and a failed outcome, show no time and no empty slot, and the lander's log keeps its clock time with seconds on the same recorded moment. The rendered cards are proved by `test/web/landing-card.test.ts`, and the event and note data by `workspaces-integration.test.ts` and the lineage landing test; the READMEs are updated. The app after a real landing is not verified, because the running host serves the installed app, so that half of criterion 1 can be checked only after this lands. Nothing is landed or pushed yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
