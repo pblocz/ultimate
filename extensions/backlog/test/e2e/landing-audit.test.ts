@@ -325,6 +325,9 @@ async function fixture(options: Parameters<typeof seedProject>[2] = {}) {
     return event!
   }
 
+  /** The summary the sidebar reads for conversation `id`. */
+  const summaryOf = (id: number) => server.conversations().find((item) => item.id === id)
+
   return {
     home,
     projectRoot,
@@ -345,6 +348,7 @@ async function fixture(options: Parameters<typeof seedProject>[2] = {}) {
       await open()
     },
     view,
+    summaryOf,
     start,
     commit,
     submit,
@@ -496,6 +500,17 @@ it('blocks by code a task out of progress, archived or missing, and committed fi
   // Criterion 20: a clean pass leaves no note and no report.
   expect(await f.auditNotes(other.id)).toEqual([])
   expect(Object.keys((await f.reports(other.id)) ?? {})).toEqual([])
+})
+
+it('draws the audit as a child of the branch it audits', async () => {
+  const f = await fixture()
+  const branch = await f.start('TASK-1')
+  await f.commit(branch.cwd, 'src/export.ts')
+  expect(await f.submit(branch.id)).toContain('Landed')
+  const [audit] = await f.audits()
+  // Criterion 1: the sidebar lists a branch's subagents by the conversation record: a parent and the task that owns it.
+  expect(f.summaryOf(audit)).toMatchObject({ parentConversationId: branch.id })
+  expect(f.summaryOf(audit)?.ownerTaskId).toEqual(expect.any(Number))
 })
 
 it('passes a listed file that did not change, and reports the finding on the card and in a note', async () => {
@@ -680,13 +695,16 @@ it('waits for the same audit after a host restart', async () => {
   const pending = f.submit(branch.id).catch(() => undefined)
   await until(async () => f.auditRequests > 0)
   expect(await f.audits()).toHaveLength(1)
+  const [first] = await f.audits()
+  expect(f.summaryOf(first)?.parentConversationId).toBe(branch.id)
   await f.reopen()
   // The wait of the closed host ends with it.
   await pending
   f.answer(verdict({}))
   // Criterion 10: the gate run after the restart waits for the same audit, which answers now.
   await until(async () => (await f.lastResult(branch.id)).includes('Landed'))
-  expect(await f.audits()).toHaveLength(1)
+  expect(await f.audits()).toEqual([first])
+  expect(f.summaryOf(first)?.parentConversationId).toBe(branch.id)
 })
 
 it('stops the audit when the gate reaches its deadline', async () => {
