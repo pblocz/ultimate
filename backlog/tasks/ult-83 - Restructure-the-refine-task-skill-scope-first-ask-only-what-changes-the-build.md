@@ -6,7 +6,7 @@ title: >-
 status: In progress
 assignee: []
 created_date: '2026-12-10T20:01:13Z'
-updated_date: '2026-12-11T01:11:15Z'
+updated_date: '2026-12-11T01:11:22Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -179,4 +179,6 @@ Evidence, branch #100607, 2026-12-11. Nine files, all Markdown, in `extensions/b
 **15.** The two override files were removed before the submit, because a landing ends this branch: `/shared/skills/refine-task/` and `/home/node/.ultimate/agents/refinement-review.md`. `ls` fails for both. A copy waits in `/tmp/refine-override-backup/` until the landing.
 
 **Checks.** `pnpm check` exits 0: "All 1148 files are correctly formatted", "Found no warnings, lint errors, or type errors in 1008 files", 68 extensions and 162 edges with no cycle.
+
+Correction of the evidence note above: the commit of this branch that holds the nine files is `21eb7425`, not `e0b`.
 <!-- SECTION:NOTES:END -->
