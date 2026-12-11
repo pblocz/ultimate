@@ -3,12 +3,15 @@ import {
   ArrowDownIcon,
   ArrowLeftIcon,
   CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   CircleAlertIcon,
   Columns3Icon,
   FlagIcon,
   GitBranchPlusIcon,
   ListChecksIcon,
   PlusIcon,
+  SearchIcon,
   Trash2Icon,
 } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
@@ -272,6 +275,83 @@ function Priority({ value }: { value: string }) {
 const startable = (status: string | undefined, workflow: Workflow | undefined) =>
   !!workflow && (status === workflow.refine || status === workflow.implement)
 
+/** A text field and a native select look the same, as they do in the dialogs of this surface. */
+const input =
+  'h-8 min-w-0 rounded-md border border-input bg-transparent px-2.5 text-[13px] outline-none placeholder:text-muted-foreground/60 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40'
+
+/** How many cards a column shows before it offers the rest: the mock's six keep the board short. */
+const CARD_LIMIT = 6
+
+/** The words of a filter text: each must match, so a second word narrows the board. */
+const wordsOf = (text: string) => text.toLowerCase().split(/\s+/).filter(Boolean)
+
+/** Whether a task holds every word: in its ID, its title, a label or its milestone title. */
+function holdsWords(task: BoardTask, words: string[], milestone: MilestoneRef | undefined) {
+  const text = [task.id, task.title, ...task.labels, milestone?.label ?? ''].join(' ').toLowerCase()
+  return words.every((word) => text.includes(word))
+}
+
+/** Whether a task is in the milestone the choice names: every one, none, or the one milestone. */
+function inMilestone(task: BoardTask, milestone: string) {
+  if (milestone === '') return true
+  if (milestone === 'none') return task.milestone === null
+  return task.milestone === milestone
+}
+
+/**
+ * The tasks the board shows, in the ledger's order: the text and the milestone choice both apply. The choice is `''`
+ * for every milestone, `'none'` for a task without one, and a milestone ID otherwise.
+ */
+function matchingTasks(
+  tasks: BoardTask[],
+  milestones: Milestone[],
+  text: string,
+  milestone: string,
+) {
+  const words = wordsOf(text)
+  return tasks.filter(
+    (task) =>
+      inMilestone(task, milestone) &&
+      holdsWords(task, words, milestoneOf(task.milestone, milestones)),
+  )
+}
+
+/**
+ * What the board keeps while it is open: the filter, and the columns that show all their cards. The chosen tab and the
+ * folded columns outlive the surface, since they are the way back into a long board. The filter does not: a stale
+ * filter would hide tasks for a reason the person no longer sees.
+ */
+function useBoardView(statuses: string[]) {
+  const [text, setText] = useState('')
+  const [milestone, setMilestone] = useState('')
+  const [expanded, setExpanded] = useState<string[]>([])
+  const [tab, setTab] = useExtensionUiState<string>('tab', '')
+  const [folded, setFolded] = useExtensionUiState<string[]>('folded', [])
+  // A filter change returns each column to its first cards: the person asked for other tasks, not for more of these.
+  const refilter = (apply: () => void) => {
+    apply()
+    setExpanded([])
+  }
+  return {
+    text,
+    milestone,
+    /** The status a phone shows: the chosen one, else the ledger's first, so a fresh board shows its first status. */
+    chosen: statuses.includes(tab) ? tab : (statuses[0] ?? ''),
+    expanded,
+    folded,
+    setText: (next: string) => refilter(() => setText(next)),
+    setMilestone: (next: string) => refilter(() => setMilestone(next)),
+    choose: setTab,
+    toggleFold: (status: string) =>
+      setFolded(
+        folded.includes(status) ? folded.filter((name) => name !== status) : [...folded, status],
+      ),
+    expand: (status: string) => setExpanded([...expanded, status]),
+  }
+}
+
+type BoardViewState = ReturnType<typeof useBoardView>
+
 function Card({
   task,
   milestone,
@@ -286,9 +366,13 @@ function Card({
   restoreFocus: (button: HTMLButtonElement | null) => void
 }) {
   return (
-    <div className="group/card rounded-md border border-border/70 bg-card transition-colors hover:border-brand/50 hover:bg-accent/50 focus-within:border-brand/50">
+    <div className="group/card relative rounded-md border border-border/70 bg-card transition-colors hover:border-brand/50 hover:bg-accent/50 focus-within:border-brand/50">
       <button
-        className="block w-full cursor-pointer rounded-md px-2.5 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className={cn(
+          'block w-full cursor-pointer rounded-md px-2.5 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          // The branch control of the ID row takes the space its lines would reach.
+          onStart && 'pr-9',
+        )}
         data-open-task={task.id}
         onClick={open}
         ref={restoreFocus}
@@ -318,26 +402,241 @@ function Card({
         </span>
       </button>
       {onStart && (
-        <div className="flex justify-end px-1.5 pb-1.5">
-          <Button
-            aria-label={`Start branch for ${task.id}`}
-            className="text-muted-foreground hover:text-foreground"
-            onClick={() => onStart(task)}
-            size="xs"
-            type="button"
-            variant="ghost"
-          >
-            <GitBranchPlusIcon />
-            Start branch
-          </Button>
-        </div>
+        <button
+          aria-label={`Start branch for ${task.id}`}
+          className="absolute top-1 right-1 grid size-7 cursor-pointer place-items-center rounded-md text-muted-foreground/70 transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={() => onStart(task)}
+          type="button"
+        >
+          <GitBranchPlusIcon className="size-3.5" />
+        </button>
       )}
     </div>
   )
 }
 
+/** The filter above the columns: the text, the milestone choice, and the matching tasks against all of them. */
+function FilterRow({
+  view,
+  milestones,
+  matching,
+  total,
+}: {
+  view: BoardViewState
+  milestones: Milestone[]
+  matching: number
+  total: number
+}) {
+  return (
+    <div className="mb-2 flex flex-wrap items-center gap-2">
+      <div className="relative w-full min-w-0 @min-[42rem]:w-auto @min-[42rem]:flex-1">
+        <SearchIcon className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground/70" />
+        <input
+          aria-label="Filter tasks"
+          autoComplete="off"
+          className={cn(input, 'w-full pl-7')}
+          id="backlog-filter-text"
+          onChange={(event) => view.setText(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') view.setText('')
+          }}
+          placeholder="filter tasks"
+          type="text"
+          value={view.text}
+        />
+      </div>
+      <select
+        aria-label="Milestone filter"
+        className={cn(input, 'w-auto max-w-48 cursor-pointer font-mono text-[11.5px]')}
+        id="backlog-filter-milestone"
+        onChange={(event) => view.setMilestone(event.target.value)}
+        value={view.milestone}
+      >
+        <option value="">All milestones</option>
+        {milestones.map((item) => (
+          <option key={item.id} value={item.id}>
+            {item.title}
+          </option>
+        ))}
+        <option value="none">No milestone</option>
+      </select>
+      <span className="ml-auto font-mono text-[11px] text-muted-foreground">
+        {matching} of {total} {total === 1 ? 'task' : 'tasks'}
+      </span>
+    </div>
+  )
+}
+
+/** The status tabs a phone uses: one column at a time, each tab counting the tasks it holds. */
+function StatusTabs({
+  statuses,
+  counts,
+  chosen,
+  onChoose,
+}: {
+  statuses: string[]
+  counts: Record<string, number>
+  chosen: string
+  onChoose: (status: string) => void
+}) {
+  return (
+    <div
+      aria-label="Status"
+      className="sticky top-0 z-10 -mx-3 mb-2 flex gap-1 overflow-x-auto border-b border-border/70 bg-background/95 px-3 py-2 backdrop-blur @min-[42rem]:hidden"
+      role="tablist"
+    >
+      {statuses.map((status) => (
+        <button
+          aria-selected={chosen === status}
+          className={cn(
+            'flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-[12px] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            chosen === status
+              ? 'bg-accent text-foreground'
+              : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
+          )}
+          data-count={counts[status] ?? 0}
+          data-status={status}
+          key={status}
+          onClick={() => onChoose(status)}
+          role="tab"
+          type="button"
+        >
+          {status}
+          <span className="rounded bg-muted px-1 py-px font-mono text-[10px]">
+            {counts[status] ?? 0}
+          </span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * One status column: its header with the fold control, and the matching cards. A column shows its first cards, then
+ * the number it holds back. At the wide layout a folded column is a narrow strip; a phone shows the tabs instead.
+ */
+function Column({
+  status,
+  cards,
+  folded,
+  expanded,
+  chosen,
+  milestones,
+  workflow,
+  open,
+  onStart,
+  onToggleFold,
+  onExpand,
+  restoreFocus,
+}: {
+  status: string
+  cards: BoardTask[]
+  folded: boolean
+  expanded: boolean
+  chosen: boolean
+  milestones: Milestone[]
+  workflow: Workflow
+  open: (id: string) => void
+  onStart: (task: TaskSummary) => void
+  onToggleFold: () => void
+  onExpand: () => void
+  restoreFocus: (id: string, button: HTMLButtonElement | null) => void
+}) {
+  const shown = expanded ? cards : cards.slice(0, CARD_LIMIT)
+  const held = cards.length - shown.length
+  return (
+    <section
+      className={cn(
+        'flex-col rounded-lg border border-border/70 bg-card/40',
+        chosen ? 'flex' : 'hidden @min-[42rem]:flex',
+        folded
+          ? '@min-[42rem]:w-[34px] @min-[42rem]:flex-none'
+          : '@min-[42rem]:min-w-40 @min-[42rem]:flex-1',
+        '@min-[42rem]:min-h-32',
+      )}
+      data-count={cards.length}
+      data-status={status}
+    >
+      {folded && (
+        <button
+          aria-label={`Unfold ${status}`}
+          className="hidden cursor-pointer flex-col items-center gap-2 py-2 hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none @min-[42rem]:flex"
+          onClick={onToggleFold}
+          type="button"
+        >
+          <ChevronLeftIcon className="size-3 text-muted-foreground/70" />
+          <span className="text-[11px] wrap-anywhere text-muted-foreground [writing-mode:vertical-rl]">
+            {status}
+          </span>
+          <span className="rounded bg-muted px-1 py-px font-mono text-[10px] text-muted-foreground">
+            {cards.length}
+          </span>
+        </button>
+      )}
+      <h2
+        className={cn(
+          'items-center justify-between gap-2 border-b border-border/70 px-3 py-2 section-label',
+          // A phone shows the tabs instead, so it needs no header over the column.
+          folded ? 'hidden' : 'hidden @min-[42rem]:flex',
+        )}
+      >
+        <span className="wrap-anywhere">{status}</span>
+        <span className="flex shrink-0 items-center gap-1">
+          <span className="rounded bg-muted px-1.5 py-px font-mono text-[10px] text-muted-foreground">
+            {cards.length}
+          </span>
+          <button
+            aria-label={`Fold ${status}`}
+            className="hidden cursor-pointer rounded-sm p-0.5 text-muted-foreground/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none @min-[42rem]:block"
+            onClick={onToggleFold}
+            type="button"
+          >
+            <ChevronRightIcon className="size-3" />
+          </button>
+        </span>
+      </h2>
+      {cards.length === 0 ? (
+        <p
+          className={cn(
+            'px-3 py-3 text-[12px] text-muted-foreground',
+            folded && '@min-[42rem]:hidden',
+          )}
+        >
+          No tasks
+        </p>
+      ) : (
+        <div className={cn('flex flex-col gap-1.5 p-1.5', folded && '@min-[42rem]:hidden')}>
+          <ul className="flex flex-col gap-1.5">
+            {shown.map((task) => (
+              <li className="min-w-0" key={task.id}>
+                <Card
+                  milestone={milestoneOf(task.milestone, milestones)}
+                  open={() => open(task.id)}
+                  onStart={startable(task.status, workflow) ? onStart : undefined}
+                  restoreFocus={(button) => restoreFocus(task.id, button)}
+                  task={task}
+                />
+              </li>
+            ))}
+          </ul>
+          {held > 0 && (
+            <button
+              className="cursor-pointer rounded-sm px-1 py-1 text-left text-[11px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={onExpand}
+              type="button"
+            >
+              show {held} more
+            </button>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
 function BoardView({
   board,
+  view,
   open,
   restoreFocus,
   onAddMilestone,
@@ -345,6 +644,7 @@ function BoardView({
   onWrote,
 }: {
   board: Board
+  view: BoardViewState
   open: (id: string) => void
   restoreFocus: (id: string, button: HTMLButtonElement | null) => void
   onAddMilestone: () => void
@@ -352,50 +652,54 @@ function BoardView({
   onWrote: (result: WriteResult) => void
 }) {
   const { tasks, statuses, milestones } = board
+  const matching = matchingTasks(tasks, milestones, view.text, view.milestone)
   return (
     <>
       {tasks.length === 0 ? (
         <Notice title="No tasks yet">The ledger is available, but it has no tasks.</Notice>
       ) : (
-        <div
-          className="flex flex-col gap-2 @min-[42rem]:flex-row @min-[42rem]:items-start @min-[42rem]:overflow-x-auto @min-[42rem]:pb-2"
-          aria-label="Tasks by status"
-          role="group"
-        >
-          {statuses.map((status) => {
-            const cards = tasks.filter((task) => task.status === status)
-            return (
-              <section
-                className="rounded-lg border border-border/70 bg-card/40 @min-[42rem]:min-h-32 @min-[42rem]:min-w-40 @min-[42rem]:flex-1"
+        <>
+          <FilterRow
+            matching={matching.length}
+            milestones={milestones}
+            total={tasks.length}
+            view={view}
+          />
+          <StatusTabs
+            chosen={view.chosen}
+            counts={Object.fromEntries(
+              statuses.map((status) => [
+                status,
+                matching.filter((task) => task.status === status).length,
+              ]),
+            )}
+            onChoose={view.choose}
+            statuses={statuses}
+          />
+          <div
+            aria-label="Tasks by status"
+            className="flex flex-col gap-2 @min-[42rem]:flex-row @min-[42rem]:items-start @min-[42rem]:overflow-x-auto @min-[42rem]:pb-2"
+            role="group"
+          >
+            {statuses.map((status) => (
+              <Column
+                cards={matching.filter((task) => task.status === status)}
+                chosen={view.chosen === status}
+                expanded={view.expanded.includes(status)}
+                folded={view.folded.includes(status)}
                 key={status}
-              >
-                <h2 className="flex items-center justify-between gap-2 border-b border-border/70 px-3 py-2 section-label">
-                  <span className="wrap-anywhere">{status}</span>
-                  <span className="rounded bg-muted px-1.5 py-px font-mono text-[10px] text-muted-foreground">
-                    {cards.length}
-                  </span>
-                </h2>
-                {cards.length === 0 ? (
-                  <p className="px-3 py-3 text-[12px] text-muted-foreground">No tasks</p>
-                ) : (
-                  <ul className="grid gap-1.5 p-1.5">
-                    {cards.map((task) => (
-                      <li className="min-w-0" key={task.id}>
-                        <Card
-                          milestone={milestoneOf(task.milestone, milestones)}
-                          open={() => open(task.id)}
-                          onStart={startable(task.status, board.workflow) ? onStart : undefined}
-                          restoreFocus={(button) => restoreFocus(task.id, button)}
-                          task={task}
-                        />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            )
-          })}
-        </div>
+                milestones={milestones}
+                onExpand={() => view.expand(status)}
+                onStart={onStart}
+                onToggleFold={() => view.toggleFold(status)}
+                open={open}
+                restoreFocus={restoreFocus}
+                status={status}
+                workflow={board.workflow}
+              />
+            ))}
+          </div>
+        </>
       )}
       <Milestones items={milestones} onAdd={onAddMilestone} onWrote={onWrote} />
     </>
@@ -637,6 +941,7 @@ function Backlog() {
   })
   const result = query.data
   const board = result?.state === 'ready' ? result.data : undefined
+  const view = useBoardView(board?.statuses ?? [])
   // A write refreshes the board at once and reports the commit subject the write recorded.
   const wrote = (done: WriteResult) => {
     // oxlint-disable-next-line typescript/no-floating-promises -- a read reports failures and resolves undefined rather than rejecting.
@@ -742,6 +1047,7 @@ function Backlog() {
                         button.focus()
                       }
                     }}
+                    view={view}
                   />
                 ) : (
                   <Notice title="Tasks will appear here." />

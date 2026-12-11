@@ -4,6 +4,19 @@ Browse the project's Backlog.md tasks and milestone progress, and commit ledger 
 
 Open **Backlog** from the surface switcher or run **Open Backlog** in the command palette. Select a task to see its details. The board adds and removes tasks and milestones: **New task** in the toolbar starts a task, the detail view archives one, and the Milestones section starts and removes milestones. A task in `To refine` or `To implement` also offers **Start branch**, which starts the branch the task needs. The conversation dock is available on wide screens. On narrow screens, use the surface switcher to return to Agent.
 
+## Reading a long board
+
+The board narrows what it draws, so a ledger of a hundred tasks keeps a short page.
+
+- **Filter.** The field above the columns keeps the tasks whose ID, title, a label or a milestone title holds every word you type. Escape clears the field. The milestone choice keeps one milestone, or the tasks that name none. The row counts the matching tasks against all of them, as `12 of 100 tasks`.
+- **Six cards a column.** A column draws six cards, then `show N more`, which draws the rest of that column in place. A change to the filter returns the column to six cards.
+- **Folded columns.** The fold control in a column header closes the column into a 34 px strip with its name and its count. The other columns take the free width. Select the strip to open the column again.
+- **Counts.** A column header and a status tab count the tasks the filter keeps, not the cards on screen. A column of 47 tasks with six cards on screen reads 47.
+- **Phone.** Below 42 rem of width the board draws one status at a time: a row of status tabs with a count each, then the column of the chosen tab. The tab row stays at the top while the column scrolls. The first status is chosen on the first open. The board never changes the tab itself: when the filter matches nothing in the shown status, the counts of the other tabs show where the matches are.
+- **Kept state.** The chosen tab and the folded columns stay after the surface closes. The filter starts empty on each visit. A return from the task details keeps the filter.
+
+The Start branch control of a card sits in its ID row, after the priority. It opens the same dialog as the detail view, and the card body still opens the task details.
+
 ## Task IDs in messages
 
 A task ID written in a message, such as `ULT-15` or `ULT-2.1`, shows as a chip with that task's first label, its title and its ID. It works in running text and as inline code, since both a person and an agent write the ID that way. Select the chip to open the task on the Backlog surface. An ID the ledger does not hold stays its plain text, and a code span that holds anything besides an ID keeps its code. The chip reads the board, so it follows a retitled task within a minute.
@@ -51,7 +64,7 @@ The surface checks for changes every two seconds while it is visible. It calls t
 
 ## Starting a branch from the board
 
-A task in `To refine` or `To implement` offers **Start branch**: on its card, and in its task details beside Archive. Both controls open the same dialog for that task. A task in another status has no branch to start, so neither view offers the button, and the card body still opens the task details.
+A task in `To refine` or `To implement` offers **Start branch**: as an icon in the card's ID row, after the priority, and in its task details beside Archive. Both controls open the same dialog for that task. A task in another status has no branch to start, so neither view offers the control, and the card body still opens the task details.
 
 The dialog names the task and explains both kinds. The status the ledger holds when Start runs decides which one starts:
 
