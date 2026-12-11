@@ -262,6 +262,7 @@ const refine: BoardTask = {
   id: 'ULT-1',
   title: 'Refine the export button',
   status: 'To refine',
+  type: 'enhancement',
   priority: 'high',
   labels: [],
   milestone: null,

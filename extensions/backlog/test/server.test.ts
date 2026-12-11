@@ -36,6 +36,7 @@ const summary = {
   id: 'WORK-1.2',
   title: 'Open the board',
   status: 'Building',
+  type: 'feature',
   priority: 'high',
   labels: ['ui'],
   milestone: 'm-2',
@@ -272,6 +273,26 @@ describe('Backlog reads', () => {
       state: 'ready',
       data: { types: ['bug', 'feature', 'migration'] },
     })
+  })
+
+  it('returns each task type, and null for a task without one', async () => {
+    const { ctx } = await fixture()
+    const original = reads['task list --json']
+    reads['task list --json'] = JSON.stringify({
+      kind: 'task-list',
+      tasks: [
+        { ...summary, type: 'bug' },
+        { ...summary, id: 'WORK-1.3', type: null },
+      ],
+    })
+    try {
+      await expect(actions.board(null, ctx)).resolves.toMatchObject({
+        state: 'ready',
+        data: { tasks: [{ type: 'bug' }, { type: null }] },
+      })
+    } finally {
+      reads['task list --json'] = original
+    }
   })
 
   it('marks the subtasks and the Done dependencies of every task from the one list call', async () => {
