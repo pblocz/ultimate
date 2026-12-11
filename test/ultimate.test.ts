@@ -29,9 +29,10 @@ import {
 
 type Server = Awaited<ReturnType<typeof fauxServer>>
 // The tests below run concurrently in one worker thread, so each test's time includes the server starts of up to four
-// others. Under host load they passed 30 s.
+// others. Under host load they passed 30 s. The same holds for the afterAll hook below, which closes every server and
+// passed the 5 s hook limit when the lander ran the full suite (#5056).
 // oxlint-disable-next-line ultimate/no-test-timeout -- shared worker thread; see the comment above
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 })
 const servers: Server[] = []
 const homes: string[] = []
 // Tests run concurrently, each on its own server; close them all once the file is done.
