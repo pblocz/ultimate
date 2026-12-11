@@ -4,7 +4,7 @@ title: Show the task type as a badge on a Backlog card
 status: To implement
 assignee: []
 created_date: '2026-12-06T14:26:14Z'
-updated_date: '2026-12-11T02:14:04Z'
+updated_date: '2026-12-11T02:14:10Z'
 labels:
   - ui
   - ledger
@@ -28,14 +28,12 @@ The ledger keeps a type for each task: bug, feature, enhancement, task, chore, d
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A card shows the type of its task as a badge.
-- [ ] #2 A card whose task has no type shows no badge.
-- [ ] #3 The board read returns the type of each task, and null when the task has none. Check: `pnpm test extensions/backlog/`, with a board case whose task has `type`.
-- [ ] #4 A card whose task has a type shows a tinted chip with that word beside the priority. Check: `pnpm test extensions/backlog/`, and the running app.
-- [ ] #5 A card whose task has no type shows no type chip. Check: `pnpm test extensions/backlog/`.
-- [ ] #6 The task view header shows the same chip after the status. Check: the running app.
-- [ ] #7 A type outside the map, and `task`, shows its word in the neutral chip. Check: a test case for an unmapped value.
-- [ ] #8 The chip stays readable in the light theme and in the dark theme. Check: screenshots of the board in both themes.
+- [ ] #1 The board read returns the type of each task, and null when the task has none. Check: `pnpm test extensions/backlog/`, with a board case whose task has `type`.
+- [ ] #2 A card whose task has a type shows a tinted chip with that word beside the priority. Check: `pnpm test extensions/backlog/`, and the running app.
+- [ ] #3 A card whose task has no type shows no type chip. Check: `pnpm test extensions/backlog/`.
+- [ ] #4 The task view header shows the same chip after the status. Check: the running app.
+- [ ] #5 A type outside the map, and `task`, shows its word in the neutral chip. Check: a test case for an unmapped value.
+- [ ] #6 The chip stays readable in the light theme and in the dark theme. Check: screenshots of the board in both themes.
 <!-- AC:END -->
 
 ## Definition of Done
