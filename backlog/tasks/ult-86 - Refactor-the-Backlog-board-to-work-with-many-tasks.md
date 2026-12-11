@@ -1,10 +1,10 @@
 ---
 id: ULT-86
 title: Refactor the Backlog board to work with many tasks
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-11T01:55:59Z'
-updated_date: '2026-12-11T14:08:42Z'
+updated_date: '2026-12-11T14:16:16Z'
 labels:
   - ui
   - ledger
@@ -23,15 +23,15 @@ The user's words: refactor view to work with big numbers of tasks. We are now in
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The board shows a filter field and a milestone choice above the columns, and the number of matching tasks against the total. Check: `pnpm test extensions/backlog/`.
-- [ ] #2 A word in the field shows only the tasks whose ID, title, a label or the milestone title holds it; with two words a task must hold both; Escape clears the field. Check: `pnpm test extensions/backlog/`.
-- [ ] #3 The milestone choice offers `All milestones`, every milestone of the ledger and `No milestone`; a choice shows its tasks only, and `All milestones` shows every task again without clearing the text. Check: `pnpm test extensions/backlog/`.
-- [ ] #4 A column holds at most 6 cards and then `show N more`, which reveals its remaining cards; a filter change returns it to 6; each column header and each tab counts the matching tasks it holds. Check: `pnpm test extensions/backlog/`.
-- [ ] #5 A column folds to a 34 px strip with its name and count, and unfolds again; the other columns take the free width. Check: `pnpm test:e2e extensions/backlog/` with screenshots.
-- [ ] #6 At 390 px the board shows one status column and a row of status tabs with a count each; a tab shows its column, and the tab row stays at the top while the column scrolls. Check: `pnpm test:e2e extensions/backlog/` with a screenshot.
-- [ ] #7 A card shows its ID, priority, title, labels and meta line as it does today; a card whose status can start a branch shows the branch icon in its ID row after the priority, which opens the Start branch dialog of that task, and its card body still opens the task details. Check: `pnpm test extensions/backlog/`.
-- [ ] #8 The chosen tab and the folded columns stay after the surface closes and opens again; the filter is empty again; a return from the task details keeps the filter. Check: `pnpm test:e2e extensions/backlog/`.
-- [ ] #9 The detail view and the Milestones section look and work as today. Check: `pnpm test extensions/backlog/` and the e2e screenshots.
+- [x] #1 The board shows a filter field and a milestone choice above the columns, and the number of matching tasks against the total. Check: `pnpm test extensions/backlog/`.
+- [x] #2 A word in the field shows only the tasks whose ID, title, a label or the milestone title holds it; with two words a task must hold both; Escape clears the field. Check: `pnpm test extensions/backlog/`.
+- [x] #3 The milestone choice offers `All milestones`, every milestone of the ledger and `No milestone`; a choice shows its tasks only, and `All milestones` shows every task again without clearing the text. Check: `pnpm test extensions/backlog/`.
+- [x] #4 A column holds at most 6 cards and then `show N more`, which reveals its remaining cards; a filter change returns it to 6; each column header and each tab counts the matching tasks it holds. Check: `pnpm test extensions/backlog/`.
+- [x] #5 A column folds to a 34 px strip with its name and count, and unfolds again; the other columns take the free width. Check: `pnpm test:e2e extensions/backlog/` with screenshots.
+- [x] #6 At 390 px the board shows one status column and a row of status tabs with a count each; a tab shows its column, and the tab row stays at the top while the column scrolls. Check: `pnpm test:e2e extensions/backlog/` with a screenshot.
+- [x] #7 A card shows its ID, priority, title, labels and meta line as it does today; a card whose status can start a branch shows the branch icon in its ID row after the priority, which opens the Start branch dialog of that task, and its card body still opens the task details. Check: `pnpm test extensions/backlog/`.
+- [x] #8 The chosen tab and the folded columns stay after the surface closes and opens again; the filter is empty again; a return from the task details keeps the filter. Check: `pnpm test:e2e extensions/backlog/`.
+- [x] #9 The detail view and the Milestones section look and work as today. Check: `pnpm test extensions/backlog/` and the e2e screenshots.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -173,3 +173,11 @@ The Milestones section, from the same e2e run, unchanged: each milestone row wit
 
 Correction to the folded screenshot above: I did not measure the exact width of To refine before and after the fold. The layout test asserts only that an open column widens by more than 40 px when Done folds, and that the strip is 34 px. Read `built-board-desktop-folded.png` as the proof that the open columns take the free width, not as a measurement of 281 px.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 4b43465dc13f030446f68a43a4cd183e89ac628d on main (#30170), 2 commits.
+
+The Board now filters tasks by text and by milestone, counts the matches against all of them, shows six cards per column with `show N more`, folds a column into a 34 px strip, and below 42 rem shows one status behind tabs that count. The card keeps its parts and moves the Start branch control into its ID row. The new web tests and the new e2e layout test passed in the branch run, and the six delivered screenshots are in the task assets. The detail view and the Milestones section are unchanged. The audit covers evidence and scope only, and it does not claim a landing or a push.
+<!-- SECTION:FINAL_SUMMARY:END -->

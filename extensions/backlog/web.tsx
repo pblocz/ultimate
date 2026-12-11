@@ -269,6 +269,34 @@ function Priority({ value }: { value: string }) {
 }
 
 /**
+ * The fill and text of a type's chip, in the box of the priority chip: one hue for each of the ledger's seven kinds.
+ * `task` and a project's own type keep the neutral chip of a `Medium` priority, so the ledger's word still shows.
+ */
+const typeTints: Record<string, string> = {
+  bug: 'border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-300',
+  feature: 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300',
+  enhancement: 'border-violet-500/30 bg-violet-500/10 text-violet-600 dark:text-violet-300',
+  chore: 'border-amber-500/35 bg-amber-500/14 text-amber-700 dark:text-amber-300',
+  docs: 'border-teal-500/30 bg-teal-500/12 text-teal-700 dark:text-teal-300',
+  spike: 'border-orange-500/35 bg-orange-500/12 text-orange-700 dark:text-orange-300',
+  epic: 'border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300',
+}
+
+function TypeChip({ value }: { value: string }) {
+  return (
+    <span
+      className={cn(
+        'rounded border px-1.5 py-px font-mono text-[10px] wrap-anywhere capitalize',
+        typeTints[value.toLowerCase()] ?? 'border-border/70 text-muted-foreground',
+      )}
+      data-task-type={value}
+    >
+      {value}
+    </span>
+  )
+}
+
+/**
  * The statuses a branch starts from, as the board's workflow names them: the server's `parseBranchTask` accepts the same
  * two, on the status it reads. A task in another status, or before the board is read, has no branch to start.
  */
@@ -380,7 +408,10 @@ function Card({
       >
         <span className="flex items-start justify-between gap-2">
           <span className="font-mono text-[11px] text-muted-foreground">{task.id}</span>
-          {task.priority && <Priority value={task.priority} />}
+          <span className="flex flex-wrap items-center justify-end gap-1">
+            {task.type && <TypeChip value={task.type} />}
+            {task.priority && <Priority value={task.priority} />}
+          </span>
         </span>
         <span className="mt-1 block text-[13px] leading-snug font-medium wrap-anywhere">
           {task.title}
@@ -786,6 +817,7 @@ function DetailView({
           {summary?.status && (
             <span className="rounded bg-muted px-1.5 py-0.5">{summary.status}</span>
           )}
+          {summary?.type && <TypeChip value={summary.type} />}
           {summary?.priority && <Priority value={summary.priority} />}
           {summary && startable(summary.status, board?.workflow) && !archiving && (
             <Button
