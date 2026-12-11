@@ -1,4 +1,4 @@
-<Optional detail: add a detail only if it changes what the implementer builds, may do, or must prove. For example: a concrete case or source under Problem, a specific limit under Scope, and the proof needed under Acceptance criteria. Omit an optional detail that does not apply, and do not copy this line.>
+<Keep the task short: the user reads Problem, Approach and Scope in two minutes. Add a line only if the user would notice when the implementer chose otherwise. A small change keeps Problem, Outcome, Scope and the criteria, and drops the other parts. Put each visual that backs the explanation next to the part that it explains. Do not copy this line.>
 
 ### Problem
 
@@ -12,39 +12,34 @@
 
 ### Approach
 
-<a short account of how the selected solution achieves the Outcome. Name the existing code or pattern to reuse when the choice affects the work.>
+<a short account of how the selected solution reaches the Outcome. Name the existing code or behavior to reuse.>
 
 ### Scope
 
-**Size:** <one branch | split into <n> tasks>: <the files and the components, in plain words>
+**Size:** <small change | one branch>
+
+**Follow-up tasks:** <only when the user agreed to one>
+- <title>: <what it does, and why it is not in this task>
 
 **Non-goals:**
-- Do not <the change that a reader might expect, and that this task does not make>. <ULT-n owns it, when a sibling task does.>
-- Do not <the result that would make this a failure even if the work succeeds>.
+- Do not <a change that a reader might expect, and that this task does not make>. <ULT-n owns it, when another task does.>
 
-**Unchanged:** <only when it matters: the existing behavior that must stay the same>
-
-**Files:** <the repository or checkout, when it is not the one that holds the ledger>
-- `<path>`: <what changes there>
+**Files:** <the repository, when it is not the one that holds the ledger>
 - `<path>`: <what changes there>
 
-**Related tasks:** <only when a task matters to this work without an order requirement; drop this part when no such task matters>
-- ULT-<n>: <why it matters to this work>
-
-**Boundary:** <only when the work touches more than one component; drop this part for one component>
-
-```mermaid
-flowchart LR
-  a["<component>"] -- "<the change that crosses>" --> b["<component>"]
-```
+**Related tasks:** <only when a task matters without an order requirement>
+- ULT-<n> <title>: <why it matters to this work>
 
 ### Decisions
 
-1. <the question>: <the closed answer>. <Rejected: <the approach>, because <the key trade-off>; only when it explains the choice.> [user]
+1. <the question>: <the answer the user gave>. <Rejected: <the approach>, because <the trade-off>; only when it explains the choice.> [user]
+
+### Choices I made
+
+- <a choice made without a question>: <the reason>.
 
 ### Acceptance criteria
 
-One requirement each, in plain language, with a repeatable check that proves it. This section goes in the acceptance criteria field, not in the plan, one criterion per line.
+One requirement each, about behavior, with a repeatable check. This section goes in the acceptance criteria field, not in the plan.
 
 1. <what will be true>. Check: `<command, test or observation>`
-2. <what will be true>. Check: `<command, test or observation>`

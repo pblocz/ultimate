@@ -365,19 +365,39 @@ export function StandingRow({
         </span>
       </button>
       {conversation && (
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger
-            aria-label="Conversation actions"
-            className="invisible absolute right-1 bottom-1 flex size-5 cursor-pointer items-center justify-center rounded-sm text-muted-foreground outline-none group-focus-within:visible group-hover:visible pointer-coarse:visible hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring data-[state=open]:visible data-[state=open]:bg-sidebar-accent data-[state=open]:text-foreground"
-          >
-            <EllipsisIcon className="size-3.5" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-44 [&_[role=menuitem]]:cursor-pointer">
-            <CompactItem conversation={conversation} />
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <CompactMenu className="absolute right-1 bottom-1" conversation={conversation} />
       )}
     </div>
+  )
+}
+
+/**
+ * A standing conversation's `…` menu, at the row's corner on hover or focus: only Compact context, since a standing
+ * agent or the lander is never cleared, renamed or concluded.
+ */
+export function CompactMenu({
+  conversation,
+  className,
+}: {
+  conversation: ConversationSummary
+  /** Where on the row the trigger sits. */
+  className: string
+}) {
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger
+        aria-label="Conversation actions"
+        className={cn(
+          'invisible flex size-5 cursor-pointer items-center justify-center rounded-sm text-muted-foreground outline-none group-focus-within:visible group-hover:visible pointer-coarse:visible hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring data-[state=open]:visible data-[state=open]:bg-sidebar-accent data-[state=open]:text-foreground',
+          className,
+        )}
+      >
+        <EllipsisIcon className="size-3.5" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-44 [&_[role=menuitem]]:cursor-pointer">
+        <CompactItem conversation={conversation} />
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 

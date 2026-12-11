@@ -15,6 +15,8 @@ export type RootEvent = {
       feature?: string
       title?: string
       from?: number
+      /** The lander conversation that landed it, recorded since landings carry it. */
+      lander?: number
       /** The repository it landed in when that is not the project's: its folder and GitHub name. */
       repository?: { folder: string; github: string | null }
       /** `https://diffshub.com/<owner>/<repo>/compare/<base>...<sha>`, when its repository is on GitHub. */

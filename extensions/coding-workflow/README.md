@@ -208,9 +208,10 @@ message. Clicking it opens @ultimate on the Agent surface through `subagents.ope
 its conversation exists. Below it, an Agents group lists the lander first, then the other ownerless top-level
 conversations that the `Standing` document points to, by ID. The `agent` label alone does not pin a row: after
 **Clear conversation** the old conversation keeps the label and moves to Earlier. These rows are never concluded or
-hidden and show no summary or feature:
-@lander shows its state (`landing` or `idle`), `queue N` while submissions wait,
-and the age of its latest landing (what landed is its Landed section's first row); other agents show `working` or `idle` and the age. Their menu only
+hidden and show no summary or feature. A lander has its own two-line row (`lander.tsx`): its mark, `Lander` and the
+folder it serves in mono (`/repo/src` for the submodule's lander, nothing for the project's own), then the age of its
+latest landing and its menu; below, its state (`landing`, `working` or `idle`), `queue N` while submissions wait, and at
+the right the toggle of what it landed. Other agents show `working` or `idle` and the age. Their menu only
 compacts the context; they are never renamed, cleared or concluded.
 
 `supercoordinator` adds the title bar's ULTIMATE wordmark (`titlebar.brand`), which opens @ultimate too.
@@ -224,16 +225,20 @@ a count bubble, open by default, its fold state kept per section in `ext.convers
 section of the `sidebar.top` slot draws the same heading. Top to bottom:
 
 - **Project**: the chevron, the path, opening History, and the Memory row (or, folded, its brain count).
-- **@ultimate**, then the **Agents** group: the lander first, with its **Landed · N** section right under its row,
-  aligned with the other sections, then other standing agents.
-- **Landed**: the latest landings of every root (lineage's `recent {id, types: ['landed'], limit: 20}`), newest
-  first, all landings of one feature folded into one row: its feature tag (its title when it has none), `×N` when it
-  landed more than once, the commits summed, and the age of the newest. Clicking the row opens the branch that landed
+- **@ultimate**, then the **Agents** group: the landers first, each with what it landed folding under its row, then
+  other standing agents.
+- **Landed**, under each lander row: the landings that lander made of every root (lineage's
+  `recent {id, types: ['landed'], limit: 20}`), newest first, all landings of one feature folded into one row: its
+  feature tag (its title when it has none), `×N` when it landed more than once, the commits summed, and the age of the
+  newest. A landing's note records its lander (`lander` on the `landed` event), so each list holds only that lander's
+  landings and a landing that recorded none is in no list. Clicking the row opens the branch that landed
   it (the landing's `from`), else the root at its landing note. The commit count opens the range in Review when the
   group's landings follow each other on the target (else plain), with the DiffsHub compare as a small ↗ for a single
   landing (`CommitCount` from workspaces). The first five show; `+N more` unfolds the rest
-  (`ext.conversations.landedAll`). Landings are read again whenever a root's token count changes, which every new
-  entry does.
+  (`ext.conversations.landedAll`, keyed by the lander). Landings are read again whenever a root's token count changes, which every new
+  entry does. A lander that landed nothing has no toggle and no list. The toggle sits on the row's second line, beside
+  the conversation button rather than inside it, so a click folds the list without opening the conversation; the fold
+  is `landed:<id>` in `ext.conversations.closedSections`, so two landers fold apart.
 - **Memory** (inside the project block): one row per root (`MemoryRow`, `root.tsx`) with a brain mark, the brief's size (what every new branch
   starts from; the whole context's while it has no memories) and its memories counted by kind (`4 decisions · 5 facts
   · 3 lessons`). Clicking it opens lineage's **Memory** surface, grouped into decisions, facts and lessons (empty

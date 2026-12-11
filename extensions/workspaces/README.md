@@ -12,6 +12,9 @@ isolated, and stay in the shared folder when it cannot. Uncommitted source chang
 - `subagents.child-operations` (`extensions/subagents/api.ts`) supplies child status, the stop report, land, and
   discard. `subagents` still checks ownership and protects against replay.
 - `ProjectLabel` names a branch checkout `<project> #<conversation>` in the title bar.
+- `AgentName` names a lander in message cards: its conversation title without the `@`, so `lander` for the project's
+  repository and `lander <folder>` for another one, which the sidebar's row reads too (`landerName`). Two landers
+  therefore read apart, `@lander` and `@lander src`.
 
 For an ordinary worktree chat, the provider waits outside the write transaction before admitting channel input. A
 native input that bypasses the channel is refused if the checkout is not ready. A failed setup never falls back to the
@@ -160,7 +163,8 @@ labelled `lander`, its cwd the lander checkout. The project's checkout has one f
 (idempotently, the same record submit uses); another source gets its own on its first submit. It has no workspace and
 is no main, so `workspace submit` refuses it. The task is its conversation's foreground work, so the Agents
 tab shows it working while it lands. The sidebar pins every lander
-conversation above the others, never concluded, with "idle · last <sha> <time>" or a pulsing "landing". It logs
+conversation above the others, never concluded, with its state (`idle`, `working` or a pulsing `landing`), its queue and
+the age of its latest landing, and the landings it made folding under its row. It logs
 every submission as `ultimate.lander` entries, which carry no model message, so no model run in that conversation
 sees them: `queued`, `started`, each gate and its result, each step, each check with `passed`, `failed` or `flaky`, and the outcome (`landed`
 with `sha`, `commits`, `paths`, `flaky`, `pushed`, or `failed` with `reason` and the `output` tail). Each line is

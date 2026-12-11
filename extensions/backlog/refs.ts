@@ -1,5 +1,5 @@
 /** Read the Backlog task board, milestone progress and task details, and write the ledger through the CLI. Browser-safe. */
-import { actionRef } from '@ultimate/shared/extension-api.ts'
+import { actionRef, docRef } from '@ultimate/shared/extension-api.ts'
 
 export type TaskSummary = {
   id: string
@@ -26,13 +26,36 @@ export type TaskDetail = TaskSummary & {
   subtasks: string[]
 }
 
+/**
+ * What a task's place in the ledger adds to its summary. The board read has every task at once, so it counts both
+ * relations; a read of one task knows its own lists but not the status of the tasks it waits on.
+ */
+export type TaskRelations = {
+  /** The board tasks that name this task as their parent. */
+  subtasks: number
+  dependencies: number
+  /** The dependencies whose task holds the ledger's last configured status. */
+  dependenciesDone: number
+}
+
+export type BoardTask = TaskSummary & { relations: TaskRelations }
+
 export type Milestone = { id: string; title: string; done: number; total: number }
+
+/**
+ * The three statuses of the branch workflow, from the `backlog.workflow` setting: a branch on a task in `refine` refines
+ * it, a branch on a task in `implement` does it and moves it to `inProgress`, and the landing audit needs `inProgress`.
+ */
+export type Workflow = { refine: string; implement: string; inProgress: string }
 
 export type Board = {
   revision: string
   statuses: string[]
-  tasks: TaskSummary[]
+  /** The types the ledger configures, in its order, for the New task dialog. */
+  types: string[]
+  tasks: BoardTask[]
   milestones: Milestone[]
+  workflow: Workflow
 }
 
 export type ReadError = { state: 'missing-ledger' | 'missing-cli' | 'failed'; message: string }
@@ -66,6 +89,7 @@ export type WriteResult = {
 export type NewTask = {
   title: string
   description?: string
+  type?: string
   status?: string
   milestone?: string
 }
@@ -78,6 +102,38 @@ export type NewMilestone = { title: string }
 
 /** The milestone to remove, by ID or title. Its tasks keep the milestone value they have. */
 export type RemovedMilestone = { milestone: string }
+
+/** One finding of a landing audit that passed: a finding that does not block, or one the audit accepted. */
+export type AuditFinding = {
+  /** What the finding is about, such as `Criterion 3` or `extensions/my-app/server.ts`. */
+  subject: string
+  /** What the audit found. */
+  reason: string
+  /** Why the audit accepted a blocking finding, from the override reason; absent for a finding that never blocks. */
+  accepted?: string
+}
+
+/** The findings of a landing audit that passed with findings, for the landing cards of that submission. */
+export type AuditReport = {
+  task: string
+  /** The audit conversation. */
+  audit: number
+  findings: AuditFinding[]
+}
+
+/** The evidence a passed submission keeps until its landing can close the task. */
+export type ClosingAudit = {
+  task: string
+  ledger: string
+  summary?: string
+  criteria: { index: number; text: string; met: boolean; accepted?: string }[]
+}
+
+/**
+ * The reports of the landing audits that passed with findings, on the submitting conversation, by the entry the
+ * submit was made at (`sourceEntry` of the landing): every card of that submission shows them.
+ */
+export const AuditReportsDoc = docRef<Record<string, AuditReport>>('backlog.audit-reports')
 
 /** Return the current board or a reason why the ledger is not available. */
 export const BoardAction = actionRef<null, ReadResult<Board>>('backlog', 'board')

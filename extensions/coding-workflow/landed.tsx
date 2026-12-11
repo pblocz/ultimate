@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import { ChevronRightIcon } from 'lucide-react'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { events, formatAgo, useStore } from '@/sdk'
 import { reads, store } from '@/sdk/client'
 import type { ReadState } from '@/sdk/reads'
 import { RecentAction, TallyDoc } from '@ultimate/ext/lineage/ui.tsx'
-import { groupLandings, groupRange } from './landings.ts'
+import { groupLandings, groupRange, landedKeys } from './landings.ts'
 import type { Landing, LandingGroup } from './landings.ts'
 import { CommitCount } from '@ultimate/ext/workspaces/ui.tsx'
 import { FeatureTag } from '@ultimate/ext/conversations/ui.tsx'
-import { More, Section } from './section.tsx'
+import { More } from './section.tsx'
 import { useShell, useSidebarState } from '@ultimate/ext/sidebar/ui.tsx'
+import { LanderRow } from './lander.tsx'
+import type { LanderRowProps } from './lander.tsx'
 
 /**
  * The latest landings of every root (up to 20 each), newest first. Read again whenever a root's token count changes,
@@ -82,28 +86,82 @@ export function useLandings(roots: readonly number[]) {
 const FIRST = 5
 
 /**
- * The lander's Landed section, under its row: what shipped, newest first, every recent landing of one feature as one
- * row with their commits summed. A row opens the branch that landed it (else the root at its landing note); the commit
- * count opens the range in Review when the landings follow each other.
+ * A lander's row and, folding under it, what it landed: newest first, every recent landing of one feature as one row
+ * with their commits summed. The row carries the `Landed` toggle on its second line, so a click on it folds the list
+ * without opening the conversation. Each lander keys its own fold and `+N more` state, so two landers fold apart. A
+ * lander that landed nothing yet has no toggle and no list.
  */
-export function Landed({ landings, now }: { landings: readonly Landing[]; now: number }) {
-  const [all, setAll] = useSidebarState<boolean>('landedAll', false)
+export function Landed({
+  lander,
+  landings,
+  now,
+  row,
+}: {
+  /** The lander conversation: its id keys this list's state. */
+  lander: number
+  /** The landings that lander made. */
+  landings: readonly Landing[]
+  now: number
+  /** What the lander's row shows, without the fold toggle this section adds to it. */
+  row: Omit<LanderRowProps, 'toggle'>
+}) {
+  const keys = landedKeys(lander)
+  const [closed, setClosed] = useSidebarState<string[]>('closedSections', [])
+  const [all, setAll] = useSidebarState<Record<string, boolean>>('landedAll', {})
   const groups = groupLandings(landings)
-  if (!groups.length) return null
+  if (!groups.length) return <LanderRow {...row} />
+  const every = all[keys.all]
   return (
-    <Section count={groups.length} id="landed" label="Landed">
-      <ul className="flex flex-col">
-        {(all ? groups : groups.slice(0, FIRST)).map((group) => (
-          <LandedRow group={group} key={group.landings[0].entry} now={now} />
-        ))}
-      </ul>
-      {groups.length > FIRST && (
-        <More all={all} hidden={groups.length - FIRST} onToggle={() => setAll(!all)} />
-      )}
-    </Section>
+    <Collapsible
+      aria-label="Landed"
+      className="flex flex-col gap-px"
+      data-sidebar-section={keys.closed}
+      onOpenChange={(next) =>
+        setClosed((previous) => [
+          ...previous.filter((key) => key !== keys.closed),
+          ...(next ? [] : [keys.closed]),
+        ])
+      }
+      open={!closed.includes(keys.closed)}
+    >
+      <LanderRow {...row} toggle={<LandedToggle count={groups.length} />} />
+      <CollapsibleContent className="flex flex-col gap-px">
+        <ul className="flex flex-col">
+          {(every ? groups : groups.slice(0, FIRST)).map((group) => (
+            <LandedRow group={group} key={group.landings[0].entry} now={now} />
+          ))}
+        </ul>
+        {groups.length > FIRST && (
+          <More
+            all={every}
+            hidden={groups.length - FIRST}
+            onToggle={() => setAll({ ...all, [keys.all]: !every })}
+          />
+        )}
+      </CollapsibleContent>
+    </Collapsible>
   )
 }
 
+/** The `Landed` toggle on the lander row's second line: what it landed, and how many features that is. */
+function LandedToggle({ count }: { count: number }) {
+  return (
+    <CollapsibleTrigger
+      aria-label="What this lander landed"
+      className="group/landed flex shrink-0 cursor-pointer items-center gap-0.5 rounded-sm font-mono text-[10px] text-muted-foreground/70 outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+      data-landed-toggle
+    >
+      <ChevronRightIcon className="size-2.5 shrink-0 transition-transform group-data-[state=open]/landed:rotate-90" />
+      Landed
+      <span className="text-muted-foreground/60 tabular-nums">{count}</span>
+    </CollapsibleTrigger>
+  )
+}
+
+/**
+ * One row of what a lander landed: a feature's landings summed. A row opens the branch that landed it (else the root at
+ * its landing note); the commit count opens the range in Review when the landings follow each other.
+ */
 function LandedRow({ group, now }: { group: LandingGroup; now: number }) {
   const actions = useShell()
   const latest = group.landings[0]

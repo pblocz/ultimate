@@ -3,11 +3,19 @@
  * and the confirm step that precedes a removal. Every write reaches the ledger through an action, so the extension
  * stays its only writer, and each write returns the commit subject the surface reports. Browser-safe.
  */
-import { LoaderCircleIcon } from 'lucide-react'
+import {
+  BrainIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  CircleDotIcon,
+  CpuIcon,
+  LoaderCircleIcon,
+} from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { api, cn, errorMessage, getState, useAction, useModels } from '@/sdk'
 import {
   BranchDefaultsAction,
@@ -15,14 +23,26 @@ import {
   StartBranchAction,
 } from '@ultimate/ext/coding-workflow/ui.tsx'
 import type { BranchDefaults, BranchFolder } from '@ultimate/ext/coding-workflow/ui.tsx'
-import { runsOn, useFamilies } from '@ultimate/ext/models/ui.tsx'
+import {
+  FamilyDot,
+  familyOf,
+  modelIdOf,
+  runsOn,
+  thinkingOf,
+  useFamilies,
+} from '@ultimate/ext/models/ui.tsx'
+import type { FamiliesView } from '@ultimate/ext/models/ui.tsx'
 import { familyTitle } from '@ultimate/lib/families.ts'
 import { AddMilestoneAction, CreateTaskAction, LocationAction } from './refs.ts'
-import type { Milestone, TaskSummary, WriteResult } from './refs.ts'
+import type { Milestone, TaskSummary, Workflow, WriteResult } from './refs.ts'
 
 /** A text field and a native select look the same, as they do in the Automations form. */
 const input =
   'h-8 w-full min-w-0 rounded-md border border-input bg-transparent px-2.5 text-[13px] outline-none placeholder:text-muted-foreground/60 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40'
+
+/** A choice that opens a list wears the input frame, with the composer's mono text and a chevron at its end. */
+const choice =
+  'flex h-8 w-full min-w-0 items-center gap-1.5 rounded-md border border-input bg-transparent px-2.5 text-left font-mono text-[11.5px] transition-colors outline-none hover:bg-accent focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60'
 
 /** One column that may shrink: a long milestone title or folder name must not widen the dialog. */
 const dialogBody =
@@ -126,40 +146,51 @@ function FormDialog({
   )
 }
 
-/** "New task": a title, a description, the status it starts in and an optional milestone. */
+/** "New task": a title, a description, the type and status it starts in and an optional milestone. */
 export function NewTaskDialog({
   open,
   close,
   statuses,
+  types,
   milestones,
   onWrote,
 }: {
   open: boolean
   close: () => void
   statuses: string[]
+  types: string[]
   milestones: Milestone[]
   onWrote: (result: WriteResult) => void
 }) {
   return (
     <FormDialog close={close} open={open}>
-      <NewTaskForm close={close} milestones={milestones} onWrote={onWrote} statuses={statuses} />
+      <NewTaskForm
+        close={close}
+        milestones={milestones}
+        onWrote={onWrote}
+        statuses={statuses}
+        types={types}
+      />
     </FormDialog>
   )
 }
 
 function NewTaskForm({
   statuses,
+  types,
   milestones,
   close,
   onWrote,
 }: {
   statuses: string[]
+  types: string[]
   milestones: Milestone[]
   close: () => void
   onWrote: (result: WriteResult) => void
 }) {
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
+  const [type, setType] = useState('')
   const [status, setStatus] = useState(statuses[0] ?? '')
   const [milestone, setMilestone] = useState('')
   const { pending, failure, run } = useWrite((result) => {
@@ -171,6 +202,7 @@ function NewTaskForm({
       api.action(CreateTaskAction, {
         title,
         ...(description.trim() ? { description } : {}),
+        ...(type ? { type } : {}),
         ...(status ? { status } : {}),
         ...(milestone ? { milestone } : {}),
       }),
@@ -211,6 +243,21 @@ function NewTaskForm({
           />
         </Field>
         <div className="grid grid-cols-2 gap-2">
+          <Field htmlFor="backlog-new-task-type" label="Type">
+            <select
+              className={input}
+              id="backlog-new-task-type"
+              onChange={(event) => setType(event.target.value)}
+              value={type}
+            >
+              <option value="">None</option>
+              {types.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </Field>
           <Field htmlFor="backlog-new-task-status" label="Status">
             <select
               className={input}
@@ -225,22 +272,22 @@ function NewTaskForm({
               ))}
             </select>
           </Field>
-          <Field htmlFor="backlog-new-task-milestone" label="Milestone">
-            <select
-              className={input}
-              id="backlog-new-task-milestone"
-              onChange={(event) => setMilestone(event.target.value)}
-              value={milestone}
-            >
-              <option value="">None</option>
-              {milestones.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.title}
-                </option>
-              ))}
-            </select>
-          </Field>
         </div>
+        <Field htmlFor="backlog-new-task-milestone" label="Milestone">
+          <select
+            className={input}
+            id="backlog-new-task-milestone"
+            onChange={(event) => setMilestone(event.target.value)}
+            value={milestone}
+          >
+            <option value="">None</option>
+            {milestones.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.title}
+              </option>
+            ))}
+          </select>
+        </Field>
       </div>
       <Footer
         cancel={close}
@@ -328,17 +375,22 @@ function NewMilestoneForm({
  */
 export function StartBranchDialog({
   task,
+  workflow,
   open,
   close,
   onStarted,
 }: {
   task: TaskSummary | null
+  /** The board's workflow statuses, which the dialog names; a start is offered only once the board has them. */
+  workflow: Workflow | undefined
   open: boolean
   close: () => void
   onStarted: (id: number) => void
 }) {
-  if (!open || !task) return null
-  return <StartBranchSession close={close} onStarted={onStarted} task={task} />
+  if (!open || !task || !workflow) return null
+  return (
+    <StartBranchSession close={close} onStarted={onStarted} task={task} workflow={workflow} />
+  )
 }
 
 /**
@@ -353,12 +405,212 @@ function preferredFolder(
   return (checkout ? folders.find((folder) => folder.path === checkout) : undefined) ?? folders[0]
 }
 
+/** One row of the two lists below, as the composer's picker draws its rows. */
+const listRow =
+  'flex w-full items-center gap-2 rounded-sm px-2 py-1 text-left text-[12px] transition-colors hover:bg-accent'
+
+/** The list the family trigger opens: the coordinator's own family, then every family that runs a model. */
+function FamilyList({
+  current,
+  families,
+  onChoose,
+}: {
+  /** The family the answer resolves to, which the list checks. */
+  current: string | undefined
+  families: FamiliesView | undefined
+  onChoose: (family: string | undefined) => void
+}) {
+  // A family that runs no model says nothing about what a branch started on it would run.
+  const named = (families?.families ?? []).filter((candidate) => runsOn(candidate))
+  return (
+    <>
+      <div className="px-2 pt-1 pb-1.5 section-label">Model family</div>
+      <button className={listRow} data-family="" onClick={() => onChoose(undefined)} type="button">
+        <CircleDotIcon className="size-3.5 text-muted-foreground" />
+        <span className="shrink-0 font-sans text-foreground">Coordinator default</span>
+        <span className="ml-auto truncate pl-3 text-[11px] text-muted-foreground">
+          clears the family and thinking chosen here
+        </span>
+      </button>
+      {named.map((candidate) => (
+        <button
+          aria-pressed={current === candidate.name}
+          className={listRow}
+          data-family={candidate.name}
+          key={candidate.name}
+          onClick={() => onChoose(candidate.name)}
+          type="button"
+        >
+          <CheckIcon className={cn('size-3.5', current === candidate.name ? 'text-brand' : 'opacity-0')} />
+          <FamilyDot color={candidate.color} />
+          <span className="shrink-0 font-sans text-foreground">{familyTitle(candidate.name)}</span>
+          <span className="ml-auto truncate pl-3 text-[11px] text-muted-foreground">
+            {[modelIdOf(runsOn(candidate)!), thinkingOf(candidate)].filter(Boolean).join(' · ')}
+          </span>
+        </button>
+      ))}
+    </>
+  )
+}
+
+/** The list the thinking trigger opens: the levels the model the choices resolve to supports. */
+function ThinkingList({
+  current,
+  levels,
+  onChoose,
+}: {
+  current: string
+  levels: string[]
+  onChoose: (level: string) => void
+}) {
+  return (
+    <>
+      <div className="px-2 pt-1 pb-1.5 section-label">Thinking</div>
+      {levels.map((candidate) => (
+        <button
+          aria-pressed={candidate === current}
+          className={cn(listRow, candidate === current && 'text-brand')}
+          data-level={candidate}
+          key={candidate}
+          onClick={() => onChoose(candidate)}
+          type="button"
+        >
+          <CheckIcon className={cn('size-3.5', candidate !== current && 'opacity-0')} />
+          {candidate}
+        </button>
+      ))}
+    </>
+  )
+}
+
+/**
+ * The family a branch would run as, with the composer's dot and label: its title, then the model behind it. Its list is
+ * the composer's picker rows without a search field. `answer` is absent until the dialog's first read answers.
+ */
+function FamilyChoice({
+  answer,
+  onChange,
+}: {
+  answer: BranchDefaults | undefined
+  /** The family the branch runs as, or undefined for the coordinator's own family and level. */
+  onChange: (family: string | undefined) => void
+}) {
+  const families = useFamilies()
+  const [open, setOpen] = useState(false)
+  const model = answer?.model
+  const family = familyOf(families, model, answer?.thinkingLevel, answer?.family)
+  const choose = (name: string | undefined) => {
+    onChange(name)
+    setOpen(false)
+  }
+  const label =
+    family && model
+      ? `${familyTitle(family.name)} (${model.provider}/${model.modelId})`
+      : model
+        ? `${model.provider}/${model.modelId}`
+        : 'no model'
+  return (
+    <Popover onOpenChange={setOpen} open={open}>
+      <PopoverTrigger asChild>
+        <button
+          aria-label="Model family"
+          className={choice}
+          disabled={!answer}
+          title={!answer ? 'Loading model' : label}
+          type="button"
+        >
+          {family && model ? (
+            <FamilyDot className="mx-0.5" color={family.color} />
+          ) : (
+            <CpuIcon className="size-3.5 shrink-0" />
+          )}
+          <span
+            className={cn(
+              'flex min-w-0 items-baseline',
+              !answer ? undefined : model ? 'text-foreground/85' : 'text-warning',
+            )}
+          >
+            {!answer ? (
+              'model…'
+            ) : family && model ? (
+              <>
+                <span className="shrink-0">{familyTitle(family.name)}</span>
+                <span className="truncate text-muted-foreground">
+                  {` (${model.provider}/${model.modelId})`}
+                </span>
+              </>
+            ) : model ? (
+              <span className="truncate">{`${model.provider}/${model.modelId}`}</span>
+            ) : (
+              'no model'
+            )}
+          </span>
+          <ChevronDownIcon className="ml-auto size-3 shrink-0 text-muted-foreground" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-[var(--radix-popper-anchor-width)] p-1 font-mono">
+        <FamilyList current={family?.name} families={families} onChoose={choose} />
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/**
+ * The level a branch would run at: the composer's brain, in the brand color unless the branch thinks not at all, and
+ * the levels of the model the choices resolve to.
+ */
+function ThinkingChoice({
+  disabled,
+  level,
+  levels,
+  loading,
+  onChange,
+}: {
+  /** A changed choice is being read: the held answer names the level of the family the user left. */
+  disabled: boolean
+  level: string
+  levels: string[]
+  loading: boolean
+  onChange: (level: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const choose = (next: string) => {
+    onChange(next)
+    setOpen(false)
+  }
+  const thinking = !loading && level !== 'off'
+  return (
+    <Popover onOpenChange={setOpen} open={open}>
+      <PopoverTrigger asChild>
+        <button
+          aria-label="Thinking"
+          className={choice}
+          disabled={disabled}
+          title={loading ? 'Loading thinking level' : 'Thinking level'}
+          type="button"
+        >
+          <BrainIcon className={cn('size-3.5 shrink-0', thinking && 'text-brand')} />
+          <span className={cn('truncate', thinking && 'text-foreground/85')}>
+            {loading ? 'thinking…' : level}
+          </span>
+          <ChevronDownIcon className="ml-auto size-3 shrink-0 text-muted-foreground" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-[var(--radix-popper-anchor-width)] p-1 font-mono">
+        <ThinkingList current={level} levels={levels} onChoose={choose} />
+      </PopoverContent>
+    </Popover>
+  )
+}
+
 function StartBranchSession({
   task,
+  workflow,
   close,
   onStarted,
 }: {
   task: TaskSummary
+  workflow: Workflow
   close: () => void
   onStarted: (id: number) => void
 }) {
@@ -382,7 +634,6 @@ function StartBranchSession({
     { onError: inline },
   )
   const models = useModels()
-  const families = useFamilies()
   const list = folders.error ? undefined : folders.data
   const reading = folders.loading || location.loading
   const selected =
@@ -400,10 +651,6 @@ function StartBranchSession({
   )
   // The level the answer holds is the one the branch runs at: a family brings its own, and a chosen level comes back.
   const thinking = answer?.thinkingLevel ?? 'off'
-  // The line names what the answer here resolves to: a held answer is out of date for the family just chosen.
-  const shown = defaults.data?.model
-  // Every family that runs a model can start a branch; one that runs none says nothing about what would start.
-  const named = (families?.families ?? []).filter((candidate) => runsOn(candidate)).map((c) => c.name)
   // The composer's own check, so the Board never starts what the composer would refuse.
   const blocked = reading
     ? 'Reading the folders…'
@@ -468,77 +715,75 @@ function StartBranchSession({
         </div>
         <dl className="space-y-1.5 text-[12px] leading-snug">
           <div className="flex gap-2">
-            <dt className="shrink-0 font-mono text-[11px] text-muted-foreground">To refine</dt>
+            <dt className="shrink-0 font-mono text-[11px] text-muted-foreground">
+              {workflow.refine}
+            </dt>
             <dd className="min-w-0">
               Starts a refinement branch: it refines the task and writes no code.
             </dd>
           </div>
           <div className="flex gap-2">
-            <dt className="shrink-0 font-mono text-[11px] text-muted-foreground">To implement</dt>
+            <dt className="shrink-0 font-mono text-[11px] text-muted-foreground">
+              {workflow.implement}
+            </dt>
             <dd className="min-w-0">
-              Starts an implementation branch: it does the approved task and moves it to In progress.
+              Starts an implementation branch: it does the approved task and moves it to{' '}
+              {workflow.inProgress}.
             </dd>
           </div>
         </dl>
         <Field htmlFor="backlog-start-branch-folder" label="Folder">
-          <select
-            className={input}
-            disabled={reading}
-            id="backlog-start-branch-folder"
-            onChange={(event) => setChosen(event.target.value)}
-            value={selected?.path ?? ''}
-          >
-            {(list ?? [{ path: '', name: 'Project root' }]).map((folder) => (
-              <option key={folder.path} value={folder.path}>
-                {folder.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <div className={cn('grid gap-2', model?.reasoning ? 'grid-cols-2' : 'grid-cols-1')}>
-          <Field htmlFor="backlog-start-branch-family" label="Model family">
+          {/* The dialog's own chevron, so the folder and the two controls below it open the same way. */}
+          <div className="relative">
             <select
-              className={input}
-              id="backlog-start-branch-family"
-              onChange={(event) => {
-                // Another family brings its own level, which the answer reports once it is read.
-                setFamily(event.target.value || undefined)
-                setLevel(undefined)
-              }}
-              value={family ?? ''}
+              className={cn(input, 'appearance-none pr-7')}
+              disabled={reading}
+              id="backlog-start-branch-folder"
+              onChange={(event) => setChosen(event.target.value)}
+              value={selected?.path ?? ''}
             >
-              <option value="">Coordinator default</option>
-              {named.map((name) => (
-                <option key={name} value={name}>
-                  {familyTitle(name)}
+              {(list ?? [{ path: '', name: 'Project root' }]).map((folder) => (
+                <option key={folder.path} value={folder.path}>
+                  {folder.name}
                 </option>
               ))}
             </select>
-          </Field>
-          {model?.reasoning && (
-            <Field htmlFor="backlog-start-branch-thinking" label="Thinking">
-              <select
-                className={input}
+            {/* 11px is the two controls' own 1px border plus their 2.5 padding, so all three chevrons line up. */}
+            <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-[11px] size-3 -translate-y-1/2 text-muted-foreground" />
+          </div>
+        </Field>
+        <div className="flex flex-col gap-1.5">
+          <span
+            className="text-[12.5px] font-medium text-foreground/90"
+            id="backlog-start-branch-model"
+          >
+            Model
+          </span>
+          <div
+            aria-labelledby="backlog-start-branch-model"
+            className="flex flex-col gap-2"
+            role="group"
+          >
+            <FamilyChoice
+              answer={answer}
+              onChange={(next) => {
+                // Another family brings its own level, which the answer reports once it is read.
+                setFamily(next)
+                setLevel(undefined)
+              }}
+            />
+            {(!answer || model?.reasoning) && (
+              <ThinkingChoice
                 // A held answer carries the level of the family the user has already left: take no level from it.
                 disabled={defaults.loading}
-                id="backlog-start-branch-thinking"
-                onChange={(event) => setLevel(event.target.value)}
-                value={thinking}
-              >
-                {model.thinkingLevels.map((choice) => (
-                  <option key={choice} value={choice}>
-                    {choice}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          )}
+                level={thinking}
+                levels={model?.thinkingLevels ?? []}
+                loading={!answer}
+                onChange={setLevel}
+              />
+            )}
+          </div>
         </div>
-        {shown && (
-          <p className="text-[12px] leading-snug text-muted-foreground">
-            Runs on {shown.provider}/{shown.modelId} at thinking {thinking}.
-          </p>
-        )}
         {folders.error && (
           <p className="text-[12px] leading-snug text-error" role="alert">
             {errorMessage(folders.error)} The branch starts at the project root.

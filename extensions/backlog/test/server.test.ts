@@ -13,7 +13,13 @@ import { exec } from '@ultimate/lib/exec.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { temp } from '@ultimate/test/helpers.ts'
 import { describe, expect, it, vi } from 'vitest'
-import backlogExtension, { actions, backlogTool } from '../server.ts'
+import { auditGate, blockMessage, decide, noteText, parseAudit } from '../audit.ts'
+import backlogExtension, {
+  actions,
+  backlogTool,
+  DEFAULT_WORKFLOW,
+  workflowOf,
+} from '../server.ts'
 import type { WriteResult } from '../refs.ts'
 
 vi.mock('@ultimate/lib/exec.ts', async (original) => ({
@@ -51,6 +57,8 @@ const detail = {
 const reads: Record<string, string> = {
   'task list --json': JSON.stringify({ kind: 'task-list', tasks: [summary] }),
   'config get statuses': 'Ready, Building, Done\n',
+  // `migration` is not one of the eight types the CLI lists by default.
+  'config get types': 'bug, feature, migration\n',
   'milestone list --show-completed --plain':
     'Active milestones (1):\n  m-2: First: read only (1/3 done)\n\nCompleted milestones (1):\n  m-1: Setup (2/2 done)\n',
   'task view WORK-1.2 --json': JSON.stringify({
@@ -196,7 +204,11 @@ const noChange: Script = () => 'Updated task WORK-1.2\n'
 /** The writes the board's actions run: each one changes the ledger as the CLI does, and says so. */
 const boardWrites: Script = async (args, cwd) => {
   const line = args.join(' ')
-  if (line === 'task create A new task -d Why it exists -s In Progress -m m-0') {
+  // A create that leaves Type at None sends no `--type`.
+  if (
+    line === 'task create A new task -d Why it exists --type epic -s In Progress -m m-0' ||
+    line === 'task create A new task -d Why it exists -s In Progress -m m-0'
+  ) {
     await writeFile(join(cwd, 'tasks', 'work-2 - A-new-task.md'), 'A new task.\n')
     return 'Created task WORK-2\nFile: tasks/work-2 - A-new-task.md\n'
   }
@@ -254,15 +266,61 @@ describe('Backlog reads', () => {
     })
   })
 
+  it('returns the configured types in the ledger order, a type outside the defaults included', async () => {
+    const { ctx } = await fixture('relative')
+    await expect(actions.board(null, ctx)).resolves.toMatchObject({
+      state: 'ready',
+      data: { types: ['bug', 'feature', 'migration'] },
+    })
+  })
+
+  it('marks the subtasks and the Done dependencies of every task from the one list call', async () => {
+    const { ctx } = await fixture()
+    const original = reads['task list --json']
+    const tasks = [
+      {
+        ...summary,
+        id: 'WORK-1',
+        status: 'Building',
+        dependencies: ['WORK-2', 'WORK-4', 'WORK-3'],
+      },
+      { ...summary, id: 'WORK-2', status: 'Done' },
+      // The ledger does not configure Shipped, so it counts as not Done, though it is the board's last status.
+      { ...summary, id: 'WORK-3', status: 'Shipped' },
+      { ...summary, id: 'WORK-4', status: 'Done' },
+      { ...summary, id: 'WORK-1.1', parentTaskId: 'WORK-1' },
+      { ...summary, id: 'WORK-1.2', parentTaskId: 'WORK-1' },
+    ]
+    reads['task list --json'] = JSON.stringify({ kind: 'task-list', tasks })
+    try {
+      await expect(actions.board(null, ctx)).resolves.toMatchObject({
+        state: 'ready',
+        data: {
+          statuses: ['Ready', 'Building', 'Done', 'Shipped'],
+          tasks: [
+            { id: 'WORK-1', relations: { subtasks: 2, dependencies: 3, dependenciesDone: 2 } },
+            { id: 'WORK-2', relations: { subtasks: 0, dependencies: 0, dependenciesDone: 0 } },
+            { id: 'WORK-3', relations: { subtasks: 0, dependencies: 0, dependenciesDone: 0 } },
+            { id: 'WORK-4', relations: { subtasks: 0, dependencies: 0, dependenciesDone: 0 } },
+            { id: 'WORK-1.1', relations: { subtasks: 0, dependencies: 0, dependenciesDone: 0 } },
+            { id: 'WORK-1.2', relations: { subtasks: 0, dependencies: 0, dependenciesDone: 0 } },
+          ],
+        },
+      })
+    } finally {
+      reads['task list --json'] = original
+    }
+  })
+
   it('skips the CLI for an unchanged ledger and detects an in-place task edit', async () => {
     const { ctx, exec: fake, file } = await fixture()
     const before = await actions.board(null, ctx)
     expect(await actions.board(null, ctx)).toEqual(before)
-    expect(cliCalls(fake)).toHaveLength(3)
+    expect(cliCalls(fake)).toHaveLength(4)
     await writeFile(file, 'task after edit')
     const after = await actions.board(null, ctx)
     expect(after).not.toEqual(before)
-    expect(cliCalls(fake)).toHaveLength(6)
+    expect(cliCalls(fake)).toHaveLength(8)
   })
 
   it('returns the selected subtask and no local source path', async () => {
@@ -667,7 +725,7 @@ describe('Backlog task branch starts', () => {
 })
 
 describe('Backlog board writes', () => {
-  it('starts a task with the status and the milestone the board asked for, and reports its ID', async () => {
+  it('starts a task with the type, status and milestone the board asked for, and reports its ID', async () => {
     const root = await repository()
     await ledgerIn(root)
     const ctx = actionContext(hostFor(root), runner(boardWrites))
@@ -677,6 +735,7 @@ describe('Backlog board writes', () => {
         {
           title: 'A new task',
           description: 'Why it exists',
+          type: 'epic',
           status: 'In Progress',
           milestone: 'm-0',
         },
@@ -814,6 +873,9 @@ describe('Backlog board writes', () => {
     expect(() => actions.createTask({ title: 'A task', status: ' -s' }, ctx)).toThrow(
       'status must not start with "-"',
     )
+    expect(() => actions.createTask({ title: 'A task', type: ' --type' }, ctx)).toThrow(
+      'type must not start with "-"',
+    )
     expect(() => actions.archiveTask({ id: '../etc' }, ctx)).toThrow('Expected a Backlog task ID')
     expect(() => actions.addMilestone({}, ctx)).toThrow('title is a non-empty text value')
     expect(() => actions.removeMilestone({ milestone: ' ' }, ctx)).toThrow(
@@ -822,5 +884,165 @@ describe('Backlog board writes', () => {
     // Every one of those was refused before the CLI ran.
     expect(script).not.toHaveBeenCalled()
     expect((await git(root, 'rev-parse', 'HEAD')).trim()).toBe(head)
+  })
+})
+
+describe('Backlog workflow statuses', () => {
+  const settings = (backlog: unknown) => ({
+    projectSettings: async () => ({ backlog }) as Awaited<ReturnType<ExtensionHost['projectSettings']>>,
+  })
+
+  it('reads backlog.workflow and keeps the default for each unset or blank status', async () => {
+    expect(await workflowOf(settings(undefined))).toEqual(DEFAULT_WORKFLOW)
+    expect(DEFAULT_WORKFLOW).toEqual({
+      refine: 'To refine',
+      implement: 'To implement',
+      inProgress: 'In progress',
+    })
+    expect(
+      await workflowOf(settings({ workflow: { refine: 'Idea', implement: ' ', inProgress: 3 } })),
+    ).toEqual({ refine: 'Idea', implement: 'To implement', inProgress: 'In progress' })
+    expect(
+      await workflowOf(
+        settings({ workflow: { refine: 'Idea', implement: 'Ready', inProgress: 'Doing' } }),
+      ),
+    ).toEqual({ refine: 'Idea', implement: 'Ready', inProgress: 'Doing' })
+  })
+})
+
+describe('Backlog landing audit', () => {
+  const block = (data: unknown) => `Summary.\n\n\`\`\`json\n${JSON.stringify(data, null, 2)}\n\`\`\`\n`
+  const clean = {
+    evidence: [
+      { criterion: 1, met: true, reason: 'Commit a1 ran the test.' },
+      { criterion: 2, met: true, reason: 'Commit a2 ran the test.' },
+    ],
+    scope: { extra: [], unchanged: [] },
+    accepted: [],
+  }
+
+  it('reads the last JSON block, and makes a missing or invalid block a technical error', () => {
+    expect(parseAudit(`An example: \`\`\`json\n{}\n\`\`\`\n${block(clean)}`, [1, 2])).toEqual(clean)
+    // No block, no JSON, the wrong shape: each throws, which the lander records as a technical error.
+    expect(() => parseAudit('All criteria are met.', [1, 2])).toThrow('no fenced JSON block')
+    expect(() => parseAudit('```json\n{ evidence: [] }\n```', [1, 2])).toThrow('not valid JSON')
+    expect(() => parseAudit(block([]), [1, 2])).toThrow('must be an object')
+    expect(() =>
+      parseAudit(block({ ...clean, evidence: clean.evidence.slice(0, 1) }), [1, 2]),
+    ).toThrow('no verdict for criteria 2')
+    expect(() =>
+      parseAudit(block({ ...clean, evidence: [...clean.evidence, clean.evidence[0]] }), [1, 2]),
+    ).toThrow('more than once')
+    expect(() => parseAudit(block({ ...clean, scope: { extra: [] } }), [1, 2])).toThrow(
+      'scope.unchanged must be an array',
+    )
+    // With an override reason, an accepted finding names an unmet criterion or an extra file: a met criterion is not a
+    // finding. Without one, the list is ignored, as the gate ignores it.
+    const stray = block({ ...clean, accepted: [{ criterion: 1, reason: 'Fine.' }] })
+    expect(() => parseAudit(stray, [1, 2], true)).toThrow(
+      'accepted[0] must name an unmet criterion or an extra file',
+    )
+    expect(parseAudit(stray, [1, 2]).accepted).toEqual([])
+  })
+
+  it('keeps the closing summary when present without requiring it for the verdict', () => {
+    const closingSummary = 'The export works. The tests passed.'
+    expect(parseAudit(block({ ...clean, summary: ` ${closingSummary} ` }), [1, 2])).toEqual({
+      ...clean,
+      summary: closingSummary,
+    })
+    for (const absent of [undefined, '  ', 42]) {
+      expect(parseAudit(block({ ...clean, summary: absent }), [1, 2])).toEqual(clean)
+    }
+  })
+
+  const findings = {
+    evidence: [
+      { criterion: 1, met: true, reason: 'Commit a1 ran the test.' },
+      { criterion: 2, met: false, reason: 'No source shows the check.' },
+    ],
+    scope: {
+      extra: [{ file: 'src/extra.ts', reason: 'The Files list does not name it.' }],
+      unchanged: ['docs/export.md'],
+    },
+    accepted: [
+      { criterion: 2, reason: 'The check runs after the landing.' },
+      { file: 'src/extra.ts', reason: 'The task notes add it.' },
+    ],
+  }
+
+  it('blocks unmet criteria and extra files, and names each with the audit conversation', () => {
+    const verdict = parseAudit(block(findings), [1, 2])
+    // Without an override reason, an accepted finding still blocks; a listed file that did not change never blocks.
+    const { blocking, passing } = decide(verdict)
+    expect(blocking.map((finding) => finding.subject)).toEqual(['Criterion 2', 'src/extra.ts'])
+    expect(passing).toEqual([
+      {
+        subject: 'docs/export.md',
+        reason: 'In the Files list, but the submit does not change it.',
+      },
+    ])
+    const message = blockMessage('TASK-1', 41, blocking)
+    expect(message).toContain('Task audit #41 of TASK-1 blocked the submit')
+    expect(message).toContain('- Criterion 2: No source shows the check.')
+    expect(message).toContain('- src/extra.ts: Not in the Files list: The Files list does not name it.')
+  })
+
+  it('passes the findings the audit accepts for an override reason, with their reasons', () => {
+    const { blocking, passing } = decide(parseAudit(block(findings), [1, 2], true), 'Approved.')
+    expect(blocking).toEqual([])
+    expect(passing.map((finding) => [finding.subject, finding.accepted])).toEqual([
+      ['Criterion 2', 'The check runs after the landing.'],
+      ['src/extra.ts', 'The task notes add it.'],
+      ['docs/export.md', undefined],
+    ])
+    const note = noteText({ task: 'TASK-1', audit: 41, findings: passing })
+    expect(note).toContain('Task audit #41 of TASK-1 passed with findings')
+    expect(note).toContain('Accepted: The check runs after the landing.')
+  })
+
+  it('blocks by code a task that is missing, archived or not in progress, and passes without a link', async () => {
+    const task = (fields: Record<string, unknown>) => ({
+      root: '/ledger',
+      task: { ...detail, id: 'TASK-1', status: 'In progress', archived: false, ...fields },
+    })
+    const run = (
+      link: { id: string; kind: string } | undefined,
+      found: ReturnType<typeof task> | undefined,
+      overrideReason?: string,
+    ) =>
+      auditGate({} as ExtensionHost, {
+        link: async () => link,
+        task: async () => found,
+        workflow: async () => DEFAULT_WORKFLOW,
+      })({
+        submissionId: 's1',
+        conversationId: 5,
+        sourceEntry: 9,
+        source: '/project',
+        target: 'main',
+        tip: 'abc',
+        divergence: 'None',
+        ...(overrideReason ? { overrideReason } : {}),
+        signal: new AbortController().signal,
+      })
+    const implementation = { id: 'TASK-1', kind: 'implementation' }
+    expect(await run(undefined, undefined)).toEqual({ result: 'passed' })
+    expect(await run({ id: 'TASK-1', kind: 'refinement' }, undefined)).toEqual({
+      result: 'passed',
+    })
+    expect(await run(implementation, undefined)).toEqual({
+      result: 'blocked',
+      message: 'Task TASK-1 is not in the ledger.',
+    })
+    expect(await run(implementation, task({ archived: true }))).toEqual({
+      result: 'blocked',
+      message: 'Task TASK-1 is archived.',
+    })
+    // The override reason is the agent's to read: the status check ignores it.
+    expect(await run(implementation, task({ status: 'Done' }), 'It is done.')).toEqual({
+      result: 'blocked',
+      message: 'Task TASK-1 has status Done. The audit needs In progress.',
+    })
   })
 })

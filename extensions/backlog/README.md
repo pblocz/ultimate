@@ -16,6 +16,37 @@ The Ultimate host needs the `backlog` executable and an existing ledger. The def
 }
 ```
 
+## A card's marks
+
+A card shows the number of tasks it groups and how many of the tasks it waits on are Done. The marks sit after the acceptance criteria count and before the milestone, in the row's own size and colour. The subtask mark counts every board task that names this task as its parent. The dependency mark reads the dependencies whose task holds the ledger's last configured status, the status a close moves a task to. A task with neither shows no mark. The detail view header shows the same marks; its Dependencies and Subtasks sections stay as they are.
+
+The board read counts both relations from its one `backlog task list --json` call, so a card adds no CLI call. A task the list does not hold, such as an archived one, counts as neither a subtask nor a Done dependency.
+
+## Workflow statuses
+
+Three statuses drive the branch workflow. `backlog.workflow` names them, and each one that is unset or blank keeps its default:
+
+| Key          | Default        | What it does                                                                              |
+| ------------ | -------------- | ----------------------------------------------------------------------------------------- |
+| `refine`     | `To refine`    | A branch on a task in this status is a refinement branch.                                 |
+| `implement`  | `To implement` | A branch on a task in this status is an implementation branch.                            |
+| `inProgress` | `In progress`  | An implementation start moves the task to this status, and the landing audit requires it. |
+
+```json
+{
+  "backlog": {
+    "root": "planning/backlog",
+    "workflow": { "refine": "Idea", "implement": "Ready", "inProgress": "Doing" }
+  }
+}
+```
+
+A project can use different status names without a source change. The server, the board, and the `branch` tool help use the same setting so the controls and checks use the same names. The branch start, the start reactor, and the landing audit read the setting on the server. The `board` action returns the statuses as `workflow`. A settings change reloads the extension, so the tool help follows it. The ledger must configure each status in its `config.yml`.
+
+The skills in `skills/` use the default names. They do not insert setting values into the skill text at runtime. This keeps the default instructions simple. If a project uses other statuses, give it copies of the `ledger` and `refine-task` skills with its status names. Put the copies in the project's `.ultimate/skills/` with the same names so they replace the bundled skills.
+
+The rest of this README uses the default names.
+
 The surface checks for changes every two seconds while it is visible. It calls the CLI again only when the ledger files change. A write goes through the CLI as well, and the board refreshes at once with the commit subject the write recorded. The task mention chip stays a read-only view of the board: it never writes the ledger.
 
 ## Starting a branch from the board
@@ -29,9 +60,9 @@ The dialog names the task and explains both kinds. The status the ledger holds w
 
 The **Folder** picker lists the project's folders in the order of the `folders` setting. The dialog opens on the ledger's checkout when that folder is listed, else on Project root. It reads the list again when the window takes the focus, and a folder the list still holds stays chosen. If the list fails, the dialog shows the reason and starts at Project root.
 
-The **Model family** picker offers `Coordinator default` first, then each family that runs a model, in the order the models extension lists them. A family brings its own thinking level. The **Thinking** picker appears when the model the choices resolve to reasons, and offers that model's levels. Both pickers follow the composer's Branch mode: a family change reads the defaults again and drops a chosen level, a level change reads them again with the family, and a line under the pickers names the model and the level: `Runs on <provider>/<modelId> at thinking <level>.` A family whose model has no login here keeps Start disabled with the reason `coding-workflow.branchDefaults` gives. The dialog offers no login control.
+The **Folder** choice opens with the dialog's own chevron. The **Model** label names the two controls below it, which open with the same chevron. The **Model family** control shows the family the dialog reads, with the models extension's color dot and the model behind it: `Family title (provider/modelId)`. Its list offers `Coordinator default` first, then each family that runs a model, in the order the models extension lists them. Each family row shows its color dot, its title, and the model and level it runs as `modelId · level`. The **Thinking** control appears when the model the choices resolve to reasons: it shows a brain icon in the brand color unless the level is `off`, and the level. Its list offers that model's levels. Both lists check the choice the dialog reads. Both controls follow the composer's Branch mode: a family change reads the defaults again and drops a chosen level, and a level change reads them again with the family. A family whose model has no login here keeps Start disabled with the reason `coding-workflow.branchDefaults` gives. The dialog offers no login control. Before the first answer arrives, both controls are disabled and read `model…` and `thinking…`.
 
-Start stays disabled until the folder list and the ledger's location are read, and while a changed choice is read. It stays disabled too while the coordinator's model check finds no model. The dialog says what it waits for and why it cannot start.
+Start stays disabled until the folder list and the ledger's location are read, and while a changed choice is read. It stays disabled too while the coordinator's model check finds no model. The dialog says what it waits for and why it cannot start. While a changed choice is read, the family control takes another choice and the level control waits.
 
 Start sends `Start work on ledger task ULT-n.` to `coding-workflow.startBranch` with `settings: {task: 'ULT-n'}`, the folder it shows, and the family and level you chose. Project root sends no `path`, no chosen family or level is left out, and the dialog sends no `starter`. After the start, the branch opens on the Agent surface. If you went to another surface while the branch starts, you stay there. A failed start keeps the dialog open, shows its reason, and keeps the folder, family and level you chose. A start that runs cannot be cancelled or sent twice. Each opening starts on `Coordinator default` and its own level: the dialog keeps no choice for the next task.
 
@@ -45,7 +76,7 @@ The `location` action reports `ledger`, `checkout` and `branch` for the current 
 
 The board writes through four actions in `refs.ts`. Each action uses the CLI and returns the commit subject.
 
-- `createTask {title, description?, status?, milestone?}` with **New task**: `backlog task create`. The board opens the new task, using the ID the CLI printed.
+- `createTask {title, description?, type?, status?, milestone?}` with **New task**: `backlog task create`. The dialog offers None first, then the types that `backlog config get types` reports, in the ledger's order. It passes a chosen type with `--type`, and leaves it out for None. The board opens the new task, using the ID the CLI printed.
 - `archiveTask {id}` with **Archive** in the detail view: `backlog task archive`. The task leaves the board, and the ledger keeps its ID, its record and its links. An archived task stays out of the board, so the surface offers no restore: `backlog task restore` in a terminal brings it back.
 - `addMilestone {title}` with **New milestone**: `backlog milestone add`.
 - `removeMilestone {milestone}` with the removal on a milestone row: `backlog milestone remove <name> --task-handling keep`. The milestone leaves the board and the ledger archives it. Its tasks stay, and each one keeps the milestone value it has, so the board shows that task's milestone ID as a reference the ledger no longer lists.
@@ -81,7 +112,7 @@ Only the ledger folder is committed, so pending changes of other paths stay as t
 
 The read actions take no ledger write:
 
-- `board` returns the status columns, the tasks and the milestone progress.
+- `board` returns the status columns, the types the ledger configures, the tasks with their relations, the milestone progress and the workflow statuses. A task's relations are its subtask count, its dependency count and how many of those dependencies are Done.
 - `task` takes a task ID and returns its description, acceptance criteria, definition of done, plan, notes, comments and summary.
 - `location` returns where the ledger is, which checkout holds it and on which branch a write commits.
 
@@ -113,14 +144,44 @@ for (const { summary } of rows) {
 
 Use the canonical task ID. The text filter matches part of the event data, so compare the exact ID in `settings.task.id`. The `branch` field is the new branch ID. More than one event can match the task.
 
+## The landing audit
+
+The extension registers the landing gate `backlog.audit` with the workspaces lander. The gate decides each submit before it merges:
+
+1. A submit without a task link, or from a refinement branch, passes. No audit starts.
+2. For an implementation branch, code checks the task. A task that the ledger does not hold, an archived task, or a task in another status than `inProgress` blocks. The message names the task ID, its status and the required status.
+3. Code checks the branch worktree. A file that the submit commits (`<target>...<tip>`) and that has uncommitted changes there blocks, with its path. Other uncommitted files do not matter.
+4. The gate starts one audit conversation from the `landing-audit` agent in `agents/`, on the `fast` family, in the branch worktree. Its first input names the task ID, the ledger folder, the branch worktree, the target, the tip, the divergence and the override reason when present. The agent reads the task, the commit messages and the diff itself, with `read` and `bash`. It does not review code quality and does not run tests.
+5. The agent gives two verdicts. **Evidence:** the commit messages, the divergence, the override reason or the task notes prove each acceptance criterion. **Scope:** each changed file is in the task's Files list. It ends with one fenced JSON block, which `audit.ts` parses.
+
+An unmet criterion or a changed file outside the Files list blocks. The message names each criterion by number with its reason, each extra file, and the audit conversation `#id`. A listed file that did not change does not block. A missing or invalid JSON block, or no answer, is a technical error.
+
+A block can be overridden like any gate: submit again with `override: {'backlog.audit': '<reason>'}`. Only the agent reads the reason. It accepts a finding when the reason gives a clear cause that the task does not contradict, and every other finding still blocks. The status and worktree checks ignore the reason.
+
+A pass with a finding that does not block, or with an accepted finding, is a pass with findings. The landing cards of that submission show each finding and each accepted reason, and the branch gets the same text as a note with the audit conversation `#id`. A clean pass and a block add no findings note or card.
+
+The `backlog.audits` document on the root maps each submission to its audit conversation. A gate run after a host restart waits for the same conversation, so one submission has at most one audit. At the gate's deadline or a lander cancel, the gate stops the audit conversation. A host close keeps it.
+
+The audit conversation is a child of the branch it audits: the gate creates one task owned by that branch, and the audit belongs to that task. The sidebar draws a branch's children, so the branch's In flight row shows one `landing-audit #<id>` line for each submission while the gate runs, and a click opens the audit's transcript. After the gate finishes, the audit stays under that branch's Sub-agents group.
+
+## Close a task after landing
+
+When an implementation branch lands, the extension uses the audit verdict for that submission to close the task. It moves the task to the last configured status and commits only its file as `Ledger: close <task>`. A failed push does not stop the close.
+
+The final summary starts with the landing commit, target, lander and number of commits. It records a successful push and any override reasons. The audit supplies the closing sentences. If it supplies none, the host records a warning that names the audit. The task still closes with the landing details.
+
+The close checks only the acceptance criteria that the audit found met. It records the reason for each criterion that an override accepted and leaves it unchecked. It does not change the Definition of Done items.
+
+A landing without an implementation task link or a kept verdict does not write the ledger. A repeated delivery of the same landing does not write it again. If the task's status is no longer `inProgress` or its acceptance criteria changed, the extension does not close it. The branch gets a note with the reason, unless the task is already closed. After a close, the branch gets a note with the task ID, final status and ledger commit. If the write fails, the host records a warning and the branch gets a note. The extension does not retry the write.
+
 ## Refining an idea into a task
 
-The extension ships the `refine-task` skill in `skills/refine-task/`. It turns a task in the idea state into a task that an implementer can follow without a conversation, and it ends with one approval ask. The skill holds the Definition of Ready of ULT-34. `skills/refine-task/assets/ready-task.md` holds the current format of a ready task, and Step 5 of `skills/refine-task/SKILL.md` holds the rule for each part.
+The extension ships the `refine-task` skill in `skills/refine-task/`. It turns a task in the idea state into a short task that an implementer can build, and it ends with one approval ask. `skills/refine-task/assets/ready-task.md` holds the template of a ready task, and `SKILL.md` holds the eight steps of a refinement.
 
-The method follows the `brainstorming` skill of `obra/superpowers`: read the project before the first question, play the request back, lay out how the idea is cut into tasks, size the work, and gate the write on the user's click. `SKILL.md` holds the mapping.
+The method comes from the `brainstorming` skill of `obra/superpowers`. `SKILL.md` keeps its point: when the agent knows why the user wants the work, it makes the small choices itself and asks the user only what changes the build. The skill reads the project before the first question, sends a first message of about 200 words, and discusses from the scope to the details, one question per message. It shows a visual without a request. `references/` holds the material that applies at one step only: the relationship check, the visuals, the annotated examples and the ledger write.
 
 The skill writes the refined spec into the plan field and the criteria into the acceptance criteria field. This keeps the description as the idea in the user's words. The approval goes into the task: the status `To implement` when the ledger configures it, and an approval note in every case.
 
 ## The refinement review
 
-The extension ships the `refinement-review` agent in `agents/`. The skill starts it with `subagent` before the approval ask. It reads the draft as the implementer, cannot ask anyone, and returns only the questions where a wrong guess would change what gets built, sorted into two piles: answered by the project, with its source, and a decision for the user. The skill shows each answer as the context of an ask, and asks the user each decision on its own, one at a time.
+The extension ships the `refinement-review` agent in `agents/`. The skill starts it with `subagent` before the approval ask. It reads the draft as the implementer and cannot ask anyone. It returns the gaps where a wrong guess would change what gets built, sorted into three piles: answered by the project, with its source; minor, which a sensible implementer settles without a change to what the user gets; and the user. It also reports the places where the draft gives too much detail. The skill fixes the answered findings, makes the minor ones as its own choices, and asks the user each of the others on its own, the most important first.

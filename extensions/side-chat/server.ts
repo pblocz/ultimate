@@ -401,7 +401,7 @@ export default function sideChat(host: ExtensionHost) {
         const target = await host.harness().conversation(to as ConversationId, ctx)
         await runtime.commit(async (tx) => {
           if (target && (await tx.conversation(target.id)))
-            await target.submit(tx, {
+            await target.admit(tx, {
               type: 'write',
               requestId: `sidechat:automation:${event}`,
               entry: {

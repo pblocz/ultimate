@@ -256,7 +256,7 @@ export default function messages(host: ExtensionHost) {
     tasks: [delivery(host)],
     hooks: [
       hook(GenerationTask, {
-        // Pi upstream: @earendil-works/pi-durable@1.6.0 provides the patched transactional beforeInput hook.
+        // Pi upstream: @earendil-works/pi-durable@1.7.0 provides the patched transactional beforeInput hook.
         beforeInput: async (_input, { tx, conversationId }) => {
           const now = Date.now()
           const questions = await openQuestionsNote(

@@ -281,7 +281,7 @@ export default function workspaceExtension(host: ExtensionHost) {
             const { wait, submitted } = checkpoint
             const state = await api.readSignal(LandingResult, wait.key, caller)
             if (state === undefined) return parked(checkpoint)
-            if ('expired' in state)
+            if (state.kind === 'expired')
               return {
                 output: [
                   { type: 'text' as const, text: 'Still landing; the result arrives as input.' },

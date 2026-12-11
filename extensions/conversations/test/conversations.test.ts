@@ -237,7 +237,7 @@ it.concurrent('renders identical system prompt sections and tools for a conversa
   expect(parent.tools.length).toBeGreaterThan(0)
   expect(JSON.stringify(await render(fork.id))).toBe(JSON.stringify(parent))
 
-  // Audit the existing document exception: lineage.branch resets on raw forks.
+  // A raw fork resets lineage.branch, which both the lineage and messages sections read.
   await server.harness.commit(async (tx) => {
     ;(await tx.doc(Branch, id)).branch = { from: 1, at: at.id, intent: 'Branch work' }
   }, context)
