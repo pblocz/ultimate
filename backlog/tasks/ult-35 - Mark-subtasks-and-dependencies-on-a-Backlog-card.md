@@ -4,7 +4,7 @@ title: Mark subtasks and dependencies on a Backlog card
 status: To implement
 assignee: []
 created_date: '2026-12-06T14:10:33Z'
-updated_date: '2026-12-11T02:23:52Z'
+updated_date: '2026-12-11T02:24:09Z'
 labels:
   - ui
   - ledger
@@ -28,16 +28,12 @@ Today a card shows the task ID, the priority, the title, the labels, the accepta
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A card whose task has subtasks shows a mark with the number of subtasks.
-- [ ] #2 A card whose task has dependencies shows a mark with the number of dependencies.
-- [ ] #3 A task with neither shows no mark.
-- [ ] #4 A screen reader reads each mark as text that names what it counts.
-- [ ] #5 A card whose task has subtasks shows a mark with the number of its subtasks. Check: `pnpm test extensions/backlog/`, a render case for 13 subtasks.
-- [ ] #6 A card whose task has dependencies shows the number of them Done over the number of them. Check: the same suite, one dependency Done and one not, which renders `1/2`.
-- [ ] #7 A dependency in the ledger's last configured status counts as Done, and a dependency in any other status does not. Check: the same suite, with a status the ledger does not configure.
-- [ ] #8 A task with no subtasks and no dependencies shows neither mark. Check: the same suite.
-- [ ] #9 A screen reader reads each mark as text that names what it counts: `13 subtasks`, `1/2 dependencies complete`. Check: the same suite, on the rendered text.
-- [ ] #10 The card looks as the approved mock does: the marks after the criteria count, before the milestone, in the row's size and color. Check: a screenshot of the running board next to `backlog/assets/ult-35/card-marks.png`.
+- [ ] #1 A card whose task has subtasks shows a mark with the number of its subtasks. Check: `pnpm test extensions/backlog/`, a render case for 13 subtasks.
+- [ ] #2 A card whose task has dependencies shows the number of them Done over the number of them. Check: the same suite, one dependency Done and one not, which renders `1/2`.
+- [ ] #3 A dependency in the ledger's last configured status counts as Done, and a dependency in any other status does not. Check: the same suite, with a status the ledger does not configure.
+- [ ] #4 A task with no subtasks and no dependencies shows neither mark. Check: the same suite.
+- [ ] #5 A screen reader reads each mark as text that names what it counts: `13 subtasks`, `1/2 dependencies complete`. Check: the same suite, on the rendered text.
+- [ ] #6 The card looks as the approved mock does: the marks after the criteria count, before the milestone, in the row's size and color. Check: a screenshot of the running board next to `backlog/assets/ult-35/card-marks.png`.
 <!-- AC:END -->
 
 ## Definition of Done
