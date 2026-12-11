@@ -4,7 +4,7 @@ title: Drive the browser with the Playwright CLI and a skill
 status: In progress
 assignee: []
 created_date: '2026-12-07T02:53:12Z'
-updated_date: '2026-12-10T12:49:53Z'
+updated_date: '2026-12-11T01:45:40Z'
 labels:
   - agents
   - tools
@@ -175,4 +175,6 @@ Rejected: a task that also removes the browser extension: the user did not ask f
 Rejected: the CLI inside playwright-core 1.63.0: it has no idle timeout, so a forgotten browser daemon stays until a recreate.
 
 Criterion 19 evidence, #94382, 2026-12-10: one eval iteration in /home/node/.ultimate/skills-workspace/drive-browser-workspace/ (evals.json, iteration-1/<eval>/<run>/grading.json and notes.md). The user approved the two read-only prompts before the runs (message 1523). With the skill: phone-layout 6/6 PASS (#95061), page-hook-state 7/7 PASS (#95086). Baseline, told not to read the skill: phone-layout 4/6 (#95114), page-hook-state 4/7 (#95100); both FAIL on "uses playwright-cli, no own script" and "session c<id>", and the page-hook baseline FAILs "window.ultimate without a manual sessionStorage step". Before landing, ~/.playwright/cli.config.json pointed to /tmp/ult60/cli.config.json (worktree driven.js) for the runs, then back to the /shared path. User feedback in the branch (message 1529): "Looks good, submit the branch".
+
+Fix after landing, 2026-12-11: a CLI page moved the user's tabs. The plan claimed that `navigator.webdriver` detaches every automated browser. It does not hold for this route: `@playwright/cli` adds `--disable-blink-features=AutomationControlled` to Chromium (`node_modules/playwright-core/lib/coreBundle.js:75324`), which makes `navigator.webdriver` false. Measured: playwright-core 1.63 prints true; the same launch with that flag prints false; a CLI session prints false. Two conversations then wrote `shell.conversation` in the durable `ultimate.ui` document (seq 285875 to 285882, conversations #103063, #103757, #103009) while they drove the host. `assets/driven.js` now also sets `ultimate.detached`, and `verify-ui` says when a page needs that mark. Check: the CLI page loaded on `http://127.0.0.1:4747/?conversation=1` reported `driven=1`, `detached=1`, `webdriver=false`, no POST to `/api/ui`, and `shell.conversation` stayed at #103757.
 <!-- SECTION:NOTES:END -->
