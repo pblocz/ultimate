@@ -5,7 +5,7 @@ status: In progress
 assignee:
   - '@ultimate'
 created_date: '2026-12-11T19:50:41Z'
-updated_date: '2026-12-11T19:51:19Z'
+updated_date: '2026-12-11T19:53:44Z'
 labels:
   - agents
   - tools
@@ -91,4 +91,19 @@ No restart and no reinstall is needed: `playwright-cli` reads the config at each
 After the landing, check the live path once: `node -e "console.log(require('/shared/skills/drive-browser/assets/cli.config.json').allowUnrestrictedFileAccess)"` prints `true`. Record that result in this task, because the branch cannot show it.
 
 The branch must not change `data/shared/skills/drive-browser/assets/driven.js`, the startup scripts, or the shipped skill of the CLI package.
+
+Branch #122974 implements this as commit e85faec in `/repo` (both files by name).
+
+Checks from the branch checkout, session c122974:
+
+- Criterion 1: `console.log(c.allowUnrestrictedFileAccess)` prints `true`.
+- Criterion 2: the second command prints `["chromium","chromium",false,"/shared/skills/drive-browser/assets/driven.js","/tmp/playwright-cli",600000]`.
+- Criterion 3: `open ... file:///tmp/playwright-cli/file-url-check.html` prints `- Page URL: file:///tmp/playwright-cli/file-url-check.html` and `- Page Title: file-url-check`, and no `protocol is blocked`. The same open with the `/shared` config before the change prints `Access to "file:" protocol is blocked. Attempted URL: "file:///tmp/playwright-cli/file-url-check.html"`.
+- Criterion 4: `eval` prints `{"title":"file-url-check","text":"ok","bg":"rgb(17, 34, 51)"}`.
+- Criterion 5: `open ... http://127.0.0.1:4747/` prints `- Page URL: http://127.0.0.1:4747/?conversation=120807`. The app adds the query, and the config before the change gets the same query, so the key does not cause it.
+- Criterion 6: `close` prints `Browser c122974 closed`, and `playwright-cli list --all` prints `(no browsers)`.
+- Criterion 7: `grep -n allowUnrestrictedFileAccess data/shared/skills/drive-browser/SKILL.md` prints one line, line 25.
+- Criterion 8: this is a check after the landing, as the criterion says. In the branch, `readlink /home/node/.playwright/cli.config.json` prints `/shared/skills/drive-browser/assets/cli.config.json`, and the target still holds the config before this change because `/shared` mounts `data/shared` of the main checkout. The value becomes `true` when this commit lands on `main`.
+
+The branch did not change `driven.js`, the startup scripts or the shipped skill of the CLI package.
 <!-- SECTION:NOTES:END -->
