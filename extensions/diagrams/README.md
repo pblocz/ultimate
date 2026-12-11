@@ -23,8 +23,9 @@ top-level `data:` URL. Both come from the running page, because the drawing keep
 `var(--font-sans)`: without them the picture would show serif labels on white. The blob URL lives as long as the page
 that made it.
 
-The corner controls show while the block is hovered, and always at phone width and on a touch screen. They never show
-while a fence streams, in the `text` mode, or when a finished diagram could not be drawn.
+The corner controls show while the block is hovered, and always at phone width and on a touch screen. A touch screen
+gets larger controls with a patch of the block's colour behind them, so both stay readable over a drawing. They never
+show while a fence streams, in the `text` mode, or when a finished diagram could not be drawn.
 
 The image arrives after the block first shows something, so the block shows the Unicode art of `lovely-mermaid` in the
 meantime and replaces it when the drawing is ready. In the `text` mode it keeps the art: `lovely-mermaid` draws

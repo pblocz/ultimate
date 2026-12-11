@@ -224,13 +224,13 @@ function openInNewTab(box: HTMLDivElement | null, image: string): void {
 
 /** The corner controls show while the drawing is hovered, and always on a narrow block or a touch screen. */
 const CONTROLS =
-  'absolute top-1.5 right-1.5 flex items-center text-muted-foreground opacity-0 transition-opacity group-hover/diagram:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 max-sm:opacity-100'
+  'absolute top-1.5 right-1.5 flex items-center text-muted-foreground opacity-0 transition-opacity group-hover/diagram:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 max-sm:opacity-100 pointer-coarse:bg-terminal/80 pointer-coarse:rounded-md'
 
-/** One corner control: an icon, and the action it takes as its label. */
+/** One corner control: an icon, and the action it takes as its label. A finger gets a larger target than a pointer. */
 const control = (label: string, onClick: () => void, icon: ReactNode) => (
   <button
     aria-label={label}
-    className="cursor-pointer rounded-sm p-1 transition-colors hover:text-foreground [&_svg]:size-3.5"
+    className="cursor-pointer rounded-sm p-1 transition-colors hover:text-foreground [&_svg]:size-3.5 pointer-coarse:p-2 pointer-coarse:[&_svg]:size-4"
     onClick={onClick}
     title={label}
     type="button"
