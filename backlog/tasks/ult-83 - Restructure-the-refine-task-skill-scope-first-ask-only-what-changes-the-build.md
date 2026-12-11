@@ -6,7 +6,7 @@ title: >-
 status: In progress
 assignee: []
 created_date: '2026-12-10T20:01:13Z'
-updated_date: '2026-12-11T01:02:09Z'
+updated_date: '2026-12-11T01:11:15Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -150,4 +150,33 @@ Change approved by the user on 2026-12-10 in #96219: the refinement checks the w
 The skill no longer reads Backlog decision records (`backlog/decisions/`): the project does not use ADRs any more. A lasting decision goes into the design documents (`references/ledger-write.md`).
 
 Plan updated on 2026-12-11 in branch #100607, before the implementation started: the Files list names `skills/refine-task/references/examples.md` (the file that the approved scope change of 2026-12-10 added), and the template part is named "Choices I made" as that note approved. No other plan text changed.
+
+Evidence, branch #100607, 2026-12-11. Nine files, all Markdown, in `extensions/backlog/`. Commit `e0b` of this branch holds them.
+
+**1.** `wc -l extensions/backlog/skills/refine-task/SKILL.md` prints `134`.
+
+**2, 3, 4, 5, 6, 8.** Read in `skills/refine-task/SKILL.md`: rule 1 (ask only what changes the build, and only when nothing answers it), rule 3 (one question per message, from the scope to the details, to the user), Step 2 (the first message of about 200 words and its one question) with Step 3 item 4 (the playback of each settled part), rule 6 (a visual without a request) with the `references/visuals.md` row of the table ("The first time rule 6 applies"), rule 4 (the edge-case rule), and Step 6 (the review, with "Skip the review for a small change" first).
+
+**7.** `grep -rn "each as their own ask" extensions/backlog` prints nothing. The approval card carries the whole draft, and no separate card asks for the non-goals, the files or the criteria (Step 7, and the template). The template holds "Choices I made" at line 37, not "Calls I made": the approved note of 2026-12-10 renamed it, so this criterion is met one word off its text. The plan's Files list was updated the same day to say so.
+
+**9.** `agents/refinement-review.md` gives three piles (answered with its source, minor, the user) and the "Too much" section; its last line counts the findings of each pile and the "too much" ones.
+
+**10.** `ls skills/refine-task/references` prints examples.md, ledger-write.md, relationships.md, visuals.md; the table in `SKILL.md` names each one, with the step that reads it.
+
+**11.** `grep -rn "two piles" extensions/backlog` prints nothing after the update of `README.md` and `skills/ledger/SKILL.md`, which now describe the new flow. (`rg` is not installed in this container; `grep -rn` was used.)
+
+**12.** `pnpm test:e2e extensions/backlog/test/e2e/branch-task.test.ts` prints 5 passed, 1 file passed.
+
+**14.** `skills/refine-task/references/examples.md` holds three annotated examples (a UI change, a contract change, a small change). The draft step tells the agent to read it before each draft: "Read `references/examples.md`, then copy `assets/ready-task.md`." In the shipped file the draft is Step 5 and the review is Step 6, where the plan puts both in Step 6; that is why this criterion reads one step number off.
+
+**13.** One test refinement with a scripted user, run on this branch's `SKILL.md`:
+- The ledger was a temporary Backlog.md project at `/tmp/refine-test-ULT-83` with one task in the user's words (TASK-1, "Show the milestone on the Backlog card"). The user was this conversation answering a fixed script: the recommended option for each choice, Approve at the card.
+- Result: **3 questions** (2 decisions and 1 approval), **4 minutes 49 seconds** from the first question to the approval, and a draft of **86 lines / 821 words** with 7 acceptance criteria. Old baseline: median 20 questions a session, up to 49.
+- It showed three visuals without a request: the unmodified running board, a mock of two options, and the approved-look mock, the last two built from the app's compiled stylesheet at 1080 px and 390 px.
+- It skipped the independent review: one module, the behavior settled in the discussion, which is the skill's own small-change rule.
+- Deviations of the harness, not of the skill: questions went by `agent_message` to this conversation instead of `ask_user` cards, because a card would park on the real user; the ledger was the temporary one, read and written with the CLI; the branch's skill file was read directly, and the run also read this project's own code and board, which is how it found that every card already shows the milestone.
+
+**15.** The two override files were removed before the submit, because a landing ends this branch: `/shared/skills/refine-task/` and `/home/node/.ultimate/agents/refinement-review.md`. `ls` fails for both. A copy waits in `/tmp/refine-override-backup/` until the landing.
+
+**Checks.** `pnpm check` exits 0: "All 1148 files are correctly formatted", "Found no warnings, lint errors, or type errors in 1008 files", 68 extensions and 162 edges with no cycle.
 <!-- SECTION:NOTES:END -->
