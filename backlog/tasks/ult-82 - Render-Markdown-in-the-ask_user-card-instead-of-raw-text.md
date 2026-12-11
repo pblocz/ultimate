@@ -4,7 +4,7 @@ title: Render Markdown in the ask_user card instead of raw text
 status: In progress
 assignee: []
 created_date: '2026-12-10T12:50:13Z'
-updated_date: '2026-12-11T04:29:54Z'
+updated_date: '2026-12-11T05:03:33Z'
 labels:
   - ui
   - messages
@@ -183,4 +183,18 @@ Final state after the last edits (src `a9cbda1c`, parent pointer `82781c9`):
 - A full `pnpm test` (8 workers) still times out in `test/agent-core.test.ts`, `test/extension-enablement.test.ts`, `test/extension-styles.test.ts` and `test/ultimate.test.ts` on this host; each of those passes alone with the same commit. The cause is load on the shared 8-core machine, not the change.
 
 Three files beyond the plan's list: `lib/answer-reply.ts` (the reply parse shared by `messages/parked.ts` and the answered card, so the browser does not import the signal module), `extensions/questions/marks.tsx` (an option's inline marks, testable without the app), and one rule in `web/src/index.css` (the question text at 13px; the transcript's prose rule sets 15px with higher weight). `extensions/messages/cards.tsx` `MessageCall` also keeps a stopped call's card once it is answered, which criterion 6 needs.
+
+After the first submit, the audit and a full test run found two things:
+
+1. `test/agent-core-fixture.ts` builds a core-only source from a pinned file list. It now copies `lib/answer-reply.ts` and `lib/plain-text.ts`, which `messages/parked.ts` and `messages/questions.ts` import; its six tests pass again.
+2. On this host, `pnpm test` with the configured 8 workers times out in `test/extension-enablement.test.ts`, `test/extension-styles.test.ts` and `extensions/supercoordinator/test/binding.test.ts`, which build the web bundle or copy the source per server. The same full run with `--maxWorkers=2` passes: 260 test files, 1794 tests, 8m24s. The three files also pass together at 2 workers. `pnpm check` passes.
+
+The task Files list does not name several files the approved behaviour needs. The branch stopped here, as the project requires, to ask for that scope change:
+- `extensions/messages/points.tsx`, `extensions/messages/ui.tsx`, `extensions/questions/ui.tsx`, `extensions/questions/web.tsx`: the new `messages.answered` point and the questions extension that provides it (the answered card replaces the reply text, as decision 3 asks).
+- `extensions/questions/state.tsx`: the `folded` helper for a question's one line.
+- `extensions/inbox/items.tsx`: the `questionLine` helper for the Inbox row.
+- `lib/answer-reply.ts`: the reply read per question, shared by `messages/parked.ts` and the answered card.
+- `extensions/questions/marks.tsx`: an option's inline marks, so a code span becomes a code element.
+- `web/src/index.css`: the question text at 13px beside its options (the transcript sets 15px).
+- Tests: `extensions/questions/test/answer-text.test.ts`, `test/answer-reply.test.ts`, `extensions/voice-live/test/voice-live.test.ts`, `extensions/watchdog/test/watchdog.test.ts`, `test/agent-core-fixture.ts`.
 <!-- SECTION:NOTES:END -->
