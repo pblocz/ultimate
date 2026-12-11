@@ -1,10 +1,10 @@
 ---
 id: ULT-86
 title: Refactor the Backlog board to work with many tasks
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-11T01:55:59Z'
-updated_date: '2026-12-11T12:43:47Z'
+updated_date: '2026-12-11T13:00:58Z'
 labels:
   - ui
   - ledger
