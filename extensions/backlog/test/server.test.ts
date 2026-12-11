@@ -274,6 +274,44 @@ describe('Backlog reads', () => {
     })
   })
 
+  it('marks the subtasks and the Done dependencies of every task from the one list call', async () => {
+    const { ctx } = await fixture()
+    const original = reads['task list --json']
+    const tasks = [
+      {
+        ...summary,
+        id: 'WORK-1',
+        status: 'Building',
+        dependencies: ['WORK-2', 'WORK-4', 'WORK-3'],
+      },
+      { ...summary, id: 'WORK-2', status: 'Done' },
+      // The ledger does not configure Shipped, so it counts as not Done, though it is the board's last status.
+      { ...summary, id: 'WORK-3', status: 'Shipped' },
+      { ...summary, id: 'WORK-4', status: 'Done' },
+      { ...summary, id: 'WORK-1.1', parentTaskId: 'WORK-1' },
+      { ...summary, id: 'WORK-1.2', parentTaskId: 'WORK-1' },
+    ]
+    reads['task list --json'] = JSON.stringify({ kind: 'task-list', tasks })
+    try {
+      await expect(actions.board(null, ctx)).resolves.toMatchObject({
+        state: 'ready',
+        data: {
+          statuses: ['Ready', 'Building', 'Done', 'Shipped'],
+          tasks: [
+            { id: 'WORK-1', relations: { subtasks: 2, dependencies: 3, dependenciesDone: 2 } },
+            { id: 'WORK-2', relations: { subtasks: 0, dependencies: 0, dependenciesDone: 0 } },
+            { id: 'WORK-3', relations: { subtasks: 0, dependencies: 0, dependenciesDone: 0 } },
+            { id: 'WORK-4', relations: { subtasks: 0, dependencies: 0, dependenciesDone: 0 } },
+            { id: 'WORK-1.1', relations: { subtasks: 0, dependencies: 0, dependenciesDone: 0 } },
+            { id: 'WORK-1.2', relations: { subtasks: 0, dependencies: 0, dependenciesDone: 0 } },
+          ],
+        },
+      })
+    } finally {
+      reads['task list --json'] = original
+    }
+  })
+
   it('skips the CLI for an unchanged ledger and detects an in-place task edit', async () => {
     const { ctx, exec: fake, file } = await fixture()
     const before = await actions.board(null, ctx)

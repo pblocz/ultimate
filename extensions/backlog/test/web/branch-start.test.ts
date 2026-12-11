@@ -16,7 +16,7 @@ import type { Api } from '@/sdk/api.ts'
 import { createReads } from '@/sdk/reads.ts'
 import type { Store } from '@/sdk/store.ts'
 import { FamilyDot } from '@ultimate/ext/models/families.tsx'
-import type { Board as BoardData, TaskDetail, TaskSummary } from '../../refs.ts'
+import type { Board as BoardData, BoardTask, TaskDetail } from '../../refs.ts'
 
 type Recorded = { type: unknown; props: Record<string, unknown> }
 type Call = [{ name: string }, Record<string, unknown>]
@@ -257,7 +257,8 @@ Object.assign(globalThis, {
 const extension = (await import('../../web.tsx')).default
 const Surface = extension.surfaces![0].component as () => ReactNode
 
-const refine: TaskSummary = {
+const relations = { subtasks: 0, dependencies: 0, dependenciesDone: 0 }
+const refine: BoardTask = {
   id: 'ULT-1',
   title: 'Refine the export button',
   status: 'To refine',
@@ -266,20 +267,21 @@ const refine: TaskSummary = {
   milestone: null,
   acceptanceCriteriaCompleted: 0,
   acceptanceCriteriaCount: 2,
+  relations,
 }
-const implement: TaskSummary = {
+const implement: BoardTask = {
   ...refine,
   id: 'ULT-2',
   title: 'Build the export button',
   status: 'To implement',
 }
-const working: TaskSummary = {
+const working: BoardTask = {
   ...refine,
   id: 'ULT-3',
   title: 'Ship the export button',
   status: 'In progress',
 }
-const closed: TaskSummary = {
+const closed: BoardTask = {
   ...refine,
   id: 'ULT-4',
   title: 'Close the export button',

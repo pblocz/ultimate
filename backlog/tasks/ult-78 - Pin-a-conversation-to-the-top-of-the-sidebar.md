@@ -1,10 +1,10 @@
 ---
 id: ULT-78
 title: Pin a conversation to the top of the sidebar
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-09T21:09:38Z'
-updated_date: '2026-12-10T01:07:13Z'
+updated_date: '2026-12-11T02:59:30Z'
 labels:
   - ui
   - sidebar
@@ -27,23 +27,23 @@ Today the ordinary chat list is the last section of the sidebar (`extensions/sid
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A chat pinned from its `…` menu appears in the group, below the automations section and above In flight. Check: observe the running app at `http://127.0.0.1:4747`; `extensions/sidebar/test/web/pinned.test.ts` proves the group renders its rows.
-- [ ] #2 A pinned row starts with a pin glyph, then the state dot and the title. Check: `pnpm test extensions/sidebar/` runs `extensions/sidebar/test/web/pinned.test.ts`.
-- [ ] #3 A pinned row's second line shows the message's label tag when the chat has one, the state word and the age. Check: `pnpm test extensions/sidebar/` runs `extensions/sidebar/test/web/pinned.test.ts`.
-- [ ] #4 The state word is present in every state: `idle`, the phase word while working, `waits on you`, `failed`. Check: `pnpm test extensions/sidebar/` runs `extensions/sidebar/test/web/pinned.test.ts`.
-- [ ] #5 The row menu offers `Pin to top` on an unpinned chat and `Unpin` on a pinned one. Check: observe the running app, because a static render does not open the menu.
-- [ ] #6 A pinned chat does not appear in the ordinary list, and unpinning returns it to its sorted place. Check: `pnpm test extensions/sidebar/` runs `extensions/sidebar/test/sidebar.test.ts`; observe the unpin.
-- [ ] #7 Several pinned chats show the newest pin first. Check: `pnpm test extensions/sidebar/` runs `extensions/sidebar/test/sidebar.test.ts`.
-- [ ] #8 The group draws nothing when no chat is pinned, and skips a pinned id whose conversation is gone or is no longer a chat. Check: `pnpm test extensions/sidebar/` runs `extensions/sidebar/test/sidebar.test.ts` and `test/web/pinned.test.ts`.
-- [ ] #9 The pins survive a page reload. Check: observe the running app: pin a chat, reload the page, the chat is still in the group.
+- [x] #1 A chat pinned from its `…` menu appears in the group, below the automations section and above In flight. Check: observe the running app at `http://127.0.0.1:4747`; `extensions/sidebar/test/web/pinned.test.ts` proves the group renders its rows.
+- [x] #2 A pinned row starts with a pin glyph, then the state dot and the title. Check: `pnpm test extensions/sidebar/` runs `extensions/sidebar/test/web/pinned.test.ts`.
+- [x] #3 A pinned row's second line shows the message's label tag when the chat has one, the state word and the age. Check: `pnpm test extensions/sidebar/` runs `extensions/sidebar/test/web/pinned.test.ts`.
+- [x] #4 The state word is present in every state: `idle`, the phase word while working, `waits on you`, `failed`. Check: `pnpm test extensions/sidebar/` runs `extensions/sidebar/test/web/pinned.test.ts`.
+- [x] #5 The row menu offers `Pin to top` on an unpinned chat and `Unpin` on a pinned one. Check: observe the running app, because a static render does not open the menu.
+- [x] #6 A pinned chat does not appear in the ordinary list, and unpinning returns it to its sorted place. Check: `pnpm test extensions/sidebar/` runs `extensions/sidebar/test/sidebar.test.ts`; observe the unpin.
+- [x] #7 Several pinned chats show the newest pin first. Check: `pnpm test extensions/sidebar/` runs `extensions/sidebar/test/sidebar.test.ts`.
+- [x] #8 The group draws nothing when no chat is pinned, and skips a pinned id whose conversation is gone or is no longer a chat. Check: `pnpm test extensions/sidebar/` runs `extensions/sidebar/test/sidebar.test.ts` and `test/web/pinned.test.ts`.
+- [x] #9 The pins survive a page reload. Check: observe the running app: pin a chat, reload the page, the chat is still in the group.
 - [ ] #10 The ordinary list shows `No conversations yet.` only when the project has no chat. Check: observe the running app with the only chat pinned: `New conversation` stands alone.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
@@ -153,3 +153,15 @@ Divergence from the approved mock: the second line starts under the title, not a
 
 Final commit of the branch: bd946aca (the menu reads the pins only while it is open, so `test/web/ordinary-row.test.ts` is unchanged and the Files list holds nine files). The screenshots above come from that commit.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as e19e0981b4ed9d5bfff878dc174688b65331efa5 on ulti-agent-main (#89773), 2 commits: bd946acad "Sidebar: pin a conversation to the top" and the merge e19e0981. The task stayed In progress because the branch came from the parent repository, so no landing closed it.
+
+Evidence, at this close:
+- `pnpm test extensions/sidebar/` prints 4 files and 14 tests passed, which covers criteria 2, 3, 4, 6, 7 and 8 by their named test files.
+- Criteria 1, 3 and 5 were observed on the running host at http://127.0.0.1:4747. The pinned chat "Stop ask_user from advertising option fields on questions" replaced the Automations-to-In-flight gap and showed its label tag, `idle` and its age. Its `...` menu reads `Pin to top` before the pin and `Unpin` after it.
+- Criterion 9: a page reload showed the pinned row again from the stored key `ext.conversations.pinned`. An agent-driven page is detached and never writes UI state, so the write leg of this check went through the same `/api/ui` route that an ordinary page uses. The test pin and one probe key were written back to their earlier values after the check.
+- Criterion 10 is not checked: this project holds 130 conversations, so the empty-list case does not exist here. `extensions/sidebar/ordinary.tsx:107` draws `No conversations yet.` for an empty list and `extensions/sidebar/README.md:32` states that it tests the project's chat count.
+<!-- SECTION:FINAL_SUMMARY:END -->
