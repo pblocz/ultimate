@@ -4,7 +4,7 @@ title: Render Markdown in the ask_user card instead of raw text
 status: In progress
 assignee: []
 created_date: '2026-12-10T12:50:13Z'
-updated_date: '2026-12-11T04:18:17Z'
+updated_date: '2026-12-11T04:29:54Z'
 labels:
   - ui
   - messages
@@ -174,4 +174,13 @@ Checks run in the branch:
 - Screenshots from `ULT82_SHOTS` compared with `backlog/assets/ult-82/card-markdown.png` and `answered-card.png`: the number mark beside the text, the options or the chosen option under it, the same borders and 13px text.
 
 Host limit, not this branch: a full `pnpm test` run times out in 12 to 14 unrelated heavy files (`test/ultimate.test.ts`, `test/extension-enablement.test.ts`, `test/extension-styles.test.ts`, conversations, lineage, onboarding) while the machine load is above 12 on 8 cores. Each of them passes alone.
+
+Final state after the last edits (src `a9cbda1c`, parent pointer `82781c9`):
+
+- `pnpm check` passes (1156 files formatted; 1016 files checked).
+- `pnpm test extensions/questions/ extensions/messages/ extensions/inbox/ extensions/push/ test/plain-text.test.ts test/answer-reply.test.ts test/questions.test.ts`: 14 files, 166 tests pass.
+- `pnpm test:e2e extensions/questions/`: 9 tests pass.
+- A full `pnpm test` (8 workers) still times out in `test/agent-core.test.ts`, `test/extension-enablement.test.ts`, `test/extension-styles.test.ts` and `test/ultimate.test.ts` on this host; each of those passes alone with the same commit. The cause is load on the shared 8-core machine, not the change.
+
+Three files beyond the plan's list: `lib/answer-reply.ts` (the reply parse shared by `messages/parked.ts` and the answered card, so the browser does not import the signal module), `extensions/questions/marks.tsx` (an option's inline marks, testable without the app), and one rule in `web/src/index.css` (the question text at 13px; the transcript's prose rule sets 15px with higher weight). `extensions/messages/cards.tsx` `MessageCall` also keeps a stopped call's card once it is answered, which criterion 6 needs.
 <!-- SECTION:NOTES:END -->
