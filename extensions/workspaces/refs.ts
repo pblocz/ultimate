@@ -57,6 +57,8 @@ export type LandedData = {
   paths: string[]
   /** `<remote>/<target>` it was pushed to; absent when not pushed or the push failed. */
   pushed?: string
+  /** When the lander recorded the landing, in ms: the time its cards show. Absent from an older landing. */
+  landedAt?: number
   /** The reasons the submit named for failed landing gates, by gate ID; absent without an override. */
   override?: Record<string, string>
   /**

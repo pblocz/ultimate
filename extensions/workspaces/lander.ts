@@ -109,7 +109,8 @@ export async function landerCheckout(
 }
 /**
  * Append a log line about `entry`, a draft of its queue entry, to the lander conversation `id`; a step also joins the
- * entry's `steps`, which the submitter's cards show.
+ * entry's `steps`, which the submitter's cards show. `at` defaults to now; the outcome passes the landing's time so the
+ * log line and the landing's cards agree.
  */
 export const log = (
   tx: Tx,
@@ -119,8 +120,8 @@ export const log = (
     'id' | 'conversationId' | 'tip' | 'target' | 'at' | 'divergence' | 'subject' | 'steps'
   >,
   data: Omit<LanderEntry, 'submission' | 'conversationId' | 'tip' | 'target' | 'at'>,
+  at = Date.now(),
 ) => {
-  const at = Date.now()
   if (data.step)
     entry.steps.push({
       step: data.step,
@@ -552,7 +553,13 @@ export function createLander(
           runtime.commit(async (tx) => {
             const draft = await tx.doc(Workspaces, ROOT_CONVERSATION_ID)
             const saved = draft.queue.find((item) => item.id === id)!
-            const outcome = { ...facts, ...(saved.override ? { override: saved.override } : {}) }
+            // A landing's moment is when its outcome is recorded, which is also the log line's time.
+            const landedAt = facts.outcome === 'landed' ? Date.now() : undefined
+            const outcome = {
+              ...facts,
+              ...(landedAt === undefined ? {} : { landedAt }),
+              ...(saved.override ? { override: saved.override } : {}),
+            }
             let retry = ''
             if (gateFailures) {
               const record = await tx.doc(GateRecord, entry.conversationId as ConversationId)
@@ -570,7 +577,7 @@ export function createLander(
               text: `[lander] Submission ${id} (#${entry.conversationId}, ${entry.tip.slice(0, 7)}) ${text}${retry}\nLog: lander conversation #${runtime.conversationId}.`,
             }
             if (outcome.sha) draft.items[String(entry.conversationId)].landed = outcome.sha
-            await log(tx, runtime.conversationId, entry, outcome)
+            await log(tx, runtime.conversationId, entry, outcome, landedAt)
             if (outcome.outcome === 'failed')
               await host.emit(tx, SubmissionFailed, {
                 submission: id,
@@ -603,6 +610,7 @@ export function createLander(
                 commitCount: commits.length,
                 paths: (outcome.paths ?? []).slice(0, 8),
                 ...(outcome.pushed ? { pushed: outcome.pushed } : {}),
+                ...(outcome.landedAt ? { landedAt: outcome.landedAt } : {}),
                 ...(outcome.override ? { override: outcome.override } : {}),
                 ...(place.folder === undefined
                   ? {}

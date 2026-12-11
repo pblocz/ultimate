@@ -1085,6 +1085,8 @@ it.concurrent('emits one landed event and notes the root once, across replayed d
   ])
   expect(replays).toBe(1)
   const landings = await f.host.eventLog.recent({ events: [SubmissionLanded] })
+  const landedAt = landings[0]?.data.landedAt
+  expect(landedAt).toEqual(expect.any(Number))
   expect(landings.map((event) => event.data)).toEqual([
     {
       submission,
@@ -1101,6 +1103,7 @@ it.concurrent('emits one landed event and notes the root once, across replayed d
       commits: [{ sha: sha.slice(0, 7), subject: 'landed.txt' }],
       commitCount: 1,
       paths: ['landed.txt'],
+      landedAt,
     },
   ])
   // Lineage's reactor notes the root; it is no tally, so a delivery task writes the note.
@@ -1126,6 +1129,7 @@ it.concurrent('emits one landed event and notes the root once, across replayed d
     feature: 'Landing',
     commits: [{ sha: sha.slice(0, 7), subject: 'landed.txt' }],
     paths: ['landed.txt'],
+    landedAt,
   })
   expect((notes[0].data as { text: string }).text).toContain(
     `Landed ${sha.slice(0, 7)} on main from #${id}/${submittedAt} Write the feature (Landing):\nDiverged: Added a landing file instead of changing the UI.`,

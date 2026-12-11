@@ -8,6 +8,7 @@ import { defineWebExtension, provide } from '@/sdk/types.ts'
 import { LandingCard, LandingCardAdditions } from '../../landing.tsx'
 import type { LandingCardAdditionsInput } from '../../landing.tsx'
 import { LanderReport } from '../../log.tsx'
+import { LandingNote } from '../../web.tsx'
 import { inProgress, superseded, tookFor } from '../../steps.tsx'
 import type { LanderStep, WorkspaceIndex } from '../../types.ts'
 
@@ -213,4 +214,54 @@ it('lists the reasons the submission overrode, by gate ID, in the outcome detail
   expect(html).toContain('blocked')
   expect(html).toContain('no link')
   expect(html).not.toContain('gate audit')
+})
+
+/** The note the lander leaves in the root, from the note's data as lineage writes it. */
+const note = (data: Record<string, unknown> = {}) =>
+  renderToStaticMarkup(
+    createElement(LandingNote, {
+      entry: {
+        id: 31,
+        kind: 'lineage.note',
+        data: {
+          from: 5,
+          at: 88,
+          sha: '115f1680d1',
+          base: '0000000',
+          target: 'main',
+          title: 'Write the feature',
+          commits: [{ sha: '115f168', subject: 'add a file' }],
+          paths: ['landed.txt'],
+          more: 0,
+          ...data,
+        },
+      } as unknown as EntryRecord,
+    }),
+  )
+
+it('shows the landing time of the report card, with the full date and time in its tooltip', () => {
+  const landedAt = new Date(2026, 11, 11, 18, 7).getTime()
+  const html = report({ landedAt })
+  expect(html).toContain('>18:07</time>')
+  expect(html).toContain(`title="${new Date(landedAt).toLocaleString()}"`)
+})
+
+it('shows the landing time of the note in the root, in the same place', () => {
+  const landedAt = new Date(2026, 11, 11, 18, 7).getTime()
+  const html = note({ landedAt })
+  expect(html).toContain('>18:07</time>')
+  expect(html).toContain(`title="${new Date(landedAt).toLocaleString()}"`)
+})
+
+it('shows no time on a landing recorded before the lander kept it, with no empty slot', () => {
+  // The same card, with and without the time: nothing else in the markup moves.
+  const bare = { report: report({}), note: note() }
+  expect(bare.report).not.toContain('<time')
+  expect(bare.note).not.toContain('<time')
+  const timed = {
+    report: report({ landedAt: new Date(2026, 11, 11, 18, 7).getTime() }),
+    note: note({ landedAt: new Date(2026, 11, 11, 18, 7).getTime() }),
+  }
+  for (const key of ['report', 'note'] as const)
+    expect(timed[key].replace(/<time[^>]*>[^<]*<\/time>/, '')).toBe(bare[key])
 })

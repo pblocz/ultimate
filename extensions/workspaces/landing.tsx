@@ -15,6 +15,7 @@ import {
   api,
   definePoint,
   Fold,
+  formatTime,
   Provided,
   useConversationSummary,
   useUltimate,
@@ -225,6 +226,22 @@ function Additions({ input }: { input: LandingCardAdditionsInput }) {
         ))
       }}
     </AllProvided>
+  )
+}
+
+/**
+ * A landing's clock time, `18:07`, at the right end of its landed line; the full date and time in its tooltip. A
+ * landing recorded before the lander kept its time has none, and shows no slot.
+ */
+export function LandedAt({ at }: { at?: number }) {
+  if (at === undefined) return null
+  return (
+    <time
+      className="shrink-0 text-[11px] text-muted-foreground/60"
+      title={new Date(at).toLocaleString()}
+    >
+      {formatTime(at)}
+    </time>
   )
 }
 

@@ -177,17 +177,19 @@ The submitter follows the lander in its own transcript, from that document. The 
 `submit · <tip> → <target>` and a status chip (`queued #2`, the current step with a spinner, `Landed <sha> · pushed`,
 `Not landed`); below it an "N steps" toggle, open while queued or landing and closed once finished, lists the step
 rows and ends in a quiet "full log in #<lander>" link. The lander's report message renders as an outcome card with
-a success, warning (landed, push failed) or error accent and the same collapsed steps. Nobody has to open the lander
+a success, warning (landed, push failed) or error accent and the same collapsed steps, and the landing's clock time
+at the right end of its landed line (see the shared card below). Nobody has to open the lander
 conversation; it keeps the full log, grouped by submission, and shows in the Agents tab.
 The commit that records a landed outcome (also when only its push failed) emits the durable event
 `workspaces.landed` (`SubmissionLanded` in `api.ts`): submission, submitter and its `at`, `sha`, `base`, `target`,
 lander, divergence, the submit-time title, summary and feature, the first ten commits with `commitCount`, the first
-eight paths and `pushed`. A failed outcome emits `workspaces.landing-failed` (`SubmissionFailed`): submission,
+eight paths, `pushed` and `landedAt` (when the lander recorded the landing, in ms). A failed outcome emits
+`workspaces.landing-failed` (`SubmissionFailed`): submission,
 submitter, target and `reason`; it `fails` `workspaces.landed`, so a browser `until` on a landing ends with it. Each check run, a rerun included, emits `workspaces.check`
 (`CheckRan`): submission, command, `passed`, `failed`, `flaky` or `timeout` (a watchdog stopped it) and its `ms`, in the
 commit that logs its result. Lineage reacts to it with a landing note in the submitter's tree
 root, exactly once, unless the submitter is that root or has none; the lander itself calls no lineage service. Its
-data includes `divergence` and `at` alongside `from`, `sha`, `target`,
+data includes `divergence`, `at` and `landedAt` alongside `from`, `sha`, `target`,
 `commits` and `paths`; model text cites `#<from>/<at>` and always includes `Diverged: …`, even for "None". The
 submit-time summary stays in the data and on the card but not in the model text: it is often stale, and the tally's
 abstract of the submitter tells its story. In a tally, the note freezes that abstract: it carries it as `abstract`
@@ -247,7 +249,10 @@ from the `conversations` service's `subject(id)`, so a later retitle does not re
 first lines and outcome, and the root note carry that snapshot. `landing.tsx` renders it the same everywhere: the
 `LandingCard` (feature tag, title, summary, then the outcome) is the lander log's outcome, the submitter's report and
 the root's landing note; its one-line `Subject` heads each submission in the lander log and the submit card, and the
-lander's sidebar row shows the feature it lands or landed last.
+lander's sidebar row shows the feature it lands or landed last. The report and the note show the landing's time at the
+right end of the landed line, `18:07`, with the full date and time in its tooltip, from the outcome's `landedAt` and
+the note's data; a landing recorded before the lander kept its time shows none. The lander's log shows the same time
+with seconds, and its step rows keep their own times.
 
 1. Runs the landing gates. If all gates pass, the lander continues.
 2. Resets its own detached checkout, `<home>/lander/<hash of source>`, to the target branch tip. `isolates.worktree.setup`

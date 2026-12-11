@@ -103,6 +103,11 @@ export type LanderOutcome = {
   hint?: string
   /** The reasons the submit named for failed landing gates, by gate ID; absent without an override. */
   override?: Record<string, string>
+  /**
+   * When the lander recorded the landing, in ms: the time its cards show. Absent on a failed outcome and on a landing
+   * recorded before it was kept.
+   */
+  landedAt?: number
 }
 /** One line of a lander conversation's log (entry kind `ultimate.lander`): a step, a check result, or the outcome. */
 export type LanderEntry = {

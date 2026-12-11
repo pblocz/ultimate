@@ -652,6 +652,7 @@ function landingNote(landing: LandedData) {
     ...(landing.summary ? { summary: landing.summary } : {}),
     ...(landing.feature ? { feature: landing.feature } : {}),
     ...(landing.pushed ? { pushed: landing.pushed } : {}),
+    ...(landing.landedAt ? { landedAt: landing.landedAt } : {}),
     ...(landing.repository ? { repository: landing.repository } : {}),
   }
   return { text, data }

@@ -24,7 +24,7 @@ import {
 } from '@/sdk'
 import type { EntryRecord, ToolCallView } from '@/sdk'
 import { useWorkspaceIndex } from './data.tsx'
-import { LandingCard, Open, Subject } from './landing.tsx'
+import { LandingCard, LandedAt, Open, Subject } from './landing.tsx'
 import type { LandingTone } from './landing.tsx'
 import { inProgress, superseded, tookFor } from './steps.tsx'
 import type {
@@ -142,6 +142,7 @@ export function LanderReport({ entry }: { entry: EntryRecord }) {
         card={entry.id}
         sha={outcome.commits?.length ? outcome.sha : undefined}
         from={outcome.conversationId ?? own}
+        at={<LandedAt at={outcome.landedAt} />}
         sourceEntry={outcome.at}
         divergence={outcome.divergence}
         headline={headline(outcome, outcome.target)}

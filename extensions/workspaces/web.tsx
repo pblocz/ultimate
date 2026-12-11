@@ -14,7 +14,7 @@ import {
 } from '@/sdk'
 import { landerName } from './lander-name.ts'
 import { useWorkspaceIndex } from './data.tsx'
-import { CommitCount, LandingCard, useGithubRepo } from './landing.tsx'
+import { CommitCount, LandedAt, LandingCard, useGithubRepo } from './landing.tsx'
 import { LanderLogEntry, LanderReport, WorkspaceCall } from './log.tsx'
 import { compareUrl } from '@ultimate/lib/compare.ts'
 import { AgentName } from '@ultimate/ext/messages/ui.tsx'
@@ -24,10 +24,11 @@ import { worktreeLabel } from './project-label.ts'
 import type { EntryRecord } from '@earendil-works/pi-durable'
 
 /** The lander's note in the root: the landing's card, from the note's own data, with the state it froze. */
-function LandingNote({ entry }: { entry: EntryRecord }) {
+export function LandingNote({ entry }: { entry: EntryRecord }) {
   const {
     from,
     at,
+    landedAt,
     divergence,
     sha,
     base,
@@ -44,6 +45,8 @@ function LandingNote({ entry }: { entry: EntryRecord }) {
   } = entry.data as {
     from: number
     at?: number
+    /** When the landing was recorded; a note from before the lander kept it has none. */
+    landedAt?: number
     divergence?: string
     sha: string
     base?: string
@@ -81,6 +84,7 @@ function LandingNote({ entry }: { entry: EntryRecord }) {
         card={entry.id}
         sha={sha}
         from={from}
+        at={<LandedAt at={landedAt} />}
         sourceEntry={at}
         divergence={divergence}
         headline={

@@ -26,9 +26,11 @@ documents, tools and model-facing text.
   becomes the anchor; later ones edit the anchor's text in place, so the tally never reorders. The transcript shows each
   anchor with its newest text and `#N/at` breadcrumb.
 - **Landings.** Each `workspaces.landed` event leaves a note in the submitter's tree root (`source: 'lander'`, with
-  `sha`, `base`, `target`, `commits`, `paths`, `divergence`, `at`), its text naming the `#N/at` breadcrumb and
+  `sha`, `base`, `target`, `commits`, `paths`, `divergence`, `at`, and `landedAt` when the lander recorded the landing's
+  time), its text naming the `#N/at` breadcrumb and
   `Diverged: …` (also "None"). A landing freezes the submitter's open abstract into the note as "State at landing"; the
-  next abstract opens a new anchor. Concluding the branch and waking its starter is the lander's
+  next abstract opens a new anchor. Its card in the root shows the landing's time, `18:07`, at the right end of the
+  landed line, with the full date and time in its tooltip. Concluding the branch and waking its starter is the lander's
   (`extensions/workspaces/README.md`).
 - **Notes.** `note { to: id | 'root', text }` writes a `lineage.note` without waking the target; its model reads
   `Note from #N: …` with its next input, and future branches inherit notes in the tally. Note cards use the `--note`

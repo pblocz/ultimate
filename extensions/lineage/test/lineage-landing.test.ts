@@ -24,6 +24,7 @@ const landing = (submission: string, conversationId: number): LandedData => ({
   commits: [{ sha: 'abc1234', subject: `feat: ${submission}` }],
   commitCount: 12,
   paths: ['landed.txt'],
+  landedAt: Date.parse('2026-12-11T18:07:00Z'),
 })
 const land = async (server: Server, data: LandedData) =>
   (await server.harness.commit((tx) => emit(tx, SubmissionLanded, data), context)).id
@@ -89,6 +90,7 @@ it.concurrent('notes a landing in its tree root once, across a failed attempt an
     more: 11,
     lander: 2,
     feature: 'Landing',
+    landedAt: Date.parse('2026-12-11T18:07:00Z'),
     text: `Landed s1abcde on main from #${first}/3 Land me (Landing):\nDiverged: None\nfeat: s1\nand 11 more\nChanged: landed.txt`,
     from: first,
     source: 'lander',
