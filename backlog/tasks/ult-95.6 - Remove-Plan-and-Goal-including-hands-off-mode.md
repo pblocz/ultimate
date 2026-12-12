@@ -4,9 +4,9 @@ title: Remove Plan and Goal, including hands-off mode
 status: To refine
 assignee: []
 created_date: '2026-12-12T01:56:30Z'
-updated_date: '2026-12-12T01:56:40Z'
+updated_date: '2026-12-12T02:38:49Z'
 labels: []
-milestone: m-1
+milestone: m-7
 dependencies: []
 parent_task_id: ULT-95
 type: task
