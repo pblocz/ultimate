@@ -4,9 +4,9 @@ title: Remove rewind and catch-up notes
 status: To refine
 assignee: []
 created_date: '2026-12-12T02:06:37Z'
-updated_date: '2026-12-12T02:06:51Z'
+updated_date: '2026-12-12T02:38:57Z'
 labels: []
-milestone: m-1
+milestone: m-7
 dependencies: []
 parent_task_id: ULT-95
 type: task
