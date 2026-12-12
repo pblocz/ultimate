@@ -4,7 +4,7 @@ title: Restore the coverage the fast-suite change dropped, without a server
 status: In progress
 assignee: []
 created_date: '2026-12-12T17:56:29Z'
-updated_date: '2026-12-12T18:16:11Z'
+updated_date: '2026-12-12T18:58:32Z'
 labels: []
 dependencies: []
 type: task
@@ -125,4 +125,23 @@ Rejected: restoring the page load and the web bundle manifest, because the class
 Open for the branch: the reviewer's question about the bundle assertion. No fast test asserts that a page receives a built bundle after this change. The approved draft drops it on purpose; the branch records the loss in its report.
 
 The refinement review was not independent: the `subagent` tool was not available in #139463, so the coordinator read the draft with the refinement-review instructions itself.
+
+Implemented on branch #146944 `ultimate/2d418b-146944`, three commits: 4a406fbd3 (harness system info), 39caf0b0c (restored checks), a1d7baca7 (lineage fixture on the harness).
+
+1. `test/extension-harness.ts` builds `system()` with `createSystem`, same arguments as `server/main.ts`, plus a `localSetup` option that leaves a project undecided. One-off comparison against a real server over the same project: identical project decision, settings, skills (including `local-skill:project`), skill diagnostics, extension diagnostics, access origins, context files, extension list, generation and execution. Recorded in 4a406fbd3.
+2. Restored assertions: the core-tier diagnostic (read from the system feed, not only `info.diagnostics()`), the project skill and decision in the running system (a new harness check in `onboarding.test.ts`), the published tailnet origin (`https://rog.example.ts.net:<port>`).
+3. `test/extension-styles.test.ts` back in the fast suite: class extraction over a temp checkout whose stylesheet uses `source(none)` (so Tailwind's auto-detection cannot hide a missing list), the folder's tests excluded, and the live rename asserted through `extension-sources.css` on the harness with `watchSources: true`.
+4. `extensions/onboarding/test/trust.test.ts`: the three trust readers; the action-level corrupt-store check stays in `onboarding.test.ts`.
+5. The cloud backup path drives `/api/extensions/cloud/actions/*` over the harness `web()` listener, with cloud enabled in the user settings as a page has it.
+6. The merged pairs split: `automations-scripts` (watcher vs service), `tailscale` (origin on enable vs withdrawal and republish), `onboarding-flow` (the run vs the first branch's model). Each file still starts one full server: the two checks share it, and the model check now runs on the harness.
+7. `extensions/lineage/test/lineage-fixture.ts` opens `extensionHarness`; the real manager loads the extensions and the real backend serves `host.conversations()`, asserted by the abstracts title check. `branchFrom` goes through a `lineage-probe` project extension because the harness exposes no services. Suite 8.1 s to 11.7 s.
+8. `test/e2e/extension-styles.test.ts` and `extensions/onboarding/test/e2e/onboarding-restart.test.ts` are deleted; `docs/testing.md` names the harness's system info.
+
+Mutations, each reverted after its failing run: no system diagnostics and no skills (3 checks fail), ungated project settings with no identity and no trust diagnostic (3 trust checks fail), no withdraw and a wrong origin (both tailscale checks fail), no sources import and no list rewrite and no test exclusion (each extension-styles check fails), `backup` ignoring `force` (500 not 200), no watcher stop and a broken pause service (both automations checks fail), no memory brief and no thinking level (both onboarding-flow checks fail), `host.conversations()` stubbed to `[]` (the abstracts title check fails).
+
+Full server starts in `test/` and `extensions/*/test/`: 30 call sites in 23 files, identical before and after.
+
+Full fast suite `pnpm test --run --maxWorkers=4 --hookTimeout 15000`: 248 files, 1721 tests passed, 225.8 s (ULT-101's after-run: 246 files, 1714 tests, 234.3 s). `pnpm check` passes.
+
+Recorded loss, the ledger's open question: no fast test asserts that a page receives a built web bundle. The plan dropped the page load and the `state/web` manifest, and the class build is what the new file checks.
 <!-- SECTION:NOTES:END -->
