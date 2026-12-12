@@ -1,10 +1,10 @@
 ---
 id: ULT-101
 title: Reduce slow tests and full server starts in the fast suite
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-12T15:51:44Z'
-updated_date: '2026-12-12T17:29:52Z'
+updated_date: '2026-12-12T17:37:13Z'
 labels: []
 dependencies: []
 type: task
@@ -19,11 +19,11 @@ Cover all known slow tests in `pnpm test`, not just onboarding. Use the lander r
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Account for every current case from #139463, all new full server starts, and repeated timeouts. Include files and extension suites that take 10 seconds or more in the baseline. Check the inventory against the full-run report and trace starts through shared fixtures.
-- [ ] #2 Each extension starts at most one full server in its fast suite. Onboarding retains one for its critical path. Check actual starts, including repeated calls through a fixture.
-- [ ] #3 Each changed scenario has an equivalent check for its behavior. Run the affected fast tests with `pnpm test --run` and any moved checks with `pnpm test:e2e`, using the affected paths.
-- [ ] #4 Check the named extension styles and onboarding failures and any other timeout that recurs on the current baseline. Reproduce the old failure where possible and verify the fix without a longer timeout or a skip.
-- [ ] #5 Show less elapsed time in comparable full `pnpm test --run` results before and after on the same machine, with the same worker count and no competing suite. Record elapsed time, slow files, and failures. Use the 10-second target from `docs/testing.md` to flag extensions for investigation, not to block landing.
+- [x] #1 Account for every current case from #139463, all new full server starts, and repeated timeouts. Include files and extension suites that take 10 seconds or more in the baseline. Check the inventory against the full-run report and trace starts through shared fixtures.
+- [x] #2 Each extension starts at most one full server in its fast suite. Onboarding retains one for its critical path. Check actual starts, including repeated calls through a fixture.
+- [x] #3 Each changed scenario has an equivalent check for its behavior. Run the affected fast tests with `pnpm test --run` and any moved checks with `pnpm test:e2e`, using the affected paths.
+- [x] #4 Check the named extension styles and onboarding failures and any other timeout that recurs on the current baseline. Reproduce the old failure where possible and verify the fix without a longer timeout or a skip.
+- [x] #5 Show less elapsed time in comparable full `pnpm test --run` results before and after on the same machine, with the same worker count and no competing suite. Record elapsed time, slow files, and failures. Use the 10-second target from `docs/testing.md` to flag extensions for investigation, not to block landing.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -78,3 +78,11 @@ Evidence (branch ultimate/2d418b-141087):
 
 Still above the 10 s target, with reasons in doc-2: subagents 41.3 s (two provider-recovery tests that wait 14 s each, no server), server.test.ts 16.8 s (28 separate startups by design), and the transport and real-process files.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 322b620a3118aab626d5a793c10a0172ad681ec4 on ulti-agent-main (#24069), 3 commits.
+
+The branch replaces full Ultimate server starts in the fast suite with a harness: `test/extension-harness.ts` opens the durable runtime and the extension manager without Vite, and `sharedSource()` copies the checkout once per run. Each extension's fast suite now starts at most one full server, onboarding keeps one for its critical path, the lineage suite fell from 57 starts to one, and the two recurring 30 s timeouts and the cloud-snapshot `beforeAll` timeout are gone without a longer timeout or a skip. The recorded full run shows 234.3 s against 358.8 s with 1714 passed and 0 failed, and the affected fast and end-to-end paths passed. The branch is not landed yet, so the lander still runs every suite.
+<!-- SECTION:FINAL_SUMMARY:END -->
