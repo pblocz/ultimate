@@ -4,7 +4,7 @@ title: Remove debug and document how to read the trace and event log
 status: To implement
 assignee: []
 created_date: '2026-12-12T03:00:18Z'
-updated_date: '2026-12-12T03:23:48Z'
+updated_date: '2026-12-12T03:24:02Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -21,10 +21,13 @@ Remove the `debug` extension and its tool, which five calls used only for the `e
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `extensions/debug/` is deleted, and no built-in extension, agent definition, skill or doc names the `debug` tool.
-- [ ] #2 `@ultimate`'s definition no longer lists `debug`, and no other agent definition lists it.
-- [ ] #3 `extensions/self/skills/maintain-ultimate/SKILL.md` names the replacements: the System extension's `stream` action for durable events, `ultimate.trace()` and `ultimate.traceTree()` for recorded calls, `ultimate.taskGraph()` for live work, and `ultimate.catalogue()`, `ultimate.apis()` and `ultimate.api(name)` for extension contracts.
-- [ ] #4 `pnpm check` passes.
+- [ ] #1 `extensions/debug/` is deleted, and no extension, agent definition, skill, doc or test names the `debug` tool. Check: `git ls-files extensions/debug` is empty, and `grep -rnw debug` over the repository, without `node_modules/` and `backlog/`, finds only the word in prose and the logger method `debug() {}` in `extensions/telegram/server.ts`.
+- [ ] #2 The definition of `@ultimate` no longer lists `debug`, and no other agent definition lists it. Check: read `extensions/supercoordinator/agents/ultimate.md`, and run `pnpm test test/ultimate.test.ts`.
+- [ ] #3 The maintenance skill names the four replacements and the path that joins them, states that a failed reactor run is a row with `ok: false` whose summary names the event id, and states that a cursor and lag are not readable. Check: read the skill.
+- [ ] #4 `docs/extensions/introspection.md` no longer names the `debug` tool or `extensions/debug/README.md`, and does not describe `ultimate.action` as write-only. Check: read the doc.
+- [ ] #5 The `apiSummary` cases run in their new place. Check: `pnpm test test/api-files.test.ts`.
+- [ ] #6 The two updated fixtures pass. Check: `pnpm test extensions/coding-workflow/` and `pnpm test extensions/subagents/`.
+- [ ] #7 `pnpm check` passes.
 <!-- AC:END -->
 
 ## Definition of Done
