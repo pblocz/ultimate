@@ -4,9 +4,9 @@ title: Consolidate configuration into one Settings page
 status: To refine
 assignee: []
 created_date: '2026-12-12T02:30:34Z'
-updated_date: '2026-12-12T02:37:21Z'
+updated_date: '2026-12-12T02:39:05Z'
 labels: []
-milestone: m-1
+milestone: m-7
 dependencies: []
 parent_task_id: ULT-95
 type: feature
