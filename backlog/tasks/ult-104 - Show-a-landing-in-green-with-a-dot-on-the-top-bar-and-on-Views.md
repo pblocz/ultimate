@@ -4,7 +4,7 @@ title: Show a landing in green, with a dot on the top bar and on Views
 status: To refine
 assignee: []
 created_date: '2026-12-12T23:20:50Z'
-updated_date: '2026-12-12T23:39:49Z'
+updated_date: '2026-12-12T23:43:56Z'
 labels:
   - ui
 dependencies: []
@@ -60,4 +60,12 @@ Analysis requested by the user: how each clear rule works and how much each one 
 - the three: the two above;
 - phone sidebar: one effect on the drawer's open state (`useStore(state => state.ui.open?.phone?.sidebar)` with `useViewport()`), and a stray swipe clears the dot.
 Source: code read in `extensions/coding-workflow/landed.tsx` (`useLandings`), `extensions/lineage/types.ts` (a landing carries `at`, `from`, `lander`), `web/src/app/views.tsx` (`ViewsTrigger`), `web/src/sdk/types.ts` (`WaitingQuestions`), `extensions/sidebar/state.tsx` (`useUiState`).
+
+Refinement in progress, #159777.
+
+Decision by the user on the clear rule for the fixed green dot: opening the phone's sidebar clears it. Chosen over the branch, @ultimate and the lander's log. The stored time is one number in the user's durable UI state, set to the newest landing time when the sidebar drawer opens on a phone. The user accepted the stated risk: a right swipe opens the drawer, so a stray swipe clears a landing the user did not read.
+
+Mechanics for the implementation: `useViewport()` returns `phone` and `useStore((state) => state.ui.open?.phone?.sidebar)` gives the drawer's open state; both are exported by `web/src/sdk`. No core change is needed for the rule itself.
+
+Open: which places that say `landing` turn green.
 <!-- SECTION:NOTES:END -->
