@@ -42,41 +42,44 @@ import { IconButton } from './header.tsx'
 import { useSurfaceId } from './surface.ts'
 import { Transcript } from './transcript.tsx'
 
-/**
- * The bottom line with the `statusline.left` and `statusline.right` slots. On a touch screen of tablet width (an
- * unfolded foldable, a tablet) the page reaches the display's rounded corners, so the line's ends move in and up to
- * clear them. A phone keeps only the items marked `phone` on the line, moved in from the corners, and lists the
- * rest in a ⋯ popover; the shown conversation's composer puts its `composer.status` line first.
- */
+const statusLine =
+  'flex shrink-0 items-center border-t border-border/70 bg-sidebar font-mono text-[11.5px] text-muted-foreground'
+
+/** The status line a surface opts into beyond a phone. Only the host renders the combined row on phones. */
 export function StatusLine() {
-  const phone = useViewport() === 'phone'
+  if (useViewport() === 'phone') return null
   return (
     <footer
-      className="status-line flex h-7 shrink-0 items-center gap-4 overflow-hidden border-t border-border/70 bg-sidebar px-3 font-mono text-[11.5px] text-muted-foreground max-md:px-8 md:pointer-coarse:box-content md:pointer-coarse:px-7 md:pointer-coarse:pb-3"
+      className={cn(
+        statusLine,
+        'h-7 gap-4 overflow-hidden px-3 md:pointer-coarse:box-content md:pointer-coarse:px-7 md:pointer-coarse:pb-3',
+      )}
       data-ui="status-line"
     >
-      {phone ? (
-        <>
-          <div className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden whitespace-nowrap">
-            <div
-              className="flex min-w-0 shrink items-center gap-3 overflow-hidden empty:hidden"
-              ref={setStatusTarget}
-            />
-            <Slot name="statusline.left" phone variant="inline" />
-            <Slot name="statusline.right" phone variant="inline" />
-          </div>
-          <StatusMore />
-        </>
-      ) : (
-        <>
-          <div className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden whitespace-nowrap">
-            <Slot name="statusline.left" variant="inline" />
-          </div>
-          <div className="flex shrink-0 items-center gap-3 whitespace-nowrap">
-            <Slot name="statusline.right" variant="inline" />
-          </div>
-        </>
-      )}
+      <div className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden whitespace-nowrap">
+        <Slot name="statusline.left" variant="inline" />
+      </div>
+      <div className="flex shrink-0 items-center gap-3 whitespace-nowrap">
+        <Slot name="statusline.right" variant="inline" />
+      </div>
+    </footer>
+  )
+}
+
+/** One row for all phone surfaces: Views, the composer's status, phone status items, and More status. */
+export function PhoneStatusLine({ children }: { children: ReactNode }) {
+  return (
+    <footer className={cn(statusLine, 'h-11 gap-2 px-2')} data-ui="status-line">
+      {children}
+      <div className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden whitespace-nowrap">
+        <div
+          className="flex min-w-0 shrink items-center gap-3 overflow-hidden empty:hidden"
+          ref={setStatusTarget}
+        />
+        <Slot name="statusline.left" phone variant="inline" />
+        <Slot name="statusline.right" phone variant="inline" />
+      </div>
+      <StatusMore />
     </footer>
   )
 }
@@ -88,7 +91,7 @@ function StatusMore() {
       <PopoverTrigger asChild>
         <button
           aria-label="More status"
-          className="-mx-1 flex shrink-0 items-center rounded-sm px-1 transition-colors hover:bg-accent hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground"
+          className="flex size-10 shrink-0 items-center justify-center rounded-sm transition-colors hover:bg-accent hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground"
           type="button"
         >
           <EllipsisIcon className="size-3.5" />

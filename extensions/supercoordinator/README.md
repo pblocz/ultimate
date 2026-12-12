@@ -12,8 +12,8 @@ This optional extension supplies the standing coordinator. Its default standing 
 - The `coding-workflow.branch-starter` provider, which links a branch started without a starter to @ultimate.
 - The extra automation escalation alert: the `automation-alerts` reactor and the
   `supercoordinator.automation-alert` task (`escalations.ts`).
-- The title-bar wordmark and phone button, **Talk to @ultimate** (`subagents.ultimate`, `mod+0`), and
-  **Debug with @ultimate** (`ErrorReport`).
+- The desktop wordmark, **Talk to @ultimate** (`subagents.ultimate`, `mod+0`), and **Debug with @ultimate** (`ErrorReport`).
+- The count of questions for the **Views** button on a phone.
 
 The standing persona describes a way of working. It handles small requests directly and chooses when to use branches.
 It points to the owners of optional procedures instead of including those procedures in its instructions.

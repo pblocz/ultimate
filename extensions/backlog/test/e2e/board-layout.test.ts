@@ -3,11 +3,12 @@ import { execFile } from 'node:child_process'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
+import { fauxAssistantMessage } from '@earendil-works/pi-ai/providers/faux'
 import { chromium } from 'playwright-core'
-import type { Locator, Page } from 'playwright-core'
+import type { CDPSession, Locator, Page } from 'playwright-core'
 import { afterEach, expect, it } from 'vitest'
 import { browserBinary } from '@ultimate/ext/browser/server.ts'
-import { prepareFauxServer, removeTemp, temp } from '@ultimate/test/helpers.ts'
+import { prepareFauxServer, post, removeTemp, temp } from '@ultimate/test/helpers.ts'
 
 const run = promisify(execFile)
 const cleanup: (() => Promise<void>)[] = []
@@ -51,20 +52,56 @@ const tabRow = (page: Page) => page.locator('[role="tablist"][aria-label="Status
 const chosenTab = (page: Page) =>
   page.locator('button[role="tab"][aria-selected="true"]').getAttribute('data-status')
 const widthOf = async (locator: Locator) => (await locator.boundingBox())?.width ?? 0
+/** The Views button in the bottom row: the only way to switch views on a phone, which has no title bar. */
+const viewsButton = (page: Page) => page.getByRole('button', { name: 'Views', exact: true })
+/** The menu the Views button and a rightward swipe open, and a view in it by its surface. */
+const viewsMenu = (page: Page) => page.locator('[role="menu"]')
+const viewsItem = (page: Page, id: string) => page.locator(`[role="menu"] [data-surface="${id}"]`)
 
-/** Show a surface: the tab of a wide window, the wordmark's list of surfaces on a phone, which hides the tabs. */
+/** Show a surface: the tab of a wide window, the Views menu of a phone. */
 async function showSurface(page: Page, id: string) {
   const tabs = page.locator('[data-ui="surface-tabs"]')
   if (await tabs.isVisible()) {
     await tabs.locator(`[data-surface="${id}"]`).click()
     return
   }
-  await page.locator('[data-ui="wordmark"][data-slot="dropdown-menu-trigger"]').click()
-  await page.locator(`[role="menu"] [data-surface="${id}"]`).click()
+  await viewsButton(page).click()
+  await viewsItem(page, id).click()
+  await viewsMenu(page).waitFor({ state: 'detached' })
 }
 
-/** A project with a committed ledger of the seed tasks, the host on it, and the Backlog surface open at `viewport`. */
-async function openBoard(viewport: { width: number; height: number }) {
+const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
+
+/** A one-finger drag from `x`, `y` by `dx`, `dy` in `steps` moves, `ms` apart, as a phone sends them. */
+async function swipe(
+  cdp: CDPSession,
+  {
+    x,
+    y,
+    dx,
+    dy = 0,
+    steps = 10,
+    ms = 16,
+  }: { x: number; y: number; dx: number; dy?: number; steps?: number; ms?: number },
+) {
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: { x: number; y: number }[]) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points })
+  await touch('touchStart', [{ x, y }])
+  for (let step = 1; step <= steps; step++) {
+    await pause(ms)
+    await touch('touchMove', [{ x: x + (dx * step) / steps, y: y + (dy * step) / steps }])
+  }
+  await touch('touchEnd', [])
+}
+
+/** The centre of the first element that matches `selector`. */
+async function boxOf(page: Page, selector: string) {
+  const box = (await page.locator(selector).first().boundingBox())!
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
+
+/** A project with a committed ledger of the seed tasks, the host on it, and a page with error capture, not yet open. */
+async function projectHost(viewport: { width: number; height: number }) {
   const home = await temp('ultimate-backlog-layout-')
   cleanup.push(() => removeTemp(home))
   const userHome = join(home, 'user')
@@ -134,19 +171,33 @@ async function openBoard(viewport: { width: number; height: number }) {
     env: { ...process.env, TMPDIR: undefined },
   })
   cleanup.push(() => browser.close())
-  const page = await browser.newPage({ viewport })
+  const page = await browser.newPage({
+    viewport,
+    // A phone is a touch device: the shell picks the phone layout by width, and the gestures need the touches.
+    ...(viewport.width < 768 ? { hasTouch: true, isMobile: true } : {}),
+  })
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text())
   })
-  await page.goto(server.url!)
-  // The title bar arrives with the page, and the surface tabs of a wide window with it.
-  await page.locator('[data-ui="surface-tabs"]').waitFor({ state: 'attached' })
+  return { errors, page, server }
+}
+
+/** The page on `url`, once the shell holds a surface: the title bar beyond a phone, the Views row on it. */
+async function open(page: Page, url: string) {
+  await page.goto(url)
+  await page.locator('#app [data-ui="surface-content"]').waitFor({ state: 'attached' })
+}
+
+/** The Backlog surface on the seed ledger, opened at `viewport`. */
+async function openBoard(viewport: { width: number; height: number }) {
+  const { page, ...rest } = await projectHost(viewport)
+  await open(page, rest.server.url!)
   await showSurface(page, 'backlog')
   await page.getByRole('heading', { name: 'Task board' }).waitFor()
   await page.getByText('Board seed one').waitFor()
-  return { errors, page }
+  return { page, ...rest }
 }
 
 it('folds a column to a strip at the wide layout and keeps the fold, while the filter lives for the visit', async () => {
@@ -255,5 +306,100 @@ it('shows one status at a time on a phone, with tabs that count and a tab row th
   expect(await chosenTab(page)).toBe('Done')
   expect(await columnOf(page, 'Done').getByText('No tasks').count()).toBe(1)
   await expect.poll(() => page.getByText('1 of 13 tasks').count()).toBe(1)
+  expect(errors).toEqual([])
+})
+
+it('opens Views with a rightward swipe where there is no left sidebar, and keeps the status and the view', async () => {
+  const { errors, page } = await openBoard({ width: 390, height: 844 })
+  const cdp = await page.context().newCDPSession(page)
+  // A chosen status, which the gesture must not change.
+  await tabOf(page, 'Done').click()
+  await expect.poll(() => columnOf(page, 'Done').isVisible()).toBe(true)
+  // Below the cards of the one column on screen, clear of every control.
+  const main = (await page.locator('main').boundingBox())!
+  const quiet = { x: main.x + main.width / 2, y: main.y + main.height - 60 }
+
+  // The board has no left sidebar, so a rightward swipe opens the same menu the button does.
+  await swipe(cdp, { ...quiet, dx: 160 })
+  await viewsMenu(page).waitFor()
+  expect(await chosenTab(page)).toBe('Done')
+  expect(await columnOf(page, 'Done').isVisible()).toBe(true)
+  expect(await columnOf(page, 'To refine').isVisible()).toBe(false)
+  expect(await page.title()).toContain('Backlog')
+  await shoot(page, 'board-phone-views')
+  await page.keyboard.press('Escape')
+  await viewsMenu(page).waitFor({ state: 'detached' })
+
+  // Review has neither a left sidebar nor a main element, and takes the same swipe on its body.
+  await showSurface(page, 'review')
+  // Its result, once the diff arrived: a touch on the loading skeleton is cancelled when React replaces it.
+  const notice = page.getByText(/^no changes ·/)
+  await notice.waitFor()
+  const body = (await notice.boundingBox())!
+  await swipe(cdp, { x: body.x + body.width / 2, y: body.y + body.height / 2, dx: 160 })
+  await viewsMenu(page).waitFor()
+  expect(await page.title()).toContain('Review')
+  await page.keyboard.press('Escape')
+  await viewsMenu(page).waitFor({ state: 'detached' })
+
+  // A vertical scroll, a short slow drag, a touch in a text field and one in content that scrolls sideways open nothing.
+  // No expectation says a gesture opened nothing, so each one gets the time an opening would have taken.
+  await showSurface(page, 'backlog')
+  await page.getByRole('heading', { name: 'Task board' }).waitFor()
+  await swipe(cdp, { ...quiet, dx: 60, dy: -160 })
+  await pause(400)
+  expect(await viewsMenu(page).count()).toBe(0)
+  await swipe(cdp, { ...quiet, dx: 40, steps: 8, ms: 40 })
+  await pause(400)
+  expect(await viewsMenu(page).count()).toBe(0)
+  // The status tabs scroll sideways on a phone: a drag there scrolls them, and opens no view either way.
+  const tabs = tabRow(page)
+  expect(await tabs.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
+  const row = await boxOf(page, '[role="tablist"][aria-label="Status"]')
+  await swipe(cdp, { ...row, dx: -120 })
+  expect(await tabs.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0)
+  expect(await viewsMenu(page).count()).toBe(0)
+  await swipe(cdp, { ...row, dx: 120 })
+  await pause(400)
+  expect(await viewsMenu(page).count()).toBe(0)
+  const filter = page.getByLabel('Filter tasks')
+  await swipe(cdp, { ...(await boxOf(page, '[aria-label="Filter tasks"]')), dx: 160 })
+  await pause(400)
+  expect(await viewsMenu(page).count()).toBe(0)
+  expect(await filter.inputValue()).toBe('')
+  // Neither the status nor the shown view changed.
+  expect(await chosenTab(page)).toBe('Done')
+  expect(await page.title()).toContain('Backlog')
+  expect(errors).toEqual([])
+})
+
+it('returns from a task link to the same conversation with its unsent draft', async () => {
+  const { errors, page, server } = await projectHost({ width: 390, height: 844 })
+  server.host.faux!.setResponses([() => fauxAssistantMessage('Done.')])
+  const { data } = await post(server, '/api/extensions/subagents/actions/standing', {
+    args: { name: 'ultimate' },
+  })
+  const id = data.result as number
+  await open(page, `${server.url}/?conversation=${id}`)
+  const composer = page.locator(`#app [data-ui="composer"] textarea[data-conversation="${id}"]`)
+  await composer.waitFor()
+  await composer.fill('Look at TASK-2 for the layout.')
+  await page.locator('#app [data-ui="composer"] button[aria-label="Send"]').click()
+  await page.getByText('Done.').waitFor()
+
+  // A draft stays unsent while the task link opens the board.
+  await composer.fill('A draft I keep')
+  await page.locator('[data-task-mention="TASK-2"]').last().click()
+  await page.getByRole('heading', { name: 'Board seed two', level: 1 }).waitFor()
+  expect(await page.title()).toContain('Backlog')
+
+  // Views returns to the same conversation, the draft still in its composer.
+  await viewsButton(page).click()
+  await viewsItem(page, 'agent').click()
+  await viewsMenu(page).waitFor({ state: 'detached' })
+  expect(await page.title()).not.toContain('Backlog')
+  // The same conversation: its message with the task chip, and its draft.
+  await page.locator('#app [role="log"] [data-task-mention="TASK-2"]').first().waitFor()
+  expect(await composer.inputValue()).toBe('A draft I keep')
   expect(errors).toEqual([])
 })

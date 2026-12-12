@@ -214,11 +214,10 @@ latest landing and its menu; below, its state (`landing`, `working` or `idle`), 
 the right the toggle of what it landed. Other agents show `working` or `idle` and the age. Their menu only
 compacts the context; they are never renamed, cleared or concluded.
 
-`supercoordinator` adds the title bar's ULTIMATE wordmark (`titlebar.brand`), which opens @ultimate too.
-@ultimate's mark and line (`waits on you`) are amber while questions wait on you; the Inbox row under it says how many
-and lists them (`extensions/inbox`). On
-phones, where the sidebar is hidden, the title bar's `@ultimate` button (`titlebar.left`, from `supercoordinator`) opens @ultimate from every
-surface instead, with the same mark: its dot pulses while @ultimate works and is amber while questions wait.
+`supercoordinator` adds the desktop title bar's ULTIMATE wordmark (`titlebar.brand`), which opens @ultimate.
+The sidebar has the @ultimate row and the Inbox row. The @ultimate row turns amber when questions wait, and the Inbox row shows the count.
+On a phone, the **Views** button also shows the dot and count when questions wait. To open @ultimate on a phone, use its row in the sidebar.
+See [Surfaces](../../docs/extensions/surfaces.md) for the phone menu and swipe.
 
 Every section of the sidebar folds the same way (`Section`, `section.tsx`): a quiet mono heading with a chevron and
 a count bubble, open by default, its fold state kept per section in `ext.conversations.closedSections`; the Scheduled

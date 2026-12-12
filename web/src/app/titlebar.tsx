@@ -3,19 +3,12 @@ import { ChevronDownIcon, CommandIcon } from 'lucide-react'
 import { forwardRef } from 'react'
 import type { ComponentProps, ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { SystemInfo } from '../../../shared/protocol.ts'
 import { actions } from '../sdk/actions.ts'
 import { shortenPath } from '../sdk/format.ts'
 import { useExtensions, useStore, useSystem } from '../sdk/hooks.ts'
-import { HOME, slotItems, surfaceItems } from '../sdk/registry.ts'
+import { slotItems, surfaceItems } from '../sdk/registry.ts'
 import { ProjectLabel } from '../sdk/types.ts'
 import { Provided, Slot } from './boundary.tsx'
 import { Shortcut } from './palette.tsx'
@@ -172,78 +165,10 @@ export function Wordmark({ onClick, label }: { onClick?: () => void; label?: str
   )
 }
 
-/**
- * The brand. Beyond a phone it is the mark, which an extension may make a button (`titlebar.brand`), since the tabs
- * beside it list the surfaces; on phones it opens the list of surfaces and names the shown one.
- */
+/** The brand is the wordmark, which an extension may make a button (`titlebar.brand`). */
 function Brand() {
-  const surfaces = surfaceItems(useExtensions())
-  const shown = useStore((state) => state.ui.surface?.id)
-  const current = surfaces.find((surface) => surface.id === shown)
-  const Icon = current?.icon
   const replaced = slotItems(useExtensions(), 'titlebar.brand').length > 0
-  return (
-    <>
-      <span className="contents max-md:hidden">
-        {replaced ? <Slot name="titlebar.brand" variant="inline" /> : <Wordmark />}
-      </span>
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
-          <button
-            className={cn(
-              wordmark,
-              'cursor-pointer transition-opacity outline-none hover:opacity-80 focus-visible:ring-1 focus-visible:ring-ring md:hidden',
-            )}
-            data-ui="wordmark"
-            title="Switch surface"
-            type="button"
-          >
-            ULTIMATE
-            {current && current.id !== HOME && (
-              <span className="flex items-center gap-1.5 text-[12px] font-medium tracking-normal text-foreground">
-                {Icon && <Icon className="size-3.5 text-muted-foreground" />}
-                {current.title}
-              </span>
-            )}
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-96" sideOffset={4}>
-          <DropdownMenuLabel className="px-2 pt-1 pb-1.5 section-label">Surfaces</DropdownMenuLabel>
-          {surfaces.map((surface, index) => {
-            const Item = surface.icon
-            const active = surface.id === shown
-            return (
-              <DropdownMenuItem
-                className="items-start gap-2.5 py-1.5"
-                data-surface={surface.id}
-                key={surface.id}
-                onSelect={() => actions.showSurface(surface.id)}
-              >
-                <Item
-                  className={cn('mt-0.5 size-4', active ? 'text-brand' : 'text-muted-foreground')}
-                />
-                <span className="min-w-0 flex-1">
-                  <span className={cn('block text-[13px]', active && 'text-brand')}>
-                    {surface.title}
-                  </span>
-                  {surface.description && (
-                    <span className="block truncate text-[12px] text-muted-foreground">
-                      {surface.description}
-                    </span>
-                  )}
-                </span>
-                {index < 9 && (
-                  <span className="mt-0.5 shrink-0">
-                    <Shortcut keys={`mod+${index + 1}`} />
-                  </span>
-                )}
-              </DropdownMenuItem>
-            )
-          })}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </>
-  )
+  return replaced ? <Slot name="titlebar.brand" variant="inline" /> : <Wordmark />
 }
 
 /** One lowercase word per surface beyond a phone, the shown one underlined in brand at the bar's bottom edge. */
@@ -289,9 +214,8 @@ function SurfaceItems() {
 }
 
 /**
- * The bar above every surface, as the status line's background: the brand (the surface switcher on phones), the
- * project chip, `titlebar.left`, the surfaces; then `titlebar.right` (the agent surface's panel icons on a tablet among
- * them) and the command palette.
+ * The bar above every surface beyond a phone: the brand, the project chip, `titlebar.left`, the surface tabs;
+ * then `titlebar.right` and the command palette.
  */
 export function TitleBar() {
   return (

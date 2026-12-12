@@ -5,9 +5,10 @@ import {
   insertIntoComposer,
   provide,
   useUltimate,
+  WaitingQuestions,
 } from '@/sdk'
 import { OpenCoordinatorAction, talkToCoordinator } from '@ultimate/ext/subagents/ui.tsx'
-import { UltimateButton, UltimateWordmark } from './shortcut.tsx'
+import { UltimateWordmark, useWaitingQuestions } from './shortcut.tsx'
 
 /** Put a report in the coordinator's draft, without sending it. */
 function useErrorReport() {
@@ -30,9 +31,8 @@ function useErrorReport() {
 export default defineWebExtension({
   slots: {
     'titlebar.brand': [UltimateWordmark],
-    'titlebar.left': [{ component: UltimateButton, order: 100 }],
   },
-  provides: [provide(ErrorReport, useErrorReport)],
+  provides: [provide(ErrorReport, useErrorReport), provide(WaitingQuestions, useWaitingQuestions)],
   commands: [
     { id: 'subagents.ultimate', title: 'Talk to @ultimate', keys: 'mod+0', run: talkToCoordinator },
   ],
