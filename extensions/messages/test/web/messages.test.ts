@@ -54,7 +54,7 @@ describe('offscreen', () => {
 
 describe('callerOf', () => {
   const entries = [response(1, ['a']), response(2, ['b', 'c'])]
-  it('finds the response whose tool call sent a message, so go back returns there', () => {
+  it('finds the response whose tool call sent a message', () => {
     expect(callerOf(entries, 'c')?.id).toBe(2)
     expect(callerOf(entries, 'a')?.id).toBe(1)
   })

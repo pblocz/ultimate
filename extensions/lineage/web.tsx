@@ -5,7 +5,6 @@ import {
   CircleCheckIcon,
   CodeIcon,
   ExternalLinkIcon,
-  GitBranchIcon,
   GitForkIcon,
   ScrollTextIcon,
   SearchIcon,
@@ -61,7 +60,6 @@ import {
   useRoots,
 } from './ui.tsx'
 import { MemoryCall, NotifyCall, RememberCall } from './calls.tsx'
-import { GoBackAction, Rewound, RewoundDependent } from './rewind.tsx'
 
 function userText(entry: EntryRecord) {
   const message = entry.model?.[0]
@@ -303,8 +301,8 @@ function NoteCard({
   )
 }
 
-/** A note another conversation (or the lander, a quiet `notify`, a catch-up on the tally and main) left here. */
-function Note({ entry, core }: { entry: EntryRecord; core: React.ReactNode }) {
+/** A note another conversation (or the lander, or a quiet `notify`) left here. */
+export function Note({ entry, core }: { entry: EntryRecord; core: React.ReactNode }) {
   const { from, text, source } = entry.data as {
     from?: number
     text: string
@@ -312,23 +310,17 @@ function Note({ entry, core }: { entry: EntryRecord; core: React.ReactNode }) {
   }
   if (source === 'lander') return core
   if (source === 'finished') return <Finished entry={entry} />
-  if (source === 'main') return <Catchup text={text} />
+  // A note an older conversation received when it resumed: its text, without a card that names what it was.
+  if (source === 'main')
+    return (
+      <p
+        className="min-w-0 text-[12.5px] leading-relaxed break-words whitespace-pre-wrap text-muted-foreground"
+        data-lineage-note="main"
+      >
+        {text}
+      </p>
+    )
   return <NoteCard id={from} label="Note from" note="received" text={text} />
-}
-
-/** A catch-up on the tally and main. */
-function Catchup({ text }: { text: string }) {
-  return (
-    <Card data-lineage-note="main">
-      <header className="flex items-center gap-2 border-b border-border/60 px-3 py-2 font-mono text-[11px] text-foreground">
-        <GitBranchIcon className="size-3.5 text-brand" />
-        Catch-up
-      </header>
-      <div className="min-w-0 px-3 py-2.5 text-[13px] leading-relaxed">
-        <MessageResponse>{text}</MessageResponse>
-      </div>
-    </Card>
-  )
 }
 
 /** The `note` tool as the note it left; a failed call keeps the generic card with its error. */
@@ -729,11 +721,8 @@ export default defineWebExtension({
     'lineage.finished': Finished,
     'lineage.woken': Woken,
     'lineage.abstract': Abstract,
-    'lineage.rewound': Rewound,
-    'lineage.rewound-dependent': RewoundDependent,
     'pi.reset': Reset,
   },
-  messageActions: [GoBackAction],
   composer: RootComposer,
   // After Review, so the switcher's existing mod+1…9 keys stay put.
   surfaces: [

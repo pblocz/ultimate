@@ -251,12 +251,11 @@ async function recentLandings(tx: Tx, root: ConversationId, limit: number) {
 
 /**
  * The model text a branch from `root` starts from instead of its tally, read inside `tx` before its first table
- * write; undefined while the root has no memories. `tip` is the root's newest entry.
+ * write; undefined while the root has no memories.
  */
 export async function memoryBrief(tx: Tx, root: ConversationId) {
   const { memories } = await tx.doc(Memory, root)
   if (!Object.keys(memories).length) return undefined
-  const tip = (await tx.scanEntries({ conversationId: root }, 1)).items[0]?.id as number | undefined
   const landings = await recentLandings(tx, root, 10)
   const text = [
     `<project_memory root="#${root}">`,
@@ -265,7 +264,7 @@ export async function memoryBrief(tx: Tx, root: ConversationId) {
     ...(landings.length ? ['Recent landings (newest first):', ...landings] : []),
     `The full project context (every branch, abstract and landing) is root #${root}: read it with codemode \`ultimate.entries(${root})\` or \`ultimate.search(text)\`; read a memory with \`memory {read: slug}\`; \`git log\` has the commits.`,
   ].join('\n')
-  return { text, tip }
+  return { text }
 }
 
 export const MEMORIZE_SYSTEM = `You keep a software project's memory: durable decisions, facts and lessons that a future branch of work needs before it starts. You read one landing (merged work) and the current memory, and answer only JSON: {"ops":[...]} with these op shapes:

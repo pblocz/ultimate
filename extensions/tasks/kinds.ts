@@ -44,7 +44,6 @@ const chores: Record<string, string> = {
   'lineage.conclude-landed': 'Concluding after landing',
   'lineage.woken': 'Waking after compaction',
   'lineage.memorize': 'Distilling memories',
-  'lineage.rewind': 'Rewinding',
   'workspaces.prepare': 'Preparing a worktree for',
   'watchdog.quiet': 'Checking for quiet in',
   'watchdog.failure': 'Reporting a failed run of',

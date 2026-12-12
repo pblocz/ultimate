@@ -36,8 +36,7 @@ A project is a forest of conversation trees, like commit histories.
 - **Zoom out when you need to.** Read any root or sibling with codemode `ultimate.entries(id)` and
   `ultimate.search()`; commits name the conversation that made them (`Ultimate-Conversation` trailer).
 - **Talk across the tree without waking anyone.** `note` leaves context in another conversation for its next turn;
-  `notify` tells you when another conversation finishes. Resuming a branch brings a catch-up of its tree's tally
-  (older updates collapse when needed), then new target commits, overlaps first.
+  `notify` tells you when another conversation finishes.
 - **State divergence.** Reports and `workspace submit` say how the result differs from the task as given: new
   agreements, a different approach or changed scope. Say "None" when it matches.
 - **Conclude.** A branch that finishes without a landing calls `conclude {text, wake: true}` to wake its starter with

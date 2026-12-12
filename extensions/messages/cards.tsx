@@ -199,7 +199,7 @@ function Status({ message, perspective }: { message: Message; perspective: numbe
  * `children` mount beneath the text; that is where the answer card of a question goes. `lead` mounts above it: what the
  * message answers. Without `text`, `children` alone are its body (a reply still being worked on). `running` is whether
  * the call that sends it is still running. With `entry`, the stored answer or the response that sent the message, its footer
- * carries the transcript's message actions: usage, time, copy, go back and a reference link.
+ * carries the transcript's message actions: usage, time, copy and a reference link.
  */
 export function Bubble({
   from,
