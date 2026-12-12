@@ -4,7 +4,7 @@ title: Reduce slow tests and full server starts in the fast suite
 status: In progress
 assignee: []
 created_date: '2026-12-12T15:51:44Z'
-updated_date: '2026-12-12T16:14:54Z'
+updated_date: '2026-12-12T16:31:21Z'
 labels: []
 dependencies: []
 type: task
@@ -65,4 +65,6 @@ Approved by the user on 2026-12-12 in #139463, approval card 1844.
 Rejected: onboarding-only refactor: the task covers the full fast suite.
 Rejected: higher timeouts, new skips, or whole-suite moves: they do not remove the work that makes the tests slow.
 Rejected: hard 10-second gate: `docs/testing.md` sets the time as a signal to investigate.
+
+The user directed #141087 to stop the new baseline run and use existing lander logs for earlier timings. Do the fixture changes first: at most one full server start per extension in the fast suite, and one shared source copy across files where the source is read-only. Keep separate copies for tests that must change their sources. For criterion 5, use the existing lander runs as the before set and identify which elapsed-time comparisons are valid. Do not run a new baseline.
 <!-- SECTION:NOTES:END -->
