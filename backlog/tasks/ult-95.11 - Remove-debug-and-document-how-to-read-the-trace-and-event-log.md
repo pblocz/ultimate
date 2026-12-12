@@ -1,10 +1,10 @@
 ---
 id: ULT-95.11
 title: Remove debug and document how to read the trace and event log
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-12T03:00:18Z'
-updated_date: '2026-12-12T03:25:16Z'
+updated_date: '2026-12-12T03:39:10Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -21,13 +21,13 @@ Remove the `debug` extension and its tool, which five calls used only for the `e
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `extensions/debug/` is deleted, and no extension, agent definition, skill, doc or test names the `debug` tool. Check: `git ls-files extensions/debug` is empty, and `grep -rnw debug` over the repository, without `node_modules/` and `backlog/`, finds only the word in prose and the logger method `debug() {}` in `extensions/telegram/server.ts`.
-- [ ] #2 The definition of `@ultimate` no longer lists `debug`, and no other agent definition lists it. Check: read `extensions/supercoordinator/agents/ultimate.md`, and run `pnpm test test/ultimate.test.ts`.
-- [ ] #3 The maintenance skill names the four replacements and the path that joins them, states that a failed reactor run is a row with `ok: false` whose summary names the event id, and states that a cursor and lag are not readable. Check: read the skill.
-- [ ] #4 `docs/extensions/introspection.md` no longer names the `debug` tool or `extensions/debug/README.md`, and does not describe `ultimate.action` as write-only. Check: read the doc.
-- [ ] #5 The `apiSummary` cases run in their new place. Check: `pnpm test test/api-files.test.ts`.
-- [ ] #6 The two updated fixtures pass. Check: `pnpm test extensions/coding-workflow/` and `pnpm test extensions/subagents/`.
-- [ ] #7 `pnpm check` passes.
+- [x] #1 `extensions/debug/` is deleted, and no extension, agent definition, skill, doc or test names the `debug` tool. Check: `git ls-files extensions/debug` is empty, and `grep -rnw debug` over the repository, without `node_modules/` and `backlog/`, finds only the word in prose and the logger method `debug() {}` in `extensions/telegram/server.ts`.
+- [x] #2 The definition of `@ultimate` no longer lists `debug`, and no other agent definition lists it. Check: read `extensions/supercoordinator/agents/ultimate.md`, and run `pnpm test test/ultimate.test.ts`.
+- [x] #3 The maintenance skill names the four replacements and the path that joins them, states that a failed reactor run is a row with `ok: false` whose summary names the event id, and states that a cursor and lag are not readable. Check: read the skill.
+- [x] #4 `docs/extensions/introspection.md` no longer names the `debug` tool or `extensions/debug/README.md`, and does not describe `ultimate.action` as write-only. Check: read the doc.
+- [x] #5 The `apiSummary` cases run in their new place. Check: `pnpm test test/api-files.test.ts`.
+- [x] #6 The two updated fixtures pass. Check: `pnpm test extensions/coding-workflow/` and `pnpm test extensions/subagents/`.
+- [x] #7 `pnpm check` passes.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -122,3 +122,11 @@ Upstream check: at `5e8abb3d2` upstream has no `debug` extension. Its v2 plan st
 
 Correction from the refinement review: a failed reactor row carries `ok: false`; `errors: true` is the filter, not a row field. The event a reactor failed on stays pending and is retried, so later events still take the top of the stream; the row's summary names the event id.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 001eca64a2287064a6b85f9eaa49fd339f8a3f8b on main (#30170), 2 commits.
+
+The work deletes extensions/debug/ with its server tool, README and tests, and removes `debug` from @ultimate's tool list. The maintenance skill now names the reads that replace the tool: the System extension's `stream` action for durable events, failed calls and reactor runs, `ultimate.trace` and `ultimate.traceTree`, `ultimate.taskGraph`, and `ultimate.catalogue`, `ultimate.apis` and `ultimate.api(name)`; it also states the path that joins them, the reactor row with `ok: false` that names its event id, and that a reactor's cursor and lag are not readable. docs/extensions/introspection.md loses its pointer to the deleted README and no longer calls `ultimate.action` a write-only call. The apiSummary cases moved to test/api-files.test.ts, and the fixtures that used `debug` as an arbitrary addTools name now use `todo` and `recall`. The branch reports `pnpm test test/ultimate.test.ts` (17 tests), `pnpm test test/api-files.test.ts` (1 test), `pnpm test extensions/coding-workflow/` (21 tests), `pnpm test extensions/subagents/` (80 tests) and `pnpm check` with exit 0. Limits: the criterion 1 grep also matches the npm package `debug` in pnpm-lock.yaml, which the dependency tree requires and the branch reports; no extension, agent, skill, doc or test names the tool. The parent tip commit only moves the src pointer to 05147b62e. Nothing has landed or been pushed.
+<!-- SECTION:FINAL_SUMMARY:END -->
