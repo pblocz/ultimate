@@ -4,7 +4,7 @@ title: Reduce slow tests and full server starts in the fast suite
 status: In progress
 assignee: []
 created_date: '2026-12-12T15:51:44Z'
-updated_date: '2026-12-12T16:31:21Z'
+updated_date: '2026-12-12T17:29:52Z'
 labels: []
 dependencies: []
 type: task
@@ -67,4 +67,14 @@ Rejected: higher timeouts, new skips, or whole-suite moves: they do not remove t
 Rejected: hard 10-second gate: `docs/testing.md` sets the time as a signal to investigate.
 
 The user directed #141087 to stop the new baseline run and use existing lander logs for earlier timings. Do the fixture changes first: at most one full server start per extension in the fast suite, and one shared source copy across files where the source is read-only. Keep separate copies for tests that must change their sources. For criterion 5, use the existing lander runs as the before set and identify which elapsed-time comparisons are valid. Do not run a new baseline.
+
+Evidence (branch ultimate/2d418b-141087):
+
+1. Inventory: `backlog/docs/doc-2` (ULT-101 test performance) lists the 33 files at or above 10 s from #139463, the 47 files with 334 executed starts and 107 source copies traced to base 8b2c83f5a, and the per-file starts before and after.
+2. Fast starts per extension now: onboarding 1, lineage 1, side chat 0, conversations 1 (transport), codemode 1 (transport), messages 1 (small source, Codemode boundary), cloud 1 (Join), automations 1 (scripts), tailscale 1 (real CLI), subagents 1 (release/reopen), supercoordinator 0, wire 0. Source copies: one shared copy per run (`sharedSource()`), plus a private copy only where a test edits the checkout.
+3. `pnpm test --run` on the affected paths: 37 files and 481 tests, then 13 lineage/subagents files and 134 tests, then cloud, messages, onboarding, conversations, codemode re-run after later edits; all passed. `pnpm test:e2e`: extension-styles 1 passed, onboarding restart 2 passed.
+4. Both named timeouts are gone: extension-styles moved to the process suite (11.5 s there) and onboarding.test.ts now runs 11 tests in 0.47 s with no server. No timeout raised, no skip. cloud-snapshot's 5 s beforeAll no longer times out.
+5. Full run on the same machine, same command as the lander (`pnpm test --run --maxWorkers=4 --hookTimeout 15000`): 234.3 s, 246 files, 1714 passed, 0 failed, against 358.8 s, 246 files, 1700 passed, 1 failed in the reference run at #139463. Diagnostics: /tmp/ult101-after-4.log. `pnpm check` passes.
+
+Still above the 10 s target, with reasons in doc-2: subagents 41.3 s (two provider-recovery tests that wait 14 s each, no server), server.test.ts 16.8 s (28 separate startups by design), and the transport and real-process files.
 <!-- SECTION:NOTES:END -->
