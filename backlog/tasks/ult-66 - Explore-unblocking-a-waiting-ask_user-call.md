@@ -1,10 +1,10 @@
 ---
 id: ULT-66
 title: Explore unblocking a waiting ask_user call
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-07T23:36:14Z'
-updated_date: '2026-12-12T02:27:21Z'
+updated_date: '2026-12-12T02:29:15Z'
 labels:
   - questions
   - automations
