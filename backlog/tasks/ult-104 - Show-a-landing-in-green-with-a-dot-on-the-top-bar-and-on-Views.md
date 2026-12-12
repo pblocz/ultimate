@@ -4,6 +4,7 @@ title: Show a landing in green, with a dot on the top bar and on Views
 status: To refine
 assignee: []
 created_date: '2026-12-12T23:20:50Z'
+updated_date: '2026-12-12T23:34:21Z'
 labels:
   - ui
 dependencies: []
@@ -33,3 +34,15 @@ Acceptance criteria come in refinement.
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #159777.
+
+Scope decision by the user: the green landing dot goes on the phone only, on the Views button at the bottom. The desktop dot is dropped for now. Reason: the desktop title bar has no notification dot today, so there is no yellow dot in that place to pair with (checked in the running app, `[data-ui=titlebar]` holds no dot). The user's words: "there is no dots, so let's ignore this for now for the desktop side. Let's consider this only for the mobile side, the green dots".
+
+Second decision by the user: correct the lander's colours on desktop and on phone, not only on the phone. The lander's sidebar row says `landing` in `text-brand` (purple) while a submission lands (`extensions/coding-workflow/lander.tsx:88`), where a branch row says `landing` in `text-success` (green, `extensions/coding-workflow/root.tsx`).
+
+Open: what the green dot means on the phone, a landing in progress or a landing since the user last looked. This changes whether the task adds a seen record.
+<!-- SECTION:NOTES:END -->
