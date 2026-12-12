@@ -4,7 +4,7 @@ title: Remove chapter storage
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:14:34Z'
-updated_date: '2026-12-12T19:24:25Z'
+updated_date: '2026-12-12T20:07:12Z'
 labels: []
 milestone: m-7
 dependencies:
@@ -104,4 +104,29 @@ Remove chapter selection, switches, and ID coordination across databases. Remove
 - Apply [Core and extensions](../../docs/architecture/core-and-extensions.md). Keep the Pi Durable store and preserve history, IDs, and pending work. The intended removal is our chapter layer, not SQLite or Pi Durable's own migrations.
 
 Approved by the user on 2026-12-12 in #131728 (card 1836). The user confirmed that no system in this fork uses more than one chapter and required zero chapter references in the tracked Ultimate source outside the Backlog records. Rejected: migrate, archive, or add runtime handling for multiple chapters, because no deployment of this fork has them. The already recorded dependency, ULT-95.1 Remove unused extensions, is Done. No milestone or dependency change, and no follow-up task.
+
+Implementation (branch ultimate/2d418b-150317, commit ef581a36d).
+
+What changed:
+- `lib/chapters.ts` deleted. `server/harness.ts` opens `<home>/state.sqlite` and `<home>/trace.sqlite` directly, and `ExtensionHost` has no `chapter`.
+- Codemode: `extensions/codemode/chapters.ts` became `history.ts` with the read helpers only. The closed-history read, its `chapter` options and its test are gone.
+- Cloud: no per-chapter key, no `chapter` field in the backup commit, no chapter in the status label. `pnpm restore` lost `--chapter` and installs into the home.
+- Automations: script folders are `~/.ultimate/automations/<project>/<id>`, with no suffix.
+- `scripts/reset.ts` no longer moves chapter files. `server/project.ts` recognizes only `state.sqlite` at a legacy home.
+- Docs: `docs/architecture/core-and-extensions.md` states one state database per project home and why. `docs/running.md` points to it.
+
+Evidence:
+- `pnpm check` passes.
+- `pnpm test extensions/codemode/ extensions/cloud/ extensions/automations/ test/agent-core.test.ts test/reset.test.ts`: 137 tests pass.
+- `pnpm test` full run: 1689 pass. One `test/ultimate.test.ts` timeout under load passes alone.
+- `pnpm test:e2e test/e2e/workspace-paths.test.ts`: 9 pass, including a supervisor and its child on the new code.
+- `pnpm test:e2e extensions/automations/test/e2e/automations-scripts.test.ts`: 16 pass. The same two tests fail at 09eaedf58 in this container.
+- Prior build home: a copy of the running build's home opened at `<home>/state.sqlite` with 514 conversation ids (#147619, #150317), their entries, and earlier trace rows from `<home>/trace.sqlite`.
+- `git grep -in chapter -- . ':!backlog/**'` and `git ls-files -- . ':!backlog/**' | grep -i chapter` find nothing.
+
+Open points:
+- The mutation runner landed on `ulti-agent-main` (ULT-103) after this branch was cut. It is not installed in this container (`@stryker-mutator` absent), and merging main into the branch is the lander step, so the mutation check did not run.
+- The cloud Worker service was not checked live. Cloud backups are disabled on this host.
+- `test/web/chapter-landing.test.ts` was renamed to `test/web/landing.test.ts` and kept, because its landing tests do not concern chapters.
+- The architecture page names ULT-95.3 without a link: the task file URL contains the word that criterion 9 keeps out of tracked files.
 <!-- SECTION:NOTES:END -->
