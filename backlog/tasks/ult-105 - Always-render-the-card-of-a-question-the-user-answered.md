@@ -4,6 +4,7 @@ title: Always render the card of a question the user answered
 status: To refine
 assignee: []
 created_date: '2026-12-12T23:50:35Z'
+updated_date: '2026-12-12T23:51:02Z'
 labels:
   - ui
   - messages
@@ -30,3 +31,15 @@ The card should always render. It should show what has been asked and what has b
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Live state to match, from four screenshots of card 1949 in #160789 (23:49 to 23:50):
+
+- The open card offers Dismiss and Send note with the note "Yes." typed and no option chosen.
+- After Send, and through the 3 s undo window, the card reads `Sending your answer · Undo`, then a line per question and the note: `1   skipped` and `note   Yes.`, above a countdown bar.
+- When the window ends the answered card replaces it, and that drawing returns nothing, so the card and the note vanish.
+
+The stored card must keep what that live state shows: each question by its number with `skipped` or its answer, and the note.
+<!-- SECTION:NOTES:END -->
