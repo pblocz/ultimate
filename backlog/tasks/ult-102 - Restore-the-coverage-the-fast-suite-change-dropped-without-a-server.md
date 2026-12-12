@@ -4,6 +4,7 @@ title: Restore the coverage the fast-suite change dropped, without a server
 status: To refine
 assignee: []
 created_date: '2026-12-12T17:56:29Z'
+updated_date: '2026-12-12T17:56:56Z'
 labels: []
 dependencies: []
 type: task
@@ -29,3 +30,19 @@ The plan is in conversation #139463. Enable no end-to-end check and start no new
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Approved direction from the user in #139463: fix the tests in place, no end-to-end gate, no new full server start.
+
+Planned steps, in order:
+1. Give `test/extension-harness.ts` a real `system()` from `createSystem` in `server/system.ts`, with the same arguments as `server/main.ts`. Prove it once against a `fauxServer` for the same project.
+2. Restore the three dropped assertions: enablement diagnostics at the system level, the project skill in the running system, and the tailnet origin.
+3. Return the extension-styles subject to the fast suite: the class extraction as a direct test over a temporary folder, and the live discovery on the harness with `watchSources: true`. Drop the page load and the `state/web` manifest.
+4. Replace the onboarding restart test with direct reader tests: the trust decision and its diagnostics, the first-run marker, and the user setting that turns the first run off.
+5. Return the backup UI path on the harness listener from `web()`.
+6. Split the merged `automations-scripts`, `tailscale` and `onboarding-flow` tests.
+7. Move the lineage fixture onto `extensionHarness` so `host.conversations()` is served.
+8. Delete the two e2e files, fix the harness comment about the watcher, and keep the lander check as `pnpm test --maxWorkers 4 --hookTimeout 15000` only.
+<!-- SECTION:NOTES:END -->
