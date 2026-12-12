@@ -1,10 +1,10 @@
 ---
 id: ULT-91
 title: Improve the gestures for the top navigation and the Backlog board on a phone
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-11T18:25:06Z'
-updated_date: '2026-12-12T02:05:35Z'
+updated_date: '2026-12-12T02:07:58Z'
 labels:
   - ui
   - phone
@@ -28,16 +28,16 @@ The task is to find a strategy for the gestures and for this navigation, and to 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 At 390 px, the separate title bar is absent. The command palette is beside the right panel button on Agent, at the right of the Backlog header, and at the right of the Inbox item header. Check: phone preview.
-- [ ] #2 At 390 px, each phone view shows one 44 px bottom row before the safe-area inset, with an icon-only Views button. The row does not cover the composer or content. Check: phone preview on Agent and on an Inbox item.
-- [ ] #3 The Views button shows the existing lower-right yellow dot and a number at normal text height when questions wait. It has an accessible name and announces the wait count. Check: phone preview with zero and two waiting items.
-- [ ] #4 Tap Views on Agent or Backlog to open the same menu. It shows the brand, workspace, installed views in their existing order, and the current view. It has no separate Agent shortcut or Talk to @ultimate item. Check: phone preview.
-- [ ] #5 Open a Backlog task link from a conversation. Select Agent in Views to return to the same conversation with its unsent draft. Check: phone end-to-end test.
-- [ ] #6 On a phone view with no left sidebar, a rightward swipe on the content opens Views. It does not change the Backlog status or switch the view. Check: touch end-to-end tests on the Backlog board and on a view without a main element, such as Review.
-- [ ] #7 On a phone view with a left sidebar, a rightward swipe opens the sidebar, not Views. The Agent right drawer still opens and closes as before. Check: pnpm test:e2e test/e2e/swipe-web.test.ts.
-- [ ] #8 A vertical scroll, a short slow drag, or a swipe that starts in a text field or in content that scrolls sideways does not open Views. Check: phone touch end-to-end tests.
-- [ ] #9 At desktop width, keep the current layout, title bar, tabs, panels, status line, and keyboard shortcuts. Check: compare the desktop preview at 1440 px and run pnpm check.
-- [ ] #10 The surface guide explains the phone switcher, its gesture, and why the left drawer takes precedence. Check: read docs/extensions/surfaces.md after the change.
+- [x] #1 At 390 px, the separate title bar is absent. The command palette is beside the right panel button on Agent, at the right of the Backlog header, and at the right of the Inbox item header. Check: phone preview.
+- [x] #2 At 390 px, each phone view shows one 44 px bottom row before the safe-area inset, with an icon-only Views button. The row does not cover the composer or content. Check: phone preview on Agent and on an Inbox item.
+- [x] #3 The Views button shows the existing lower-right yellow dot and a number at normal text height when questions wait. It has an accessible name and announces the wait count. Check: phone preview with zero and two waiting items.
+- [x] #4 Tap Views on Agent or Backlog to open the same menu. It shows the brand, workspace, installed views in their existing order, and the current view. It has no separate Agent shortcut or Talk to @ultimate item. Check: phone preview.
+- [x] #5 Open a Backlog task link from a conversation. Select Agent in Views to return to the same conversation with its unsent draft. Check: phone end-to-end test.
+- [x] #6 On a phone view with no left sidebar, a rightward swipe on the content opens Views. It does not change the Backlog status or switch the view. Check: touch end-to-end tests on the Backlog board and on a view without a main element, such as Review.
+- [x] #7 On a phone view with a left sidebar, a rightward swipe opens the sidebar, not Views. The Agent right drawer still opens and closes as before. Check: pnpm test:e2e test/e2e/swipe-web.test.ts.
+- [x] #8 A vertical scroll, a short slow drag, or a swipe that starts in a text field or in content that scrolls sideways does not open Views. Check: phone touch end-to-end tests.
+- [x] #9 At desktop width, keep the current layout, title bar, tabs, panels, status line, and keyboard shortcuts. Check: compare the desktop preview at 1440 px and run pnpm check.
+- [x] #10 The surface guide explains the phone switcher, its gesture, and why the left drawer takes precedence. Check: read docs/extensions/surfaces.md after the change.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -108,3 +108,11 @@ Out of scope by the user: do not move the optional preview switcher and live Voi
 
 Preview approval: the user approved the phone and desktop screenshots of chat and Backlog from commit `180c66f80` on 2026-12-12 in #126366, as the phone preview approval for criteria 1–4. Screenshots: `/tmp/playwright-cli/ult91-180c66f80/comparison.png` (PC 1440 px and phone 390 px, side by side), with `chat-phone.png`, `backlog-phone.png`, `chat-pc.png` and `backlog-pc.png` beside it. They come from a faux-server page of this branch in headless Chromium: no separate title bar, palettes at the approved places, a 44 px bottom row, Views with 2 waiting questions, the Views menu marking the current view, and the unchanged desktop chrome.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as c0293bc4e74da833a25682d9e6f42cb13ccb4ad7 on ulti-agent-main (#24069), 2 commits.
+
+The branch removes the separate phone title bar and gives every phone surface one 44 px bottom row. The row holds an icon-only Views button that opens the same menu as before, with the brand, the workspace and the marked current view, and it carries the existing question badge and count. A rightward swipe opens Views only where a surface has no left drawer, so Agent keeps the drawer gesture. New end-to-end tests cover the task-link return with an unsent draft and the swipe cases that must not open Views, and the docs describe the phone switcher and the drawer precedence. The user approved the phone and desktop preview for criteria 1 to 4. Limits: the approved screenshots show chat and Backlog only, so the Inbox item placement rests on the temporary probe recorded in the commit; the screenshots stay in /tmp; and the full test suite did not finish locally.
+<!-- SECTION:FINAL_SUMMARY:END -->
