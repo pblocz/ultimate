@@ -41,7 +41,7 @@ if (phase === 'prepare') {
     JSON.stringify({
       summaryModel: 'unavailable/test',
       extensions: {
-        disable: ['coding-workflow', 'supercoordinator', 'dream', 'update', 'keep-warm', 'goal'],
+        disable: ['coding-workflow', 'supercoordinator', 'update', 'goal'],
       },
     }),
   )

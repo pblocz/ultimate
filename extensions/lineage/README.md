@@ -84,7 +84,7 @@ When `compact` is offered and the context is large or a phase ends, request comp
 
 The **Memory** surface (`MEMORY_SURFACE` in `ui.tsx`, opened from the sidebar's Memory row) shows every root's memory
 grouped into Decisions, Facts and Lessons, newest first, with a filter, the count and brief size, and the `MemoryHeader`
-point (dream's Dream button). A row expands to its body and source; its trash icon calls `forget`. `useOpenMemory(slug?)`
+point. A row expands to its body and source; its trash icon calls `forget`. `useOpenMemory(slug?)`
 and `MemoryChip` open it on one memory.
 
 ### Memory review

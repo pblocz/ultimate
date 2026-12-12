@@ -111,7 +111,7 @@ with `model` pins one agent, the exception to families. The setup check warns ab
 a built-in whole.
 
 **Shipped definitions:** `scout` stays in the global `agents/` folder. `supercoordinator/agents/` ships `ultimate`.
-`coding-workflow/agents/` ships `coordinator`, `worker`, `designer`, and `reviewer`. `dream/agents/` ships `dream-pass`, and
+`coding-workflow/agents/` ships `coordinator`, `worker`, `designer`, and `reviewer`, and
 `automations/agents/` ships `watcher`. A disabled owner removes its definitions from later discovery.
 
 **Review team.** The shipped `reviewer` reviews alone on the `review` family. Add `reviewer-<name>.md` definitions and

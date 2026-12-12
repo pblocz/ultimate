@@ -29,7 +29,7 @@ it('keeps admitted work on the old ID and routes future named deliveries to the 
     JSON.stringify({
       summaryModel: 'unavailable/test',
       extensions: {
-        disable: ['coding-workflow', 'supercoordinator', 'dream', 'telegram', 'update'],
+        disable: ['coding-workflow', 'supercoordinator', 'telegram', 'update'],
       },
     }),
   )

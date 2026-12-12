@@ -64,12 +64,6 @@ async function fixture(disable: string[] = []) {
   })
   expect(standing.status).toBe(200)
   const main = standing.data.result as ConversationId
-  // Dream makes both built-ins once @ultimate exists; they join its prompt, so wait before the first turn.
-  await until(async () =>
-    (
-      await post(server, '/api/extensions/automations/actions/list', { args: null })
-    ).data.result.some(({ name }: { name: string }) => name === 'Dream after a pause'),
-  )
   const hold = Promise.withResolvers<void>()
   const gate = { afterTool: false, entered: false, summaryFailure: undefined as string | undefined }
   const requests: { system: string; text: string; messages: string }[] = []
@@ -306,8 +300,6 @@ describe('side chats', () => {
       expect(tracksEffect(name, {})).toBe(true)
     for (const name of ['bash', 'codemode', 'read', 'memory'])
       expect(tracksEffect(name, {})).toBe(false)
-    for (const action of ['add', 'done']) expect(tracksEffect('todo', { action })).toBe(true)
-    expect(tracksEffect('todo', { action: 'list' })).toBe(false)
     for (const action of ['list', 'runs', 'log'])
       expect(tracksEffect('automation', { action })).toBe(false)
     for (const action of [
@@ -325,13 +317,11 @@ describe('side chats', () => {
       expect(tracksEffect('automation', { action })).toBe(true)
     const f = await fixture()
     const side = await f.open()
-    await f.call(side, 'todo', { action: 'list' })
+    await f.call(side, 'automation', { action: 'list' })
     expect((await f.server.harness.snapshot(Side, side, context))!.effects).toBe(false)
-    // A side chat keeps @ultimate's to-dos as main.
-    await f.call(side, 'todo', { action: 'add', text: 'from the side', owner: 'user' })
-    expect(JSON.stringify(await entries(f.server, side))).toContain(
-      'Added 1 for user: from the side',
-    )
+    // A side chat writes into main's workspace as main.
+    await f.call(side, 'write', { path: 'from-the-side.txt', content: 'from the side' })
+    expect(JSON.stringify(await entries(f.server, side))).toContain('from the side')
     await f.call(side, 'report_user', { text: 'from the side chat' })
     expect((await f.server.harness.snapshot(Side, side, context))!.effects).toBe(true)
     // The side chat reports as itself, never as main.
@@ -719,7 +709,7 @@ describe('side chats', () => {
   })
 
   it('notes committed changes without Coding or Lineage and does not start a turn', async () => {
-    const f = await fixture(['coding-workflow', 'lineage', 'recall', 'voice-live'])
+    const f = await fixture(['coding-workflow', 'lineage', 'recall'])
     const side = await f.open()
     const runs = async () =>
       (await entries(f.server, f.main)).filter((entry) => entry.kind === 'pi.assistant').length

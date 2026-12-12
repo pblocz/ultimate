@@ -57,7 +57,7 @@ async function fixture(withToken = true) {
       summaryModel: 'unavailable/test',
       extensions: {
         enable: ['telegram'],
-        disable: ['web', 'dream', 'coding-workflow', 'supercoordinator'],
+        disable: ['web', 'coding-workflow', 'supercoordinator'],
       },
       telegram: { allow: ['7', '8'] },
     }),
@@ -221,7 +221,7 @@ async function fixture(withToken = true) {
         JSON.stringify({
           summaryModel: 'unavailable/test',
           extensions: {
-            disable: ['telegram', 'web', 'dream', 'coding-workflow', 'supercoordinator'],
+            disable: ['telegram', 'web', 'coding-workflow', 'supercoordinator'],
           },
         }),
       )

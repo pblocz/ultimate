@@ -1,10 +1,9 @@
 import { createECDH, randomBytes } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
+import { fauxAssistantMessage } from '@earendil-works/pi-ai/providers/faux'
 import type { ConversationId } from '@earendil-works/pi-durable'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { writeSecret } from '../../extensions/secrets/store.ts'
 import { context } from '../../server/harness.ts'
 import { defaultDestinationFixture } from '../default-destination-fixture.ts'
 import { post } from '../helpers.ts'
@@ -116,30 +115,6 @@ it('goal binds its start and reminder to the conversation that starts it', async
   expect(await kinds(f.neutral, 'goal.started')).toEqual([])
 })
 
-it('todos gives the configured resident the list and permits it to update the list', async () => {
-  const add = await f.action('todos.add', { text: 'Record the test', owner: 'ultimate' })
-  expect([add.status, add.data.error]).toEqual([200, undefined])
-  f.server.host.faux!.setResponses([
-    fauxAssistantMessage([fauxToolCall('todo', { action: 'done', id: 1 })], {
-      stopReason: 'toolUse',
-    }),
-    reply(),
-  ])
-  expect((await send(f.neutral, 'Finish the todo')).status).toBe(202)
-  await (await conversation(f.neutral)).waitForIdle(context)
-  const history = await entries(f.neutral)
-  expect(JSON.stringify(history)).toContain('Open to-dos (todo tool: done when finished)')
-  expect(JSON.stringify(history)).toContain('Done 1')
-})
-
-it('keep-warm tracks the user input time of the configured resident', async () => {
-  f.server.host.faux!.setResponses([reply()])
-  expect((await send(f.neutral, 'Use the resident')).status).toBe(202)
-  await expect
-    .poll(async () => (await f.action('keep-warm.state')).data.result?.inputAt)
-    .toBeTypeOf('number')
-})
-
 it('side-chat can fork the configured resident', async () => {
   f.server.host.faux!.setResponses([reply('Main answer'), reply('Side answer')])
   expect((await send(f.neutral, 'Use the resident')).status).toBe(202)
@@ -149,31 +124,4 @@ it('side-chat can fork the configured resident', async () => {
   const side = opened.data.result.id as ConversationId
   expect(side).not.toBe(f.neutral)
   await expect.poll(async () => JSON.stringify(await entries(side))).toContain('Side answer')
-})
-
-it('voice-live briefs Voice from the configured resident', async () => {
-  f.server.host.faux!.setResponses([reply('Recorded for the voice brief')])
-  expect((await send(f.neutral, 'Test request for the voice brief')).status).toBe(202)
-  await (await conversation(f.neutral)).waitForIdle(context)
-  await writeSecret(f.home, 'OPENAI_API_KEY', 'sk-test-not-real')
-  const fetch = globalThis.fetch
-  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) =>
-    input === 'https://api.openai.com/v1/live/sessions'
-      ? Promise.resolve(
-          Response.json({
-            session: { id: 'test-voice' },
-            transport: { type: 'webrtc', sdp: 'fake-answer' },
-          }),
-        )
-      : fetch(input, init),
-  )
-  const voice = await f.action('voice-live.start', { sdp: 'fake-offer' })
-  expect([voice.status, voice.data.error]).toEqual([200, undefined])
-  await expect
-    .poll(async () =>
-      JSON.stringify(
-        await kinds(voice.data.result.conversation as ConversationId, 'voice.context'),
-      ),
-    )
-    .toContain('Test request for the voice brief')
 })

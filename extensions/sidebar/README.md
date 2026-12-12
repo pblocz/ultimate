@@ -72,7 +72,7 @@ stays. It never creates `@ultimate`, starts a model turn, or selects the interna
 points for other sidebar sections:
 
 - `sidebar.unlisted` (`Unlisted`): conversations that no other section lists. The sidebar provides it with the ordinary
-  chats, so the coding tree leaves them to this list. `side-chat` and `voice-live` provide their own conversations.
+  chats, so the coding tree leaves them to this list.
 - `sidebar.under-ultimate` (`UnderUltimate`): rows that the coding tree nests under `@ultimate`'s row.
 
 The UI state keys keep the names they had as part of conversations (`ext.conversations.*`).

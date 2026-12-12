@@ -20,18 +20,14 @@ export async function defaultDestinationFixture() {
         summaryModel: 'unavailable/test',
         extensions: {
           disable: ['coding-workflow', 'supercoordinator'],
-          enable: ['voice-live', 'push', 'keep-warm'],
+          enable: ['push'],
         },
         defaultDestination: { kind: 'conversation', address: '@neutral' },
       }),
     )
     await writeFile(
       join(home, '.ultimate/agents/neutral.md'),
-      '---\nname: neutral\ndescription: Test destination\nresident: true\nmodel: faux/faux-1\ntools: [todo]\n---\nReply briefly.\n',
-    )
-    await writeFile(
-      join(home, '.ultimate/agents/voice.md'),
-      '---\nname: voice\nmodel: faux/faux-1\n---\n',
+      '---\nname: neutral\ndescription: Test destination\nresident: true\nmodel: faux/faux-1\ntools: [read]\n---\nReply briefly.\n',
     )
     await mkdir(join(home, '.pi'))
     await writeFile(join(home, '.pi/settings.json'), '{"retry":{"baseDelayMs":1}}')

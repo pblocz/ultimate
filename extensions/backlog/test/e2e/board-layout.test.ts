@@ -330,15 +330,12 @@ it('opens Views with a rightward swipe where there is no left sidebar, and keeps
   await page.keyboard.press('Escape')
   await viewsMenu(page).waitFor({ state: 'detached' })
 
-  // Review has neither a left sidebar nor a main element, and takes the same swipe on its body.
-  await showSurface(page, 'review')
-  // Its result, once the diff arrived: a touch on the loading skeleton is cancelled when React replaces it.
-  const notice = page.getByText(/^no changes ·/)
-  await notice.waitFor()
-  const body = (await notice.boundingBox())!
+  // System has no left sidebar either, and takes the same swipe on its body.
+  await showSurface(page, 'system')
+  const body = (await page.locator('main').boundingBox())!
   await swipe(cdp, { x: body.x + body.width / 2, y: body.y + body.height / 2, dx: 160 })
   await viewsMenu(page).waitFor()
-  expect(await page.title()).toContain('Review')
+  expect(await page.title()).toContain('System')
   await page.keyboard.press('Escape')
   await viewsMenu(page).waitFor({ state: 'detached' })
 

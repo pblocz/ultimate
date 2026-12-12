@@ -1,4 +1,4 @@
-One compact, read-only summary of this Ultimate for dashboards that poll several instances: the clone's commit, failed runs, provider health, open questions to the user, how many conversations are busy and which extensions are on or broken. On by default; it does nothing until called.
+One compact, read-only summary of this Ultimate for dashboards that poll several instances: the clone's commit, failed runs, open questions to the user, how many conversations are busy and which extensions are on or broken. On by default; it does nothing until called.
 
 ## Action
 
@@ -23,10 +23,6 @@ One compact, read-only summary of this Ultimate for dashboards that poll several
       "retried": true
     }
   ],
-  "providers": [
-    { "provider": "anthropic", "state": "ok" },
-    { "provider": "openai-codex", "state": "failing", "error": "invalid_grant" }
-  ],
   "questions": {
     "count": 1,
     "first": { "text": "questions 1. Ship it?", "conversation": 57, "message": 812 }
@@ -44,7 +40,6 @@ Each field comes from the API of the extension that owns it, never from its docu
 
 - `head`: Update's state from its last check (`UpdateApi.state()`): HEAD of the clone Ultimate runs from, and `behind`/`ahead` against origin as of `fetchedAt`. Origin is fetched in the background at most hourly, never per call. `error` is the last fetch's failure. Absent while Update is off, on a preview, or when Update cannot read the clone (origin has no default branch); the rest of the status still answers.
 - `failures`: the failed runs Watchdog reported since `since` (`WatchdogApi.failures()`), newest first. Watchdog keeps the last 20, including @ultimate's own. Absent while Watchdog is off.
-- `providers`: Health's providers with a login on this machine (`HealthApi.providers()`), with `state` `ok`, `failing` or `unknown`, and the error of a failing one. Absent while Health is off.
 - `questions`: the messages waiting on the user's answer (`MessagesApi.openQuestions()`), `first` the oldest, its text the one line its card shows.
 - `busy`: conversations running a turn now.
 - `extensions`: every discovered extension from the host's registry (`host.extensions()`), with its `source` (`builtin`, `user` or `project`), whether it is `enabled`, and `error` when its server facet failed to load. A dashboard compares the enabled set with what it expects, and spots a broken extension after a rollout.

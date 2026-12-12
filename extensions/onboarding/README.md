@@ -25,7 +25,7 @@ focus to the composer. An automated browser (`navigator.webdriver`) does not get
 
 The extension is core tier, so `extensions.disable` ignores it. A machine whose user knows Ultimate sets
 `"onboarding": false` in `~/.ultimate/settings.json` (user settings only; a project cannot turn it off for its
-users). `status` then reports `off: true` and `firstRun: false`: no Get ready, no splash first-run version, no Start
+users). `status` then reports `off: true` and `firstRun: false`: no Get ready, no Start
 here card, so no `onboarding.start` input and no setup cards, and no "set up git" reminder. An undecided project
 setup keeps its **project setup** reminder, since nothing else asks; with onboarding off, clicking it opens the
 Extensions panel at the project decision instead of asking @ultimate. The Extensions panel, ⌘K Get ready… and (with `coding-workflow`)
@@ -80,12 +80,12 @@ the agent should wait for an `onboarding.choice` input before continuing.
 The tool renderer shows a quiet, transcript-width card:
 
 - **Extensions:** recommended extensions as checkboxes, initially checked unless the user's settings disable them.
-  The default-off built-ins (`cloud`, `parallel`, `tailscale`, `health`, `classify`, `phase`, `sounds`;
+  The default-off built-ins (`cloud`, `parallel`, `tailscale`, `classify`, `sounds`;
   see [settings](../../docs/settings.md)) start unchecked unless the user's settings enable them, each with one line
   on what it needs (a key, a service, a Worker).
   Core-tier extensions (`ExtensionInfo.core`, such as `subagents`, `messages`, `onboarding` and `documents`)
   stay checked and disabled with "core, always on": the server keeps them enabled whatever the settings say. Dependencies are checked with their extension (`automations` needs
-  `subagents`, `phase` needs `classify`).
+  `subagents`).
   Continue applies user-global choices with `applyFirstRun`. Both checked and unchecked choices are saved explicitly;
   project settings can still override user settings.
 - **Project:** "Use this project's setup?", chips showing its extensions, settings, agents and skills, and its

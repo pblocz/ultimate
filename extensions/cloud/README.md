@@ -31,13 +31,12 @@ must never replace the owner's backups, so on the satellite set, in user setting
 { "cloud": { "url": "wss://example.com", "machine": "my-laptop", "satellite": true } }
 ```
 
-Its backups then refuse before uploading anything, forced or not, for agents, Dream and the status line alike; the
+Its backups then refuse before uploading anything, forced or not, for agents and the status line alike; the
 status line shows `satellite · no backups` with no backup buttons. The satellite still reads the register.
 
 `api.ts` exposes optional `CloudApi`: `status()` returns `off`, `local`, `satellite` or `on`, and `backup()` performs the same
 non-forced backup of the active chapter as the user action; `lastBackup()` returns the chapter's last backup from
-`cloud-backup.json`, else from the Worker's register. Dream uses them for the final backup before falling asleep and
-the new chapter's first backup after it; missing, off, local-only or satellite cloud is skipped explicitly. Cloud still ships disabled by default.
+`cloud-backup.json`, else from the Worker's register. Cloud still ships disabled by default.
 
 ## Cloud backups
 

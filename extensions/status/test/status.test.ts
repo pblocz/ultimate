@@ -22,12 +22,6 @@ const services: Record<string, unknown> = {
         { conversation: 7, title: 'Fix', at: 950, error: 'boom', step: 'bash', retried: true },
       ].filter((failure) => failure.at >= since),
   },
-  health: {
-    providers: async () => [
-      { provider: 'a', state: 'ok', lastOk: 1, error: 'old' },
-      { provider: 'b', state: 'failing', lastFail: 2, error: 'invalid_grant' },
-    ],
-  },
   messages: {
     openQuestions: async () => [
       { message: 4, conversation: 9, at: 10, text: 'Ship it?' },
@@ -52,15 +46,11 @@ const extensions = [
   { name: 'deploys', source: 'user', enabled: true, error: 'SyntaxError' },
 ]
 
-it('summarizes the clone, failures, providers, questions and busy conversations from their owners', async () => {
+it('summarizes the clone, failures, questions and busy conversations from their owners', async () => {
   expect(await status(host(), 940, 1000)).toEqual({
     at: 1000,
     head: { sha: 'abc123', branch: 'main', behind: 3, ahead: 1, fetchedAt: 900 },
     failures: [{ conversation: 7, title: 'Fix', at: 950, error: 'boom', retried: true }],
-    providers: [
-      { provider: 'a', state: 'ok' },
-      { provider: 'b', state: 'failing', error: 'invalid_grant' },
-    ],
     questions: { count: 2, first: { text: 'Ship it?', conversation: 9, message: 4 } },
     busy: 2,
     extensions,
@@ -69,7 +59,7 @@ it('summarizes the clone, failures, providers, questions and busy conversations 
 })
 
 it('leaves out what an extension that is off owns', async () => {
-  expect(await status(host(['update', 'watchdog', 'health']), 0, 1000)).toEqual({
+  expect(await status(host(['update', 'watchdog']), 0, 1000)).toEqual({
     at: 1000,
     questions: { count: 2, first: { text: 'Ship it?', conversation: 9, message: 4 } },
     busy: 2,

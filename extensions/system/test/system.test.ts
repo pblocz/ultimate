@@ -630,15 +630,15 @@ export const actions = {
   expect(await navigate({ surface: 'system' })).toEqual({ recorded: false })
   // Two tabs reporting the same new view at once record it once.
   const racing = await Promise.all([
-    navigate({ surface: 'review' }),
-    navigate({ surface: 'review' }),
+    navigate({ surface: 'backlog' }),
+    navigate({ surface: 'backlog' }),
   ])
   expect(racing.filter((result) => (result as { recorded: boolean }).recorded)).toHaveLength(1)
   const navigated = (await invoke('system', 'stream', { kinds: ['ui.navigated'] })) as {
     rows: SystemRow[]
   }
   expect(navigated.rows.map((row) => JSON.parse(row.summary))).toEqual([
-    { surface: 'review', ...device },
+    { surface: 'backlog', ...device },
     { surface: 'system', ...device },
     { surface: 'agent', conversation: 7, ...device },
   ])

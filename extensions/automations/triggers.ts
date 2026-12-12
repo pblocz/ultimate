@@ -30,11 +30,6 @@ export const TRIGGER_EVENTS: TriggerEvent[] = [
     fields: { result: 'passed | failed | flaky | timeout' },
   },
   {
-    name: 'health.changed',
-    description: 'Provider health changed',
-    fields: { provider: 'Provider name', state: 'ok | failing | unknown' },
-  },
-  {
     name: 'models.login-changed',
     description: 'Provider login changed',
     fields: { provider: 'Provider name' },

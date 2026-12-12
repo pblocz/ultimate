@@ -12,7 +12,6 @@ import {
   useSystem,
   useUltimate,
 } from '@/sdk'
-import { Changed as HealthChanged } from '@ultimate/ext/health/ui.tsx'
 import { LoginChanged } from '@ultimate/ext/models/ui.tsx'
 import { CheckAction } from './refs.ts'
 import type { SetupIssue } from './refs.ts'
@@ -66,7 +65,7 @@ function Row({ issue }: { issue: SetupIssue }) {
 
 /**
  * "⚠ N setup issues" while something on this machine isn't set up; nothing otherwise. Read on mount, every minute,
- * after a secret, login or provider health changes and when an extension is enabled, disabled or fails to load.
+ * after a secret or login changes and when an extension is enabled, disabled or fails to load.
  */
 function Setup() {
   const system = useSystem()
@@ -75,8 +74,8 @@ function Setup() {
     extension.enabled,
     extension.server?.error,
   ])
-  // A login or provider health change re-checks at once; the minute poll covers the file-backed areas.
-  const latest = useEvents({ events: [LoginChanged, HealthChanged], limit: 1 })?.[0]?.id
+  // A login change re-checks at once; the minute poll covers the file-backed areas.
+  const latest = useEvents({ events: [LoginChanged], limit: 1 })?.[0]?.id
   const { data, refetch } = useAction(
     CheckAction,
     null,

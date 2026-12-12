@@ -47,7 +47,7 @@ function textOf(content: unknown): string {
         .flatMap((p) => (p.type === 'text' ? [p.text!] : []))
         .join('')
 }
-async function fixture(onRequest?: (text: string, home: string) => Promise<void>, dream = true) {
+async function fixture(onRequest?: (text: string, home: string) => Promise<void>) {
   const home = await temp('ultimate-agent-')
   homes.push(home)
   const root = await sourceCopy(home)
@@ -66,7 +66,7 @@ async function fixture(onRequest?: (text: string, home: string) => Promise<void>
   await writeFile(
     join(home, '.ultimate/settings.json'),
     JSON.stringify({
-      extensions: { enable: ['parallel'], ...(dream ? {} : { disable: ['dream'] }) },
+      extensions: { enable: ['parallel'] },
     }),
   )
   const requests: string[] = []
@@ -166,8 +166,7 @@ async function ask(server: Server, id: ConversationId, text: string) {
 }
 
 it.concurrent('refreshes primary instructions without resetting a chosen model or tool subset', async () => {
-  // Dream's default automation setup calls standing() and explicitly reapplies the profile. Test only the input hook.
-  const f = await fixture(undefined, false)
+  const f = await fixture()
   const id = await f.subagents.standing('ultimate', context)
   const conversation = (await f.server.harness.conversation(id, context))!
   const original = await conversation.agent(context)
@@ -254,11 +253,11 @@ it.concurrent('starts a lineage branch with a one-way task, keeps its answer loc
   await seedTally(f.server.harness)
   const ultimate = await f.subagents.standing('ultimate', context)
   // A project overlay pins the coordinator's model; `max` exceeds what the model supports and clamps to `high`. Its
-  // `addTools` loads the deferred `todo`, though the coordinator has no tool list.
+  // `addTools` loads the deferred `remember`, though the coordinator has no tool list.
   const overlay = join(f.root, '.ultimate/agents/coordinator.md')
   await writeFile(
     overlay,
-    '---\nname: coordinator\nmodel: faux/faux-think\nthinking: max\naddTools: [todo]\n---\n',
+    '---\nname: coordinator\nmodel: faux/faux-think\nthinking: max\naddTools: [remember]\n---\n',
   )
   await ask(
     f.server,
@@ -343,7 +342,7 @@ it.concurrent('starts a lineage branch with a one-way task, keeps its answer loc
   expect(configured.instructions).toBe(coordinator.instructions)
   expect(configured.model).toEqual({ provider: 'faux', modelId: 'faux-think' })
   expect(configured.thinkingLevel).toBe('high')
-  expect(configured.tools.map((tool) => tool.name)).toContain('todo')
+  expect(configured.tools.map((tool) => tool.name)).toContain('memory')
   expect(configured.tools.map((tool) => tool.name)).not.toContain('branch')
   const agentBranch = (await f.server.root.agent(context)).deferred.find(
     (tool) => tool.name === 'branch',
@@ -379,7 +378,7 @@ it.concurrent('starts a lineage branch with a one-way task, keeps its answer loc
   expect(overridden.model).toEqual({ provider: 'faux', modelId: 'faux-1' })
   expect(overridden.thinkingLevel).toBe(rootAgent.thinkingLevel)
   expect(overridden.tools.map((tool) => tool.name)).toEqual(
-    configured.tools.map((tool) => tool.name).filter((name) => name !== 'todo'),
+    configured.tools.map((tool) => tool.name).filter((name) => name !== 'remember'),
   )
   await f.server.harness.commit(async (tx) => {
     ;(await tx.doc(Roots, ROOT_CONVERSATION_ID)).roots = []
@@ -432,7 +431,7 @@ async function startConcludeBranch(
 it.concurrent.each(['action', 'tool'] as const)(
   'closes both directions on conclude by %s, without waking the sender for the unanswered note',
   async (path) => {
-    const f = await fixture(undefined, false)
+    const f = await fixture()
     const starter = await f.subagents.standing('ultimate', context)
     const branch = await startConcludeBranch(f, starter)
     const send = (from: ConversationId, to: ConversationId, text: string, reply = true) =>
@@ -513,7 +512,7 @@ it.concurrent('conclude stops subagents but keeps its turn and the queued branch
       entered.resolve()
       await proceed.promise
     }
-  }, false)
+  })
   const starter = await f.subagents.standing('ultimate', context)
   const branch = await startConcludeBranch(f, starter)
   await ask(f.server, branch.id, 'Start a scout')

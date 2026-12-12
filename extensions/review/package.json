@@ -1,8 +1,0 @@
-{
-  "name": "ultimate-extension-review",
-  "private": true,
-  "type": "module",
-  "dependencies": {
-    "ultimate-project-git-support": "workspace:*"
-  }
-}
