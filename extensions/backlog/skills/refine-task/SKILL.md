@@ -84,6 +84,7 @@ For each line, ask: would the user notice if the implementer chose otherwise? If
 - If the task changes the design, the Files list includes the design document, and one criterion checks that the document explains the new design and its reason.
 - For UI work, the look is part of the task: the approved mock, and the values that the user sees, such as size, color, spacing and states.
 - Write criteria about behavior, one requirement each, with a repeatable check: a command, a test, or an observation on the running app.
+- Name a focused test or another repeatable check for each acceptance criterion. Do not add routine landing checks as criteria. If the branch must run a full suite, state why the task needs it. Do not assume the lander runs a suite unless the active project settings list it.
 - List under **Choices I made** each choice that you made without a question, one line each, with its reason.
 - Keep in the task each visual that backs the explanation, such as a diagram from the discussion or the approved mock. Put it next to the part that it explains.
 - Put long material, such as a mock or a log, in a file and link it.
