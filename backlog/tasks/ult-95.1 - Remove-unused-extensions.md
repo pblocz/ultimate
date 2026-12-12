@@ -4,7 +4,7 @@ title: Remove unused extensions
 status: In progress
 assignee: []
 created_date: '2026-12-12T00:12:12Z'
-updated_date: '2026-12-12T12:06:37Z'
+updated_date: '2026-12-12T14:44:32Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -137,4 +137,24 @@ Rejected: leaving the six stale settings names for the user to remove later, bec
 Rejected: making the loader ignore a settings name that matches no extension, because it hides real typos in any settings file and is outside this removal.
 
 Refinement found these references that the task notes did not list: eleven `tsconfig.web.json` entries, `pnpm-workspace.yaml` and `pnpm-lock.yaml` (review is a workspace package), `docs/pi-upstream.md` lists `extensions/todos/server.ts` and `extensions/dream/server.ts` (its check fails `pnpm check`), the `health.changed` automation trigger with its test and the events document, `phase` in the onboarding card, and the Review surface in `extensions/backlog/test/e2e/board-layout.test.ts`.
+
+## Verification evidence (branch #133371, tip 1e176f5)
+
+**Criterion 5, To-dos panel gone.** The running app of this worktree (`http://127.0.0.1:4799`, started with its own home) has no `todos` panel. At tablet width the title bar's quick panels are `Tasks`, `Activity`, `Info`, then `More panels`; `document.querySelectorAll('nav button')` returns those aria-labels. The surfaces are `agent`, `inbox`, `system`, `backlog`, `memory`: there is no Review surface either. `extensions/supercoordinator/agents/ultimate.md` no longer lists `todo`.
+
+![The open app at tablet width: quick panels Tasks, Activity and Info](../assets/ult-95.1/c133371-tablet.png)
+
+**Criterion 8, settings and start.** `grep -n "voice\|keep-warm\|splash\|share\|review\|todos" /home/node/.ultimate/settings.json` finds nothing; the `disable` list now reads `update, browser, claude-code, fast, instance, recall, pi-claude-bridge`. A start reports no unknown-name notice: the worktree's server streams `extensionDiagnostics: []` with 57 extensions, 49 enabled, and 0 with a load error (`/api/events` system payload, and the `onboarding/extensions` action). The live host on port 4747 also reads `extensionDiagnostics: []` after the settings edit.
+
+![The System surface of the worktree's server](../assets/ult-95.1/c133371-system2.png)
+
+**Criterion 9, a clean open.** The worktree's own server opened with no failed-extension card and no missing-surface notice. The `onboarding/extensions` action returns 57 extensions with no `server.error`, and none of the ten names.
+
+![The app opened from the worktree's server](../assets/ult-95.1/c133371-open.png)
+
+**Criterion 2, checks.** `pnpm check` passes: 1055 files formatted, 934 files with no lint or type error, `pnpm deps` reports 57 extensions and 131 edges with no cycle, and `scripts/pi-upstream.ts` reports its 38 couplings present and marked. `pnpm install --frozen-lockfile --prefer-offline` succeeds.
+
+**Criterion 10, suites.** The touched suites pass: `extensions/status`, `extensions/setup`, `extensions/tasks`, `extensions/automations` triggers, `extensions/system`, `extensions/onboarding`, `extensions/side-chat`, `extensions/cloud`, `extensions/conversations`, `test/extension-enablement`, `test/profile-prompt`, `test/ultimate`, `test/agent-core`. A full `pnpm test` with 4 workers passed 1700 tests; under a host load average above 8 on 8 CPUs single files then timed out on their own hook or test deadline, in a different set on each run, and every one of them passes alone. `pnpm test:e2e` was not run to completion on this branch; the lander runs it with `pnpm test`.
+
+**Files outside the approved list.** The divergences named in the submit: `extensions/browser/server.ts` declares the `window.ultimate` type that the deleted `extensions/review/drafts.ts` used to pull in; `extensions/side-chat/server.ts` and its README stop tracking the `todo` tool; and ten documents lose a claim that named a removed extension (`docs/extensions/core-tier.md`, and the READMEs of `coding-workflow`, `lineage`, `models`, `sidebar`, `sounds`, `supercoordinator`, `wire`, `side-chat`, `status`, `setup`, `automations`, `subagents`, `onboarding`). Every one of them stated behaviour that no longer exists.
 <!-- SECTION:NOTES:END -->
