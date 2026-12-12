@@ -1,15 +1,12 @@
-import { mkdir, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { expect, it } from 'vitest'
 import { fauxAssistantMessage } from '@earendil-works/pi-ai/providers/faux'
-import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
+import type { FauxProviderHandle, FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
 import {
   CompactionTask,
   configure,
   defineExtension,
   ROOT_CONVERSATION_ID,
 } from '@earendil-works/pi-durable'
-import type { ConversationId } from '@earendil-works/pi-durable'
-import { afterAll, beforeAll, expect, it } from 'vitest'
 import {
   applyMemoryOps,
   Memory,
@@ -18,7 +15,10 @@ import {
   normalizeMemoryOp,
   parseMemoryOps,
 } from '../memory.ts'
+import { seedTally, until } from '@ultimate/test/helpers.ts'
 import { Seen } from '../catchup.ts'
+import { anchor, branchFrom, fixture as hostFixture, textOf } from './lineage-fixture.ts'
+import type { Server } from './lineage-fixture.ts'
 import { abstract, Tally } from '../server.ts'
 import { Roots } from '../api.ts'
 import { estimateTextTokens } from '@earendil-works/pi-ai/utils/estimate'
@@ -27,46 +27,9 @@ import { SubmissionLanded } from '@ultimate/ext/workspaces/api.ts'
 import type { LandedData } from '@ultimate/ext/workspaces/api.ts'
 import { emit, EventFeed, EventLog } from '@ultimate/server/events.ts'
 import { context } from '@ultimate/server/harness.ts'
-import {
-  branchProbe,
-  fauxServer,
-  post,
-  seedTally,
-  sourceCopy,
-  temp,
-  until,
-} from '@ultimate/test/helpers.ts'
-import { anchor } from './lineage-fixture.ts'
 
-let ultimateRoot: string
-beforeAll(async () => {
-  ultimateRoot = await sourceCopy(await temp())
-  await branchProbe(ultimateRoot)
-  // The default summary model is faux's own on a faux server.
-  await writeFile(join(ultimateRoot, '.ultimate/settings.json'), JSON.stringify({}))
-})
-type Server = Awaited<ReturnType<typeof fauxServer>>
-const servers: Server[] = []
-afterAll(async () => {
-  await Promise.all(servers.splice(0).map((server) => server.close()))
-})
-
-const textOf = (content: unknown) =>
-  typeof content === 'string'
-    ? content
-    : ((content ?? []) as { type: string; text?: string }[])
-        .flatMap((part) => (part.type === 'text' ? [part.text!] : []))
-        .join('')
-
-/** A faux server that echoes; memorize requests answer `state.memorize` and are counted. */
-async function fixture(settings?: object) {
-  const home = await temp('ultimate-memory-')
-  if (settings) {
-    await mkdir(join(home, '.ultimate'), { recursive: true })
-    await writeFile(join(home, '.ultimate/settings.json'), JSON.stringify(settings))
-  }
-  const server = await fauxServer({ ultimateRoot, home, userHome: home })
-  servers.push(server)
+/** A fixture that echoes; memorize requests answer `state.memorize` and are counted. */
+async function fixture(settings?: Record<string, unknown>) {
   const state = {
     memorize: '{"ops":[]}',
     // Answers to the next memorize requests, before `memorize`; `length` ends one cut off at the output budget.
@@ -78,27 +41,30 @@ async function fixture(settings?: object) {
     // Holds a compaction's summary request until it resolves.
     gate: undefined as Promise<void> | undefined,
   }
-  const route: FauxResponseFactory = async (transcript, options) => {
-    server.host.faux!.appendResponses([route])
-    const [system, first] = transcript.messages
-    if (system?.role === 'system' && textOf(system.content).startsWith('You keep a software')) {
-      state.asked.push(textOf(first.content))
-      state.budgets.push(options?.maxTokens)
-      const answer = state.queued.shift() ?? state.memorize
-      return typeof answer === 'string'
-        ? fauxAssistantMessage(answer)
-        : fauxAssistantMessage(answer.text, { stopReason: answer.stopReason })
+  const route = (faux: FauxProviderHandle): FauxResponseFactory => {
+    const respond: FauxResponseFactory = async (transcript, options) => {
+      faux.appendResponses([respond])
+      const [system, first] = transcript.messages
+      if (system?.role === 'system' && textOf(system.content).startsWith('You keep a software')) {
+        state.asked.push(textOf(first.content))
+        state.budgets.push(options?.maxTokens)
+        const answer = state.queued.shift() ?? state.memorize
+        return typeof answer === 'string'
+          ? fauxAssistantMessage(answer)
+          : fauxAssistantMessage(answer.text, { stopReason: answer.stopReason })
+      }
+      if (system?.role === 'system' && textOf(system.content).startsWith('You condense')) {
+        state.condensed.push(textOf(first.content))
+        await state.gate
+      }
+      // Titles, reply summaries and compactions carry a system prompt of their own.
+      if (system?.role === 'system' && textOf(system.content)) return fauxAssistantMessage('{}')
+      const last = transcript.messages.findLast((message) => message.role === 'user')
+      return fauxAssistantMessage(`echo ${textOf(last?.content)}`)
     }
-    if (system?.role === 'system' && textOf(system.content).startsWith('You condense')) {
-      state.condensed.push(textOf(first.content))
-      await state.gate
-    }
-    // Titles, reply summaries and compactions carry a system prompt of their own.
-    if (system?.role === 'system' && textOf(system.content)) return fauxAssistantMessage('{}')
-    const last = transcript.messages.findLast((message) => message.role === 'user')
-    return fauxAssistantMessage(`echo ${textOf(last?.content)}`)
+    return respond
   }
-  server.host.faux!.setResponses([route])
+  const { server } = await hostFixture({ settings: {}, userSettings: settings, route })
   await seedTally(server.harness)
   return { server, state }
 }
@@ -115,11 +81,7 @@ const add = (slug: string, line = `About ${slug}`) => ({
   body: `${line}, in full.`,
 })
 const branch = async (server: Server, prompt: string, from = 1, at?: number) => {
-  const { status, data } = await post(server, '/api/extensions/branch-probe/actions/branch', {
-    args: { from, prompt, ...(at === undefined ? {} : { at }) },
-  })
-  expect([status, data.error]).toEqual([200, undefined])
-  const id = data.result.id as ConversationId
+  const id = await branchFrom(server, { from, prompt, ...(at === undefined ? {} : { at }) })
   const conversation = (await server.harness.conversation(id, context))!
   await conversation.waitForIdle(context)
   return { id, conversation }
@@ -347,10 +309,8 @@ it.concurrent('reads memories with memory; only @ultimate writes them with remem
     'Only @ultimate writes project memory',
   )
   expect(await memories(server)).toEqual({})
-  const standing = await post(server, '/api/extensions/subagents/actions/standing', {
-    args: { name: 'ultimate' },
-  })
-  const ultimate = standing.data.result as number
+  const standing = await server.call('subagents', 'standing', { name: 'ultimate' })
+  const ultimate = standing.result as number
   // @ultimate is in no tree: without `root` it writes and reads the project's only root.
   expect(
     await run(
@@ -378,10 +338,8 @@ it.concurrent('reads memories with memory; only @ultimate writes them with remem
   )
   await expect(run(server, 'memory', { read: 'nope' }, id)).rejects.toThrow('no memory nope')
   // The user's forget goes through the same write path.
-  const forgot = await post(server, '/api/extensions/lineage/actions/forget', {
-    args: { root: 1, slug: 'lint' },
-  })
-  expect(forgot.data.result).toEqual({ summary: "deleted lint in #1's memory." })
+  const forgot = await server.call('lineage', 'forget', { root: 1, slug: 'lint' })
+  expect(forgot.result).toEqual({ summary: "deleted lint in #1's memory." })
   expect(Object.keys(await memories(server))).toEqual(['pnpm'])
 
   // With no root or several, a caller outside any tree has to name one.

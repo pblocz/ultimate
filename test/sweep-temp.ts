@@ -1,7 +1,14 @@
-import { readdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { TestProject } from 'vitest/node'
 import { alive } from '../server/lock.ts'
+
+declare module 'vitest' {
+  interface ProvidedContext {
+    sharedSourceDirectory: string
+  }
+}
 
 /** Each test file's temporary directory, named after the worker that owns it so a later run can tell it is stale. */
 export const testTempPrefix = 'ultimate-test-temp-'
@@ -10,7 +17,7 @@ export const testTempPrefix = 'ultimate-test-temp-'
  * Remove the temporary directories of test workers that are gone: a run that was interrupted (Ctrl-C, a killed
  * lander check, a teardown timeout) never reaches its `afterAll`, and the leftovers filled the machine's `/tmp`.
  */
-export default function sweep() {
+export default function sweep(project: TestProject) {
   for (const name of readdirSync(tmpdir())) {
     const pid = Number(/^ultimate-test-temp-(\d+)-/.exec(name)?.[1])
     if (!pid || alive(pid)) continue
@@ -27,4 +34,8 @@ export default function sweep() {
       // cannot go yet is swept by the next run, and must not fail this one.
     }
   }
+  // Tests that need immutable Ultimate sources populate this directory on first use across all workers.
+  const directory = mkdtempSync(join(tmpdir(), `${testTempPrefix}${process.pid}-`))
+  project.provide('sharedSourceDirectory', directory)
+  return () => rmSync(directory, { recursive: true, force: true })
 }

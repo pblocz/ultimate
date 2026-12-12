@@ -7,7 +7,8 @@ import { fauxAssistantMessage, fauxProvider } from '@earendil-works/pi-ai/provid
 import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
 import { UsageDoc } from '@earendil-works/pi-durable'
 import { context } from '@ultimate/server/harness.ts'
-import { fauxServer, temp, until } from '@ultimate/test/helpers.ts'
+import { temp, until } from '@ultimate/test/helpers.ts'
+import { extensionHarness } from '@ultimate/test/extension-harness.ts'
 import { Summaries } from '@ultimate/ext/conversations/summary.ts'
 import { expect, it } from 'vitest'
 import { TurnRelay } from '@ultimate/ext/claude-code/test/relay.ts'
@@ -36,12 +37,14 @@ it.each([
   'observes an automatic summary with Wire $mode',
   async ({ mode, failure, payload, captures }) => {
     const home = await temp('ultimate-wire-summary-')
+    const projectRoot = join(home, 'project')
+    await mkdir(projectRoot)
     await mkdir(join(home, '.ultimate'))
     await writeFile(
       join(home, '.ultimate/settings.json'),
       JSON.stringify({
         summaryModel: 'faux/faux-summary',
-        extensions: { enable: mode === 'off' ? [] : ['wire'] },
+        extensions: { enable: mode === 'off' ? [] : ['wire'], disable: ['web', 'update'] },
       }),
     )
     const state = join(home, 'state')
@@ -49,8 +52,9 @@ it.each([
       tokensPerSecond: 100000,
       models: [{ id: 'faux-1' }, { id: 'faux-summary' }],
     })
-    const server = await fauxServer({
+    const server = await extensionHarness({
       ultimateRoot: resolvePath('.'),
+      projectRoot,
       home: state,
       userHome: home,
       faux,

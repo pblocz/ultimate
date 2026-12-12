@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { awaitWithContext } from '@earendil-works/chord/context'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
 import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
 import type { ConversationId } from '@earendil-works/pi-durable'
@@ -21,22 +21,19 @@ import { Branch } from '@ultimate/ext/lineage/api.ts'
 import { Automations } from '@ultimate/ext/automations/server.ts'
 import { Index, Side, tracksEffect } from '../server.ts'
 import type { endTask } from '../server.ts'
-import { fauxServer, post, sourceCopy, temp, until } from '@ultimate/test/helpers.ts'
+import { post, temp, until } from '@ultimate/test/helpers.ts'
+import { extensionHarness } from '@ultimate/test/extension-harness.ts'
 
-let ultimateRoot: string
-const servers: Awaited<ReturnType<typeof fauxServer>>[] = []
-beforeAll(async () => {
-  ultimateRoot = await sourceCopy(await temp())
-  // A watcher that inherits faux and only answers: creation must not launch a real script.
-  await writeFile(
-    join(ultimateRoot, 'agents/watcher.md'),
-    '---\nname: watcher\ndescription: Test automation writer\ntools: [read]\n---\nAnswer without writing or starting any script.\n',
-  )
-  await writeFile(
-    join(ultimateRoot, '.ultimate/settings.json'),
-    JSON.stringify({ summaryModel: 'unavailable/test' }),
-  )
-})
+async function start(home: string) {
+  const server = await extensionHarness({
+    ultimateRoot: resolve('.'),
+    projectRoot: join(home, 'project'),
+    home: join(home, 'state'),
+    userHome: home,
+  })
+  return { ...server, url: await server.web() }
+}
+const servers: Awaited<ReturnType<typeof start>>[] = []
 // Each test's servers close when it ends: closing every test's servers at once overruns the hook timeout under load.
 afterEach(async () => {
   await Promise.all(servers.splice(0).map((server) => server.close()))
@@ -50,14 +47,20 @@ const textOf = (content: unknown): string =>
 
 async function fixture(disable: string[] = []) {
   const home = await temp('ultimate-sidechat-')
-  if (disable.length) {
-    await mkdir(join(home, '.ultimate'), { recursive: true })
-    await writeFile(
-      join(home, '.ultimate/settings.json'),
-      JSON.stringify({ extensions: { disable } }),
-    )
-  }
-  const server = await fauxServer({ ultimateRoot, home, userHome: home })
+  const settings = join(home, 'project/.ultimate/settings.json')
+  await mkdir(join(home, 'project/.ultimate'), { recursive: true })
+  await mkdir(join(home, '.ultimate/agents'), { recursive: true })
+  // A watcher that inherits faux and only answers: creation must not launch a real script.
+  await writeFile(
+    join(home, '.ultimate/agents/watcher.md'),
+    '---\nname: watcher\ndescription: Test automation writer\ntools: [read]\n---\nAnswer without writing or starting any script.\n',
+  )
+  await writeFile(settings, JSON.stringify({ summaryModel: 'unavailable/test' }))
+  await writeFile(
+    join(home, '.ultimate/settings.json'),
+    JSON.stringify({ extensions: { disable: ['web', 'update', ...disable] } }),
+  )
+  const server = await start(home)
   servers.push(server)
   const standing = await post(server, '/api/extensions/subagents/actions/standing', {
     args: { name: 'ultimate' },
@@ -133,10 +136,10 @@ async function fixture(disable: string[] = []) {
   }
   const call = (id: number, name: string, args: unknown) =>
     ask(id, `CALL ${JSON.stringify({ name, args })}`)
-  return { server, main, home, hold, gate, requests, summaries, ask, action, open, call }
+  return { server, main, home, settings, hold, gate, requests, summaries, ask, action, open, call }
 }
 
-async function entries(server: Awaited<ReturnType<typeof fauxServer>>, id: number) {
+async function entries(server: Awaited<ReturnType<typeof start>>, id: number) {
   return server.harness.commit(
     async (tx) =>
       (await tx.scanEntries({ conversationId: id as ConversationId, order: 'ascending' }, 1000))
@@ -333,7 +336,7 @@ describe('side chats', () => {
     expect((await f.action('discard', { id: side })).data.error).toMatch(/has effects/)
     servers.splice(servers.indexOf(f.server), 1)
     await f.server.close()
-    const reopened = await fauxServer({ ultimateRoot, home: f.home, userHome: f.home })
+    const reopened = await start(f.home)
     servers.push(reopened)
     expect((await reopened.harness.snapshot(Side, side, context))!.effects).toBe(true)
     const refused = await post(reopened, '/api/extensions/side-chat/actions/discard', {
@@ -651,7 +654,7 @@ describe('side chats', () => {
       servers.splice(servers.indexOf(f.server), 1)
       await f.server.close()
       await pending
-      const reopened = await fauxServer({ ultimateRoot, home: f.home, userHome: f.home })
+      const reopened = await start(f.home)
       servers.push(reopened)
       reopened.host.faux!.setResponses([fauxAssistantMessage('Recovered')])
       reopened.harness.resume()
@@ -761,7 +764,7 @@ describe('side chats', () => {
   it('reopens after a summary-model failure, reports its error, and admits exactly one summary on retry', async () => {
     const f = await fixture()
     const side = await f.open('FAILED SUMMARY FINDING')
-    await writeFile(join(ultimateRoot, '.ultimate/settings.json'), JSON.stringify({}))
+    await writeFile(f.settings, '{}')
     try {
       f.gate.summaryFailure = 'provider rate limit'
       const failed = await f.action('inject', { id: side })
@@ -785,17 +788,14 @@ describe('side chats', () => {
       expect((await f.action('inject', { id: discardable })).status).toBe(500)
       expect((await f.action('discard', { id: discardable })).status).toBe(200)
     } finally {
-      await writeFile(
-        join(ultimateRoot, '.ultimate/settings.json'),
-        JSON.stringify({ summaryModel: 'unavailable/test' }),
-      )
+      await writeFile(f.settings, JSON.stringify({ summaryModel: 'unavailable/test' }))
     }
   })
 
   it('lets a side chat whose ending task faulted be injected or discarded again', async () => {
     const f = await fixture()
     const side = await f.open('FAULTED ENDING FINDING')
-    await writeFile(join(ultimateRoot, '.ultimate/settings.json'), JSON.stringify({}))
+    await writeFile(f.settings, '{}')
     // The task throws after the summary, where a failure of main's admission faults it (not a model failure).
     const harness = f.server.harness
     const conversation = harness.conversation.bind(harness)
@@ -824,10 +824,6 @@ describe('side chats', () => {
       expect((await f.server.harness.snapshot(Side, discardable, context))!.ended).toBe('discarded')
     } finally {
       harness.conversation = conversation
-      await writeFile(
-        join(ultimateRoot, '.ultimate/settings.json'),
-        JSON.stringify({ summaryModel: 'unavailable/test' }),
-      )
     }
   })
 
@@ -839,7 +835,7 @@ describe('side chats', () => {
       context,
     )
     await until(() => f.requests.some((request) => request.text === 'HOLD'))
-    await writeFile(join(ultimateRoot, '.ultimate/settings.json'), JSON.stringify({}))
+    await writeFile(f.settings, '{}')
     try {
       const before = f.requests.length
       expect((await f.action('inject', { id: side })).status).toBe(200)
@@ -859,17 +855,13 @@ describe('side chats', () => {
       )
     } finally {
       f.hold.resolve()
-      await writeFile(
-        join(ultimateRoot, '.ultimate/settings.json'),
-        JSON.stringify({ summaryModel: 'unavailable/test' }),
-      )
     }
   })
 
   it('replays after write admission and before conclusion without asking the model or writing a second summary', async () => {
     const f = await fixture()
     const side = await f.open('CRASH FINDING')
-    await writeFile(join(ultimateRoot, '.ultimate/settings.json'), JSON.stringify({}))
+    await writeFile(f.settings, '{}')
     try {
       const reached = Promise.withResolvers<void>()
       const extension = f.server.host.registry.snapshot().extension('side-chat')!
@@ -916,7 +908,7 @@ describe('side chats', () => {
       servers.splice(servers.indexOf(f.server), 1)
       await f.server.close()
       await pending
-      const reopened = await fauxServer({ ultimateRoot, home: f.home, userHome: f.home })
+      const reopened = await start(f.home)
       servers.push(reopened)
       let asked = 0
       reopened.host.faux!.setResponses([
@@ -937,10 +929,7 @@ describe('side chats', () => {
       expect((await reopened.harness.snapshot(Side, side, context))!.ended).toBe('injected')
       expect((await reopened.host.uiState(context))['ext.conversations.concluded']).toContain(side)
     } finally {
-      await writeFile(
-        join(ultimateRoot, '.ultimate/settings.json'),
-        JSON.stringify({ summaryModel: 'unavailable/test' }),
-      )
+      await writeFile(f.settings, JSON.stringify({ summaryModel: 'unavailable/test' }))
     }
   })
 
@@ -948,7 +937,7 @@ describe('side chats', () => {
     const f = await fixture()
     const side = await f.open('SIDE FINDING')
     // Project settings are read afresh when the summary is requested.
-    await writeFile(join(ultimateRoot, '.ultimate/settings.json'), JSON.stringify({}))
+    await writeFile(f.settings, '{}')
     try {
       const mainBefore = f.requests.filter((request) => request.text === 'MAIN HISTORY').length
       const copy = (await f.server.harness.conversation(side, context))!
@@ -997,10 +986,7 @@ describe('side chats', () => {
         (await entries(f.server, f.main)).filter((entry) => entry.kind === 'sidechat.summary'),
       ).toHaveLength(1)
     } finally {
-      await writeFile(
-        join(ultimateRoot, '.ultimate/settings.json'),
-        JSON.stringify({ summaryModel: 'unavailable/test' }),
-      )
+      f.hold.resolve()
     }
   })
 })

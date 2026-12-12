@@ -1,16 +1,10 @@
 // First: helpers mocks the faux provider's token pacing, which must apply before the server modules load.
-import {
-  fauxServer,
-  post,
-  prepareFauxServer,
-  sourceCopy,
-  temp,
-  until,
-} from '@ultimate/test/helpers.ts'
+import { post, temp, until } from '@ultimate/test/helpers.ts'
+import { extensionHarness } from '@ultimate/test/extension-harness.ts'
 import { mkdir, readdir, writeFile } from 'node:fs/promises'
 import { awaitWithContext } from '@earendil-works/chord/context'
 import { Subagents } from '@ultimate/ext/subagents/api.ts'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { obj } from '@earendil-works/pi-schema'
 import type { Models, JsonObject } from '@earendil-works/pi-ai'
 import type { ConversationId, EntryId, TaskId, ToolRegistration } from '@earendil-works/pi-durable'
@@ -25,7 +19,7 @@ import {
   LiveDoc,
   ROOT_CONVERSATION_ID,
 } from '@earendil-works/pi-durable'
-import { afterEach, beforeAll, expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { context } from '@ultimate/server/harness.ts'
 import { Metadata } from '@ultimate/server/metadata.ts'
 import { Overview } from '../overview.ts'
@@ -220,16 +214,12 @@ it.each(['agent', 'lander'])(
 )
 
 const luna = { provider: 'openai-codex', id: 'gpt-6-luna', thinking: 'medium' } as const
-const servers: Awaited<ReturnType<typeof fauxServer>>[] = []
+const servers: Awaited<ReturnType<typeof extensionHarness>>[] = []
 // Each test's servers close when it ends: closing every test's servers at once overruns the hook timeout under load.
 afterEach(async () => {
   await Promise.all(servers.splice(0).map((server) => server.close()))
 })
-// One read-only copy of the source for every server here, instead of a copy per launch.
-let ultimateRoot: string
-beforeAll(async () => {
-  ultimateRoot = await sourceCopy(await temp('ultimate-summary-source-'))
-})
+const ultimateRoot = resolve('.')
 /** Waits for the test's gate, or gives up when the summary task is aborted, as when a failed test closes its server. */
 const held = (gate: Promise<void>, signal: AbortSignal) =>
   Promise.race([
@@ -252,7 +242,7 @@ async function launch(subagents = false, initialIntent = false, root = false, br
   const projectRoot = join(home, 'project')
   await mkdir(join(projectRoot, '.ultimate/agents'), { recursive: true })
   // Only the extensions under test: each other one adds to every boot and reopen.
-  const tested = ['conversations', 'web', ...(subagents ? ['subagents'] : [])]
+  const tested = ['conversations', ...(subagents ? ['subagents'] : [])]
   await writeFile(
     join(projectRoot, '.ultimate/settings.json'),
     JSON.stringify({
@@ -275,17 +265,6 @@ async function launch(subagents = false, initialIntent = false, root = false, br
     userHome: home,
     home: join(home, 'state'),
   }
-  let server = await fauxServer(options)
-  servers.push(server)
-  if (!initialIntent)
-    await server.harness.commit(
-      (tx) =>
-        tx.appendEntry(server.root.id, {
-          kind: 'pi.user',
-          model: [{ role: 'user', content: 'Established context', timestamp: 1 }],
-        }),
-      context,
-    )
   const generated = vi.fn<typeof generateSummary>(async () => ({
     activity: 'Added concise summaries to the sidebar.',
     title: 'Improve the conversation sidebar',
@@ -293,27 +272,27 @@ async function launch(subagents = false, initialIntent = false, root = false, br
     ...(branch ? { abstract: 'Ask: improve sidebar\nDiverged: none\nState: done' } : {}),
   }))
   const questionsRequested = vi.fn<() => Promise<void>>(async () => {})
-  const install = (registry = server.host.registry) => {
-    vi.spyOn(server.host.modelRuntime, 'getAvailableSnapshot').mockImplementation(() => [
-      server.host.faux!.getModel(),
-      ...server.host.modelRuntime
+  const install: NonNullable<Parameters<typeof extensionHarness>[1]> = (host, harness) => {
+    vi.spyOn(host.modelRuntime, 'getAvailableSnapshot').mockImplementation(() => [
+      host.faux!.getModel(),
+      ...host.modelRuntime
         .getModels()
         .filter((model) => model.provider === 'openai-codex' && model.id === 'gpt-6-luna'),
     ])
-    const existing = registry.snapshot().extension('conversations')!
-    registry.install(
+    const existing = host.registry.snapshot().extension('conversations')!
+    host.registry.install(
       defineExtension({
         ...existing,
         ...summaryBehavior(
           {
-            harness: () => server.harness,
+            harness,
             metadata: Metadata,
-            userHome: server.host.userHome,
+            userHome: host.userHome,
             projectSettings: async () => ({}),
             notice: () => {},
             modelRuntime: {
               getAvailableSnapshot: () =>
-                server.host.modelRuntime
+                host.modelRuntime
                   .getModels()
                   .filter(
                     (model) => model.provider === 'openai-codex' && model.id === 'gpt-6-luna',
@@ -337,7 +316,22 @@ async function launch(subagents = false, initialIntent = false, root = false, br
       }),
     )
   }
-  install()
+  const start = async () => {
+    const instance = await extensionHarness(options, install)
+    servers.push(instance)
+    // Requests use the real routes without startup of the web facet.
+    return Object.assign(instance, { url: await instance.web() })
+  }
+  let server = await start()
+  if (!initialIntent)
+    await server.harness.commit(
+      (tx) =>
+        tx.appendEntry(server.root.id, {
+          kind: 'pi.user',
+          model: [{ role: 'user', content: 'Established context', timestamp: 1 }],
+        }),
+      context,
+    )
   const read = () => server.harness.snapshot(Summaries, server.root.id, context)
   const exchange = async () => {
     const before = (await read())?.lastAnswer
@@ -382,7 +376,6 @@ async function launch(subagents = false, initialIntent = false, root = false, br
       (
         await server.harness.commit((tx) => tx.scanEntries({ conversationId: id }, 100), context)
       ).items.filter((entry) => TitleChanged.is(entry)),
-    install,
     read,
     exchange,
     action: (name: string, title?: string) =>
@@ -392,15 +385,7 @@ async function launch(subagents = false, initialIntent = false, root = false, br
     reopen: async () => {
       await server.close()
       servers.splice(servers.indexOf(server), 1)
-      const prepared = await prepareFauxServer(options)
-      install(prepared.host.registry)
-      server = Object.assign(prepared, await prepared.go()) as typeof server
-      const close = server.close.bind(server)
-      server.close = async () => {
-        await server.vite.watcher.close()
-        await close()
-      }
-      servers.push(server)
+      server = await start()
     },
   }
 }

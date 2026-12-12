@@ -21,6 +21,7 @@ import {
   linkWeb,
   post,
 } from '@ultimate/test/helpers.ts'
+import { extensionHarness } from '@ultimate/test/extension-harness.ts'
 import { context } from '@ultimate/server/harness.ts'
 import { FIRST_CHAPTER, requestChapter } from '@ultimate/lib/chapters.ts'
 import { Store, SummaryDoc } from '../server.ts'
@@ -30,19 +31,19 @@ import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { Metadata } from '@ultimate/server/metadata.ts'
 import type { CallTree } from '@ultimate/server/trace.ts'
 
-const servers: Awaited<ReturnType<typeof createServer>>[] = []
+type Server = Pick<
+  Awaited<ReturnType<typeof extensionHarness>>,
+  'host' | 'harness' | 'root' | 'extensions' | 'close'
+> & {
+  url: string
+}
+const servers: Server[] = []
 const directories: string[] = []
 afterEach(async () => {
-  for (const server of servers.splice(0)) {
-    await server.vite.watcher.close()
-    await server.close()
-  }
+  for (const server of servers.splice(0)) await server.close()
   for (const directory of directories.splice(0)) await removeTemp(directory)
 })
-async function fixture() {
-  const directory = await temp('ultimate-codemode-')
-  directories.push(directory)
-  const ultimateRoot = join(directory, 'repo')
+async function makeSource(ultimateRoot: string) {
   await mkdir(join(ultimateRoot, 'extensions/codemode'), { recursive: true })
   await cp(resolve('extensions/coding-tools'), join(ultimateRoot, 'extensions/coding-tools'), {
     recursive: true,
@@ -66,22 +67,42 @@ async function fixture() {
   )
   for (const file of ['api.ts', 'chapters.ts', 'refs.ts', 'summary.ts'])
     await cp(resolve('extensions/codemode', file), join(ultimateRoot, 'extensions/codemode', file))
+  return ultimateRoot
+}
+let shared: Promise<string> | undefined
+async function start(options: Parameters<typeof extensionHarness>[0]) {
+  const current = await extensionHarness(options)
+  return Object.assign(current, { url: await current.web() })
+}
+async function fixture({ mutable = false, transport = false } = {}) {
+  const directory = await temp('ultimate-codemode-')
+  directories.push(directory)
+  const ultimateRoot = mutable
+    ? await makeSource(join(directory, 'repo'))
+    : await (shared ??= temp('ultimate-codemode-source-').then(makeSource))
+  const projectRoot = join(directory, 'project')
+  await mkdir(join(projectRoot, '.ultimate'), { recursive: true })
+  if (!transport)
+    await writeFile(
+      join(projectRoot, '.ultimate/settings.json'),
+      JSON.stringify({ extensions: { disable: ['web'] } }),
+    )
   const options = {
     ultimateRoot,
-    projectRoot: ultimateRoot,
+    projectRoot,
     userHome: directory,
     home: join(directory, 'home'),
     faux: fauxProvider(),
-    port: 0,
   }
-  const server = await createServer(options)
+  const native = transport ? undefined : await start(options)
+  const server = native ?? (await createServer(options))
   servers.push(server)
   expect(
     server.extensions.info().find((extension) => extension.name === 'codemode')?.server?.error,
   ).toBeUndefined()
   // A file for scripts to read.
   await writeFile(join(server.host.home, 'scratch.txt'), 'before\n')
-  return { server, options }
+  return { server, options, facetAdded: native?.facetAdded }
 }
 it('reads an inactive chapter through the sandbox and rejects project with chapter', async () => {
   const { server, options } = await fixture()
@@ -101,11 +122,10 @@ it('reads an inactive chapter through the sandbox and rejects project with chapt
   const live = (await server.root.entries({}, 100, undefined, context)).items.filter(
     (entry) => entry.kind === 'chapter.note',
   )
-  await server.vite.watcher.close()
   await server.close()
   servers.splice(servers.indexOf(server), 1)
   await requestChapter(options.home, 'next')
-  const next = await createServer(options)
+  const next = await start(options)
   servers.push(next)
   const result = await run(
     next,
@@ -170,11 +190,7 @@ it('keeps codemode guidance without repeating top-level tool schemas', async () 
   expect(tool.description).toContain('declare const ultimate')
 })
 
-async function run(
-  server: Awaited<ReturnType<typeof createServer>>,
-  code: string,
-  prompt = 'run codemode',
-) {
+async function run(server: Server, code: string, prompt = 'run codemode') {
   server.host.faux!.setResponses([
     fauxAssistantMessage([fauxToolCall('codemode', { code })], { stopReason: 'toolUse' }),
     fauxAssistantMessage('Complete'),
@@ -204,7 +220,7 @@ const shape = (calls: CallTree[]): unknown[] =>
   calls.map((call) => [call.kind, call.caller, call.name, shape(call.children)])
 
 it('traces a tool a codemode script calls, and its service call, inside the codemode call', async () => {
-  const { server, options } = await fixture()
+  const { server, options, facetAdded } = await fixture({ mutable: true })
   const token = `import { defineApi } from ${JSON.stringify(resolve('shared/extension-api.ts'))}
     const Echo = defineApi()('trace-echo')`
   for (const [name, source] of [
@@ -241,7 +257,9 @@ it('traces a tool a codemode script calls, and its service call, inside the code
     ],
   ]) {
     await mkdir(join(options.ultimateRoot, 'extensions', name))
-    await writeFile(join(options.ultimateRoot, 'extensions', name, 'server.ts'), source)
+    const file = join(options.ultimateRoot, 'extensions', name, 'server.ts')
+    await writeFile(file, source)
+    facetAdded!(file)
   }
   await until(async () =>
     (await server.root.agent(context)).tools.some((tool) => tool.name === 'probe'),
@@ -283,7 +301,7 @@ it('traces a tool a codemode script calls, and its service call, inside the code
 })
 
 it('calls extension actions with caller context and rejects missing or disabled actions', async () => {
-  const { server, options } = await fixture()
+  const { server, options } = await fixture({ mutable: true, transport: true })
   const path = join(options.ultimateRoot, 'extensions/action-test')
   await mkdir(path)
   await writeFile(
@@ -341,7 +359,7 @@ it('calls extension actions with caller context and rejects missing or disabled 
 })
 
 it('discovers extension contracts: summaries first, then one api.ts and refs.ts by name', async () => {
-  const { server, options } = await fixture()
+  const { server, options, facetAdded } = await fixture()
   const folder = join(options.projectRoot, '.ultimate/extensions/contract-test')
   const browserOnly = join(options.projectRoot, '.ultimate/extensions/refs-only')
   await mkdir(folder, { recursive: true })
@@ -360,8 +378,8 @@ it('discovers extension contracts: summaries first, then one api.ts and refs.ts 
       join(path, 'server.ts'),
       `import { defineExtension } from '@earendil-works/pi-durable'; export default defineExtension({ name: '${name}' })`,
     )
-  server.vite.watcher.emit('add', join(folder, 'server.ts'))
-  server.vite.watcher.emit('add', join(browserOnly, 'server.ts'))
+  facetAdded!(join(folder, 'server.ts'))
+  facetAdded!(join(browserOnly, 'server.ts'))
   await until(() =>
     ['contract-test', 'refs-only'].every((name) =>
       server.extensions.info().some((entry) => entry.name === name && entry.enabled),
@@ -404,7 +422,12 @@ it('applies each automation call in one script to its own arguments', async () =
   const home = await temp('ultimate-codemode-automation-')
   directories.push(home)
   await mkdir(join(home, 'project'))
-  const server = await createServer({
+  await mkdir(join(home, '.ultimate'))
+  await writeFile(
+    join(home, '.ultimate/settings.json'),
+    JSON.stringify({ extensions: { disable: ['web', 'update'] } }),
+  )
+  const server = await start({
     ultimateRoot: resolve('.'),
     projectRoot: join(home, 'project'),
     userHome: home,
@@ -429,7 +452,7 @@ it('applies each automation call in one script to its own arguments', async () =
 })
 
 it('reserves trust and secret writes for the UI while allowing normal actions', async () => {
-  const { server, options } = await fixture()
+  const { server, options, facetAdded } = await fixture({ mutable: true })
   await mkdir(join(options.ultimateRoot, 'server'), { recursive: true })
   await cp(resolve('server/lock.ts'), join(options.ultimateRoot, 'server/lock.ts'))
   // Onboarding and secrets use the shared helpers in lib/.
@@ -439,6 +462,7 @@ it('reserves trust and secret writes for the UI while allowing normal actions', 
     await cp(resolve(`extensions/${name}`), join(options.ultimateRoot, `extensions/${name}`), {
       recursive: true,
     })
+    facetAdded!(join(options.ultimateRoot, 'extensions', name, 'server.ts'))
     await until(() => !!server.extensions.action(name, probe))
   }
   for (const [extension, action, args] of [
@@ -743,7 +767,7 @@ it('persists store over two calls and harness close/reopen; discards failed writ
   expect(await server.harness.snapshot(Store, server.root.id, context)).toEqual({ runs: 2 })
   await server.close()
   servers.splice(servers.indexOf(server), 1)
-  const reopened = await createServer(options)
+  const reopened = await start(options)
   servers.push(reopened)
   expect(
     (await run(reopened, `const n = load('runs'); store('runs', undefined); return n;`)).data
@@ -978,10 +1002,9 @@ it('recovers an unsafe interrupted script with its committed nested-call log', a
       await state.stop()
     }
   })
-  await server.vite.watcher.close()
   await server.close()
   servers.splice(servers.indexOf(server), 1)
-  const reopened = await createServer(options)
+  const reopened = await start(options)
   servers.push(reopened)
   await reopened.harness.waitForIdle(context)
   const state = await reopened.root.context(context)

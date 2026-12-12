@@ -12,7 +12,7 @@ import { until } from '@ultimate/test/helpers.ts'
 import {
   anchor,
   branchFrom,
-  fixture,
+  echoFixture,
   said,
   settled,
   tallyTokens,
@@ -20,7 +20,7 @@ import {
 } from './lineage-fixture.ts'
 
 it.concurrent('updates an open abstract in place and freezes it into a landing', async () => {
-  const { server } = await fixture()
+  const { server } = await echoFixture()
   server.host.registry.install(defineExtension({ name: 'lineage-test', tasks: [anchor] }))
   const lineage = {
     branchOf: (id: number, ctx: typeof context) =>
@@ -155,7 +155,7 @@ it.concurrent('updates an open abstract in place and freezes it into a landing',
 })
 
 it.concurrent('places a landing in a tally in one transaction, so an abstract never opens before it', async () => {
-  const { server } = await fixture()
+  const { server } = await echoFixture()
   const first = await branchFrom(server, { from: 1, prompt: 'Land me' })
   await settled(server, first)
   // An abstract that arrives right after a landing checked for one, as if between a separate check and placement.
@@ -202,7 +202,7 @@ it.concurrent('places a landing in a tally in one transaction, so an abstract ne
 })
 
 it.concurrent('summarizes a branch into its title and its abstract in the tree root', async () => {
-  const { server } = await fixture()
+  const { server } = await echoFixture()
   const existing = server.host.registry.snapshot().extension('conversations')!
   server.host.registry.install(
     defineExtension({
@@ -241,7 +241,8 @@ it.concurrent('summarizes a branch into its title and its abstract in the tree r
     }),
   )
   const id = await branchFrom(server, { from: 1, prompt: 'New intent' })
-  expect(server.conversations().find((item) => item.id === id)?.title).toBe('New intent')
+  // The conversation list reads the same metadata title.
+  expect((await server.harness.snapshot(Metadata, id, context))?.title).toBe('New intent')
   await until(
     async () =>
       (await server.harness.snapshot(Metadata, id, context))?.title === 'Summarized branch',
@@ -261,7 +262,7 @@ it.concurrent('summarizes a branch into its title and its abstract in the tree r
 })
 
 it.concurrent('sorts a new branch from the moment it was asked for, not by the history it inherited', async () => {
-  const { server } = await fixture()
+  const { server } = await echoFixture()
   await (
     await server.root.submit({ type: 'input', content: 'An old idea.' }, context)
   ).wait(context)
@@ -279,7 +280,7 @@ it.concurrent('sorts a new branch from the moment it was asked for, not by the h
 })
 
 it.concurrent('leaves a note in an idle conversation without starting a run', async () => {
-  const { server } = await fixture()
+  const { server } = await echoFixture()
   const note = server.host.registry.snapshot().extension('lineage')!.tools![0]
   const other = await server.harness.createConversation(
     { ownership: { kind: 'ownerless' } },
@@ -307,7 +308,7 @@ it.concurrent('leaves a note in an idle conversation without starting a run', as
 })
 
 it.concurrent('notifies with the branch’s own answer, never one it inherited', async () => {
-  const { server } = await fixture()
+  const { server } = await echoFixture()
   await (await server.root.submit({ type: 'input', content: 'An idea.' }, context)).wait(context)
   const id = await branchFrom(server, { from: 1, prompt: 'Fix the lost answers' })
   expect((await server.harness.snapshot(Metadata, id, context))?.title).toBe('Fix the lost answers')
@@ -323,7 +324,7 @@ it.concurrent('notifies with the branch’s own answer, never one it inherited',
 })
 
 it.concurrent('compacts a tally from its model view, then opens a new abstract after it', async () => {
-  const { server, condensed } = await fixture()
+  const { server, condensed } = await echoFixture()
   const first = await branchFrom(server, { from: 1, prompt: 'Abstract me' })
   await settled(server, first)
   for (const text of ['State: started.', 'State: done.'])
@@ -353,7 +354,7 @@ it.concurrent('compacts a tally from its model view, then opens a new abstract a
 })
 
 it.concurrent('keeps an abstract written while the tally compacts: it opens a new anchor', async () => {
-  const { server, condensed, gate } = await fixture()
+  const { server, condensed, gate } = await echoFixture()
   const first = await branchFrom(server, { from: 1, prompt: 'Abstract me' })
   await settled(server, first)
   await server.harness.commit(

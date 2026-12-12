@@ -7,7 +7,7 @@ import type { LandedData } from '@ultimate/ext/workspaces/api.ts'
 import { emit, EventLog } from '@ultimate/server/events.ts'
 import { context } from '@ultimate/server/harness.ts'
 import { until } from '@ultimate/test/helpers.ts'
-import { branchFrom, fixture, servers, settled } from './lineage-fixture.ts'
+import { branchFrom, echoFixture, servers, settled } from './lineage-fixture.ts'
 import type { Server } from './lineage-fixture.ts'
 
 const landing = (submission: string, conversationId: number): LandedData => ({
@@ -37,7 +37,7 @@ const cursor = async (server: Server) =>
   ] ?? 0
 
 it.concurrent('notes a landing in its tree root once, across a failed attempt and a restart', async () => {
-  const { server, home } = await fixture()
+  const { server, home } = await echoFixture()
   const first = await branchFrom(server, { from: 1, prompt: 'Land me' })
   await settled(server, first)
   await server.harness.commit((tx) => abstract(tx, first, { text: 'State: done.', at: 3 }), context)
@@ -103,7 +103,7 @@ it.concurrent('notes a landing in its tree root once, across a failed attempt an
   spy.mockRestore()
   await server.close()
   servers.splice(servers.indexOf(server), 1)
-  const reopened = (await fixture(home)).server
+  const reopened = (await echoFixture({ home })).server
   const third = await land(reopened, landing('s3', first))
   await until(async () => (await cursor(reopened)) >= third)
   expect((await notes(reopened)).map((note) => (note.data as { sha: string }).sha)).toEqual([
