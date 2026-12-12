@@ -4,7 +4,7 @@ title: Remove unused extensions
 status: In progress
 assignee: []
 created_date: '2026-12-12T00:12:12Z'
-updated_date: '2026-12-12T14:44:32Z'
+updated_date: '2026-12-12T14:53:42Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -157,4 +157,12 @@ Refinement found these references that the task notes did not list: eleven `tsco
 **Criterion 10, suites.** The touched suites pass: `extensions/status`, `extensions/setup`, `extensions/tasks`, `extensions/automations` triggers, `extensions/system`, `extensions/onboarding`, `extensions/side-chat`, `extensions/cloud`, `extensions/conversations`, `test/extension-enablement`, `test/profile-prompt`, `test/ultimate`, `test/agent-core`. A full `pnpm test` with 4 workers passed 1700 tests; under a host load average above 8 on 8 CPUs single files then timed out on their own hook or test deadline, in a different set on each run, and every one of them passes alone. `pnpm test:e2e` was not run to completion on this branch; the lander runs it with `pnpm test`.
 
 **Files outside the approved list.** The divergences named in the submit: `extensions/browser/server.ts` declares the `window.ultimate` type that the deleted `extensions/review/drafts.ts` used to pull in; `extensions/side-chat/server.ts` and its README stop tracking the `todo` tool; and ten documents lose a claim that named a removed extension (`docs/extensions/core-tier.md`, and the READMEs of `coding-workflow`, `lineage`, `models`, `sidebar`, `sounds`, `supercoordinator`, `wire`, `side-chat`, `status`, `setup`, `automations`, `subagents`, `onboarding`). Every one of them stated behaviour that no longer exists.
+
+## Verification, second round (tip 2caf304)
+
+**Criterion 6, the automations list.** `ultimate.action('automations', 'list')` returns one automation after the deletion, `ULT-69 final test result`; `A1 Dream before compaction` and `A2 Dream after a pause` are gone. The two delete calls returned `{"id":"A1"}` and `{"id":"A2"}`.
+
+**Criterion 7, the documents that state what ships.** `grep -rn -E "\b(keep-warm|splash|health|phase|todos|voice|voice-live|dream|share|review)\b"` over `docs/settings.md`, `docs/subagents.md`, `docs/extensions/places.md`, `docs/extensions/events.md`, `docs/extensions/core-tier.md`, `docs/pi-upstream.md` and `extensions/*/README.md` finds only the words `review` (the reviewer agents and review procedures, unchanged on purpose), `share` as the verb, `phase` as a task state or a point name, and `voice` in sounds' own speech. No line names one of the ten as a shipped extension. Two claims the first round missed are corrected: `extensions/push/README.md` said the service worker is registered by `share` when `push/web.tsx` registers `/sw.js` itself, and `extensions/cloud/README.md` described Dream taking the final and first backup. `extensions/activity/README.md` and `extensions/messages/README.md` lose the last two: the commit count always links DiffsHub now, and no spoken reply exists. `pnpm check` passes after them.
+
+**Criterion 10.** Unchanged: the touched suites pass and one full run passed 1700 tests. The complete runs of `pnpm test` and `pnpm test:e2e` happen in the lander's own checks for this submit, as the user asked.
 <!-- SECTION:NOTES:END -->
