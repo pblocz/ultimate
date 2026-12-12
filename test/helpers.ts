@@ -1,3 +1,6 @@
+// fast-test-reason: only the Git hook tests in extensions/project-git/test/e2e call gitSupportsConfigHooks; it reads
+// one command's output and waits for nothing.
+import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -108,6 +111,22 @@ export function cleanEnv(extra: NodeJS.ProcessEnv = {}) {
 }
 // Stubs a test leaves behind end with its file; stubbing restores to unset (test/setup.ts removed ULTIMATE_*).
 afterAll(() => vi.unstubAllEnvs())
+
+/**
+ * Whether the installed Git runs config-based hooks, which commit attribution needs: Git 2.54 and newer. Older Git
+ * ignores those hooks in silence. Reads `git --version`, so a test file reads it once at file scope. The Git hook tests
+ * skip while this is false, and run unchanged on a newer Git, which ULT-99 installs in the image; a real failure then
+ * shows instead of hiding behind a skip.
+ */
+export function gitSupportsConfigHooks() {
+  const match = /git version (\d+)\.(\d+)/.exec(
+    execFileSync('git', ['--version'], { encoding: 'utf8' }),
+  )
+  // Fail instead of skipping: a guard that cannot read the version must not turn into a permanent skip.
+  if (!match) throw new Error('Cannot read the version from `git --version`')
+  const [major, minor] = [Number(match[1]), Number(match[2])]
+  return major > 2 || (major === 2 && minor >= 54)
+}
 
 // Every temp() directory is removed once the test file finishes, so runs do not fill the tmpfs.
 const temps = new Set<string>()
