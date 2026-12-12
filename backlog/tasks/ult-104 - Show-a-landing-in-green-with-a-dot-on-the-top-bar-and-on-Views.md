@@ -4,7 +4,7 @@ title: Show a landing in green, with a dot on the top bar and on Views
 status: To refine
 assignee: []
 created_date: '2026-12-12T23:20:50Z'
-updated_date: '2026-12-12T23:43:56Z'
+updated_date: '2026-12-12T23:59:32Z'
 labels:
   - ui
 dependencies: []
@@ -68,4 +68,22 @@ Decision by the user on the clear rule for the fixed green dot: opening the phon
 Mechanics for the implementation: `useViewport()` returns `phone` and `useStore((state) => state.ui.open?.phone?.sidebar)` gives the drawer's open state; both are exported by `web/src/sdk`. No core change is needed for the rule itself.
 
 Open: which places that say `landing` turn green.
+
+Refinement in progress, #159777.
+
+Independent review by `refinement-review` (#163230), and the result of each finding.
+
+- **The landing list was wrong (answered by the code).** Fixed: the draft read the newest landing from lineage's tally list. Lineage writes no landing note when the submitter is a root, and its `recent` action carries the note time, not the landing time (`extensions/lineage/server.ts`, `extensions/lineage/types.ts`). The workspaces index keeps the recent outcomes with `landedAt` in its durable document, so the Approach and criterion 1 read it (`extensions/workspaces/types.ts`, `extensions/workspaces/workspaces.ts`).
+- **The mark-state test supplied states (minor).** Fixed: criterion 1 builds its three cases from a queue entry, the index's outcomes and the seen time.
+- **The clear test supplied the drawer (minor).** Fixed: criterion 2 closes, opens and closes the drawer again.
+- **A dot-only render could pass while the real button ignores it (minor).** Fixed: criterion 3 renders the mark's markup; criterion 4 looks at the real bottom bar in a screenshot.
+- **The mock path did not exist (minor).** No change: the mock stays in `/home/node/refine/ULT-104/` until approval, then it is copied to `backlog/assets/ult-104/landing-look.png` (`references/ledger-write.md`).
+- **The lander row test supplied a presence (minor).** Fixed: criterion 5 renders the presence and word the sidebar computes.
+- **The chip tone test could pass while the chip keeps its class (minor).** Fixed: criterion 6 renders the chip, its elapsed time included.
+- **The Info lines could keep their class (minor).** Fixed: criterion 7 renders the two lines.
+- **Which labels "everywhere" includes (user).** No change: the user approved the four places named in the question. The live step rows, the collapsed Workspaces header (it counts queued submissions) and the Tasks panel's `Landing` row are non-goals, each with its reason.
+- **A landing that finishes while the drawer is open (user).** Fixed by a stated choice: the drawer is a state, so a landing that arrives while it is open counts as seen, and one after it closes brings the fixed dot back. The choice is in "Choices I made".
+- **Too much: a single numeric stored value and internal names.** Fixed: the draft asks for one seen time, with no storage key.
+- **Too much: a required avatar presence variant.** Fixed: the draft asks only for the green pulsing dot; `extensions/conversations/marks.tsx` stays in the Files list as the allowed place for it.
+- **Too much: the phone rule in both READMEs.** Fixed: each README states the rule for its own area.
 <!-- SECTION:NOTES:END -->
