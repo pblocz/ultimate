@@ -4,10 +4,11 @@ title: Remove chapter storage
 status: To refine
 assignee: []
 created_date: '2026-12-12T01:14:34Z'
-updated_date: '2026-12-12T02:38:37Z'
+updated_date: '2026-12-12T12:03:09Z'
 labels: []
 milestone: m-7
-dependencies: []
+dependencies:
+  - ULT-95.1
 parent_task_id: ULT-95
 type: task
 ordinal: 113000
