@@ -1,16 +1,17 @@
 ---
 id: ULT-66
 title: Explore unblocking a waiting ask_user call
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-07T23:36:14Z'
-updated_date: '2026-12-09T20:00:43Z'
+updated_date: '2026-12-12T02:27:21Z'
 labels:
   - questions
   - automations
   - tools
 milestone: m-4
 dependencies: []
+type: feature
 ordinal: 77000
 complexity: 3
 effort: 3
@@ -25,6 +26,17 @@ The user's words, from the ULT-64 refinement (#48318): "A automation being block
 Context: after ULT-64, an automation run can call `ask_user`. The call waits up to 24 hours (`PARKED_DEADLINE_MS`, `extensions/messages/parked.ts:16`). While a run is in progress, each next fire of its automation is recorded as `skipped` (`extensions/automations/scheduler.ts:168-170, 218-220`), so an unanswered card stops a schedule. `extensions/messages/README.md:87-89` says: "A parked call assumes the user is present. [...] Nothing ends a park but the answer, the dismissal, the timeout and Stop. An automated unblock is not built yet."
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 `ask_user` with `wait: false` returns a result naming the message id and does not park: the run reaches its next tool round without an answer. Check: `pnpm test extensions/messages/`.
+- [ ] #2 The card of a `wait: false` call stays open, and its answer reaches the asker as an input reading `Answer to message N:`, with no second card. Check: `pnpm test extensions/messages/`.
+- [ ] #3 A call without `wait` parks as today: the existing `timeout` and expiry tests pass unchanged. Check: `pnpm test extensions/messages/`.
+- [ ] #4 A card asked with `wait: false` does not hold its run open: the run ends its turn normally, and the next fire starts a run instead of being recorded `skipped`. Check: `pnpm test extensions/automations/`.
+- [ ] #5 A Codemode script can ask with `wait: false` and continue; a waiting call from a script is still refused, and its message names `wait: false`. Check: `pnpm test extensions/messages/`.
+- [ ] #6 The tool description, the messages prompt section and the `message-decisions` skill state the flag, its default, and that an unanswered card is not approval. `extensions/messages/README.md` gives the default, the script rule and the answer path. `extensions/automations/README.md` says a card asked with `wait: false` does not hold the schedule, and that its later answer is an ordinary turn in the run's conversation rather than a new run result. Check: read the files.
+- [ ] #7 `pnpm check` passes.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -32,6 +44,78 @@ Context: after ULT-64, an automation run can call `ask_user`. The call waits up 
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+Every `ask_user` call parks until the answer or its timeout. A run that asks therefore keeps its turn open. In an automation run that costs the schedule: each later fire is recorded `skipped` while the run waits, for up to 24 hours. In a branch or a chat it costs the turn: the agent cannot finish work that does not need the answer, and a message you type waits behind the card.
+
+**Why:** "A automation being blocked is a different issue. We probably should create a follow-up task to explore against unblocking ask users." and later "have an explicit flag so whoever is sending the ask can decide if it wants to park to wait for the user or if it wants to be an unblock ask".
+
+### Outcome
+
+An `ask_user` call with `wait: false` posts the same card, returns a result at once, and the answer arrives later as a new input. A call without `wait` keeps today's park.
+
+### Approach
+
+`wait` is an optional boolean, true by default, so every existing caller keeps the park. With `false`, `ask-user.ts` sends the card through `send()` without the park option and returns a text result. The message then carries no park marker, which is exactly a card whose call is gone: `send()` records the user's reply and its delivery hands the asker `Answer to message N:` as an input. That path exists today and has a test, so the flag adds no signal, deadline or task.
+
+```mermaid
+sequenceDiagram
+  participant A as asker
+  participant M as messages
+  participant U as user
+  A->>M: ask_user { wait: false }
+  M->>U: question card
+  M-->>A: asked as message N, no wait
+  Note over A: turn continues or ends
+  U->>M: answer to message N
+  M-->>A: new input: Answer to message N
+```
+
+Upstream keeps the other model: its `ask` ends the run after its tool round, records the admitted card as the run's answer, and steers an answer into a busy asker. That machinery reads a card out of a tool round; our reply already names its card by `re`, so none of it is needed for this flag.
+
+### Scope
+
+**Size:** small change: one tool, the three texts that teach it, its docs and tests, and one line in the automations README.
+
+**Follow-up tasks:**
+- ULT-97 Let the user continue a waiting `ask_user` call without closing its card: a control on an open card releases the call that waits on it, the card stays answerable, and a release that meets an answer in the same commit is settled once.
+
+**Non-goals:**
+- Do not change the default, the 24-hour deadline or the 30 s to 24 h bounds. A call without `wait` parks as today.
+- Do not add a control to the card. ULT-97 owns it.
+- Do not change `report_user`, or make a message to the user end a turn.
+- Do not change how a reply to a question is delivered for other messages.
+
+**Files:**
+- `extensions/messages/ask-user.ts`: the `wait` parameter, the result text, the script rule.
+- `extensions/messages/server.ts`: the one prompt line that says the call waits.
+- `extensions/messages/skills/message-decisions/SKILL.md`: the same rule where the skill states it.
+- `extensions/messages/README.md`: the tool row and the park section.
+- `extensions/messages/test/messages.test.ts`: the tests, including the Codemode case.
+- `extensions/automations/test/automations-triggers.test.ts`: a run that asks with `wait: false` and the next fire.
+- `extensions/automations/README.md`: one line about an asking run and the schedule.
+
+### Decisions
+
+1. The deliverable: a product change, after this refinement explores the options. [user]
+2. Scope: automation runs, branches and chats, through one explicit flag on the call. [user]
+3. `wait: false` returns without ending the turn; the card stays open and the answer arrives as a new input. [user]
+4. The default stays the park; the flag only adds a way out. [user]
+5. The rule for choosing `wait: false` goes in the tool description, the messages prompt section and the `message-decisions` skill, so an agent reads one rule. [user]
+
+### Choices I made
+
+- The parameter is `wait`, true by default: the tool's own descriptions ("parks until the answer") stay true, and `wait: false` reads as the behaviour it changes.
+- A waiting call from a Codemode script stays refused; a `wait: false` call from a script is allowed, and the refusal message names `wait: false`. The refusal exists because a script cannot wait, which no longer applies.
+- `timeout` with `wait: false` is refused with its own guided error and no card is sent: a wait that does not happen has no duration.
+- The answer keeps the existing reply delivery, which follows up a busy asker rather than steering it, so an agent that continues its own work reads the answer at its next turn. Upstream steers answers instead; changing that here would change every reply.
+- The result text carries the message id, that the answer arrives as a new input, and that the model continues only work that does not need the answer. Its wording is the implementer's.
+- The flag does not end a turn: an agent that asks with `wait: false` decides whether to continue or finish, as it would without the card. The answer to a card asked by an automation run arrives after that run is `done`, as an ordinary turn in the run's conversation rather than a new run, so subscribers got only the run's own result.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -71,4 +155,14 @@ Questions for the user:
 - Is the deliverable a report or a change to the park, because the title says "Explore" and the task holds no type, no criteria and no plan.
 
 Not checked: the writer of the park's `expired` state and the watchdog's treatment of a parked automation run were not traced, because no claim in the task depends on them.
+
+Approved by the user on 2026-12-12 in #107681.
+
+Rejected: adopt upstream's model, where `ask` ends the run after its tool round and is recorded as the run's answer. It answers a different problem (a card read out of a tool round) and the user chose a call that returns without ending the turn.
+Rejected: shorten the default wait, or cap the wait of an automation run. It leaves the run open and only shortens it; the card still holds the schedule.
+Rejected: have an automation react to the answer. `user.input` carries no answer text, and delivery that must happen once stays a direct call (`docs/extensions/events.md`), so the existing reply delivery owns it.
+Rejected: keep the anonymised exploration as the deliverable. The user asked for a product change after the exploration.
+
+Related: ULT-97 files the card control the user did not put in this task.
+The type changed from none to `feature`; the milestone stays m-4.
 <!-- SECTION:NOTES:END -->
