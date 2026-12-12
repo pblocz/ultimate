@@ -1,5 +1,5 @@
 import { cn } from 'cn'
-import { PanelLeftIcon, PanelRightIcon } from 'lucide-react'
+import { CommandIcon, PanelLeftIcon, PanelRightIcon } from 'lucide-react'
 import { Fragment } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
@@ -16,6 +16,7 @@ import {
 } from '../sdk/hooks.ts'
 import { panelItems, slotItems } from '../sdk/registry.ts'
 import { ConversationKind } from '../sdk/types.ts'
+import { useViewport } from '../sdk/viewport.ts'
 import { Provided, Slot } from './boundary.tsx'
 import { Shortcut } from './palette.tsx'
 import { useRegion } from './surface.ts'
@@ -54,6 +55,18 @@ export function IconButton({
         {keys && <Shortcut keys={keys} />}
       </TooltipContent>
     </Tooltip>
+  )
+}
+
+/** The palette button for a surface header. Beyond a phone, the title bar has its own button. */
+export function PhonePaletteButton({ className }: { className?: string }) {
+  if (useViewport() !== 'phone') return null
+  return (
+    <div className={className}>
+      <IconButton keys="mod+k" label="Command palette" onClick={actions.openPalette}>
+        <CommandIcon className="size-4" />
+      </IconButton>
+    </div>
   )
 }
 
@@ -161,6 +174,7 @@ export function Header({ children }: { children?: ReactNode }) {
       <div className="flex min-w-0 items-center gap-2">{children ?? <Trail />}</div>
       <div className="ml-auto flex items-center gap-1">
         <Slot name="header.right" variant="inline" />
+        <PhonePaletteButton />
         {panels && (
           <IconButton
             active={panelOpen}

@@ -200,15 +200,6 @@
   .safe-area:has(textarea:focus, input:focus, [contenteditable]:focus) {
     --inset-bottom: 0px;
   }
-  /* Installed on a phone, the status line's ends sit in from the rounded corners, so it reaches down into the
-     home-indicator band: no empty strip under it, its items still 14px clear of the bottom edge and the indicator. */
-  @media (display-mode: standalone) and (width < 48rem) {
-    .status-line {
-      box-sizing: content-box;
-      margin-bottom: calc(-1 * var(--inset-bottom));
-      padding-bottom: max(0px, calc(var(--inset-bottom) - 20px));
-    }
-  }
   body {
     @apply bg-background text-foreground antialiased;
     font-size: 14px;
@@ -296,7 +287,7 @@
     }
   }
   /* The composer's sheet sits on the status line, so the line needs no rule of its own. */
-  :has([data-ui='composer']) > [data-ui='status-line'] {
+  .safe-area:has([data-ui='composer']) [data-ui='status-line'] {
     border-top-width: 0;
   }
 }

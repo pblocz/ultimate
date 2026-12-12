@@ -15,6 +15,7 @@ export {
   ProjectLabel,
   provide,
   RunStart,
+  WaitingQuestions,
 } from './types.ts'
 export { events, useEvent } from './events.ts'
 export { resumed } from './resume.ts'
@@ -57,6 +58,7 @@ export {
   Slot,
   StatusLine,
 } from '../app/primitives.tsx'
+export { PhonePaletteButton } from '../app/header.tsx'
 /** The title bar's project chip, for an extension that replaces it in `titlebar.project` with a menu. */
 export { ProjectChip, ProjectTitle, projectTitle, Wordmark } from '../app/titlebar.tsx'
 /** Isolates another extension's component you render, such as a document renderer: it throws into an error card. */

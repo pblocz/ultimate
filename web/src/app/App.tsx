@@ -1,4 +1,4 @@
-import { Component, useEffect, useState } from 'react'
+import { Component, useEffect, useRef, useState } from 'react'
 import type { ErrorInfo, ReactNode } from 'react'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { shellKeys } from '../sdk/actions.ts'
@@ -18,12 +18,14 @@ import {
 import { HOME, surfaceItems } from '../sdk/registry.ts'
 import type { SurfaceItem } from '../sdk/registry.ts'
 import { rendered } from '../sdk/resume.ts'
+import { useViewport } from '../sdk/viewport.ts'
 import { ExtensionErrors, Slot } from './boundary.tsx'
 import { useShortcuts } from './keyboard.ts'
 import { CommandPalette } from './palette.tsx'
-import { Conversation, Header, StatusLine } from './primitives.tsx'
+import { Conversation, Header, PhoneStatusLine, StatusLine } from './primitives.tsx'
 import { SurfaceContext } from './surface.ts'
 import { TitleBar, WithProjectLabel, projectTitle } from './titlebar.tsx'
+import { Views } from './views.tsx'
 
 /** Records the surface on screen, for the window title, `useUltimate().surface`, and the agent's prompt. */
 function onScreen({ id, title }: { id: string; title: string }) {
@@ -157,6 +159,8 @@ function Shortcuts() {
  */
 export function App() {
   const loaded = useReady().ready
+  const phone = useViewport() === 'phone'
+  const content = useRef<HTMLDivElement>(null)
   const records = useExtensions()
   const { surface, pending, missing } = useShownSurface()
   // Until the stream delivered the UI state and system info, the choice and the project default are unknown.
@@ -198,8 +202,19 @@ export function App() {
       <div className="safe-area flex">
         {loaded && !embedded && <Slot errors={errors} name="shell.rail" />}
         <div className="flex min-w-0 flex-1 flex-col">
-          {loaded && !embedded && <TitleBar />}
-          {loaded && !pending && <Surfaces surfaces={line} />}
+          {loaded && !embedded && !phone && <TitleBar />}
+          {loaded && !pending && (
+            <>
+              <div className="contents" data-ui="surface-content" ref={content}>
+                <Surfaces surfaces={line} />
+              </div>
+              {phone && (
+                <PhoneStatusLine>
+                  <Views content={content} />
+                </PhoneStatusLine>
+              )}
+            </>
+          )}
         </div>
       </div>
       {loaded && <Shortcuts />}

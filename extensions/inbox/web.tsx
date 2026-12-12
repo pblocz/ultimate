@@ -17,6 +17,7 @@ import {
   formatAgo,
   formatTime,
   Header,
+  PhonePaletteButton,
   provide,
   Sidebar,
   useDocOf,
@@ -274,6 +275,7 @@ function Reading({
             <ArrowLeftIcon className="size-4" />
           </Button>
           <span className="section-label">Inbox</span>
+          <PhonePaletteButton className="ml-auto" />
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           {top}

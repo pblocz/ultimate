@@ -1,7 +1,8 @@
 // On a phone a sideways swipe on the conversation opens the chats sidebar (rightwards) or the panel (leftwards), and a
-// swipe towards the drawer's edge closes it. A short slow swipe, a vertical one, and one that starts on the composer or
-// on a code block that scrolls sideways open nothing. Real touches through the Chrome DevTools Protocol, so the
-// browser's own scrolling and touch handling take part.
+// swipe towards the drawer's edge closes it. The Agent view has a left sidebar, so a rightward swipe is the sidebar's and
+// never opens the Views menu. A short slow swipe, a vertical one, and one that starts on the composer or on a code block
+// that scrolls sideways open nothing. Real touches through the Chrome DevTools Protocol, so the browser's own scrolling
+// and touch handling take part.
 import { join, resolve } from 'node:path'
 import { fauxAssistantMessage } from '@earendil-works/pi-ai/providers/faux'
 import { chromium } from 'playwright-core'
@@ -47,6 +48,9 @@ const isOpen = (page: Page, side: 'left' | 'right') =>
   page
     .locator(`#app [data-ui="drawer-${side}"]`)
     .evaluate((drawer) => !drawer.hasAttribute('inert'))
+
+/** Whether the Views menu is open: the list of surfaces that a tap on the bottom row and a swipe open. */
+const viewsOpen = async (page: Page) => (await page.locator('[role="menu"]').count()) > 0
 
 async function centre(page: Page, selector: string) {
   const box = (await page.locator(selector).first().boundingBox())!
@@ -103,28 +107,35 @@ it('opens and closes the drawers with a sideways swipe on a phone', async () => 
   await swipe(cdp, { ...empty, dx: 160 })
   expect(await isOpen(page, 'left')).toBe(true)
   expect(await isOpen(page, 'right')).toBe(false)
+  expect(await viewsOpen(page)).toBe(false)
   await swipe(cdp, { x: 250, y: 400, dx: -160 })
   expect(await isOpen(page, 'left')).toBe(false)
 
   await swipe(cdp, { ...empty, dx: -160 })
   expect(await isOpen(page, 'right')).toBe(true)
+  expect(await viewsOpen(page)).toBe(false)
   await swipe(cdp, { x: 150, y: 400, dx: 160 })
   expect(await isOpen(page, 'right')).toBe(false)
+  expect(await viewsOpen(page)).toBe(false)
 
   // Short and slow: springs back.
   await swipe(cdp, { ...empty, dx: 40, steps: 8, ms: 40 })
   expect(await isOpen(page, 'left')).toBe(false)
+  expect(await viewsOpen(page)).toBe(false)
   // Mostly vertical.
   await swipe(cdp, { ...empty, dx: 100, dy: -120 })
   expect(await isOpen(page, 'left')).toBe(false)
+  expect(await viewsOpen(page)).toBe(false)
   // On the composer.
   await swipe(cdp, { ...(await centre(page, '#app [data-ui="composer"] textarea')), dx: 160 })
   expect(await isOpen(page, 'left')).toBe(false)
+  expect(await viewsOpen(page)).toBe(false)
   // On a code block that scrolls sideways: it scrolls, and no drawer opens.
   const block = page.locator(code).first()
   expect(await block.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
   await swipe(cdp, { ...(await centre(page, code)), dx: -160 })
   expect(await isOpen(page, 'right')).toBe(false)
+  expect(await viewsOpen(page)).toBe(false)
   expect(await block.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0)
 
   // On a tablet the sidebar docks: only the panel is a drawer.

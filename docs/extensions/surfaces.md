@@ -6,11 +6,13 @@ The window shows one surface at a time. **Agent** is the built-in home surface (
 with the sidebar and the right panel. An app surface puts its own UI first and keeps the agent one keystroke away,
 usually docked beside it. The `documents` extension provides the Documents tab.
 
-- **Switching**: the title bar lists the surfaces as tabs (Agent first, then by `order`, then title); on phones the brand
-  opens them as a menu. ⌘K has "Switch to …"; `mod+1…9` select the first nine (Ctrl+1…9 off macOS, which Chrome lets
-  the page take before its tab switching). In code: `useUltimate().showSurface(id)` or
-  `context.showSurface(id)` in a command. Switching never interrupts the agent: the run goes on, and the transcript and
-  the composer's draft are where they were.
+- **Switching**: the desktop title bar and the phone **Views** menu show the same surfaces: Agent first, then by `order`, then title.
+  The phone menu shows the workspace and marks the current view. Tap **Views** in the bottom row to open it.
+  On a surface without a left drawer, a rightward swipe on the content also opens **Views**.
+  If a surface has a left drawer, the swipe opens the drawer instead to keep its usual gesture.
+  ⌘K has "Switch to …". `mod+1…9` select the first nine (Ctrl+1…9 off macOS).
+  In code, use `useUltimate().showSurface(id)` or `context.showSurface(id)` in a command.
+  A view change does not stop the agent or change the conversation or its draft.
 - **Durable**: the choice is UI state `shell.surface`; it survives reloads and restarts and follows every tab. Until the
   user picks one, a project's `.ultimate/settings.json` (`{ "defaultSurface": "commits" }`) chooses, if that surface
   is installed.
@@ -32,10 +34,10 @@ The contribution:
 
 ## Layout
 
-The host renders the surface inside a column that fills the window (`flex h-dvh flex-col`), under its title bar: the
-brand, the project, the surfaces, and the palette button (none when Ultimate is embedded in an iframe).
-Compose the surface top to bottom, and make the middle row `flex min-h-0 flex-1` so it takes the rest and scrolls
-inside, not the page:
+The host renders the surface in a column that fills the window. Beyond a phone, the host puts the title bar above the surface, except in an iframe.
+On a phone, the host puts **Views** and the status items in one bottom row. The surface header has the command palette button.
+If a phone surface uses a custom header, add `<PhonePaletteButton />` to it.
+Make the middle row `flex min-h-0 flex-1` so the content scrolls inside it, not the page:
 
 ```tsx
 function MyApp() {
@@ -61,7 +63,7 @@ Import them from `@/sdk`. Each is a thin wrapper over the shell's own parts; the
 | Primitive                                 | What it renders                                                                                                                                                                                                                                                                                     |
 | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `<Header>`                                | The surface's top bar: its children (by default the shown conversation's trail) and the `header.right` slot. It adds the sidebar and panel toggles when the surface renders them.                                                                                                                   |
-| `<StatusLine />`                          | The bottom line with the `statusline.left` and `statusline.right` slots                                                                                                                                                                                                                             |
+| `<StatusLine />`                          | The bottom line with the `statusline.left` and `statusline.right` slots beyond a phone. On a phone the host supplies the bottom row.                                                                                                                                                                |
 | `<Conversation variant="main" \| "dock">` | The shown conversation: transcript and composer, filling their box. `main` centres a reading column; `dock` fits a narrow region.                                                                                                                                                                   |
 | `<Dock title? side?>`                     | A collapsible, resizable side region, `right` by default; `title` (default `conversation`) labels it. Drag the inner edge to resize, double-click it to reset. Collapsed, it is a rail that pulses while the agent works. Open state and width persist per surface (`shell.dock.<surface>.<side>`). |
 | `<Sidebar />`                             | The `sidebar` slot as a left column, toggled with `mod+b`; nothing while the slot is empty. On a phone it is a drawer over the surface: a swipe right on the surface's `<main>` opens it, a swipe left closes it                                                                                    |
