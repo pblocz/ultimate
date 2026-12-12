@@ -29,7 +29,9 @@ Git support for the user's repositories. It does not inspect Ultimate's own sour
 - **Helper package** (`support/`, package `ultimate-project-git-support`): the `git` wrapper and the checkout, GitHub,
   backup identity, token weight and reset report helpers. Other extensions declare it in their `package.json`.
 
-Commit attribution needs Git 2.54 or newer: older Git silently ignores config-based hooks.
+Commit attribution needs Git 2.54 or newer: older Git silently ignores config-based hooks. On an older Git, the two
+hook test files (`test/e2e/commit-events.test.ts`, `test/e2e/commit-trailer.test.ts`) skip instead of failing; on 2.54 or
+newer they run like every other test, and a failure is a failure.
 
 ## Switches
 
