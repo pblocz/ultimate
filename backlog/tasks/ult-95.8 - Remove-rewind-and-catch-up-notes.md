@@ -4,7 +4,7 @@ title: Remove rewind and catch-up notes
 status: To refine
 assignee: []
 created_date: '2026-12-12T02:06:37Z'
-updated_date: '2026-12-12T02:06:46Z'
+updated_date: '2026-12-12T02:06:51Z'
 labels: []
 milestone: m-1
 dependencies: []
@@ -39,4 +39,6 @@ Remove the Go back to here action (rewind) and the resume catch-up note from `li
 - **Coupling removed:** `docs/pi-upstream.md` lists two entries that only exist for these features. `extensions/lineage/rewind.ts` copies pi-durable's unexported `normalizeToolPath`, and `extensions/lineage/catchup.ts` uses the patched transactional `beforeInput` hook to place notes before inputs. Removing them reduces patch coupling.
 - Upstream: [@ultimate is the tally](https://github.com/HazAT/ultimate/commit/89780b1b0) removed roots, tally, abstracts, brief, catch-up and rewind together. Our task keeps the tally, abstracts, brief, notes, and landings, so do not copy that whole removal.
 - Apply [Conversations and branches](../../docs/architecture/conversations-and-branches.md) and [Core and extensions](../../docs/architecture/core-and-extensions.md). Keep history readable through the fork. Do not require Git or a worktree.
+
+Correction to the Rewind list above: the files are `extensions/lineage/rewind.ts` and `extensions/lineage/rewind.tsx`. There is no `rebind.tsx`.
 <!-- SECTION:NOTES:END -->
