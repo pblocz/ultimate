@@ -170,8 +170,8 @@ it("lets a provider's configured auth stand in for the secret that names it", as
 
 it('warns only about the login on a fresh install, and offers default-on secrets as optional', async () => {
   const host = await checkHost({ logins: [] })
-  const voice = {
-    name: 'voice',
+  const sounds = {
+    name: 'sounds',
     enabled: true,
     layer: 'default',
     server: {
@@ -182,18 +182,18 @@ it('warns only about the login on a fresh install, and offers default-on secrets
       secrets: [{ name: 'OPENAI_API_KEY', description: '' }],
     },
   }
-  const issues = await check({ ...host, extensions: () => [voice] as never })
+  const issues = await check({ ...host, extensions: () => [sounds] as never })
   expect(issues.filter((issue) => issue.status === 'warn').map((issue) => issue.area)).toEqual([
     'Login',
   ])
   expect(issues.find((issue) => issue.area === 'Secrets')).toMatchObject({
     status: 'info',
-    summary: 'optional: OPENAI_API_KEY for voice',
+    summary: 'optional: OPENAI_API_KEY for sounds',
   })
   // The user turned it on: its missing key is a real problem again.
   const chosen = await check({
     ...host,
-    extensions: () => [{ ...voice, layer: 'user' }] as never,
+    extensions: () => [{ ...sounds, layer: 'user' }] as never,
   })
   expect(chosen.find((issue) => issue.area === 'Secrets')?.status).toBe('warn')
 })

@@ -38,7 +38,6 @@ const chores: Record<string, string> = {
   'board.route': 'Routing the answer of',
   'conversations.summary': 'Summarising',
   'codemode.summary': 'Summarising a script in',
-  'phase.classify': 'Classifying the phase of',
   'pi.compaction': 'Compacting',
   'lineage.prompt': 'Starting branch',
   'lineage.landing-note': 'Leaving a landing note in',
@@ -51,10 +50,8 @@ const chores: Record<string, string> = {
   'watchdog.failure': 'Reporting a failed run of',
   'goal.reminder': 'Updating the goal reminder',
   'goal.deliver': 'Delivering a goal card',
-  'dream.deliver': 'Starting a dream',
   'side-chat.start': 'Opening a side chat',
   'side-chat.end': 'Closing a side chat',
-  'voice-live.answer': 'Answering by voice',
   'ultimate.automation-delivery': 'Delivering automation',
 }
 

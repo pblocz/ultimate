@@ -122,7 +122,7 @@ it.concurrent('gates project resources, remembers choices, and applies onboardin
         .data.error,
     ).toContain('Unknown extension "nope"')
     const denied = await post(server, '/api/extensions/onboarding/actions/setExtension', {
-      args: { name: 'splash', enabled: false, scope: 'project' },
+      args: { name: 'diagrams', enabled: false, scope: 'project' },
     })
     expect(denied.status).toBe(500)
     expect(denied.data.error).toContain('local setup')
@@ -137,17 +137,17 @@ it.concurrent('gates project resources, remembers choices, and applies onboardin
     server = await fauxServer(options)
     expect(server.system.current().project.decision).toBe(true)
     expect(enabled('x')).toBe(true)
-    await action('setExtension', { name: 'splash', enabled: false, scope: 'project' })
-    expect(enabled('splash')).toBe(false)
-    expect((await web()).some((path) => path.endsWith('/splash/web.tsx'))).toBe(false)
-    await action('setExtension', { name: 'splash', enabled: true, scope: 'project' })
-    expect(enabled('splash')).toBe(true)
-    expect((await web()).some((path) => path.endsWith('/splash/web.tsx'))).toBe(true)
+    await action('setExtension', { name: 'diagrams', enabled: false, scope: 'project' })
+    expect(enabled('diagrams')).toBe(false)
+    expect((await web()).some((path) => path.endsWith('/diagrams/web.tsx'))).toBe(false)
+    await action('setExtension', { name: 'diagrams', enabled: true, scope: 'project' })
+    expect(enabled('diagrams')).toBe(true)
+    expect((await web()).some((path) => path.endsWith('/diagrams/web.tsx'))).toBe(true)
     const projectSettings = JSON.parse(await readFile(projectFile, 'utf8'))
     expect(projectSettings).toMatchObject({
       custom: { keep: 1 },
       defaultSurface: 'workbench',
-      extensions: { extra: 'keep', enable: ['splash'], disable: ['automations'] },
+      extensions: { extra: 'keep', enable: ['diagrams'], disable: ['automations'] },
     })
     await Promise.all(
       ['info', 'documents'].map((name) =>
@@ -177,7 +177,8 @@ it.concurrent('gates project resources, remembers choices, and applies onboardin
       extensions: { extra: 2, enable: [], disable: ['sounds'] },
     })
     expect(
-      (await action('extensions')).find((entry: { name: string }) => entry.name === 'splash').layer,
+      (await action('extensions')).find((entry: { name: string }) => entry.name === 'diagrams')
+        .layer,
     ).toBe('project')
     expect(
       (await action('extensions')).find((entry: { name: string }) => entry.name === 'sounds').layer,
@@ -198,7 +199,7 @@ it.concurrent('gates project resources, remembers choices, and applies onboardin
     expect(enabled('automations')).toBe(false)
     expect(JSON.parse(await readFile(userFile, 'utf8'))).toMatchObject({
       custom: 'user',
-      extensions: { extra: 2, enable: ['splash'], disable: ['sounds', 'automations'] },
+      extensions: { extra: 2, enable: ['diagrams'], disable: ['sounds', 'automations'] },
     })
     // `"onboarding": false` in the user's settings skips the first run without its marker.
     await updateSettings(userFile, (value) => {

@@ -26,7 +26,7 @@ All three actions are user-only (`userActions`); agents cannot call them. Inputs
 
 ## Safety and attribution
 
-`effects` is sticky and committed **before** a potentially effectful tool executes. It deliberately locks Discard even if that call subsequently fails: a crash must not leave an effect behind while Discard is still permitted. Tracked: branch, agent_message, note, notify, remember, setup, restart, edit, write; todo add/done; automation except list/runs/log. Bash and codemode themselves are not tracked (their nested tracked tools still are).
+`effects` is sticky and committed **before** a potentially effectful tool executes. It deliberately locks Discard even if that call subsequently fails: a crash must not leave an effect behind while Discard is still permitted. Tracked: branch, agent_message, note, notify, remember, setup, restart, edit, write; automation except list/runs/log. Bash and codemode themselves are not tracked (their nested tracked tools still are).
 
 `agent_message`, branch, note, notify and automation create/subscribe act as main via `lib/acting-as.ts`, which reads the sidechat document by kind and adds no dependency from core to this optional extension. Replies, branch reports, notification tasks and default automation subscribers therefore belong to main. `ask_user` and `report_user` keep the copy's identity: the side chat asks and reports to the user as itself. An `agent_message` to @ultimate fails as a message to yourself. Branch starts, reply-requesting messages and notifications also leave one deduplicated, non-waking provenance note in main.
 

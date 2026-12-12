@@ -22,7 +22,6 @@ tools:
     compact,
     remember,
     memory,
-    todo,
     goal,
     restart,
     edit,

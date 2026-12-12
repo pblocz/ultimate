@@ -8,10 +8,8 @@ export const offered: readonly { name: string; needs?: string }[] = [
   { name: 'sounds' },
   { name: 'tailscale' },
   { name: 'parallel' },
-  { name: 'health' },
   { name: 'cloud' },
   { name: 'classify' },
-  { name: 'phase', needs: 'classify' },
 ]
 
 /**

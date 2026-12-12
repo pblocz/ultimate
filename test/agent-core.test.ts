@@ -123,7 +123,6 @@ it('loads only the retained services and neutral definitions, without coding mod
     'sidebar',
     'onboarding',
     'prompt',
-    'dream',
   ])
     await expect(access(join(f.source, 'extensions', name))).rejects.toThrow('ENOENT')
   await expect(access(join(f.source, 'extensions/automations/supervisor.ts'))).rejects.toThrow(
@@ -156,7 +155,7 @@ it('loads only the retained services and neutral definitions, without coding mod
     expect(loaded.some((file) => file.includes(`/extensions/${name}/server.ts`))).toBe(true)
   expect(
     loaded.some((file) =>
-      /\/extensions\/(workspaces|lineage|coding-workflow|agent|sidebar|onboarding|prompt|dream)\//.test(
+      /\/extensions\/(workspaces|lineage|coding-workflow|agent|sidebar|onboarding|prompt)\//.test(
         file,
       ),
     ),

@@ -9,7 +9,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn, usePanels, useUltimate, useViewport } from '@/sdk'
 
 /** The panels a tablet's title bar shows as icons; the rest go behind its `⋯` menu. */
-const quickPanels = ['todos', 'tasks', 'activity', 'info']
+const quickPanels = ['tasks', 'activity', 'info']
 
 const action =
   'flex size-7 cursor-pointer items-center justify-center rounded-md transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring'

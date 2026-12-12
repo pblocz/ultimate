@@ -48,7 +48,7 @@ when the page reloads onto a new web bundle (a landing that changes the UI) is s
 drops them.
 
 The `say` action (`server.ts`) speaks a line with OpenAI's `gpt-realtime-2.1-mini` over one realtime WebSocket
-response, with the `OPENAI_API_KEY` secret that voice input uses (or an API key Pi's `openai` provider holds), and keeps
+response, with the `OPENAI_API_KEY` secret that speech input uses (or an API key Pi's `openai` provider holds), and keeps
 the last 50 lines in memory, so a repeat plays at once. The line's text, branch titles included, goes to OpenAI.
 Without a key the browser's own `speechSynthesis` says it. The voice plays through the same volume.
 

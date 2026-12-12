@@ -722,22 +722,22 @@ it('lets a run that asks with wait: false finish, so the next fire starts a run'
   expect((await f.record(a.id)).runs.map((run) => run.status)).toEqual(['done', 'done'])
 })
 
-it('lists ten event definitions and validates trigger inputs and kind changes', async () => {
+it('lists nine event definitions and validates trigger inputs and kind changes', async () => {
   const f = await fixture()
   const events = (await f.action('events')) as {
     name: string
     description: string
     fields: object
   }[]
-  expect(events).toHaveLength(10)
-  expect(new Set(events.map((e) => e.name)).size).toBe(10)
+  expect(events).toHaveLength(9)
+  expect(new Set(events.map((e) => e.name)).size).toBe(9)
   for (const event of events) {
     expect(event.description).toBeTruthy()
     expect(event.fields).toBeTypeOf('object')
   }
   const invalid: JsonValue[] = [
     { event: { name: 'unknown' } },
-    { event: { name: 'health.changed', where: { unknown: 'x' } } },
+    { event: { name: 'models.login-changed', where: { unknown: 'x' } } },
     { condition: { metric: 'context', of: '@ultimate', above: 100 } },
     { condition: { metric: 'context', of: '#99999', above: 80 } },
     { condition: { metric: 'context', of: '@missing', above: 80 } },
@@ -747,18 +747,18 @@ it('lists ten event definitions and validates trigger inputs and kind changes', 
     await expect(f.action('create', { name: 'Bad', ...(args as object) })).rejects.toThrow(/.+/)
   const a = (await f.action('create', {
     name: 'Event',
-    event: { name: 'health.changed' },
+    event: { name: 'models.login-changed' },
   })) as Automation
   await f.action('update', {
     id: a.id,
-    event: { name: 'health.changed', where: { provider: 'openai' } },
+    event: { name: 'models.login-changed', where: { provider: 'openai' } },
   })
   expect((await f.record(a.id)).event?.where).toEqual({ provider: 'openai' })
   // An event may become a condition (one trigger at a time), never a script.
   await expect(
     f.action('update', {
       id: a.id,
-      event: { name: 'health.changed' },
+      event: { name: 'models.login-changed' },
       condition: { metric: 'context', of: '@ultimate', above: 80 },
     }),
   ).rejects.toThrow('Cannot change trigger kind')

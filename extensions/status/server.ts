@@ -3,7 +3,6 @@ import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
 import { defineExtension } from '@earendil-works/pi-durable'
 import { implementAction } from '@ultimate/lib/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
-import { HealthApi } from '@ultimate/ext/health/api.ts'
 import { MessagesApi } from '@ultimate/ext/messages/api.ts'
 import { UpdateApi } from '@ultimate/ext/update/api.ts'
 import { WatchdogApi } from '@ultimate/ext/watchdog/api.ts'
@@ -15,14 +14,12 @@ const DAY = 24 * 60 * 60_000
 export async function status(host: ExtensionHost, since: number, now: number): Promise<Status> {
   const update = host.want(UpdateApi)
   const watchdog = host.want(WatchdogApi)
-  const health = host.want(HealthApi)
   // Update throws while origin has no default branch (lib/fast-forward.ts `standing`), which failed every dashboard poll
   // until `git remote set-head origin --auto`. The clone is then unknown, so `head` stays out, as with Update off.
   const updateState = update?.state().catch(() => undefined)
-  const [clone, failures, providers, open] = await Promise.all([
+  const [clone, failures, open] = await Promise.all([
     updateState,
     watchdog?.failures(since),
-    health?.providers(),
     host.need(MessagesApi).openQuestions(context),
   ])
   const first = open[0]
@@ -51,15 +48,6 @@ export async function status(host: ExtensionHost, since: number, now: number): P
           })),
         }
       : {}),
-    ...(providers
-      ? {
-          providers: providers.map(({ provider, state, error }) => ({
-            provider,
-            state,
-            ...(state === 'failing' && error ? { error } : {}),
-          })),
-        }
-      : {}),
     questions: {
       count: open.length,
       ...(first
@@ -83,7 +71,6 @@ export default function statusExtension(host: ExtensionHost) {
   host.need(MessagesApi)
   host.want(UpdateApi)
   host.want(WatchdogApi)
-  host.want(HealthApi)
   return defineExtension({ name: 'status' })
 }
 

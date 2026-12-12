@@ -154,7 +154,7 @@ Generic extensions must not import this extension's implementation. They use the
 The stored `board.started` document stays in `messages/api.ts`, so old records keep their kind and fields.
 
 The web app runs without this extension and the coding modules. `test/e2e/ordinary-web.test.ts` proves it in Chromium:
-it serves the real web shell from a copy without `workspaces`, `lineage`, `coding-workflow` and `dream`.
+it serves the real web shell from a copy without `workspaces`, `lineage`, `coding-workflow` and `supercoordinator`.
 
 ## Coding onboarding
 

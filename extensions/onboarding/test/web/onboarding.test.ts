@@ -11,12 +11,11 @@ it('saves extension switches to user settings unless the user picks this project
 it('offers only the optional extensions, unchecked until the user enables them', () => {
   const fresh = extensionOptions({ enable: [], disable: [] }, {})
   expect(fresh.map(({ name, checked }) => ({ name, checked }))).toEqual(
-    ['sounds', 'tailscale', 'parallel', 'health', 'cloud', 'classify', 'phase'].map((name) => ({
+    ['sounds', 'tailscale', 'parallel', 'cloud', 'classify'].map((name) => ({
       name,
       checked: false,
     })),
   )
-  expect(fresh.find((option) => option.name === 'phase')).toMatchObject({ needs: 'classify' })
   expect(
     extensionOptions({ enable: ['sounds'], disable: [] }, {}).find(
       (option) => option.name === 'sounds',

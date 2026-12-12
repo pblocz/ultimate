@@ -23,6 +23,17 @@ import { groupTarget, identify } from '@ultimate/lib/process-group.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { fetchAssets, sourceFrames } from '@ultimate/lib/source-frames.ts'
 import { watchSteer } from '@ultimate/lib/steer.ts'
+import type { TestHook } from '@/sdk/test-hook.ts'
+
+declare global {
+  /**
+   * `window.ultimate`, which the page's SDK adds for the `send` and `until` steps (`web/src/sdk/test-hook.ts`).
+   * Declared here because this server file imports no module of the web bundle into its program.
+   */
+  interface Window {
+    ultimate?: TestHook
+  }
+}
 
 /** Chromium executables Playwright may have installed under `home` for `platform`, newest first. */
 export async function playwrightChromiums(

@@ -34,7 +34,7 @@ async function fixture(onTool?: (file: string) => Promise<void>, disable: string
     join(userHome, '.ultimate/settings.json'),
     JSON.stringify({
       summaryModel: 'unavailable/test',
-      extensions: { disable: ['dream', 'update', 'keep-warm', 'goal', ...disable] },
+      extensions: { disable: ['update', 'goal', ...disable] },
     }),
   )
   const file = join(userHome, '.ultimate/agents/helper.md')
@@ -280,29 +280,6 @@ it('refreshes shared context for standalone chats, owned children, and forks wit
   }
 })
 
-it('keeps Dream enabled without creating its automations in an ordinary instance with no primary agent', async () => {
-  const f = await fixture()
-  const settings = join(f.server.host.userHome, '.ultimate/settings.json')
-  await writeFile(
-    settings,
-    JSON.stringify({
-      summaryModel: 'unavailable/test',
-      extensions: { disable: ['update', 'keep-warm', 'goal'] },
-    }),
-  )
-  f.server.vite.watcher.emit('change', settings)
-  await until(() => !!f.server.host.registry.snapshot().extension('dream'))
-  const chat = await f.create()
-  await f.ask(chat.id, 'Ordinary chat with Dream enabled')
-  const list = await f.server.extensions.invoke(
-    'automations',
-    'list',
-    null,
-    new AbortController().signal,
-  )
-  expect(list).toEqual([])
-})
-
 it('keeps the effective configuration when a selected definition becomes invalid', async () => {
   const f = await fixture()
   const chat = await f.create({ definition: 'helper' })
@@ -349,8 +326,8 @@ it('keeps the ordinary chat free of full coding procedures even with coding-work
   expect(sections.skills).not.toContain('onboarding.choice')
 })
 
-async function standingWithoutTodos() {
-  const f = await fixture(undefined, ['todos'])
+async function standing() {
+  const f = await fixture()
   const id = (await f.server.extensions.invoke(
     'subagents',
     'standing',
@@ -361,7 +338,7 @@ async function standingWithoutTodos() {
 }
 
 it('advertises the ultimate persona as a standing agent for research, coding, and other actions', async () => {
-  const f = await standingWithoutTodos()
+  const f = await standing()
   const result = (await f.server.extensions.invoke(
     'subagents',
     'definitions',
@@ -373,18 +350,8 @@ it('advertises the ultimate persona as a standing agent for research, coding, an
   )
 })
 
-it('does not instruct the ultimate persona to call todo when todos is disabled', async () => {
-  const f = await standingWithoutTodos()
-  const agent = await (await f.opened.harness.conversation(f.id, context))!.agent(context)
-  expect(agent.tools.map(({ name }) => name)).not.toContain('todo')
-  await f.ask(f.id, 'Hello')
-  const { instructions } = f.requests.at(-1)!.sections
-  expect(instructions).toBeTruthy()
-  expect(instructions).not.toMatch(/\btodo\b\s*\{|## To-dos/i)
-})
-
-it('keeps full onboarding, memory review, question-card, goal, and Dream procedures out of ultimate instructions', async () => {
-  const f = await standingWithoutTodos()
+it('keeps full onboarding, memory review, question-card and goal procedures out of ultimate instructions', async () => {
+  const f = await standing()
   await f.ask(f.id, 'Hello')
   const { instructions } = f.requests.at(-1)!.sections
   expect(instructions).toBeTruthy()
@@ -395,7 +362,6 @@ it('keeps full onboarding, memory review, question-card, goal, and Dream procedu
       /ask the user which changes to apply|it returns a change set and writes nothing/i,
     'question card': /Number the questions with `ref`|Something else…/i,
     goal: /Start by writing its criteria|goal \{action: 'pause', reason\}/i,
-    Dream: /write your handoff into a dream branch's prompt|which puts up the Fall asleep card/i,
   })) {
     expect.soft(instructions, procedure).not.toMatch(detail)
   }

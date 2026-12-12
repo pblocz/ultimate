@@ -194,12 +194,6 @@ importers:
 
   extensions/project-git/support: {}
 
-  extensions/review:
-    dependencies:
-      ultimate-project-git-support:
-        specifier: workspace:*
-        version: link:../project-git/support
-
   extensions/setup:
     dependencies:
       ultimate-project-git-support:

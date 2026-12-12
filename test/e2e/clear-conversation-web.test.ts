@@ -70,7 +70,7 @@ async function start(disable: string[], residents: string[]) {
 
 it('clears the open conversation without moving unrelated addresses', async () => {
   const { server, page, shown, menu, command, standing, clear } = await start(
-    ['coding-workflow', 'supercoordinator', 'dream', 'telegram', 'update'],
+    ['coding-workflow', 'supercoordinator', 'telegram', 'update'],
     ['ultimate', 'research'],
   )
   const initial = await standing()
@@ -101,7 +101,7 @@ it('clears the open conversation without moving unrelated addresses', async () =
 it('moves a cleared standing agent out of the Agents group and stops offering to clear it', async () => {
   // `@ultimate` is reserved by the supercoordinator and has no conversation until it is opened: clear two plain ones.
   const { server, page, standing, clear, offered } = await start(
-    ['supercoordinator', 'dream', 'telegram', 'update'],
+    ['supercoordinator', 'telegram', 'update'],
     ['research', 'notes'],
   )
   const initial = await standing()
