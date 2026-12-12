@@ -4,7 +4,7 @@ title: Consolidate configuration into one Settings page
 status: To refine
 assignee: []
 created_date: '2026-12-12T02:30:34Z'
-updated_date: '2026-12-12T02:30:44Z'
+updated_date: '2026-12-12T02:37:21Z'
 labels: []
 milestone: m-1
 dependencies: []
@@ -16,7 +16,7 @@ ordinal: 122000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Move configuration out of separate right-panel tabs and dialogs into one full-screen Settings page with collapsible sections. Each owning extension supplies its own section, and the page imports no extension. Existing commands open the page at their section. Remove the panels that the sections replace. Our UI is React, so this is a port of upstream's design, not its files.
+Add one full-screen Settings surface that collects configuration now reached through separate entry points. The first version has three sections: Models & logins, Agents & model families, and Extensions. Each owning extension supplies its own section, and the page imports no extension. Existing commands open the page at their section. Project memory keeps its own surface and is not a section. Our UI is React, so this is a port of upstream's design, not its files.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done
@@ -36,4 +36,6 @@ Move configuration out of separate right-panel tabs and dialogs into one full-sc
 - **Our current state:** no Settings page. Configuration lives in a Secrets tab and dialog, an Extensions tab and dialog owned by `onboarding`, an Automations tab and dialog, a Claude Code tab and setup dialog, the Memory full surface from `lineage`, model and family dialogs, and separate settings for compaction. Our right panel also has Activity, Agents, Git, Info, Tasks, To-dos and Wire.
 - This task builds new UI while the epic removes features. It should follow the removals so each section is written once against the smaller set, and so sections for `review`, `splash`, or `notices` are not built. ULT-95.1 removes unused extensions, ULT-95.5 changes Inbox and notices, and ULT-95.9 removes the History page and its memory header.
 - Apply [Core and extensions](../../docs/architecture/core-and-extensions.md): the page owns layout only. Each extension keeps its own configuration behavior and supplies a section through one interface. The host and the page do not import an extension. Keep the extension switches reachable, since the Extensions section is how a disabled extension is turned back on.
+
+Scope decision in conversation #124345: the first version has three sections, Models & logins, Agents & model families, and Extensions. Project memory stays out and keeps its own surface. With these three, the page replaces the Extensions panel and the model and family dialogs. Secrets and Claude Code are not decided yet; they keep their current entry points.
 <!-- SECTION:NOTES:END -->
