@@ -1,6 +1,6 @@
 ---
 name: trace-origin
-description: Trace a file, skill, agent definition, memory or setting back to the input that created it (the user's message, a dream decision, a goal, another project's request) and explain why it exists. Use when someone asks where something came from, who asked for it, or why it was added.
+description: Trace a file, skill, agent definition, memory or setting back to the input that created it (the user's message, a dream decision, another project's request) and explain why it exists. Use when someone asks where something came from, who asked for it, or why it was added.
 ---
 
 # Trace where something came from
@@ -34,7 +34,6 @@ Read the starter's entries just before `at` (`ultimate.entries(starter, {before:
 - a question-card answer (`1a. …` lines): the user decided; name the question and the option;
 - a `dream.*` entry or a branch prompt saying "from dream session N": a dream proposed it; find the proposal and
   the pass that found it (`subagents.report` of the `dream-pass`), and the user's approval of it;
-- a `goal` decision: @ultimate decided on a hands-off goal; quote the recorded reason;
 - a message from another project's @ultimate: name the project and its words.
 
 Repeat step 2–3 when the starter is itself a coordinator, until you reach one of these.

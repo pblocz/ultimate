@@ -123,8 +123,8 @@ function DocumentsPanel() {
       )}
       {system && kinds.length === 0 && (
         <p className="px-3 pt-3 font-sans text-[12px] leading-relaxed text-muted-foreground/70">
-          Documents are durable state that extensions keep with a conversation, such as the plan;
-          they appear here when a server facet exports them as{' '}
+          Documents are durable state that extensions keep with a conversation, such as the codemode
+          store; they appear here when a server facet exports them as{' '}
           <code className="font-mono">docs</code>.
         </p>
       )}

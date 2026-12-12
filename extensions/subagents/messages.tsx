@@ -7,13 +7,12 @@ import {
   Card,
   events,
   Fold,
-  Provided,
   useEvent,
   useConversation,
   useConversationSummary,
   useUltimate,
 } from '@/sdk'
-import { ConversationRef, ConversationTask } from '@ultimate/ext/conversations/ui.tsx'
+import { ConversationRef } from '@ultimate/ext/conversations/ui.tsx'
 import type { AgentOrigin } from './message-types.ts'
 import { openAgentSource } from './ui.tsx'
 
@@ -87,9 +86,6 @@ export function AgentInput({ entry }: { entry: EntryRecord }) {
           <span className="min-w-0 text-foreground">
             <Sender origin={origin} label={sender?.label} />
           </span>
-          <Provided input={origin?.sender} point={ConversationTask}>
-            {(task) => task?.chip}
-          </Provided>
           <span>{origin.kind === 'instruction' ? 'instruction' : 'report'}</span>
           <button
             disabled={!sender}

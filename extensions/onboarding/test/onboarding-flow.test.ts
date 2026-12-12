@@ -234,7 +234,7 @@ it('onboards a fresh project once: its facts, the setup choices, the README, the
           card,
           toolCallId: `onboarding-${card}`,
           ...(card === 'extensions'
-            ? { extensions: { plan: true } }
+            ? { extensions: { activity: true } }
             : card === 'project'
               ? { local: true }
               : { initialize: false }),
@@ -248,7 +248,7 @@ it('onboards a fresh project once: its facts, the setup choices, the README, the
     // disables is gone.
     expect(
       JSON.parse(await readFile(join(home, '.ultimate/settings.json'), 'utf8')).extensions,
-    ).toMatchObject({ enable: ['plan'] })
+    ).toMatchObject({ enable: ['activity'] })
     expect(enabled('x')).toBe(true)
     expect(enabled('automations')).toBe(false)
     expect(await tools()).not.toContain('automation')

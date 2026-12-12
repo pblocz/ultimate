@@ -33,7 +33,7 @@ async function fixture(onTool?: (file: string) => Promise<void>, disable: string
     join(userHome, '.ultimate/settings.json'),
     JSON.stringify({
       summaryModel: 'unavailable/test',
-      extensions: { disable: ['web', 'update', 'goal', ...disable] },
+      extensions: { disable: ['web', 'update', ...disable] },
     }),
   )
   const file = join(userHome, '.ultimate/agents/helper.md')
@@ -328,7 +328,7 @@ it('advertises the ultimate persona as a standing agent for research, coding, an
   )
 })
 
-it('keeps full onboarding, memory review, question-card and goal procedures out of ultimate instructions', async () => {
+it('keeps full onboarding, memory review and question-card procedures out of ultimate instructions', async () => {
   const f = await standing()
   await f.ask(f.id, 'Hello')
   const { instructions } = f.requests.at(-1)!.sections
@@ -339,7 +339,6 @@ it('keeps full onboarding, memory review, question-card and goal procedures out 
     'memory review':
       /ask the user which changes to apply|it returns a change set and writes nothing/i,
     'question card': /Number the questions with `ref`|Something else…/i,
-    goal: /Start by writing its criteria|goal \{action: 'pause', reason\}/i,
   })) {
     expect.soft(instructions, procedure).not.toMatch(detail)
   }

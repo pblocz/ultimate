@@ -34,7 +34,7 @@ import {
   useWorkspaceConversations as useConversations,
   useWorkspaceIndex,
 } from '@ultimate/ext/workspaces/ui.tsx'
-import { Row, ChildRow, EpicLine, StandingRow, SubagentLine } from './rows.tsx'
+import { Row, ChildRow, StandingRow, SubagentLine } from './rows.tsx'
 import {
   MessagesDoc,
   conversationState,
@@ -579,10 +579,7 @@ function Tree({
     conversation: branch,
     working: working.has(branch.id),
     parked: parked.has(branch.id),
-    subagents: [
-      <EpicLine id={branch.id} key="epic" working={working.get(branch.id) === 'self'} />,
-      ...subagentLines(branch.id),
-    ],
+    subagents: subagentLines(branch.id),
   }))
 
   return (

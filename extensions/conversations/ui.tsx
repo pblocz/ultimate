@@ -1,8 +1,7 @@
 /**
  * Conversations for other extensions' browser code: references to conversations with their features, agent marks,
  * a row's summary history on hover, the primary agent, which conversations a conclusion hides, the overview document
- * and the conversation actions, and the points where optional extensions describe a conversation (its working phase,
- * its plan task).
+ * and the conversation actions, and the point where an optional extension describes a conversation's working phase.
  */
 import type { ReactNode } from 'react'
 import { definePoint, useUiState } from '@/sdk'
@@ -17,19 +16,6 @@ export const ConversationPhase = definePoint<
 >('conversations.phase')
 /** Whether conversation `id` gets no summaries, so its transcript hides older summary lines (lineage: a root). */
 export const Unsummarized = definePoint<number, boolean>('conversations.unsummarized')
-/** The plan task conversation `id` works on (`plan` provides it): its chip and title. */
-export const ConversationTask = definePoint<
-  number | undefined,
-  { chip: ReactNode; title: string } | undefined
->('conversations.task')
-/**
- * The epic coordinator `id` works itself (`plan` provides it): its newest open epic, else its newest, when none of its
- * tasks went to a subagent; `open` shows it in the plan panel.
- */
-export const ConversationEpic = definePoint<
-  number,
-  { key: string; title: string; status: string; open: () => void } | undefined
->('conversations.epic')
 
 export { ConversationRef, FeatureTag, useOverview, useStandingName } from './feature.tsx'
 export { AgentMark, AgentTitle, useAgentTitle } from './marks.tsx'

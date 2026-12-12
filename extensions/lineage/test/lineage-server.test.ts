@@ -8,7 +8,6 @@ import { afterAll, beforeAll, expect, it } from 'vitest'
 import { onCommit } from '@ultimate/lib/commits.ts'
 import { Tally } from '../server.ts'
 import { Branch, Branched } from '../api.ts'
-import { Plan } from '@ultimate/ext/plan/server.ts'
 import { Summaries } from '@ultimate/ext/conversations/summary.ts'
 import { context } from '@ultimate/server/harness.ts'
 import { Metadata } from '@ultimate/server/metadata.ts'
@@ -73,15 +72,6 @@ async function branchFromHttp(server: Server, args: Record<string, unknown>) {
 
 it('branches from a tally: the root gets the prompt node, the branch starts from the tally and its prompt', async () => {
   const { server, requests } = await fixture()
-  await server.harness.commit(async (tx) => {
-    ;(await tx.doc(Plan, server.root.id)).epics.E1 = {
-      key: 'E1',
-      title: 'Root work',
-      body: 'Body',
-      status: 'in_progress',
-      tasks: {},
-    }
-  }, context)
   const publications: CommitPublication[] = []
   const stop = onCommit(server.harness, (publication) => publications.push(publication))
   const first = await branchFromHttp(server, { from: 1, prompt: 'Add notes between conversations' })
@@ -101,7 +91,7 @@ it('branches from a tally: the root gets the prompt node, the branch starts from
   expect(initialized(Metadata.definition.kind)).toMatchObject({
     value: { title: 'Add notes between conversations' },
   })
-  // The creation commit carries the `lineage.branched` event; conversations and plan react to it.
+  // The creation commit carries the `lineage.branched` event; conversations reacts to it.
   expect(
     creation.changes.some(
       (change) => change.type === 'entry' && change.value.kind === Branched.kind,
@@ -124,12 +114,6 @@ it('branches from a tally: the root gets the prompt node, the branch starts from
   expect((await server.harness.snapshot(Summaries, first, context))?.generatedTitle).toBe(
     'Add notes between conversations',
   )
-  // A branch starts with an empty plan, already in its first request; the root keeps its own.
-  expect((await server.harness.snapshot(Plan, first, context))?.epics).toEqual({})
-  expect(JSON.stringify(requests[0])).not.toContain('Root work')
-  expect(
-    Object.keys((await server.harness.snapshot(Plan, server.root.id, context))!.epics),
-  ).toEqual(['E1'])
 
   // The empty root became a tally at the reset its first branch forked from.
   const tally = await server.root.context(context)

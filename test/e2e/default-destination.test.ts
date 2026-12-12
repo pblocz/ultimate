@@ -103,18 +103,6 @@ it('push observes failed runs in the configured resident conversation', async ()
   await expect.poll(() => push.mock.calls.length).toBe(1)
 })
 
-it('goal binds its start and reminder to the conversation that starts it', async () => {
-  const id = await f.chat()
-  f.server.host.faux!.setResponses([reply()])
-  const start = await f.action('goal.start', { text: 'Finish the test' }, id)
-  expect([start.status, start.data.error]).toEqual([200, undefined])
-  await expect.poll(async () => (await kinds(id, 'goal.started')).length).toBe(1)
-  await expect
-    .poll(async () => (await f.action('automations.list')).data.result)
-    .toEqual([expect.objectContaining({ schedule: expect.anything(), subscribers: [id] })])
-  expect(await kinds(f.neutral, 'goal.started')).toEqual([])
-})
-
 it('side-chat can fork the configured resident', async () => {
   f.server.host.faux!.setResponses([reply('Main answer'), reply('Side answer')])
   expect((await send(f.neutral, 'Use the resident')).status).toBe(202)

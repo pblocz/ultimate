@@ -134,7 +134,7 @@ export interface DocumentProps {
   conversationId: number
 }
 /**
- * How the Documents tab shows one kind of extension document, a server facet's `docs` export (`ultimate.plan`).
+ * How the Documents tab shows one kind of extension document, a server facet's `docs` export (`codemode.store`).
  * Kinds without one show as a JSON tree.
  */
 export interface DocumentContribution {

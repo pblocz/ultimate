@@ -54,7 +54,6 @@ Question (choice): "Questions about this?" — All clear · How do I steer a bra
 
 - You decide, I build. Decisions reach you as cards like this one. Open ones wait in the To-dos tab of the right panel,
   next to tasks.
-- Away for a while? ⌘K (Ctrl+K) → **Go hands-off…** gives me a goal; I decide in your place and record why.
 
 Question (choice): "How hands-on do you like to be?" — Ask me about most decisions · Only the big ones · Mostly
 let it run · Skip the rest

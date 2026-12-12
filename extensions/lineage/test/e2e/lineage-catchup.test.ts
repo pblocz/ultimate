@@ -26,7 +26,7 @@ beforeAll(async () => {
   await branchProbe(ultimateRoot)
   await writeFile(
     join(ultimateRoot, '.ultimate/settings.json'),
-    JSON.stringify({ extensions: { enable: ['plan', 'subagents'] } }),
+    JSON.stringify({ extensions: { enable: ['subagents'] } }),
   )
 })
 

@@ -21,6 +21,10 @@ If a shared service needs an optional contribution, it defines an **extension po
 
 The same separation applies to channels. A channel owns how it receives and delivers messages. It calls `ChannelHost` to use the shared conversation runtime instead of starting its own agent runner.
 
+## One record of work
+
+Backlog is the only record of work. A task in the Backlog ledger holds the approved scope, the plan of the work and its evidence. A branch links to its task with the `task` setting, and the landing gate compares the branch against that task. The fork keeps no second ledger: work recorded in two places goes out of step, and no reader can tell which copy is current. A feature that tracks work therefore adds a view or a policy over the Backlog service, and never a second store of the same work.
+
 ## Where helpers belong
 
 Use `lib/` for general utilities and stateless helpers that implement core behavior. A helper in `lib/` must not import an extension. If a helper implements behavior that an extension owns, keep it in that extension, even when other extensions use it.

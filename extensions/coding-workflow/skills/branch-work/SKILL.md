@@ -49,7 +49,7 @@ Send the assessment to the user. Ask each open decision with `ask_user`, one dec
 
 ## Plan and delegate
 
-After the go, use `plan` if available and the work needs it. Set checkable acceptance criteria. Split only work that is bounded, independent, easy to verify, and worth the handoff. Keep requirements, the approach, acceptance criteria, and the final verdict with the coordinator.
+After the go, set checkable acceptance criteria. Record the plan in the ledger task when the work needs tracked steps, several agents, or dependencies. Split only work that is bounded, independent, easy to verify, and worth the handoff. Keep requirements, the approach, acceptance criteria, and the final verdict with the coordinator.
 
 If `subagent` is available, use independent scouts in parallel and run overlapping edits in sequence. Read `docs/subagents.md` for custom definitions, tool limits, and isolation. Choose a role that fits the task. Do not require a model preset.
 

@@ -259,7 +259,7 @@ describe('web extension registry', () => {
           panels: [{ id: 'info', title: 'Info', component: First, order: 2 }],
           panelBadges: { tasks: First },
           documents: [
-            { kind: 'ultimate.plan', title: 'Plan', component: First },
+            { kind: 'demo.report', title: 'Report', component: First },
             { kind: 'a.notes', title: 'Notes', component: First },
           ],
         }),
@@ -272,7 +272,7 @@ describe('web extension registry', () => {
           entries: { 'pi.compaction': Second, 'pi.user': Second },
           panels: [{ id: 'tasks', title: 'Tasks', component: Second, order: 1 }],
           panelBadges: { tasks: Second },
-          documents: [{ kind: 'ultimate.plan', title: 'My plan', component: Second }],
+          documents: [{ kind: 'demo.report', title: 'My report', component: Second }],
         }),
     })
     const records = registry.getSnapshot()
@@ -312,8 +312,8 @@ describe('web extension registry', () => {
     expect(entryRenderers(records, 'pi.system')).toEqual([])
     expect(panelItems(records).map((panel) => panel.id)).toEqual(['tasks', 'info'])
     const documents = documentItems(records)
-    expect(documents.get('ultimate.plan')).toMatchObject({ extension: 'b', title: 'My plan' })
-    expect(documents.get('ultimate.plan')?.component).toBe(Second)
+    expect(documents.get('demo.report')).toMatchObject({ extension: 'b', title: 'My report' })
+    expect(documents.get('demo.report')?.component).toBe(Second)
     expect(documents.get('a.notes')?.extension).toBe('a')
     expect(documents.has('codemode.store')).toBe(false)
   })

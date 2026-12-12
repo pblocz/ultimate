@@ -16,7 +16,6 @@ vi.mock('@/components/ai/tool', () => ({
 }))
 vi.mock('@ultimate/ext/workspaces/ui.tsx', () => ({}))
 vi.mock('@ultimate/ext/conversations/ui.tsx', () => ({}))
-vi.mock('@ultimate/ext/plan/ui.tsx', () => ({}))
 vi.mock('@ultimate/ext/messages/ui.tsx', () => ({}))
 vi.mock('@/components/ui/collapsible', () => ({}))
 const { TaskRow } = await import('../../web.tsx')

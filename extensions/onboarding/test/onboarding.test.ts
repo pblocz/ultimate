@@ -54,7 +54,7 @@ it.concurrent('rejects malformed setup choices without writing settings or trust
   try {
     const badFirstRun: unknown[] = [
       {},
-      { extensions: { plan: 'yes' } },
+      { extensions: { activity: 'yes' } },
       { extensions: {}, local: 1 },
       { extensions: { '': true } },
       { extensions: { ' ': false } },
@@ -82,7 +82,7 @@ it.concurrent('rejects malformed setup choices without writing settings or trust
     await expect(actions.start({ root: 0 }, ctx)).rejects.toThrow('Expected root id')
     await expect(actions.start({ instructions: 4 }, ctx)).rejects.toThrow('Expected root id')
     await expect(
-      actions.choose({ card: 'extensions', toolCallId: ' ', extensions: { plan: true } }, ctx),
+      actions.choose({ card: 'extensions', toolCallId: ' ', extensions: { activity: true } }, ctx),
     ).rejects.toThrow('Expected card and toolCallId')
     await expect(
       actions.choose({ card: 'extensions', toolCallId: 'a', extensions: { ' ': true } }, ctx),
@@ -412,11 +412,13 @@ it.concurrent('writes extension choices in the scope asked, and adopts the proje
     expect(await actions.adoptProjectSetup(null, ctx)).toEqual({ ok: true })
     expect(await readFile(userFile, 'utf8')).toBe(before)
     // The first run's choices in one step: extensions and the project decision, applied in one reload.
-    expect(await actions.applyFirstRun({ extensions: { info: false, plan: true } }, ctx)).toEqual({
+    expect(
+      await actions.applyFirstRun({ extensions: { info: false, activity: true } }, ctx),
+    ).toEqual({
       firstRun: false,
     })
     expect((await read(userFile)).extensions).toMatchObject({
-      enable: expect.arrayContaining(['plan']),
+      enable: expect.arrayContaining(['activity']),
       disable: expect.arrayContaining(['info']),
     })
     // Letting the project go is recorded too.

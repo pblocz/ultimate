@@ -28,7 +28,7 @@ it('runs and recovers ordinary schedules with the supervisor file absent', async
   await writeFile(
     join(userHome, '.ultimate/settings.json'),
     JSON.stringify({
-      extensions: { disable: ['coding-workflow', 'supercoordinator', 'goal', 'update'] },
+      extensions: { disable: ['coding-workflow', 'supercoordinator', 'update'] },
     }),
   )
   for (const path of [

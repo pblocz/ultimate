@@ -48,8 +48,6 @@ const chores: Record<string, string> = {
   'workspaces.prepare': 'Preparing a worktree for',
   'watchdog.quiet': 'Checking for quiet in',
   'watchdog.failure': 'Reporting a failed run of',
-  'goal.reminder': 'Updating the goal reminder',
-  'goal.deliver': 'Delivering a goal card',
   'side-chat.start': 'Opening a side chat',
   'side-chat.end': 'Closing a side chat',
   'ultimate.automation-delivery': 'Delivering automation',
