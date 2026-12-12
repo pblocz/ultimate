@@ -1,10 +1,10 @@
 ---
 id: ULT-95.6
-title: Remove Plan and Goal, including hands-off mode
+title: x
 status: To refine
 assignee: []
 created_date: '2026-12-12T01:56:30Z'
-updated_date: '2026-12-12T02:38:49Z'
+updated_date: '2026-12-12T03:09:45Z'
 labels: []
 milestone: m-7
 dependencies: []
