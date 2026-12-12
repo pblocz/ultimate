@@ -1,10 +1,10 @@
 ---
 id: ULT-95.8
 title: Remove rewind and catch-up notes
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-12T02:06:37Z'
-updated_date: '2026-12-12T20:21:10Z'
+updated_date: '2026-12-12T20:46:16Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -21,13 +21,13 @@ Remove the Go back to here action (rewind) and the resume catch-up note from `li
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 An idle conversation that runs again writes no catch-up note when its tree changed. Check: one test in `extensions/lineage/test/`: a branch starts in the tree, an idle branch then gets a second input, and that conversation holds no `lineage.note` with `source: 'main'` while its messages end with that input and its answer.
-- [ ] #2 A branch forked at an older entry, or a branch of a branch, gets no note at its first input. Check: one test in `extensions/lineage/test/`: such a branch holds no `lineage.note` with `source: 'main'`, and its first request carries the entries it inherited and its prompt.
-- [ ] #3 A branch forked from the root still starts with its tree's tally, or with the memory brief when the root has memories, and its prompt section is unchanged. Check: the branch-from-a-tally test in `extensions/lineage/test/lineage-server.test.ts` passes with only its `workspaces.get` trace assertion removed.
-- [ ] #4 A stored message shows no **Go back to here** action, and a transcript shows no step-set-aside row. Check: hover a stored message of a non-root conversation in the worktree's own server at desktop width: the footer shows its time, copy and reference link, and no go-back button.
-- [ ] #5 An old conversation that holds a catch-up note shows the note's text plainly, with no **Catch-up** card and no raw record. Check: one web test in `extensions/lineage/test/web/` that renders a `lineage.note` entry whose `source` is `main`: the note's text shows and no unknown-entry row appears.
-- [ ] #6 No tracked file outside `backlog/` names the removed pieces. Check: `git grep -nE "catchup|Catch-up|inheritedTally|lineage\.(seen|rewind|rewound)|rewindPreview|GoBackAction|rewind\.tsx?|setAside|set aside|Since you last worked" -- . ':!backlog/**'` finds nothing.
-- [ ] #7 No document, README or prompt says a resume brings a catch-up, or offers a go-back. Check: read `AGENTS.md`, `extensions/lineage/README.md`, `docs/extensions/surfaces.md` and `extensions/coding-workflow/README.md`.
+- [x] #1 An idle conversation that runs again writes no catch-up note when its tree changed. Check: one test in `extensions/lineage/test/`: a branch starts in the tree, an idle branch then gets a second input, and that conversation holds no `lineage.note` with `source: 'main'` while its messages end with that input and its answer.
+- [x] #2 A branch forked at an older entry, or a branch of a branch, gets no note at its first input. Check: one test in `extensions/lineage/test/`: such a branch holds no `lineage.note` with `source: 'main'`, and its first request carries the entries it inherited and its prompt.
+- [x] #3 A branch forked from the root still starts with its tree's tally, or with the memory brief when the root has memories, and its prompt section is unchanged. Check: the branch-from-a-tally test in `extensions/lineage/test/lineage-server.test.ts` passes with only its `workspaces.get` trace assertion removed.
+- [x] #4 A stored message shows no **Go back to here** action, and a transcript shows no step-set-aside row. Check: hover a stored message of a non-root conversation in the worktree's own server at desktop width: the footer shows its time, copy and reference link, and no go-back button.
+- [x] #5 An old conversation that holds a catch-up note shows the note's text plainly, with no **Catch-up** card and no raw record. Check: one web test in `extensions/lineage/test/web/` that renders a `lineage.note` entry whose `source` is `main`: the note's text shows and no unknown-entry row appears.
+- [x] #6 No tracked file outside `backlog/` names the removed pieces. Check: `git grep -nE "catchup|Catch-up|inheritedTally|lineage\.(seen|rewind|rewound)|rewindPreview|GoBackAction|rewind\.tsx?|setAside|set aside|Since you last worked" -- . ':!backlog/**'` finds nothing.
+- [x] #7 No document, README or prompt says a resume brings a catch-up, or offers a go-back. Check: read `AGENTS.md`, `extensions/lineage/README.md`, `docs/extensions/surfaces.md` and `extensions/coding-workflow/README.md`.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -145,3 +145,13 @@ Commit `01f6a47` holds the whole change and the criterion-by-criterion check com
 
 ![The footer of a stored message, with time, copy and reference link, and no go-back button](assets/ult-95.8/footer-no-go-back.png)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 551a893c8178dd734f630f2c33018a482c42a3db on ulti-agent-main (#24069), 2 commits.
+
+- Override for backlog.audit: accepting the two new test files, extensions/lineage/test/lineage-resume.test.ts and extensions/lineage/test/web/old-note.test.ts, because the approved acceptance criteria prescribe them and the plan's Files list did not enumerate them as new files. Criterion #1 says 'Check: one test in `extensions/lineage/test/`', criterion #2 says the same for a branch forked at an older entry, and criterion #5 says 'Check: one web test in `extensions/lineage/test/web/`'. The plan's file list therefore expected such a test to appear in those folders without naming a file. No other changed file is outside the list, and no source, document or harness file outside the plan changed.
+
+The Go back to here action and the resume catch-up note are removed from lineage, with the code that only served them: catchup.ts, rewind.ts, rewind.tsx, the lineage.seen baseline, the lineage.rewound note, the tally text a branch could receive at its first input, and the web core's fold for set-aside steps. An old catch-up note now shows its text plainly, and a stored lineage.seen document stays unread. The evidence proves the tests for the absent note in an idle branch and in a branch forked at an older entry, the unchanged tally branch start with only its workspaces.get trace assertion removed, the absent go-back action and set-aside row in the worktree's own server at desktop width, the plain note renderer, and the clean grep over non-backlog files. The four named documents no longer offer a go-back or promise a catch-up. Two test files outside the plan's Files list are accepted: the criteria prescribe a test in those two folders. The landing checks have not run yet, and no landing or push has happened.
+<!-- SECTION:FINAL_SUMMARY:END -->
