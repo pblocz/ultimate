@@ -4,7 +4,7 @@ title: Remove rewind and catch-up notes
 status: In progress
 assignee: []
 created_date: '2026-12-12T02:06:37Z'
-updated_date: '2026-12-12T19:53:44Z'
+updated_date: '2026-12-12T20:21:10Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -133,4 +133,15 @@ Rejected: keep the tally text for a branch's first input and remove only the not
 No milestone change, no dependency change, no follow-up task.
 
 Correction to the evidence above: `inheritedTally` (`server.ts:310`) does not build the tally text of a branch's prompt. It returns the tally entry a branch's `Seen` baseline starts from, and `catchup.ts` turns that baseline into the note at the branch's first input. With catch-up gone, the old note about keeping it applies to the whole mechanism, which this task removes.
+
+## Evidence for submission
+
+Commit `01f6a47` holds the whole change and the criterion-by-criterion check commands with their results.
+
+- **#4, the observation the criterion names.** Taken on the branch's own server (`node server/main.ts` from the worktree, scratch home, scratch project, port 4801), driven with playwright-cli at 1440x900 in a non-root conversation (#37; the root is #1 and gets no message actions either way). The stored message's footer shows its time `20:08`, "Copy message" and "Copy reference to message #53". `document.querySelectorAll('[data-lineage-go-back]').length` is `0`, `document.querySelectorAll('[data-set-aside]').length` is `0`, and the console has no message. The running host was not used: it serves the installed application, not this branch.
+- **#5 and the note renderer.** `extensions/lineage/test/web/old-note.test.ts` renders the `lineage.note` entry renderer with an entry whose `source` is `main`: the text shows in a paragraph, no `<header` is produced, and the transcript's fallback row is not used. A second test keeps the sibling sources: a landing note still goes to the transcript's own renderer, a finished note and a plain note keep their cards.
+- **Probes that prove the tests can fail.** A `beforeInput` hook that placed a `lineage.note` with `source: 'main'` before every input failed both cases of `extensions/lineage/test/lineage-resume.test.ts` ("expected [ 'main', 'main' ] to deeply equal []"; a first request of 4 user messages instead of 3). The old card shape around the note text failed the web test on its paragraph assertion. Both probes were removed; the commit message records the runs.
+- **Mutation.** `web.tsx`: every mutant on a line this branch changed is killed. `breakdown.ts`: one survivor on a changed line, `promptAt`'s `const messages: SystemMessage[] = []`, which is equivalent because `promptOf` skips entries whose role is not `system`. The remaining no-coverage mutants are in `NoteCall`, unchanged by this branch.
+
+![The footer of a stored message, with time, copy and reference link, and no go-back button](assets/ult-95.8/footer-no-go-back.png)
 <!-- SECTION:NOTES:END -->
