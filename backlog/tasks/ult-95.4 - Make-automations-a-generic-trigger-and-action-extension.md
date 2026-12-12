@@ -4,10 +4,11 @@ title: Make automations a generic trigger and action extension
 status: To refine
 assignee: []
 created_date: '2026-12-12T01:44:06Z'
-updated_date: '2026-12-12T02:38:41Z'
+updated_date: '2026-12-12T12:05:40Z'
 labels: []
 milestone: m-7
-dependencies: []
+dependencies:
+  - ULT-95.6
 parent_task_id: ULT-95
 type: feature
 ordinal: 115000
