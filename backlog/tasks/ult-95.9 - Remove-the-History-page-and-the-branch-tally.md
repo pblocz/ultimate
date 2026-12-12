@@ -1,10 +1,10 @@
 ---
 id: ULT-95.9
 title: Remove the History page and the branch tally
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-12T02:25:50Z'
-updated_date: '2026-12-12T22:48:26Z'
+updated_date: '2026-12-12T22:49:14Z'
 labels: []
 milestone: m-7
 dependencies: []
