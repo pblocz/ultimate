@@ -4,7 +4,7 @@ title: Make automations a generic trigger and action extension
 status: To implement
 assignee: []
 created_date: '2026-12-12T01:44:06Z'
-updated_date: '2026-12-12T22:45:42Z'
+updated_date: '2026-12-12T22:48:18Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -202,4 +202,8 @@ Refinement in progress, #147986. Draft fixes from the review of ULT-95.4:
 - The event check asserted only the data filter. Give enabled-extension selection, filter matching, and an automation's own event separate checks.
 - The form test proved field storage but not the approved look. Keep the provider test and add a visual comparison of both dialog states and the two row summaries with the saved mock.
 - The pause and delete criterion mixed stopping a command with preserving a conversation run. Check command stops separately from the regression check for a conversation that continues.
+
+Amendments approved by the user on 2026-12-12 in #147986 (card 1925).
+
+Refinement review: The overdue schedule check is a regression, because it already fires once after restart. The event checks separately prove enabled-extension selection, filter matching, and rejection of an automation's own event. The visual check covers both forms and row summaries in the approved mock; the field-save test still proves the provider contract. The command stop check is separate from the regression for an active conversation. No design decision, file scope, dependency, milestone, or status changed.
 <!-- SECTION:NOTES:END -->
