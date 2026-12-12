@@ -4,7 +4,7 @@ title: Show a landing in green, with a dot on the top bar and on Views
 status: To refine
 assignee: []
 created_date: '2026-12-12T23:20:50Z'
-updated_date: '2026-12-12T23:37:03Z'
+updated_date: '2026-12-12T23:39:49Z'
 labels:
   - ui
 dependencies: []
@@ -51,4 +51,13 @@ Refinement in progress, #159777.
 Decision by the user on the phone dot: it has two states. It blinks while a submission is landing, and it stays fixed when a landing has happened since the user last looked. The user's words: "let's do blinking while something is landing and fixed when something has landed since the last time you looked. So a combination of both cases". Blinking reuses the app's `animate-pulse-dot` (a 1.2 s opacity pulse), the same animation a working mark uses. The colour is `bg-success`, the green of a landed branch row. The dot sits at the top-right corner of the Views grid icon, above the amber question dot at its bottom-right corner.
 
 The fixed state needs a stored "last looked" time, so the next question is which look clears it.
+
+Refinement in progress, #159777.
+
+Analysis requested by the user: how each clear rule works and how much each one complicates the task, plus a new candidate, "opening the sidebar on a phone clears the dot". The agent's finding: the shared machinery costs the same for every rule (one point in `web/src/sdk/types.ts` and its export, the dot in `web/src/app/views.tsx`, one provider hook in `extensions/coding-workflow/`, one registration line, plus tests). The rules differ by 5 to 20 lines and by behaviour:
+- branch or @ultimate: compares the shown conversation with each landing's `from` and `root`;
+- lander log: one set membership on the lander ids of `useWorkspaceIndex().landerConversations`;
+- the three: the two above;
+- phone sidebar: one effect on the drawer's open state (`useStore(state => state.ui.open?.phone?.sidebar)` with `useViewport()`), and a stray swipe clears the dot.
+Source: code read in `extensions/coding-workflow/landed.tsx` (`useLandings`), `extensions/lineage/types.ts` (a landing carries `at`, `from`, `lander`), `web/src/app/views.tsx` (`ViewsTrigger`), `web/src/sdk/types.ts` (`WaitingQuestions`), `extensions/sidebar/state.tsx` (`useUiState`).
 <!-- SECTION:NOTES:END -->
