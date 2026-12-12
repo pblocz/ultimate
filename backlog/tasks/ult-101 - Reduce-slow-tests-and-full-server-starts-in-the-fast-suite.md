@@ -1,10 +1,10 @@
 ---
 id: ULT-101
 title: Reduce slow tests and full server starts in the fast suite
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-12T15:51:44Z'
-updated_date: '2026-12-12T16:14:07Z'
+updated_date: '2026-12-12T16:14:54Z'
 labels: []
 dependencies: []
 type: task
