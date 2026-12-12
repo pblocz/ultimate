@@ -1,16 +1,15 @@
-import { resolve } from 'node:path'
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
 import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import { expect, it } from 'vitest'
 import { context } from '../server/harness.ts'
 import { UiState } from '../server/ui-state.ts'
-import { fauxServer, post, temp, until } from './helpers.ts'
+import { fauxServer, post, sharedSource, temp, until } from './helpers.ts'
 
 async function fixture() {
   const home = await temp('ultimate-reopen-')
   const server = await fauxServer({
-    ultimateRoot: resolve('.'),
+    ultimateRoot: await sharedSource(),
     projectRoot: home,
     userHome: home,
     home,

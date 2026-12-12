@@ -34,6 +34,7 @@ import { Metadata } from '@ultimate/server/metadata.ts'
 import { emit } from '@ultimate/server/events.ts'
 import messagesExtension, { actions } from '../server.ts'
 import codingWorkflow from '@ultimate/ext/coding-workflow/server.ts'
+import codemode from '@ultimate/ext/codemode/server.ts'
 import { subscribeToBranchQuestions } from '@ultimate/ext/supercoordinator/questions.ts'
 import { notice } from '@ultimate/ext/supercoordinator/notice.ts'
 import { BranchQuestionAsked, BranchQuestionResolved } from '@ultimate/shared/branch-questions.ts'
@@ -92,6 +93,7 @@ async function fixture(
   },
   workflow = true,
   subscriber = false,
+  withCodemode = false,
 ) {
   /** Services other extensions implement here, by API name, such as pause's `messages.gate`. */
   const provided = new Map<string, unknown>()
@@ -232,6 +234,7 @@ async function fixture(
   }
   backend = gateTools(backend)
   if (workflowBackend) prepared.registry.install(gateTools(workflowBackend))
+  if (withCodemode) prepared.registry.install(codemode(host))
   prepared.registry.install(
     replyGate
       ? {
@@ -416,6 +419,7 @@ async function fixture(
     )
   return {
     host,
+    faux: prepared.faux!,
     provided,
     concluded,
     events,
@@ -1599,14 +1603,18 @@ it('has no posting action at the installed codemode boundary', async () => {
     await server.close()
   }
 })
+async function codemodeHarness() {
+  const f = await fixture(undefined, undefined, true, false, true)
+  return { ...f.opened, faux: f.faux }
+}
 it('refuses ask_user inside a real codemode script before any card is sent', async () => {
   // `ask-user.ts` reads the `/` in Codemode's nested call id: this fails if Codemode changes that id form.
-  const server = await codemodeFixture()
+  const server = await codemodeHarness()
   try {
     await server.harness.commit(async (tx) => {
       ;(await tx.doc(Standing, ROOT_CONVERSATION_ID)).ultimate = server.root.id
     }, context)
-    server.host.faux!.setResponses([
+    server.faux.setResponses([
       fauxAssistantMessage(
         [
           fauxToolCall('codemode', {
@@ -1628,17 +1636,16 @@ it('refuses ask_user inside a real codemode script before any card is sent', asy
     const log = await server.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context)
     expect(log?.messages ?? []).toHaveLength(0)
   } finally {
-    await server.vite.watcher.close()
     await server.close()
   }
 })
 it('lets a Codemode script ask with wait: false and continue with its result', async () => {
-  const server = await codemodeFixture()
+  const server = await codemodeHarness()
   try {
     await server.harness.commit(async (tx) => {
       ;(await tx.doc(Standing, ROOT_CONVERSATION_ID)).ultimate = server.root.id
     }, context)
-    server.host.faux!.setResponses([
+    server.faux.setResponses([
       fauxAssistantMessage(
         [
           fauxToolCall('codemode', {
@@ -1661,18 +1668,17 @@ it('lets a Codemode script ask with wait: false and continue with its result', a
     )!
     expect(JSON.stringify(result)).toContain(`Asked the user as message ${question.id}`)
   } finally {
-    await server.vite.watcher.close()
     await server.close()
   }
 })
 it('refuses conclude inside a real Codemode script', async () => {
-  const server = await codemodeFixture()
+  const server = await codemodeHarness()
   try {
     const conclude = (await server.root.agent(context)).deferred.find(
       (tool) => tool.name === 'conclude',
     )!
     await server.root.configure({ modelTools: { add: [conclude] } }, context)
-    server.host.faux!.setResponses([
+    server.faux.setResponses([
       fauxAssistantMessage(
         [
           fauxToolCall('codemode', {
@@ -1698,12 +1704,12 @@ it('refuses conclude inside a real Codemode script', async () => {
   }
 })
 it('keeps sequential and parallel message calls distinct within one codemode script', async () => {
-  const server = await codemodeFixture()
+  const server = await codemodeHarness()
   try {
     await server.harness.commit(async (tx) => {
       ;(await tx.doc(Standing, ROOT_CONVERSATION_ID)).ultimate = server.root.id
     }, context)
-    server.host.faux!.setResponses([
+    server.faux.setResponses([
       fauxAssistantMessage(
         [
           fauxToolCall(
@@ -1761,7 +1767,6 @@ it('keeps sequential and parallel message calls distinct within one codemode scr
     const view = await server.root.context(context)
     expect(view.entries.at(-1)?.kind).toBe('pi.tool-result')
   } finally {
-    await server.vite.watcher.close()
     await server.close()
   }
 })

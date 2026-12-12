@@ -1,8 +1,16 @@
 import { fauxProvider } from '@earendil-works/pi-ai/providers/faux'
 // Harness tests use the faux provider without token pacing.
-import { apis, eventHost, fauxServer, idleNeed, temp, removeTemp } from '@ultimate/test/helpers.ts'
+import {
+  apis,
+  eventHost,
+  fauxServer,
+  idleNeed,
+  sharedSource,
+  temp,
+  removeTemp,
+} from '@ultimate/test/helpers.ts'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, expect, it } from 'vitest'
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
@@ -361,7 +369,7 @@ it('keeps the full application primary agent on demand across reopen', async () 
   const projectRoot = join(home, 'project')
   await mkdir(projectRoot)
   const server = await fauxServer({
-    ultimateRoot: resolve('.'),
+    ultimateRoot: await sharedSource(),
     projectRoot,
     userHome: home,
     home: join(home, 'state'),

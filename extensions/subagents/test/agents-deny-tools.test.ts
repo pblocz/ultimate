@@ -1,7 +1,8 @@
 // Load the faux provider's token-pacing mock before server modules.
-import { fauxServer, sourceCopy, temp } from '@ultimate/test/helpers.ts'
+import { temp } from '@ultimate/test/helpers.ts'
+import { extensionHarness } from '@ultimate/test/extension-harness.ts'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
 import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
 import { ModelRuntime } from '@earendil-works/pi-coding-agent'
@@ -79,7 +80,8 @@ it('replaces the definition skill list with the overlay list, including an empty
 
 it('denies instance to children with inherited or explicit tools without changing the parent', async () => {
   const home = await temp('ultimate-deny-child-')
-  const root = await sourceCopy(home)
+  const projectRoot = join(home, 'project')
+  await mkdir(projectRoot)
   await mkdir(join(home, '.ultimate/agents'), { recursive: true })
   for (const name of ['inherited', 'explicit'])
     await writeFile(
@@ -89,10 +91,18 @@ it('denies instance to children with inherited or explicit tools without changin
       ).replace('name: restricted', `name: ${name}`),
     )
   await writeFile(
-    join(root, '.ultimate/settings.json'),
-    JSON.stringify({ summaryModel: 'unavailable/test' }),
+    join(home, '.ultimate/settings.json'),
+    JSON.stringify({
+      summaryModel: 'unavailable/test',
+      extensions: { disable: ['web', 'update'] },
+    }),
   )
-  const server = await fauxServer({ ultimateRoot: root, home: join(home, 'state'), userHome: home })
+  const server = await extensionHarness({
+    ultimateRoot: resolve('.'),
+    projectRoot,
+    home: join(home, 'state'),
+    userHome: home,
+  })
   try {
     const route: FauxResponseFactory = (transcript) => {
       server.host.faux!.appendResponses([route])

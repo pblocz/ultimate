@@ -3,7 +3,7 @@
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { mkdir, readFile, stat } from 'node:fs/promises'
-import { join as path, resolve } from 'node:path'
+import { join as path } from 'node:path'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
 import { writeSecret } from '@ultimate/ext/secrets/store.ts'
@@ -12,7 +12,7 @@ import type { JoinDeps } from '../join.ts'
 import { readStore } from '@ultimate/lib/secrets.ts'
 import { writeJson } from '@ultimate/lib/json-file.ts'
 import { context } from '@ultimate/server/harness.ts'
-import { fauxServer, post, temp } from '@ultimate/test/helpers.ts'
+import { fauxServer, post, sharedSource, temp } from '@ultimate/test/helpers.ts'
 
 const TOKEN = 'fleet-token-7f3e'
 const KEY = 'snapshot-key-91ab'
@@ -211,7 +211,7 @@ it.concurrent('runs cloud.join for the UI and refuses it to agents', async () =>
   await mkdir(path(userHome, 'project'))
   await writeJson(path(userHome, '.ultimate/settings.json'), { extensions: { enable: ['cloud'] } })
   const server = await fauxServer({
-    ultimateRoot: resolve('.'),
+    ultimateRoot: await sharedSource(),
     projectRoot: path(userHome, 'project'),
     userHome,
     home: path(userHome, 'state'),

@@ -16,23 +16,10 @@ import { Branch, Roots } from '../extensions/lineage/api.ts'
 import { rootOf } from '../extensions/lineage/server.ts'
 import { Standing } from '../extensions/subagents/api.ts'
 import { parseDefinition } from '../lib/agents.ts'
-import {
-  fauxServer,
-  seedTally,
-  sourceCopy,
-  temp,
-  removeTemp,
-  until,
-  post,
-  held,
-} from './helpers.ts'
+import { seedTally, sourceCopy, temp, removeTemp, until, post, held } from './helpers.ts'
+import { extensionHarness } from './extension-harness.ts'
 
-type Server = Awaited<ReturnType<typeof fauxServer>>
-// The tests below run concurrently in one worker thread, so each test's time includes the server starts of up to four
-// others. Under host load they passed 30 s. The same holds for the afterAll hook below, which closes every server and
-// passed the 5 s hook limit when the lander ran the full suite (#5056).
-// oxlint-disable-next-line ultimate/no-test-timeout -- shared worker thread; see the comment above
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 })
+type Server = Awaited<ReturnType<typeof extensionHarness>> & { url: string }
 const servers: Server[] = []
 const homes: string[] = []
 // Tests run concurrently, each on its own server; close them all once the file is done.
@@ -47,37 +34,41 @@ function textOf(content: unknown): string {
         .flatMap((p) => (p.type === 'text' ? [p.text!] : []))
         .join('')
 }
-async function fixture(onRequest?: (text: string, home: string) => Promise<void>) {
+async function fixture(onRequest?: (text: string, home: string) => Promise<void>, mutable = false) {
   const home = await temp('ultimate-agent-')
   homes.push(home)
-  const root = await sourceCopy(home)
-  // The repository's coordinator overlay pins a Claude Code model no test can run; tests pin their own.
-  await rm(join(root, '.ultimate/agents/coordinator.md'))
+  const root = mutable ? await sourceCopy(home) : resolve('.')
+  const projectRoot = mutable ? root : join(home, 'project')
+  // The checkout's coordinator overlay pins a model that is not available in tests.
+  if (mutable) await rm(join(projectRoot, '.ultimate/agents/coordinator.md'), { force: true })
+  await mkdir(join(projectRoot, '.ultimate/agents'), { recursive: true })
   await mkdir(join(home, '.ultimate/agents'), { recursive: true })
   await writeFile(
     join(home, '.ultimate/agents/dice.md'),
     '---\nname: dice\ndescription: Dice\nresident: true\ntools: [agent_message]\n---\nAnswer concisely.',
   )
   await writeFile(
-    join(root, '.ultimate/settings.json'),
+    join(projectRoot, '.ultimate/settings.json'),
     JSON.stringify({ summaryModel: 'unavailable/test' }),
   )
   // @ultimate's definition names web_search and web_fetch, which come with the default-off parallel.
   await writeFile(
     join(home, '.ultimate/settings.json'),
     JSON.stringify({
-      extensions: { enable: ['parallel'] },
+      extensions: { enable: ['parallel'], disable: ['web', 'update'] },
     }),
   )
   const requests: string[] = []
   const open = async () => {
-    const server = await fauxServer({
+    const instance = await extensionHarness({
       ultimateRoot: root,
+      projectRoot,
       home: join(home, 'state'),
       userHome: home,
       // The first model is the default; the second reasons, so a definition can pin a thinking level.
       faux: fauxProvider({ models: [{ id: 'faux-1' }, { id: 'faux-think', reasoning: true }] }),
     })
+    const server = Object.assign(instance, { url: await instance.web() })
     servers.push(server)
     const route: FauxResponseFactory = async (transcript, ...args) => {
       server.host.faux!.appendResponses([route])
@@ -147,7 +138,7 @@ async function fixture(onRequest?: (text: string, home: string) => Promise<void>
       return response.data.result as ConversationId
     },
   }
-  return { home, root, server, subagents, requests, open }
+  return { home, root, projectRoot, server, subagents, requests, open }
 }
 /** A model Pi knows, on a provider with no login in tests. */
 const dead = 'anthropic/claude-opus-5.5'
@@ -166,7 +157,7 @@ async function ask(server: Server, id: ConversationId, text: string) {
 }
 
 it.concurrent('refreshes primary instructions without resetting a chosen model or tool subset', async () => {
-  const f = await fixture()
+  const f = await fixture(undefined, true)
   const id = await f.subagents.standing('ultimate', context)
   const conversation = (await f.server.harness.conversation(id, context))!
   const original = await conversation.agent(context)
@@ -254,7 +245,7 @@ it.concurrent('starts a lineage branch with a one-way task, keeps its answer loc
   const ultimate = await f.subagents.standing('ultimate', context)
   // A project overlay pins the coordinator's model; `max` exceeds what the model supports and clamps to `high`. Its
   // `addTools` loads the deferred `remember`, though the coordinator has no tool list.
-  const overlay = join(f.root, '.ultimate/agents/coordinator.md')
+  const overlay = join(f.projectRoot, '.ultimate/agents/coordinator.md')
   await writeFile(
     overlay,
     '---\nname: coordinator\nmodel: faux/faux-think\nthinking: max\naddTools: [remember]\n---\n',
@@ -665,7 +656,7 @@ async function agentInstructions(f: Awaited<ReturnType<typeof fixture>>, id: Con
 }
 
 it.concurrent('re-applies an updated @ultimate definition on a typed input and notes changed instructions once', async () => {
-  const f = await fixture()
+  const f = await fixture(undefined, true)
   const ultimate = await f.subagents.standing('ultimate', context)
   const notes = async () =>
     (await entries(f.server, ultimate)).filter((entry) => entry.kind === 'prompt.build')

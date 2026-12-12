@@ -2,7 +2,8 @@ import { removeTemp } from './helpers.ts'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { afterAll, expect, it } from 'vitest'
-import { facetsOf, fauxServer, sourceCopy, temp, until, attach } from './helpers.ts'
+import { facetsOf, fauxServer, sharedSource, temp, until, attach } from './helpers.ts'
+import { extensionHarness } from './extension-harness.ts'
 import { context } from '../server/harness.ts'
 import { compareExtensions, discoverExtensions } from '../server/discovery.ts'
 import { defaultOff } from '../shared/extension-api.ts'
@@ -10,13 +11,13 @@ import { ProjectTrustStore } from '@earendil-works/pi-coding-agent'
 import { createRegistry, toolRenderers } from '../web/src/sdk/registry.ts'
 
 const homes: string[] = []
-const servers: Awaited<ReturnType<typeof fauxServer>>[] = []
+const servers: { close(): Promise<void> }[] = []
 // Tests run concurrently, each on its own server; close them all once the file is done.
 afterAll(async () => {
   await Promise.all(servers.splice(0).map((server) => server.close()))
   for (const home of homes.splice(0)) await removeTemp(home)
 })
-async function fixture(settings?: string) {
+async function workspace(settings?: string) {
   const home = await temp()
   homes.push(home)
   const projectRoot = join(home, 'project')
@@ -25,14 +26,38 @@ async function fixture(settings?: string) {
     await mkdir(join(home, '.ultimate'))
     await writeFile(join(home, '.ultimate/settings.json'), settings)
   }
+  return { home, projectRoot }
+}
+async function fixture(settings?: string) {
+  const { home, projectRoot } = await workspace(settings)
   const server = await fauxServer({
-    ultimateRoot: resolve('.'),
+    ultimateRoot: await sharedSource(),
     projectRoot,
     userHome: home,
     home: join(home, 'state'),
   })
   servers.push(server)
   return { home, projectRoot, server }
+}
+async function openManager(home: string, projectRoot: string) {
+  await mkdir(join(projectRoot, '.ultimate'), { recursive: true })
+  await writeFile(
+    join(projectRoot, '.ultimate/settings.json'),
+    JSON.stringify({ extensions: { disable: ['web', 'update'] } }),
+  )
+  const server = await extensionHarness({
+    ultimateRoot: await sharedSource(),
+    projectRoot,
+    userHome: home,
+    home: join(home, 'state'),
+    watchSources: true,
+  })
+  servers.push(server)
+  return server
+}
+async function manager(settings?: string) {
+  const { home, projectRoot } = await workspace(settings)
+  return { home, projectRoot, server: await openManager(home, projectRoot) }
 }
 it.concurrent('orders facets by source so a project bash tool and renderer win regardless of folder name', async () => {
   const home = await temp()
@@ -57,13 +82,7 @@ it.concurrent('orders facets by source so a project bash tool and renderer win r
     `,
     )
   }
-  const server = await fauxServer({
-    ultimateRoot: resolve('.'),
-    projectRoot,
-    userHome: home,
-    home: join(home, 'state'),
-  })
-  servers.push(server)
+  const server = await openManager(home, projectRoot)
   expect(
     server.extensions
       .info()
@@ -73,7 +92,7 @@ it.concurrent('orders facets by source so a project bash tool and renderer win r
   expect(
     (await server.root.agent(context)).tools.find((tool) => tool.name === 'bash')?.description,
   ).toBe('aaa-bash')
-  const paths = (await web(server)).filter((path) =>
+  const paths = facetsOf(server).filter((path) =>
     ['coding-tools', 'zzz-bash', 'aaa-bash'].some((name) => path.includes(`/${name}/`)),
   )
   const registry = createRegistry()
@@ -85,7 +104,7 @@ it.concurrent('orders facets by source so a project bash tool and renderer win r
           // The built-in UI needs browser globals; only its registry position matters here.
           path.includes('/coding-tools/')
             ? Promise.resolve({ default: { tools: { bash: () => null } } })
-            : server.vite.ssrLoadModule(path),
+            : server.vite!.ssrLoadModule(path),
       ]),
     ),
   )
@@ -113,7 +132,7 @@ export default (host) => {
   return defineExtension({ name: 'service-test' })
 }`
 it.concurrent('keeps the provider on a failed reload, replaces it on reload and drops it on disable', async () => {
-  const { home, projectRoot, server } = await fixture()
+  const { home, projectRoot, server } = await manager()
   const folder = join(projectRoot, '.ultimate/extensions/service-test')
   await mkdir(folder, { recursive: true })
   const file = join(folder, 'server.ts')
@@ -123,7 +142,7 @@ it.concurrent('keeps the provider on a failed reload, replaces it on reload and 
     server.extensions.invoke('service-test', 'lookup', {}, new AbortController().signal)
   expect(await lookup()).toEqual({ detail: 'first' })
   await writeFile(file, serviceFacet('failed', true))
-  server.vite.watcher.emit('change', file)
+  server.vite!.watcher.emit('change', file)
   await until(
     () =>
       server.extensions
@@ -133,7 +152,7 @@ it.concurrent('keeps the provider on a failed reload, replaces it on reload and 
   )
   expect(await lookup()).toEqual({ detail: 'first' })
   await writeFile(file, serviceFacet('replacement'))
-  server.vite.watcher.emit('change', file)
+  server.vite!.watcher.emit('change', file)
   await until(async () => ((await lookup()) as { detail?: string })?.detail === 'replacement')
   const consumer = join(projectRoot, '.ultimate/extensions/service-consumer')
   await mkdir(consumer, { recursive: true })
@@ -159,7 +178,7 @@ it.concurrent('keeps the provider on a failed reload, replaces it on reload and 
 })
 
 it.concurrent('keeps the replacement provider available while the old cleanup is pending', async () => {
-  const { projectRoot, server } = await fixture()
+  const { projectRoot, server } = await manager()
   const folder = join(projectRoot, '.ultimate/extensions/service-test')
   await mkdir(folder, { recursive: true })
   const file = join(folder, 'server.ts')
@@ -187,7 +206,7 @@ it.concurrent('keeps the replacement provider available while the old cleanup is
   )) as unknown as { started: PromiseWithResolvers<void>; cleanup: PromiseWithResolvers<void> }
   try {
     await writeFile(file, serviceFacet('replacement'))
-    server.vite.watcher.emit('change', file)
+    server.vite!.watcher.emit('change', file)
     await started.promise
     expect(await lookup()).toEqual({ detail: 'replacement' })
   } finally {
@@ -197,7 +216,7 @@ it.concurrent('keeps the replacement provider available while the old cleanup is
 })
 
 it.concurrent('refuses a tool name another extension of the same layer already provides', async () => {
-  const { home, projectRoot, server } = await fixture('{}')
+  const { home, projectRoot, server } = await manager('{}')
   const facet = (name: string, version = '') => `
     import { obj } from '@earendil-works/pi-schema'
     import { defineExtension, defineTool } from '@earendil-works/pi-durable'
@@ -222,7 +241,7 @@ it.concurrent('refuses a tool name another extension of the same layer already p
   expect(await clash()).toBe('aaa-clash')
   // A reload of the holder does not clash with its own name.
   await writeFile(files['aaa-clash'], facet('aaa-clash', ' v2'))
-  server.vite.watcher.emit('change', files['aaa-clash'])
+  server.vite!.watcher.emit('change', files['aaa-clash'])
   await until(async () => (await clash()) === 'aaa-clash v2')
   expect(info('aaa-clash')?.server?.error).toBeUndefined()
   // Once the holder is disabled, the other extension's next reload takes the name.
@@ -231,16 +250,15 @@ it.concurrent('refuses a tool name another extension of the same layer already p
     JSON.stringify({ extensions: { disable: ['aaa-clash'] } }),
   )
   await until(() => info('aaa-clash')?.enabled === false)
-  server.vite.watcher.emit('change', files['bbb-clash'])
+  server.vite!.watcher.emit('change', files['bbb-clash'])
   await until(async () => (await clash()) === 'bbb-clash')
   expect(info('bbb-clash')?.server?.error).toBeUndefined()
 })
 
-const tools = async (server: Awaited<ReturnType<typeof fauxServer>>) =>
-  (await server.root.agent(context)).tools.map((tool) => tool.name).toSorted()
-const web = async (server: Awaited<ReturnType<typeof fauxServer>>) => facetsOf(server)
+const tools = async ({ root }: Pick<Awaited<ReturnType<typeof fauxServer>>, 'root'>) =>
+  (await root.agent(context)).tools.map((tool) => tool.name).toSorted()
 
-it.concurrent('layers settings live, installs and uninstalls tools and web facets, and notices unknown names once', async () => {
+it('layers settings live, installs and uninstalls tools and web facets, and notices unknown names once', async () => {
   const { home, projectRoot, server } = await fixture()
   const config = join(projectRoot, '.ultimate')
   const settings = join(config, 'settings.json')
@@ -251,7 +269,7 @@ it.concurrent('layers settings live, installs and uninstalls tools and web facet
   await mkdir(config)
   await writeFile(settings, JSON.stringify({ extensions: { disable: ['automations'] } }))
   await until(async () => !(await tools(server)).includes('automation'))
-  await until(async () => !(await web(server)).some((path) => path.includes('/automations/')))
+  await until(() => !facetsOf(server).some((path) => path.includes('/automations/')))
   await until(() => server.host.build().id !== initialBuild)
   expect(server.host.build().extensions.automations).toBeUndefined()
   expect(server.extensions.info().find((entry) => entry.name === 'prompt')?.server?.loadedAt).toBe(
@@ -259,7 +277,7 @@ it.concurrent('layers settings live, installs and uninstalls tools and web facet
   )
   await rm(settings)
   await until(async () => (await tools(server)).includes('automation'))
-  await until(async () => (await web(server)).some((path) => path.includes('/automations/')))
+  await until(() => facetsOf(server).some((path) => path.includes('/automations/')))
   await until(() => server.host.build().id === initialBuild)
   const folder = join(config, 'extensions/local')
   await mkdir(folder, { recursive: true })
@@ -319,7 +337,7 @@ it.concurrent('layers settings live, installs and uninstalls tools and web facet
   }
 })
 
-it.concurrent('retains valid enablement through invalid edits and delivers startup diagnostics to later clients', async () => {
+it('retains valid enablement through invalid edits and delivers startup diagnostics to later clients', async () => {
   const valid = { extensions: { enable: ['unknown-startup'], disable: ['automations'] } }
   const { home, server } = await fixture(JSON.stringify(valid))
   const settings = join(home, '.ultimate/settings.json')
@@ -343,7 +361,7 @@ it.concurrent('retains valid enablement through invalid edits and delivers start
           .extensionDiagnostics.some((message) => message.startsWith(settings + ':')),
       )
       expect(await tools(server)).not.toContain('automation')
-      expect((await web(server)).some((path) => path.includes('/automations/'))).toBe(false)
+      expect(facetsOf(server).some((path) => path.includes('/automations/'))).toBe(false)
       expect(server.host.build().id).toBe(build)
       expect(
         server.extensions.info().find((entry) => entry.name === 'plan')?.server?.loadedAt,
@@ -378,7 +396,7 @@ it.concurrent('retains valid enablement through invalid edits and delivers start
 })
 
 it.concurrent('keeps a core-tier extension enabled over extensions.disable, with a diagnostic', async () => {
-  const { home, server } = await fixture(
+  const { home, server } = await manager(
     JSON.stringify({ extensions: { disable: ['subagents', 'automations'] } }),
   )
   const info = (name: string) => server.extensions.info().find((entry) => entry.name === name)
@@ -387,9 +405,9 @@ it.concurrent('keeps a core-tier extension enabled over extensions.disable, with
   expect(await tools(server)).toContain('subagent')
   expect(info('automations')).toMatchObject({ enabled: false })
   expect(info('automations')?.core).toBeUndefined()
-  expect(server.system.current().extensionDiagnostics).toEqual([
+  expect(await server.extensions.info.diagnostics()).toContain(
     'subagents is core and stays enabled; extensions.disable ignores it',
-  ])
+  )
   const discovered = await discoverExtensions(resolve('.'), join(home, 'project'), home)
   expect(discovered.find((entry) => entry.name === 'subagents')).toMatchObject({
     enabled: true,
@@ -436,10 +454,10 @@ it.concurrent('keeps a user or project replacement of a core built-in core, over
   expect(find('conversations')).toMatchObject({ source: 'project', core: true, enabled: true })
 })
 
-it.concurrent('enables every built-in by default except the default-off ones', async () => {
+it('enables every built-in by default except the default-off ones', async () => {
   const home = await temp()
   homes.push(home)
-  const root = await sourceCopy(home)
+  const root = await sharedSource()
   const projectRoot = join(home, 'project')
   await mkdir(projectRoot)
   const discovered = await discoverExtensions(root, projectRoot, home)

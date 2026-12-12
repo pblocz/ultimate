@@ -1,5 +1,5 @@
 import { mkdir, writeFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import type { ConversationId } from '@earendil-works/pi-durable'
 import { InboxDoc, LiveDoc } from '@earendil-works/pi-durable'
 import { fauxAssistantMessage } from '@earendil-works/pi-ai/providers/faux'
@@ -7,7 +7,16 @@ import { afterAll, expect, it } from 'vitest'
 import { context } from '../server/harness.ts'
 import { Metadata } from '../server/metadata.ts'
 import { UserInputEvent } from '../shared/events.ts'
-import { eventHost, fauxServer, held, post, removeTemp, temp, until } from './helpers.ts'
+import {
+  eventHost,
+  fauxServer,
+  held,
+  post,
+  removeTemp,
+  sharedSource,
+  temp,
+  until,
+} from './helpers.ts'
 
 type Server = Awaited<ReturnType<typeof fauxServer>>
 
@@ -46,7 +55,7 @@ export const actions = {
 `,
   )
   const server = await fauxServer({
-    ultimateRoot: resolve('.'),
+    ultimateRoot: await sharedSource(),
     projectRoot,
     userHome: home,
     home: join(home, 'state'),

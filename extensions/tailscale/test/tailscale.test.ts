@@ -151,7 +151,7 @@ async function repo(home: string) {
   return root
 }
 
-it('starts on a project enable, takes the allowlist only from user settings and tears down on live settings reload', async () => {
+it('serves on project enable, follows the web endpoint, and trusts allowlists only from user settings', async () => {
   const f = await fixture()
   const root = await repo(f.home)
   const server = await createServer({
@@ -170,20 +170,32 @@ it('starts on a project enable, takes the allowlist only from user settings and 
       .result as Status
   expect(await status()).toMatchObject({ state: 'ready', allow: ['owner@example.com'] })
   expect(server.system.current().access.origins).toHaveLength(1)
+
+  const url = server.url
+  expect(url).toMatch(/^http:\/\/127\.0\.0\.1:/)
+  const mappings = async () =>
+    Object.keys(JSON.parse(await readFile(f.config, 'utf8')).serve.Web ?? {})
+  const withdrawals = async () => (await f.invocations()).filter((args) => args.includes('off'))
+  expect(await mappings()).toHaveLength(1)
+  const facet = join(root, 'extensions/web/server.ts')
+  const removed = join(f.home, 'web-server.ts')
+  await rename(facet, removed)
+  await until(async () => server.url === undefined && (await mappings()).length === 0)
+  expect(await withdrawals()).toHaveLength(1)
+  await rename(removed, facet)
+  await until(async () => server.url === url && (await mappings()).length === 1)
+
   await writeFile(
     join(f.home, '.ultimate/settings.json'),
     '{"tailscale":{"allow":["changed@example.com"]}}',
   )
   await until(async () => (await status()).allow.includes('changed@example.com'))
-  expect((await f.invocations()).filter((args) => args.includes('off'))).toHaveLength(1)
+  expect(await withdrawals()).toHaveLength(2)
   await writeFile(join(root, '.ultimate/settings.json'), '{}')
   await until(
     () => server.extensions.info().find((entry) => entry.name === 'tailscale')?.enabled === false,
   )
-  await until(
-    async () => (await f.invocations()).filter((args) => args.includes('off')).length === 2,
-  )
-  expect((await f.invocations()).filter((args) => args.includes('off'))).toHaveLength(2)
+  await until(async () => (await withdrawals()).length === 3)
   await until(() => server.system.current().access.origins.length === 0)
 })
 
@@ -458,34 +470,6 @@ it('keeps a live preview owner absent from the project supervisor list', async (
   expect((await app.status()).state).toBe('ready')
   expect((await f.invocations()).filter((args) => args.includes('--https=4748'))).toEqual([])
 })
-// The rog outage: a scratch server of the live project, started on its own home without ULTIMATE_INSTANCE_OWNER,
-// took the project's registration and removed the live mapping when it stopped, while the live server said ready.
-it('withdraws the tailnet mapping when the web facet leaves and republishes when it returns', async () => {
-  const f = await fixture()
-  const root = await repo(f.home)
-  const server = await createServer({
-    ultimateRoot: root,
-    projectRoot: root,
-    userHome: f.home,
-    home: join(f.home, 'state'),
-    port: 0,
-  })
-  closes.push(() => server.close())
-  const url = server.url
-  expect(url).toMatch(/^http:\/\/127\.0\.0\.1:/)
-  expect(server.system.current().access.origins).toHaveLength(1)
-  const mappings = async () =>
-    Object.keys(JSON.parse(await readFile(f.config, 'utf8')).serve.Web ?? {})
-  expect(await mappings()).toHaveLength(1)
-  const facet = join(root, 'extensions/web/server.ts')
-  const removed = join(f.home, 'web-server.ts')
-  await rename(facet, removed)
-  await until(async () => server.url === undefined && (await mappings()).length === 0)
-  expect((await f.invocations()).filter((args) => args.includes('off'))).toHaveLength(1)
-  await rename(removed, facet)
-  await until(async () => server.url === url && (await mappings()).length === 1)
-})
-
 it('publishes nothing on the tailnet while no web channel listens', async () => {
   const f = await fixture()
   const server = await f.instance('/project/a', 0)
@@ -498,6 +482,7 @@ it('publishes nothing on the tailnet while no web channel listens', async () => 
   ).toEqual([])
   expect(server.access.origins()).toEqual([])
 })
+// A scratch server once took the live project's registration and removed the live mapping when it stopped.
 it('keeps the live mapping through a scratch server of the same project, and Check again restores a lost one', async () => {
   const f = await fixture()
   const registry = async () =>

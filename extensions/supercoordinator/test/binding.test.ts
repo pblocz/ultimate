@@ -7,9 +7,10 @@ import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { ConversationId } from '@earendil-works/pi-durable'
 import { Standing } from '@ultimate/ext/subagents/api.ts'
 import { context } from '@ultimate/server/harness.ts'
-import { fauxServer, post, removeTemp, sourceCopy, temp } from '@ultimate/test/helpers.ts'
+import { post, removeTemp, sourceCopy, temp } from '@ultimate/test/helpers.ts'
+import { extensionHarness } from '@ultimate/test/extension-harness.ts'
 
-type Server = Awaited<ReturnType<typeof fauxServer>>
+type Server = Awaited<ReturnType<typeof extensionHarness>> & { url: string }
 const servers: Server[] = []
 const homes: string[] = []
 afterAll(async () => {
@@ -18,8 +19,7 @@ afterAll(async () => {
 })
 
 /**
- * A checkout copy whose server can close and open again on the same state. Its own file: the test opens six servers
- * one after another, and inside a file of concurrent server tests it waited on all of theirs.
+ * A private source copy so the test can remove and restore the provider between durable harness opens.
  */
 async function fixture() {
   const home = await temp('ultimate-binding-')
@@ -35,15 +35,22 @@ async function fixture() {
   const settings = join(home, '.ultimate/settings.json')
   // @ultimate's definition names web_search and web_fetch, which come with the default-off parallel.
   const enable = (disable: string[]) =>
-    writeFile(settings, JSON.stringify({ extensions: { enable: ['parallel'], disable } }))
+    writeFile(
+      settings,
+      JSON.stringify({
+        extensions: { enable: ['parallel'], disable: ['web', 'update', ...disable] },
+      }),
+    )
   await enable([])
   const open = async () => {
-    const server = await fauxServer({
+    const instance = await extensionHarness({
       ultimateRoot: root,
+      projectRoot: root,
       home: join(home, 'state'),
       userHome: home,
       faux: fauxProvider({ models: [{ id: 'faux-1' }] }),
     })
+    const server = Object.assign(instance, { url: await instance.web() })
     servers.push(server)
     const route: FauxResponseFactory = () => {
       server.host.faux!.appendResponses([route])

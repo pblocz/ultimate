@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile, stat } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
-import { fauxServer, post, prepareFauxServer, temp, until } from './helpers.ts'
+import { fauxServer, post, prepareFauxServer, sharedSource, temp, until } from './helpers.ts'
 import { projectHome, projects, conversationIndex } from '../server/project.ts'
 import { context } from '../server/harness.ts'
 
@@ -24,7 +24,7 @@ it('keeps stores local while exposing projects, conversations and live URLs thro
   }
   const launch = async (projectRoot: string) => {
     const server = await fauxServer({
-      ultimateRoot: resolve('.'),
+      ultimateRoot: await sharedSource(),
       projectRoot,
       userHome,
       home: projectHome(projectRoot, userHome),
@@ -128,9 +128,10 @@ it('leaves the project registration of a running owner alone when a second proce
   const aRoot = join(userHome, 'a')
   const bRoot = join(userHome, 'b')
   for (const root of [aRoot, bRoot]) await mkdir(root, { recursive: true })
-  servers.push(await fauxServer({ ultimateRoot: resolve('.'), projectRoot: aRoot, userHome, home }))
+  const ultimateRoot = await sharedSource()
+  servers.push(await fauxServer({ ultimateRoot, projectRoot: aRoot, userHome, home }))
   const intruder = await prepareFauxServer({
-    ultimateRoot: resolve('.'),
+    ultimateRoot,
     projectRoot: bRoot,
     userHome,
     home,
