@@ -47,9 +47,10 @@ A final answer stays in its conversation. Subagents still report their final ans
 
 ### `ask_user`: the answer as the call's result
 
-`ask_user` sends a question card and then **parks**, unless the call asks with `wait: false`: the tool call holds no
-invocation, the run waits on it, and the user's answer becomes the call's own result in the same turn, so the model acts on it immediately instead of in a later
-run. A question from another extension's `messages.send` still ends that sender's turn and arrives as an input; the
+`ask_user` sends a question card and then **parks**: the tool call holds no invocation, the run waits on it, and the
+user's answer becomes the call's own result in the same turn, so the model acts on it immediately instead of in a later
+run. A call with `wait: false` does not park: it returns at once and its answer arrives as a new input (see No wait
+below). A question from another extension's `messages.send` still ends that sender's turn and arrives as an input; the
 fallbacks below cover a card whose call is gone.
 
 The schema lists only valid fields. A check before schema validation gives a targeted error if a question has a field that belongs on an option.
@@ -114,8 +115,9 @@ It does not change the system prompt. The watchdog nudges for overdue replies an
 ### Messages to the user
 
 `ask_user` and `report_user` write a message to `user`. The message shows in the sender's transcript and starts no run.
-`ask_user` parks until the answer (see above). `report_user` sends an update without expecting an answer. It ends the
-turn unless there is a delivered message still owed a reply. Answer that message explicitly with `agent_message {re}`.
+`ask_user` parks until the answer, unless it asks with `wait: false` (see above). `report_user` sends an update without
+expecting an answer. It ends the turn unless there is a delivered message still owed a reply. Answer that message
+explicitly with `agent_message {re}`.
 When @ultimate reads an open message from the user, a message to the user still records the answer.
 
 An `ask_user` message stays open, and its sender shows as awaiting reply, until the user answers that
