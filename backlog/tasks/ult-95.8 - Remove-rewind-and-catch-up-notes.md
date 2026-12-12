@@ -1,10 +1,10 @@
 ---
 id: ULT-95.8
 title: Remove rewind and catch-up notes
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-12T02:06:37Z'
-updated_date: '2026-12-12T19:52:40Z'
+updated_date: '2026-12-12T19:53:44Z'
 labels: []
 milestone: m-7
 dependencies: []
