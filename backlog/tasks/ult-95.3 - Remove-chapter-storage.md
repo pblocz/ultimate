@@ -4,7 +4,7 @@ title: Remove chapter storage
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:14:34Z'
-updated_date: '2026-12-12T20:07:12Z'
+updated_date: '2026-12-12T20:09:30Z'
 labels: []
 milestone: m-7
 dependencies:
@@ -129,4 +129,10 @@ Open points:
 - The cloud Worker service was not checked live. Cloud backups are disabled on this host.
 - `test/web/chapter-landing.test.ts` was renamed to `test/web/landing.test.ts` and kept, because its landing tests do not concern chapters.
 - The architecture page names ULT-95.3 without a link: the task file URL contains the word that criterion 9 keeps out of tracked files.
+
+Criterion 3 evidence, with the exact source:
+
+- `test/agent-core.test.ts:312` 'recovers a pending child report, message reply and schedule once through the real lifecycle' leaves work queued in a disposable home and reopens it. `pendingAgentCore` (`test/agent-core-recovery.ts:103`) starts a background child run, parks a `reply: true` message in another conversation, and creates a schedule whose scheduler task is live; `f.release()` at `test/agent-core.test.ts:317` closes storage, and `f.open(recoveryModel(false))` at line 318 reopens the same home. Lines 319-331 assert that each queued piece completed exactly once after the reopen: `childReports: 1, messageReplies: 1, notifications: 1, scheduleRuns: 1, scheduleAnswer: 'SCHEDULE_RECOVERED', schedulerRecovered: true`.
+- Run: `pnpm test test/agent-core.test.ts -t "recovers a pending child report"` -> 1 passed (1194 ms), on commit ef581a36d.
+- Criterion 2 in the same file: 'reopens the home’s own store with its conversation ids, history, receipts and trace' asserts `prepared.database === <home>/state.sqlite`, the same conversation ids and entries before and after reopen, the same receipt for a repeated request, and trace rows read after the reopen.
 <!-- SECTION:NOTES:END -->
