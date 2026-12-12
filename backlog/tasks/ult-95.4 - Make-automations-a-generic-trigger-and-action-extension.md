@@ -4,7 +4,7 @@ title: Make automations a generic trigger and action extension
 status: To implement
 assignee: []
 created_date: '2026-12-12T01:44:06Z'
-updated_date: '2026-12-12T22:03:02Z'
+updated_date: '2026-12-12T22:45:42Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -195,4 +195,11 @@ Conclusion, applied to this task: the durable thing is the record and the outcom
 - `automations.escalated` has two readers: the supercoordinator reactor `automation-alerts` (`extensions/supercoordinator/escalations.ts`) and the Activity feed's Problems filter (`extensions/activity/feed.tsx`).
 - `automations.created` and `automations.subscribed` are read by the side-chat note (`extensions/side-chat/server.ts`). Only `.created` survives this task.
 - Measured at 07c114584: 6,172 lines in `extensions/automations/`, of which `supervisor.ts` is 733 and the form and panel 2,040.
+
+Refinement in progress, #147986. Draft fixes from the review of ULT-95.4:
+
+- Overdue schedules already fire once after restart. Mark this as a regression and check both revisions.
+- The event check asserted only the data filter. Give enabled-extension selection, filter matching, and an automation's own event separate checks.
+- The form test proved field storage but not the approved look. Keep the provider test and add a visual comparison of both dialog states and the two row summaries with the saved mock.
+- The pause and delete criterion mixed stopping a command with preserving a conversation run. Check command stops separately from the regression check for a conversation that continues.
 <!-- SECTION:NOTES:END -->
