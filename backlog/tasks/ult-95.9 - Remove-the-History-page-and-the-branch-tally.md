@@ -4,7 +4,7 @@ title: Remove the History page and the branch tally
 status: To implement
 assignee: []
 created_date: '2026-12-12T02:25:50Z'
-updated_date: '2026-12-12T22:48:13Z'
+updated_date: '2026-12-12T22:48:26Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -21,18 +21,25 @@ Remove the read-only History page on conversation 1 and the branch tally behind 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Conversation 1 opens as an ordinary conversation: no history banner, no read-only composer, and no History chip in the sidebar. Check: one test in `extensions/coding-workflow/` that renders the composer for conversation 1 and finds no history banner; opening #1 in the app and submitting an input starts a run.
-- [ ] #2 No sidebar list shows conversation 1, and an open branch still shows in In flight when its source is hidden. Check: one test in `extensions/coding-workflow/` that renders the lists with conversation 1 among the conversations and finds no row for it, plus the branch row in In flight.
-- [ ] #3 The project bar shows a colour swatch, the folder name, the path from home, and the brain with the memory count, and renders no chevron, no Memory row and no GitHub line. Check: one test in `extensions/coding-workflow/test/web/` that renders the bar and asserts each part and each absence; a click on the brain opens Memory; a screenshot next to `project-bar.png`.
-- [ ] #4 A branch's stored history ends before the assistant message whose tool call started it, and only the source conversation gets a display-only `lineage.branched` marker. Check: one test that starts a branch through the `branch` tool and asserts the branch's newest stored entry and the marker's conversation.
-- [ ] #5 A branch's model context holds only its handoff prompt and its instructions, with no inherited entries and no injected memory or tally text. Check: one test in `extensions/lineage/` that starts a branch in a project with memories and asserts the branch's first model context.
-- [ ] #6 A branch's prompt section names its source conversation, points at the project memory through the `memory` tool, and holds no tally text. Check: one test that asserts the section's text for a branch.
-- [ ] #7 `memory`, `remember` and `forget` work on conversation 1's memory without a `root` argument. Check: one test that reads the three tool schemas for the absence of `root`, one write that lands in conversation 1, and one `forget` that deletes a memory there.
-- [ ] #8 Every landing leaves its note in conversation 1 and `recent` lists it, and its distillation reads the submitter's summary. Check: one test that lands a submission from an ordinary chat, reads the note and the event back, and asserts the distillation input carries the submitter's summary.
-- [ ] #9 A summary writes no abstract and no `lineage.abstract` entry, and it still asks for the branch intent and the feature. Check: one test in `extensions/conversations/` that runs a generation summary and asserts both the request and the stored entries.
-- [ ] #10 Starting a branch and landing write no `lineage.roots` and no `lineage.tally` document, and the stored entries stay readable. Check: one test that asserts both documents are absent after a start and a landing, and that `ultimate.entries(1)` still returns the entries written before this change.
-- [ ] #11 The activity feed shows a branch row and no root row, also when the feed holds a stored `lineage.rooted` event. Check: one test in `extensions/activity/` that feeds both events and asserts the rows.
-- [ ] #12 The documents named in Files describe the new design. Check: read each one and find no claim about a History page, a tally, roots, or context a branch inherits from a tally.
+- [ ] #1 Conversation 1 accepts input as an ordinary conversation. Check: open conversation 1 by link, submit a message, and assert that the message starts a run there.
+- [ ] #2 Conversation 1 has no read-only History banner or sidebar History chip. Check: open conversation 1 by link and inspect the conversation and sidebar; neither the banner nor the chip is visible.
+- [ ] #3 No sidebar list shows conversation 1. Check: render the sidebar with conversation 1 in the data, open Earlier and Concluded, and assert that no list shows a row for it.
+- [ ] #4 An open branch stays in In flight when its source is hidden. Regression check: give the sidebar an open branch with an unlisted source and assert that the branch row appears before and after the change.
+- [ ] #5 The project bar matches the approved mock. Check: compare the sidebar with `project-bar.png`; a single bar shows the color swatch, folder name, path from home, and brain with the project memory count. It shows no chevron, Memory row, or GitHub line.
+- [ ] #6 The brain on the project bar opens Memory. Check: click the brain and assert that the Memory surface opens.
+- [ ] #7 A branch's stored history ends before the assistant message whose tool call started it, and only the source conversation gets a display-only `lineage.branched` marker. Check: one test that starts a branch through the `branch` tool and asserts the branch's newest stored entry and the marker's conversation.
+- [ ] #8 A branch's model context holds only its handoff prompt and its instructions, with no inherited entries and no injected memory or tally text. Check: one test in `extensions/lineage/` that starts a branch in a project with memories and asserts the branch's first model context.
+- [ ] #9 A branch in a project without memories does not inherit the old tally. Check: start a branch with a populated legacy tally and no project memories; assert that the first model request contains the handoff but no tally text.
+- [ ] #10 A branch's prompt section names its source conversation, points at the project memory through the `memory` tool, and holds no tally text. Check: one test that asserts the section's text for a branch.
+- [ ] #11 The public `memory`, `remember`, and `forget` schemas no longer expose `root`. Check: read the three tool schemas and assert that none accepts `root`.
+- [ ] #12 The memory tools still use conversation 1 for project memory. Regression check: use `remember`, `memory`, and `forget` without `root` in a project with one root before the change. On both revisions, assert that the tools write, read, and remove the record in conversation 1.
+- [ ] #13 Every landing leaves its note in conversation 1 and `recent` lists it, and its distillation reads the submitter's summary. Check: one test that lands a submission from an ordinary chat, reads the note and the event back, and asserts the distillation input carries the submitter's summary.
+- [ ] #14 A branch generation summary does not request or write an abstract. Check: run a generation summary for a branch with the real lineage provider, in a fixture that reaches the old abstract path. Assert that the model request does not ask for an abstract and that no new `lineage.abstract` entry is written.
+- [ ] #15 A branch generation summary still uses the original branch intent and requests the feature. Regression check: summarize a branch after a follow-up message and assert on both revisions that the request includes the original intent and asks for the feature.
+- [ ] #16 Starting a branch and landing make no new writes to `lineage.roots` or `lineage.tally`. Check: start and land a branch in a fixture that exercises the old tally write path; assert that neither action writes either document.
+- [ ] #17 Stored history stays readable. Regression check: read a known pre-existing entry in conversation 1 with `ultimate.entries(1)` before and after the change, and assert the same entry is present.
+- [ ] #18 The activity feed shows a branch row and no root row, also when the feed holds a stored `lineage.rooted` event. Check: one test in `extensions/activity/` that feeds both events and asserts the rows.
+- [ ] #19 The listed documentation describes the new design. Check the design page for the prompt-only branch start, the location of project memory, and the reasons. Check that the listed documents no longer describe a live History page, roots, a tally, or tally inheritance, including the old banner example in the composer renderer guide.
 <!-- AC:END -->
 
 ## Definition of Done

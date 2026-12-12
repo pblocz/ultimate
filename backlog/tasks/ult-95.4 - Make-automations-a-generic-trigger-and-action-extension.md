@@ -4,7 +4,7 @@ title: Make automations a generic trigger and action extension
 status: To implement
 assignee: []
 created_date: '2026-12-12T01:44:06Z'
-updated_date: '2026-12-12T22:48:18Z'
+updated_date: '2026-12-12T22:48:27Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -22,22 +22,26 @@ Keep automations generic and simple: a durable trigger, an optional condition, t
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 A record with a schedule trigger and a wake action fires at its next time and sends `automations.fired` `{id, name, text}` to each of two targets, once each and nothing before the time. Check: one fast test with the advanceable clock in `test/helpers.ts`.
-- [ ] #2 An overdue schedule fires once after the server starts again. Check: one test that arms a schedule, moves the clock past it, reopens the harness, and sees exactly one fire.
+- [ ] #2 An overdue schedule still fires exactly once after restart. Regression check: arm a schedule, move the clock past its due time, and reopen the harness; assert one fire before and after the change, using each revision's record format.
 - [ ] #3 A condition decides the fire: with `rate` at its limit the fire is `skipped` and the action's observable result does not change, and a fire after the window runs. Check: one fast test.
 - [ ] #4 A command action runs its command to completion and records the exit code and the last lines of its output. Check: one e2e test in `extensions/automations/test/e2e/`: a command prints and exits 3, and its run holds exit code 3 and the printed line.
 - [ ] #5 Two fires of one command action keep separate outcomes. Check: one e2e test: a slow first run and a second fire record their own exit codes and output.
 - [ ] #6 A start-conversation action creates one conversation per fire, labelled `automation`, titled with the automation's name and the fire time, and submits the prompt. Check: one fast test: two fires make two conversations with those labels, titles and prompts.
 - [ ] #7 An extension registers a trigger, a condition and an action, and an automation fires through them. Check: one test that loads a test extension, causes its trigger to fire, asserts its condition was asked and observes its action's result.
 - [ ] #8 An unknown kind is refused before any record exists, and a duplicate kind is refused. Check: four tests, one for `Unknown trigger: <kind>`, `Unknown condition: <kind>` and `Unknown action: <kind>` with no record written, and one for the duplicate.
-- [ ] #9 The dialog lists each registered kind and draws its fields through the same contract. Check: one web test with a registered test kind: choosing it shows its field, and the saved record holds the value typed there; and the built-in kinds draw through the same component point.
-- [ ] #10 A record whose kind is not registered does not fire, its row names the kind, and it fires again once the kind registers. Check: one test that registers the kind afterwards.
-- [ ] #11 Pause and delete stop a command that is running, and neither stops a conversation the action started. Check: one e2e test for the command and one test for the conversation.
-- [ ] #12 A command still running when the server restarts is stopped and recorded `failed` with the reason `stopped when the server restarted`, and no process of it is left; a command that finished before the restart keeps its exit code and output without a second start. Check: one e2e test with both cases.
-- [ ] #13 The event trigger offers the events of enabled extensions, not those of a disabled one, matches a `where` filter on top-level data, and ignores an event its own automation emitted. Check: one test with a test extension that declares an event and a filter that matches and does not match.
-- [ ] #14 A stored record of an old shape never arms and never breaks the panel, and one notice names it. Check: one test seeding an enabled, due record with `schedule` and `prompt` fields next to a valid record: only the new one fires, no row shows the old one, and the notice names its id.
-- [ ] #15 Seven fires within an hour without a condition do not pause or escalate the automation. Check: one fast test.
-- [ ] #16 No text names a removed shape: no `watcher` agent, no `FIRE`/`DONE` protocol, no project manifest, no channel destination, no `automations.escalated`, no context condition, outside the records under `backlog/`. Check: a search of `extensions/`, `shared/`, `docs/`, `test/`, `AGENTS.md` and `README.md`.
-- [ ] #17 `extensions/automations/README.md` describes the model, the contract for a provider and the durable command protocol, and `docs/architecture/core-and-extensions.md` records why the engine owns firing and features contribute kinds. Check: read both pages.
+- [ ] #9 The dialog lists the registered kinds and uses the provider contract to draw their fields. Check: register a test kind and assert that it appears in the selector. Choose it, enter its field value, save, and assert the saved record contains the value. Assert the built-in kinds use the same component point.
+- [ ] #10 The dialog and automation rows match the approved mock. Check: open the dialog and compare its Schedule plus Run a command state and its Event plus Wake a conversation state with `form-mock.png`. Verify the Trigger, Condition, and Action field groups and the fields for each selection. Compare the two corresponding row summaries with the mock.
+- [ ] #11 A record whose kind is not registered does not fire, its row names the kind, and it fires again once the kind registers. Check: one test that registers the kind afterwards.
+- [ ] #12 Pause and delete stop a running command. Check: for each control, start a command, invoke the control while it runs, and assert that the command stops.
+- [ ] #13 Pause and delete still leave a conversation action's active run alone. Regression check: for each control, start a conversation action and assert that its run continues before and after the change.
+- [ ] #14 A command still running when the server restarts is stopped and recorded `failed` with the reason `stopped when the server restarted`, and no process of it is left; a command that finished before the restart keeps its exit code and output without a second start. Check: one e2e test with both cases.
+- [ ] #15 The event selector offers events only from enabled extensions. Check: use an extension with a declared event; assert that the selector lists the event when enabled and omits it when disabled.
+- [ ] #16 The event trigger uses `where` to match top-level event data. Check: emit the same event with matching and nonmatching data and assert that only the matching event runs the action.
+- [ ] #17 An event an automation emits cannot trigger that same automation. Check: make the automation emit an event that matches its own trigger and assert that no second action runs.
+- [ ] #18 A stored record of an old shape never arms and never breaks the panel, and one notice names it. Check: one test seeding an enabled, due record with `schedule` and `prompt` fields next to a valid record: only the new one fires, no row shows the old one, and the notice names its id.
+- [ ] #19 Seven fires within an hour without a condition do not pause or escalate the automation. Check: one fast test.
+- [ ] #20 No text names a removed shape: no `watcher` agent, no `FIRE`/`DONE` protocol, no project manifest, no channel destination, no `automations.escalated`, no context condition, outside the records under `backlog/`. Check: a search of `extensions/`, `shared/`, `docs/`, `test/`, `AGENTS.md` and `README.md`.
+- [ ] #21 `extensions/automations/README.md` describes the model, the contract for a provider and the durable command protocol, and `docs/architecture/core-and-extensions.md` records why the engine owns firing and features contribute kinds. Check: read both pages.
 <!-- AC:END -->
 
 ## Definition of Done
