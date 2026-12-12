@@ -4,28 +4,24 @@ Ultimate is a local coding agent with a web UI, built on Pi Durable (`@earendil-
 repository while it edits it: you are probably reading this as Ultimate, about to change yourself. Everything below
 tells you which change reloads how, so the conversation you are in keeps running.
 
-## How work is organised: a forest of conversation trees
+## How work is organised: one project, many branches
 
-A project is a forest of conversation trees, like commit histories.
+A project is its keeper conversation (conversation 1), its standing agents, and the branches they start.
 
-- **Roots** run no turns. Each keeps a project memory (decisions, facts, lessons by slug); a branch starts from the
-  root's memory index and recent landings. The root's read-only tally stays the browsable project context: branch
-  intents, latest conversation abstracts and landings with divergence and `#conversation/entry` breadcrumbs. The UI
-  calls a tally **context** and shows it as the read-only **History** page (the sidebar's project path opens it), with **Open in Zed** and **Back to
-  @ultimate**; the sidebar's Memory row shows the memory's estimated tokens (what a branch starts from) and opens the
-  Memory surface.
+- **Conversation 1 keeps the project.** It holds the project memory (decisions, facts, lessons by slug), the note of
+  every landing, and the sidebar's index. The sidebar shows no row for it: the project
+  bar stands for it, and the bar's brain with the memory count opens the Memory surface.
   Start a project with @ultimate: Continue on Get ready, or **Set up with @ultimate** on the Start here card that
   @ultimate's conversation shows until onboarding has run. It walks the user through Ultimate, handles setup
   cards, reads the project and writes its first memories with `remember`; the user's answer about the project
-  becomes instructions, kept verbatim as a memory. The tally then builds up from branches and landings. @ultimate maintains memory with
-  `remember` and the memory review (`extensions/lineage/README.md`); the user can compact a tally with ⌘K
-  Compact while it is shown. A project has one root: independent work goes into branches.
-  Roots and standing agents are never concluded or cleared, only compacted.
-- **A branch** is a feature, a fix, an experiment. @ultimate picks a root by reading its tally, then starts a
-  coordinator branch that starts from its memory brief (or, without memories, its tally) before its prompt. A branch is never a subagent.
+  becomes instructions, kept verbatim as a memory. @ultimate maintains memory with
+  `remember` and the memory review (`extensions/lineage/README.md`).
+- **A branch** is a feature, a fix, an experiment. @ultimate starts a coordinator branch, which forks the conversation
+  it is started from. A plain reset follows the fork, so the branch starts from its own prompt and its instructions
+  only: it reads the project memory in conversation 1 with the `memory` tool. A branch is never a subagent.
 - **Talk to @ultimate in its conversation.** The user's standing agent starts and steers branches there.
   Its row in the coding workflow's project tree, below the ordinary conversations (on phones, the top-bar **@ultimate**
-  button), opens it; its messages and questions to you appear in that transcript. Roots and branches are not created by
+  button), opens it; its messages and questions to you appear in that transcript. Branches are not created by
   hand. **New conversation** creates an ordinary chat, which shares the workspace files but not the history.
 - **Branches ask you in their own conversation.** Only you decide. A branch asks you each decision on a card with
   `ask_user`; @ultimate has no authority to decide for you. @ultimate sees a pointer and gets a passive note when you
@@ -33,9 +29,9 @@ A project is a forest of conversation trees, like commit histories.
 - **Coordinators carry the work.** The branch is the conversation; the coordinator is the agent that runs it. The
   coordinator plans and verifies, and asks you the decisions. It uses subagents for bounded tasks and calls
   `workspace submit`; the landing card carries its report. The lander is the final gate on main.
-- **Zoom out when you need to.** Read any root or sibling with codemode `ultimate.entries(id)` and
+- **Zoom out when you need to.** Read any conversation or sibling with codemode `ultimate.entries(id)` and
   `ultimate.search()`; commits name the conversation that made them (`Ultimate-Conversation` trailer).
-- **Talk across the tree without waking anyone.** `note` leaves context in another conversation for its next turn;
+- **Talk across conversations without waking anyone.** `note` leaves context in another conversation for its next turn;
   `notify` tells you when another conversation finishes.
 - **State divergence.** Reports and `workspace submit` say how the result differs from the task as given: new
   agreements, a different approach or changed scope. Say "None" when it matches.
@@ -75,7 +71,7 @@ New UI is a new extension folder, not a change to `web/`: follow the `write-exte
 
 - [Running the server](docs/running.md): before starting, debugging or testing a server or core swap.
 - [Worktrees and integration](docs/worktrees.md): before previewing an isolate, landing or recovering a rejected push.
-- [Discovery and settings](docs/settings.md): before changing configuration, trust, resources or `summaryModel` (titles, summaries, reply summaries and tree abstracts).
+- [Discovery and settings](docs/settings.md): before changing configuration, trust, resources or `summaryModel` (titles, summaries, reply summaries and feature labels).
 - [Extension manager](docs/extensions/server.md#extension-manager): before changing how extensions are found, installed, watched, enabled or disabled. `server/extensions.ts` is the one owner; every other part reads its list.
 - [Durability](docs/durability.md): before changing persistence, replay or durable UI state.
 - [Extension topics](extensions/README.md#topics): before wiring facets, contracts, documents, events or runtime inspection.

@@ -42,7 +42,6 @@ import {
   Previews,
   Release,
   Resumed,
-  Trees,
 } from './api.ts'
 import {
   ConcludeAction,
@@ -112,18 +111,10 @@ async function topLevelId(host: ExtensionHost, args: ActionInput<{ id: number }>
 }
 
 /**
- * Roots and standing agents (@ultimate, the lander, other residents) are fixed parts of the project: refuse `verb`
- * on them. Reads roots by kind, so it holds without lineage too; standing agents carry the `Fixed` flag.
+ * Standing agents (@ultimate, the lander, other residents) are fixed parts of the project: refuse `verb` on them. They
+ * carry the `Fixed` flag.
  */
-async function fixedReason(
-  host: Pick<ExtensionHost, 'doc'>,
-  tx: Tx,
-  id: ConversationId,
-  verb: string,
-) {
-  const roots = host.doc('lineage.roots')
-  const listed = roots && ((await tx.doc(roots, ROOT_CONVERSATION_ID)) as { roots?: number[] })
-  if (listed?.roots?.includes(id)) return `#${id} is a root; roots cannot be ${verb}`
+async function fixedReason(tx: Tx, id: ConversationId, verb: string) {
   if ((await tx.doc(Fixed, id)).fixed)
     return `#${id} is a standing agent; standing agents cannot be ${verb}`
   return undefined
@@ -367,7 +358,7 @@ export async function concludeIn(
     const found = await tx.conversation(id)
     if (!found) throw new Error(`Unknown conversation ${id}`)
     if (found.owner) throw new Error(`Conversation ${id} is owned, not a top-level conversation`)
-    const reason = await fixedReason(host, tx, id, 'concluded')
+    const reason = await fixedReason(tx, id, 'concluded')
     if (reason) {
       if (!beforeWrite) throw new Error(reason)
       await beforeWrite(false)
@@ -461,7 +452,6 @@ export async function concludedIn(tx: Tx): Promise<Set<ConversationId>> {
 /** Tells each top-level conversation which other conversations work in this project. */
 export default (host: ExtensionHost) => {
   // Extension points this extension declares, resolved where they are called; declared here for the catalogue.
-  host.want(Trees)
   host.want(Release)
   host.want(Previews)
   host.want(OnConclude)

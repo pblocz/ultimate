@@ -1,6 +1,6 @@
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import type { Context } from '@earendil-works/chord/context'
-import { defineExtension, LiveDoc, ROOT_CONVERSATION_ID, section } from '@earendil-works/pi-durable'
+import { defineExtension, LiveDoc, section } from '@earendil-works/pi-durable'
 import type { ConversationId, Tx } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { actingAs } from '@ultimate/lib/acting-as.ts'
@@ -61,16 +61,6 @@ export default function codingWorkflow(host: ExtensionHost) {
   })
   host.implement(MessagesWorkflow, {
     primary: async (tx) => (await coordinatorOf(BACKGROUND_CONTEXT, tx))?.id,
-    validateRecipient: async (tx, id) => {
-      const roots = host.doc('lineage.roots')
-      const tally = host.doc('lineage.tally')
-      if (roots && tally) {
-        const index = (await tx.doc(roots, ROOT_CONVERSATION_ID)) as { roots?: number[] }
-        const state = (await tx.doc(tally, id)) as { since?: number; converting?: unknown }
-        if (index.roots?.includes(id) && (state.since !== undefined || state.converting))
-          throw new Error(`#${id} is a tally and takes no inputs; use note instead`)
-      }
-    },
     questionContext: async (tx, id) => {
       const all = (await coordinatorOf(BACKGROUND_CONTEXT, tx))?.id === id
       return {

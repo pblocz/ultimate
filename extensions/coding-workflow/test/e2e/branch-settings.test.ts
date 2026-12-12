@@ -6,13 +6,11 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
 import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
-import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { ConversationId } from '@earendil-works/pi-durable'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import { context } from '@ultimate/server/harness.ts'
-import { Roots } from '@ultimate/ext/lineage/api.ts'
 import { BranchSettingsDoc } from '@ultimate/ext/coding-workflow/api.ts'
-import { fauxServer, post, seedTally, sourceCopy, temp } from '@ultimate/test/helpers.ts'
+import { fauxServer, post, seedHead, sourceCopy, temp } from '@ultimate/test/helpers.ts'
 
 let ultimateRoot: string
 beforeAll(async () => {
@@ -111,10 +109,7 @@ async function fixture() {
     return fauxAssistantMessage('ok')
   }
   server.host.faux!.setResponses([route])
-  await seedTally(server.harness)
-  await server.harness.commit(async (tx) => {
-    ;(await tx.doc(Roots, ROOT_CONVERSATION_ID)).roots = [ROOT_CONVERSATION_ID]
-  }, context)
+  await seedHead(server.harness)
   const standing = await post(server, '/api/extensions/subagents/actions/standing', {
     args: { name: 'ultimate' },
   })

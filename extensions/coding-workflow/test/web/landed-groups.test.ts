@@ -11,7 +11,6 @@ const landing = (
 ): Landing => ({
   type: 'landed',
   entry: Number.parseInt(sha, 16),
-  root: 1,
   sha,
   base,
   commits: 1,

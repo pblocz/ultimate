@@ -8,16 +8,14 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
 import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
-import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { ConversationId } from '@earendil-works/pi-durable'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import { context } from '@ultimate/server/harness.ts'
-import { Roots } from '@ultimate/ext/lineage/api.ts'
 import type { LandedData } from '@ultimate/ext/workspaces/refs.ts'
 import { writeFamilies } from '@ultimate/lib/families-settings.ts'
 import { Family, Profile } from '@ultimate/shared/conversation-configuration.ts'
 import type { EventRecord } from '@ultimate/shared/events.ts'
-import { fauxServer, held, post, seedTally, sourceCopy, temp, until } from '@ultimate/test/helpers.ts'
+import { fauxServer, held, post, seedHead, sourceCopy, temp, until } from '@ultimate/test/helpers.ts'
 import { AuditReports } from '../../audit.ts'
 import type { TaskDetail } from '../../refs.ts'
 
@@ -221,10 +219,7 @@ async function fixture(options: Parameters<typeof seedProject>[2] = {}) {
     server.host.faux!.setResponses([route])
   }
   await open()
-  await seedTally(server.harness)
-  await server.harness.commit(async (tx) => {
-    ;(await tx.doc(Roots, ROOT_CONVERSATION_ID)).roots = [ROOT_CONVERSATION_ID]
-  }, context)
+  await seedHead(server.harness)
   const standing = await post(server, '/api/extensions/subagents/actions/standing', {
     args: { name: 'ultimate' },
   })

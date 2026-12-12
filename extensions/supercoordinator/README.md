@@ -38,7 +38,8 @@ model turn. Without a bound coordinator, the reactor writes nothing and creates 
 `startBranch` without `starter` asks the `coding-workflow.branch-starter` point for the branch's starter in the forking
 commit. This extension answers with the conversation that the standing index binds to `ultimate`, read from the
 document, and the branch records it as `Started.by`. Without a bound conversation it answers none, and it never opens
-one: the branch then has no starter. Disabled, it links nothing. The branch's tally line does not name the link.
+one: the branch then has no starter. Disabled, it links nothing. The marker that lineage leaves in the source
+conversation does not name the link; `Started.by` does.
 
 ### User input in a branch
 

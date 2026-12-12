@@ -721,7 +721,7 @@ it.concurrent('concluding a busy conversation stops it and the subagents it runs
   expect(live).toEqual([])
 })
 
-it.concurrent('refuses to conclude a root or a standing agent', async () => {
+it.concurrent('refuses to conclude a standing agent', async () => {
   const { server, create, action } = await launch()
   const ultimate = (
     await post(server, '/api/extensions/subagents/actions/standing', { args: { name: 'ultimate' } })
@@ -738,7 +738,6 @@ it.concurrent('refuses to conclude a root or a standing agent', async () => {
   }, context)
   const branch = await create()
   for (const [id, kind] of [
-    [1, 'a root; roots'],
     [ultimate, 'a standing agent; standing agents'],
     [lander, 'a standing agent; standing agents'],
   ] as const) {

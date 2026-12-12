@@ -6,10 +6,31 @@ A conversation keeps its own history. A branch starts a new conversation from a 
 
 | Part               | Responsibility                                                                                                                         |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `lineage`          | Forks the conversation and records it in the project tree. The tree root keeps shared context but runs no agent turns.                 |
+| `lineage`          | Forks the source conversation into a branch and keeps the project memory in conversation 1.                                            |
 | `coding-workflow`  | Starts the branch, selects its coordinator, and applies the requirements for where the branch runs.                                    |
 | `workspaces`       | Supplies Git worktree isolation and integrates submitted changes into the target repository.                                           |
 | `supercoordinator` | Can name the standing coordinator as the starter. The starter receives updates but does not define whether a conversation is a branch. |
+
+## How a branch starts
+
+A branch forks the conversation it is started from. The `branch` tool forks the conversation of its caller at the
+entry before the assistant message whose tool call starts it. The branch therefore does not store its own start: the
+entry that holds the tool call, and its answer, stay in the source conversation. The user-only `startBranch` action
+forks the conversation that it names as its `starter`, else conversation 1.
+
+A plain reset follows the fork in the branch's own history. The branch's model context therefore holds only its
+instructions and its own prompt. The entries it forked stay in storage and stay readable. A later conversation reads
+them with `ultimate.entries(id)` or `ultimate.search()`.
+
+The source conversation gets one display-only `lineage.branched` marker, `{ branch, at, intent, images? }`. It names
+the branch and its intent for the reader, and the model never sees it.
+
+The project memory does not travel with the fork. It is kept in conversation 1, and every conversation of the project
+reads it with the `memory` tool. A branch's system prompt section names the conversation it forked, its intent, and
+conversation 1 as the place of the project memory.
+
+Conversation 1 holds the project documents: the project memory, the notes of every landing, and the sidebar's index.
+The sidebar reads its landings through lineage's `recent` action, and lineage's Memory surface shows the memory.
 
 ## Why the boundaries matter
 
@@ -22,7 +43,7 @@ A conversation keeps its own history. A branch starts a new conversation from a 
 ## Related guides
 
 - [Core and extensions](core-and-extensions.md): where the optional coding extensions fit.
-- [Lineage](../../extensions/lineage/README.md#concepts): conversation trees and the context that branches share.
+- [Lineage](../../extensions/lineage/README.md#concepts): how a branch forks its source, the project memory, and the notes between conversations.
 - [Branch start and isolation](../../extensions/coding-workflow/README.md#where-a-branch-runs): how branch options select a working folder and an isolation mode.
 - [Worktrees](../worktrees.md): how to work in an isolated checkout and submit changes.
 - [Landing gates](../../extensions/workspaces/README.md#landing-gates-and-overrides): how checks can block a merge.

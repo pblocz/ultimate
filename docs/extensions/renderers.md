@@ -167,7 +167,9 @@ An optional `composer` renderer receives `{ core, dock? }` for the shown convers
 narrow side region). Render `core` to preserve the existing composer, optionally wrapping it. Facets compose in
 discovery order: each receives the previous rendering as `core`, behind its own extension boundary with that rendering
 as fallback. These renderers can use `useTranscript()` for the shown conversation's current entries.
-Lineage uses this to show a root's read-only History banner, with the way back to @ultimate, instead of a composer.
+`workspaces` uses this to replace the composer of a lander's conversation, which is its landing log, with one line
+saying what it is. `coding-workflow` uses it to show its Start here card above @ultimate's composer while onboarding
+has not run.
 To let the user send elsewhere, provide the SDK's `ComposerModes` point: return a `ComposerMode` (`id`, `label`,
 `placeholder`, `hint`, `send`, and optionally `icon`, `order`, `aside`, `files`, `ownModel`, `blocked`) for the
 composers where it applies, else undefined. The core shows a Normal / mode switch above the editor and cycles it with a

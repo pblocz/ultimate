@@ -29,7 +29,7 @@ import { createLander, landerCheckout, landerPath } from '../../lander.ts'
 import { Branches, CheckRan, SubmissionFailed, SubmissionLanded, WorkspacesApi } from '../../api.ts'
 import type { LandingGateContext, LandingGateVerdict } from '../../api.ts'
 import lineage, { leaveNote, startBranch } from '@ultimate/ext/lineage/server.ts'
-import { Branch, LineageApi, Roots } from '@ultimate/ext/lineage/api.ts'
+import { Branch, LineageApi } from '@ultimate/ext/lineage/api.ts'
 import {
   default as conversationsExtension,
   actions as conversationActions,
@@ -54,7 +54,7 @@ import watchdog from '@ultimate/ext/watchdog/server.ts'
 import { openQuestion } from '@ultimate/lib/message-state.ts'
 import { updateSettings, userSettingsPath } from '@ultimate/lib/settings.ts'
 import { Subagents } from '@ultimate/ext/subagents/api.ts'
-import { seedTally, temp, until } from '@ultimate/test/helpers.ts'
+import { seedHead, temp, until } from '@ultimate/test/helpers.ts'
 
 /** The part of the conversations service a test stands in for; standing a lander turns its summaries off and marks it standing. */
 const conversations = (service: Partial<ConversationsService>) =>
@@ -1110,7 +1110,7 @@ it.concurrent('emits one landed event and notes the root once, across replayed d
   await reacted(f)
   await until(async () => (await rootNotes(f)).length > 0)
   // A rerun of that delivery reuses the same write request.
-  await leaveNote(f.host, 'root', 'duplicate delivery', {
+  await leaveNote(f.host, ROOT_CONVERSATION_ID, 'duplicate delivery', {
     source: 'lander',
     from: id,
     requestId: `lander-root:${submission}`,
@@ -1147,9 +1147,6 @@ it.concurrent('does not note the root about its own submission', async () => {
   const id = await f.create()
   await f.service.ready(id, context)
   await commit((await f.service.get(id, context))!.path)
-  await f.opened.harness.commit(async (tx) => {
-    ;(await tx.doc(Roots, ROOT_CONVERSATION_ID)).roots.push(id)
-  }, context)
   await f.service.submit(id, 'None', context)
   expect((await submitted(f, id))[0]).toContain('landed as')
   await reacted(f)
@@ -1158,18 +1155,18 @@ it.concurrent('does not note the root about its own submission', async () => {
   expect(await rootNotes(f)).toHaveLength(0)
 })
 
-it.concurrent('notes the root of the submitter’s tree and skips a conversation outside any tree', async () => {
+it.concurrent('notes every landing in conversation 1, whichever conversation submitted it', async () => {
   const f = await lander({})
   f.prepared.registry.install(lineage(f.host))
-  // A second root, and a branch of it that lands; an unrooted conversation lands too.
+  // A branch of a second conversation lands, and so does a conversation outside any branch.
   const other = await f.opened.harness.createConversation(
     { ownership: { kind: 'ownerless' } },
     context,
   )
-  const at = await f.opened.harness.commit(async (tx) => {
-    ;(await tx.doc(Roots, ROOT_CONVERSATION_ID)).roots.push(other.id)
-    return (await tx.appendEntry(other.id, { kind: 'test.branch-point', data: {} })).id
-  }, context)
+  const at = await f.opened.harness.commit(
+    async (tx) => (await tx.appendEntry(other.id, { kind: 'test.branch-point', data: {} })).id,
+    context,
+  )
   const branch = await other.fork(at, { ownership: { kind: 'ownerless' } }, context)
   await f.opened.harness.commit((tx) => f.service.create(tx, branch.id, f.projectRoot), context)
   await f.service.ready(branch.id, context)
@@ -1182,15 +1179,10 @@ it.concurrent('notes the root of the submitter’s tree and skips a conversation
   await f.service.submit(unrooted, 'None', context)
   expect((await submitted(f, unrooted))[0]).toContain('landed as')
   await reacted(f)
-  const notes = async (id: ConversationId) => {
-    const view = await (await f.opened.harness.conversation(id, context))!.context(context)
-    return view.entries.filter((entry) => entry.kind === 'lineage.note')
-  }
-  await until(async () => (await notes(other.id)).length > 0)
-  expect((await notes(other.id)).map((note) => (note.data as { from: number }).from)).toEqual([
-    branch.id,
-  ])
-  expect(await rootNotes(f)).toHaveLength(0)
+  await until(async () => (await rootNotes(f)).length === 2)
+  expect((await rootNotes(f)).map((note) => (note.data as { from: number }).from)).toEqual(
+    expect.arrayContaining([branch.id, unrooted]),
+  )
 })
 
 const messageLog = async (f: Awaited<ReturnType<typeof fixture>>) =>
@@ -2913,7 +2905,7 @@ it.concurrent('starts an isolated branch of a tally whose first request sees its
   const f = await fixture()
   // Its prompt task delivers the first input.
   f.prepared.registry.install(lineage(f.host))
-  await seedTally(f.opened.harness)
+  await seedHead(f.opened.harness)
   const { id } = await startBranch(
     f.host,
     {

@@ -16,7 +16,6 @@ import { afterAll, inject, vi } from 'vitest'
 import { ProjectTrustStore } from '@earendil-works/pi-coding-agent'
 import { fauxProvider } from '@earendil-works/pi-ai/providers/faux'
 import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
-import { Tally } from '../extensions/lineage/server.ts'
 import { writeTextAtomically } from '../lib/json-file.ts'
 import { context } from '../server/harness.ts'
 import { createServer, prepareServer } from '../server/main.ts'
@@ -362,15 +361,14 @@ export const held: FauxResponseFactory = (_context, options) =>
     options?.signal?.addEventListener('abort', () => fail(new Error('aborted'))),
   )
 /**
- * Make the empty root `id` (default the project's first conversation) a tally from an empty head, as if it had read
- * nothing yet, so tests can branch from it. Does nothing when it already has entries.
+ * Give the empty conversation `id` (default the project's first one) one entry, so a branch can fork from it. Does
+ * nothing when it already has entries.
  */
-export async function seedTally(harness: Harness, id = 1) {
+export async function seedHead(harness: Harness, id = 1) {
   await harness.commit(async (tx) => {
-    const root = id as ConversationId
-    if ((await tx.scanEntries({ conversationId: root }, 1)).items.length) return
-    const entry = await tx.appendEntry(root, { kind: 'pi.reset', head: 'self' })
-    ;(await tx.doc(Tally, root)).since = entry.id
+    const conversation = id as ConversationId
+    if ((await tx.scanEntries({ conversationId: conversation }, 1)).items.length) return
+    await tx.appendEntry(conversation, { kind: 'pi.reset', head: 'self' })
   }, context)
 }
 /** The web channel's URL of `server`; a fixture without a listener has none. */

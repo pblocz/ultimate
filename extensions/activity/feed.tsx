@@ -1,11 +1,4 @@
-import {
-  CircleXIcon,
-  CloudIcon,
-  GitForkIcon,
-  GitMergeIcon,
-  ScrollTextIcon,
-  TriangleAlertIcon,
-} from 'lucide-react'
+import { CircleXIcon, CloudIcon, GitForkIcon, GitMergeIcon, TriangleAlertIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn, events, formatAgo, useUltimate } from '@/sdk'
 import type { EventData, EventRecord } from '@/sdk'
@@ -14,7 +7,7 @@ import { defineEvent, NoticeEvent } from '@ultimate/shared/events.ts'
 import type { BackupEvent as BackupToken } from '@ultimate/ext/cloud/refs.ts'
 import type { Escalated as EscalatedToken } from '@ultimate/ext/automations/refs.ts'
 import { ConversationRef, FeatureTag } from '@ultimate/ext/conversations/ui.tsx'
-import { Branched, Rooted } from '@ultimate/ext/lineage/ui.tsx'
+import { Branched } from '@ultimate/ext/lineage/ui.tsx'
 import {
   CheckRan,
   CommitCount,
@@ -30,7 +23,6 @@ const Escalated = defineEvent<EventData<typeof EscalatedToken>>('automations.esc
 export const activityEvents = [
   SubmissionLanded,
   Branched,
-  Rooted,
   NoticeEvent,
   CheckRan,
   Backup,
@@ -42,7 +34,7 @@ export type ActivityEvent = EventRecord<EventData<(typeof activityEvents)[number
 export const filters = {
   all: activityEvents,
   landed: [SubmissionLanded],
-  branches: [Branched, Rooted],
+  branches: [Branched],
   problems: [NoticeEvent, CheckRan, Backup, Escalated],
 } as const
 export type Filter = keyof typeof filters
@@ -213,26 +205,6 @@ function Branch({ event, now }: Props<typeof Branched>) {
   )
 }
 
-function Root({ event, now }: Props<typeof Rooted>) {
-  const { id, intent } = event.data
-  return (
-    <Row
-      event={event}
-      icon={<ScrollTextIcon className={cn(iconClass, 'text-brand')} />}
-      now={now}
-      target={{ conversation: id }}
-      title={`New root: ${intent}`}
-    >
-      <span className="shrink-0">new root</span>
-      <ConversationRef
-        className="font-sans text-[12px] text-foreground/85"
-        id={id}
-        title={intent}
-      />
-    </Row>
-  )
-}
-
 function Notice({ event, now }: Props<typeof NoticeEvent>) {
   const { extension, message, level } = event.data
   const warning = level === 'warning'
@@ -327,7 +299,6 @@ function Escalation({ event, now }: Props<typeof Escalated>) {
 function Activity({ event, now }: { event: ActivityEvent; now: number }) {
   if (SubmissionLanded.is(event)) return <Landing event={event} now={now} />
   if (Branched.is(event)) return <Branch event={event} now={now} />
-  if (Rooted.is(event)) return <Root event={event} now={now} />
   if (NoticeEvent.is(event)) return <Notice event={event} now={now} />
   if (CheckRan.is(event)) return <Check event={event} now={now} />
   if (Backup.is(event)) return <CloudBackup event={event} now={now} />

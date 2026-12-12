@@ -14,8 +14,6 @@ export const ConversationPhase = definePoint<
   number | undefined,
   { label: ReactNode; word: string; waiting: boolean } | undefined
 >('conversations.phase')
-/** Whether conversation `id` gets no summaries, so its transcript hides older summary lines (lineage: a root). */
-export const Unsummarized = definePoint<number, boolean>('conversations.unsummarized')
 
 export { ConversationRef, FeatureTag, useOverview, useStandingName } from './feature.tsx'
 export { AgentMark, AgentTitle, useAgentTitle } from './marks.tsx'

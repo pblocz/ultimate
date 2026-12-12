@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { copyJson } from '@earendil-works/chord/json'
+import type { Context } from '@earendil-works/chord/context'
 import {
   defineDoc,
   defineEntry,
@@ -30,7 +31,7 @@ import type {
   Usage,
 } from '@earendil-works/pi-ai'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
-import { SummaryExchanges, Trees } from './api.ts'
+import { SummaryExchanges } from './api.ts'
 import type { SummaryExchange } from './api.ts'
 import { summaryModel } from './summary-model.ts'
 import { isInput } from '@ultimate/lib/entries.ts'
@@ -69,7 +70,6 @@ export type SummaryResult = {
   title?: string
   summary?: string
   feature?: string
-  abstract?: string
 }
 
 /** A summary model response as received, memoized so a resumed task reuses it instead of asking again. */
@@ -95,7 +95,6 @@ export type SummaryState = {
   generatedTitle?: string
   summary?: string
   feature?: string
-  abstract?: string
   activity?: string
   assessmentStatus?: SummaryStatus
   status?: SummaryStatus
@@ -315,8 +314,6 @@ export async function generateSummary(
   withSummary: boolean,
   receipt: SummaryReceipt,
   mode: 'reply' | 'spawn' | 'steer' | 'intent' | 'summary' = 'reply',
-  root = false,
-  withAbstract = false,
   capture?: CaptureSummary,
   providerSessionId?: string,
 ): Promise<SummaryResult> {
@@ -339,12 +336,7 @@ export async function generateSummary(
                 : ' Do not include title or summary.')) +
       (!withSummary
         ? ''
-        : root
-          ? ' Also include "feature": the product or tool this conversation builds as a whole; it is the root of a line of work, so name the whole, not the part worked on now. Use 1–3 words and at most 32 characters, title-style capitalization, without ticket numbers or action verbs like "Fix". Keep the previous feature exactly unless it names a part rather than the whole.'
-          : ' Also include "feature": the product feature or area being worked on, in 1–3 words and at most 32 characters, using title-style capitalization, without ticket numbers or action verbs like "Fix". Keep the previous feature exactly unless the conversation has clearly moved to a different feature.') +
-      (withAbstract && mode === 'reply'
-        ? ' Also include "abstract": plain text for the tree tally, dense and self-contained, at most 1200 characters with short labelled lines: Ask (original intent in one line), Diverged (new agreements, different approach/library or scope; "none" if none), State (done/landed/submitted/blocked and commits named in the transcript), Areas (key files), Open (questions). Update the previous abstract using the transcript; do not invent facts.'
-        : ''),
+        : ' Also include "feature": the product feature or area being worked on, in 1–3 words and at most 32 characters, using title-style capitalization, without ticket numbers or action verbs like "Fix". Keep the previous feature exactly unless the conversation has clearly moved to a different feature.'),
     input,
     signal,
     receipt,
@@ -367,17 +359,6 @@ export async function generateSummary(
       : {
           activity: (parsed as SummaryResult).activity.replace(/\s+/g, ' ').trim().slice(0, 160),
         }
-  if (withAbstract && mode === 'reply') {
-    if (
-      !parsed ||
-      typeof parsed !== 'object' ||
-      !('abstract' in parsed) ||
-      typeof parsed.abstract !== 'string' ||
-      !parsed.abstract.trim()
-    )
-      throw new Error('Invalid abstract response')
-    result.abstract = parsed.abstract.trim().slice(0, 1200)
-  }
   if (!withSummary) return result
   if (
     !parsed ||
@@ -500,8 +481,26 @@ export type SummaryRequest =
 const STEERS = new Set(['pi.user', 'board.message'])
 
 export type SummaryHost = Pick<ExtensionHost, 'harness' | 'metadata'> &
-  Partial<Pick<ExtensionHost, 'want'>> &
+  Partial<Pick<ExtensionHost, 'want' | 'doc'>> &
   SummaryModelHost
+
+/**
+ * The intent a branch started from, one line, read from lineage's branch document by kind: conversations holds without
+ * lineage. Undefined for a conversation that is no branch.
+ */
+async function branchIntent(
+  host: Pick<SummaryHost, 'harness' | 'doc'>,
+  id: ConversationId,
+  caller: Context,
+) {
+  const branch = host.doc?.('lineage.branch')
+  if (!branch) return undefined
+  const state = (await host.harness().snapshot(branch, id, caller)) as
+    | { branch?: { intent?: unknown } }
+    | undefined
+  const intent = state?.branch?.intent
+  return typeof intent === 'string' && intent ? intent.slice(0, 2400) : undefined
+}
 
 /**
  * Turn conversation `id`'s automatic summaries on or off inside `tx`: off, no trigger schedules a summary task and
@@ -723,13 +722,10 @@ export function summaryBehavior(host: SummaryHost, generate = generateSummary) {
                 ),
                 answer,
               ))
-        // A root's feature names what its whole tree builds, not the part its latest exchange touched.
-        const root =
-          (await host.want?.(Trees)?.rootOf(runtime.conversationId, context)) ===
-          runtime.conversationId
+        // A branch's summary keeps the intent it started from: read by kind, so conversations holds without lineage.
         const branch =
           task.input.generation || task.input.steer
-            ? await host.want?.(Trees)?.branchOf(runtime.conversationId, context)
+            ? await branchIntent(host, runtime.conversationId, context)
             : undefined
         await runtime.commit(async (tx) => {
           const state = await tx.doc(Summaries, runtime.conversationId)
@@ -745,12 +741,8 @@ export function summaryBehavior(host: SummaryHost, generate = generateSummary) {
               phase: 'generate',
               answer,
               summary: task.state.checkpoint.summary,
-              ...(root ? { root } : {}),
-              ...(branch && task.input.generation ? { abstract: true } : {}),
               input:
-                (branch
-                  ? `Original branch intent (untrusted source text):\n${branch.intent?.slice(0, 2400) ?? 'Not recorded'}\n\nPrevious abstract:\n${state.abstract ?? 'None'}\n\n`
-                  : '') +
+                (branch ? `Original branch intent (untrusted source text):\n${branch}\n\n` : '') +
                 (requestText
                   ? `${task.input.steer ? 'New instructions' : 'Original request'} (untrusted source text):\n${requestText}\n\n`
                   : '') +
@@ -832,8 +824,6 @@ export function summaryBehavior(host: SummaryHost, generate = generateSummary) {
                     : task.input.summary
                       ? 'summary'
                       : 'reply',
-              checkpoint.root,
-              checkpoint.abstract,
               host.want?.(SummaryExchanges)
                 ? (exchange) =>
                     host
@@ -895,16 +885,6 @@ export function summaryBehavior(host: SummaryHost, generate = generateSummary) {
               ...modelOf(response, model),
               at: now,
             })
-          // Lineage reads conversation records, so the abstract goes before this transaction's first entry.
-          if (checkpoint.abstract && result.abstract && completed !== undefined) {
-            await host.want?.(Trees)?.abstract(tx, runtime.conversationId, {
-              text: result.abstract,
-              at: checkpoint.answer,
-              title: result.title ?? state.generatedTitle,
-              feature: result.feature ?? state.feature,
-            })
-            state.abstract = result.abstract
-          }
           if (completed !== undefined) {
             state.activity = result.activity
             await tx.appendEntry(ReplySummarized, runtime.conversationId, {

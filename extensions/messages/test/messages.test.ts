@@ -45,9 +45,9 @@ import { checkQuestions } from '../questions.ts'
 import { UserInputEvent } from '@ultimate/shared/events.ts'
 import type { MessagesService } from '../api.ts'
 import type { Question } from '../refs.ts'
-import { BranchReceipts, Tally, rootOf, startBranch } from '@ultimate/ext/lineage/server.ts'
+import { BranchReceipts, startBranch } from '@ultimate/ext/lineage/server.ts'
 import type { BranchInput } from '@ultimate/ext/lineage/server.ts'
-import { Branch, Roots } from '@ultimate/ext/lineage/api.ts'
+import { Branch } from '@ultimate/ext/lineage/api.ts'
 import { Standing, Subagents } from '@ultimate/ext/subagents/api.ts'
 import { Workspaces } from '@ultimate/ext/workspaces/workspaces.ts'
 import { concludedIn } from '@ultimate/ext/conversations/server.ts'
@@ -155,7 +155,6 @@ async function fixture(
               }
             : name === 'lineage'
               ? {
-                  rootOf: (id: number, ctx: Context) => rootOf(host, id, ctx),
                   branch: (input: BranchInput, ctx: Context) => startBranch(host, input, ctx),
                 }
               : undefined
@@ -185,8 +184,7 @@ async function fixture(
       throw new Error(message)
     },
     conversations: () => [],
-    doc: (kind: string) =>
-      kind === 'lineage.roots' ? Roots : kind === 'lineage.tally' ? Tally : undefined,
+    doc: (_kind: string) => undefined,
   } as unknown as ExtensionHost
   let backend = messagesExtension(host)
   const workflowBackend = workflow ? codingWorkflow(host) : undefined
@@ -1422,18 +1420,12 @@ it('names the starter in the messages section of a branch with one, and nobody w
   expect(alone).not.toContain('started you')
   expect(alone).not.toContain('A landing wakes')
 })
-it('refuses self, unknown ids, tally roots and unknown names with valid names', async () => {
+it('refuses self, unknown ids and unknown names with valid names', async () => {
   const f = await fixture()
   await f.send('999')
   await f.send('@missing')
   expect(f.observed.join('\n')).toContain('Unknown conversation')
   expect(f.observed.join('\n')).toContain('@scout')
-  await f.opened.harness.commit(async (tx) => {
-    ;(await tx.doc(Roots, ROOT_CONVERSATION_ID)).roots.push(f.recipient.id)
-    ;(await tx.doc(Tally, f.recipient.id)).since = 2
-  }, context)
-  await f.send(String(f.recipient.id))
-  expect(f.observed.join('\n')).toContain('use note')
   await f.send('#1')
   const view = await f.opened.root.context(context)
   expect(JSON.stringify(view.entries)).toContain('cannot message yourself')
@@ -1805,7 +1797,6 @@ it.each([false, true])(
       (candidate) => candidate.name === 'branch',
     )!
     await f.opened.harness.commit(async (tx) => {
-      ;(await tx.doc(Roots, ROOT_CONVERSATION_ID)).roots = [1]
       await configure(tx, f.opened.root.id, { modelTools: { add: [tool] } })
     }, context)
     await f.opened.root.submit(
@@ -1993,7 +1984,6 @@ async function branched(f: Awaited<ReturnType<typeof fixture>>, prompt = 'Explor
     (candidate) => candidate.name === 'branch',
   )
   await f.opened.harness.commit(async (tx) => {
-    ;(await tx.doc(Roots, ROOT_CONVERSATION_ID)).roots = [1]
     if (tool) await configure(tx, f.opened.root.id, { modelTools: { add: [tool] } })
   }, context)
   const before = (await f.log())?.messages.length ?? 0
@@ -2214,7 +2204,6 @@ it('forwards images into a new branch with its prompt', async () => {
   const f = await fixture()
   const tool = (await f.opened.root.agent(context)).deferred.find((t) => t.name === 'branch')!
   await f.opened.harness.commit(async (tx) => {
-    ;(await tx.doc(Roots, ROOT_CONVERSATION_ID)).roots = [1]
     await configure(tx, f.opened.root.id, { modelTools: { add: [tool] } })
   }, context)
   await submitWithImages(

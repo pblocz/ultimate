@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { useRef, useState } from 'react'
-import { cn, formatAgo, formatTokens, Provided, useAction, useDocOf, useEvents } from '@/sdk'
-import { MEMORY_SURFACE, MemoryDoc, TallyDoc, useOpenMemory } from '@ultimate/ext/lineage/ui.tsx'
+import { cn, formatAgo, Provided, useAction, useDocOf, useEvents } from '@/sdk'
 import { Committed } from '@ultimate/ext/coding-tools/ui.tsx'
 import { MessagesDoc, conversationState, emptyMessages } from '@ultimate/ext/messages/ui.tsx'
 import { useCoordinator } from '@ultimate/ext/subagents/ui.tsx'
@@ -13,7 +12,6 @@ import {
 } from '@ultimate/ext/workspaces/ui.tsx'
 import type { WorkspaceConversation as ConversationSummary } from '@ultimate/ext/workspaces/ui.tsx'
 import {
-  AgentMark,
   ConversationPhase,
   FeatureTag,
   SummaryHistory,
@@ -356,86 +354,5 @@ export function InFlight({
         ))}
       </ul>
     </Section>
-  )
-}
-
-const kinds = [
-  ['decision', 'decisions'],
-  ['fact', 'facts'],
-  ['lesson', 'lessons'],
-] as const
-
-/**
- * A root's project memory as one row: what every new branch starts from, counted by kind, with the brief's size; a
- * click opens the Memory surface, and the row shows selected while it does. Its tally, the browsable history behind
- * it, opens from the project header above it. A root without memories yet shows its context's size.
- */
-export function useMemorySummary(id: number) {
-  const tally = useDocOf(id, TallyDoc)
-  const memories = Object.values(useDocOf(id, MemoryDoc)?.memories ?? {})
-  const counts = kinds
-    .map(
-      ([kind, plural]) => [memories.filter((item) => item.kind === kind).length, plural] as const,
-    )
-    .filter(([count]) => count > 0)
-  return {
-    total: memories.length,
-    tokens: tally?.since === undefined ? undefined : (tally.briefTokens ?? tally.tokens),
-    counts: counts.length
-      ? counts
-          .map(([count, plural]) => `${count} ${count === 1 ? plural.slice(0, -1) : plural}`)
-          .join(' · ')
-      : 'none yet',
-  }
-}
-
-/**
- * A root's project memory as one row in the project block, opening the Memory surface (see `useMemorySummary`).
- */
-export function MemoryRow({
-  conversation,
-  working,
-}: {
-  conversation: ConversationSummary
-  working?: 'self' | 'subagents'
-}) {
-  const shown = useShell().surface === MEMORY_SURFACE
-  const openMemory = useOpenMemory()
-  const id = conversation.id
-  const { tokens, counts } = useMemorySummary(id)
-  return (
-    <div data-conversation={id} data-root-row={id}>
-      <button
-        aria-current={shown ? 'page' : undefined}
-        aria-label={`Project memory of #${id}`}
-        className={cn(
-          'mx-2 flex h-11 w-[calc(100%-1rem)] min-w-0 cursor-pointer items-center gap-2.5 rounded-md pr-2 pl-2 text-left outline-none hover:bg-sidebar-accent/50 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset',
-          shown && 'bg-sidebar-accent hover:bg-sidebar-accent',
-        )}
-        onClick={() => openMemory()}
-        title="What every new branch starts from · open Memory"
-        type="button"
-      >
-        <AgentMark name="memory" presence={working === 'self' ? 'working' : undefined} />
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="flex min-w-0 items-baseline gap-1.5">
-            <span className="truncate text-[13px] leading-5 font-semibold text-foreground">
-              Memory
-            </span>
-            {tokens !== undefined && (
-              <span
-                className="shrink-0 font-mono text-[10px] text-muted-foreground/70"
-                title="Tokens every new branch starts from"
-              >
-                {formatTokens(tokens)}
-              </span>
-            )}
-          </span>
-          <span className="truncate font-mono text-[10px] leading-4 text-muted-foreground">
-            {counts}
-          </span>
-        </span>
-      </button>
-    </div>
   )
 }

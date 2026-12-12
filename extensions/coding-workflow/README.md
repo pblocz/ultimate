@@ -22,10 +22,11 @@ messages, and schedules continue to work when this extension is absent.
   If the list fails, the drop-down shows the error and Send uses the project root.
   Enter calls the user-only `startBranch {text, starter, path?, family?, thinkingLevel?, settings?}` (`start.ts`) with
   the coordinator's conversation as `starter`. It passes `path` only for a folder other than the project root.
-  The action starts a branch of the starter's tree, else of the project's only root, as the `branch` tool does
-  (`coordinatorOf`, `configureCoordinator` in `branch.ts`), configured in the forking commit through lineage's `setup`,
-  with the text as the user's own first input, and answers once that input is admitted; the composer then opens it.
-  `Started.by` is the coordinator, which hears the branch's questions and landing. While Branch is chosen, the model
+  The action forks the conversation that the call names as `starter`, else conversation 1, as the `branch` tool forks
+  its caller (`coordinatorOf`, `configureCoordinator` in `branch.ts`). It configures the branch in the forking commit
+  through lineage's `setup`, with the text as the user's own first input, and answers once that input is admitted;
+  the composer then opens it. The branch records its starter as `Started.by`, and that starter hears the branch's
+  questions and landing. While Branch is chosen, the model
   and thinking controls show what `branchDefaults` resolves (the coordinator's family, or the one chosen) and change it
   for that draft only, through models' `ModelTargetPoint`; @ultimate's own settings stay as they are.
   `startBranch` and `branchDefaults` do not read the call's conversation: the browser sends one with every call.
@@ -38,7 +39,9 @@ permission checks. When the workflow is absent, these actions fail before they c
 
 ## Branch messages
 
-`branch` starts a branch with `reply: false`. Final answers stay local. Use `agent_message` to ask for a decision and
+`branch` forks the conversation of its caller at the entry before the assistant message whose tool call starts it, so
+the branch does not store its own start. A plain reset follows the fork, so the branch's model context holds only its
+instructions and its own prompt. `branch` starts the branch with `reply: false`. Final answers stay local. Use `agent_message` to ask for a decision and
 `agent_message {re}` to answer it. Use `note` for progress and for the report before `workspace submit`. The landing
 concludes the branch and wakes its starter with the card. Without a landing, use `conclude {text, wake: true}` to finish
 and wake the starter with the result. The watchdog can wake the starter when a branch goes quiet.
@@ -52,13 +55,13 @@ it the stale card. Its prompt keeps the lines that name nobody: the user decides
 in the branch, and `conclude` ends it. Only the quiet wake and the lines that name the starter need one.
 
 `startBranch {text, starter?}` takes `starter`, a conversation ID. It can name a top-level conversation; a side chat
-gives its main conversation, as the `branch` tool records it. A missing conversation, a root and a subagent are refused
-with an error, before the fork. Without `starter`, the branch forks the project's only root, and the optional
+routes to its main conversation, as the `branch` tool does. A missing conversation and a subagent are refused with an
+error, before the fork. Without `starter`, the branch forks conversation 1, and the optional
 `coding-workflow.branch-starter` point (`BranchStarter`) names its starter in the forking commit, in lineage's `setup`:
 `starter(tx)` reads only documents, because the fork has already written a table, and opens no conversation.
 `supercoordinator` implements it with @ultimate's bound conversation. Without a provider, or without a bound
-conversation, the branch has no starter. The tally line names only a `starter` that the call gave: "started by" is
-absent for a branch started without one, also when the point links it.
+conversation, the branch has no starter. The marker that lineage leaves in the source conversation names no starter:
+`Started.by` names only the starter that the call gave or that the point linked.
 
 ## Where a branch runs
 
@@ -180,7 +183,8 @@ walkthrough command and the `onboarding.start` entry card. These keep their stor
 The tree below is this extension's `sidebar.tsx` and the files it uses (`rows.tsx`, `root.tsx`, `landed.tsx`,
 `lander.tsx`, `landings.ts`, `listed.ts`, `section.tsx`, `work.ts`, `ultimate.tsx`). The coordinator's
 row appears only while `supercoordinator` provides the role. Rows under
-`@ultimate`'s come from the sidebar's `sidebar.under-ultimate` point. The conversations that `sidebar.unlisted` names
+`@ultimate`'s come from the sidebar's `sidebar.under-ultimate` point. This extension provides conversation 1, the
+project's keeper, through `sidebar.unlisted`, so no list shows it. The conversations that `sidebar.unlisted` names
 (the ordinary chats, side chats) are left out of every list here (`listed.ts`).
 
 ## Project tree
@@ -191,15 +195,13 @@ its definition's `icon` and `tint` for any other resident, else a bot — with a
 waits on you). Then its display name (its definition's `title`, else the ULTIMATE wordmark for @ultimate, `Lander`, or
 the name capitalised) with `@name` small and muted. The same mark sits in the title bar's button and before standing senders in chat bubbles.
 
-The **project** heads the tree: its path from home (or `<project> #<worktree>`, the full path on hover) with a quiet
-`History #id` on the right, and its root's **Memory** row under it, as one block. Clicking the path opens the root's
-History, the project's read-only tally. A chevron before the path folds the block to that one row (folded by default,
-kept in `ext.conversations.projectOpen`); folded, a quiet brain and memory count on the right of the path row opens
-Memory instead.
+The **project** heads the tree as one bar: a colour swatch from the folder name, the folder name, the path from home
+on hover (or `<project> #<worktree>`), and a brain with the project memory count that opens lineage's **Memory**
+surface. The bar has no fold and no Memory row.
 
 The sidebar also stands beside lineage's Memory surface, so rows open conversations through the sidebar's `useShell`,
-which brings the Agent surface back; beside Memory no conversation row is highlighted, the Memory row (or the folded
-block's brain) is.
+which brings the Agent surface back; beside Memory no conversation row is highlighted, the brain of the project bar
+is.
 
 @ultimate has its own section below the project: its row shows `working`, `idle` or an amber
 `N waiting on you` (reply-enabled messages to you still waiting on your answer, plus one for its current final
@@ -223,32 +225,31 @@ Every section of the sidebar folds the same way (`Section`, `section.tsx`): a qu
 a count bubble, open by default, its fold state kept per section in `ext.conversations.closedSections`; the Scheduled
 section of the `sidebar.top` slot draws the same heading. Top to bottom:
 
-- **Project**: the chevron, the path, opening History, and the Memory row (or, folded, its brain count).
+- **Project**: the one bar of the project block: its swatch, its folder name, its path from home, and its brain with
+  the memory count. The brain opens lineage's **Memory** surface, grouped into decisions, facts and lessons (empty
+  until @ultimate remembers something), and it shows selected while the surface is open. No conversation is renamed,
+  cleared or concluded from the bar.
 - **@ultimate**, then the **Agents** group: the landers first, each with what it landed folding under its row, then
   other standing agents.
-- **Landed**, under each lander row: the landings that lander made of every root (lineage's
-  `recent {id, types: ['landed'], limit: 20}`), newest first, all landings of one feature folded into one row: its
-  feature tag (its title when it has none), `×N` when it landed more than once, the commits summed, and the age of the
-  newest. A landing's note records its lander (`lander` on the `landed` event), so each list holds only that lander's
-  landings and a landing that recorded none is in no list. Clicking the row opens the branch that landed
-  it (the landing's `from`), else the root at its landing note. The commit count opens the range in Review when the
+- **Landed**, under each lander row: the landings that lander made (lineage's
+  `recent {types: ['landed'], limit: 20}`, read from conversation 1), newest first, all landings of one feature folded
+  into one row: its feature tag (its title when it has none), `×N` when it landed more than once, the commits summed,
+  and the age of the newest. A landing's note records its lander (`lander` on the `landed` event), so each list holds
+  only that lander's landings, and a landing that recorded none is in no list. Clicking the row opens the branch that
+  landed it (the landing's `from`). The commit count opens the range in Review when the
   group's landings follow each other on the target (else plain), with the DiffsHub compare as a small ↗ for a single
   landing (`CommitCount` from workspaces). The first five show; `+N more` unfolds the rest
-  (`ext.conversations.landedAll`, keyed by the lander). Landings are read again whenever a root's token count changes, which every new
-  entry does. A lander that landed nothing has no toggle and no list. The toggle sits on the row's second line, beside
+  (`ext.conversations.landedAll`, keyed by the lander). The sidebar reads the landings again when `lineage.noted`
+  arrives, which is when a landing note reached conversation 1. A lander that landed nothing has no toggle and no
+  list. The toggle sits on the row's second line, beside
   the conversation button rather than inside it, so a click folds the list without opening the conversation; the fold
   is `landed:<id>` in `ext.conversations.closedSections`, so two landers fold apart.
-- **Memory** (inside the project block): one row per root (`MemoryRow`, `root.tsx`) with a brain mark, the brief's size (what every new branch
-  starts from; the whole context's while it has no memories) and its memories counted by kind (`4 decisions · 5 facts
-  · 3 lessons`). Clicking it opens lineage's **Memory** surface, grouped into decisions, facts and lessons (empty
-  until @ultimate remembers something), and the row shows selected while it is open. The project path above it opens the root's tally, the browsable history (every
-  branch, abstract and landing). The row has no menu; a root is never renamed, cleared or concluded here.
 - The `sidebar.top` slot: background work that optional extensions contribute without the sidebar importing them,
   automations' **Scheduled**, up to five compact rows with `+N more`, and its own
   bottom rule. Each hides while it has nothing active.
-- **In flight · N** (`InFlight`, `root.tsx`): every open branch of every tree, newest input first. A branch is open
-  until it is concluded or it landed after its latest input (the lander's results, or a root landing note from it;
-  a landed branch that gets new work is open again). Each shows its title, its feature tag, a state (`submitted` or
+- **In flight · N** (`InFlight`, `root.tsx`): every open branch, newest input first. A branch is open
+  until it is concluded or it landed after its latest input (the lander's results, or a landing note from it in
+  conversation 1; a landed branch that gets new work is open again). Each shows its title, its feature tag, a state (`submitted` or
   `landing` while the lander has it, the working phase while it works, amber `awaiting @ultimate` while a
   reply-enabled message it sent @ultimate is open, red `failed`, else `idle`) and its age; clicking opens it, and its `…` menu is the same as an Earlier row's (Rename, Compact
   context, Conclude with the pending-work check). A branch
@@ -259,7 +260,7 @@ section of the `sidebar.top` slot draws the same heading. Top to bottom:
   never on a timer. Its subagents follow, one line each at any depth (`SubagentLine`, `rows.tsx`): their mark, role
   and `#id`, and their state word, with the latest activity on hover.
 
-Landed branches and older conversations that are neither roots nor branches live in the collapsed "Earlier · N" group,
+Landed branches and older conversations that are neither branches nor standing agents live in the collapsed "Earlier · N" group,
 above "Concluded · N". There, branches nest under their source (`branchOf.conversationId`), with a hairline guide
 and one indent per depth; siblings sort by latest input. Isolated rows carry a short `#<conversationId>` badge;
 Workspace details in their menu opens Info's Workspace section. The shown row is highlighted, also while one of its
@@ -278,12 +279,12 @@ the primary agent); **done** (green check, subagents only: it answered, and its 
 the In flight list (after the lander's submitted/landing) and the System lanes show the same state. Nothing
 here is a model's opinion of a reply.
 
-A conversation with genuinely owned children has an expandable Sub-agents group; a listed root shows none, since a
-root runs no turns and its children predate its tally (they stay reachable by link and search). Rows show the recorded agent role/name,
+A conversation with genuinely owned children has an expandable Sub-agents group; a conversation without them shows
+none. Rows show the recorded agent role/name,
 its state (Working, Done, Failed or Idle, as above), and a brief what-it-did description of its latest reply.
 During new work, an old activity is labeled Last reply.
-A row switches to its child, highlights selection and keeps the top-level summary visible. History forks are not
-invented delegation edges. Expansion is persisted in `ext.conversations.expanded`; buttons support keyboard access.
+A row switches to its child, highlights selection and keeps the top-level summary visible. A branch's fork is not an
+invented delegation edge. Expansion is persisted in `ext.conversations.expanded`; buttons support keyboard access.
 
 @ultimate starts coordinator branches; there are no manual creation commands or isolation preferences. The sidebar
 header names the project's path (`<project> #<worktree>` in a branch checkout), the full path on hover; Info's first
@@ -295,7 +296,7 @@ Info's Workspace section shows checkouts read-only.
 Hovering a branch's row (In flight, Earlier, Concluded) for a moment opens its summary history (conversations'
 `SummaryHistory`, in `summaries.tsx`): the latest summary first, older ones below with their time, in a list capped in
 height that scrolls inside, also with ↑/↓ while the row has focus. It reads the conversations `summaries` action only
-when it opens. Standing agents, roots and subagents have no summary, so their rows get none; touch devices have no
+when it opens. Standing agents and subagents have no summary, so their rows get none; touch devices have no
 hover and show none.
 
 On hover or focus, a row's `…` menu offers Rename (inline; also on double-click; Enter or leaving the field saves,

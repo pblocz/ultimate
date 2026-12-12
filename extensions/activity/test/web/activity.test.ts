@@ -77,7 +77,6 @@ it('shows one row per event of its kinds, newest first as given, with what happe
       { conversationId: 30 },
     ),
     event(6, 'lineage.branched', minutes(90), { id: 12, from: 1, at: 7, intent: 'Build it' }),
-    event(5, 'lineage.rooted', minutes(60 * 30), { id: 1, intent: 'Project context' }),
   ]
   // An event of another kind gets no row.
   expect(rows(feed)).toEqual([
@@ -99,13 +98,6 @@ it('shows one row per event of its kinds, newest first as given, with what happe
       kind: 'lineage.branched',
       text: 'Activity Feed #12 from #1 1h',
       opens: '#12',
-      href: undefined,
-      amber: false,
-    },
-    {
-      kind: 'lineage.rooted',
-      text: 'new root Project context #1 1d',
-      opens: '#1',
       href: undefined,
       amber: false,
     },

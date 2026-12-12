@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { ChevronRightIcon } from 'lucide-react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { events, formatAgo, useStore } from '@/sdk'
-import { reads, store } from '@/sdk/client'
+import { events, formatAgo, useEvents } from '@/sdk'
+import { reads } from '@/sdk/client'
 import type { ReadState } from '@/sdk/reads'
-import { RecentAction, TallyDoc } from '@ultimate/ext/lineage/ui.tsx'
+import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
+import { Noted, RecentAction } from '@ultimate/ext/lineage/ui.tsx'
 import { groupLandings, groupRange, landedKeys } from './landings.ts'
 import type { Landing, LandingGroup } from './landings.ts'
 import { CommitCount } from '@ultimate/ext/workspaces/ui.tsx'
@@ -15,72 +16,37 @@ import { LanderRow } from './lander.tsx'
 import type { LanderRowProps } from './lander.tsx'
 
 /**
- * The latest landings of every root (up to 20 each), newest first. Read again whenever a root's token count changes,
- * which every new entry in it does: a new count means something may have landed.
+ * The project's latest landings (up to 20), newest first. Read again whenever a landing note reaches conversation 1,
+ * which is when a landing becomes something the sidebar can show.
  */
-export function useLandings(roots: readonly number[]) {
-  const key = roots.join(',')
-  useEffect(() => {
-    const stops = roots.map((id) => store.watchDocOf(id, TallyDoc.kind))
-    return () => stops.forEach((stop) => stop())
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` is the roots' identity
-  }, [key])
-  const tokens = useStore((state) =>
-    roots
-      .map((id) => (state.docsOf[id]?.[TallyDoc.kind] as { tokens?: number } | null)?.tokens)
-      .join(','),
-  )
-  // The page's shared reads (`useAction`'s, one per root): a remounted sidebar, such as a phone's, shows them at once.
-  const list = useMemo(
-    () =>
-      roots.map((id) =>
-        reads.get(RecentAction.extension, RecentAction.name, { id, types: ['landed'], limit: 20 }),
-      ),
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` is the roots' identity
-    [key],
+export function useLandings() {
+  const noted = useEvents({ events: [Noted], limit: 1 })?.[0]?.id
+  // The page's shared read (`useAction`'s): a remounted sidebar, such as a phone's, shows it at once.
+  const read = useMemo(
+    () => reads.get(RecentAction.extension, RecentAction.name, { types: ['landed'], limit: 20 }),
+    [],
   )
   useEffect(() => {
-    // A root that cannot list its landings (one just unlisted) only leaves them out; the next entry reads again.
-    const releases = list.map((read) => read.use({ onError: () => {} }))
-    return () => releases.forEach((release) => release())
-  }, [list])
-  const seen = useRef(tokens)
+    const release = read.use({ onError: () => {} })
+    return () => release()
+  }, [read])
+  const seen = useRef(noted)
   useEffect(() => {
-    if (seen.current === tokens) return
-    seen.current = tokens
+    if (seen.current === noted) return
+    seen.current = noted
     // oxlint-disable-next-line typescript/no-floating-promises -- a read reports failures and resolves undefined rather than rejecting.
-    for (const read of list) void read.refetch()
-  }, [list, tokens])
-  const last = useRef<ReadState[]>([])
-  const states = useSyncExternalStore(
-    useCallback(
-      (listener: () => void) => {
-        const stops = list.map((read) => read.subscribe(listener))
-        return () => stops.forEach((stop) => stop())
-      },
-      [list],
-    ),
+    void read.refetch()
+  }, [read, noted])
+  const last = useRef<ReadState | undefined>(undefined)
+  const state = useSyncExternalStore(
+    useCallback((listener: () => void) => read.subscribe(listener), [read]),
     () => {
-      const next = list.map((read) => read.get())
-      const same =
-        next.length === last.current.length && next.every((state, i) => state === last.current[i])
-      if (!same) last.current = next
-      return last.current
+      const next = read.get()
+      if (next !== last.current) last.current = next
+      return next
     },
   )
-  return useMemo(
-    () =>
-      states
-        .flatMap((state, index) =>
-          ((state.data as Landing[] | undefined) ?? []).map((event) => ({
-            ...event,
-            root: roots[index],
-          })),
-        )
-        .toSorted((a, b) => (b.at ?? 0) - (a.at ?? 0)),
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `states` follows `list`, which follows `key`
-    [states],
-  )
+  return useMemo(() => ((state.data as Landing[] | undefined) ?? []).slice(0, 20), [state])
 }
 
 const FIRST = 5
@@ -159,20 +125,24 @@ function LandedToggle({ count }: { count: number }) {
 }
 
 /**
- * One row of what a lander landed: a feature's landings summed. A row opens the branch that landed it (else the root at
- * its landing note); the commit count opens the range in Review when the landings follow each other.
+ * One row of what a lander landed: a feature's landings summed. A row opens the branch that landed it (else the
+ * project's keeper conversation at its landing note); the commit count opens the range in Review when the landings
+ * follow each other.
  */
 function LandedRow({ group, now }: { group: LandingGroup; now: number }) {
   const actions = useShell()
   const latest = group.landings[0]
   const commits = group.landings.reduce((sum, landing) => sum + landing.commits, 0)
   const single = group.landings.length === 1
-  const from = latest.from !== undefined && latest.from !== latest.root ? latest.from : undefined
+  const from = latest.from
   const open = () => {
     if (from === undefined)
-      events.emit('messages:open', { conversation: latest.root, entry: latest.entry })
+      events.emit('messages:open', {
+        conversation: ROOT_CONVERSATION_ID,
+        entry: latest.entry,
+      })
     actions.showSurface('agent')
-    actions.switchConversation(from ?? latest.root)
+    actions.switchConversation(from ?? ROOT_CONVERSATION_ID)
   }
   return (
     <li
@@ -188,7 +158,7 @@ function LandedRow({ group, now }: { group: LandingGroup; now: number }) {
               (landing) => `${landing.sha.slice(0, 7)} ${landing.title ?? group.label}`,
             ),
           ),
-          from !== undefined ? `Open #${from}` : `Open #${latest.root}/${latest.entry}`,
+          from !== undefined ? `Open #${from}` : `Open #${ROOT_CONVERSATION_ID}/${latest.entry}`,
         ].join('\n')}
         type="button"
       >

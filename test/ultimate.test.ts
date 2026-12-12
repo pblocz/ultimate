@@ -12,11 +12,10 @@ import type { ConversationId } from '@earendil-works/pi-durable'
 import { context } from '../server/harness.ts'
 import { Metadata } from '../server/metadata.ts'
 import { Messages } from '../extensions/messages/api.ts'
-import { Branch, Roots } from '../extensions/lineage/api.ts'
-import { rootOf } from '../extensions/lineage/server.ts'
+import { Branch } from '../extensions/lineage/api.ts'
 import { Standing } from '../extensions/subagents/api.ts'
 import { parseDefinition } from '../lib/agents.ts'
-import { seedTally, sourceCopy, temp, removeTemp, until, post, held } from './helpers.ts'
+import { seedHead, sourceCopy, temp, removeTemp, until, post, held } from './helpers.ts'
 import { extensionHarness } from './extension-harness.ts'
 
 type Server = Awaited<ReturnType<typeof extensionHarness>> & { url: string }
@@ -221,7 +220,7 @@ it.concurrent('ships a resident Ultimate definition with valid tools; standing a
 
 it.concurrent('does not expose a lineage action that starts a branch', async () => {
   const f = await fixture()
-  await seedTally(f.server.harness)
+  await seedHead(f.server.harness)
   const ultimate = await f.subagents.standing('ultimate', context)
   await ask(
     f.server,
@@ -239,9 +238,9 @@ it.concurrent('does not expose a lineage action that starts a branch', async () 
   ).toBe(false)
 })
 
-it.concurrent('starts a lineage branch with a one-way task, keeps its answer local, and selects roots', async () => {
+it.concurrent('starts a lineage branch with a one-way task, keeps its answer local, and forks its caller', async () => {
   const f = await fixture()
-  await seedTally(f.server.harness)
+  await seedHead(f.server.harness)
   const ultimate = await f.subagents.standing('ultimate', context)
   // A project overlay pins the coordinator's model; `max` exceeds what the model supports and clamps to `high`. Its
   // `addTools` loads the deferred `remember`, though the coordinator has no tool list.
@@ -277,7 +276,7 @@ it.concurrent('starts a lineage branch with a one-way task, keeps its answer loc
   ).toBe(false)
   expect(JSON.stringify(starterEntries)).not.toContain('Answer: Message from')
   expect(await f.server.harness.snapshot(Branch, branch, context)).toMatchObject({
-    branch: { from: 1, intent: 'Explore the task' },
+    branch: { from: ultimate, intent: 'Explore the task' },
   })
   expect(branchEntries.filter((entry) => entry.kind === 'board.message')).toMatchObject([
     { input: true, data: { from: ultimate, text: 'Explore the task', reply: false } },
@@ -286,41 +285,6 @@ it.concurrent('starts a lineage branch with a one-way task, keeps its answer loc
     title: 'Explore the task',
     label: 'coordinator',
   })
-  expect(
-    (await entries(f.server, ROOT_CONVERSATION_ID)).some((entry) =>
-      JSON.stringify(entry).includes(`started by #${ultimate} (@ultimate)`),
-    ),
-  ).toBe(true)
-  const other = await f.server.harness.createConversation(
-    { ownership: { kind: 'ownerless' } },
-    context,
-  )
-  await seedTally(f.server.harness, other.id)
-  await f.server.harness.commit(async (tx) => {
-    ;(await tx.doc(Roots, ROOT_CONVERSATION_ID)).roots.push(other.id)
-  }, context)
-  await ask(
-    f.server,
-    ultimate,
-    'BRANCH ' + JSON.stringify({ prompt: 'Ambiguous', isolated: false }),
-  )
-  expect(f.requests.some((text) => text.includes(`Choose a root. Roots: #1, #${other.id}`))).toBe(
-    true,
-  )
-  await ask(
-    f.server,
-    ultimate,
-    'BRANCH ' + JSON.stringify({ prompt: 'Invalid', root: 999, isolated: false }),
-  )
-  expect((await log(f.server)).some((m) => m.text === 'Invalid')).toBe(false)
-  await ask(
-    f.server,
-    ultimate,
-    'BRANCH ' + JSON.stringify({ prompt: 'Explicit root', root: other.id, isolated: false }),
-  )
-  await until(async () => (await log(f.server)).some((m) => m.text === 'Explicit root'))
-  expect(await rootOf({ harness: () => f.server.harness }, branch, context)).toBe(1)
-  // A branch caller's tree wins over an ambiguous project root list.
   const branchConversation = (await f.server.harness.conversation(branch, context))!
   const configured = await branchConversation.agent(context)
   const coordinator = parseDefinition(
@@ -359,7 +323,7 @@ it.concurrent('starts a lineage branch with a one-way task, keeps its answer loc
   const sameTree = (await log(f.server)).find((m) => m.text === 'Same tree')!
   expect(
     await f.server.harness.snapshot(Branch, sameTree.to as ConversationId, context),
-  ).toMatchObject({ branch: { from: 1 } })
+  ).toMatchObject({ branch: { from: branch } })
   const overridden = await (await f.server.harness.conversation(
     sameTree.to as ConversationId,
     context,
@@ -371,22 +335,13 @@ it.concurrent('starts a lineage branch with a one-way task, keeps its answer loc
   expect(overridden.tools.map((tool) => tool.name)).toEqual(
     configured.tools.map((tool) => tool.name).filter((name) => name !== 'remember'),
   )
-  await f.server.harness.commit(async (tx) => {
-    ;(await tx.doc(Roots, ROOT_CONVERSATION_ID)).roots = []
-  }, context)
-  await ask(f.server, ultimate, 'BRANCH ' + JSON.stringify({ prompt: 'No roots', isolated: false }))
-  await until(async () =>
-    (await entries(f.server, ultimate)).some((entry) =>
-      JSON.stringify(entry).includes('Choose a root. Roots: (none)'),
-    ),
-  )
 })
 
 it.concurrent.each(['denyTools: [agent_message, note, workspace]', 'tools: [read]'])(
   'offers the workflow tools to a branch with %s',
   async (tools) => {
     const f = await fixture()
-    await seedTally(f.server.harness)
+    await seedHead(f.server.harness)
     const ultimate = await f.subagents.standing('ultimate', context)
     await writeFile(
       join(f.home, '.ultimate/agents/coordinator.md'),
@@ -410,7 +365,7 @@ async function startConcludeBranch(
   f: Awaited<ReturnType<typeof fixture>>,
   starter: ConversationId,
 ) {
-  await seedTally(f.server.harness)
+  await seedHead(f.server.harness)
   await ask(f.server, starter, 'BRANCH ' + JSON.stringify({ prompt: 'Research', isolated: false }))
   const id = (await log(f.server)).find((m) => m.text === 'Research')!.to as ConversationId
   const branch = (await f.server.harness.conversation(id, context))!

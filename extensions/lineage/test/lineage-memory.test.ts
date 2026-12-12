@@ -15,13 +15,11 @@ import {
   normalizeMemoryOp,
   parseMemoryOps,
 } from '../memory.ts'
-import { seedTally, until } from '@ultimate/test/helpers.ts'
+import { seedHead, until } from '@ultimate/test/helpers.ts'
 import { anchor, branchFrom, fixture as hostFixture, textOf } from './lineage-fixture.ts'
 import type { Server } from './lineage-fixture.ts'
-import { abstract, Tally } from '../server.ts'
-import { Roots } from '../api.ts'
-import { estimateTextTokens } from '@earendil-works/pi-ai/utils/estimate'
 import { Standing } from '@ultimate/ext/subagents/api.ts'
+import { Summaries } from '@ultimate/ext/conversations/summary.ts'
 import { SubmissionLanded } from '@ultimate/ext/workspaces/api.ts'
 import type { LandedData } from '@ultimate/ext/workspaces/api.ts'
 import { emit, EventFeed, EventLog } from '@ultimate/server/events.ts'
@@ -64,14 +62,14 @@ async function fixture(settings?: Record<string, unknown>) {
     return respond
   }
   const { server } = await hostFixture({ settings: {}, userSettings: settings, route })
-  await seedTally(server.harness)
+  await seedHead(server.harness)
   return { server, state }
 }
 
-const memories = async (server: Server, root = ROOT_CONVERSATION_ID) =>
-  (await server.harness.snapshot(Memory, root, context))?.memories ?? {}
-const apply = (server: Server, ops: unknown[], root = 1) =>
-  server.harness.commit((tx) => applyMemoryOps(tx, root, ops, Date.UTC(2026, 9, 21)), context)
+const memories = async (server: Server) =>
+  (await server.harness.snapshot(Memory, ROOT_CONVERSATION_ID, context))?.memories ?? {}
+const apply = (server: Server, ops: unknown[]) =>
+  server.harness.commit((tx) => applyMemoryOps(tx, ops, Date.UTC(2026, 9, 21)), context)
 const add = (slug: string, line = `About ${slug}`) => ({
   op: 'add',
   slug,
@@ -103,13 +101,15 @@ const run = async (server: Server, name: string, args: object, caller: number) =
 
 it.concurrent('applies memory ops atomically and holds the cap', async () => {
   const { server } = await fixture()
-  expect(await apply(server, [add('pnpm'), add('node')])).toBe("Added pnpm, node in #1's memory.")
+  expect(await apply(server, [add('pnpm'), add('node')])).toBe(
+    'Added pnpm, node in the project memory.',
+  )
   expect(
     await apply(server, [
       { op: 'update', slug: 'pnpm', line: 'Use pnpm 11' },
       { op: 'delete', slug: 'node' },
     ]),
-  ).toBe("updated pnpm; deleted node in #1's memory.")
+  ).toBe('updated pnpm; deleted node in the project memory.')
   expect(await memories(server)).toEqual({
     pnpm: {
       kind: 'fact',
@@ -135,7 +135,6 @@ it.concurrent('applies memory ops atomically and holds the cap', async () => {
   ] as const)
     await expect(apply(server, [...ops])).rejects.toThrow(error)
   expect(Object.keys(await memories(server))).toEqual(['pnpm'])
-  await expect(apply(server, [add('x')], 99)).rejects.toThrow('not a listed root')
 
   // At the cap a further add refuses; a delete and an add in one batch pass.
   await apply(
@@ -149,48 +148,6 @@ it.concurrent('applies memory ops atomically and holds the cap', async () => {
   expect(Object.keys(after)).toHaveLength(MEMORY_LIMIT)
   expect(after['one-more']).toBeDefined()
   expect(after['m-0']).toBeUndefined()
-})
-
-it.concurrent('starts a branch from the memory brief, and without memories from the tally', async () => {
-  const { server } = await fixture()
-  // Without memories a branch inherits the tally, as before.
-  const plain = await branch(server, 'Plain branch')
-  const marker = 'TALLY ABSTRACT TEXT'
-  await server.harness.commit(
-    (tx) => abstract(tx, plain.id, { text: marker, at: 3, title: 'Plain' }),
-    context,
-  )
-  const inherited = await branch(server, 'Inherits the tally')
-  expect(JSON.stringify((await inherited.conversation.context(context)).messages)).toContain(marker)
-
-  await apply(server, [add('pnpm', 'Use pnpm for everything')])
-  const briefed = await branch(server, 'Briefed branch')
-  const view = await briefed.conversation.context(context)
-  const said = view.messages.filter((message) => message.role !== 'system')
-  // The model context begins at the brief, then the identity note and prompt: none of the tally.
-  expect(textOf(said[0].content)).toMatch(
-    /^<project_memory root="#1">\npnpm \[fact\] — Use pnpm for everything \(updated 2026-10-21\)\n<\/project_memory>\n/,
-  )
-  expect(textOf(said[0].content)).toContain('ultimate.entries(1)')
-  expect(textOf(said[1].content)).toBe(`You are conversation #${briefed.id}.`)
-  expect(textOf(said[2].content)).toBe('Briefed branch')
-  expect(JSON.stringify(view.messages)).not.toContain(marker)
-  expect(view.entries[0]).toMatchObject({ kind: 'pi.reset' })
-  // The reset is marked as the point the brief came in.
-  expect(view.entries[0]).toMatchObject({ data: { lineage: { brief: {} } } })
-  // The root's footer counts the brief a branch receives, recounted when memory changes.
-  const briefTokens = async () =>
-    (await server.harness.snapshot(Tally, ROOT_CONVERSATION_ID, context))?.briefTokens
-  await until(async () => (await briefTokens()) === estimateTextTokens(textOf(said[0].content)))
-  await apply(server, [{ op: 'delete', slug: 'pnpm' }])
-  await until(async () => (await briefTokens()) === undefined)
-  const lineage = server.host.registry.snapshot().extension('lineage')!.sections![0]
-  expect(
-    await lineage.render(
-      { conversationId: briefed.id } as Parameters<typeof lineage.render>[0],
-      context,
-    ),
-  ).toContain("starts with your project's memory index")
 })
 
 it('finds the one batch of ops in a memorize answer, wrapped or not', () => {
@@ -270,7 +227,7 @@ it('normalises what a landing writes: long lines and bodies are cut, slugs kebab
 it.concurrent('reads memories with memory; only @ultimate writes them with remember', async () => {
   const { server } = await fixture()
   const { id } = await branch(server, 'Reader')
-  expect(await run(server, 'memory', {}, id)).toBe('#1 has no memories yet.')
+  expect(await run(server, 'memory', {}, id)).toBe('The project has no memories yet.')
   // A branch finds the deferred tool with tool_search, so the call itself is refused.
   await expect(run(server, 'remember', { ops: [add('pnpm')] }, id)).rejects.toThrow(
     'Only @ultimate writes project memory',
@@ -278,7 +235,6 @@ it.concurrent('reads memories with memory; only @ultimate writes them with remem
   expect(await memories(server)).toEqual({})
   const standing = await server.call('subagents', 'standing', { name: 'ultimate' })
   const ultimate = standing.result as number
-  // @ultimate is in no tree: without `root` it writes and reads the project's only root.
   expect(
     await run(
       server,
@@ -286,46 +242,23 @@ it.concurrent('reads memories with memory; only @ultimate writes them with remem
       { ops: [add('pnpm'), { ...add('lint'), source: '#2/3' }] },
       ultimate,
     ),
-  ).toBe("Added pnpm, lint in #1's memory.")
-  expect(await run(server, 'memory', {}, ultimate)).toMatch(/^#1's memory \(2\):/)
+  ).toBe('Added pnpm, lint in the project memory.')
+  expect(await run(server, 'memory', {}, ultimate)).toMatch(/^The project's memory \(2\):/)
   await expect(
-    run(
-      server,
-      'remember',
-      { root: 1, ops: [add('new'), { op: 'delete', slug: 'gone' }] },
-      ultimate,
-    ),
+    run(server, 'remember', { ops: [add('new'), { op: 'delete', slug: 'gone' }] }, ultimate),
   ).rejects.toThrow('no memory gone')
   expect(Object.keys(await memories(server)).toSorted()).toEqual(['lint', 'pnpm'])
   expect(await run(server, 'memory', {}, id)).toMatch(
-    /^#1's memory \(2\):\nlint \[fact\] — About lint \(updated \d{4}-\d\d-\d\d\)\npnpm \[fact\]/,
+    /^The project's memory \(2\):\nlint \[fact\] — About lint \(updated \d{4}-\d\d-\d\d\)\npnpm \[fact\]/,
   )
   expect(await run(server, 'memory', { read: 'lint' }, id)).toMatch(
     /^lint \[fact\] — About lint \(updated [\d-]+\)\nSource: #2\/3\n\nAbout lint, in full\.$/,
   )
   await expect(run(server, 'memory', { read: 'nope' }, id)).rejects.toThrow('no memory nope')
   // The user's forget goes through the same write path.
-  const forgot = await server.call('lineage', 'forget', { root: 1, slug: 'lint' })
-  expect(forgot.result).toEqual({ summary: "deleted lint in #1's memory." })
+  const forgot = await server.call('lineage', 'forget', { slug: 'lint' })
+  expect(forgot.result).toEqual({ summary: 'deleted lint in the project memory.' })
   expect(Object.keys(await memories(server))).toEqual(['pnpm'])
-
-  // With no root or several, a caller outside any tree has to name one.
-  const setRoots = (roots: number[]) =>
-    server.harness.commit(async (tx) => {
-      ;(await tx.doc(Roots, ROOT_CONVERSATION_ID)).roots = roots
-    }, context)
-  await setRoots([1, id])
-  await expect(run(server, 'memory', {}, ultimate)).rejects.toThrow(
-    `#${ultimate} is in no tree and the project has several roots; name one of #1, #${id}`,
-  )
-  await expect(run(server, 'remember', { ops: [add('x')] }, ultimate)).rejects.toThrow(
-    'several roots',
-  )
-  expect(await run(server, 'memory', { root: 1 }, ultimate)).toMatch(/^#1's memory \(1\):/)
-  await setRoots([])
-  await expect(run(server, 'memory', {}, ultimate)).rejects.toThrow(
-    `#${ultimate} is in no tree and the project has no root yet`,
-  )
 })
 
 const landing = (submission: string, conversationId: number): LandedData => ({
@@ -362,7 +295,6 @@ const settledTasks = async (server: Server, count: number) => {
 it.concurrent('distils each landing into memory once and writes nothing from a refused answer', async () => {
   const { server, state } = await fixture()
   const { id } = await branch(server, 'Land me')
-  await server.harness.commit((tx) => abstract(tx, id, { text: 'State: done.', at: 3 }), context)
   await apply(server, [add('old-tool', 'Uses old-tool')])
   state.memorize = `\`\`\`json\n${JSON.stringify({
     ops: [
@@ -378,6 +310,10 @@ it.concurrent('distils each landing into memory once and writes nothing from a r
   })}\n\`\`\``
   const land = (data: LandedData) =>
     server.harness.commit((tx) => emit(tx, SubmissionLanded, data), context)
+  // What the submitter said it was doing: the distiller reads it in place of the abstract it lost.
+  await server.harness.commit(async (tx) => {
+    ;(await tx.doc(Summaries, id)).summary = 'It polishes the sidebar.'
+  }, context)
   await land(landing('s1', id))
   await settledTasks(server, 1)
   expect(await memories(server)).toEqual({
@@ -389,10 +325,10 @@ it.concurrent('distils each landing into memory once and writes nothing from a r
       updated: expect.any(Number),
     },
   })
-  // The model read the landing, the submitter's abstract frozen into it, and the memory with bodies.
+  // The model read the landing, the submitter's summary, and the memory with bodies.
   expect(state.asked).toHaveLength(1)
   expect(state.asked[0]).toContain('Landed s1abcde on main')
-  expect(state.asked[0]).toContain('State: done.')
+  expect(state.asked[0]).toContain("Submitter's summary:\nIt polishes the sidebar.")
   expect(state.asked[0]).toContain('old-tool [fact] — Uses old-tool')
 
   // The same landing again starts no second task, so its ops apply once.
@@ -477,10 +413,10 @@ it.concurrent('distils each landing into memory once and writes nothing from a r
   await until(async () => (await notices()).length === 2)
   expect(await notices()).toEqual([
     expect.stringContaining(
-      'Memory from landing s2 in #1 was not written: Error: expected {"ops": [...]}',
+      'Memory from landing s2 was not written: Error: expected {"ops": [...]}',
     ),
     expect.stringContaining(
-      'Memory from landing s3 in #1 was not written: Error: Op 2: no memory missing',
+      'Memory from landing s3 was not written: Error: Op 2: no memory missing',
     ),
   ])
 
@@ -551,7 +487,7 @@ it.concurrent('ends a compaction of @ultimate with its project memory', async ()
   const summary = textOf(marker.model?.[0]?.content)
   // The summary model's answer (faux answers `{}`), then the memory block.
   expect(summary).toMatch(
-    /<summary>\n\{\}\n\n<project_memory root="#1">\nkept-fact \[fact\] — The project keeps this fact \(updated [\d-]+\)\n<\/project_memory>\nThe full project context[^\n]*`ultimate.entries\(1\)`[^\n]*\n<\/summary>$/,
+    /<summary>\n\{\}\n\n<project_memory>\nkept-fact \[fact\] — The project keeps this fact \(updated [\d-]+\)\n<\/project_memory>\nThe project memory is kept in #1 and read with `memory`;[^\n]*\n<\/summary>$/,
   )
 })
 
@@ -684,4 +620,17 @@ it.concurrent('completes a landing task without asking when no summary model run
   await settledTasks(server, 1)
   expect(state.asked).toEqual([])
   expect(await memories(server)).toEqual({})
+})
+
+it.concurrent('exposes no root in the memory tools: memory, remember and forget', async () => {
+  const { server } = await fixture()
+  const schemaOf = (name: string) => JSON.stringify(tool(server, name).parameters)
+  expect(schemaOf('memory')).not.toContain('"root"')
+  expect(schemaOf('remember')).not.toContain('"root"')
+  // `forget` is an action, and it reads no root either: a root in its arguments changes nothing.
+  await apply(server, [add('lint'), add('docs')])
+  expect(await server.call('lineage', 'forget', { root: 2, slug: 'lint' })).toEqual({
+    result: { summary: 'deleted lint in the project memory.' },
+  })
+  expect(Object.keys(await memories(server))).toEqual(['docs'])
 })
