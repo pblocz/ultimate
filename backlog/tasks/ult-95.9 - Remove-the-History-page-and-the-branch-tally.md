@@ -4,9 +4,9 @@ title: Remove the History page and the branch tally
 status: To refine
 assignee: []
 created_date: '2026-12-12T02:25:50Z'
-updated_date: '2026-12-12T02:25:59Z'
+updated_date: '2026-12-12T02:39:01Z'
 labels: []
-milestone: m-1
+milestone: m-7
 dependencies: []
 parent_task_id: ULT-95
 type: task
