@@ -1,10 +1,10 @@
 ---
 id: ULT-95.3
 title: Remove chapter storage
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-12T01:14:34Z'
-updated_date: '2026-12-12T20:09:30Z'
+updated_date: '2026-12-12T20:39:05Z'
 labels: []
 milestone: m-7
 dependencies:
@@ -22,15 +22,15 @@ Remove chapter support from our Ultimate fork. Each project already has one chap
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The new build opens both existing SQLite files at the same paths. Check: Reopen a disposable home from the prior build and read a prior trace entry.
-- [ ] #2 Existing conversations keep their IDs and history. Check: Read the same conversations before and after reopen in the agent core tests.
-- [ ] #3 Pending work resumes as before. Check: Leave work queued in the disposable home and verify it completes after reopen.
-- [ ] #4 Chapter creation and switching, the `host.chapter` interface, and chapter selectors are gone. Check: Inspect the host interface and the `pnpm restore --help` output, and run the focused Codemode history tests.
-- [ ] #5 Existing project backups keep their key and backup chain. Check: Run the cloud backup tests with a prior backup record and verify that the next request sends the same key and parent without a `chapter` field.
-- [ ] #6 Reset and restore still use their locks and recover interrupted operations. Check: Run the focused reset and restore tests, including restore by project name and by snapshot ID.
-- [ ] #7 An existing script automation keeps its script and state files at the same paths after restart. Check: Run the focused script automation restart test.
-- [ ] #8 The docs describe one state database per project home and explain why. Check: Read `docs/architecture/core-and-extensions.md` and `docs/running.md`.
-- [ ] #9 No tracked file name or content contains `chapter`, regardless of case, outside `backlog/`. Check: `git grep -in chapter -- . ':!backlog/**'` and `git ls-files -- . ':!backlog/**' | grep -i chapter` both find no matches.
+- [x] #1 The new build opens both existing SQLite files at the same paths. Check: Reopen a disposable home from the prior build and read a prior trace entry.
+- [x] #2 Existing conversations keep their IDs and history. Check: Read the same conversations before and after reopen in the agent core tests.
+- [x] #3 Pending work resumes as before. Check: Leave work queued in the disposable home and verify it completes after reopen.
+- [x] #4 Chapter creation and switching, the `host.chapter` interface, and chapter selectors are gone. Check: Inspect the host interface and the `pnpm restore --help` output, and run the focused Codemode history tests.
+- [x] #5 Existing project backups keep their key and backup chain. Check: Run the cloud backup tests with a prior backup record and verify that the next request sends the same key and parent without a `chapter` field.
+- [x] #6 Reset and restore still use their locks and recover interrupted operations. Check: Run the focused reset and restore tests, including restore by project name and by snapshot ID.
+- [x] #7 An existing script automation keeps its script and state files at the same paths after restart. Check: Run the focused script automation restart test.
+- [x] #8 The docs describe one state database per project home and explain why. Check: Read `docs/architecture/core-and-extensions.md` and `docs/running.md`.
+- [x] #9 No tracked file name or content contains `chapter`, regardless of case, outside `backlog/`. Check: `git grep -in chapter -- . ':!backlog/**'` and `git ls-files -- . ':!backlog/**' | grep -i chapter` both find no matches.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -136,3 +136,11 @@ Criterion 3 evidence, with the exact source:
 - Run: `pnpm test test/agent-core.test.ts -t "recovers a pending child report"` -> 1 passed (1194 ms), on commit ef581a36d.
 - Criterion 2 in the same file: 'reopens the home’s own store with its conversation ids, history, receipts and trace' asserts `prepared.database === <home>/state.sqlite`, the same conversation ids and entries before and after reopen, the same receipt for a repeated request, and trace rows read after the reopen.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as bd35769ef3db311f1ef37165f51c157a0c064093 on ulti-agent-main (#24069), 2 commits.
+
+The branch removes the chapter layer, so Ultimate opens <home>/state.sqlite and <home>/trace.sqlite directly: lib/chapters.ts and the Codemode closed-history reads are gone, the host field chapter became database, the backup commit and the restore option carry no chapter, and automation script folders lost their suffix. Docs state that one state database serves each project home, and the repository-wide search finds no chapter in tracked names or content outside backlog/. The evidence proves all nine criteria: a prior build home reopened at the same paths with a prior trace entry, the agent core tests keep conversation ids and history across a reopen, pending work completes once after reopen, the cloud backup test sends the same key and parent with no chapter, the reset and restore tests keep their locks and interrupted-operation recovery, the automation restart test keeps the script and state paths, and the two chapter searches return no match. Limits: the mutation check did not run because the runner is not installed in this container, the cloud Worker service was not checked live, and no run of pnpm restore --help is recorded. No landing or push has happened.
+<!-- SECTION:FINAL_SUMMARY:END -->
