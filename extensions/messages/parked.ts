@@ -144,3 +144,10 @@ export function answeredResult(message: number, answer: Answer): string {
  */
 export const timedOut = (message: number, timeoutMs: number = PARKED_DEADLINE_MS) =>
   `No answer came to message ${message} within ${timeoutText(timeoutMs)}. The card is still open on the user's panel: an answer there now arrives as a new input, not as this call's result. Do not ask the same question again.`
+
+/**
+ * What a call that asked with `wait: false` reads: its card's id, where its answer will arrive, and that no answer is
+ * no approval. It names the one thing the call may do next, because the card answers later.
+ */
+export const askedWithoutWaiting = (message: number) =>
+  `Asked the user as message ${message}, without waiting. The card stays open and its answer arrives later as a new input, not as this call's result. Continue only work that does not need the answer: an unanswered card is not approval.`

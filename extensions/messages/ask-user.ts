@@ -2,6 +2,9 @@
  * `ask_user`: the user's answer as this call's own result. The call parks until they answer or its timeout comes, so the
  * turn neither ends nor asks again.
  *
+ * A call with `wait: false` posts the same card and returns at once: no park marker, so the answer arrives later as an
+ * input, as it does for any card whose call is gone.
+ *
  * The card and its park marker commit with the call's receipt, so a rerun after a restart asks once. On the wake the
  * call reads the signal its answer was delivered to (the board record it settles with) and answers with it, or with
  * the expiry when the deadline came first.
@@ -9,7 +12,7 @@
 import type { Context } from '@earendil-works/chord/context'
 import { defineTool, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { ToolExecutionApi, ToolExecutionResult, ToolPark } from '@earendil-works/pi-durable'
-import { int, obj, opt, str } from '@earendil-works/pi-schema'
+import { bool, int, obj, opt, str } from '@earendil-works/pi-schema'
 import type { Static } from '@earendil-works/pi-schema'
 import { imagesParameter } from '@ultimate/lib/entries.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
@@ -18,6 +21,7 @@ import type { Question } from './api.ts'
 import {
   answeredResult,
   answerOf,
+  askedWithoutWaiting,
   PARKED_BOUNDS_TEXT,
   PARKED_DEADLINE_MS,
   parkTimeout,
@@ -35,7 +39,8 @@ const text = (value: string) => ({ output: [{ type: 'text' as const, text: value
 /**
  * Whether this call runs inside a Codemode script. Codemode runs a tool as a nested call, whose id it derives as
  * `${outer}/${n}` (`extensions/codemode/server.ts`), the one place tool call ids carry a slash. Such a call cannot
- * park: the bridge only refuses the returned park after the tool ran, by which time the card already committed.
+ * park: the bridge only refuses the returned park after the tool ran, by which time the card already committed. It asks
+ * with `wait: false` instead.
  */
 const fromScript = (api: ToolExecutionApi) => api.callId.includes('/')
 /** The one park this tool makes: its answer's key, its deadline as the checkpoint, and the same deadline to give up at. */
@@ -88,6 +93,12 @@ export function askUserTool(host: ExtensionHost) {
         description: `Optional seconds to wait for the answer; default ${timeoutText(PARKED_DEADLINE_MS)}, from ${PARKED_BOUNDS_TEXT}.`,
       }),
     ),
+    wait: opt(
+      bool({
+        description:
+          'Optional, default true: the call waits for the answer and returns it as its result. false returns at once; the card stays open and the answer arrives later as a new input. An unanswered card is not approval.',
+      }),
+    ),
   })
   return defineTool({
     name: 'ask_user',
@@ -96,7 +107,8 @@ export function askUserTool(host: ExtensionHost) {
       'A question has text and kind. A choice or multi question has options.',
       'An option has a label and can have key, detail, recommended, and preview.',
       'Attach images when useful. The call parks and returns the answer in this turn. Act on that result.',
-      'Do not call it from Codemode. If you can read the message-decisions skill, read it for card and reply details.',
+      'Set wait: false to return at once when the work that does not need the answer can go on: the card stays open and its answer arrives later as a new input. An unanswered card is not approval.',
+      'In Codemode only wait: false works; a waiting call is refused. If you can read the message-decisions skill, read it for card and reply details.',
       'Example:',
       '{"text":"Both checks are available.","questions":[{"text":"Which check should run?","kind":"choice","options":[{"key":"a","label":"Quick check"},{"key":"b","label":"Full check"}]}]}',
     ].join('\n'),
@@ -122,10 +134,16 @@ export function askUserTool(host: ExtensionHost) {
     replay: 'safe',
     async execute(input, api, ctx) {
       if (api.checkpoint !== undefined) return resumed(input.questions, api, ctx)
-      // Refused before `send()`: a script's call cannot park, so its card would wait on nothing.
-      if (fromScript(api))
+      const waiting = input.wait ?? true
+      // Refused before `send()`: a wait that does not happen has no duration to bound.
+      if (!waiting && input.timeout !== undefined)
         throw new Error(
-          'ask_user is not available here: a Codemode script cannot wait for the answer, so the card would have no call to resume. Ask the user from the conversation, outside the script.',
+          'timeout goes only with a wait: a call with wait: false returns at once, so it has no wait to bound. Omit timeout, or leave wait out to wait for the answer.',
+        )
+      // Refused before `send()`: a script's call cannot park, so its card would wait on nothing.
+      if (waiting && fromScript(api))
+        throw new Error(
+          'ask_user with a wait is not available here: a Codemode script cannot wait for the answer, so the card would have no call to resume. Ask with wait: false, or ask from the conversation, outside the script.',
         )
       const timeoutMs = parkTimeout(input.timeout)
       const deadline = api.now() + timeoutMs
@@ -141,9 +159,13 @@ export function askUserTool(host: ExtensionHost) {
           imagesFrom: api.conversationId,
         },
         ctx,
-        { taskId: api.taskId, callId: api.callId, parked: { task: api.taskId, deadline } },
+        {
+          taskId: api.taskId,
+          callId: api.callId,
+          ...(waiting ? { parked: { task: api.taskId, deadline } } : {}),
+        },
       )
-      return parked(message, deadline, timeoutMs)
+      return waiting ? parked(message, deadline, timeoutMs) : text(askedWithoutWaiting(message))
     },
   })
 }

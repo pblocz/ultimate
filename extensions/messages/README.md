@@ -12,11 +12,11 @@ Open questions and replies due enter as `board.open` notes, not persona text.
 
 Three tools send messages. Each returns the message ID at once. There is no `message` tool.
 
-| Tool            | Arguments                                    | Use                                                                                          |
-| --------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `agent_message` | `{ to, text, reply?, re?, steer?, images? }` | Send to another conversation. Address it as `#123` or as a standing agent `@name`.           |
-| `ask_user`      | `{ text, questions, images?, timeout? }`     | Ask the user structured questions; the call parks and resumes with the answer as its result. |
-| `report_user`   | `{ text, images? }`                          | Write a one-way update to the user. It opens no question and starts no Inbox item.           |
+| Tool            | Arguments                                       | Use                                                                                          |
+| --------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `agent_message` | `{ to, text, reply?, re?, steer?, images? }`    | Send to another conversation. Address it as `#123` or as a standing agent `@name`.           |
+| `ask_user`      | `{ text, questions, images?, timeout?, wait? }` | Ask the user structured questions; the call parks and resumes with the answer as its result. |
+| `report_user`   | `{ text, images? }`                             | Write a one-way update to the user. It opens no question and starts no Inbox item.           |
 
 A final answer stays in its conversation. Subagents still report their final answers to their parents.
 
@@ -47,8 +47,8 @@ A final answer stays in its conversation. Subagents still report their final ans
 
 ### `ask_user`: the answer as the call's result
 
-`ask_user` sends a question card and then **parks**: the tool call holds no invocation, the run waits on it, and the
-user's answer becomes the call's own result in the same turn, so the model acts on it immediately instead of in a later
+`ask_user` sends a question card and then **parks**, unless the call asks with `wait: false`: the tool call holds no
+invocation, the run waits on it, and the user's answer becomes the call's own result in the same turn, so the model acts on it immediately instead of in a later
 run. A question from another extension's `messages.send` still ends that sender's turn and arrives as an input; the
 fallbacks below cover a card whose call is gone.
 
@@ -62,6 +62,12 @@ The schema lists only valid fields. A check before schema validation gives a tar
   also the ceiling; the floor is 30 seconds (`30`). `parkTimeout()` turns it into the wait and refuses anything outside
   those bounds with the guided error. The same wait sets the park's `until`, the marker's `deadline`, and the expiry
   text.
+- **No wait.** `wait` is optional and true by default, so every call that leaves it out parks as described above. With
+  `wait: false` the call sends the same card through `send()` without the park option and returns at once, naming the
+  message id. The card carries no park marker, which is the path of a card whose call is gone: the answer reaches the
+  asker as an input reading `Answer to message N:`, and no second card is posted. `timeout` with `wait: false` is
+  refused before any card goes out: a wait that does not happen has no duration to bound. The result says that an
+  unanswered card is not approval, so the model continues only work that does not need the answer.
 - **The answer.** `answer()` and `dismiss()` still record the answer through `send()`; in that same transaction `send()`
   delivers the signal (`tx.signal()`) with the recorded text and each question's status (`answered`/`skipped`/
   `unanswered`), and then creates **no** delivery task: the answer is no new input. The call wakes, reads the signal
@@ -81,13 +87,15 @@ The schema lists only valid fields. A check before schema validation gives a tar
     it, and the next run does. Nothing is lost, but a follow-up waits behind the park until the run ends. The parked
     turn sees that a card is blocking, nothing more.
   - A Stop still ends the park, and the answer then takes the fallback.
-- **Codemode.** A script cannot wait, so `ask_user` fails there with a guided error before any card commits, saying so;
-  ask outside the script. Codemode's own bridge (`extensions/codemode/server.ts`) still refuses a returned park, as the
-  second line of defence.
+- **Codemode.** A script cannot wait, so `ask_user` with a wait fails there with a guided error before any card
+  commits, saying so; the error names `wait: false`. A call with `wait: false` works there: the script asks, the card is
+  posted, and the script continues. Codemode's own bridge (`extensions/codemode/server.ts`) still refuses a returned
+  park, as the second line of defence.
 - **Who can park.** A parked call assumes the user is present. Every conversation except a subagent can call
   `ask_user` and park. An automation run can also wait on a card. While the run waits, the automation skips its later
-  fires, as for any run that is still running (`automations/scheduler.ts`). Nothing ends a park but the answer, the
-  dismissal, the timeout and Stop. An automated unblock is not built yet.
+  fires, as for any run that is still running (`automations/scheduler.ts`). A call with `wait: false` holds nothing, so
+  a run that asks that way ends its turn and the schedule continues. Nothing ends a park but the answer, the dismissal,
+  the timeout and Stop. An automated unblock is not built yet.
 
 ### Branch messages
 
