@@ -24,7 +24,6 @@ import {
 } from '@ultimate/ext/workspaces/ui.tsx'
 import { FeatureTag, hiddenConversationIds, useOverview } from '@ultimate/ext/conversations/ui.tsx'
 import { Address, MessagesDoc } from '@ultimate/ext/messages/ui.tsx'
-import { TaskChip, useTaskOf } from '@ultimate/ext/plan/ui.tsx'
 import { groups, meaning } from './kinds.ts'
 import type { Group, Meaning } from './kinds.ts'
 import { DescribeAction, StartedAction } from './refs.ts'
@@ -305,7 +304,6 @@ export function TaskRow({ task, tree, ...place }: { task: TaskGraphNode; tree: T
 function ConversationRow({ id, tree, ...place }: { id: number; tree: Tree } & Place) {
   const { conversationId, switchConversation } = useUltimate()
   const summary = tree.summaries.get(id)
-  const link = useTaskOf(id)
   const shown = conversationId === id
   const tasks = tree.roots.get(id) ?? []
   const below = places(tasks.length, place)
@@ -327,7 +325,6 @@ function ConversationRow({ id, tree, ...place }: { id: number; tree: Tree } & Pl
         />
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-1.5">
-            {link && <TaskChip task={link} />}
             <span
               className="truncate font-sans text-[12px] text-foreground/90"
               title={summary?.title}

@@ -21,7 +21,6 @@ import {
   useUltimate,
 } from '@/sdk'
 import type { ToolCallView } from '@/sdk'
-import { ConversationTask } from '@ultimate/ext/conversations/ui.tsx'
 import { agentsPanel } from '@ultimate/ext/models/ui.tsx'
 import { DefinitionDialog } from './definitions.tsx'
 import { PersonaButton } from './persona.tsx'
@@ -79,9 +78,6 @@ function SubagentCall({ call }: { call: ToolCallView }) {
           className="min-w-0 flex-1"
           meta={
             <>
-              <Provided input={childId} point={ConversationTask}>
-                {(task) => task?.chip}
-              </Provided>
               {childId !== undefined && (
                 <Provided input={childId} point={ChildBadge}>
                   {(badge) => badge}

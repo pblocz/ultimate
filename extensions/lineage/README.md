@@ -139,8 +139,7 @@ folds what was set aside into **N steps set aside · show**.
 Lineage provides conversations' `conversations.trees` point: `rootOf`, `branchOf` (`{ root, intent? }` for top-level
 non-root conversations in a tree) and `abstract(tx, id, { text, at, title?, feature? })`, which the summarizer calls in
 its transaction, before the first table write. The forking commit
-emits `lineage.branched` `{ id, from, at, intent, title? }` (`Branched` in `api.ts`); plan reads `lineage.branch`
-(`Branch`, `{ from, at, intent }`) to empty an inherited plan.
+emits `lineage.branched` `{ id, from, at, intent, title? }` (`Branched` in `api.ts`).
 
 ## UI
 

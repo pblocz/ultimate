@@ -71,7 +71,7 @@ it.concurrent('gates project resources, remembers choices, and applies onboardin
     const tools = async () => (await server!.root.agent(context)).tools.map((tool) => tool.name)
     for (const args of [
       {},
-      { extensions: { plan: 'yes' } },
+      { extensions: { activity: 'yes' } },
       { extensions: {}, local: 1 },
       { extensions: { '': true } },
       { extensions: { ' ': false } },
@@ -372,13 +372,13 @@ it.concurrent('offers setup only to named definitions, refuses inapplicable card
     expect(
       (
         await post(server, '/api/extensions/onboarding/actions/applyFirstRun', {
-          args: { extensions: { info: false, plan: true } },
+          args: { extensions: { info: false, activity: true } },
         })
       ).status,
     ).toBe(200)
     expect(
       JSON.parse(await readFile(join(home, '.ultimate/settings.json'), 'utf8')).extensions,
-    ).toMatchObject({ enable: ['messages', 'plan'], disable: ['faux', 'info'] })
+    ).toMatchObject({ enable: ['messages', 'activity'], disable: ['faux', 'info'] })
     expect(
       JSON.stringify(
         await run('codemode', {

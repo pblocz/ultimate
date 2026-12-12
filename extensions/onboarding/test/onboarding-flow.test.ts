@@ -143,7 +143,7 @@ it('onboards once per root with facts, choices, reading, first memories and a co
           card,
           toolCallId: `onboarding-${card}`,
           ...(card === 'extensions'
-            ? { extensions: { plan: true } }
+            ? { extensions: { activity: true } }
             : card === 'project'
               ? { local: false }
               : { initialize: false }),

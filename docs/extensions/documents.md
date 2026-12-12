@@ -6,24 +6,24 @@ Extension documents are durable state on a conversation: a ledger, a store, logi
 (the `documents` extension) lists every kind the server facets export for the shown conversation and shows each through
 the renderer a web facet registers for it, or as a JSON tree without one. To give yours a view:
 
-1. Export the document from `server.ts`: `export const docs = [Plan]`, conversation-scoped tokens from `defineDoc`.
-   The Info panel then lists the kind under the extension.
+1. Export the document from `server.ts`: `export const docs = [Store]`, conversation-scoped tokens from
+   `defineDoc`. The Info panel then lists the kind under the extension.
 2. Register a renderer in `web.tsx`. It receives the live `value` and the shown `conversationId`; cast the value to
    your document's shape.
 
 ```tsx
-import { ClipboardListIcon } from 'lucide-react'
+import { DatabaseIcon } from 'lucide-react'
 import { defineWebExtension } from '@/sdk'
 import type { DocumentProps } from '@/sdk'
 
-function PlanDocument({ value }: DocumentProps) {
-  const plan = value as unknown as { epics: Record<string, { title: string }> }
-  return Object.values(plan.epics).map((epic) => <p key={epic.title}>{epic.title}</p>)
+function StoreDocument({ value }: DocumentProps) {
+  const store = value as unknown as { notes?: string }
+  return <p>{store.notes ?? 'Empty'}</p>
 }
 
 export default defineWebExtension({
   documents: [
-    { kind: 'ultimate.plan', title: 'Plan', icon: ClipboardListIcon, component: PlanDocument },
+    { kind: 'codemode.store', title: 'Store', icon: DatabaseIcon, component: StoreDocument },
   ],
 })
 ```

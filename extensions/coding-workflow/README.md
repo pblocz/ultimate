@@ -256,11 +256,8 @@ section of the `sidebar.top` slot draws the same heading. Top to bottom:
   its target, opening `branch:<name>` in Review, and `+ N edits` (uncommitted changed paths), opening
   `uncommitted:<id>`. A fresh worktree, or a branch without one, shows nothing. All rows are read in one call, again
   only when an agent commits (`coding-tools.committed`), a worktree's state changes or a branch's run starts or ends;
-  never on a timer. When its coordinator works its current epic itself (no task linked to a subagent), a line
-  `E1 · <title>` comes first (`EpicLine`, `rows.tsx`, from plan's `conversations.epic` point): its dot pulses while
-  the coordinator runs, it reads `idle` between runs and `done` with a check once the epic is, and a click opens the
-  epic in the plan panel. Its subagents follow, one line each at any depth (`SubagentLine`, `rows.tsx`): their mark, plan
-  chip, role and `#id`, and their state word, with the latest activity or plan task on hover.
+  never on a timer. Its subagents follow, one line each at any depth (`SubagentLine`, `rows.tsx`): their mark, role
+  and `#id`, and their state word, with the latest activity on hover.
 
 Landed branches and older conversations that are neither roots nor branches live in the collapsed "Earlier · N" group,
 above "Concluded · N". There, branches nest under their source (`branchOf.conversationId`), with a hairline guide
@@ -285,7 +282,6 @@ A conversation with genuinely owned children has an expandable Sub-agents group;
 root runs no turns and its children predate its tally (they stay reachable by link and search). Rows show the recorded agent role/name,
 its state (Working, Done, Failed or Idle, as above), and a brief what-it-did description of its latest reply.
 During new work, an old activity is labeled Last reply.
-A child linked to a plan task leads with the plan's `TaskChip` and shows the task title instead of its activity.
 A row switches to its child, highlights selection and keeps the top-level summary visible. History forks are not
 invented delegation edges. Expansion is persisted in `ext.conversations.expanded`; buttons support keyboard access.
 
