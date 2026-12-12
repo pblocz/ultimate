@@ -4,9 +4,9 @@ title: Shorten onboarding to Get ready
 status: To refine
 assignee: []
 created_date: '2026-12-12T01:58:53Z'
-updated_date: '2026-12-12T01:59:02Z'
+updated_date: '2026-12-12T02:38:53Z'
 labels: []
-milestone: m-1
+milestone: m-7
 dependencies: []
 parent_task_id: ULT-95
 type: task
