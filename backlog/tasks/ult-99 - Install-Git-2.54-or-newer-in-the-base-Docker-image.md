@@ -4,7 +4,7 @@ title: Install Git 2.54 or newer in the base Docker image
 status: To refine
 assignee: []
 created_date: '2026-12-12T13:59:47Z'
-updated_date: '2026-12-12T14:03:28Z'
+updated_date: '2026-12-12T14:16:49Z'
 labels:
   - container
   - project-git
@@ -52,4 +52,6 @@ The user's words: "add that version of Git to the base Docker image so that way 
 Placed in m-1 "Decoupling coding and Git workflows" on 12 December, by the user's instruction.
 
 The startup-script route for the same work was removed: `/shared/startup/80-install-git.sh` never ran to completion and is deleted, so the image is the only place that installs Git.
+
+Measured on 12 December after ULT-100 landed: with Git 2.56.1 first on PATH (`PATH=/tmp/gits/bin:$PATH`, the static build tested earlier), `commit-events.test.ts` and `commit-trailer.test.ts` pass 18 of 18 in 2.86 s. On the image's 2.39.5 the same files skip 18 of 18. So the newer Git fixes the feature itself, not only the tests: the trailer and the `coding-tools.committed` event start working once the image carries it.
 <!-- SECTION:NOTES:END -->
