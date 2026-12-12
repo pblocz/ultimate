@@ -1,10 +1,10 @@
 ---
 id: ULT-102
 title: Restore the coverage the fast-suite change dropped, without a server
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-12T17:56:29Z'
-updated_date: '2026-12-12T18:13:54Z'
+updated_date: '2026-12-12T18:16:11Z'
 labels: []
 dependencies: []
 type: task
