@@ -1,8 +1,13 @@
-import { mkdir, writeFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+/**
+ * The onboarding suite's one full server start: a fresh project and a scripted model, onboarded through the real API.
+ * The first-run choices are saved and reach the running system, the first memories are written, and the first branch
+ * runs on the model chosen for @ultimate. Everything else is in the sibling files, and a restart is in `test/e2e/`.
+ */
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import {
-  fauxAssistantMessage,
   fauxProvider,
+  fauxAssistantMessage,
   fauxToolCall,
 } from '@earendil-works/pi-ai/providers/faux'
 import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
@@ -15,7 +20,15 @@ import { Family } from '@ultimate/ext/models/api.ts'
 import { Tally } from '@ultimate/ext/lineage/server.ts'
 import { Starts } from '../api.ts'
 import { context } from '@ultimate/server/harness.ts'
-import { fauxServer, post, removeTemp, temp, until } from '@ultimate/test/helpers.ts'
+import {
+  facetsOf,
+  fauxServer,
+  post,
+  removeTemp,
+  sharedSource,
+  temp,
+  until,
+} from '@ultimate/test/helpers.ts'
 
 const text = (content: unknown) =>
   typeof content === 'string'
@@ -85,19 +98,40 @@ function onboarding(project: string): FauxResponseFactory {
   }
 }
 
-it('onboards once per root with facts, choices, reading, first memories and a coordinator', async () => {
+it('onboards a fresh project once and starts its first branch on the chosen model', async () => {
   const home = await temp('ultimate-onboarding-flow-')
   const project = join(home, 'project')
-  await mkdir(join(project, '.ultimate'), { recursive: true })
-  await writeFile(join(project, 'README.md'), '# Sample\nA fresh project with no Git.\n')
-  await writeFile(join(project, '.ultimate/settings.json'), '{}')
+  // A project with its own extension, agent, skill and settings, none of them applied before the user chooses it.
+  const files: Record<string, string> = {
+    'README.md': '# Sample\nA fresh project with no Git.\n',
+    '.ultimate/README.md': 'Project setup.\n',
+    '.ultimate/settings.json': JSON.stringify({
+      defaultSurface: 'workbench',
+      custom: { keep: 1 },
+      extensions: { disable: ['automations'], extra: 'keep' },
+    }),
+    '.ultimate/extensions/x/README.md': '# X\n\nA local extension. Another sentence.',
+    '.ultimate/extensions/x/server.ts':
+      "import { defineExtension } from '@earendil-works/pi-durable'; export default defineExtension({ name: 'x' })",
+    '.ultimate/extensions/x/web.tsx': 'export default {}',
+    '.ultimate/agents/y.md': '---\nname: y\ndescription: Project agent\n---\nInspect the project.',
+    '.ultimate/skills/local-skill/SKILL.md':
+      '---\nname: local-skill\ndescription: Project skill\n---\nInspect.',
+  }
+  for (const [path, content] of Object.entries(files)) {
+    await mkdir(dirname(join(project, path)), { recursive: true })
+    await writeFile(join(project, path), content)
+  }
+  // Two models with a login: onboarding must use the one Get ready chose, not the first.
+  const faux = fauxProvider({ models: [{ id: 'first' }, { id: 'chosen', reasoning: true }] })
   const server = await fauxServer({
-    ultimateRoot: resolve('.'),
+    ultimateRoot: await sharedSource(),
     projectRoot: project,
     userHome: home,
     home: join(home, 'state'),
     firstRun: true,
     localSetup: false,
+    faux,
   })
   const route = onboarding(project)
   const answer: FauxResponseFactory = (...args) => {
@@ -105,7 +139,60 @@ it('onboards once per root with facts, choices, reading, first memories and a co
     return route(...args)
   }
   server.host.faux!.setResponses([answer])
+  const enabled = (name: string) =>
+    server.extensions.info().find((entry) => entry.name === name)?.enabled
+  const web = async () => facetsOf(server)
+  const tools = async () => (await server.root.agent(context)).tools.map((tool) => tool.name)
+  const action = async (name: string, args: unknown = {}) => {
+    const response = await post(server, `/api/extensions/onboarding/actions/${name}`, { args })
+    expect(response.status).toBe(200)
+    return response.data.result
+  }
   try {
+    // Undecided: the project's folders are shown, but nothing of it is applied.
+    expect(await action('status')).toMatchObject({
+      firstRun: true,
+      project: { config: true, decision: null },
+      adds: {
+        agents: ['y'],
+        skills: ['local-skill'],
+        extensions: ['x'],
+        replaces: [],
+        enable: [],
+        disable: ['automations'],
+      },
+    })
+    expect(server.system.current().project).toMatchObject({
+      config: true,
+      decision: null,
+      settings: {},
+    })
+    expect(enabled('x')).toBe(false)
+    expect(enabled('automations')).toBe(true)
+    expect(await tools()).toContain('automation')
+    expect(server.system.current().skills.some((skill) => skill.name === 'local-skill')).toBe(false)
+    expect(
+      ((await action('extensions')) as { name: string }[]).find((entry) => entry.name === 'x'),
+    ).toMatchObject({
+      source: 'project',
+      enabled: false,
+      layer: 'folder',
+      readme: 'A local extension.',
+    })
+    // details: the contract summary, catalogue edges and refs events of a loaded extension.
+    expect(await action('details', { name: 'messages' })).toMatchObject({
+      summary: expect.stringMatching(/\S/),
+      provides: expect.arrayContaining(['messages']),
+      needs: expect.arrayContaining(['subagents']),
+      events: expect.arrayContaining(['board.sent']),
+    })
+    expect(
+      server.extensions.info().find((entry) => entry.name === 'messages')?.server?.tools,
+    ).toContainEqual({ name: 'agent_message', description: expect.stringMatching(/\S/) })
+    await expect(
+      post(server, '/api/extensions/onboarding/actions/details', { args: { name: 'nope' } }),
+    ).resolves.toMatchObject({ status: 500 })
+
     const instructions = 'Focus on the API.\nKeep this verbatim.'
     const start = () =>
       post(server, '/api/extensions/onboarding/actions/start', {
@@ -136,6 +223,8 @@ it('onboards once per root with facts, choices, reading, first memories and a co
     expect(await server.harness.snapshot(Starts, ROOT_CONVERSATION_ID, context)).toMatchObject({
       roots: { '1': id },
     })
+
+    // The user answers each setup card: the extensions to add, this project's setup, and no Git.
     for (const card of ['extensions', 'project', 'git']) {
       expect(JSON.stringify(await entries())).toContain(`"card":"${card}"`)
       const choice = await post(server, '/api/extensions/onboarding/actions/choose', {
@@ -145,7 +234,7 @@ it('onboards once per root with facts, choices, reading, first memories and a co
           ...(card === 'extensions'
             ? { extensions: { activity: true } }
             : card === 'project'
-              ? { local: false }
+              ? { local: true }
               : { initialize: false }),
         },
         conversationId: id,
@@ -153,6 +242,28 @@ it('onboards once per root with facts, choices, reading, first memories and a co
       expect(choice.status).toBe(200)
       await server.harness.waitForIdle(context)
     }
+    // The choices reached the running system: this project's extension, agent and skill are live, and what it
+    // disables is gone.
+    expect(
+      JSON.parse(await readFile(join(home, '.ultimate/settings.json'), 'utf8')).extensions,
+    ).toMatchObject({ enable: ['activity'] })
+    expect(enabled('x')).toBe(true)
+    expect(enabled('automations')).toBe(false)
+    expect(await tools()).not.toContain('automation')
+    expect((await web()).some((path) => path.endsWith('/x/web.tsx'))).toBe(true)
+    expect(server.system.current().skills.some((skill) => skill.name === 'local-skill')).toBe(true)
+    expect(server.system.current().project).toMatchObject({
+      decision: true,
+      settings: { defaultSurface: 'workbench', custom: { keep: 1 } },
+    })
+    // A change made from the Extensions panel applies live, in the scope it names.
+    await action('setExtension', { name: 'diagrams', enabled: false, scope: 'project' })
+    expect(enabled('diagrams')).toBe(false)
+    expect((await web()).some((path) => path.endsWith('/diagrams/web.tsx'))).toBe(false)
+    await action('setExtension', { name: 'diagrams', enabled: true, scope: 'project' })
+    expect(enabled('diagrams')).toBe(true)
+    expect((await web()).some((path) => path.endsWith('/diagrams/web.tsx'))).toBe(true)
+
     const completed = JSON.stringify(await entries())
     expect(completed).toContain('README.md')
     expect(completed).toContain('What should we do first?')
@@ -163,87 +274,81 @@ it('onboards once per root with facts, choices, reading, first memories and a co
     expect(memories['user-instructions'].body).toBe(instructions)
     expect((await server.root.context(context)).entries).toEqual([])
     expect((await start()).data.result).toEqual({ id })
-    await (await server.harness.conversation(id, context))!.submit(
-      { type: 'input', content: 'Explore a first feature' },
-      context,
-    )
+
+    // Get ready's model and thinking level reach the first coordinator (#550720: it ran on the first model with a
+    // login, with thinking off).
+    const provider = faux.getModel().provider
+    const chosen = { model: { provider, modelId: 'chosen' }, thinkingLevel: 'high' }
+    const saved = await post(server, '/api/extensions/models/actions/setDefault', {
+      args: { model: `${provider}/chosen` },
+      conversationId: id,
+    })
+    expect(saved.status).toBe(200)
+    expect(await conversation.agent(context)).toMatchObject(chosen)
+    expect(await server.harness.snapshot(Family, id, context)).toEqual({ name: 'default' })
+    await conversation.submit({ type: 'input', content: 'Explore a first feature' }, context)
     const branchMessage = async () =>
       (await server.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context))?.messages.find(
         (message) => message.from === id && message.text === 'Explore a first feature',
       )
     await until(async () => (await branchMessage())?.state === 'delivered')
-    // The first branch makes the root a tally and starts from the memory brief.
+    // The first branch makes the root a tally and starts from the memory brief, on the chosen model.
     const task = (await branchMessage())!
     expect(task.reply).toBe(false)
     const branch = task.to as ConversationId
     expect(
       (await server.harness.snapshot(Tally, ROOT_CONVERSATION_ID, context))?.since,
     ).toBeDefined()
-    const brief = (
-      await (await server.harness.conversation(branch, context))!.context(context)
-    ).messages.find((message) => message.role === 'user')
+    const branchConversation = (await server.harness.conversation(branch, context))!
+    const brief = (await branchConversation.context(context)).messages.find(
+      (message) => message.role === 'user',
+    )
     expect(JSON.stringify(brief)).toContain('<project_memory root=\\"#1\\">')
     expect(JSON.stringify(brief)).toContain('user-instructions')
-  } finally {
-    await server.close()
-    await removeTemp(home)
-  }
-})
-
-it("starts the first branch on Get ready's model and thinking level, not on the first model with a login", async () => {
-  // Newcomer test, 2026-11-10 (#550720): the model chosen in Get ready configured only @ultimate's conversation, so
-  // the first coordinator ran on the first logged-in model with thinking off.
-  const home = await temp('ultimate-onboarding-model-')
-  const faux = fauxProvider({ models: [{ id: 'first' }, { id: 'chosen', reasoning: true }] })
-  // Its own project: this repository's settings put the coordinator on another family.
-  const project = join(home, 'project')
-  await mkdir(project, { recursive: true })
-  const server = await fauxServer({
-    ultimateRoot: resolve('.'),
-    projectRoot: project,
-    userHome: home,
-    home: join(home, 'state'),
-    faux,
-  })
-  const provider = faux.getModel().provider
-  const answer: FauxResponseFactory = (transcript) => {
-    faux.appendResponses([answer])
-    const last = transcript.messages.findLast((message) => message.role !== 'system')!
-    return last.role === 'user' && text(last.content) === 'Build it'
-      ? call('branch', { root: 1, prompt: 'Build it', isolated: false })
-      : fauxAssistantMessage('Done.')
-  }
-  faux.setResponses([answer])
-  try {
-    const standing = await post(server, '/api/extensions/subagents/actions/standing', {
-      args: { name: 'ultimate' },
-    })
-    const id = standing.data.result as ConversationId
-    const saved = await post(server, '/api/extensions/models/actions/setDefault', {
-      args: { model: `${provider}/chosen` },
-      conversationId: id,
-    })
-    expect(saved.status).toBe(200)
-    const chosen = { model: { provider, modelId: 'chosen' }, thinkingLevel: 'high' }
-    const ultimate = (await server.harness.conversation(id, context))!
-    expect(await ultimate.agent(context)).toMatchObject(chosen)
-    expect(await server.harness.snapshot(Family, id, context)).toEqual({ name: 'default' })
-    await ultimate.submit({ type: 'input', content: 'Build it' }, context)
-    const branchMessage = async () =>
-      (await server.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context))?.messages.find(
-        (message) => message.from === id && message.text === 'Build it',
-      )
-    await until(async () => (await branchMessage())?.state === 'delivered')
-    const idOfBranch = (await branchMessage())!.to as ConversationId
-    const branch = (await server.harness.conversation(idOfBranch, context))!
-    expect(await branch.agent(context)).toMatchObject(chosen)
-    expect(await server.harness.snapshot(Family, branch.id, context)).toEqual({ name: 'default' })
+    expect(await branchConversation.agent(context)).toMatchObject(chosen)
+    expect(await server.harness.snapshot(Family, branch, context)).toEqual({ name: 'default' })
     // What it ran on, from its answer rather than its configuration.
-    await branch.waitForIdle(context)
-    const ran = (await branch.context(context)).entries
+    await branchConversation.waitForIdle(context)
+    const ran = (await branchConversation.context(context)).entries
       .flatMap((entry) => entry.model ?? [])
       .find((message) => message.role === 'assistant')
     expect(ran).toMatchObject({ model: 'chosen', thinkingLevel: 'high' })
+
+    expect(await tools()).not.toContain('setup')
+    await mkdir(join(home, '.ultimate/agents'), { recursive: true })
+    await writeFile(
+      join(home, '.ultimate/agents/setup-guide.md'),
+      '---\nname: setup-guide\ndescription: Setup guide\nresident: true\ntools: [setup, codemode]\n---\nHelp with setup.\n',
+    )
+    const guide = await post(server, '/api/extensions/subagents/actions/standing', {
+      args: { name: 'setup-guide' },
+    })
+    expect(guide.status).toBe(200)
+    const setup = (await server.harness.conversation(guide.data.result, context))!
+    expect((await setup.agent(context)).tools.map((tool) => tool.name)).toContain('setup')
+    for (const [ext, name, args] of [
+      ['onboarding', 'choose', { card: 'project', local: true }],
+      ['onboarding', 'start', { root: 1 }],
+      ['workspaces', 'setupGit', {}],
+    ] as const) {
+      const content = `Try ${ext}/${name}`
+      const probe: FauxResponseFactory = (transcript) => {
+        faux.appendResponses([probe])
+        const last = transcript.messages.findLast((message) => message.role !== 'system')!
+        return last.role === 'user' && text(last.content) === content
+          ? call('codemode', {
+              code: `return await ultimate.action('${ext}', '${name}', ${JSON.stringify(args)});`,
+            })
+          : fauxAssistantMessage('Done.')
+      }
+      faux.setResponses([probe])
+      const input = await setup.submit({ type: 'input', content }, context)
+      expect(await input.wait(context)).toMatchObject({ status: 'done' })
+      const result = (await setup.context(context)).entries.findLast(
+        (entry) => entry.kind === 'pi.tool-result',
+      )
+      expect(JSON.stringify(result)).toContain(`${ext}/${name} is a user-only action`)
+    }
   } finally {
     await server.close()
     await removeTemp(home)

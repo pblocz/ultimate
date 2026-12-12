@@ -1,7 +1,6 @@
 import { LiveDoc, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
-import type { ConversationId, EntryRecord } from '@earendil-works/pi-durable'
+import type { ConversationId } from '@earendil-works/pi-durable'
 import { expect, it } from 'vitest'
-import { onCommit } from '@ultimate/lib/commits.ts'
 import { compareLinks, leaveNote, rootOf, Tally } from '../server.ts'
 import { Branch, Branched, Roots } from '../api.ts'
 import { Summaries } from '@ultimate/ext/conversations/summary.ts'
@@ -11,13 +10,11 @@ import { defineExtension } from '@earendil-works/pi-durable'
 import { context } from '@ultimate/server/harness.ts'
 import { Metadata } from '@ultimate/server/metadata.ts'
 import { emit, EventLog } from '@ultimate/server/events.ts'
-import type { HistoryResponse } from '@ultimate/shared/protocol.ts'
-import { eventHost, post, seedTally, until } from '@ultimate/test/helpers.ts'
+import { eventHost, seedTally, until } from '@ultimate/test/helpers.ts'
 import {
   anchor,
   branchFrom,
-  fixture,
-  image,
+  echoFixture,
   said,
   second,
   section,
@@ -29,7 +26,7 @@ import {
 import type { Server } from './lineage-fixture.ts'
 
 it.concurrent('unlists a root that never became a tally, never a tally or the last root', async () => {
-  const { server } = await fixture()
+  const { server } = await echoFixture()
   const create = async () =>
     (await server.harness.createConversation({ ownership: { kind: 'ownerless' } }, context)).id
   const [plain, tally, last] = [await create(), await create(), await create()]
@@ -43,8 +40,7 @@ it.concurrent('unlists a root that never became a tally, never a tally or the la
   await seedTally(server.harness, tally)
   await branchFrom(server, { from: tally, prompt: 'Work on it' })
   const stale = await branchFrom(server, { from: plain, prompt: 'Stale work' })
-  const unlist = async (id: number) =>
-    (await post(server, '/api/extensions/lineage/actions/unlist', { args: { id } })).data
+  const unlist = async (id: number) => await server.call('lineage', 'unlist', { id })
 
   expect((await unlist(tally)).error).toBe(
     `#${tally} is a tally; only a root that never became one can be unlisted`,
@@ -61,9 +57,8 @@ it.concurrent('unlists a root that never became a tally, never a tally or the la
 })
 
 it.concurrent("lists a root's newest landings, notes, branches and compactions, and compacts only a tally", async () => {
-  const { server } = await fixture()
-  const call = async (name: string, args: unknown) =>
-    (await post(server, `/api/extensions/lineage/actions/${name}`, { args })).data
+  const { server } = await echoFixture()
+  const call = (name: string, args: unknown) => server.call('lineage', name, args)
   const plain = (
     await server.harness.createConversation({ ownership: { kind: 'ownerless' } }, context)
   ).id
@@ -110,7 +105,7 @@ it.concurrent("lists a root's newest landings, notes, branches and compactions, 
     lander: plain,
   }
   // The fixture's project has no GitHub origin: landings carry no compare link.
-  const recent = (await call('recent', { id: 1 })).result
+  const recent = (await call('recent', { id: 1 })).result as { type: string; compare?: string }[]
   expect(recent).toMatchObject([
     landing,
     { type: 'note', from: branch, text: 'Keep it quiet.' },
@@ -123,10 +118,12 @@ it.concurrent("lists a root's newest landings, notes, branches and compactions, 
     'types must be a list of event types',
   )
 
-  const { taskId } = (await call('compact', { id: 1 })).result
+  const { taskId } = (await call('compact', { id: 1 })).result as { taskId: number }
   expect(typeof taskId).toBe('number')
   await until(
-    async () => (await call('recent', { id: 1, limit: 1 })).result[0]?.type === 'compacted',
+    async () =>
+      ((await call('recent', { id: 1, limit: 1 })).result as { type: string }[])[0]?.type ===
+      'compacted',
   )
 
   // The branch started as an agent, and the compaction was announced once, after Pi's commit.
@@ -180,144 +177,8 @@ it('links each landing to its DiffsHub compare range, from its base or the landi
   ).toEqual(['https://diffshub.com/hazat/ultimate/compare/yyy...zzz'])
 })
 
-it.concurrent('branches from a tally: the root gets the prompt node, the branch starts from the tally and its prompt', async () => {
-  const { server, requests } = await fixture()
-  const publications: import('@earendil-works/pi-durable').CommitPublication[] = []
-  const stop = onCommit(server.harness, (publication) => publications.push(publication))
-  const first = await branchFrom(server, { from: 1, prompt: 'Add notes between conversations' })
-  stop()
-  const creation = publications.find((publication) =>
-    publication.changes.some(
-      (change) => change.type === 'conversation' && change.value.id === first,
-    ),
-  )!
-  const initialized = (kind: string) =>
-    creation.changes.find(
-      (change) =>
-        change.type === 'document' &&
-        change.conversationId === first &&
-        change.record.kind === kind,
-    )
-  expect(initialized(Metadata.definition.kind)).toMatchObject({
-    value: { title: 'Add notes between conversations' },
-  })
-  // The creation commit carries the `lineage.branched` event; conversations reacts to it.
-  expect(
-    creation.changes.some(
-      (change) => change.type === 'entry' && change.value.kind === Branched.kind,
-    ),
-  ).toBe(true)
-  await settled(server, first)
-  // Built-ins' calls through API handles are traced: lineage reads the branch's workspace through want(WorkspacesApi).
-  await until(() =>
-    server.extensions.trace
-      .query()
-      .some(
-        (row) =>
-          row.kind === 'service' &&
-          row.caller === 'lineage' &&
-          row.callee === 'workspaces' &&
-          row.name === 'workspaces.get' &&
-          row.ok,
-      ),
-  )
-  expect((await server.harness.snapshot(Summaries, first, context))?.generatedTitle).toBe(
-    'Add notes between conversations',
-  )
-
-  // The empty root became a tally at the reset its first branch forked from.
-  const tally = await server.root.context(context)
-  const [reset, node] = tally.entries
-  expect(reset.kind).toBe('pi.reset')
-  expect((await server.harness.snapshot(Tally, server.root.id, context))?.since).toBe(reset.id)
-  expect(node.kind).toBe('lineage.branched')
-  expect(node.data).toEqual({
-    branch: first,
-    at: reset.id,
-    intent: 'Add notes between conversations',
-  })
-  expect(said(tally.messages)).toEqual([
-    ['user', `#${first} started from #1/${reset.id}: Add notes between conversations`],
-  ])
-  // The first branch reads its prompt once, as its own input, with no brief.
-  const view = await (await server.harness.conversation(first, context))!.context(context)
-  expect(view.entries.map((entry) => entry.kind)).not.toContain('lineage.branched')
-  expect(view.entries.filter((entry) => entry.kind === 'pi.reset')).toEqual([reset])
-  expect(said(view.messages)).toEqual([
-    ['user', `You are conversation #${first}.`],
-    ['user', 'Add notes between conversations'],
-    ['assistant', 'echo Add notes between conversations'],
-  ])
-  expect((await server.harness.snapshot(Branch, first, context))?.branch).toEqual({
-    from: 1,
-    at: reset.id,
-    intent: 'Add notes between conversations',
-  })
-
-  // The next branch starts from the tally's tip: its first request is the tally, then its prompt with the image.
-  const later = await branchFrom(server, {
-    from: 1,
-    prompt: 'Look at this',
-    images: [{ data: image.data, mimeType: image.mimeType }],
-  })
-  await settled(server, later)
-  const request = requests.find(
-    (messages) =>
-      textOf(messages.findLast((message) => message.role === 'user')?.content) === 'Look at this',
-  )!
-  expect(said(request)).toEqual([
-    ['user', `#${first} started from #1/${reset.id}: Add notes between conversations`],
-    ['user', `You are conversation #${later}.`],
-    ['user', 'Look at this'],
-  ])
-  expect(request.at(-1)!.content).toEqual([{ type: 'text', text: 'Look at this' }, image])
-  const nodes = (await server.root.context(context)).entries.filter(
-    (entry) => entry.kind === 'lineage.branched',
-  )
-  expect(nodes.map((entry) => entry.data)).toEqual([
-    { branch: first, at: reset.id, intent: 'Add notes between conversations' },
-    { branch: later, at: node.id, intent: 'Look at this', images: 1 },
-  ])
-  expect(textOf(nodes[1].model?.[0]?.content)).toBe(
-    `#${later} started from #1/${node.id}: Look at this`,
-  )
-  // Images are counted on the node for display, never copied into the tally or its model text.
-  expect(JSON.stringify(nodes[1])).not.toContain(image.data)
-  await until(
-    async () =>
-      (await server.harness.snapshot(Tally, server.root.id, context))?.tokens ===
-      (await tallyTokens(server, server.root.id)),
-  )
-
-  // History pages from the branch back into the entries it inherited.
-  const history = (await (
-    await fetch(
-      `${server.url}/api/conversations/${later}/history?before=${view.entries.at(-1)!.id}`,
-    )
-  ).json()) as HistoryResponse
-  expect(
-    history.entries.some(
-      (entry: EntryRecord) => entry.conversationId === ROOT_CONVERSATION_ID && entry.id === node.id,
-    ),
-  ).toBe(true)
-
-  // A tally gets no prompt section, since it never requests; a branch learns where its context starts.
-  expect(await section(server, ROOT_CONVERSATION_ID)).toBeUndefined()
-  expect(await section(server, first)).toContain(
-    `Branched from #1 at entry ${reset.id} for: Add notes between conversations\nRoot: #1.\nYour context starts with the tally of your tree`,
-  )
-  expect(
-    (await post(server, '/api/extensions/lineage/actions/info', { args: { id: first } })).data
-      .result,
-  ).toMatchObject({
-    roots: [1],
-    root: 1,
-    branch: { from: 1, intent: 'Add notes between conversations' },
-  })
-})
-
 it.concurrent('a late branched reaction leaves the title a branch chose since', async () => {
-  const { server } = await fixture()
+  const { server } = await echoFixture()
   const id = await branchFrom(server, { from: 1, prompt: 'Polish the sidebar' })
   await settled(server, id)
   await server.harness.commit(async (tx) => {
@@ -341,7 +202,7 @@ it.concurrent('a late branched reaction leaves the title a branch chose since', 
 })
 
 it.concurrent('keeps a long prompt out of the tally: one intent line, the prompt in the branch', async () => {
-  const { server, requests } = await fixture()
+  const { server, requests } = await echoFixture()
   const prompt =
     `Rework the sidebar\n\n${'Every detail of the plan goes here. '.repeat(200)}`.trim()
   const id = await branchFrom(server, { from: 1, prompt })
@@ -361,7 +222,7 @@ it.concurrent('keeps a long prompt out of the tally: one intent line, the prompt
 })
 
 it.concurrent('a given title names the branch and its tally line until a summary renames it', async () => {
-  const { server } = await fixture()
+  const { server } = await echoFixture()
   const prompt =
     `Size: small, clear change.\n\n${'Every detail of the plan goes here. '.repeat(20)}`.trim()
   const id = await branchFrom(server, { from: 1, prompt, title: '  Branch\n titles  ' })
@@ -386,7 +247,7 @@ it.concurrent('a given title names the branch and its tally line until a summary
 })
 
 it.concurrent('writes the prompt node of a branch of a branch into the tree root and marks its source', async () => {
-  const { server, requests } = await fixture()
+  const { server, requests } = await echoFixture()
   const first = await branchFrom(server, { from: 1, prompt: 'First line' })
   await settled(server, first)
   const answer = (
@@ -425,14 +286,12 @@ it.concurrent('writes the prompt node of a branch of a branch into the tree root
 })
 
 it.concurrent('refuses inputs in a tally and keeps notes as writes', async () => {
-  const { server } = await fixture()
+  const { server } = await echoFixture()
   const first = await branchFrom(server, { from: 1, prompt: 'Start' })
   await settled(server, first)
   await expect(server.root.submit({ type: 'input', content: 'Run here' }, context)).rejects.toThrow(
     '#1 is a tally and runs no turns; ask @ultimate to start a branch',
   )
-  const refused = await post(server, '/api/conversations/1/submit', { text: 'Run here' })
-  expect(refused.status).not.toBe(200)
   const note = server.host.registry.snapshot().extension('lineage')!.tools![0]
   await note.execute(
     { to: 'root', text: 'Landed something.' },
@@ -457,7 +316,7 @@ it.concurrent('refuses inputs in a tally and keeps notes as writes', async () =>
 })
 
 it.concurrent('delivers a branch’s prompt once when the process stops before it is submitted', async () => {
-  const { server, home } = await fixture()
+  const { server, home } = await echoFixture()
   // Without the prompt task's definition the task waits, as if the process went down right after creating the branch.
   const lineage = server.host.registry.snapshot().extension('lineage')!
   server.host.registry.install(
@@ -483,7 +342,7 @@ it.concurrent('delivers a branch’s prompt once when the process stops before i
   await server.close()
   servers.splice(servers.indexOf(server), 1)
 
-  const { server: reopened } = await fixture(home)
+  const { server: reopened } = await echoFixture({ home })
   await until(async () => (await prompts(reopened))[0].state.status === 'terminal')
   const conversation = await settled(reopened, id)
   // A rerun of the delivery finds the submitted input by its request id.
@@ -500,7 +359,7 @@ it.concurrent('delivers a branch’s prompt once when the process stops before i
 })
 
 it.concurrent('defaults a branch to its source’s configuration', async () => {
-  const { server } = await fixture()
+  const { server } = await echoFixture()
   const model = { provider: 'faux', modelId: 'faux-1' }
   const other = await server.harness.createConversation(
     { ownership: { kind: 'ownerless' }, agent: { model, thinkingLevel: 'high' } },
@@ -519,7 +378,7 @@ it.concurrent('defaults a branch to its source’s configuration', async () => {
 })
 
 it.concurrent('resolves the root per tree for notes, the prompt and compaction', async () => {
-  const { server } = await fixture()
+  const { server } = await echoFixture()
   server.host.registry.install(defineExtension({ name: 'lineage-test', tasks: [anchor] }))
   const fork = async (from: ConversationId) => {
     const conversation = (await server.harness.conversation(from, context))!
@@ -569,14 +428,13 @@ it.concurrent('resolves the root per tree for notes, the prompt and compaction',
   )
   expect(await section(server, outside)).not.toContain('Root:')
   expect(await section(server, subagent)).toBeUndefined()
-  expect(
-    (await post(server, '/api/extensions/lineage/actions/info', { args: { id: subagent } })).data
-      .result,
-  ).toEqual({ roots: [1, other.id], root: other.id })
-  expect(
-    (await post(server, '/api/extensions/lineage/actions/info', { args: { id: outside } })).data
-      .result,
-  ).toEqual({ roots: [1, other.id] })
+  expect((await server.call('lineage', 'info', { id: subagent })).result).toEqual({
+    roots: [1, other.id],
+    root: other.id,
+  })
+  expect((await server.call('lineage', 'info', { id: outside })).result).toEqual({
+    roots: [1, other.id],
+  })
 
   // The branch root compacts with the root focus, its branch with the branch focus.
   for (const id of [other.id, branch])

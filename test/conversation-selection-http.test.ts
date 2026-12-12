@@ -1,12 +1,12 @@
 import { mkdir, writeFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import { fauxProvider } from '@earendil-works/pi-ai/providers/faux'
 import type { ConversationId } from '@earendil-works/pi-durable'
 import { Family, Profile } from '../shared/conversation-configuration.ts'
 import { writeFamilies } from '../lib/families-settings.ts'
 import { context } from '../server/harness.ts'
-import { fauxServer, post, removeTemp, temp } from './helpers.ts'
+import { fauxServer, post, removeTemp, sharedSource, temp } from './helpers.ts'
 
 const cleanup: (() => Promise<void>)[] = []
 afterEach(async () => {
@@ -30,7 +30,7 @@ async function fixture() {
     },
   })
   const server = await fauxServer({
-    ultimateRoot: resolve('.'),
+    ultimateRoot: await sharedSource(),
     projectRoot,
     userHome,
     home: join(home, 'state'),

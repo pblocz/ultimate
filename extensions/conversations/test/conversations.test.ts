@@ -11,10 +11,11 @@ import {
   fauxServer,
   held,
   post,
-  prepareFauxServer,
+  sharedSource,
   temp,
   until,
 } from '@ultimate/test/helpers.ts'
+import { extensionHarness } from '@ultimate/test/extension-harness.ts'
 import type { ConversationSummary } from '@ultimate/shared/protocol.ts'
 import { context } from '@ultimate/server/harness.ts'
 import { Metadata } from '@ultimate/server/metadata.ts'
@@ -26,15 +27,24 @@ import { currentAnswer, exchangeUser } from '../summary.ts'
 import { Overview } from '../overview.ts'
 import { Branch } from '@ultimate/ext/lineage/api.ts'
 
-type Server = Awaited<ReturnType<typeof fauxServer>>
+type Server = Pick<
+  Awaited<ReturnType<typeof extensionHarness>>,
+  'host' | 'harness' | 'root' | 'extensions' | 'conversations' | 'close'
+> & {
+  url: string
+}
+async function start(...options: Parameters<typeof extensionHarness>): Promise<Server> {
+  const instance = await extensionHarness(...options)
+  return Object.assign(instance, { url: await instance.web() })
+}
 const servers: Server[] = []
 // Tests run concurrently, each on its own server; close them all once the file is done.
 afterAll(async () => {
   await Promise.all(servers.splice(0).map((server) => server.close()))
 })
 
-/** A faux server whose project also enables subagents (for an owned child). */
-async function launch(enable: string[] = []) {
+/** A durable test host with subagents enabled (for an owned child). */
+async function launch(enable: string[] = [], transport = false) {
   const home = await temp('ultimate-conversations-')
   const projectRoot = join(home, 'project')
   await mkdir(join(projectRoot, '.ultimate'), { recursive: true })
@@ -42,15 +52,19 @@ async function launch(enable: string[] = []) {
     join(projectRoot, '.ultimate/settings.json'),
     JSON.stringify({
       summaryModel: 'unavailable/test',
-      extensions: { enable: ['subagents', ...enable] },
+      extensions: {
+        enable: ['subagents', ...enable],
+        disable: transport ? ['update'] : ['web', 'update'],
+      },
     }),
   )
-  const server = await fauxServer({
-    ultimateRoot: resolve('.'),
+  const options = {
+    ultimateRoot: transport ? await sharedSource() : resolve('.'),
     projectRoot,
     userHome: home,
     home: join(home, 'state'),
-  })
+  }
+  const server: Server = transport ? await fauxServer(options) : await start(options)
   servers.push(server)
   const summary = (id: number) => server.conversations().find((item) => item.id === id)
   return {
@@ -123,7 +137,7 @@ it.concurrent('reads concluded IDs from the current transaction without exposing
 })
 
 it.concurrent('tells each top-level conversation about the others in a fixed text', async () => {
-  const { server, home, summary, create, message, render, delegate } = await launch()
+  const { server, home, summary, create, message, render, delegate } = await launch([], true)
   const root = ROOT_CONVERSATION_ID
   const fixed = await render('conversations', root)
   expect(fixed).toMatch(/^Other conversations in this project/)
@@ -334,7 +348,7 @@ it.concurrent('stores the identity at first inputs, durably across forks and reo
   }
   await server.close()
   servers.splice(servers.indexOf(server), 1)
-  const reopened = await fauxServer(options)
+  const reopened = await start(options)
   servers.push(reopened)
   reopened.host.faux!.setResponses([identifiedAfterSystem(id, 'Reopened answer')])
   const continued = (await reopened.harness.conversation(id, context))!
@@ -557,7 +571,7 @@ it.concurrent('projects arbitrary typed inputs, ignores user-role writes, and pr
   }
   await server.close()
   servers.splice(servers.indexOf(server), 1)
-  const reopened = await fauxServer(options)
+  const reopened = await start(options)
   servers.push(reopened)
   expect(reopened.conversations().find((item) => item.id === id)).toMatchObject({
     title: 'Kept title',
@@ -591,22 +605,22 @@ it.concurrent('keeps unmarked Pi input history and makes no metadata writes on a
   }
   await server.close()
   servers.splice(servers.indexOf(server), 1)
-  const prepared = await prepareFauxServer(options)
   const metadataWrites: number[] = []
-  const open = prepared.host.open.bind(prepared.host)
   let stop: (() => void) | undefined
-  prepared.host.open = async (...args) => {
-    const opened = await open(...args)
-    // Subscribe before extension onOpen callbacks reconcile the stored conversations.
-    stop = onCommit(opened.harness, (publication) => {
-      for (const change of publication.changes)
-        if (change.type === 'document' && change.record.kind === Metadata.definition.kind)
-          metadataWrites.push(change.conversationId!)
-    })
-    return opened
-  }
-  const reopened = Object.assign(prepared, await prepared.go())
-  servers.push(reopened as Server)
+  const reopened = await start(options, (prepared) => {
+    const open = prepared.open.bind(prepared)
+    prepared.open = async (...args) => {
+      const opened = await open(...args)
+      // Subscribe before extension onOpen callbacks reconcile the stored conversations.
+      stop = onCommit(opened.harness, (publication) => {
+        for (const change of publication.changes)
+          if (change.type === 'document' && change.record.kind === Metadata.definition.kind)
+            metadataWrites.push(change.conversationId!)
+      })
+      return opened
+    }
+  })
+  servers.push(reopened)
   expect(reopened.conversations().find((item) => item.id === id)).toMatchObject({
     title: 'Existing parser work',
     inputAt: 1000,

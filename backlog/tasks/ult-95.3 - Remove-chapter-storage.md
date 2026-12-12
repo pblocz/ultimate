@@ -1,10 +1,10 @@
 ---
 id: ULT-95.3
 title: Remove chapter storage
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-12T01:14:34Z'
-updated_date: '2026-12-12T12:03:09Z'
+updated_date: '2026-12-12T15:54:56Z'
 labels: []
 milestone: m-7
 dependencies:
@@ -20,6 +20,19 @@ ordinal: 113000
 Remove chapter support from our Ultimate fork. Each project already has one chapter, so keep its existing `state.sqlite` and `trace.sqlite` and remove chapter-specific paths, settings, and runtime behavior. Preserve existing history, conversation IDs, and pending work. Do not build a multi-chapter migration or archive interface. Changes to automation behavior are separate work.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The new build opens both existing SQLite files at the same paths. Check: Reopen a disposable home from the prior build and read a prior trace entry.
+- [ ] #2 Existing conversations keep their IDs and history. Check: Read the same conversations before and after reopen in the agent core tests.
+- [ ] #3 Pending work resumes as before. Check: Leave work queued in the disposable home and verify it completes after reopen.
+- [ ] #4 Chapter creation and switching, the `host.chapter` interface, and chapter selectors are gone. Check: Inspect the host interface and the `pnpm restore --help` output, and run the focused Codemode history tests.
+- [ ] #5 Existing project backups keep their key and backup chain. Check: Run the cloud backup tests with a prior backup record and verify that the next request sends the same key and parent without a `chapter` field.
+- [ ] #6 Reset and restore still use their locks and recover interrupted operations. Check: Run the focused reset and restore tests, including restore by project name and by snapshot ID.
+- [ ] #7 An existing script automation keeps its script and state files at the same paths after restart. Check: Run the focused script automation restart test.
+- [ ] #8 The docs describe one state database per project home and explain why. Check: Read `docs/architecture/core-and-extensions.md` and `docs/running.md`.
+- [ ] #9 No tracked file name or content contains `chapter`, regardless of case, outside `backlog/`. Check: `git grep -in chapter -- . ':!backlog/**'` and `git ls-files -- . ':!backlog/**' | grep -i chapter` both find no matches.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -27,6 +40,58 @@ Remove chapter support from our Ultimate fork. Each project already has one chap
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+The fork still selects a chapter each time it opens a project, although no system in this fork uses more than one chapter. ULT-95.1, Remove unused extensions, already removed Dream and its Chapters menu. The remaining chapter code affects startup, history reads, backups, and automation script paths.
+
+### Outcome
+
+Ultimate opens the existing project databases directly. History, conversation IDs, pending work, the project backup chain, and automation script files stay in place. No tracked reference to chapters remains outside `backlog/` in the Ultimate source repository.
+
+### Approach
+
+Open `<home>/state.sqlite` and `<home>/trace.sqlite` directly. Do not move or rewrite either file for this change. Pi Durable still owns conversation storage and resumes pending work as before.
+
+```mermaid
+flowchart LR
+  host["Ultimate host"]
+  state["Existing state.sqlite"]
+  trace["Existing trace.sqlite"]
+  host -- "Opens at the same path" --> state
+  host -- "Opens at the same path" --> trace
+```
+
+Remove chapter selection, switches, and ID coordination across databases. Remove the `chapter` option from the Codemode history tools and `--chapter` from `pnpm restore`. Keep normal history reads, the current backup key and chain, and the current script paths.
+
+### Scope
+
+**Size:** One branch in the Ultimate source repository. The completed dependency on ULT-95.1 and the v2 refactor milestone stay unchanged.
+
+**Files:**
+- `lib/chapters.ts`, `server/{harness,extensions,project,trace}.ts`, and `scripts/{reset,restore}.ts`: Remove chapter paths and options. Keep storage locks and reset and restore recovery rules.
+- `extensions/{codemode,cloud,automations}/`: Remove chapter-specific behavior, tests, and docs. Keep the cloud status labels that the fork already shows.
+- `test/`: Update the affected chapter, agent core, reset, trace, workspace path, and browser landing tests. Keep coverage for features that stay.
+- `docs/{architecture/core-and-extensions,extensions/server,pi-upstream,running}.md`, `.ultimate/skills/{trace-origin,measure-switch}/`, and `extensions/{coding-workflow,instance,messages,onboarding,recall,subagents,supercoordinator,workspaces}/`: Remove direct references to chapters. The architecture page states that each project home has one state database because this fork does not switch between histories.
+- Other tracked files outside `backlog/` only if the repository search finds a chapter reference. Remove the reference without changing unrelated behavior.
+
+**Non-goals:** No migration, archive, or new runtime check for multiple chapters. No live state edits, backup service deployment, changes to workspace cleanup or onboarding behavior, edits to Backlog history, Git history rewrite, or changes to the parent repository.
+
+**Related tasks:** ULT-95.4, Make automations a generic trigger and action extension, owns changes to how automations work.
+
+### Decisions
+
+1. No system in this fork uses more than one chapter. Do not add a path for multiple chapters. Verify that the target homes match this assumption with a read-only check before rollout. [user]
+2. Remove every reference to chapters from tracked names and contents in the Ultimate source repository, except in `backlog/`. [user]
+
+### Choices I made
+
+- Remove the `chapter` field from the backup request, as the upstream client and its protocol docs do. Use a test service for verification. Report that the private service was not checked live. Cloud backup is disabled on this host.
+- Remove the Codemode option without a special case for its old name. Keep the normal history API and its behavior.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -37,4 +102,6 @@ Remove chapter support from our Ultimate fork. Each project already has one chap
 - Our [`lib/chapters.ts`](../../lib/chapters.ts) keeps the first chapter's databases at the project home and says a home that never switched has no chapter index. [`server/harness.ts`](../../server/harness.ts) opens the active chapter's state. Search for other chapter inputs before removal, including chapter reads in Codemode, agent definition fields, cloud paths, and script paths. Do not remove unrelated features that use those paths.
 - Upstream first [removed chapter support on 8 December](https://github.com/HazAT/ultimate/commit/e0ff0b7fd), then [added its automatic startup upgrade on 11 December](https://github.com/HazAT/ultimate/commit/82dd1dfba). See the [upgrade guide](https://github.com/HazAT/ultimate/blob/5e8abb3d2/migrations/2026.12.0-v2.md) and [migration skill](https://github.com/HazAT/ultimate/blob/5e8abb3d2/skills/migrate-to-v2/SKILL.md). Upstream's support for older chapters, removed plans, and dropped script automations is not our requested scope.
 - Apply [Core and extensions](../../docs/architecture/core-and-extensions.md). Keep the Pi Durable store and preserve history, IDs, and pending work. The intended removal is our chapter layer, not SQLite or Pi Durable's own migrations.
+
+Approved by the user on 2026-12-12 in #131728 (card 1836). The user confirmed that no system in this fork uses more than one chapter and required zero chapter references in the tracked Ultimate source outside the Backlog records. Rejected: migrate, archive, or add runtime handling for multiple chapters, because no deployment of this fork has them. The already recorded dependency, ULT-95.1 Remove unused extensions, is Done. No milestone or dependency change, and no follow-up task.
 <!-- SECTION:NOTES:END -->

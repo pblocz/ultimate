@@ -4,7 +4,8 @@ import { fauxAssistantMessage } from '@earendil-works/pi-ai/providers/faux'
 import { ProviderDoc, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { TaskId } from '@earendil-works/pi-durable'
 import { context } from '@ultimate/server/harness.ts'
-import { fauxServer, post, seedTally, sourceCopy, temp } from '@ultimate/test/helpers.ts'
+import { seedTally } from '@ultimate/test/helpers.ts'
+import { fixture } from './lineage-fixture.ts'
 
 /**
  * A manual compaction asks lineage for the summary first. That request must carry the conversation's provider
@@ -12,8 +13,7 @@ import { fauxServer, post, seedTally, sourceCopy, temp } from '@ultimate/test/he
  * one-shot call out of the chat's continuation and cache.
  */
 it('carries the conversation session on the pre-compaction summary', async () => {
-  const home = await temp()
-  const server = await fauxServer({ ultimateRoot: await sourceCopy(home), home, userHome: home })
+  const { server } = await fixture()
   try {
     const id = ROOT_CONVERSATION_ID
     await seedTally(server.harness)
@@ -33,8 +33,8 @@ it('carries the conversation session on the pre-compaction summary', async () =>
       },
     ])
     const before = server.host.faux!.state.callCount
-    const compact = await post(server, '/api/extensions/lineage/actions/compact', { args: { id } })
-    const taskId = compact.data.result.taskId as TaskId
+    const compact = await server.call('lineage', 'compact', { id })
+    const { taskId } = compact.result as { taskId: TaskId }
     expect((await server.harness.waitForTask(taskId, context)).state.outcome.status).toBe(
       'completed',
     )

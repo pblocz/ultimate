@@ -12,11 +12,12 @@ import { applyImmutable } from '@earendil-works/chord/delta'
 import type { Op } from '@earendil-works/chord/delta'
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { ConversationId, ConversationView, Harness, Tx } from '@earendil-works/pi-durable'
-import { afterAll, vi } from 'vitest'
+import { afterAll, inject, vi } from 'vitest'
 import { ProjectTrustStore } from '@earendil-works/pi-coding-agent'
 import { fauxProvider } from '@earendil-works/pi-ai/providers/faux'
 import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
 import { Tally } from '../extensions/lineage/server.ts'
+import { writeTextAtomically } from '../lib/json-file.ts'
 import { context } from '../server/harness.ts'
 import { createServer, prepareServer } from '../server/main.ts'
 import type { ServerOptions } from '../server/main.ts'
@@ -179,9 +180,7 @@ export async function copyApis(root: string) {
       await cp(contract, join(root, 'extensions', name, file))
     }
 }
-export async function sourceCopy(parent: string) {
-  await mkdir(parent, { recursive: true })
-  const root = await temp('source-', parent)
+async function copySource(root: string) {
   await cp(resolve('.'), root, {
     recursive: true,
     filter: (path) =>
@@ -203,7 +202,41 @@ export async function sourceCopy(parent: string) {
         "plugins: [react(), tailwindcss(), { name: 'test:lazy-deps', configResolved(config) { config.optimizeDeps.include = [] } }],",
       ),
   )
+}
+
+export async function sourceCopy(parent: string) {
+  await mkdir(parent, { recursive: true })
+  const root = await temp('source-', parent)
+  await copySource(root)
   new ProjectTrustStore(join(parent, '.ultimate')).set(root, true)
+  return root
+}
+
+/** One copy for the test run. Give each server a separate project, user home, and state directory. */
+export async function sharedSource() {
+  const directory = inject('sharedSourceDirectory')
+  const root = join(directory, 'source')
+  const outcome = join(directory, 'outcome')
+  const owner = await mkdir(root).then(
+    () => true,
+    (error: NodeJS.ErrnoException) => {
+      if (error.code !== 'EEXIST') throw error
+      return false
+    },
+  )
+  if (owner) {
+    try {
+      await copySource(root)
+    } catch (error) {
+      await writeTextAtomically(outcome, String(error))
+      throw error
+    }
+    await writeTextAtomically(outcome, '')
+  } else {
+    await until(() => existsSync(outcome))
+    const error = await readFile(outcome, 'utf8')
+    if (error) throw new Error(`Shared test source copy failed: ${error}`)
+  }
   return root
 }
 /**

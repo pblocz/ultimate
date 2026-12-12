@@ -1,5 +1,5 @@
 import { mkdir, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import {
   fauxAssistantMessage,
@@ -13,7 +13,8 @@ import { Subagents } from '../extensions/subagents/api.ts'
 import { writeFamilies } from '../lib/families-settings.ts'
 import { Metadata } from '../server/metadata.ts'
 import { context } from '../server/harness.ts'
-import { prepareFauxServer, sourceCopy, temp, removeTemp, until } from './helpers.ts'
+import { temp, removeTemp, until } from './helpers.ts'
+import { extensionHarness } from './extension-harness.ts'
 
 const cleanup: (() => Promise<void>)[] = []
 afterEach(async () => {
@@ -24,48 +25,28 @@ const definition = (body: string, tools = 'read, write') =>
 async function fixture(onTool?: (file: string) => Promise<void>, disable: string[] = []) {
   const home = await temp('ultimate-profile-prompt-')
   cleanup.push(() => removeTemp(home))
-  const source = await sourceCopy(home)
   const projectRoot = join(home, 'workspace')
   const userHome = join(home, 'user')
-  const probe = join(projectRoot, '.ultimate/extensions/profile-probe')
-  await mkdir(probe, { recursive: true })
+  await mkdir(projectRoot)
   await mkdir(join(userHome, '.ultimate/agents'), { recursive: true })
   await writeFile(
     join(userHome, '.ultimate/settings.json'),
     JSON.stringify({
       summaryModel: 'unavailable/test',
-      extensions: { disable: ['update', ...disable] },
+      extensions: { disable: ['web', 'update', ...disable] },
     }),
   )
   const file = join(userHome, '.ultimate/agents/helper.md')
   await writeFile(file, definition('Persona A instructions.'))
   await writeFile(join(projectRoot, 'shared.txt'), 'Shared file contents')
-  await writeFile(
-    join(probe, 'server.ts'),
-    `
-import { defineExtension } from '@earendil-works/pi-durable'
-let port
-export default host => {
-  port = host.channelHost()
-  return defineExtension({ name: 'profile-probe' })
-}
-export const actions = {
-  create: input => port.conversations.create(input),
-  configure: ({ id, change }) => port.conversations.configure(id, change),
-}
-`,
-  )
-  const server = await prepareFauxServer({
-    ultimateRoot: source,
+  const server = await extensionHarness({
+    ultimateRoot: resolve('.'),
     projectRoot,
     userHome,
     home: join(home, 'state'),
     faux: fauxProvider({ models: [{ id: 'faux-1' }, { id: 'faux-2', reasoning: true }] }),
   })
-  cleanup.push(async () => {
-    await server.vite.watcher.close()
-    await server.close()
-  })
+  cleanup.push(() => server.close())
   const requests: { system: string; role: string; sections: Record<string, string | null> }[] = []
   const respond: FauxResponseFactory = async (request) => {
     server.host.faux!.appendResponses([respond])
@@ -92,16 +73,13 @@ export const actions = {
     return fauxAssistantMessage('Answered')
   }
   server.host.faux!.setResponses([respond])
-  const opened = await server.go()
-  const invoke = (action: string, args: object) =>
-    server.extensions.invoke('profile-probe', action, args as never, new AbortController().signal)
-  const create = async (input: object = {}) =>
-    (await invoke('create', input)) as { id: ConversationId }
+  const create = async (input: Parameters<typeof server.channel.conversations.create>[0] = {}) =>
+    server.channel.conversations.create(input) as Promise<{ id: ConversationId }>
   const ask = async (id: ConversationId, text: string) => {
-    const conversation = (await opened.harness.conversation(id, context))!
+    const conversation = (await server.harness.conversation(id, context))!
     await (await conversation.submit({ type: 'input', content: text }, context)).wait(context)
   }
-  return { server, opened, file, requests, create, ask, invoke }
+  return { server, opened: server, file, requests, create, ask }
 }
 
 it('composes selected instructions, refreshes only at the next turn, and retains model and tool choices', async () => {

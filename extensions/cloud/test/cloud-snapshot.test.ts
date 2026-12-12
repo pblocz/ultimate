@@ -23,8 +23,8 @@ async function contentHash(path: string) {
     .digest('hex')
 }
 
-const commit = async (repo: string, branch: string, message: string) => {
-  const parent = await git(repo, 'rev-parse', branch)
+const commit = async (repo: string, branch: string, message: string, from?: string) => {
+  const parent = from ?? (await git(repo, 'rev-parse', branch))
   const oid = await git(
     repo,
     '-c',
@@ -75,30 +75,46 @@ beforeAll(async () => {
     '-m',
     'root',
   )
-  for (const name of ['ff', 'diverged', 'behind', 'checked'])
-    await git(source, 'branch', `ultimate/${name}`)
+  const root = await tip(source, 'main')
+  await Promise.all(
+    ['ff', 'diverged', 'behind', 'checked'].map((name) =>
+      git(source, 'update-ref', `refs/heads/ultimate/${name}`, root),
+    ),
+  )
   await git(source, 'clone', '--quiet', source, target)
   await git(target, 'fetch', '--quiet', 'origin', 'refs/heads/ultimate/*:refs/heads/ultimate/*')
-  // The source moves on; the target writes its own history on two branches and checks one out.
-  await git(source, 'branch', 'ultimate/new')
-  await commit(source, 'ultimate/new', 'new')
-  for (const name of ['ff', 'diverged', 'checked']) await commit(source, `ultimate/${name}`, name)
-  await commit(target, 'ultimate/diverged', 'local')
-  await commit(target, 'ultimate/behind', 'ahead')
-  await commit(target, 'main', 'local main')
+  // The commands touch different refs. Build the two histories without a separate lookup for each parent.
+  const [, local] = await Promise.all([
+    Promise.all(
+      ['new', 'ff', 'diverged', 'checked'].map((name) =>
+        commit(source, `ultimate/${name}`, name, root),
+      ),
+    ),
+    Promise.all([
+      commit(target, 'main', 'local main', root),
+      commit(target, 'ultimate/diverged', 'local', root),
+      commit(target, 'ultimate/behind', 'ahead', root),
+    ]),
+  ])
   await git(target, 'worktree', 'add', '--quiet', worktree, 'ultimate/checked')
-  for (const ref of ['main', 'ultimate/diverged', 'ultimate/behind', 'ultimate/checked'])
-    before[ref] = await tip(target, ref)
+  Object.assign(before, {
+    main: local[0],
+    'ultimate/diverged': local[1],
+    'ultimate/behind': local[2],
+    'ultimate/checked': root,
+  })
 
   // An open writer with uncheckpointed WAL frames: the copy must still be consistent and complete. The random
   // blob compresses to more than one 16 MiB chunk.
   database = join(await temp('ultimate-snapshot-home-'), 'state.sqlite')
   writer = new DatabaseSync(database)
   writer.exec(`PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0;
-    CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT); CREATE TABLE blobs (data BLOB);`)
+    CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT); CREATE TABLE blobs (data BLOB);
+    BEGIN;`)
   const note = writer.prepare('INSERT INTO notes (body) VALUES (?)')
   for (let i = 0; i < 500; i++) note.run(`note ${i}`)
   writer.prepare('INSERT INTO blobs VALUES (?)').run(randomBytes(17 * 1024 * 1024))
+  writer.exec('COMMIT')
   progress = []
   manifest = await uploadSnapshot({
     ...remote,

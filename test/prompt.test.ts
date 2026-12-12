@@ -4,7 +4,23 @@ import { expect, it, vi } from 'vitest'
 import { fauxAssistantMessage } from '@earendil-works/pi-ai/providers/faux'
 import { context } from '../server/harness.ts'
 import { Profile } from '../extensions/subagents/api.ts'
-import { fauxServer, post, temp, removeTemp, until } from './helpers.ts'
+import { sharedSource, temp, removeTemp, until } from './helpers.ts'
+import { extensionHarness } from './extension-harness.ts'
+
+async function fixture(home: string, projectRoot: string, watchSources = false) {
+  await mkdir(join(home, '.ultimate'), { recursive: true })
+  await writeFile(
+    join(home, '.ultimate/settings.json'),
+    JSON.stringify({ extensions: { disable: ['web', 'update'] } }),
+  )
+  return extensionHarness({
+    ultimateRoot: watchSources ? await sharedSource() : resolve('.'),
+    projectRoot,
+    userHome: home,
+    home: join(home, 'state'),
+    watchSources,
+  })
+}
 
 it('renders only enabled guidance and adds the self skill live', async () => {
   const home = await temp()
@@ -26,12 +42,7 @@ it('renders only enabled guidance and adds the self skill live', async () => {
   await mkdir(join(projectRoot, '.ultimate'), { recursive: true })
   const settings = join(projectRoot, '.ultimate/settings.json')
   await writeFile(settings, JSON.stringify({ extensions: { disable: ['self'] } }))
-  const server = await fauxServer({
-    ultimateRoot: resolve('.'),
-    projectRoot,
-    userHome: home,
-    home: join(home, 'state'),
-  })
+  const server = await fixture(home, projectRoot, true)
   try {
     async function render(cwd = projectRoot, useEnv = true) {
       const agent = await server.root.agent(context)
@@ -58,7 +69,7 @@ it('renders only enabled guidance and adds the self skill live', async () => {
     expect(withoutSelf.skills ?? '').not.toContain('<name>maintain-ultimate</name>')
 
     await writeFile(settings, '{}')
-    server.vite.watcher.emit('change', settings)
+    server.vite!.watcher.emit('change', settings)
     await until(() => !!server.host.registry.snapshot().extension('self'))
     const withSelf = await render()
     // Self guidance is a skill: the prompt lists its name and description, not its procedure.
@@ -119,7 +130,7 @@ it('renders only enabled guidance and adds the self skill live', async () => {
   }
 })
 
-async function renderPrompt(server: Awaited<ReturnType<typeof fauxServer>>, key: string) {
+async function renderPrompt(server: Awaited<ReturnType<typeof fixture>>, key: string) {
   const section = server.host.registry
     .snapshot()
     .extension('prompt')!
@@ -135,7 +146,7 @@ async function renderPrompt(server: Awaited<ReturnType<typeof fauxServer>>, key:
 }
 
 /** The same section for an agent with no tools: no `read`, no `bash`, so it can open no skill file. */
-async function renderWithoutTools(server: Awaited<ReturnType<typeof fauxServer>>, key: string) {
+async function renderWithoutTools(server: Awaited<ReturnType<typeof fixture>>, key: string) {
   const section = server.host.registry
     .snapshot()
     .extension('prompt')!
@@ -162,12 +173,7 @@ it('renders linked shared AGENTS.md from the Ultimate user directory once with w
     await writeFile(join(shared, 'AGENTS.md'), guidance)
     await symlink(join(shared, 'AGENTS.md'), join(userDir, 'AGENTS.md'))
     await writeFile(join(projectRoot, 'AGENTS.md'), 'Workspace test guidance.')
-    const server = await fauxServer({
-      ultimateRoot: resolve('.'),
-      projectRoot,
-      userHome: home,
-      home: join(home, 'state'),
-    })
+    const server = await fixture(home, projectRoot)
     try {
       const projectContext = await renderPrompt(server, 'project_context')
       expect(projectContext?.split(guidance)).toHaveLength(2)
@@ -195,12 +201,7 @@ it('lists the asd-ste100 skill from the shared skills link without loading its b
       `---\nname: asd-ste100\ndescription: Read before writing documentation or long prose.\n---\n${body}\n`,
     )
     await symlink(sharedSkills, join(userDir, 'skills'))
-    const server = await fauxServer({
-      ultimateRoot: resolve('.'),
-      projectRoot,
-      userHome: home,
-      home: join(home, 'state'),
-    })
+    const server = await fixture(home, projectRoot)
     try {
       const skills = await renderPrompt(server, 'skills')
       expect(skills).toContain('<name>asd-ste100</name>')
@@ -238,12 +239,7 @@ it('carries the body of a skill marked always, and only where the persona lists 
       join(home, '.ultimate/agents/plain.md'),
       '---\nname: plain\ndescription: Narrow persona\nskills: [on-demand]\n---\nFollow the persona.\n',
     )
-    const server = await fauxServer({
-      ultimateRoot: resolve('.'),
-      projectRoot,
-      userHome: home,
-      home: join(home, 'state'),
-    })
+    const server = await fixture(home, projectRoot)
     try {
       const skills = await renderPrompt(server, 'skills')
       // The body is in the prompt, and the skill is not listed for a read as well.
@@ -256,10 +252,8 @@ it('carries the body of a skill marked always, and only where the persona lists 
       expect(skills).not.toContain('Never in the prompt.')
 
       server.host.faux!.setResponses([fauxAssistantMessage('Seen.')])
-      expect((await post(server, '/api/conversations/1/submit', { text: 'Hello' })).status).toBe(
-        202,
-      )
-      await server.harness.waitForIdle(context)
+      const input = await server.root.submit({ type: 'input', content: 'Hello' }, context)
+      expect(await input.wait(context)).toMatchObject({ status: 'done' })
       const { items } = await server.root.entries({}, 100, undefined, context)
       const system = items.find((row) => row.kind === 'pi.system')?.model?.[0]
       expect(system).toMatchObject({
@@ -315,12 +309,7 @@ it('uses a short capability discovery pointer instead of listing disabled buildi
       join(projectRoot, '.ultimate/settings.json'),
       JSON.stringify({ extensions: { disable: ['self', 'sounds', 'codemode'] } }),
     )
-    const server = await fauxServer({
-      ultimateRoot: resolve('.'),
-      projectRoot,
-      userHome: home,
-      home: join(home, 'state'),
-    })
+    const server = await fixture(home, projectRoot)
     try {
       const blocks = await renderPrompt(server, 'building_blocks')
       expect(blocks).toBeTruthy()

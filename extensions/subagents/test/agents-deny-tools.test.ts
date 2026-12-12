@@ -1,17 +1,33 @@
 // Load the faux provider's token-pacing mock before server modules.
-import { fauxServer, sourceCopy, temp } from '@ultimate/test/helpers.ts'
+import { fauxProvider } from '@earendil-works/pi-ai/providers/faux'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
 import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
 import { ModelRuntime } from '@earendil-works/pi-coding-agent'
-import { expect, it } from 'vitest'
+import { CodingTools } from '@earendil-works/pi-durable/tools'
+import { afterEach, expect, it } from 'vitest'
 import { discoverAgents, parseDefinition, parseOverlay } from '@ultimate/lib/agents.ts'
+import { prepareHarness } from '@ultimate/server/harness.ts'
+import type { OpenHost } from '@ultimate/server/harness.ts'
+import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { context } from '@ultimate/server/harness.ts'
+import { emit } from '@ultimate/server/events.ts'
+import { Metadata } from '@ultimate/server/metadata.ts'
+import { idleNeed, removeTemp, temp } from '@ultimate/test/helpers.ts'
+import instance from '@ultimate/ext/instance/server.ts'
+import subagents from '../server.ts'
 import { Subagents } from '../api.ts'
 
 const definition = (fields: string) =>
   `---\nname: restricted\ndescription: Restricted helper\n${fields}\n---\nDo the assigned work.\n`
+
+const opened: OpenHost[] = []
+const directories: string[] = []
+afterEach(async () => {
+  for (const host of opened.splice(0)) await host.close()
+  for (const path of directories.splice(0)) await removeTemp(path)
+})
 
 it('parses denyTools as a string list without validating names', async () => {
   const modelRuntime = await ModelRuntime.create()
@@ -77,10 +93,15 @@ it('replaces the definition skill list with the overlay list, including an empty
   }
 })
 
-it('denies instance to children with inherited or explicit tools without changing the parent', async () => {
-  const home = await temp('ultimate-deny-child-')
-  const root = await sourceCopy(home)
+/** The subagents extension over one project, with the tools a parent and its children choose from. */
+async function fixture() {
+  const path = await temp('ultimate-deny-child-')
+  directories.push(path)
+  const root = join(path, 'root')
+  const home = join(path, 'home')
   await mkdir(join(home, '.ultimate/agents'), { recursive: true })
+  await mkdir(join(root, '.ultimate'), { recursive: true })
+  // Children choose their tools from the definition alone, or from the list it names.
   for (const name of ['inherited', 'explicit'])
     await writeFile(
       join(home, `.ultimate/agents/${name}.md`),
@@ -92,50 +113,87 @@ it('denies instance to children with inherited or explicit tools without changin
     join(root, '.ultimate/settings.json'),
     JSON.stringify({ summaryModel: 'unavailable/test' }),
   )
-  const server = await fauxServer({ ultimateRoot: root, home: join(home, 'state'), userHome: home })
-  try {
-    const route: FauxResponseFactory = (transcript) => {
-      server.host.faux!.appendResponses([route])
-      const last = transcript.messages.findLast((message) => message.role !== 'system')!
-      if (
-        last.role === 'user' &&
-        typeof last.content === 'string' &&
-        last.content.startsWith('CALL ')
+  const prepared = await prepareHarness({
+    ultimateRoot: root,
+    projectRoot: root,
+    userHome: home,
+    home: join(home, 'state'),
+    faux: fauxProvider(),
+  })
+  prepared.registry.install(CodingTools)
+  const onOpen: (() => Promise<void>)[] = []
+  const onClose: (() => Promise<void>)[] = []
+  let open: OpenHost | undefined
+  const host = {
+    ...prepared,
+    projectSettings: async () => ({}),
+    agentFolders: () => [],
+    harness: () => open!.harness,
+    metadata: Metadata,
+    implement: () => {},
+    need: idleNeed,
+    want: () => undefined,
+    resource: (_key: string, create: () => unknown) => create(),
+    extensions: () => [],
+    notice: () => {},
+    onOpen: (callback: () => Promise<void>) => void onOpen.push(callback),
+    onClose: (callback: () => Promise<void>) => void onClose.push(callback),
+    emit,
+  } as unknown as ExtensionHost
+  prepared.registry.install(instance(host))
+  prepared.registry.install(subagents(host))
+  open = await prepared.open()
+  const close = open.close.bind(open)
+  open.close = async () => {
+    for (const callback of onClose) await callback()
+    await close()
+  }
+  for (const callback of onOpen) await callback()
+  opened.push(open)
+  return { opened: open, faux: prepared.faux! }
+}
+
+it('denies instance to children with inherited or explicit tools without changing the parent', async () => {
+  const { opened: host, faux } = await fixture()
+  const route: FauxResponseFactory = (transcript) => {
+    faux.appendResponses([route])
+    const last = transcript.messages.findLast((message) => message.role !== 'system')!
+    if (
+      last.role === 'user' &&
+      typeof last.content === 'string' &&
+      last.content.startsWith('CALL ')
+    )
+      return fauxAssistantMessage([fauxToolCall('subagent', JSON.parse(last.content.slice(5)))], {
+        stopReason: 'toolUse',
+      })
+    return fauxAssistantMessage('Finished')
+  }
+  faux.setResponses([route])
+  const parentTools = (await host.root.agent(context)).tools.map((tool) => tool.name)
+  expect(parentTools).toContain('instance')
+  for (const name of ['inherited', 'explicit']) {
+    await (
+      await host.root.submit(
+        {
+          type: 'input',
+          content: `CALL ${JSON.stringify({ action: 'start', agent: name, task: 'Inspect tools' })}`,
+        },
+        context,
       )
-        return fauxAssistantMessage([fauxToolCall('subagent', JSON.parse(last.content.slice(5)))], {
-          stopReason: 'toolUse',
-        })
-      return fauxAssistantMessage('Finished')
-    }
-    server.host.faux!.setResponses([route])
-    const parentTools = (await server.root.agent(context)).tools.map((tool) => tool.name)
-    expect(parentTools).toContain('instance')
-    for (const name of ['inherited', 'explicit']) {
-      await (
-        await server.root.submit(
-          {
-            type: 'input',
-            content: `CALL ${JSON.stringify({ action: 'start', agent: name, task: 'Inspect tools' })}`,
-          },
-          context,
-        )
-      ).wait(context)
-      const index = await server.harness.snapshot(Subagents, server.root.id, context)
-      const record = Object.values(index!.agents).find((child) => child.agent === name)
-      expect(record).toBeDefined()
-      const child = (await server.harness.conversation(record!.conversationId, context))!
-      const tools = (await child.agent(context)).tools.map((tool) => tool.name)
-      expect(tools).toContain('read')
-      expect(tools).not.toContain('instance')
-      expect(tools).not.toContain('subagent')
-      expect(tools).toEqual(
-        name === 'explicit'
-          ? parentTools.filter((tool) => ['read', 'agent_message'].includes(tool))
-          : parentTools.filter((tool) => !['instance', 'subagent'].includes(tool)),
-      )
-      expect((await server.root.agent(context)).tools.map((tool) => tool.name)).toEqual(parentTools)
-    }
-  } finally {
-    await server.close()
+    ).wait(context)
+    const index = await host.harness.snapshot(Subagents, host.root.id, context)
+    const record = Object.values(index!.agents).find((child) => child.agent === name)
+    expect(record).toBeDefined()
+    const child = (await host.harness.conversation(record!.conversationId, context))!
+    const tools = (await child.agent(context)).tools.map((tool) => tool.name)
+    expect(tools).toContain('read')
+    expect(tools).not.toContain('instance')
+    expect(tools).not.toContain('subagent')
+    expect(tools).toEqual(
+      name === 'explicit'
+        ? parentTools.filter((tool) => ['read', 'agent_message'].includes(tool))
+        : parentTools.filter((tool) => !['instance', 'subagent'].includes(tool)),
+    )
+    expect((await host.root.agent(context)).tools.map((tool) => tool.name)).toEqual(parentTools)
   }
 })

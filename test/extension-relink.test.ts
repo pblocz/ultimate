@@ -1,12 +1,27 @@
 import { mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { afterAll, expect, it } from 'vitest'
-import { fauxServer, removeTemp, temp, until } from './helpers.ts'
+import { removeTemp, sharedSource, temp, until } from './helpers.ts'
+import { extensionHarness } from './extension-harness.ts'
 
 const homes: string[] = []
 afterAll(async () => {
   for (const home of homes.splice(0)) await removeTemp(home)
 })
+
+async function start(home: string, projectRoot: string) {
+  await writeFile(
+    join(home, '.ultimate/settings.json'),
+    JSON.stringify({ extensions: { disable: ['web', 'update'] } }),
+  )
+  return extensionHarness({
+    ultimateRoot: await sharedSource(),
+    projectRoot,
+    userHome: home,
+    home: join(home, 'state'),
+    watchSources: true,
+  })
+}
 
 async function target(home: string, folder: string, answer: string) {
   const dir = join(home, folder, 'linked')
@@ -28,12 +43,7 @@ it('loads a linked extension from its new target after the link is repointed and
   const link = join(home, '.ultimate/extensions/linked')
   await mkdir(join(home, '.ultimate/extensions'), { recursive: true })
   await symlink(await target(home, 'a', 'A'), link)
-  const server = await fauxServer({
-    ultimateRoot: resolve('.'),
-    projectRoot,
-    userHome: home,
-    home: join(home, 'state'),
-  })
+  const server = await start(home, projectRoot)
   try {
     const which = () => server.extensions.action('linked', 'which')?.({}, {} as never)
     expect(await which()).toBe('A')
@@ -71,12 +81,7 @@ export default { name: 'linked' }
   )
   await mkdir(join(home, '.ultimate/extensions'), { recursive: true })
   await symlink(dir, join(home, '.ultimate/extensions/linked'))
-  const server = await fauxServer({
-    ultimateRoot: resolve('.'),
-    projectRoot,
-    userHome: home,
-    home: join(home, 'state'),
-  })
+  const server = await start(home, projectRoot)
   try {
     const which = () => server.extensions.action('linked', 'which')?.({}, {} as never)
     expect(await which()).toBe('A')

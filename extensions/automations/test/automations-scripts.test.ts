@@ -1,5 +1,5 @@
 import { mkdir, writeFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { afterAll, expect, it } from 'vitest'
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
 import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
@@ -11,7 +11,7 @@ import type { Automation } from '../types.ts'
 import { Automations } from '../server.ts'
 import { context } from '@ultimate/server/harness.ts'
 import { UiState } from '@ultimate/server/ui-state.ts'
-import { fauxServer, held, removeTemp, temp, until } from '@ultimate/test/helpers.ts'
+import { fauxServer, held, removeTemp, sharedSource, temp, until } from '@ultimate/test/helpers.ts'
 
 const homes: string[] = []
 const servers: Awaited<ReturnType<typeof fauxServer>>[] = []
@@ -49,7 +49,7 @@ it('retains the newest output within both line and byte limits', () => {
   expect(trimLog('progress\n')).toBe('progress\n')
 })
 
-it('stops a paused or deleted automation’s watcher, which can neither resume nor recreate it', async () => {
+it('stops watchers when the owner or an extension pauses or deletes their automations', async () => {
   // Regression: an owner deleted a script automation while its watcher was mid-turn; the watcher read "Unknown
   // automation", created it again with a new watcher, and that chain repeated five times. Watchers also resumed
   // automations their owner had just paused.
@@ -57,14 +57,17 @@ it('stops a paused or deleted automation’s watcher, which can neither resume n
   homes.push(home)
   const definitions = join(home, '.ultimate/agents')
   await mkdir(definitions, { recursive: true })
-  await mkdir(join(home, 'project'))
+  const projectRoot = join(home, 'project')
+  const folder = join(projectRoot, '.ultimate/extensions/prs')
+  await mkdir(folder, { recursive: true })
+  await writeFile(join(folder, 'server.ts'), consumer)
   await writeFile(
     join(definitions, 'watcher.md'),
     '---\nname: watcher\ndescription: Test\nmodel: faux/faux-1\ntools: [automation]\n---\nShort.\n',
   )
   const server = await fauxServer({
-    ultimateRoot: resolve('.'),
-    projectRoot: join(home, 'project'),
+    ultimateRoot: await sharedSource(),
+    projectRoot,
     userHome: home,
     home: join(home, 'state'),
   })
@@ -131,50 +134,10 @@ it('stops a paused or deleted automation’s watcher, which can neither resume n
     enabled: false,
     script: { state: 'stopped' },
   })
-})
 
-// A project extension outside the clone cannot import api.ts; the token is its name, which is all `want` needs.
-const consumer = `
-import { defineExtension } from '@earendil-works/pi-durable'
-const Automations = { name: 'automations' }
-export default () => defineExtension({ name: 'prs' })
-export const actions = {
-  call: async ({ method, id }, { host }) => {
-    const automations = host.want(Automations)
-    if (!automations) return 'missing'
-    try { return await automations[method](id) } catch (error) { return String(error) }
-  },
-}`
-
-it('lets a project extension read, pause and resume an automation through the service', async () => {
-  const home = await temp('ultimate-automations-service-')
-  homes.push(home)
-  const projectRoot = join(home, 'project')
-  const definitions = join(home, '.ultimate/agents')
-  await mkdir(definitions, { recursive: true })
-  await writeFile(
-    join(definitions, 'watcher.md'),
-    '---\nname: watcher\ndescription: Test\nmodel: faux/faux-1\ntools: []\n---\nShort.\n',
-  )
-  const folder = join(projectRoot, '.ultimate/extensions/prs')
-  await mkdir(folder, { recursive: true })
-  await writeFile(join(folder, 'server.ts'), consumer)
-  const server = await fauxServer({
-    ultimateRoot: resolve('.'),
-    projectRoot,
-    userHome: home,
-    home: join(home, 'state'),
-  })
-  servers.push(server)
-  const caller = await server.harness.createConversation(
-    { ownership: { kind: 'ownerless' } },
-    context,
-  )
-  const sub = (await server.extensions.invoke(
-    'automations',
+  const sub = (await invoke(
     'create',
     { name: 'Watch', ask: 'Watch ship/* PRs', once: false },
-    new AbortController().signal,
     caller.id,
   )) as Automation
   await until(() => !!server.extensions.action('prs', 'call'))
@@ -206,3 +169,16 @@ it('lets a project extension read, pause and resume an automation through the se
     wants: ['prs'],
   })
 })
+
+// A project extension outside the clone cannot import api.ts; the token is its name, which is all `want` needs.
+const consumer = `
+import { defineExtension } from '@earendil-works/pi-durable'
+const Automations = { name: 'automations' }
+export default () => defineExtension({ name: 'prs' })
+export const actions = {
+  call: async ({ method, id }, { host }) => {
+    const automations = host.want(Automations)
+    if (!automations) return 'missing'
+    try { return await automations[method](id) } catch (error) { return String(error) }
+  },
+}`

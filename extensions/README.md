@@ -90,7 +90,10 @@ A built-in extension keeps its own tests in `extensions/<name>/test/`:
 
 - `test/*.test.ts`: fast tests, in-process on scripted model responses; no real waits, no spawned processes.
 - `test/web/*.test.ts`: fast tests of its browser code (type-checked with the web project).
-- `test/e2e/*.test.ts`: tests that spawn processes or drive a browser.
+- `test/e2e/*.test.ts`: tests that need real restarts, multiple servers, spawned processes, or a browser.
+
+Follow the [fast test policy](../docs/testing.md). Avoid full server starts and use at most one per extension's
+fast suite. Share source copies only when tests do not modify them. Target less than 10 seconds per extension.
 
 `pnpm test extensions/<name>/` runs one extension's fast tests and `pnpm test:e2e extensions/<name>/` its e2e tests;
 `pnpm test` and `pnpm test:e2e` run every extension's with the core's. Tests import the shared helpers and fixtures
