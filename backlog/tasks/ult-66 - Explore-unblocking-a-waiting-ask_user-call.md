@@ -1,10 +1,10 @@
 ---
 id: ULT-66
 title: Explore unblocking a waiting ask_user call
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-07T23:36:14Z'
-updated_date: '2026-12-12T02:29:15Z'
+updated_date: '2026-12-12T03:04:45Z'
 labels:
   - questions
   - automations
@@ -28,13 +28,13 @@ Context: after ULT-64, an automation run can call `ask_user`. The call waits up 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `ask_user` with `wait: false` returns a result naming the message id and does not park: the run reaches its next tool round without an answer. Check: `pnpm test extensions/messages/`.
-- [ ] #2 The card of a `wait: false` call stays open, and its answer reaches the asker as an input reading `Answer to message N:`, with no second card. Check: `pnpm test extensions/messages/`.
-- [ ] #3 A call without `wait` parks as today: the existing `timeout` and expiry tests pass unchanged. Check: `pnpm test extensions/messages/`.
-- [ ] #4 A card asked with `wait: false` does not hold its run open: the run ends its turn normally, and the next fire starts a run instead of being recorded `skipped`. Check: `pnpm test extensions/automations/`.
-- [ ] #5 A Codemode script can ask with `wait: false` and continue; a waiting call from a script is still refused, and its message names `wait: false`. Check: `pnpm test extensions/messages/`.
-- [ ] #6 The tool description, the messages prompt section and the `message-decisions` skill state the flag, its default, and that an unanswered card is not approval. `extensions/messages/README.md` gives the default, the script rule and the answer path. `extensions/automations/README.md` says a card asked with `wait: false` does not hold the schedule, and that its later answer is an ordinary turn in the run's conversation rather than a new run result. Check: read the files.
-- [ ] #7 `pnpm check` passes.
+- [x] #1 `ask_user` with `wait: false` returns a result naming the message id and does not park: the run reaches its next tool round without an answer. Check: `pnpm test extensions/messages/`.
+- [x] #2 The card of a `wait: false` call stays open, and its answer reaches the asker as an input reading `Answer to message N:`, with no second card. Check: `pnpm test extensions/messages/`.
+- [x] #3 A call without `wait` parks as today: the existing `timeout` and expiry tests pass unchanged. Check: `pnpm test extensions/messages/`.
+- [x] #4 A card asked with `wait: false` does not hold its run open: the run ends its turn normally, and the next fire starts a run instead of being recorded `skipped`. Check: `pnpm test extensions/automations/`.
+- [x] #5 A Codemode script can ask with `wait: false` and continue; a waiting call from a script is still refused, and its message names `wait: false`. Check: `pnpm test extensions/messages/`.
+- [x] #6 The tool description, the messages prompt section and the `message-decisions` skill state the flag, its default, and that an unanswered card is not approval. `extensions/messages/README.md` gives the default, the script rule and the answer path. `extensions/automations/README.md` says a card asked with `wait: false` does not hold the schedule, and that its later answer is an ordinary turn in the run's conversation rather than a new run result. Check: read the files.
+- [x] #7 `pnpm check` passes.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -166,3 +166,13 @@ Rejected: keep the anonymised exploration as the deliverable. The user asked for
 Related: ULT-97 files the card control the user did not put in this task.
 The type changed from none to `feature`; the milestone stays m-4.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 793ecff23202ca67ffbcffc87b2a62d293bfa95b on ulti-agent-main (#24069), 3 commits.
+
+- Override for backlog.audit: The user approved the three files outside the Files list in this conversation on 2026-12-12: extensions/messages/parked.ts keeps the new result text with answeredResult and timedOut, extensions/messages/test/parked.test.ts keeps the two tool-level refusal tests next to the existing Codemode refusal test, and extensions/questions/README.md gains one clause so its statement that ask_user waits stays true.
+
+`ask_user` takes an optional `wait` flag, true by default, so every existing caller keeps the park. With `wait: false` the call sends the card without the park marker and returns at once with a result naming the message id, so the run reaches its next tool round; the answer later arrives as an input reading `Answer to message N:` and posts no second card. Two refusals stay guided before any card commits: `timeout` with `wait: false`, and a waiting call from a Codemode script, whose error now names `wait: false`; a `wait: false` call works in a script. The tool description, the messages prompt section, the `message-decisions` skill and both READMEs state the flag, its default and that an unanswered card is not approval. The branches' evidence covers all seven criteria: the messages tests show the return, the answer path and the two refusals, the automations test shows two consecutive runs both `done` instead of the second fire skipped, and both commits state `pnpm check` passes. The full `pnpm test` reports timeouts in unrelated suites that pass alone, as the branch reports; the lander runs it after this audit. Three files outside the plan's Files list were approved by the user on 2026-12-12.
+<!-- SECTION:FINAL_SUMMARY:END -->
