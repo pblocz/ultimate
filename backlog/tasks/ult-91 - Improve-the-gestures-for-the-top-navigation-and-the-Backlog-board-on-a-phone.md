@@ -4,7 +4,7 @@ title: Improve the gestures for the top navigation and the Backlog board on a ph
 status: In progress
 assignee: []
 created_date: '2026-12-11T18:25:06Z'
-updated_date: '2026-12-12T01:16:43Z'
+updated_date: '2026-12-12T02:05:35Z'
 labels:
   - ui
   - phone
@@ -105,4 +105,6 @@ Rejected: a separate Agent shortcut, a text label beside Views, and a Talk to @u
 Rejected: status paging or new drawers in Backlog. A rightward swipe opens Views only where no left sidebar is available.
 
 Out of scope by the user: do not move the optional preview switcher and live Voice controls to the new phone layout. No follow-up task was requested.
+
+Preview approval: the user approved the phone and desktop screenshots of chat and Backlog from commit `180c66f80` on 2026-12-12 in #126366, as the phone preview approval for criteria 1–4. Screenshots: `/tmp/playwright-cli/ult91-180c66f80/comparison.png` (PC 1440 px and phone 390 px, side by side), with `chat-phone.png`, `backlog-phone.png`, `chat-pc.png` and `backlog-pc.png` beside it. They come from a faux-server page of this branch in headless Chromium: no separate title bar, palettes at the approved places, a 44 px bottom row, Views with 2 waiting questions, the Views menu marking the current view, and the unchanged desktop chrome.
 <!-- SECTION:NOTES:END -->
