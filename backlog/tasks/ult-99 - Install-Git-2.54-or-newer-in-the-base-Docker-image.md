@@ -4,9 +4,11 @@ title: Install Git 2.54 or newer in the base Docker image
 status: To refine
 assignee: []
 created_date: '2026-12-12T13:59:47Z'
+updated_date: '2026-12-12T14:03:28Z'
 labels:
   - container
   - project-git
+milestone: m-1
 dependencies: []
 type: chore
 ordinal: 125000
@@ -43,3 +45,11 @@ The user's words: "add that version of Git to the base Docker image so that way 
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Placed in m-1 "Decoupling coding and Git workflows" on 12 December, by the user's instruction.
+
+The startup-script route for the same work was removed: `/shared/startup/80-install-git.sh` never ran to completion and is deleted, so the image is the only place that installs Git.
+<!-- SECTION:NOTES:END -->
