@@ -1,10 +1,10 @@
 ---
 id: ULT-95.4
 title: Make automations a generic trigger and action extension
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-12T01:44:06Z'
-updated_date: '2026-12-12T22:48:27Z'
+updated_date: '2026-12-12T22:53:51Z'
 labels: []
 milestone: m-7
 dependencies: []
