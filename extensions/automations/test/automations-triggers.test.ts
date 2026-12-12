@@ -1,5 +1,11 @@
 import { join } from 'node:path'
-import { fauxProvider, fauxAssistantMessage, fauxText } from '@earendil-works/pi-ai/providers/faux'
+import {
+  fauxProvider,
+  fauxAssistantMessage,
+  fauxText,
+  fauxToolCall,
+} from '@earendil-works/pi-ai/providers/faux'
+import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
 import { configure, defineExtension, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { ConversationId, Tx } from '@earendil-works/pi-durable'
 import type { JsonValue } from '@earendil-works/chord/json'
@@ -17,6 +23,7 @@ import type { SubagentsService } from '@ultimate/ext/subagents/api.ts'
 import { createChild } from '@ultimate/ext/subagents/children.ts'
 import automations, { actions, Automations } from '../server.ts'
 import messages from '@ultimate/ext/messages/server.ts'
+import { Messages } from '@ultimate/ext/messages/api.ts'
 import { subscribeToEscalations } from '@ultimate/ext/supercoordinator/escalations.ts'
 import { escalationNotice } from '@ultimate/shared/automation-escalation.ts'
 import { notifications } from '../delivery.ts'
@@ -167,6 +174,7 @@ async function fixture(alerts = false, failOpen = false) {
     get harness() {
       return opened.harness
     },
+    faux: () => prepared.faux!,
     opener: () => opener!(),
     closer: () => closer!(),
     fail: () => {
@@ -671,6 +679,47 @@ it('counts only fires that start a run toward the hourly cap', async () => {
   expect(
     (await f.host.eventLog.recent({ events: [defineEvent('automations.escalated')] }))[0].data,
   ).toEqual({ id: a.id, name: 'Deploy', reason: 'Fired more than 6 times in an hour; paused' })
+})
+
+it('lets a run that asks with wait: false finish, so the next fire starts a run', async () => {
+  const f = await fixture()
+  // Each round: the run asks without waiting, then it ends on the call's result.
+  const route: FauxResponseFactory = (transcript) => {
+    f.faux().appendResponses([route])
+    const asked = transcript.messages.some(
+      (message) => message.role === 'toolResult' && message.toolName === 'ask_user',
+    )
+    return asked
+      ? fauxAssistantMessage([fauxText('Asked the user; the rest needs no answer.')])
+      : fauxAssistantMessage(
+          [
+            fauxToolCall('ask_user', {
+              text: 'Which path?',
+              questions: [{ text: 'Which path?', kind: 'text' }],
+              wait: false,
+            }),
+          ],
+          { stopReason: 'toolUse' },
+        )
+  }
+  f.faux().setResponses([route])
+  const a = (await f.action('create', {
+    name: 'Ask',
+    prompt: 'Check the build',
+    schedule: 'every 1d',
+  })) as Automation
+  await f.action('run', { id: a.id })
+  await until(async () => (await f.record(a.id)).runs[0]?.status === 'done')
+  // The card is open and no call waits on it.
+  const log = await f.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context)
+  expect(log!.messages.find((message) => message.to === 'user')!.parked).toBeUndefined()
+  // A card that waits would keep this run running and record the fire beside it as skipped.
+  await f.action('run', { id: a.id })
+  await until(async () => {
+    const runs = (await f.record(a.id)).runs
+    return runs.length === 2 && runs.every((run) => run.status !== 'running')
+  })
+  expect((await f.record(a.id)).runs.map((run) => run.status)).toEqual(['done', 'done'])
 })
 
 it('lists ten event definitions and validates trigger inputs and kind changes', async () => {

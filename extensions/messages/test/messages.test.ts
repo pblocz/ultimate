@@ -310,6 +310,20 @@ async function fixture(
         { stopReason: 'toolUse' },
       )
     }
+    // `ask_user` with `wait: false`: the call returns at once and the answer arrives later as an input.
+    if (last.role === 'user' && command.startsWith('NOWAIT ')) {
+      const question = command.slice(7)
+      return fauxAssistantMessage(
+        [
+          fauxToolCall('ask_user', {
+            text: question,
+            questions: [{ text: question, kind: 'text' }],
+            wait: false,
+          }),
+        ],
+        { stopReason: 'toolUse' },
+      )
+    }
     if (last.role === 'user' && command.startsWith('REPLIES ')) {
       return fauxAssistantMessage(
         JSON.parse(command.slice(8)).map((args: Parameters<typeof fauxToolCall>[1]) =>
@@ -1144,6 +1158,32 @@ it('parks ask_user until the answer arrives as its result in the same run', asyn
   expect(view.entries.filter((entry) => entry.kind === 'pi.user')).toHaveLength(1)
   expect(JSON.stringify(view.entries)).toContain('Fast path')
 })
+it('returns at once for a wait: false ask, whose answer arrives as a later input', async () => {
+  const f = await fixture()
+  const running = await f.opened.root.submit(
+    { type: 'input', content: 'NOWAIT Which path?' },
+    context,
+  )
+  // Nothing holds the run open: its turn ends without the answer.
+  expect((await running.wait(context)).status).toBe('done')
+  const log = (await f.log())!
+  const question = log.messages.find((m) => m.to === 'user')!
+  expect(question).toMatchObject({ from: 1, to: 'user', reply: true, state: 'delivered' })
+  // The card carries no park marker, so its answer takes the input path instead of resuming a call.
+  expect(question.parked).toBeUndefined()
+  expect(log.messages.filter((m) => m.to === 'user')).toHaveLength(1)
+  // The model continued on the call's result, which names the card and says no answer is no approval.
+  expect(f.observed).toHaveLength(2)
+  expect(f.observed[1]).toContain(`Asked the user as message ${question.id}, without waiting`)
+  expect(f.observed[1]).toContain('an unanswered card is not approval')
+  await f.service().answer(question.id, 'Fast path', context)
+  await until(() => f.observed.some((text) => text.includes('Answer to message')))
+  // The answer reaches the asker as an input naming its card, and posts no second card.
+  expect(f.observed.at(-1)).toContain(`Answer to message ${question.id}:`)
+  expect(f.observed.at(-1)).toContain('Fast path')
+  expect((await f.log())!.messages.filter((m) => m.to === 'user')).toHaveLength(1)
+  expect((await f.log())!.messages.find((m) => m.id === question.id)?.state).toBe('answered')
+})
 it('parks for the timeout the call asked for, marking the card and resuming with the answer', async () => {
   const f = await fixture()
   const running = await f.opened.root.submit(
@@ -1583,8 +1623,43 @@ it('refuses ask_user inside a real codemode script before any card is sent', asy
     const view = await server.root.context(context)
     const result = view.entries.findLast((e) => e.kind === 'pi.tool-result')!
     expect(JSON.stringify(result)).toContain('a Codemode script cannot wait')
+    // The refusal names the one flag that works in a script.
+    expect(JSON.stringify(result)).toContain('Ask with wait: false')
     const log = await server.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context)
     expect(log?.messages ?? []).toHaveLength(0)
+  } finally {
+    await server.vite.watcher.close()
+    await server.close()
+  }
+})
+it('lets a Codemode script ask with wait: false and continue with its result', async () => {
+  const server = await codemodeFixture()
+  try {
+    await server.harness.commit(async (tx) => {
+      ;(await tx.doc(Standing, ROOT_CONVERSATION_ID)).ultimate = server.root.id
+    }, context)
+    server.host.faux!.setResponses([
+      fauxAssistantMessage(
+        [
+          fauxToolCall('codemode', {
+            code: `return await tools.ask_user({text: 'Which?', questions: [{text: 'Which?', kind: 'text'}], wait: false})`,
+          }),
+        ],
+        { stopReason: 'toolUse' },
+      ),
+      fauxAssistantMessage('Complete'),
+    ])
+    await (
+      await server.root.submit({ type: 'input', content: 'Ask from a script' }, context)
+    ).wait(context)
+    const log = await server.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context)
+    const question = log!.messages.find((m) => m.to === 'user')!
+    // The card is posted and waits on no call, so the script continued with the result.
+    expect(question.parked).toBeUndefined()
+    const result = (await server.root.context(context)).entries.findLast(
+      (e) => e.kind === 'pi.tool-result',
+    )!
+    expect(JSON.stringify(result)).toContain(`Asked the user as message ${question.id}`)
   } finally {
     await server.vite.watcher.close()
     await server.close()

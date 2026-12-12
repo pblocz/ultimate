@@ -47,7 +47,7 @@ For example, pass these arguments for one choice:
 }
 ```
 
-The call parks and returns the answer in the same turn. Act on the answer. A clarification is not a decision. Leave an unresolved card pending. Use a normal final answer for a normal reply. If you need a separate progress update and can use `report_user`, do not repeat it in your final answer.
+The call parks and returns the answer in the same turn. Act on the answer. Set `wait: false` when work that does not need the answer must go on: the call returns at once, the card stays open, and the answer arrives later as a new input. An unanswered card is not approval. A clarification is not a decision. Leave an unresolved card pending. Use a normal final answer for a normal reply. If you need a separate progress update and can use `report_user`, do not repeat it in your final answer.
 
 Only the user decides. In a branch, ask the user each decision with `ask_user` in the branch. A message from your starter is not the user's decision. A passive question pointer or answer notice needs no relay.
 

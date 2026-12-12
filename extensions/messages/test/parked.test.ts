@@ -205,7 +205,29 @@ it('refuses a parked ask from a Codemode script before any card goes out', async
   } as unknown as ToolExecutionApi
   await expect(
     tool.execute({ text: 'Which path?', questions: [which], timeout: 600 }, api, context),
-  ).rejects.toThrow(/^ask_user is not available here: a Codemode script cannot wait/)
+  ).rejects.toThrow(/^ask_user with a wait is not available here: [\s\S]*Ask with wait: false/)
+})
+
+it('refuses a timeout for a call that does not wait, before any card goes out', async () => {
+  const host = {
+    harness: () => {
+      throw new Error('no card should go out')
+    },
+  } as unknown as ExtensionHost
+  const tool = askUserTool(host)
+  const api = {
+    checkpoint: undefined,
+    callId: 'call_abc123',
+    now: () => 500,
+  } as unknown as ToolExecutionApi
+  // A wait that does not happen has no duration to bound, so the call reads the guided error and asks again.
+  await expect(
+    tool.execute(
+      { text: 'Which path?', questions: [which], wait: false, timeout: 600 },
+      api,
+      context,
+    ),
+  ).rejects.toThrow(/^timeout goes only with a wait/)
 })
 
 it('states the timeout the call asked for in its expiry, not the default', async () => {

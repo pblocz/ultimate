@@ -43,7 +43,9 @@ Each automation has one or both:
 
 - `prompt` starts a fresh run conversation per fire, labelled `automation`, titled with the name and local fire time; a
   nonempty FIRE text is appended as `\n\nFired: <text>`. Runs record status and the first answer line; the ledger keeps
-  the last 50 per automation.
+  the last 50 per automation. An `ask_user` call waits for its answer, so an overlapping fire is recorded as skipped;
+  the same call with `wait: false` holds nothing, so the run ends and the schedule continues, and its answer later is
+  an ordinary turn in the run's conversation, not a new run result.
 - `subscribers` wakes existing conversations with an `automations.fired` input `{id, name, text}`. A subscriber is
   `#12` or a standing agent's `@name`, resolved at delivery, so `@ultimate` follows it across chapters.
 
