@@ -4,7 +4,7 @@ title: Remove the History page and the branch tally
 status: To implement
 assignee: []
 created_date: '2026-12-12T02:25:50Z'
-updated_date: '2026-12-12T22:10:02Z'
+updated_date: '2026-12-12T22:45:37Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -130,4 +130,13 @@ Approved by the user on 2026-12-12 in #154140.
 - Rejected: keeping the project path clickable, to Memory or to Zed, with the Memory row and its counts by kind. The user chose upstream's single bar without the repo line.
 - Rejected: landing notes for branches only. The user chose that every landing counts.
 - The idea notes name upstream commit 89780b1, which is older than upstream main: main moved the memory back to conversation 1 and starts every branch with a reset, which matches decision 1.
+
+Refinement in progress, #147986. Draft fixes from the review of ULT-95.9:
+
+- The task description still promised a memory brief. Align it with the approved prompt-only start. Check the first model request both with project memories and with a populated old tally but no memories.
+- The conversation 1 and project bar checks mixed behavior, regression, and appearance. Split message submission, list behavior, and the Memory click from the visual checks against the approved mock.
+- The memory tool check mixed schema removal with continued use of conversation 1. Check the schemas separately from the memory tools' regression check.
+- The summary test could miss the write because the test fixture uses `test.abstract`. Exercise the old write path with real lineage; check the model request and new `lineage.abstract` entries. Check the original branch intent and feature separately as a regression.
+- The no-tally-writes check could pass if the old path was inactive. Exercise that path and check for no new writes. Check existing history separately.
+- `docs/extensions/renderers.md` still describes the read-only History banner. The draft proposes adding that guide to Files for that example only; this scope line is not yet approved.
 <!-- SECTION:NOTES:END -->
