@@ -11,26 +11,31 @@ import { createConversationHost } from '../server/conversation-host.ts'
 import type { ConversationBackend } from '../server/conversation-host.ts'
 import { emit } from '../server/events.ts'
 import { loadExtensions } from '../server/extensions.ts'
-import type { ExtensionHost, ExtensionList } from '../server/extensions.ts'
+import type { ExtensionHost, ExtensionList, Watch } from '../server/extensions.ts'
 import { context, prepareHarness } from '../server/harness.ts'
 import type { HostOptions, OpenHost, PreparedHost } from '../server/harness.ts'
 import { createAccess } from '../server/request-security.ts'
+import { createSystem } from '../server/system.ts'
 import { extensionModules } from '../server/vite-extensions.ts'
 import { Events } from '../server/web-channel.ts'
 import type { WebChannelRuntime } from '../server/web-channel.ts'
-import type { SystemInfo } from '../shared/protocol.ts'
+import type { Notice } from '../shared/protocol.ts'
 import { StartedEvent } from '../shared/events.ts'
 
-/** Open the real durable runtime and extension services without a Vite server or a web bundle. */
+/**
+ * Open the real durable runtime, extension services and system info without a Vite server or a web bundle. `system()`
+ * is the server's own `createSystem` over this project and home, so its project setup, skills, extension diagnostics
+ * and access origins match a real server for the same files. `watchSources: true` adds Vite and its watcher, for the
+ * files whose subject is a source reload.
+ */
 export async function extensionHarness(
   options: HostOptions & { projectRoot: string; userHome: string; watchSources?: boolean },
   beforeOpen?: (host: PreparedHost, harness: () => OpenHost['harness']) => void,
 ) {
   new ProjectTrustStore(resolve(options.userHome, '.ultimate')).set(options.projectRoot, true)
   const host = await prepareHarness({ ...options, faux: options.faux ?? fauxProvider() })
-  const access = createAccess()
   const events = new Events()
-  const system = () => ({ process: {} }) as SystemInfo
+  const notice = (entry: Notice) => events.emit('notice', entry)
   let opened: OpenHost | undefined
   let backend: ConversationBackend | undefined
   const harness = () => {
@@ -41,9 +46,18 @@ export async function extensionHarness(
     if (!backend) throw new Error('The conversation backend is not open')
     return backend
   }
-  // Vitest loads TypeScript modules by name. Emit add events only when a test supplies a new facet.
-  // A test that needs Vite's watcher or module invalidation must use a real server.
+  let systemInfo: Awaited<ReturnType<typeof createSystem>> | undefined
+  let endpoint: string | undefined
+  const access = createAccess(() => void systemInfo?.changed().catch(() => {}))
+  const system = () => {
+    if (!systemInfo) throw new Error('System is not ready')
+    return systemInfo.current()
+  }
+  // Without `watchSources`, Vite loads no module and watches nothing: `add` records nothing, and `facetAdded` emits
+  // the add event a test supplies.
   const watcher = Object.assign(new EventEmitter(), { add: () => {} })
+  const watch: Watch = (attach) =>
+    attach(vite?.watcher ?? (watcher as unknown as ViteDevServer['watcher']))
   let extensionList: ExtensionList | undefined
   const vite = options.watchSources
     ? await createViteServer({
@@ -63,7 +77,7 @@ export async function extensionHarness(
   const extensions = await loadExtensions(
     vite ?? loader,
     host,
-    () => {},
+    () => void systemInfo?.changed().catch(() => {}),
     {
       access,
       harness,
@@ -75,10 +89,22 @@ export async function extensionHarness(
       },
       watchWebEndpoint: () => () => {},
     },
-    (attach) => attach(vite?.watcher ?? (watcher as unknown as ViteDevServer['watcher'])),
-    undefined,
+    watch,
+    (message) => notice({ level: 'warning', message }),
     undefined,
     (list) => (extensionList = list),
+  )
+  systemInfo = await createSystem(
+    host,
+    watch,
+    () => endpoint,
+    extensions.info,
+    (info) => events.emit('system', info),
+    (message) => notice({ level: 'error', message }),
+    {},
+    access.origins,
+    undefined,
+    extensions.sourceStatusProvider,
   )
   let closeWeb: (() => Promise<void>) | undefined
   let closing: Promise<void> | undefined
@@ -132,6 +158,7 @@ export async function extensionHarness(
       ...opened,
       host,
       extensions,
+      system,
       channel: services().channelHost,
       conversations: () => services().conversations(),
       facetAdded: (file: string) => watcher.emit('add', file),
@@ -139,6 +166,8 @@ export async function extensionHarness(
       web: async () => {
         const api = await web()
         closeWeb = api.stop
+        endpoint = api.url
+        await systemInfo.changed()
         return api.url
       },
       close() {
@@ -149,6 +178,7 @@ export async function extensionHarness(
           await backend?.close()
           await opened?.close()
           await extensions.close()
+          await systemInfo?.close()
           await vite?.close()
         })())
       },
@@ -157,6 +187,7 @@ export async function extensionHarness(
     await backend?.close()
     await opened?.close()
     await extensions.close()
+    await systemInfo?.close()
     await vite?.close()
     throw error
   }

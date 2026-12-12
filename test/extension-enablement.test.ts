@@ -405,9 +405,9 @@ it.concurrent('keeps a core-tier extension enabled over extensions.disable, with
   expect(await tools(server)).toContain('subagent')
   expect(info('automations')).toMatchObject({ enabled: false })
   expect(info('automations')?.core).toBeUndefined()
-  expect(await server.extensions.info.diagnostics()).toContain(
+  expect(server.system().extensionDiagnostics).toEqual([
     'subagents is core and stays enabled; extensions.disable ignores it',
-  )
+  ])
   const discovered = await discoverExtensions(resolve('.'), join(home, 'project'), home)
   expect(discovered.find((entry) => entry.name === 'subagents')).toMatchObject({
     enabled: true,
