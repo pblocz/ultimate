@@ -24,7 +24,16 @@ clean at that landed commit.
 
 ## Diagnose, update, and restart
 
-For a harness failure, inspect the logs and recent changes. If `debug` is available, use the relevant events, failures, or trace. Explain the cause and propose a focused fix with evidence. If an existing extension fits, adapt it in user or project configuration. Read `write-extension` when listed before you change extension code.
+For a harness failure, inspect the logs and recent changes. Explain the cause and propose a focused fix with evidence. If an existing extension fits, adapt it in user or project configuration. Read `write-extension` when listed before you change extension code.
+
+Read the running system from `codemode`; these calls answer what did or did not happen:
+
+- `ultimate.action('system', 'stream', { errors: true })` lists failed calls and reactor runs; without `errors` the same list holds durable events too. A failed reactor run is a row with `ok: false`, and its summary names the event id it failed on (`beta.pinged → gamma  {"event":42}`). That event stays pending and is retried. A reactor's cursor and lag are not readable by an agent. The filters and the row shape are in `extensions/system/README.md`.
+- `ultimate.trace({ conversation: 12 })` lists the recorded calls, and `ultimate.traceTree(id)` reads one call tree.
+- `ultimate.taskGraph()` reads the live work.
+- `ultimate.catalogue()`, `ultimate.apis()` and `ultimate.api(name)` read the extension contracts.
+
+To follow one chain of work, take the `trace` of a row in the stream, then read its tree with `ultimate.traceTree(trace)`. The trace details are in `docs/extensions/introspection.md`.
 
 When a landing says “Needs restart,” check that it affects the running application and that dependencies are ready. If the authorized change requires a storage migration, arrange a backup first. If `restart` is offered, use it rather than a shell HTTP call. Otherwise tell the user that the running host needs a restart. Report what restarted.
 

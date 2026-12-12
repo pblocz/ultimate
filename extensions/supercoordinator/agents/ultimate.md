@@ -8,7 +8,6 @@ tools:
     read,
     bash,
     codemode,
-    debug,
     agent_message,
     ask_user,
     report_user,

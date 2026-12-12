@@ -203,11 +203,9 @@ it.concurrent('ships a resident Ultimate definition with valid tools; standing a
   expect(agent.tools.map((tool) => tool.name).toSorted()).toEqual(
     definition.tools!.filter((name) => name !== 'mcp').toSorted(),
   )
-  // debug is deferred: @ultimate names it, the root agent does not get it.
-  expect(definition.tools).toContain('debug')
+  // A deferred tool such as `branch`: @ultimate names it, the root agent does not get it.
   const rootTools = (await f.server.root.agent(context)).tools.map((tool) => tool.name)
   expect(rootTools).not.toContain('branch')
-  expect(rootTools).not.toContain('debug')
   // A resident definition has its conversation from the open, before anything addresses it.
   const opened = (await f.server.harness.snapshot(Standing, ROOT_CONVERSATION_ID, context))?.dice
   expect(opened).toEqual(expect.any(Number))
@@ -256,11 +254,11 @@ it.concurrent('starts a lineage branch with a one-way task, keeps its answer loc
   await seedTally(f.server.harness)
   const ultimate = await f.subagents.standing('ultimate', context)
   // A project overlay pins the coordinator's model; `max` exceeds what the model supports and clamps to `high`. Its
-  // `addTools` loads the deferred `debug`, though the coordinator has no tool list.
+  // `addTools` loads the deferred `todo`, though the coordinator has no tool list.
   const overlay = join(f.root, '.ultimate/agents/coordinator.md')
   await writeFile(
     overlay,
-    '---\nname: coordinator\nmodel: faux/faux-think\nthinking: max\naddTools: [debug]\n---\n',
+    '---\nname: coordinator\nmodel: faux/faux-think\nthinking: max\naddTools: [todo]\n---\n',
   )
   await ask(
     f.server,
@@ -345,7 +343,7 @@ it.concurrent('starts a lineage branch with a one-way task, keeps its answer loc
   expect(configured.instructions).toBe(coordinator.instructions)
   expect(configured.model).toEqual({ provider: 'faux', modelId: 'faux-think' })
   expect(configured.thinkingLevel).toBe('high')
-  expect(configured.tools.map((tool) => tool.name)).toContain('debug')
+  expect(configured.tools.map((tool) => tool.name)).toContain('todo')
   expect(configured.tools.map((tool) => tool.name)).not.toContain('branch')
   const agentBranch = (await f.server.root.agent(context)).deferred.find(
     (tool) => tool.name === 'branch',
@@ -381,7 +379,7 @@ it.concurrent('starts a lineage branch with a one-way task, keeps its answer loc
   expect(overridden.model).toEqual({ provider: 'faux', modelId: 'faux-1' })
   expect(overridden.thinkingLevel).toBe(rootAgent.thinkingLevel)
   expect(overridden.tools.map((tool) => tool.name)).toEqual(
-    configured.tools.map((tool) => tool.name).filter((name) => name !== 'debug'),
+    configured.tools.map((tool) => tool.name).filter((name) => name !== 'todo'),
   )
   await f.server.harness.commit(async (tx) => {
     ;(await tx.doc(Roots, ROOT_CONVERSATION_ID)).roots = []

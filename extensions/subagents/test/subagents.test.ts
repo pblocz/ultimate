@@ -2023,7 +2023,7 @@ describe('subagents', () => {
     )
     const overlay = join(userHome, '.ultimate/agents/helper.md')
     await mkdir(join(userHome, '.ultimate/agents'), { recursive: true })
-    await writeFile(overlay, '---\nname: helper\naddTools: [debug]\n---\n')
+    await writeFile(overlay, '---\nname: helper\naddTools: [todo]\n---\n')
     // The form shows an inherit-all definition without a tools list, so it sends none.
     await actions.saveDefinition(
       {
@@ -2035,10 +2035,10 @@ describe('subagents', () => {
       ctx,
     )
     expect(await readFile(overlay, 'utf8')).toBe(
-      '---\nname: helper\naddTools: [debug]\ndescription: Helps more\n---\n',
+      '---\nname: helper\naddTools: [todo]\ndescription: Helps more\n---\n',
     )
     expect(await actions.definition({ name: 'helper' }, ctx)).toMatchObject({
-      definition: { description: 'Helps more', addTools: ['debug'] },
+      definition: { description: 'Helps more', addTools: ['todo'] },
     })
   })
   it('foreground returns the answer, exposes child details, inherits the parent and rereads scout on next start', async () => {

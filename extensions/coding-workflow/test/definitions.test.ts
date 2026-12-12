@@ -93,7 +93,7 @@ it('preserves user and project overlays on extension-owned definitions', async (
   await mkdir(join(f.project, '.ultimate/agents'), { recursive: true })
   await writeFile(
     user,
-    '---\nname: worker\naddTools: [debug]\nfamily: lead\nisolate: none\n---\nUser addition.\n',
+    '---\nname: worker\naddTools: [todo]\nfamily: lead\nisolate: none\n---\nUser addition.\n',
   )
   await writeFile(
     project,
@@ -107,7 +107,7 @@ it('preserves user and project overlays on extension-owned definitions', async (
     thinking: 'high',
     isolate: 'none',
     source: 'builtin',
-    addTools: ['debug', 'recall'],
+    addTools: ['todo', 'recall'],
     overlays: [user, project],
     denyTools: ['instance'],
   })
