@@ -1,10 +1,10 @@
 ---
 id: ULT-95.1
 title: Remove unused extensions
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-12T00:12:12Z'
-updated_date: '2026-12-12T12:03:00Z'
+updated_date: '2026-12-12T12:06:37Z'
 labels: []
 milestone: m-7
 dependencies: []
