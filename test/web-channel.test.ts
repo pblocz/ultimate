@@ -15,15 +15,25 @@ const free = (port: number) =>
     probe.once('error', () => resolve(false))
     probe.listen(port, '127.0.0.1', () => probe.close(() => resolve(true)))
   })
+/** Whether this machine can bind `address`: macOS has only 127.0.0.1 on loopback unless an alias was added. */
+const bindable = (address: string) =>
+  new Promise<boolean>((resolve) => {
+    const probe = createServer()
+    probe.once('error', () => resolve(false))
+    probe.listen(0, address, () => probe.close(() => resolve(true)))
+  })
+const loopbackAlias = await bindable('127.0.0.2')
 const models = async (url: string) => (await fetch(`${url}/api/models`)).status
 
 afterEach(() => vi.unstubAllEnvs())
 
-it.each([
-  { host: undefined, bound: '127.0.0.1', browser: '127.0.0.1', status: 200 },
-  { host: '0.0.0.0', bound: '0.0.0.0', browser: '127.0.0.1', status: 200 },
-  { host: '127.0.0.2', bound: '127.0.0.2', browser: '127.0.0.2', status: 403 },
-])('binds $bound and publishes $browser without changing access rules', async (test) => {
+it.each(
+  [
+    { host: undefined, bound: '127.0.0.1', browser: '127.0.0.1', status: 200 },
+    { host: '0.0.0.0', bound: '0.0.0.0', browser: '127.0.0.1', status: 200 },
+    { host: '127.0.0.2', bound: '127.0.0.2', browser: '127.0.0.2', status: 403 },
+  ].filter((test) => loopbackAlias || test.bound !== '127.0.0.2'),
+)('binds $bound and publishes $browser without changing access rules', async (test) => {
   vi.stubEnv('ULTIMATE_HOST', test.host)
   const listen = vi.spyOn(Server.prototype, 'listen')
   const { server } = await fixture()

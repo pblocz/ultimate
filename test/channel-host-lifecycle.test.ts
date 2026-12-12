@@ -160,17 +160,20 @@ it('runs facet readiness on hot enable, reload, and reacquire, while failed repl
   const source = (version: number) => `import { defineExtension } from '@earendil-works/pi-durable'
 import { appendFile } from 'node:fs/promises'
 let hostRef, port, instance
-const line = (event) => appendFile(${JSON.stringify(log)}, event + '-${version}-' + instance + '\\n')
 export const registerReady = () => hostRef.onReady(async () => appendFile(${JSON.stringify(log)}, 'stale-ready\\n'))
 export default host => {
   hostRef = host
-  instance = globalThis.__channelProbe = (globalThis.__channelProbe ?? 0) + 1
-  port = host.channelHost()
+  // The handlers use this load's own port and number: a late close of a replaced load must not see the new one.
+  const own = (globalThis.__channelProbe = (globalThis.__channelProbe ?? 0) + 1)
+  const ownPort = host.channelHost()
+  instance = own
+  port = ownPort
+  const line = (event) => appendFile(${JSON.stringify(log)}, event + '-${version}-' + own + '\\n')
   host.onOpen(async () => line('open'))
   host.onReady(async () => line('ready'))
   host.onRelease(async () => line('release'))
   host.onClose(async () => {
-    try { await port.conversations.list(); await line('close-open') }
+    try { await ownPort.conversations.list(); await line('close-open') }
     catch (error) { await line('close-' + error.code) }
   })
   return defineExtension({ name: '${name}' })
