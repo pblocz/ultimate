@@ -4,7 +4,7 @@ title: Always render the card of a question the user answered
 status: To refine
 assignee: []
 created_date: '2026-12-12T23:50:35Z'
-updated_date: '2026-12-12T23:51:02Z'
+updated_date: '2026-12-12T23:53:12Z'
 labels:
   - ui
   - messages
@@ -42,4 +42,24 @@ Live state to match, from four screenshots of card 1949 in #160789 (23:49 to 23:
 - When the window ends the answered card replaces it, and that drawing returns nothing, so the card and the note vanish.
 
 The stored card must keep what that live state shows: each question by its number with `skipped` or its answer, and the note.
+
+Four screenshots of card 1949 in #160789, in order, at phone width. They are the evidence of the live state and of the card that disappears.
+
+1. The card is open. Question 1 offers Yes and No and Something else. The note holds `Yes.` and no option is chosen. The buttons read Dismiss and Send note.
+
+   ![The open card with a note and no pick](../assets/ULT-105/1-card-open-note.webp)
+
+2. The note is sent. Through the 3 s undo window the card reads `Sending your answer · Undo`, then `1   skipped` and `note   Yes.`, above a countdown bar.
+
+   ![The card after Send, with its summary and the undo countdown](../assets/ULT-105/2-sending-with-undo.webp)
+
+3. The undo window ends. The card and the note are gone, and the bubble is empty.
+
+   ![The card gone after the window](../assets/ULT-105/3-card-gone.webp)
+
+4. A moment later the run continues and the card stays absent.
+
+   ![The card still absent while the run continues](../assets/ULT-105/4-card-gone-run-continues.webp)
+
+The implementer needs to keep what image 2 shows: each question by its number with `skipped` or its answer, and the note.
 <!-- SECTION:NOTES:END -->
