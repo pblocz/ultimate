@@ -16,9 +16,19 @@ import { DatabaseIcon } from 'lucide-react'
 import { defineWebExtension } from '@/sdk'
 import type { DocumentProps } from '@/sdk'
 
+/** The view of `codemode.store`: the values codemode scripts saved with `store(key, value)`. */
 function StoreDocument({ value }: DocumentProps) {
-  const store = value as unknown as { notes?: string }
-  return <p>{store.notes ?? 'Empty'}</p>
+  const stored = Object.entries(value)
+  if (stored.length === 0) return <p>Empty.</p>
+  return (
+    <ul>
+      {stored.map(([key, item]) => (
+        <li key={key}>
+          {key}: {JSON.stringify(item)}
+        </li>
+      ))}
+    </ul>
+  )
 }
 
 export default defineWebExtension({
