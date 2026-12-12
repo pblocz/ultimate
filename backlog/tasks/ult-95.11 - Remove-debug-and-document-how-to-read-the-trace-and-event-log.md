@@ -1,10 +1,10 @@
 ---
 id: ULT-95.11
 title: Remove debug and document how to read the trace and event log
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-12T03:00:18Z'
-updated_date: '2026-12-12T03:24:02Z'
+updated_date: '2026-12-12T03:25:16Z'
 labels: []
 milestone: m-7
 dependencies: []
