@@ -10,7 +10,7 @@ import { until } from '@ultimate/test/helpers.ts'
 import {
   ask,
   branchFrom,
-  fixture,
+  echoFixture,
   kinds,
   notifyFixture,
   pendingNotifies,
@@ -176,7 +176,7 @@ it.concurrent('a deliver resumed after a restart finds the note it left under it
     .run(JSON.stringify(record), task.id)
   database.close()
 
-  const { server: reopened, release } = await notifyFixture(home)
+  const { server: reopened, release } = await notifyFixture({ home })
   release()
   await until(async () => (await pendingNotifies(reopened)).length === 0)
   const entries = await kinds(reopened, ROOT_CONVERSATION_ID)
@@ -200,7 +200,7 @@ it.concurrent('keeps one pending notify per target and delivers it once across a
 
   await server.close()
   servers.splice(servers.indexOf(server), 1)
-  const { server: reopened, release } = await notifyFixture(home)
+  const { server: reopened, release } = await notifyFixture({ home })
   expect(await pendingNotifies(reopened)).toHaveLength(1)
   release()
   await until(async () => (await pendingNotifies(reopened)).length === 0)
@@ -211,7 +211,7 @@ it.concurrent('keeps one pending notify per target and delivers it once across a
 })
 
 it.concurrent('notifies after the branch’s run without waiting for the branch’s own pending notify', async () => {
-  const { server } = await fixture()
+  const { server } = await echoFixture()
   const other = await second(server)
   const run = Promise.withResolvers<void>()
   const unrelated = Promise.withResolvers<void>()

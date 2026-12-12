@@ -1,48 +1,22 @@
-import { writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import type { Message } from '@earendil-works/pi-ai'
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
-import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
+import type { FauxProviderHandle, FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
 import { LiveDoc, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { CompactionResult, EntryRecord, TaskId } from '@earendil-works/pi-durable'
-import { afterAll, beforeAll, expect, it } from 'vitest'
+import { expect, it } from 'vitest'
 import { MessageSent } from '@ultimate/ext/messages/api.ts'
 import { Rewound } from '../refs.ts'
 import { Standing, Started } from '@ultimate/ext/subagents/api.ts'
 import { context } from '@ultimate/server/harness.ts'
 import { emit } from '@ultimate/server/events.ts'
-import { eventHost, fauxServer, post, sourceCopy, temp, until } from '@ultimate/test/helpers.ts'
-
-let ultimateRoot: string
-beforeAll(async () => {
-  ultimateRoot = await sourceCopy(await temp())
-  await writeFile(
-    join(ultimateRoot, '.ultimate/settings.json'),
-    // The default summary model is faux's own on a faux server.
-    JSON.stringify({ extensions: { enable: ['subagents'] } }),
-  )
-})
-type Server = Awaited<ReturnType<typeof fauxServer>>
-const servers: Server[] = []
-afterAll(async () => {
-  await Promise.all(servers.splice(0).map((server) => server.close()))
-})
-
-const textOf = (content: unknown) =>
-  typeof content === 'string'
-    ? content
-    : ((content ?? []) as { type: string; text?: string }[])
-        .flatMap((part) => (part.type === 'text' ? [part.text!] : []))
-        .join('')
+import { eventHost, until } from '@ultimate/test/helpers.ts'
+import { fixture as hostFixture, textOf } from './lineage-fixture.ts'
 
 /**
- * A faux server that echoes; summary requests answer SUMMARY (or fail while `failSummary`, or wait while `summaryGate`
+ * A fixture that echoes; summary requests answer SUMMARY (or fail while `failSummary`, or wait while `summaryGate`
  * is set), `HOLD` waits for release.
  */
 async function fixture() {
-  const home = await temp('ultimate-rewind-')
-  const server = await fauxServer({ ultimateRoot, home, userHome: home })
-  servers.push(server)
   const requests: Message[][] = []
   const summaries: string[] = []
   const state = {
@@ -51,25 +25,28 @@ async function fixture() {
     summaryGate: undefined as Promise<void> | undefined,
     summaryAsked: false,
   }
-  const route: FauxResponseFactory = async (transcript) => {
-    server.host.faux!.appendResponses([route])
-    const [system, first] = transcript.messages
-    if (system?.role === 'system' && textOf(system.content).startsWith('Summarize the part')) {
-      summaries.push(textOf(first.content))
-      state.summaryAsked = true
-      await state.summaryGate
-      return state.failSummary
-        ? fauxAssistantMessage('', { stopReason: 'error', errorMessage: 'summary down' })
-        : fauxAssistantMessage('SUMMARY of the set-aside path')
+  const route = (faux: FauxProviderHandle): FauxResponseFactory => {
+    const respond: FauxResponseFactory = async (transcript) => {
+      faux.appendResponses([respond])
+      const [system, first] = transcript.messages
+      if (system?.role === 'system' && textOf(system.content).startsWith('Summarize the part')) {
+        summaries.push(textOf(first.content))
+        state.summaryAsked = true
+        await state.summaryGate
+        return state.failSummary
+          ? fauxAssistantMessage('', { stopReason: 'error', errorMessage: 'summary down' })
+          : fauxAssistantMessage('SUMMARY of the set-aside path')
+      }
+      // Other summary model requests (titles, reply summaries) carry a system prompt of their own.
+      if (system?.role === 'system' && textOf(system.content)) return fauxAssistantMessage('{}')
+      requests.push([...transcript.messages])
+      const last = transcript.messages.findLast((message) => message.role === 'user')
+      if (textOf(last?.content) === 'HOLD') await state.hold.promise
+      return fauxAssistantMessage(`echo ${textOf(last?.content)}`)
     }
-    // Other summary model requests (titles, reply summaries) carry a system prompt of their own.
-    if (system?.role === 'system' && textOf(system.content)) return fauxAssistantMessage('{}')
-    requests.push([...transcript.messages])
-    const last = transcript.messages.findLast((message) => message.role === 'user')
-    if (textOf(last?.content) === 'HOLD') await state.hold.promise
-    return fauxAssistantMessage(`echo ${textOf(last?.content)}`)
+    return respond
   }
-  server.host.faux!.setResponses([route])
+  const { server } = await hostFixture({ settings: {}, route })
   const { model } = await server.root.agent(context)
   const conversation = await server.harness.createConversation(
     { ownership: { kind: 'ownerless' }, agent: { model } },
@@ -83,8 +60,7 @@ async function fixture() {
       (entry) =>
         entry.kind === 'pi.assistant' && textOf(entry.model?.[0]?.content) === `echo ${text}`,
     )!.id as number
-  const call = (action: string, args: object) =>
-    post(server, `/api/extensions/lineage/actions/${action}`, { args })
+  const call = (action: string, args: object) => server.call('lineage', action, args)
   // These assertions describe the work and rewind notes, not the hidden identity reminder.
   const said = async () =>
     (await conversation.context(context)).messages
@@ -100,9 +76,9 @@ it('goes back in place: the context ends at the entry plus one note, the prefix 
   const at = await f.answer('one')
   const before = f.requests.length
   const preview = await f.call('rewindPreview', { conversation: f.conversation.id, at })
-  expect(preview.data.result).toMatchObject({ steps: 4, dependents: [], summaryModel: true })
-  const { status, data } = await f.call('rewind', { conversation: f.conversation.id, at })
-  expect([status, data.error]).toEqual([200, undefined])
+  expect(preview.result).toMatchObject({ steps: 4, dependents: [], summaryModel: true })
+  const { error, result } = await f.call('rewind', { conversation: f.conversation.id, at })
+  expect(error).toBeUndefined()
   // Same id, the context is the prefix and the note; nothing ran.
   const said = await f.said()
   expect(said.slice(0, 2)).toEqual(['one', 'echo one'])
@@ -126,7 +102,12 @@ it('goes back in place: the context ends at the entry plus one note, the prefix 
     events: [Rewound],
   })
   expect(events.map((event) => event.data)).toEqual([
-    { conversation: f.conversation.id, at, entry: data.result.entry, dependents: [] },
+    {
+      conversation: f.conversation.id,
+      at,
+      entry: (result as { entry: number }).entry,
+      dependents: [],
+    },
   ])
 })
 
@@ -134,8 +115,11 @@ it('goes back twice, also into a range set aside before and to the earlier note 
   const f = await fixture()
   for (const text of ['one', 'two', 'three']) await f.ask(text)
   const two = await f.answer('two')
-  const first = (await f.call('rewind', { conversation: f.conversation.id, at: two })).data.result
-    .entry as number
+  const first = (
+    (await f.call('rewind', { conversation: f.conversation.id, at: two })).result as {
+      entry: number
+    }
+  ).entry
   await f.ask('four')
   expect(await f.said()).toEqual([
     'one',
@@ -149,7 +133,7 @@ it('goes back twice, also into a range set aside before and to the earlier note 
   // Back before the first go-back: its note leaves the context too.
   const one = await f.answer('one')
   const second = await f.call('rewind', { conversation: f.conversation.id, at: one })
-  expect(second.data.error).toBeUndefined()
+  expect(second.error).toBeUndefined()
   expect(await f.said()).toEqual([
     'one',
     'echo one',
@@ -157,7 +141,7 @@ it('goes back twice, also into a range set aside before and to the earlier note 
   ])
   // Forward again, to the first note: what it set aside before comes back, the second note leaves.
   const third = await f.call('rewind', { conversation: f.conversation.id, at: first })
-  expect(third.data.error).toBeUndefined()
+  expect(third.error).toBeUndefined()
   expect(await f.said()).toEqual([
     'one',
     'echo one',
@@ -219,9 +203,10 @@ it('finds a dependent behind more than one page of other events', async () => {
       steer: false,
     })
   }, context)
-  const preview = (await f.call('rewindPreview', { conversation: f.conversation.id, at })).data
-    .result
-  expect(preview.dependents).toEqual([{ id: recipient.id, via: 'message' }])
+  const preview = await f.call('rewindPreview', { conversation: f.conversation.id, at })
+  expect((preview.result as { dependents: unknown }).dependents).toEqual([
+    { id: recipient.id, via: 'message' },
+  ])
 })
 
 it('flags conversations started or messaged after the entry, and keeps a standing agent its id', async () => {
@@ -266,12 +251,12 @@ it('flags conversations started or messaged after the entry, and keeps a standin
     ] as const)
       await emit(tx, MessageSent, { message: 1, from, to, reply: false, steer: false })
   }, context)
-  const preview = (await f.call('rewindPreview', { conversation: id, at })).data.result
-  expect(preview.dependents).toEqual([
+  const preview = await f.call('rewindPreview', { conversation: id, at })
+  expect((preview.result as { dependents: unknown }).dependents).toEqual([
     { id: worker.id, via: 'subagent' },
     { id: recipient.id, via: 'message' },
   ])
-  const { entry } = (await f.call('rewind', { conversation: id, at })).data.result
+  const { entry } = (await f.call('rewind', { conversation: id, at })).result as { entry: number }
   expect((await f.said()).at(-1)).toContain(
     `still running on their own: #${worker.id}, #${recipient.id}`,
   )
@@ -296,7 +281,11 @@ it('refuses roots, busy conversations and going back past a compaction', async (
   const at = await f.answer('one')
   await f.ask('two')
   const refused = async (conversation: number, point: number) =>
-    (await f.call('rewindPreview', { conversation, at: point })).data.result.refused as string
+    (
+      (await f.call('rewindPreview', { conversation, at: point })).result as {
+        refused: string
+      }
+    ).refused
   const root = await f.server.harness.commit(
     (tx) => tx.appendEntry(ROOT_CONVERSATION_ID, { kind: 'test.seed' }),
     context,
@@ -314,7 +303,7 @@ it('refuses roots, busy conversations and going back past a compaction', async (
     `#${f.conversation.id} is busy: stop it or wait until it is idle, then go back.`,
   )
   const busy = await f.call('rewind', { conversation: f.conversation.id, at })
-  expect(busy.data.error).toContain('is busy')
+  expect(busy.error).toContain('is busy')
   f.state.hold.resolve()
   await (await holding).wait(context)
   await f.conversation.reset(undefined, context)
@@ -335,11 +324,11 @@ it('refuses when a run finishes between reading the context and writing the note
   // A turn lands while the facts and the summary are already gathered against the old context.
   await f.ask('three')
   gate.resolve()
-  expect((await going).data.error).toBe(`#${f.conversation.id} changed meanwhile; go back again`)
+  expect((await going).error).toBe(`#${f.conversation.id} changed meanwhile; go back again`)
   expect((await f.said()).at(-1)).toBe('echo three')
   // Asked again, it reads the new context and sets the new turn aside too.
   const again = await f.call('rewind', { conversation: f.conversation.id, at })
-  expect(again.data.error).toBeUndefined()
+  expect(again.error).toBeUndefined()
   expect(await f.said()).toEqual(['one', 'echo one', expect.stringContaining('went back to')])
 })
 
@@ -359,8 +348,8 @@ it('refuses while a compaction runs, at admission and when one starts before the
   const message = `#${f.conversation.id} is compacting: wait until it finishes, then go back.`
   await compacting(true)
   const preview = await f.call('rewindPreview', { conversation: f.conversation.id, at })
-  expect(preview.data.result.refused).toBe(message)
-  expect((await f.call('rewind', { conversation: f.conversation.id, at })).data.error).toBe(message)
+  expect((preview.result as { refused?: string }).refused).toBe(message)
+  expect((await f.call('rewind', { conversation: f.conversation.id, at })).error).toBe(message)
   await compacting(false)
   const gate = Promise.withResolvers<void>()
   f.state.summaryGate = gate.promise
@@ -368,7 +357,7 @@ it('refuses while a compaction runs, at admission and when one starts before the
   await until(() => f.state.summaryAsked)
   await compacting(true)
   gate.resolve()
-  expect((await going).data.error).toBe(message)
+  expect((await going).error).toBe(message)
   expect((await f.said()).at(-1)).toBe('echo two')
 })
 
@@ -397,9 +386,9 @@ it('goes back over a suffix of tool results only, as a stopped run leaves it', a
     return entry.id
   }, context)
   const preview = await f.call('rewindPreview', { conversation: f.conversation.id, at: assistant })
-  expect(preview.data.result).toMatchObject({ steps: 1 })
-  expect(preview.data.result.refused).toBeUndefined()
-  const { data } = await f.call('rewind', { conversation: f.conversation.id, at: assistant })
-  expect(data.error).toBeUndefined()
+  expect(preview.result).toMatchObject({ steps: 1 })
+  expect((preview.result as { refused?: string }).refused).toBeUndefined()
+  const { error } = await f.call('rewind', { conversation: f.conversation.id, at: assistant })
+  expect(error).toBeUndefined()
   expect(await f.said()).not.toContain('built')
 })
