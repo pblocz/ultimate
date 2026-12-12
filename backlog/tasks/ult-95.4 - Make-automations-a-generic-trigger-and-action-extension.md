@@ -1,14 +1,13 @@
 ---
 id: ULT-95.4
 title: Make automations a generic trigger and action extension
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-12T01:44:06Z'
-updated_date: '2026-12-12T12:05:40Z'
+updated_date: '2026-12-12T22:03:02Z'
 labels: []
 milestone: m-7
-dependencies:
-  - ULT-95.6
+dependencies: []
 parent_task_id: ULT-95
 type: feature
 ordinal: 115000
@@ -20,6 +19,27 @@ ordinal: 115000
 Keep automations generic and simple: a durable trigger, an optional condition, then a durable action. Supply Schedule and Event triggers initially. Support actions that send a prompt to an existing conversation, start a new conversation, or run a supplied script. Let other extensions provide extra triggers and actions through extension points. Keep feature-specific behavior out of the base automation extension. Remove the built-in watcher-agent workflow and other feature-specific behavior from the base extension; extensions can supply that behavior if needed.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A record with a schedule trigger and a wake action fires at its next time and sends `automations.fired` `{id, name, text}` to each of two targets, once each and nothing before the time. Check: one fast test with the advanceable clock in `test/helpers.ts`.
+- [ ] #2 An overdue schedule fires once after the server starts again. Check: one test that arms a schedule, moves the clock past it, reopens the harness, and sees exactly one fire.
+- [ ] #3 A condition decides the fire: with `rate` at its limit the fire is `skipped` and the action's observable result does not change, and a fire after the window runs. Check: one fast test.
+- [ ] #4 A command action runs its command to completion and records the exit code and the last lines of its output. Check: one e2e test in `extensions/automations/test/e2e/`: a command prints and exits 3, and its run holds exit code 3 and the printed line.
+- [ ] #5 Two fires of one command action keep separate outcomes. Check: one e2e test: a slow first run and a second fire record their own exit codes and output.
+- [ ] #6 A start-conversation action creates one conversation per fire, labelled `automation`, titled with the automation's name and the fire time, and submits the prompt. Check: one fast test: two fires make two conversations with those labels, titles and prompts.
+- [ ] #7 An extension registers a trigger, a condition and an action, and an automation fires through them. Check: one test that loads a test extension, causes its trigger to fire, asserts its condition was asked and observes its action's result.
+- [ ] #8 An unknown kind is refused before any record exists, and a duplicate kind is refused. Check: four tests, one for `Unknown trigger: <kind>`, `Unknown condition: <kind>` and `Unknown action: <kind>` with no record written, and one for the duplicate.
+- [ ] #9 The dialog lists each registered kind and draws its fields through the same contract. Check: one web test with a registered test kind: choosing it shows its field, and the saved record holds the value typed there; and the built-in kinds draw through the same component point.
+- [ ] #10 A record whose kind is not registered does not fire, its row names the kind, and it fires again once the kind registers. Check: one test that registers the kind afterwards.
+- [ ] #11 Pause and delete stop a command that is running, and neither stops a conversation the action started. Check: one e2e test for the command and one test for the conversation.
+- [ ] #12 A command still running when the server restarts is stopped and recorded `failed` with the reason `stopped when the server restarted`, and no process of it is left; a command that finished before the restart keeps its exit code and output without a second start. Check: one e2e test with both cases.
+- [ ] #13 The event trigger offers the events of enabled extensions, not those of a disabled one, matches a `where` filter on top-level data, and ignores an event its own automation emitted. Check: one test with a test extension that declares an event and a filter that matches and does not match.
+- [ ] #14 A stored record of an old shape never arms and never breaks the panel, and one notice names it. Check: one test seeding an enabled, due record with `schedule` and `prompt` fields next to a valid record: only the new one fires, no row shows the old one, and the notice names its id.
+- [ ] #15 Seven fires within an hour without a condition do not pause or escalate the automation. Check: one fast test.
+- [ ] #16 No text names a removed shape: no `watcher` agent, no `FIRE`/`DONE` protocol, no project manifest, no channel destination, no `automations.escalated`, no context condition, outside the records under `backlog/`. Check: a search of `extensions/`, `shared/`, `docs/`, `test/`, `AGENTS.md` and `README.md`.
+- [ ] #17 `extensions/automations/README.md` describes the model, the contract for a provider and the durable command protocol, and `docs/architecture/core-and-extensions.md` records why the engine owns firing and features contribute kinds. Check: read both pages.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -27,6 +47,115 @@ Keep automations generic and simple: a durable trigger, an optional condition, t
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+`extensions/automations` is the largest optional extension of the fork, 6,172 lines. One extension owns four trigger shapes, three actions and the policy around them: a `watcher` agent that writes and repairs a script, a `FIRE`/`DONE` protocol read from a long-running process, a failure count with escalation to the coordinator, an hourly fire cap, delivery of a run's answer, project manifests and channel destinations. A new trigger or action needs a change inside that one extension, and none of the policy can be switched off.
+
+**Why:** "I would keep automations generic and simple. Basically a Trigger, maybe a condition and then an action. Durable Trigger: Schedule or Event for now. Durable Action: Send prompt to an existing conversation, start a new conversation, run a script, etc. This should really be kept simple with extension pattern, so other extensions can potentially supply behaviour, like extra actions or triggers." Success: a small engine that fires, and every extra behaviour owned by the extension that wants it.
+
+### Outcome
+
+An automation is one durable record: a trigger, an optional condition, then an action. Any extension can add a trigger, a condition or an action. The watcher agent, the `FIRE` protocol, escalation, the fire cap, result delivery, project manifests and channel destinations are gone.
+
+### Approach
+
+The engine keeps the durable parts it has: the ledger, the armed trigger, `nextAt` recovery after a restart, the run record, the tool, and delivery through `MessagesApi`. Everything specific to a feature becomes a provider of one of three kinds. The two triggers, the one condition and the three actions that ship are the first providers of their own contract, so the same code path that an extension uses is the one the built-ins use.
+
+```mermaid
+flowchart TB
+  ext["another extension: server.ts + web.tsx"] -- "register a kind and its form" --> engine
+  subgraph engine["automations: one durable record, one fire path"]
+    record["trigger · optional condition · action"]
+    run["run: firedAt, outcome, output"]
+  end
+  record --> sched["schedule"]
+  record --> ev["event"]
+  record --> rate["condition: rate"]
+  record --> wake["action: wake"]
+  record --> conv["action: start a conversation"]
+  record --> cmd["action: run a command"]
+```
+
+A provider registers a kind, one line of help, a check of its arguments, a summary in words for the row, the server code that starts and stops it (trigger), allows or refuses a fire (condition), or does the work (action), and the form component for the dialog. The registration returns a function that removes it, like the landing gates of `workspaces`. A duplicate kind throws; an unknown kind fails with `Unknown trigger: <kind>`, `Unknown condition: <kind>` or `Unknown action: <kind>`.
+
+```text
+automation create {
+  name: 'Nightly PR check',
+  trigger: { kind: 'schedule', cron: '0 9 * * 1-5', tz: 'Europe/Vienna' },
+  condition: { kind: 'rate', max: 6, per: '1h' },
+  action: { kind: 'script', command: 'gh pr checks 812 --repo example/app', secrets: ['GH_TOKEN'] }
+}
+```
+
+Fields sit flat beside `kind`, so a provider checks only its own arguments. The shipped kinds are `schedule` (`cron`, `at`, `every`), `event` (`name`, `where`), `rate` (`max`, `per`), `wake` (`to`, `text`), `conversation` (`prompt`, `agent`) and `script` (`command`, `secrets`).
+
+The event trigger takes its names from the events that enabled extensions declare, so the hardcoded list of nine names goes. `where` compares top-level event data. A trigger ignores an event that its own automation emitted, so an automation cannot set itself off in a loop.
+
+A condition decides whether the fire's action runs. `rate` is "at most `max` fires per `per`", so a debounce is `max: 1`. A fire over the limit is recorded as `skipped` and nothing runs.
+
+A command runs to completion on each fire, one copy per fire. Each run has its own folder under `~/.ultimate/automations/<project>/<id>/runs/<run>/`: `output.log` holds its output and `exit` its exit code, written by the process itself, so an outcome survives a crash of the server. The command starts through the shell in the automation's folder, with `AUTOMATION_ID`, `AUTOMATION_STATE` and the named secrets in its environment. `pause` and `delete` stop a command that is still running. A run found alive when the server starts again is stopped and recorded as `failed` with the reason `stopped when the server restarted`: nothing polls a live process, and nothing is left orphaned.
+
+A record whose kind is not registered does not arm and does not fire; its row names the kind, and it fires again once that extension registers the kind.
+
+The approved mock of the dialog and of two rows:
+
+![Dialog and rows](../assets/ult-95.4/form-mock.png)
+
+### Scope
+
+**Size:** one branch, the largest after ULT-95.2.
+
+**Non-goals:**
+
+- Do not build a process service or agent tools such as `bg_run`, `bg_status` and `bg_kill`. ULT-21, "Run background work with process tools, not a watcher agent", owns that direction; the runner here serves the command action only.
+- Do not add a context trigger or a context condition. The context check goes with its re-arm, cooldown and idle wait.
+- Do not migrate a stored record, write a migration for a task left in flight by the old shapes, or delete an old script folder. None exists in this installation.
+- Do not add a folder pick for a command. ULT-59, "Let an automation start its work in a chosen folder", owns it.
+- Do not change `subagents`' default destination or how `pause`, `push` and `watchdog` use it.
+- Do not change the sidebar section, the status chip or the row's controls: enable switch, Run now, `…` with Edit and Delete, and the expanded run list stay.
+- Do not change the Backlog, the landing workflow or branch work.
+
+**Files:**
+
+- `extensions/automations/`: the engine, the three contracts, the six providers, the runner, the tool, the panel, the dialog, the sidebar section, the status chip, the transcript cards, the README, the watcher agent definition deleted, and the fast and e2e tests.
+- `extensions/supercoordinator/escalations.ts` deleted, its registration, and `README.md`: the alert on `automations.escalated` goes with the event.
+- `shared/automation-escalation.ts`: deleted with its only user.
+- `extensions/activity/feed.tsx`, `extensions/activity/README.md`: the escalation row, its Problems filter entry and its documentation.
+- `extensions/side-chat/server.ts`, `extensions/side-chat/test/side-chat.test.ts`, `extensions/side-chat/README.md`: the `automations.subscribed` reaction goes.
+- `extensions/tasks/server.ts`: the task labels of the automation tasks that remain.
+- `extensions/conversations/api.ts`: the comment that names automations as a reader of context usage.
+- `docs/architecture/core-and-extensions.md`: the lasting record of the decision.
+- Tests that seed or assert the removed shapes: `test/agent-core.test.ts`, `test/agent-core-fixture.ts`, `test/agent-core-recovery.ts`, `test/e2e/extension-resources.test.ts`, `test/e2e/default-destination.test.ts`, `test/e2e/local-delivery.test.ts`, `test/e2e/clear-conversation-routing.test.ts`, `test/extension-enablement.test.ts`, `test/conversations-reopen.test.ts`, `test/ordinary-web-fixture.ts`, `test/lint-api.test.ts`, `extensions/codemode/test/codemode.test.ts`, `extensions/onboarding/test/onboarding.test.ts`, `extensions/onboarding/test/onboarding-flow.test.ts`.
+
+**Related tasks:**
+
+- ULT-21, "Run background work with process tools, not a watcher agent": this task removes the watcher and decides its second direction; the process tools in it stay its own work.
+- ULT-59, "Let an automation start its work in a chosen folder": a command starts in the automation's folder here, so the folder choice is a later change to the command action.
+
+### Decisions
+
+1. The model is one durable trigger, one optional condition and one action, with Schedule and Event as the initial triggers. [user]
+2. The script action runs its command to completion on each fire, one copy per fire, through a small runner inside `automations`, with no `FIRE` protocol and no watcher. [user]
+3. The context threshold goes entirely. If a context feature is wanted later, it arrives as its own extension with its own trigger or condition. [user]
+4. One simple condition ships to define the protocol and to show how an extension contributes: at most a number of fires in a window, where a debounce is one fire per window. [user]
+
+### Choices I made
+
+- Project manifests (`.ultimate/automations/<slug>/automation.json` with its trust gate, slug and recipient fallback) go: nothing in this installation uses one, and a committed script is already a command that any machine can schedule for itself.
+- A stored record of an old shape is ignored and one notice names its ids, as upstream does; no migration code and no deleted data.
+- Each command run keeps its own folder, so two copies of one automation never share `output.log` or `exit`.
+- The wake action keeps a list of targets, because a fire often wakes more than one conversation and `subscribers` already works this way.
+- A fire of the conversation action while its previous run is still going is recorded as `skipped`, as today; a command fire is not skipped, because each copy has its own folder.
+- A started conversation keeps `agent`; `model` and `thinking` go, because a definition already owns its model and thinking level.
+- Named secrets stay on the command action, because a check needs `GH_TOKEN` and friends.
+- Events `automations.created` and `automations.fired` stay; `.subscribed`, `.started`, `.exited`, `.done` and `.escalated` go with the shapes that emitted them.
+- The operations `abort` and `escalate` go; pausing or deleting an automation stops a live command, so a single control remains.
+- The `chat` labels, the 50 kept runs and `key` idempotency stay as they are.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -38,4 +167,32 @@ Keep automations generic and simple: a durable trigger, an optional condition, t
 - Our [current automation contract](../../extensions/automations/README.md) documents prompt-run conversations, subscribed conversations, the supervised `ask` script path, and project manifests. Separate the generic start-conversation action from the old prompt-run workflow. Decide the handling of current records and manifests during refinement. A condition that tests whether an action can run is separate from a Context trigger. Context is not one of the initial triggers the user named.
 - Apply [Core and extensions](../../docs/architecture/core-and-extensions.md) and the parent repository's `plans/agent-core-decoupling.md`: reuse Pi Durable and the existing extension host. Do not put feature policy in the host, require a coding coordinator, or add a second scheduler or store. The provider for each initial action and the contract for recovery still need refinement.
 - Overlap: ULT-59, Let an automation start its work in a chosen folder. This task does not add a folder picker or change ULT-59's status.
+
+## Refinement approval
+
+Approved by the user on 2026-12-12 in #154234.
+
+Rejected: keep the context threshold as the one shipped condition (option b of the condition question): the user does not care about the context feature, and a context extension can arrive later with its own trigger or condition.
+Rejected: keep the FIRE protocol for long-running scripts, so today's watcher-written scripts stay usable: it needs the supervisor, the pid tracking and the failure handling that the task removes.
+Rejected: leave the script action out of automations and let ULT-21's process tools own it: the research showed a small run-to-completion runner is enough, and the user chose it inside automations.
+Rejected: a separate process service used by both this task and ULT-21: a new module with one consumer, speculative in a refactor whose aim is less code.
+Rejected: keep project manifests, channel destinations, result delivery and the hourly fire cap as options: nothing in this installation uses them, and each is feature policy in the engine.
+
+## Research: how other tools run background work
+
+- Claude Code, Bash with `run_in_background`: a task id, a time limit, output in a file whose path the result names, `/tasks` to list and stop. The process belongs to the CLI session and does not survive a restart.
+- `pi-background-tasks` (npm, Pi extension): `bg_run` returns a task id and pid, output in `.pi/tasks/<id>/output`, `bg_status`, `bg_logs`, `bg_kill`, durable terminal notification. It survives a same-process reload with `surviveReload`; its README names a crash or a restart as not a survival path.
+- cron and systemd timers: the timer is durable and the job is disposable; a missed tick is not replayed. systemd records the exit status because the supervisor writes it.
+- Temporal, Inngest, Restate: the workflow record is durable and a step heartbeats its progress; a crash means a retry of an idempotent step, never a re-attach to a live process.
+- Our `extensions/automations/supervisor.ts` was the strictest: a pid file per script, re-adoption of a live pid after a restart, relaunch of enabled scripts, `output.log` and escalation. Reading a process's output needs a live process of ours, which is what forced the watcher and the `FIRE` protocol.
+
+Conclusion, applied to this task: the durable thing is the record and the outcome. The process writes its own exit code to a file, so the outcome survives a crash; a run found alive after a restart is stopped and recorded as `failed`.
+
+## Current state at refinement
+
+- The stored automations ledger holds no record: A1 to A4 are all deleted (`next: 5`). The folders `~/.ultimate/automations/workspace-c52ddf65/A3` and `A4` remain on disk with a `run` and `output.log`, and no record points at them.
+- No project has a `.ultimate/automations` folder, and no extension, agent definition or skill creates a context-threshold automation.
+- `automations.escalated` has two readers: the supercoordinator reactor `automation-alerts` (`extensions/supercoordinator/escalations.ts`) and the Activity feed's Problems filter (`extensions/activity/feed.tsx`).
+- `automations.created` and `automations.subscribed` are read by the side-chat note (`extensions/side-chat/server.ts`). Only `.created` survives this task.
+- Measured at 07c114584: 6,172 lines in `extensions/automations/`, of which `supervisor.ts` is 733 and the form and panel 2,040.
 <!-- SECTION:NOTES:END -->
