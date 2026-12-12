@@ -39,19 +39,14 @@ export const toolTokens = (tool: { name: string; description: string; parameters
   )
 
 /**
- * The prompt replayed from the context start before `index` through `index`: `null` removes, re-adding appends. Entries
- * in `aside`, which a go-back set aside (`setAsideIds`), left the model's context and do not count.
+ * The prompt replayed from the context start before `index` through `index`: `null` removes, re-adding appends.
  */
-export function promptAt(
-  entries: readonly EntryRecord[],
-  index: number,
-  aside: ReadonlySet<number> = new Set(),
-): Prompt {
+export function promptAt(entries: readonly EntryRecord[], index: number): Prompt {
   let from = index
   while (from >= 0 && !startsContext(entries[from])) from--
   const messages: SystemMessage[] = []
   for (let at = from + 1; at <= index; at++) {
-    const message = aside.has(entries[at].id) ? undefined : systemOf(entries[at])
+    const message = systemOf(entries[at])
     if (message) messages.push(message)
   }
   return promptOf(messages)
@@ -261,13 +256,9 @@ export function breakdownAt(entries: readonly EntryRecord[], anchor: number): Br
  * How the `pi.system` at `index` changed the prompt. A remove-all patch right before it belongs to it: the diff is
  * taken against the state before that one, so a reorder shows only what really changed.
  */
-export function diffAt(
-  entries: readonly EntryRecord[],
-  index: number,
-  aside: ReadonlySet<number> = new Set(),
-): Diff {
-  const before = promptAt(entries, removesAll(entries[index - 1]) ? index - 2 : index - 1, aside)
-  return comparePrompts(before, promptAt(entries, index, aside))
+export function diffAt(entries: readonly EntryRecord[], index: number): Diff {
+  const before = promptAt(entries, removesAll(entries[index - 1]) ? index - 2 : index - 1)
+  return comparePrompts(before, promptAt(entries, index))
 }
 
 /** How `after` differs from `before`: each section and tool added, changed or removed, with its token delta. */

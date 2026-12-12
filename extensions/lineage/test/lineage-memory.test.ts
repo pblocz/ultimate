@@ -16,7 +16,6 @@ import {
   parseMemoryOps,
 } from '../memory.ts'
 import { seedTally, until } from '@ultimate/test/helpers.ts'
-import { Seen } from '../catchup.ts'
 import { anchor, branchFrom, fixture as hostFixture, textOf } from './lineage-fixture.ts'
 import type { Server } from './lineage-fixture.ts'
 import { abstract, Tally } from '../server.ts'
@@ -165,10 +164,6 @@ it.concurrent('starts a branch from the memory brief, and without memories from 
   expect(JSON.stringify((await inherited.conversation.context(context)).messages)).toContain(marker)
 
   await apply(server, [add('pnpm', 'Use pnpm for everything')])
-  const tip = (await server.harness.commit(
-    async (tx) => (await tx.scanEntries({ conversationId: ROOT_CONVERSATION_ID }, 1)).items[0].id,
-    context,
-  )) as number
   const briefed = await branch(server, 'Briefed branch')
   const view = await briefed.conversation.context(context)
   const said = view.messages.filter((message) => message.role !== 'system')
@@ -181,11 +176,8 @@ it.concurrent('starts a branch from the memory brief, and without memories from 
   expect(textOf(said[2].content)).toBe('Briefed branch')
   expect(JSON.stringify(view.messages)).not.toContain(marker)
   expect(view.entries[0]).toMatchObject({ kind: 'pi.reset' })
-  // Catch-up starts after the root's tip at the fork, not from the tally's start.
-  const seen = await server.harness.snapshot(Seen, briefed.id, context)
-  expect(seen?.tally).toBeGreaterThanOrEqual(tip)
-  // The brief records the root tip it covers, for forks of this branch.
-  expect(view.entries[0]).toMatchObject({ data: { lineage: { brief: { tally: tip } } } })
+  // The reset is marked as the point the brief came in.
+  expect(view.entries[0]).toMatchObject({ data: { lineage: { brief: {} } } })
   // The root's footer counts the brief a branch receives, recounted when memory changes.
   const briefTokens = async () =>
     (await server.harness.snapshot(Tally, ROOT_CONVERSATION_ID, context))?.briefTokens
@@ -273,31 +265,6 @@ it('normalises what a landing writes: long lines and bodies are cut, slugs kebab
   // What is not a string, or not an object, passes through for applyMemoryOps to refuse.
   expect(normalizeMemoryOp({ op: 'delete', slug: 7 })).toEqual({ op: 'delete', slug: 7 })
   expect(normalizeMemoryOp('nope')).toBe('nope')
-})
-
-it.concurrent('forks of a briefed branch inherit the tally tip its brief covers', async () => {
-  const { server } = await fixture()
-  const older = (await server.harness.commit(
-    async (tx) => (await tx.scanEntries({ conversationId: ROOT_CONVERSATION_ID }, 1)).items[0].id,
-    context,
-  )) as number
-  await branch(server, 'Moves the root on')
-  await apply(server, [add('pnpm')])
-  const b = await branch(server, 'Briefed from an older entry', 1, older)
-  const [reset] = (await b.conversation.context(context)).entries
-  const briefTip = (reset.data as { lineage: { brief: { tally: number } } }).lineage.brief.tally
-  expect(briefTip).toBeGreaterThan(older)
-  // C's tally position is B's brief tip, so its catch-up does not report the branch the brief already covered.
-  const c = await branch(server, 'Fork of the briefed branch', b.id)
-  const notes = (
-    await server.harness.commit(
-      async (tx) =>
-        (await tx.scanEntries({ conversationId: c.id, minEntryId: reset.id }, 50)).items,
-      context,
-    )
-  ).filter((entry) => entry.kind === 'lineage.note')
-  expect(JSON.stringify(notes)).not.toContain('Moves the root on')
-  expect((await server.harness.snapshot(Seen, c.id, context))?.tally).toBeGreaterThan(briefTip)
 })
 
 it.concurrent('reads memories with memory; only @ultimate writes them with remember', async () => {

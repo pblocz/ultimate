@@ -39,13 +39,6 @@ documents, tools and model-facing text.
   <title>` with its last own answer (at most 1500 characters): as a follow-up (`lineage.finished`), or with
   `wake: false` as a note. Calling again for the same id replaces the pending request; an answer already delivered
   waits for the target's next one.
-- **Catch-up on resume.** When an idle conversation gets input, a "Meanwhile in #R's tree" note goes in before it: new
-  or updated abstracts, prompts without one, landings with divergence and breadcrumbs, notes, and any tally compaction,
-  excluding its own activity. Within about 6000 tokens the newest stay in full and older ones collapse to one line.
-  The note also lists up to 30 new target commits, overlaps first, with conversation trailers and an isolate's behind
-  count. Nothing new means no note; mid-run inputs and tallies get none. `lineage.seen` `{ main?, at?, tally? }` keeps
-  the baseline. Without `workspaces` no conversation has a worktree record, so each follows the project folder, as a
-  shared conversation does; catch-up and rewind then read no worktree.
 - **Prompt.** Branches are told their origin, intent, tree root and inherited tally (or, with a brief, the memory index
   and where the full tally is), and how to follow `#conversation/entry` breadcrumbs with `ultimate.entries(id)` and
   `ultimate.search()`. Other top-level conversations get their own id and lookup guidance; roots and subagents get
@@ -96,18 +89,6 @@ starts reads the memory, the project context, old conversations, the code and `g
 still true, outdated (with evidence) or contradicted by a later decision. It proposes new ones with their source and
 date. It never writes memory. It lists the add, update and delete ops, each with a short reason, and asks the user with `ask_user` which ops to apply. It sends the approved ops as a `Decisions:` block with `conclude {text, wake: true}`. @ultimate applies them with one `remember` batch.
 
-## Go back
-
-The message action **Go back to here**, on any stored message of a non-root conversation, opens a confirm dialog fed
-by `rewindPreview {conversation, at}`: the steps set aside, the files that path touched with their line counts, the
-commits since, and the conversations that built on it (subagents and branches it started, conversations it messaged).
-User-only `rewind {conversation, at, summarize?}` then sets everything after `at` aside from the model's context with
-one `lineage.rewound` note; with `summarize` the summary model summarizes the set-aside path into it. The conversation
-keeps its id, worktree, files and commits, and nothing runs until the next input. It refuses roots, busy conversations,
-running compactions, points before the newest compaction or reset, and a context that changed meanwhile. It emits
-`lineage.rewound {conversation, at, entry, dependents}` and marks each dependent, which keeps running. The transcript
-folds what was set aside into **N steps set aside · show**.
-
 ## Actions
 
 - `info` → `{ roots }`; with `{ id }` also its `root` and `branch`.
@@ -118,15 +99,14 @@ folds what was set aside into **N steps set aside · show**.
 - `compact {id, instructions?}` → `{ taskId }` compacts a listed tally root (the palette's Compact on a root).
 - `unlist {id}` → `{ roots }` removes a root that never became a tally and is not the last; its tree's conversations
   leave every tree. Concluding only hides a conversation; unlisting stops a mistaken root being offered to `branch`.
-- `rewindPreview`, `rewind`, `forget` (above); `openEditor` and `talkToCoordinator` (the History page).
+- `forget {root, slug}` (above); `openEditor` and `talkToCoordinator` (the History page).
 
 ## Service and events
 
 `host.need(LineageApi)` (`api.ts`, with the `Roots`, `Branch` and `MemoryDoc` documents):
 
 - `branch({ from, prompt, at?, title?, images?, model?, thinkingLevel?, deliver?, by?, receipt?, cwd?, setup? }, ctx)` →
-  `{ id }`. `cwd` is the folder the branch works in (default: the project root); its repository's `HEAD` is the
-  branch's catch-up baseline, and a shared conversation's catch-up follows the repository of its own `cwd`. `receipt: { taskId, callId }` makes it replay-safe. `deliver: false` leaves the first input to the caller
+  `{ id }`. `cwd` is the folder the branch works in (default: the project root). `receipt: { taskId, callId }` makes it replay-safe. `deliver: false` leaves the first input to the caller
   (the branch tool sends a message with `reply: false`). `by` attributes the tally's branch node to that caller.
   `setup(tx, id)` runs in the forking transaction, after the fork and before the branch's first input: a caller that
   wants its branch isolated applies that there, through `ultimate.persona-application`. Lineage forks and knows nothing

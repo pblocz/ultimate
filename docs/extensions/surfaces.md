@@ -71,6 +71,6 @@ Import them from `@/sdk`. Each is a thin wrapper over the shell's own parts; the
 | `<Slot name variant? />`                  | Any slot by name, each item in its own error boundary; `variant="inline"` for one-line places                                                                                                                                                                                                       |
 
 Everything else on a surface is your own components, styled like the rest of Ultimate (see [styling](styling.md)).
-A transcript card (a subagent report, a message, a catch-up) is a `<Card>`: a bordered section with the brand accent on
+A transcript card (a subagent report, a message) is a `<Card>`: a bordered section with the brand accent on
 its left edge; `className` adds layout, such as padding or `overflow-hidden`.
 Pass the header your own title or controls as children: `<Header><span className="text-[13px]">12 open</span></Header>`.

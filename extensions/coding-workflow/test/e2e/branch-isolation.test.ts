@@ -14,7 +14,6 @@ import { afterEach, beforeAll, expect, it } from 'vitest'
 import { context } from '@ultimate/server/harness.ts'
 import { Roots } from '@ultimate/ext/lineage/api.ts'
 import { Workspaces } from '@ultimate/ext/workspaces/workspaces.ts'
-import { Seen } from '@ultimate/ext/lineage/catchup.ts'
 import { fauxServer, post, seedTally, sourceCopy, temp, until } from '@ultimate/test/helpers.ts'
 
 let ultimateRoot: string
@@ -257,9 +256,6 @@ it('keeps a branch on another repository the project does not list in its shared
   )
   expect(await workspaceOf(f, id!)).toBeUndefined()
   expect(await cwdOf(f, id!)).toBe(lib)
-  // Its catch-up baseline is its own repository's tip, not the project's.
-  const seen = await f.server.harness.snapshot(Seen, id as ConversationId, context)
-  expect(seen?.main).toBe(git(lib, 'rev-parse', 'HEAD').trim())
 })
 
 it('isolates a branch on another repository that folders lists, in that repository', async () => {

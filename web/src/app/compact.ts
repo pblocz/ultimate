@@ -87,39 +87,6 @@ export function compactRows(
   return rows
 }
 
-/**
- * The entries a go-back set aside, as the model's context leaves them out. An entry whose `data.setAside` is an entry id
- * went back to it: the newest go-back after an entry decides. The entry is set aside when it came after that go-back's
- * point; otherwise the context returned to how it was at the point, where the go-backs before the point decide.
- */
-export function setAsideIds(entries: readonly EntryRecord[]): Set<number> {
-  const backs = entries.flatMap((entry) => {
-    const at = (entry.data as { setAside?: unknown } | undefined)?.setAside
-    return typeof at === 'number' ? [{ id: entry.id, at }] : []
-  })
-  const aside = new Set<number>()
-  if (!backs.length) return aside
-  for (const entry of entries) {
-    let limit = Number.POSITIVE_INFINITY
-    for (;;) {
-      const back = backs.findLast((candidate) => candidate.id > entry.id && candidate.id <= limit)
-      if (!back) break
-      if (entry.id > back.at) {
-        aside.add(entry.id)
-        break
-      }
-      limit = back.at
-    }
-  }
-  return aside
-}
-
-/** Rows set aside by a go-back, folded together: each consecutive stretch of them is one group. */
-export interface AsideGroup {
-  aside: readonly (CompactPart | WorkRun)[]
-  /** Its entries with messages other than system prompt changes, as the go-back counted them. */
-  steps: number
-}
 /** A part's key: its entry, and its first block when it shows only some. */
 export const partKey = (part: CompactPart) =>
   part.blocks ? `${part.entry.id}:${part.blocks[0]}` : String(part.entry.id)
@@ -156,34 +123,6 @@ export function anchorSelector(anchor: { entryId: number; last?: number; inner?:
 /** The parts a row shows, those of its runs included. */
 export const partsOf = (row: CompactPart | WorkRun): readonly CompactPart[] =>
   'work' in row ? row.work : [row]
-
-/** `rows` with each stretch of rows whose entries are all in `aside` folded into one group. */
-export function groupAside(
-  rows: readonly (CompactPart | WorkRun)[],
-  aside: ReadonlySet<number>,
-): (CompactPart | WorkRun | AsideGroup)[] {
-  if (!aside.size) return [...rows]
-  const grouped: (CompactPart | WorkRun | AsideGroup)[] = []
-  let group: (CompactPart | WorkRun)[] = []
-  const flush = () => {
-    if (!group.length) return
-    const entries = new Set(group.flatMap(partsOf).map((part) => part.entry))
-    const steps = [...entries].filter((entry) =>
-      entry.model?.some((message) => message.role !== 'system'),
-    ).length
-    grouped.push({ aside: group, steps })
-    group = []
-  }
-  for (const row of rows) {
-    if (partsOf(row).every((part) => aside.has(part.entry.id))) group.push(row)
-    else {
-      flush()
-      grouped.push(row)
-    }
-  }
-  flush()
-  return grouped
-}
 
 /** The rows between two rows of the thread the reader follows, which recede together. */
 export interface BetweenGroup<Row> {
