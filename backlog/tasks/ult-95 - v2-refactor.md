@@ -4,9 +4,9 @@ title: v2 refactor
 status: To refine
 assignee: []
 created_date: '2026-12-12T00:12:08Z'
-updated_date: '2026-12-12T01:19:31Z'
+updated_date: '2026-12-12T02:38:25Z'
 labels: []
-milestone: m-1
+milestone: m-7
 dependencies: []
 type: epic
 ordinal: 110000
