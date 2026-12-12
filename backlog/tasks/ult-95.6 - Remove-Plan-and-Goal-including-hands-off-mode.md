@@ -4,7 +4,7 @@ title: Remove Plan and Goal, including hands-off mode
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:56:30Z'
-updated_date: '2026-12-12T15:06:53Z'
+updated_date: '2026-12-12T18:13:09Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -156,4 +156,17 @@ This branch cannot change `/repo`, a separate repository that holds `/repo/src` 
 - `/repo/docs/agent-core.md`, feature table, line 790: the row `| Goal decisions, reminders, and reports | [Goal](../src/extensions/goal/README.md) tool and contextual note. |` is deleted with the extension.
 
 The other parent-repository mentions are records under `plans/` and `docs/reply-clarity-research.md`; they stay as written.
+
+## Verification (branch ultimate/2d418b-138289)
+
+- `pnpm check`: passes. 55 extensions and 124 edges, no cycles; 36 Pi couplings, each present and marked.
+- Fresh server from the branch: the root agent has 19 tools and neither `plan` nor `goal` is among them (agent_message, ask_user, automation, backlog, bash, browser, codemode, edit, instance, memory, note, notify, read, report_user, restart, screenshot, subagent, workspace, write).
+- UI on the worktree's own server (`node server/main.ts`, own home, port 4801), seeded conversation with two `plan` calls and `goal.started`, `goal.note`, `goal.report` entries: the calls render as tool cards and the goal entries as unknown-entry blocks. Checked at 1280 wide, at 390 wide, and in light and dark. No console errors. Cmd+K lists no Go hands-off, the status line has no Hands-off mark, the agent surface has no plan pill, and the Tasks view has no task chip.
+- Fast tests after merging main (ULT-101) into the branch, one worker each: lineage 9 files/52 tests, onboarding 6/19, profile-prompt 1/11, extension-enablement 1/12, codemode 4/34, conversations 8/104, automations-scripts 1/4, web tests of tasks, sounds, sidebar, subagents, coding-workflow 19/129, lint-api and web/registry 2/27. 51 files, 392 tests, all pass.
+- `pnpm test` at its configured 8 workers fails 15 files on this container, all 30 s timeouts; at 3 workers 240 of 242 files pass; the same lineage files time out on the untouched checkout at `/repo/src`.
+- `pnpm test:e2e`: 64 passed, 2 skipped, 10 files and 26 tests failed. 9 files and 24 tests fail the same way on `/repo/src` at main. The causes are the container: Chromium cannot start without `--no-sandbox`, and automations script e2e `until` timeouts.
+
+## Merge
+
+Main moved twice while this branch ran. Merged `09bbf7e16` (ULT-101, test performance) into the branch as `ae7acb632`. Conflicts in `extensions/lineage/test/lineage-fixture.ts`, `extensions/lineage/test/lineage.test.ts`, `extensions/onboarding/test/onboarding.test.ts` and `test/profile-prompt.test.ts` were resolved by taking main's file and removing what names the removed extensions. `lineage-server.test.ts` lost its plan seeding and assertions too.
 <!-- SECTION:NOTES:END -->
