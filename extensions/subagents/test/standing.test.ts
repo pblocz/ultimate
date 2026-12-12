@@ -362,7 +362,7 @@ it('keeps one ownerless standing conversation, refreshes its definition and recr
   ])
 })
 
-// #568566: a new chapter opened with an empty Standing document, so resident agents vanished until addressed.
+// #568566: a root opened with an empty Standing document, so resident agents vanished until addressed.
 it('keeps the full application primary agent on demand across reopen', async () => {
   const home = await temp('ultimate-primary-startup-')
   directories.push(home)

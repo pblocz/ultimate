@@ -175,7 +175,7 @@ export default function workspaceExtension(host: ExtensionHost) {
     releasing = conversations
       .concluded(context)
       .then((ids) => service.release([...ids], context, signal))
-      // Checkouts an earlier chapter made: no record here knows them, so the concluded list never frees them.
+      // Checkouts an earlier run made: no record here knows them, so the concluded list never frees them.
       .then(() => service.sweep(context, signal))
       .catch((error: unknown) => {
         host.notice(`Workspace release failed: ${String(error)}`)

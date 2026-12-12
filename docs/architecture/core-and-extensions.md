@@ -25,6 +25,12 @@ The same separation applies to channels. A channel owns how it receives and deli
 
 Backlog is the only record of work. A task in the Backlog ledger holds the approved scope, the plan of the work and its evidence. A branch links to its task with the `task` setting, and the landing gate compares the branch against that task. The fork keeps no second ledger: work recorded in two places goes out of step, and no reader can tell which copy is current. A feature that tracks work therefore adds a view or a policy over the Backlog service, and never a second store of the same work.
 
+## One state database per project home
+
+A project home keeps one SQLite store, `<home>/state.sqlite`, with the call trace in `<home>/trace.sqlite` beside it. This fork does not switch between several histories in one home, so it has no selector, no second store and no coordination of record ids between stores. A conversation id names one conversation for the life of the home, and history, pending work and the cloud backup chain stay in the same files. A home that never switched histories has no extra file and nothing moves.
+
+A second store would cost its own id coordination, its own backup chain and its own path rules, and no deployment of this fork needs one. Work that would open another history belongs in another project home. ULT-95.3 removed the layer that selected one.
+
 ## Where helpers belong
 
 Use `lib/` for general utilities and stateless helpers that implement core behavior. A helper in `lib/` must not import an extension. If a helper implements behavior that an extension owns, keep it in that extension, even when other extensions use it.

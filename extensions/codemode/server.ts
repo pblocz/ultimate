@@ -37,8 +37,8 @@ import { discoverAgents } from '@ultimate/lib/agents.ts'
 import { shortTitle } from '@ultimate/lib/title.ts'
 import { apiSource, apiSummaries } from '@ultimate/lib/api-files.ts'
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
-import { closedChapter, compactEntry, id, limit, readChapter, searchHit } from './chapters.ts'
-import type { EntriesOptions, HistoryRead, SearchOptions } from './chapters.ts'
+import { compactEntry, id, limit, searchHit } from './history.ts'
+import type { EntriesOptions, SearchOptions } from './history.ts'
 import { ConversationsApi } from '@ultimate/ext/conversations/api.ts'
 import type { ResponseReceipt } from '@ultimate/ext/conversations/summary.ts'
 import type { SummaryModel } from '@ultimate/ext/conversations/summary-model.ts'
@@ -167,18 +167,10 @@ export function localReads(host: ExtensionHost, context: Context) {
       }
     })
   }
-  const history =
-    (op: HistoryRead, at: number, live: (args: unknown[]) => unknown) =>
-    async (args: unknown[]) => {
-      const database = await closedChapter(host.home, host.chapter.name, args[at])
-      return database ? readChapter(database, op, args) : live(args)
-    }
   return {
-    conversations: history('conversations', 0, () => listed()),
-    entries: history('entries', 1, ([conversation, options]) =>
-      entries(conversation, options as EntriesOptions),
-    ),
-    search: history('search', 1, ([text, options]) => search(text, options as SearchOptions)),
+    conversations: () => listed(),
+    entries: ([conversation, options]) => entries(conversation, options as EntriesOptions),
+    search: ([text, options]) => search(text, options as SearchOptions),
     trace: ([query]) => host.trace.query(query ?? {}),
     traceTree: ([traceId]) => {
       if (typeof traceId !== 'string' || !traceId) throw new Error('traceId must be nonempty')
@@ -314,8 +306,8 @@ function globals(
     {
       name: 'conversations',
       description:
-        'All stored conversations: id, owner, and for listed ones title, label, cwd, busy, inputAt and concluded (any input resumes a concluded conversation). chapter reads another chapter read-only; cross-chapter links are written <chapter>#123.',
-      signature: '(options?: { chapter?: string }): Promise<unknown[]>',
+        'All stored conversations: id, owner, and for listed ones title, label, cwd, busy, inputAt and concluded (any input resumes a concluded conversation).',
+      signature: '(): Promise<unknown[]>',
       execute: read('conversations', 0),
     },
     {
@@ -323,7 +315,7 @@ function globals(
       description:
         'Newest-first fork-aware stored history, including before resets and compactions. before is an exclusive entry ID. Entries are compact: message text whole, tool results kept at start and end, args and data cut, no thinking; full returns stored entries.',
       signature:
-        '(conversationId: number, options?: { kinds?: string[]; limit?: number; before?: number; full?: boolean; chapter?: string }): Promise<{ id: number; kind: string; at?: string; role?: string; tool?: string; text?: string; tools?: { name: string; args: string }[]; stopReason?: string; error?: string | true; data?: string }[]>',
+        '(conversationId: number, options?: { kinds?: string[]; limit?: number; before?: number; full?: boolean }): Promise<{ id: number; kind: string; at?: string; role?: string; tool?: string; text?: string; tools?: { name: string; args: string }[]; stopReason?: string; error?: string | true; data?: string }[]>',
       execute: read('entries', 1),
     },
     {
@@ -331,7 +323,7 @@ function globals(
       description:
         'Case-sensitive substring search over all stored entry JSON, including history before resets and compactions. kinds keeps only those entry kinds. Hits are compact, about 200 characters of the entry JSON around the match; full returns whole entries, or read one with entries(conversation, {before: id + 1, limit: 1}).',
       signature:
-        '(text: string, options?: { conversationId?: number; kinds?: string[]; limit?: number; full?: boolean; chapter?: string }): Promise<{ conversation: number; id: number; kind: string; at?: string; excerpt: string }[]>',
+        '(text: string, options?: { conversationId?: number; kinds?: string[]; limit?: number; full?: boolean }): Promise<{ conversation: number; id: number; kind: string; at?: string; excerpt: string }[]>',
       execute: read('search', 1),
     },
     {

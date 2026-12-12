@@ -23,7 +23,6 @@ import {
 } from '@ultimate/test/helpers.ts'
 import { extensionHarness } from '@ultimate/test/extension-harness.ts'
 import { context } from '@ultimate/server/harness.ts'
-import { FIRST_CHAPTER, requestChapter } from '@ultimate/lib/chapters.ts'
 import { Store, SummaryDoc } from '../server.ts'
 import { Summarized } from '../refs.ts'
 import { Metadata } from '@ultimate/server/metadata.ts'
@@ -63,7 +62,7 @@ async function makeSource(ultimateRoot: string) {
       .replace("'@ultimate/lib/agents.ts'", JSON.stringify(resolve('lib/agents.ts')))
       .replace("'@ultimate/lib/api-files.ts'", JSON.stringify(resolve('lib/api-files.ts'))),
   )
-  for (const file of ['api.ts', 'chapters.ts', 'refs.ts', 'summary.ts'])
+  for (const file of ['api.ts', 'history.ts', 'refs.ts', 'summary.ts'])
     await cp(resolve('extensions/codemode', file), join(ultimateRoot, 'extensions/codemode', file))
   return ultimateRoot
 }
@@ -102,60 +101,6 @@ async function fixture({ mutable = false, transport = false } = {}) {
   await writeFile(join(server.host.home, 'scratch.txt'), 'before\n')
   return { server, options, facetAdded: native?.facetAdded }
 }
-it('reads an inactive chapter through the sandbox and rejects project with chapter', async () => {
-  const { server, options } = await fixture()
-  await server.harness.commit(async (tx) => {
-    await tx.appendEntry(server.root.id, {
-      kind: 'chapter.note',
-      data: { text: 'closed-chapter-needle' },
-    })
-  }, context)
-  const long = (
-    (
-      await post(server, '/api/conversations', {
-        title: `Closed chapter work ${'with a long prompt '.repeat(400)}`,
-      })
-    ).data as { id: number }
-  ).id
-  const live = (await server.root.entries({}, 100, undefined, context)).items.filter(
-    (entry) => entry.kind === 'chapter.note',
-  )
-  await server.close()
-  servers.splice(servers.indexOf(server), 1)
-  await requestChapter(options.home, 'next')
-  const next = await start(options)
-  servers.push(next)
-  const result = await run(
-    next,
-    `return {
-    entries: await ultimate.entries(${server.root.id}, { chapter: '${FIRST_CHAPTER}', kinds: ['chapter.note'], full: true }),
-    search: await ultimate.search('closed-chapter-needle', { chapter: '${FIRST_CHAPTER}', limit: 1, full: true }),
-    conversations: await ultimate.conversations({ chapter: '${FIRST_CHAPTER}' })
-  };`,
-  )
-  expect(result.data.isError).not.toBe(true)
-  expect(result.data.details.value).toMatchObject({
-    entries: live,
-    search: live,
-    conversations: expect.arrayContaining([
-      expect.objectContaining({ id: server.root.id }),
-      expect.objectContaining({
-        id: long,
-        title: expect.stringMatching(/^Closed chapter work with a long prompt .*…$/),
-      }),
-    ]),
-  })
-  const { conversations } = result.data.details.value as {
-    conversations: { id: number; title: string }[]
-  }
-  expect(conversations.find((item) => item.id === long)!.title.length).toBeLessThanOrEqual(60)
-  const conflict = await run(
-    next,
-    `return await ultimate.entries(1, { project: 'anything', chapter: '${FIRST_CHAPTER}' });`,
-  )
-  expect(conflict.data.details.error).toContain('Reads of another project are not supported')
-})
-
 it('keeps codemode guidance without repeating top-level tool schemas', async () => {
   const { server } = await fixture()
   const agent = await server.root.agent(context)

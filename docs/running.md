@@ -17,7 +17,7 @@
 - Pi's models, settings, and auth are shared with `~/.pi/agent`; the `models` extension logs in to providers.
 - `pnpm check` checks format/lint/types; `pnpm test` runs the fast in-process tests with temporary homes (about 60 s today), each scripting its model responses on Pi's faux provider (`prepareHarness({ faux })`, test-only); `pnpm test:e2e` runs the `test/e2e` folders, the tests that spawn real supervisors and instances, on a scripted OpenAI-compatible endpoint (`test/e2e/scripted-model.ts`). The core's and integration tests are in `test/`, each extension's in `extensions/<name>/test/`; pass a path to run a part (`pnpm test extensions/<name>/`). Test servers find no Tailscale CLI (`TAILSCALE_COMMAND`), so they stay off the tailnet.
 - UI and behaviour are verified on a preview: `instance start` runs a clean Ultimate with every agent on `instance.model` (default `openai-codex/gpt-6.1-sol`, fast; its own home; provider logins are read from `~/.pi/agent`, never copied). Its user config is a private copy in `<home>/user/.ultimate` (`ULTIMATE_USER_HOME`), taken at start with links resolved: settings, model families, agents, skills, trust, onboarding and secrets, so a preview's clicks never change the real `~/.ultimate`; user `extensions/` and the Tailscale registry stay shared through links. Seed it by prompting it as a user would, then look at it in a browser (the `verify-ui` skill has the checklist). It spends tokens; stop it when done.
-- Restart and chapter-switch flows need a supervised scratch server, since a preview runs `server/main.ts` without the
+- Restart flows need a supervised scratch server, since a preview runs `server/main.ts` without the
   supervisor and cannot restart. From the checkout under test, with the host's variables cleared (an agent's shell
   inherits the live server's `ULTIMATE_*`), on an empty user home so the real user extensions in `~/.ultimate` do
   not load into it:
@@ -48,18 +48,20 @@ The workspace argument, user configuration, and runtime state have separate purp
 
 `server/project.ts:runtimePaths` resolves relative user and runtime overrides against the launch working directory. The supervisor passes absolute paths to its child before the child changes directory. Direct startup, reset, and restore use the same rules. Empty explicit paths fail before writes.
 
+A runtime home holds one state database, `<home>/state.sqlite`, with the call trace in `<home>/trace.sqlite` beside it. No option selects another database in the same home; see [One state database per project home](architecture/core-and-extensions.md#one-state-database-per-project-home).
+
 Older versions could use the OS home despite `ULTIMATE_USER_HOME`, or resolve relative state beneath the workspace in the child. If either old location differs and contains state, startup and maintenance commands refuse before writes. The error names both paths. Set `ULTIMATE_HOME` to the intended absolute path; nothing moves automatically. An explicit absolute choice also resolves two existing copies.
 
 These paths do not change Pi's credential directory or `HOME`. Reset and restore keep their existing backup location under the OS home's `.ultimate/backups`. Restore reads Ultimate cloud settings and secrets from the selected Ultimate user configuration.
 
-State selection does not grant workspace trust. Discovery and model-preset scope rules stay unchanged, including linked-worktree sharing. Existing chapter metadata and pending switches still recover without Dream; ordinary homes create no chapter manifest.
+State selection does not grant workspace trust. Discovery and model-preset scope rules stay unchanged, including linked-worktree sharing.
 
 The installed application remains writable by its runtime user. Extension and web edits retain live reloads, and core edits retain the existing restart rules. A working directory is not a filesystem sandbox. In a container, edits to unmounted application files survive process restarts but not container recreation. Mounted workspace and state files persist.
 
 ## Starting fresh
 
 `pnpm reset [dir] [--dry-run] [--yes]` starts a project's Ultimate from an empty state. It deletes nothing: `state.sqlite`, `trace.sqlite`, parked `state.stale-*` databases (each with its
-`-wal`/`-shm`), every later chapter (`chapters/`, `chapters.json`, `pending-chapter.json`), `conversations.json`,
+`-wal`/`-shm`), `conversations.json`,
 `previews.json` and `supervisor.log` move to
 `~/.ultimate/backups/reset-<time>/<home>/`, and it prints that folder and the `mv` that restores it.
 

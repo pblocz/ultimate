@@ -20,7 +20,7 @@ Exactly one per automation:
 - **Event.** `event: {name, where?}` fires for matching domain events after creation or resume. `automation events`
   lists the supported names and filter fields. `where` compares top-level data with strict equality; a value `@name`
   stands for that standing agent's conversation when the event comes, so `conversations.compacted where
-  conversation=@ultimate` follows @ultimate across chapters. Events from the automation's own prompt runs are ignored.
+  conversation=@ultimate` follows @ultimate. Events from the automation's own prompt runs are ignored.
 - **Context.** `condition: {metric: 'context', of: '@name' | '#id', above: 80, cooldownMs?: 3600000, idleFor?}` fires
   when the conversation's context crosses `above`, then re-arms only after it drops below `above - 10`. The cooldown
   counts from the condition's own last crossing, not manual runs. With `idleFor` (ms) it also waits until the user gave
@@ -46,7 +46,7 @@ Each automation has one or both:
   the same call with `wait: false` holds nothing, so the run ends and the schedule continues, and its answer later is
   an ordinary turn in the run's conversation, not a new run result.
 - `subscribers` wakes existing conversations with an `automations.fired` input `{id, name, text}`. A subscriber is
-  `#12` or a standing agent's `@name`, resolved at delivery, so `@ultimate` follows it across chapters.
+  `#12` or a standing agent's `@name`, resolved at delivery, so `@ultimate` follows it.
 
 `destination` is the explicit form of one subscriber. `{kind:"conversation", address}` takes `12`, `#12` or `@name`
 and uses the same subscriber path. `{kind:"channel", channel, instanceId, address, threadId?}` passes format checks,
@@ -112,9 +112,8 @@ alert does not stop subscriber delivery.
 
 User scripts live in `~/.ultimate/automations/<project>/<id>/`: executable `run`, persistent `state/`, `output.log`
 (about 2000 lines / 256 KiB) and `pid`. A user script starts in this folder, not in a repository, so it passes the
-repository or path explicitly (`gh --repo`, `git -C`, absolute paths). Ids restart in every chapter, so a chapter after
-the first keeps its scripts in `<project>@<chapter>/<id>/` instead; the first chapter's folders stay where they were,
-and switching chapters never shares a folder. Scripts get `AUTOMATION_ID` and `AUTOMATION_STATE`, plus only the named
+repository or path explicitly (`gh --repo`, `git -C`, absolute paths). Each project's scripts keep their own folder, so
+no two projects share one. Scripts get `AUTOMATION_ID` and `AUTOMATION_STATE`, plus only the named
 `secrets` from Secrets; records never hold their values. Script state must survive a restart: open stops leftover
 processes and relaunches enabled running scripts.
 

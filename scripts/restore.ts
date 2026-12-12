@@ -1,5 +1,5 @@
 // Install a project's cloud backup as its state on this machine: the current state moves into a backup folder first.
-// Usage: pnpm restore [name|key] [--snapshot <id>] [--chapter <name>] [--dir <project dir>] [--yes] [--dry-run].
+// Usage: pnpm restore [name|key] [--snapshot <id>] [--dir <project dir>] [--yes] [--dry-run].
 // See "Cloud backups" in extensions/cloud/README.md.
 import { existsSync } from 'node:fs'
 import { mkdir, realpath, rm } from 'node:fs/promises'
@@ -14,16 +14,7 @@ import { projectIdentity } from '../extensions/project-git/support/backup-identi
 import { readSecret } from '../lib/secrets.ts'
 import { runtimePaths } from '../server/project.ts'
 import { writeJson } from '../lib/json-file.ts'
-import { chapterKey, writeBackup } from '../extensions/cloud/backup.ts'
-import {
-  chapterFiles,
-  chapterName,
-  CHAPTERS_FILE,
-  continueChapterIds,
-  FIRST_CHAPTER,
-  PENDING_CHAPTER,
-  readChapters,
-} from '../lib/chapters.ts'
+import { writeBackup } from '../extensions/cloud/backup.ts'
 import { downloadSnapshot } from '../extensions/cloud/snapshot.ts'
 import type { Journal } from './reset.ts'
 import {
@@ -40,25 +31,18 @@ import {
 
 const SNAPSHOT_KEY = 'ULTIMATE_CLOUD_SNAPSHOT_KEY'
 const USAGE =
-  'Usage: pnpm restore [name|key] [--snapshot <id>] [--chapter <name>] [--dir <project dir>] [--yes] [--dry-run]'
+  'Usage: pnpm restore [name|key] [--snapshot <id>] [--dir <project dir>] [--yes] [--dry-run]'
 
 /** The register's project named `query` (its name or key, case-insensitively), or the one with key `key`. */
 export function findProject(
   register: Register,
   query: string | undefined,
   key: string | undefined,
-  chapter = FIRST_CHAPTER,
 ) {
   const wanted = (query ?? key)?.toLowerCase()
-  const suffix = chapter === FIRST_CHAPTER ? '' : `@${chapter}`
-  const matches = register.projects.filter((project) => {
-    if (suffix ? !project.key.endsWith(suffix) : project.key.includes('@')) return false
-    return [
-      project.name,
-      suffix ? project.key.slice(0, -suffix.length) : project.key,
-      project.key,
-    ].some((value) => value.toLowerCase() === wanted)
-  })
+  const matches = register.projects.filter((project) =>
+    [project.name, project.key].some((value) => value.toLowerCase() === wanted),
+  )
   if (matches.length > 1)
     throw new Error(
       `${query} names ${matches.length} projects in the cloud: ${matches.map((project) => project.key).join(', ')}; use its key`,
@@ -78,8 +62,6 @@ export interface RestoreOptions {
   id: string
   /** The project's Ultimate home, created when missing. */
   home: string
-  /** Omitted selects the home's active chapter. */
-  chapter?: string
   /** The project's checkout, which receives the backup's `ultimate/*` branches. */
   projectRoot: string
   /** `~/.ultimate/backups`. */
@@ -87,14 +69,8 @@ export interface RestoreOptions {
   now?: Date
 }
 
-/** What a restore of the chapter in `dir` moves aside: its state files, never other chapters. */
-const chapterState = async (dir: string) =>
-  (await movable(dir)).filter(
-    (name) => !/^(chapters|chapters\.json|pending-chapter\.json)$/.test(name),
-  )
-
-/** The home-wide journal still blocks every chapter until installation and registration finish. */
-type RestoreJournal = Journal & { chapter?: string }
+/** The home-wide journal blocks the restore until installation and registration finish. */
+type RestoreJournal = Journal
 
 /** Both locks of `home`, held for `step`; refused while an Ultimate runs there. */
 async function locked<T>(home: string, step: () => Promise<T>) {
@@ -122,26 +98,18 @@ export async function restore(o: RestoreOptions) {
           ? `A restore into ${o.home} was interrupted; run pnpm restore again to finish it`
           : `A reset of ${o.home} was interrupted; finish it with pnpm reset first`,
       )
-    if (existsSync(join(o.home, PENDING_CHAPTER)))
-      throw new Error(
-        `A chapter switch is pending in ${o.home}; start Ultimate once to finish it, then restore`,
-      )
-    const chapter = chapterName(o.chapter ?? (await readChapters(o.home)).active)
-    const files = chapterFiles(o.home, chapter)
-    await mkdir(files.dir, { recursive: true })
     const { database, manifest, keptRefs } = await downloadSnapshot({
       url: o.url,
       token: o.token,
       secret: o.secret,
       key: o.key,
       id: o.id,
-      dir: files.dir,
+      dir: o.home,
       repo: o.projectRoot,
       root: o.projectRoot,
     })
     const journal: RestoreJournal = {
-      ...(chapter !== FIRST_CHAPTER && { chapter }),
-      backup: backupFolder(o.backups, 'restore', files.dir, o.now),
+      backup: backupFolder(o.backups, 'restore', o.home, o.now),
       restore: {
         database,
         record: {
@@ -175,13 +143,12 @@ export async function restore(o: RestoreOptions) {
  */
 async function install(home: string, journal: RestoreJournal) {
   const { backup, restore: pending } = journal
-  const chapter = journal.chapter ?? FIRST_CHAPTER
-  const { dir, database } = chapterFiles(home, chapter)
+  const dir = home
+  const database = join(home, 'state.sqlite')
   if (!pending) throw new Error(`${join(home, JOURNAL)} is a reset's; finish it with pnpm reset`)
   const moves: string[] = []
   if (existsSync(pending.database)) {
-    // Only this chapter's state moves: the other chapters and their record stay.
-    moves.push(...(await chapterState(dir)))
+    moves.push(...(await movable(dir)))
     if (existsSync(join(dir, 'cloud-backup.json'))) moves.push('cloud-backup.json')
     await moveInto(dir, backup, moves)
     await moveDatabase(pending.database, database)
@@ -190,16 +157,6 @@ async function install(home: string, journal: RestoreJournal) {
       `${pending.database} is gone and ${dir} has no state.sqlite; the restore cannot finish`,
     )
   await writeBackup(dir, pending.record)
-  // The restored chapter becomes active; a home that only ever had the first chapter keeps no chapters file.
-  if (chapter !== FIRST_CHAPTER || existsSync(join(home, CHAPTERS_FILE))) {
-    const chapters = await readChapters(home)
-    if (!chapters.chapters.some(({ name }) => name === chapter))
-      chapters.chapters.push({ name: chapter, createdAt: Date.now() })
-    chapters.active = chapter
-    await writeJson(join(home, CHAPTERS_FILE), chapters)
-  }
-  // The backup may predate conversations of the chapters kept here: ids continue after theirs.
-  await continueChapterIds(home, chapter)
   await rm(join(home, JOURNAL))
   return { backup, moves, dir, database }
 }
@@ -217,7 +174,6 @@ export async function main(args = process.argv.slice(2)) {
   const { values, positionals } = parseArgs({
     options: {
       snapshot: { type: 'string' },
-      chapter: { type: 'string' },
       dir: { type: 'string' },
       'dry-run': { type: 'boolean' },
       yes: { type: 'boolean' },
@@ -252,18 +208,11 @@ export async function main(args = process.argv.slice(2)) {
   const secret = process.env[SNAPSHOT_KEY] ?? (await readSecret(userHome, SNAPSHOT_KEY))
   if (!secret)
     throw new Error(`Missing ${SNAPSHOT_KEY}. Add it in the Secrets panel (⌘K → Secrets).`)
-  const chapter = chapterName(
-    values.chapter ??
-      (query?.includes('@')
-        ? query.slice(query.lastIndexOf('@') + 1)
-        : (await readChapters(home)).active),
-  )
-  const files = chapterFiles(home, chapter)
-  const key = chapterKey(identity.key, chapter, chapter === FIRST_CHAPTER)
+  const key = identity.key
   // A named snapshot needs no register: its project is this checkout's, and older backups predate the register.
   const project = values.snapshot
     ? { key, name: basename(dir), latest: undefined }
-    : findProject(await fetchRegister(cloud), query, identity.key, chapter)
+    : findProject(await fetchRegister(cloud), query, identity.key)
   if (
     values.snapshot &&
     query &&
@@ -283,8 +232,8 @@ export async function main(args = process.argv.slice(2)) {
         : '') +
       '\n',
   )
-  const moves = existsSync(files.dir) ? await chapterState(files.dir) : []
-  for (const name of moves) console.log(`  move ${name} (${await size(join(files.dir, name))})`)
+  const moves = existsSync(home) ? await movable(home) : []
+  for (const name of moves) console.log(`  move ${name} (${await size(join(home, name))})`)
   if (!moves.length) console.log('  nothing to move: the home holds no state yet')
   const { running } = existsSync(home) ? await holder(home) : {}
   if (running) {
@@ -304,7 +253,6 @@ export async function main(args = process.argv.slice(2)) {
     key: project.key,
     id,
     home,
-    chapter,
     projectRoot: dir,
     backups,
   })

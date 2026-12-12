@@ -65,7 +65,6 @@ export type ExtensionHost = Pick<
   | 'scanSubmissions'
   | 'models'
   | 'restart'
-  | 'chapter'
 > & {
   access: Pick<Access, 'allow'>
   notice(message: string, options?: { untilSecretSet?: string }): void
@@ -505,9 +504,6 @@ export async function loadExtensions(
     let sharedResource = false
     const facetHost = {
       ...extensionHost,
-      get chapter() {
-        return extensionHost.chapter
-      },
       implement: (api, value) => {
         provided.get(facetHost)!.set(api.name, value)
         if (facetHosts.get(name) === facetHost) providers.set(api.name, { owner: facetHost, value })
@@ -779,9 +775,6 @@ export async function loadExtensions(
     models: () => host.models(),
     skills: (cwd) => projectSkills(host, cwd, info()).skills,
     restart: async (approved) => (await prepared()) ?? host.restart(approved),
-    get chapter() {
-      return host.chapter
-    },
     harness: runtime.harness,
     system: runtime.system,
     watchWebEndpoint: runtime.watchWebEndpoint,

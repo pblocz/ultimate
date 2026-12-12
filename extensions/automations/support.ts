@@ -4,7 +4,6 @@ import type { Agent } from '@earendil-works/pi-durable'
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import type { AgentDefinition } from '@ultimate/lib/agents.ts'
-import { FIRST_CHAPTER } from '@ultimate/lib/chapters.ts'
 import type { Group, GroupProcess } from '@ultimate/lib/process-group.ts'
 import type { Automations as Ledger } from './server.ts'
 import type { Automation, Manifest, Subscriber } from './types.ts'
@@ -45,13 +44,7 @@ export const supervisorState = (host: ExtensionHost) =>
   }))
 
 export const scriptsRoot = (host: ExtensionHost) =>
-  join(
-    host.userHome,
-    '.ultimate/automations',
-    host.chapter.name === FIRST_CHAPTER
-      ? basename(host.home)
-      : `${basename(host.home)}@${host.chapter.name}`,
-  )
+  join(host.userHome, '.ultimate/automations', basename(host.home))
 export const scriptFolder = (host: ExtensionHost, id: string) => join(scriptsRoot(host), id)
 export const projectDirectory = (host: ExtensionHost, id: string) =>
   join(host.projectRoot, '.ultimate/automations', id)

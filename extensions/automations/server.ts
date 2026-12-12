@@ -266,7 +266,7 @@ function backend(host: ExtensionHost) {
     if (typeof value === 'string' && STANDING.test(value)) {
       // Discovery checks only the name format, as before; delivery resolves the agent later.
       if (checkOnly) return value
-      // Throws for a name that is no standing agent; stored by name, it follows the agent across chapters.
+      // Throws for a name that is no standing agent; stored by name, it follows the agent.
       await host
         .need(SubagentsApi)
         .standing(value.slice(1), BACKGROUND_CONTEXT)

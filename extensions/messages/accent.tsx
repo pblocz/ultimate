@@ -39,7 +39,7 @@ const user: Accent = {
   name: 'text-brand',
 }
 
-/** @ultimate, the same purple in every chapter, so its bubbles are always recognisable. */
+/** @ultimate, the same purple everywhere, so its bubbles are always recognisable. */
 const ultimate: Accent = {
   fill: 'bg-purple-500/[0.07]',
   edge: 'border-purple-500/25',

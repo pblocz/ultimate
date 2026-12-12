@@ -138,9 +138,7 @@ export function runtimePaths(
         : home
   if (
     legacy !== home &&
-    ['state.sqlite', 'chapters.json', 'pending-chapter.json'].some((name) =>
-      existsSync(join(legacy, name)),
-    ) &&
+    existsSync(join(legacy, 'state.sqlite')) &&
     // Different spellings through symlinks can still name the same existing state directory.
     (!existsSync(home) || realpathSync(home) !== realpathSync(legacy))
   )
