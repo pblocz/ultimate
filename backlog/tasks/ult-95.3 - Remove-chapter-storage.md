@@ -1,10 +1,10 @@
 ---
 id: ULT-95.3
 title: Remove chapter storage
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-12T01:14:34Z'
-updated_date: '2026-12-12T15:54:56Z'
+updated_date: '2026-12-12T19:24:25Z'
 labels: []
 milestone: m-7
 dependencies:
