@@ -4,7 +4,7 @@ title: Restore the coverage the fast-suite change dropped, without a server
 status: In progress
 assignee: []
 created_date: '2026-12-12T17:56:29Z'
-updated_date: '2026-12-12T18:58:32Z'
+updated_date: '2026-12-12T19:04:32Z'
 labels: []
 dependencies: []
 type: task
@@ -144,4 +144,6 @@ Full server starts in `test/` and `extensions/*/test/`: 30 call sites in 23 file
 Full fast suite `pnpm test --run --maxWorkers=4 --hookTimeout 15000`: 248 files, 1721 tests passed, 225.8 s (ULT-101's after-run: 246 files, 1714 tests, 234.3 s). `pnpm check` passes.
 
 Recorded loss, the ledger's open question: no fast test asserts that a page receives a built web bundle. The plan dropped the page load and the `state/web` manifest, and the class build is what the new file checks.
+
+Scope addition approved by the user in #146944 (answer 1a on card 1875): `docs/testing.md` stays in ULT-102. It gains one paragraph under "Fast tests" naming what `extensionHarness()` now gives a test: the server's own system info, `watchSources: true`, `localSetup: false` and `web()`. The landing audit blocked the submit because that file was not in the approved Files list; the user approved adding it.
 <!-- SECTION:NOTES:END -->
