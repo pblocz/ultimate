@@ -4,9 +4,9 @@ title: Remove unused extensions
 status: To refine
 assignee: []
 created_date: '2026-12-12T00:12:12Z'
-updated_date: '2026-12-12T01:19:43Z'
+updated_date: '2026-12-12T02:38:29Z'
 labels: []
-milestone: m-1
+milestone: m-7
 dependencies: []
 parent_task_id: ULT-95
 type: task
