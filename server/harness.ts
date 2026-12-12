@@ -19,7 +19,6 @@ import { createProjectAccess, loadProjectIdentity } from './project-setup.ts'
 import { callTrace } from './trace.ts'
 import { writeProject } from './project.ts'
 import { requestSwap } from './supervisor-protocol.ts'
-import { activeChapter, finishChapterSwitch } from '../lib/chapters.ts'
 import { defaultAgent } from '../lib/agents.ts'
 import type {
   ConversationId,
@@ -136,8 +135,7 @@ export async function prepareHarness(options: HostOptions) {
   )
   const builds = createBuild(ultimateRoot)
   await mkdir(home, { recursive: true })
-  /** The active chapter's files, read again each time storage opens, after a journaled switch finished. */
-  let chapter = await activeChapter(home)
+  const database = join(home, 'state.sqlite')
   const runtime = await ModelRuntime.create()
   const settings = SettingsManager.create(projectRoot)
   applyHttpProxySettings(settings.getGlobalSettings().httpProxy)
@@ -157,7 +155,7 @@ export async function prepareHarness(options: HostOptions) {
   }
   // Here, not with the extensions: model calls are traced through the models the harness opens with, and through the
   // runtime extensions call directly (health's pings), so `modelRuntime` below is the guarded one too.
-  const trace = callTrace(() => chapter.trace)
+  const trace = callTrace(join(home, 'trace.sqlite'))
   const modelCalls = modelTrace(trace)
   registry.install(modelCalls.extension)
   const modelRuntime = guardToolArguments(runtime, modelCalls)
@@ -210,14 +208,8 @@ export async function prepareHarness(options: HostOptions) {
     builds,
     build: builds.current,
     home,
-    /** The active chapter's `state.sqlite`. */
-    get database() {
-      return chapter.database
-    },
-    /** The active chapter: its name, number, the newest chapter's name and its files. */
-    get chapter() {
-      return chapter
-    },
+    /** This home's `state.sqlite`. */
+    database,
     /** The call trace of this home, which extensions read as `host.trace`; open while the harness is. */
     callTrace: trace,
     modelRuntime,
@@ -244,12 +236,7 @@ export async function prepareHarness(options: HostOptions) {
             `A reset or restore of ${home} was interrupted; rerun pnpm reset or pnpm restore`,
           )
         await writeProject(home, projectRoot)
-        await finishChapterSwitch(home, async (file) => {
-          const created = await openNodeSqliteStorage(file)
-          await created.close(context)
-        })
-        chapter = await activeChapter(home)
-        storage = await openNodeSqliteStorage(chapter.database)
+        storage = await openNodeSqliteStorage(database)
         harness = await Harness.open(
           storage,
           {

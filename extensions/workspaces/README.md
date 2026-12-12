@@ -134,7 +134,7 @@ restore `ready` only if the folder remains a registered worktree. If removal suc
 failed, the record stays `removed` with the error so the next input can recreate it. Recovery through `ready()`
 returns the kept record and retains the reason in workspace info.
 On open, a background reconciliation releases concluded conversations' eligible checkouts, then `sweep` removes
-checkouts in `<home>/worktrees` that no record knows (an earlier chapter made them; its records stayed with it) when
+checkouts in `<home>/worktrees` that no record knows (an earlier run made them; its records stayed with it) when
 they are clean registered worktrees without detached work, deleting their merged branches; the others stay and are
 named in a notice. Failures become notices.
 `release(ids, ctx, signal?)` stops between checkouts when aborted. Closing aborts reconciliation and waits only

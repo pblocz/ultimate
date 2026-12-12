@@ -81,9 +81,8 @@ export function supervisor(
   // state on the first reload; the old facet's close stops its scripts and this one's open relaunches them.
   const shared = supervisorState(host)
   const { runs, launches, effects } = shared
-  // home is the stable project state directory (~/.ultimate/projects/<name>-<hash>), not a worktree cwd. Ids restart in
-  // each chapter, so a later chapter keeps its scripts apart as `<key>@<chapter>`, like its cloud backup; the first
-  // chapter keeps the project key. Chapter and host restart together, so reading it here is stable.
+  // home is the stable project state directory (~/.ultimate/projects/<name>-<hash>), not a worktree cwd. The project
+  // key names its scripts, the same key its cloud backup uses.
   const scriptsRoot = () => rootPath(host)
   const folder = (id: string) => scriptFolder(host, id)
   const projectDir = (id: string) => projectDirectory(host, id)

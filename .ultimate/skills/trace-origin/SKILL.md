@@ -19,16 +19,15 @@ its `source` (`#conversation/entry`) is the starting point.
 
 ## 2. From the conversation to its intent
 
-The conversation may live in an earlier chapter: in codemode, try `ultimate.entries(id)` and then
-`ultimate.entries(id, {chapter})` for each chapter name from `ultimate.conversations` errors or the handoff.
-`ultimate.search('"branch":<id>', {chapter, kinds: ['lineage.branched'], full: true})` finds its
+The conversation is in the project's stored history: in codemode, read it with `ultimate.entries(id)`.
+`ultimate.search('"branch":<id>', {kinds: ['lineage.branched'], full: true})` finds its
 `lineage.branched` event, stored in the root: `data.at` (the
 entry in the starter that started it), `data.intent` (the prompt's opening), and its text names the starter
 (`#<id> started by #<starter> … from #<root>/<at>`).
 
 ## 3. From the intent to the decision
 
-Read the starter's entries just before `at` (`ultimate.entries(starter, {before: at + 1, limit: 40, chapter})`):
+Read the starter's entries just before `at` (`ultimate.entries(starter, {before: at + 1, limit: 40})`):
 
 - a `pi.user` input: the user asked, quote it;
 - a question-card answer (`1a. …` lines): the user decided; name the question and the option;

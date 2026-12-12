@@ -69,9 +69,10 @@ Remember the answer: it goes into the memory about the user at setup.
   of what went well and badly that proposes memory changes and improvements to me, and what to build for this project
   where I keep doing the same thing by hand ("this happened in 6 branches: shall we build a tool here?"). You decide
   each proposal.
-- Once its work is done, I prepare a fresh chapter and **Fall asleep** starts it from my handover and the memories. Nothing is deleted; the
-  old chapter stays readable. A fresh chapter matters because I may have just been improved, and you want the new
-  version working without stale knowledge. It happens only when it's worth it, and only with your tap.
+- Your context fills as I work. At a point that is worth it, I write a handoff and start a **dream**: a review of
+  what went well and badly that proposes memory changes and improvements to me, and what to build for this project
+  where I keep doing the same thing by hand ("this happened in 6 branches: shall we build a tool here?"). You decide
+  each proposal.
   Question (choice): “Ready for the last one?” Options: Yes, Tell me more about dreams, Skip the rest.
 
 ## Beat 5: your project

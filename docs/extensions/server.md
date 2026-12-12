@@ -29,7 +29,7 @@ Server factories receive exactly these `ExtensionHost` fields (import its type o
 - `skills(cwd)`: enabled extensions' skills, then effective-directory, user and trusted project skills. Each has `scope` and `overrides`; an extension skill also names its owner in `extension`. See [skill precedence](../settings.md).
 - `restart(approved)`: request a verified core swap; the async callback records the approved generation before activation.
 - `scanSubmissions(query, limit, cursor, caller)`: a page of committed submission records; it exists until Pi Durable exposes submission scans publicly.
-- `chapter`: the active chapter: its name, number, the newest chapter's name and its files.
+- `database`: this home's `state.sqlite`.
 - `build()`, `system()`, `extensions()`: current build, system and extension inspection.
 - `conversations()`: every conversation's summary, as `useConversations()` gives the web; empty until the harness is open.
 - `channelHost()`: the channel-facing conversation service for chat adapters, scoped to this facet; see [channel host](channel-host.md). Its operations fail with `unavailable` before the harness opens, and its mutations wait for readiness.

@@ -35,7 +35,7 @@ it('stays on the empty new-chat screen without ordinary conversations', () => {
   ).toBeUndefined()
 })
 
-it("treats a new chapter's root with carried memories as onboarded", () => {
+it('treats a root that carries memories as onboarded', () => {
   expect(onboarded(undefined, { memories: { 'about-daniel': {} } })).toBe(true)
   expect(onboarded(undefined, { memories: {} })).toBe(false)
   expect(onboarded(42, null)).toBe(true)

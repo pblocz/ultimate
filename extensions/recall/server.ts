@@ -20,7 +20,7 @@ import type { Recalled } from './types.ts'
 export const FROM_PERCENT = 20
 /** A memory recalled within the last this share of the context window, still in context, is not recalled again. */
 const AGAIN_AFTER = 0.3
-/** Tuned on 55 labelled messages from three chapters: precision 0.77, recall 0.62 (`extensions/recall/README.md`). */
+/** Tuned on 55 labelled messages from one project's history: precision 0.77, recall 0.62 (`extensions/recall/README.md`). */
 export const THRESHOLD = 0.25
 const TOP = 3
 

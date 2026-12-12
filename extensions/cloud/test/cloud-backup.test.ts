@@ -3,18 +3,12 @@ import { fauxProvider } from '@earendil-works/pi-ai/providers/faux'
 // restore that installs a backup as a home's state.
 import { existsSync } from 'node:fs'
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { backUp, backupPath, classify, Conflict, readBackup } from '../backup.ts'
 import { uploadSnapshot } from '../snapshot.ts'
 import { git } from 'ultimate-project-git-support/run'
-import {
-  chapterFiles,
-  FIRST_CHAPTER,
-  readChapters,
-  requestChapter,
-} from '@ultimate/lib/chapters.ts'
 import { context, prepareHarness } from '@ultimate/server/harness.ts'
 import { EventFeed } from '@ultimate/server/events.ts'
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
@@ -55,8 +49,6 @@ const notes = (home: string) => {
     db.close()
   }
 }
-/** The first chapter, whose key has no `@` suffix; the commit still names it. */
-const firstChapter = { name: FIRST_CHAPTER, number: 1 }
 const back = (
   at: { projectRoot: string; home: string },
   name: string,
@@ -65,7 +57,6 @@ const back = (
   backUp({
     ...cloud,
     key,
-    chapter: firstChapter,
     machine: name,
     dir: at.home,
     projectRoot: at.projectRoot,
@@ -81,12 +72,22 @@ it('commits backups with their parent, refuses a stale one with the Worker’s s
   expect(stub.commits.at(-1)).toMatchObject({
     key,
     name: 'app',
-    chapter: { name: 'the-beginning', number: 1 },
     machine: 'desk',
     parent: null,
     tailnet: 'https://desk.tail.ts.net',
   })
   expect(stub.commits.at(-1)).not.toHaveProperty('force')
+  // The commit names the project's key alone, with its own fields only.
+  expect(Object.keys(stub.commits.at(-1)!).toSorted()).toEqual([
+    'bytes',
+    'createdAt',
+    'key',
+    'machine',
+    'name',
+    'parent',
+    'tailnet',
+    'uploaded',
+  ])
   // 200 records the new backup as the next one's parent.
   expect(await readBackup(a.home, key)).toEqual({ key, parent: first.id, last: first })
   expect(stub.register.projects).toMatchObject([{ key, name: 'app', latest: { id: first.id } }])
@@ -103,7 +104,7 @@ it('commits backups with their parent, refuses a stale one with the Worker’s s
   })
   expect(notes(b.home)).toEqual(['from a'])
   const second = await back(b, 'laptop')
-  expect(stub.commits.at(-1)).toMatchObject({ machine: 'laptop', parent: first.id })
+  expect(stub.commits.at(-1)).toMatchObject({ machine: 'laptop', parent: first.id, key })
 
   // A builds on its own, now stale, parent: 409 keeps that parent and carries the Worker's sentence.
   const before = await readFile(backupPath(a.home), 'utf8')
@@ -142,7 +143,6 @@ it('takes a 409 naming this very backup as latest for success: a retried commit 
   const done = await backUp({
     ...cloud,
     key: other,
-    chapter: firstChapter,
     machine: 'desk',
     dir: a.home,
     projectRoot: a.projectRoot,
@@ -302,25 +302,6 @@ it('restores into a home: moves the old state aside, installs the backup and rec
   expect(await readBackup(target.home, other)).toEqual({ key: other, parent: done.id, last: done })
 })
 
-it('refuses to restore while a chapter switch is pending, and moves nothing', async () => {
-  const source = await machine(['a'])
-  const other = own()
-  const done = await back(source, 'desk', { key: other })
-  const target = await machine(['kept'])
-  await requestChapter(target.home, 'next')
-  await expect(
-    restore({
-      ...cloud,
-      key: other,
-      id: done.id,
-      home: target.home,
-      projectRoot: source.projectRoot,
-      backups: await temp(),
-    }),
-  ).rejects.toThrow('A chapter switch is pending')
-  expect(notes(target.home)).toEqual(['kept'])
-})
-
 it.each(['ultimate.lock', 'storage.lock'])(
   'refuses to restore while Ultimate holds the home’s %s, and moves nothing',
   async (name) => {
@@ -412,143 +393,82 @@ async function cli(user: string, home: string, ...args: string[]) {
   }
 }
 
-it('restores chapters by name, explicit key and snapshot, defaulting to the active chapter', async () => {
+it('restores a backup by project name, by snapshot and by key into the project home', async () => {
   const worker = cloudStub()
   vi.stubGlobal('fetch', worker.fetch)
   try {
     const other = own()
     const source = await checkout(other)
+    // The backup holds what the source home held when it was taken.
+    const before = new DatabaseSync(join(source.home, 'state.sqlite'))
+    before.exec("INSERT INTO notes VALUES ('from the backup')")
+    before.close()
     const first = await back(source, 'desk', { key: other })
-    const chapter = 'fresh-roots'
-    const chapterKey = `${other}@${chapter}`
-    const chapterSource = await machine(['chapter notes'])
-    const next = await backUp({
-      ...cloud,
-      key: chapterKey,
-      chapter: { name: chapter, number: 2 },
-      machine: 'desk',
-      dir: chapterSource.home,
-      projectRoot: source.projectRoot,
-    })
-    // A later chapter's commit carries its own name and number next to its `<key>@<chapter>` key.
-    expect(worker.commits.at(-1)).toMatchObject({
-      key: chapterKey,
-      name: 'app',
-      chapter: { name: 'fresh-roots', number: 2 },
-    })
-    const target = await machine(['keep first'])
+    const target = await machine(['replaced state'])
     const user = await temp()
-    const files = chapterFiles(target.home, chapter)
-    const printed = await cli(
-      user,
-      target.home,
-      'app',
-      '--chapter',
-      chapter,
-      '--dir',
-      source.projectRoot,
-      '--yes',
-    )
-    expect(printed).toContain(`Installed backup ${next.id}`)
-    expect(printed).toContain(files.database)
-    expect(notes(files.dir)).toEqual(['chapter notes'])
-    expect(notes(target.home)).toEqual(['keep first'])
-    expect(await readBackup(files.dir, chapterKey)).toEqual({
-      key: chapterKey,
-      parent: next.id,
-      last: next,
-    })
-    expect(await readChapters(target.home)).toMatchObject({
-      active: chapter,
-      chapters: [{ name: FIRST_CHAPTER }, { name: chapter }],
-    })
-    // No flag now selects the active chapter, including for a named snapshot.
-    expect(
-      await cli(user, target.home, '--snapshot', next.id, '--dir', source.projectRoot, '--yes'),
-    ).toContain(`Installed backup ${next.id}`)
-    expect(await readBackup(files.dir, chapterKey)).toMatchObject({
-      key: chapterKey,
-      parent: next.id,
-    })
-    expect(notes(target.home)).toEqual(['keep first'])
-    // Default register lookup also follows the active chapter.
-    expect(await cli(user, target.home, '--dir', source.projectRoot, '--yes')).toContain(
-      `Installed backup ${next.id}`,
-    )
-    // Restoring the first chapter leaves later chapters where they are, and makes the first active.
-    expect(
-      await cli(
-        user,
-        target.home,
-        '--chapter',
-        FIRST_CHAPTER,
-        '--dir',
-        source.projectRoot,
-        '--yes',
-      ),
-    ).toContain(`Installed backup ${first.id}`)
-    expect(notes(files.dir)).toEqual(['chapter notes'])
-    expect((await readChapters(target.home)).active).toBe(FIRST_CHAPTER)
-    // A chapter key by itself derives the chapter, even in a fresh home.
-    const fresh = await temp()
-    expect(await cli(user, fresh, chapterKey, '--dir', source.projectRoot, '--yes')).toContain(
-      `Installed backup ${next.id}`,
-    )
-    expect(notes(chapterFiles(fresh, chapter).dir)).toEqual(['chapter notes'])
-    expect((await readChapters(fresh)).active).toBe(chapter)
-    // The shared project name is not ambiguous: the first chapter still selects the bare key.
-    const firstHome = await temp()
-    expect(await cli(user, firstHome, 'app', '--dir', source.projectRoot, '--yes')).toContain(
-      `Installed backup ${first.id}`,
-    )
-    expect(await readBackup(firstHome, other)).toEqual({
+    // By the project's name: the register holds one project under that key.
+    const printed = await cli(user, target.home, 'app', '--dir', source.projectRoot, '--yes')
+    expect(printed).toContain(`Installed backup ${first.id}`)
+    expect(printed).toContain(join(target.home, 'state.sqlite'))
+    expect(printed).toContain('The previous state is in')
+    expect(notes(target.home)).toEqual(['from the backup'])
+    expect(await readBackup(target.home, other)).toEqual({
       key: other,
       parent: first.id,
       last: first,
     })
-    expect(existsSync(join(firstHome, 'chapters.json'))).toBe(false)
+    // By its key, and by a named snapshot the register need not list.
+    expect(await cli(user, target.home, other, '--dir', source.projectRoot, '--yes')).toContain(
+      `Installed backup ${first.id}`,
+    )
+    expect(
+      await cli(user, target.home, '--snapshot', first.id, '--dir', source.projectRoot, '--yes'),
+    ).toContain(`Installed backup ${first.id}`)
+    expect(notes(target.home)).toEqual(['from the backup'])
+    // A home that holds no state gets the backup as its state, with no flag.
+    const fresh = await temp()
+    expect(await cli(user, fresh, '--dir', source.projectRoot, '--yes')).toContain(
+      `Installed backup ${first.id}`,
+    )
+    expect(notes(fresh)).toEqual(['from the backup'])
+    expect(await readBackup(fresh, other)).toEqual({ key: other, parent: first.id, last: first })
   } finally {
     vi.stubGlobal('fetch', stub.fetch)
   }
 })
 
-it('finishes an interrupted chapter restore under the home journal without moving other chapters', async () => {
+it('finishes an interrupted restore under the home journal', async () => {
   const other = own()
   const source = await checkout(other)
-  const nextKey = `${other}@next`
-  const snapshot = await back(source, 'desk', { key: nextKey })
+  const snapshot = await back(source, 'desk', { key: other })
   const target = await machine(['first stays'])
-  const files = chapterFiles(target.home, 'next')
-  await mkdir(files.dir, { recursive: true })
-  await writeFile(join(files.dir, 'state.sqlite'), 'old chapter')
   const backups = await temp()
   const now = new Date('2026-10-21T11:00:00Z')
-  const backup = join(backups, 'restore-2026-10-21T11-00-00-000Z', 'next')
+  // A file where the journal's backup moves the old state makes the move refuse, so the journal stays.
+  const backup = join(backups, 'restore-2026-10-21T11-00-00-000Z', basename(target.home))
   await mkdir(backup, { recursive: true })
   await writeFile(join(backup, 'state.sqlite'), 'blocks move')
   await expect(
     restore({
       ...cloud,
-      key: nextKey,
+      key: other,
       id: snapshot.id,
       home: target.home,
-      chapter: 'next',
       projectRoot: source.projectRoot,
       backups,
       now,
     }),
   ).rejects.toThrow('refusing to overwrite the backup')
   expect(JSON.parse(await readFile(join(target.home, 'reset.json'), 'utf8'))).toMatchObject({
-    chapter: 'next',
+    restore: { record: { key: other } },
   })
-  expect((await readChapters(target.home)).active).toBe(FIRST_CHAPTER)
-  await rm(join(backup, 'state.sqlite'))
-  // A rerun needs neither the chapter flag nor the cloud register.
-  await cli(await temp(), target.home, '--dir', source.projectRoot, '--yes')
   expect(notes(target.home)).toEqual(['first stays'])
-  expect(notes(files.dir)).toEqual([])
-  expect((await readChapters(target.home)).active).toBe('next')
-  expect(await readBackup(files.dir, nextKey)).toMatchObject({ key: nextKey, parent: snapshot.id })
+  await rm(join(backup, 'state.sqlite'))
+  // A rerun needs neither the cloud register nor the key: the journal names the download it kept.
+  await cli(await temp(), target.home, '--dir', source.projectRoot, '--yes')
+  expect(notes(target.home)).toEqual([])
+  expect(notes(backup)).toEqual(['first stays'])
+  expect(await readBackup(target.home, other)).toMatchObject({ key: other, parent: snapshot.id })
   expect(existsSync(join(target.home, 'reset.json'))).toBe(false)
 })
 

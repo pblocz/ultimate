@@ -717,11 +717,10 @@ export function workspaces(host: Host) {
     return kept
   }
   /**
-   * Remove checkouts in `<home>/worktrees` that no record of this chapter knows: an earlier chapter made them, and its
-   * concluded list is gone with it. Each must be a clean, registered worktree whose branch keeps its commits; one with
-   * uncommitted changes or detached commits stays. Configured checkout paths are left to their owner. Each repository
-   * a checkout can come from judges its own: the project's, each one the project's `folders` setting lists, and each
-   * one with a lander.
+   * Remove checkouts in `<home>/worktrees` that no record knows: an earlier run made them, and its concluded list is
+   * gone. Each must be a clean, registered worktree whose branch keeps its commits; one with uncommitted changes or
+   * detached commits stays. Configured checkout paths are left to their owner. Each repository a checkout can come
+   * from judges its own: the project's, each one the project's `folders` setting lists, and each one with a lander.
    */
   async function sweep(context: Context, signal?: AbortSignal) {
     const directory = join(host.home, 'worktrees')

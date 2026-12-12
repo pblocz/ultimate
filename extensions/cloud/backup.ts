@@ -7,8 +7,8 @@ import { uploadSnapshot } from './snapshot.ts'
 import type { LastBackup } from './types.ts'
 
 /**
- * `cloud-backup.json` in the chapter's folder (the home for the first chapter): the chapter's key, `parent` (the snapshot this home last uploaded or restored from, which
- * the next backup builds on) and that backup's facts.
+ * `cloud-backup.json` in the project's home: the project's key, `parent` (the snapshot this home last uploaded or
+ * restored from, which the next backup builds on) and that backup's facts.
  */
 export interface BackupFile {
   key: string
@@ -17,14 +17,7 @@ export interface BackupFile {
 }
 export const backupPath = (dir: string) => join(dir, 'cloud-backup.json')
 
-/**
- * The backup key of a chapter: the project's key for the first chapter, `<key>@<chapter>` for the others, so each
- * chapter keeps its own chain and retention in the Worker.
- */
-export const chapterKey = (key: string, chapter: string, first: boolean) =>
-  first ? key : `${key}@${chapter}`
-
-/** The backup record in chapter folder `dir` for `key`; undefined without one, or for another key. */
+/** The backup record in home `dir` for `key`; undefined without one, or for another key. */
 export async function readBackup(dir: string, key: string) {
   // An unreadable record counts as none: the next backup's parent check names what the cloud holds.
   const file = await readJson<Partial<BackupFile> | undefined>(backupPath(dir), undefined).catch(
@@ -52,11 +45,8 @@ export interface BackupOptions {
   /** `ULTIMATE_CLOUD_SNAPSHOT_KEY`. */
   secret: string
   machine: string
-  /** The chapter's key (`chapterKey`). */
   key: string
-  /** The chapter the backup belongs to, named in the commit so the fleet can group a project's chapters. */
-  chapter: { name: string; number: number }
-  /** The active chapter's folder: its `state.sqlite` and `cloud-backup.json`. */
+  /** The project's home: its `state.sqlite` and `cloud-backup.json`. */
   dir: string
   projectRoot: string
   /** Replace the latest backup even when it is not this home's parent. */
@@ -68,7 +58,7 @@ export interface BackupOptions {
 }
 
 /**
- * Upload a snapshot of the chapter's `state.sqlite` and the `ultimate/*` branches, then `POST /sync/backups/<p>/<id>` with the
+ * Upload a snapshot of the project's `state.sqlite` and the `ultimate/*` branches, then `POST /sync/backups/<p>/<id>` with the
  * parent from `cloud-backup.json`. On 200 the record names the new backup as parent; on 409 it stays and `Conflict`
  * carries the Worker's sentence. Uploaded chunks of a refused backup stay for the Worker's retention.
  *
@@ -105,7 +95,6 @@ export async function backUp(o: BackupOptions): Promise<LastBackup> {
       body: JSON.stringify({
         key: o.key,
         name: basename(o.projectRoot),
-        chapter: { name: o.chapter.name, number: o.chapter.number },
         machine: o.machine,
         parent,
         ...(o.force ? { force: true } : {}),

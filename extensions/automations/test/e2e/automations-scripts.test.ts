@@ -11,7 +11,6 @@ import { Standing } from '@ultimate/ext/subagents/api.ts'
 import { launchHandshake, Automations } from '../../server.ts'
 import { Done, Exited } from '../../refs.ts'
 import type { Automation, AutomationListItem } from '../../types.ts'
-import { requestChapter } from '@ultimate/lib/chapters.ts'
 import { context } from '@ultimate/server/harness.ts'
 import { eventHost, fauxServer, post, temp, until } from '@ultimate/test/helpers.ts'
 
@@ -62,6 +61,10 @@ async function writeRun(folder: string, script: string) {
 function call(app: NonNullable<typeof server>, action: string, id: string) {
   return app.extensions.invoke('automations', action, { id }, new AbortController().signal)
 }
+const runCount = (folder: string, count: number) =>
+  until(
+    async () => (await readFile(join(folder, 'state/n'), 'utf8').catch(() => '')) === `${count}\n`,
+  )
 
 it('keeps an explicit coding recipient even when the configured default is another conversation', async () => {
   const { app, root, userHome } = await fixture()
@@ -452,28 +455,28 @@ it('stops a recurring script that prints DONE and exits 0 without waking anyone;
   expect(await done()).toHaveLength(2)
 })
 
-it("keeps a later chapter's scripts in their own folder, apart from the first chapter's same id", async () => {
+it('keeps a project’s script and its state at the same paths across a restart', async () => {
   const first = await fixture()
-  const legacy = first.folder('A1')
-  await mkdir(join(legacy, 'state'), { recursive: true })
-  await writeFile(join(legacy, 'state/mark'), 'first chapter\n')
   const { home, userHome } = first
+  const folder = first.folder('A1')
+  expect(folder).toBe(join(userHome, '.ultimate/automations', basename(home), 'A1'))
+  const sub = await create(first.app)
+  expect(sub.id).toBe('A1')
+  // Each run counts itself in its state folder and keeps running, so the count shows which run wrote there.
+  await writeRun(
+    folder,
+    'n=$(($(cat "$AUTOMATION_STATE/n" 2>/dev/null || echo 0) + 1)); echo $n > "$AUTOMATION_STATE/n"; echo FIRE $n; sleep 60',
+  )
+  await call(first.app, 'resume', sub.id)
+  await runCount(folder, 1)
   await server?.close()
   server = undefined
-  await requestChapter(home, 'next')
-  server = await fauxServer({ ...first.options, home, userHome })
-  const sub = await create(server)
-  expect(sub.id).toBe('A1')
-  const folder = join(userHome, '.ultimate/automations', `${basename(home)}@next`, 'A1')
-  await writeRun(folder, 'echo FIRE later; sleep 60')
-  await call(server, 'resume', sub.id)
-  await until(async () =>
-    (await readFile(join(folder, 'output.log'), 'utf8').catch(() => '')).includes('FIRE later'),
-  )
-  // The first chapter's folder is untouched: no run, no log, its state kept.
-  expect(await readFile(join(legacy, 'state/mark'), 'utf8')).toBe('first chapter\n')
-  await expect(readFile(join(legacy, 'output.log'), 'utf8')).rejects.toThrow('ENOENT')
-  await call(server, 'pause', sub.id)
+  // The same home reopens the same folder: its `run` and its state are still there.
+  const restarted = await fauxServer({ ...first.options, home, userHome })
+  server = restarted
+  await call(restarted, 'resume', sub.id)
+  await runCount(folder, 2)
+  await call(restarted, 'pause', sub.id)
 })
 
 it('keeps listing and supervising scripts after a reload bumps the ledger version', async () => {

@@ -226,7 +226,7 @@ export function triggers(
       async (tx, event) => {
         const state = await tx.doc(Automations)
         const matching: Automation[] = []
-        // `@name` matches the standing agent's conversation when the event comes: it changes with each chapter.
+        // `@name` matches the standing agent's conversation when the event comes.
         const standing = await tx.doc(Standing, ROOT_CONVERSATION_ID)
         const expected = (value: string | number | boolean) =>
           typeof value === 'string' && STANDING.test(value)
