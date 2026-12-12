@@ -36,7 +36,18 @@ already passed proves nothing about a bug fix. A new behavior fails because the 
 Before you submit a branch that changes source, mutate the change: run the mutation check on the source files the
 branch touched, with incremental mode on. Fix each surviving mutant, or state in the commit message why it is
 equivalent and cannot die. The budget is five minutes. Skip the check when the branch changes no source file.
-Until the repository provides the command, record the failing and passing runs instead.
+
+The command names both the sources and their tests:
+
+```bash
+pnpm test:mutation --mutate <changed source files> --testFiles <their test files>
+```
+
+The test list is required. The Vitest config includes every fast test, and the test list is what keeps a run small.
+`stryker.config.mjs` sets `vitest.related: false` because many tests reach the code through a fixture or the
+extension harness instead of importing it; such a test takes a few seconds per mutant, so keep the targets to the
+files the branch changed. A mutation run does not see a changed dependency, environment variable or snapshot:
+delete `reports/stryker-incremental.json` when one of those changed, so only the current targets run again.
 
 Record three results in the commit message: the failing run, the passing run, and the mutation summary. A branch
 with no failing run has no evidence that its test checks the change.

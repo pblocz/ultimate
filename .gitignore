@@ -9,3 +9,8 @@ dist/
 .wrangler/
 cloud/wrangler.deploy.json
 .pnpm-store/
+
+# Mutation testing
+/.stryker-tmp/
+/reports/
+stryker.log
