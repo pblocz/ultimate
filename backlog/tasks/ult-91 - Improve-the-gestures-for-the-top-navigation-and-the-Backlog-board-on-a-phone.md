@@ -1,10 +1,10 @@
 ---
 id: ULT-91
 title: Improve the gestures for the top navigation and the Backlog board on a phone
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-11T18:25:06Z'
-updated_date: '2026-12-12T01:13:29Z'
+updated_date: '2026-12-12T01:16:43Z'
 labels:
   - ui
   - phone
