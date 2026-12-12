@@ -4,7 +4,7 @@ title: Remove Plan and Goal, including hands-off mode
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:56:30Z'
-updated_date: '2026-12-12T18:13:09Z'
+updated_date: '2026-12-12T18:27:21Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -169,4 +169,14 @@ The other parent-repository mentions are records under `plans/` and `docs/reply-
 ## Merge
 
 Main moved twice while this branch ran. Merged `09bbf7e16` (ULT-101, test performance) into the branch as `ae7acb632`. Conflicts in `extensions/lineage/test/lineage-fixture.ts`, `extensions/lineage/test/lineage.test.ts`, `extensions/onboarding/test/onboarding.test.ts` and `test/profile-prompt.test.ts` were resolved by taking main's file and removing what names the removed extensions. `lineage-server.test.ts` lost its plan seeding and assertions too.
+
+## Landing gate decisions (user, 2026-12-12)
+
+1. Files list: the user approved adding `extensions/lineage/test/lineage-server.test.ts`. Main created the file in ULT-101 after this task was written; it imported the Plan extension, seeded a root epic and asserted that a branch starts with an empty plan, so the removal took out that import, the seeding and the two assertions. The task's own scope sentence covers a test that used Plan as its subject, and the file was added to the list now.
+2. Criterion 5: the user accepted the reason that `pnpm test:e2e` cannot pass in this container, so the branch lands with that criterion recorded as unverified for the environment.
+
+## Final verification, quiet machine
+
+- `pnpm test` (full fast suite, `--maxWorkers=4`, no other work): 242 of 242 files passed, 1697 tests passed, 0 failed, 188.85 s.
+- `pnpm test:e2e`: 64 passed, 2 skipped, 10 files and 26 tests failed. 9 files and 24 tests fail identically on `/repo/src` at main. The causes are the container: `browserType.launch` fails with `No usable sandbox` and `Chromium sandboxing failed`, and automations script e2e waits time out.
 <!-- SECTION:NOTES:END -->
