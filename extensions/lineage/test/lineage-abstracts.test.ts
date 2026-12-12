@@ -241,12 +241,10 @@ it.concurrent('summarizes a branch into its title and its abstract in the tree r
     }),
   )
   const id = await branchFrom(server, { from: 1, prompt: 'New intent' })
-  // The conversation list reads the same metadata title.
-  expect((await server.harness.snapshot(Metadata, id, context))?.title).toBe('New intent')
-  await until(
-    async () =>
-      (await server.harness.snapshot(Metadata, id, context))?.title === 'Summarized branch',
-  )
+  // The real conversation backend serves the list, and its title follows the summary.
+  const listed = () => server.host.conversations().find((item) => item.id === id)
+  await until(async () => listed()?.title === 'Summarized branch')
+  expect(listed()?.title).toBe('Summarized branch')
   expect((await server.harness.snapshot(Summaries, id, context))?.generatedTitle).toBe(
     'Summarized branch',
   )
