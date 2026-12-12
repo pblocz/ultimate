@@ -1,10 +1,10 @@
 ---
 id: ULT-102
 title: Restore the coverage the fast-suite change dropped, without a server
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-12T17:56:29Z'
-updated_date: '2026-12-12T19:04:32Z'
+updated_date: '2026-12-12T19:19:21Z'
 labels: []
 dependencies: []
 type: task
@@ -25,14 +25,14 @@ The plan is in conversation #139463. Enable no end-to-end check and start no new
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Every restored check fails when its behavior breaks. Break each one once, record the failing output, and restore the code.
-- [ ] #2 The harness reports system info that matches a real server for the same project, including the project skill, the project decision, the extension diagnostics and the access origins. Record the comparison in the commit, and run `pnpm test --run test/extension-enablement.test.ts`.
-- [ ] #3 The extension class build is checked in the fast suite for a folder renamed in while the host runs. Check: `pnpm test --run test/extension-styles.test.ts`.
-- [ ] #4 The fast suite starts no more full servers than it does at the start of the branch. Record the count of boot call sites in `test/` and `extensions/*/test/` before and after.
-- [ ] #5 The two e2e files are gone and their checks run under `pnpm test`. Check: the same run names the replacement tests.
-- [ ] #6 Each split test names one behavior. Check: `pnpm test --run` on the three files.
-- [ ] #7 The lineage suite loads extensions through the harness and asserts `host.conversations()`. Check: `pnpm test --run extensions/lineage/`.
-- [ ] #8 The full fast suite passes. Check: `pnpm test --run --maxWorkers=4 --hookTimeout 15000`.
+- [x] #1 Every restored check fails when its behavior breaks. Break each one once, record the failing output, and restore the code.
+- [x] #2 The harness reports system info that matches a real server for the same project, including the project skill, the project decision, the extension diagnostics and the access origins. Record the comparison in the commit, and run `pnpm test --run test/extension-enablement.test.ts`.
+- [x] #3 The extension class build is checked in the fast suite for a folder renamed in while the host runs. Check: `pnpm test --run test/extension-styles.test.ts`.
+- [x] #4 The fast suite starts no more full servers than it does at the start of the branch. Record the count of boot call sites in `test/` and `extensions/*/test/` before and after.
+- [x] #5 The two e2e files are gone and their checks run under `pnpm test`. Check: the same run names the replacement tests.
+- [x] #6 Each split test names one behavior. Check: `pnpm test --run` on the three files.
+- [x] #7 The lineage suite loads extensions through the harness and asserts `host.conversations()`. Check: `pnpm test --run extensions/lineage/`.
+- [x] #8 The full fast suite passes. Check: `pnpm test --run --maxWorkers=4 --hookTimeout 15000`.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -147,3 +147,11 @@ Recorded loss, the ledger's open question: no fast test asserts that a page rece
 
 Scope addition approved by the user in #146944 (answer 1a on card 1875): `docs/testing.md` stays in ULT-102. It gains one paragraph under "Fast tests" naming what `extensionHarness()` now gives a test: the server's own system info, `watchSources: true`, `localSetup: false` and `web()`. The landing audit blocked the submit because that file was not in the approved Files list; the user approved adding it.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 5e39b54f7f8bd652e9db974765221ad76ac1a9a4 on ulti-agent-main (#24069), 4 commits.
+
+The branch restores the fast checks that the ULT-101 fast-suite change dropped, with no new full server start. The harness now builds its system info with the server's own `createSystem`, so the system-level enablement diagnostic, the project skill and decision in the running system, and the tailnet origin are asserted again. The extension class build returns as `test/extension-styles.test.ts`, the trust readers get their own file, the cloud backup path runs over the harness `web()` listener, the three merged pairs split back into one behavior each, and the lineage fixture loads extensions through the harness so `host.conversations()` is the real list. The two e2e files are deleted and `docs/testing.md` records what the harness gives a test, with that addition approved in the task notes. The evidence records a failing run for every restored check, 28 boot call sites in 23 files before and after (the commit says 30 by its wider pattern), and a full fast suite run over the branch-only changes and again after merging main. Limits that remain: no fast test asserts that a page receives a built web bundle, which the plan drops on purpose, and the harness system-info comparison is a one-off check recorded in a commit rather than a permanent test. No landing or push has happened.
+<!-- SECTION:FINAL_SUMMARY:END -->
