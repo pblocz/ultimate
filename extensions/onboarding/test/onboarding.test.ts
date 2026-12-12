@@ -1,22 +1,17 @@
 /**
- * Onboarding's actions, settings, trust and setup cards, checked where they run: over real files and a real harness,
- * without the full server start that only `onboarding-flow.test.ts` keeps. What needs a restart is in `test/e2e/`.
+ * Onboarding's actions, settings and setup cards, checked where they run: over real files and a real harness. The
+ * trust readers have their own file (`trust.test.ts`), and `onboarding-flow.test.ts` keeps the suite's full start.
  */
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
-import { ProjectTrustStore } from '@earendil-works/pi-coding-agent'
+import { dirname, join, resolve } from 'node:path'
 import { fauxAssistantMessage } from '@earendil-works/pi-ai/providers/faux'
 import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
 import type { JsonObject } from '@earendil-works/pi-durable'
 import { expect, it, vi } from 'vitest'
 import { context } from '@ultimate/server/harness.ts'
-import {
-  createProjectAccess,
-  loadProjectIdentity,
-  projectDecision,
-  projectSetup,
-} from '@ultimate/server/project-setup.ts'
-import { git } from '@ultimate/test/git.ts'
+import { projectDecision } from '@ultimate/server/project-setup.ts'
+import { extensionHarness } from '@ultimate/test/extension-harness.ts'
+import { removeTemp, temp, until } from '@ultimate/test/helpers.ts'
 import { OnboardingWorkflow } from '../api.ts'
 import type { OnboardingWorkflowService } from '../api.ts'
 import onboarding, { actions, userActions } from '../server.ts'
@@ -432,101 +427,6 @@ it.concurrent('writes extension choices in the scope asked, and adopts the proje
   }
 })
 
-it.concurrent('shares one choice between a checkout and its linked worktrees', async () => {
-  const home = await onboardingHome()
-  try {
-    const main = join(home.dir, 'main')
-    const worktree = join(home.dir, 'worktree')
-    await mkdir(join(main, '.ultimate/agents'), { recursive: true })
-    await writeFile(join(main, '.ultimate/agents/y.md'), '---\nname: y\ndescription: Y\n---\nY.')
-    await git(main, 'init', '-b', 'main')
-    await git(main, 'add', '.')
-    await git(main, '-c', 'user.name=T', '-c', 'user.email=t@example.com', 'commit', '-m', 'base')
-    await git(main, 'worktree', 'add', worktree, '-b', 'branch')
-    const identity = await loadProjectIdentity(resolve('.'))
-    const access = createProjectAccess(worktree, home.userHome, identity)
-    expect(access.decision()).toBe(null)
-    new ProjectTrustStore(join(home.userHome, '.ultimate')).set(main, true)
-    expect(access.decision()).toBe(true)
-    // A worktree's own entry is not consulted, and choosing from it decides for the checkout.
-    new ProjectTrustStore(join(home.userHome, '.ultimate')).set(worktree, false)
-    expect(access.decision()).toBe(true)
-    const { host } = fakeHost(
-      { projectRoot: worktree, userHome: home.userHome, harness: () => home.harness() },
-      { identity },
-    )
-    await actions.decide({ local: false }, actionContext(host))
-    expect(projectDecision(main, home.userHome)).toBe(false)
-  } finally {
-    await home.close()
-  }
-})
-
-it.concurrent('boots past a corrupt trust store and recovers when it is repaired', async () => {
-  const home = await onboardingHome({
-    files: {
-      '.ultimate/extensions/codemode/server.ts': 'export default {}',
-      '.ultimate/README.md': 'x'.repeat(16383) + '😀',
-    },
-  })
-  const store = join(home.userHome, '.ultimate/trust.json')
-  await mkdir(join(home.userHome, '.ultimate'), { recursive: true })
-  await writeFile(store, '{bad')
-  try {
-    const access = createProjectAccess(home.projectRoot, home.userHome)
-    expect(access.decision()).toBe(null)
-    expect(access.diagnostics().join(' ')).toContain('Failed to read trust store')
-    // The project setup still shows its README, capped so a huge one cannot flood the page.
-    expect(await projectSetup(home.projectRoot, home.userHome, access)).toMatchObject({
-      config: true,
-      decision: null,
-      readme: 'x'.repeat(16383) + '😀',
-    })
-    // The first run's panel works with the unreadable store, and shows the project's replacement.
-    const { host } = fakeHost(home, {
-      project: [
-        projectInfo('codemode', join(home.projectRoot, '.ultimate/extensions'), {
-          replaces: 'builtin',
-        }),
-      ],
-      services: { [OnboardingWorkflow.name]: workflow() },
-    })
-    const ctx = actionContext(host)
-    expect(await actions.status(null, ctx)).toMatchObject({
-      firstRun: true,
-      adds: { replaces: ['codemode'] },
-    })
-    expect(
-      ((await actions.extensions(null, ctx)) as { name: string; replaces?: string }[]).find(
-        (row) => row.name === 'codemode',
-      ),
-    ).toMatchObject({ source: 'project', replaces: 'builtin', enabled: false })
-    // Repairing the store drops the diagnostic and lets the project be chosen.
-    await writeFile(store, '{}')
-    const repaired = createProjectAccess(home.projectRoot, home.userHome)
-    expect(repaired.diagnostics()).toEqual([])
-    expect(await actions.decide({ local: true }, ctx)).toMatchObject({
-      project: { decision: true },
-    })
-    // A fresh reader finds the recovered store and the choice in it.
-    expect(createProjectAccess(home.projectRoot, home.userHome).decision()).toBe(true)
-  } finally {
-    await home.close()
-  }
-})
-
-it.concurrent('does not inherit a parent project choice', async () => {
-  const home = await onboardingHome()
-  try {
-    const project = join(home.dir, 'parent/child')
-    await mkdir(project, { recursive: true })
-    new ProjectTrustStore(join(home.userHome, '.ultimate')).set(join(home.dir, 'parent'), true)
-    expect(projectDecision(project, home.userHome)).toBe(null)
-  } finally {
-    await home.close()
-  }
-})
-
 it.concurrent('offers each setup card only where it applies', async () => {
   const home = await onboardingHome({ files: projectFiles })
   const { host } = fakeHost(home, {
@@ -558,6 +458,87 @@ it.concurrent('offers each setup card only where it applies', async () => {
     await expect(run('project')).rejects.toThrow('no .ultimate/ setup')
   } finally {
     await home.close()
+  }
+})
+
+it.concurrent('shows the project replacement and takes a choice over an unreadable trust store', async () => {
+  const home = await onboardingHome({
+    files: { '.ultimate/extensions/codemode/server.ts': 'export default {}' },
+  })
+  const store = join(home.userHome, '.ultimate/trust.json')
+  await mkdir(join(home.userHome, '.ultimate'), { recursive: true })
+  await writeFile(store, '{bad')
+  // The first run's panel works with the unreadable store, and shows the project's replacement.
+  const { host } = fakeHost(home, {
+    project: [
+      projectInfo('codemode', join(home.projectRoot, '.ultimate/extensions'), {
+        replaces: 'builtin',
+      }),
+    ],
+    services: { [OnboardingWorkflow.name]: workflow() },
+  })
+  const ctx = actionContext(host)
+  try {
+    expect(await actions.status(null, ctx)).toMatchObject({
+      firstRun: true,
+      adds: { replaces: ['codemode'] },
+    })
+    expect(
+      ((await actions.extensions(null, ctx)) as { name: string; replaces?: string }[]).find(
+        (row) => row.name === 'codemode',
+      ),
+    ).toMatchObject({ source: 'project', replaces: 'builtin', enabled: false })
+    // Repairing the store lets the project be chosen.
+    await writeFile(store, '{}')
+    expect(await actions.decide({ local: true }, ctx)).toMatchObject({
+      project: { decision: true },
+    })
+  } finally {
+    await home.close()
+  }
+})
+
+it('applies the choice to the running system: its setup, its skills and its own extension', async () => {
+  const home = await temp('ultimate-onboarding-system-')
+  const projectRoot = join(home, 'project')
+  // The project's own settings, extension, agent and skill wait for the user's choice.
+  for (const [path, content] of Object.entries(projectFiles)) {
+    await mkdir(dirname(join(projectRoot, path)), { recursive: true })
+    await writeFile(join(projectRoot, path), content)
+  }
+  const server = await extensionHarness({
+    ultimateRoot: resolve('.'),
+    projectRoot,
+    userHome: home,
+    home: join(home, 'state'),
+    localSetup: false,
+  })
+  const enabled = (name: string) =>
+    server.extensions.info().find((entry) => entry.name === name)?.enabled
+  const skill = () => server.system().skills.some((entry) => entry.name === 'local-skill')
+  try {
+    // Undecided: the project's settings, skills and extension are not live.
+    expect(server.system().project).toMatchObject({ config: true, decision: null, settings: {} })
+    expect(skill()).toBe(false)
+    expect(enabled('x')).toBe(false)
+    expect(enabled('automations')).toBe(true)
+    // The page's own action: the system reports the choice it wrote, and applies what the project holds.
+    await server.extensions.invoke(
+      'onboarding',
+      'decide',
+      { local: true },
+      new AbortController().signal,
+    )
+    await until(() => server.system().project.decision === true)
+    expect(server.system().project).toMatchObject({
+      settings: { defaultSurface: 'workbench', custom: { keep: 1 } },
+    })
+    expect(skill()).toBe(true)
+    expect(enabled('x')).toBe(true)
+    expect(enabled('automations')).toBe(false)
+  } finally {
+    await server.close()
+    await removeTemp(home)
   }
 })
 

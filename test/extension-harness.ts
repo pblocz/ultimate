@@ -29,10 +29,17 @@ import { StartedEvent } from '../shared/events.ts'
  * files whose subject is a source reload.
  */
 export async function extensionHarness(
-  options: HostOptions & { projectRoot: string; userHome: string; watchSources?: boolean },
+  options: HostOptions & {
+    projectRoot: string
+    userHome: string
+    watchSources?: boolean
+    /** Trust the project, as a user who chose it has. `false` leaves it undecided, as a fresh project is. */
+    localSetup?: boolean
+  },
   beforeOpen?: (host: PreparedHost, harness: () => OpenHost['harness']) => void,
 ) {
-  new ProjectTrustStore(resolve(options.userHome, '.ultimate')).set(options.projectRoot, true)
+  if (options.localSetup !== false)
+    new ProjectTrustStore(resolve(options.userHome, '.ultimate')).set(options.projectRoot, true)
   const host = await prepareHarness({ ...options, faux: options.faux ?? fauxProvider() })
   const events = new Events()
   const notice = (entry: Notice) => events.emit('notice', entry)

@@ -1,4 +1,4 @@
-import { chmod, cp, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { chmod, cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import tailscale, { actions } from '../server.ts'
@@ -87,6 +87,9 @@ else if (args[0] === 'serve') {
     serverHome = projectHome(projectRoot, home),
   ) {
     const url = `http://127.0.0.1:${localPort}`
+    // The endpoint the web channel would give: `undefined` while none listens, as port 0 has none.
+    let endpoint: string | undefined = localPort ? url : undefined
+    const endpointListeners = new Set<(name: string) => void>()
     live.add(url)
     const openers: (() => Promise<void>)[] = []
     const cleanups: (() => Promise<void>)[] = []
@@ -99,10 +102,12 @@ else if (args[0] === 'serve') {
       projects: async () => [...live].map((liveUrl) => ({ running: { url: liveUrl } })),
       access,
       notice: (message: string) => notices.push(message),
-      // Port 0: no web channel listens, so there is no URL.
-      system: () => ({ process: localPort ? { url } : {} }),
+      system: () => ({ process: endpoint ? { url: endpoint } : {} }),
       onReady: (fn: () => Promise<void>) => openers.push(fn),
-      watchWebEndpoint: () => () => {},
+      watchWebEndpoint: (listener: (name: string) => void) => {
+        endpointListeners.add(listener)
+        return () => endpointListeners.delete(listener)
+      },
       onClose: (fn: () => Promise<void>) => cleanups.push(fn),
       implement: () => {},
     } as unknown as ExtensionHost
@@ -121,6 +126,11 @@ else if (args[0] === 'serve') {
       notices,
       access,
       close,
+      /** The web channel's endpoint changes, as the server reports it to the extension. */
+      setEndpoint(next: string | undefined) {
+        endpoint = next
+        for (const listener of endpointListeners) listener('system')
+      },
       status: async () =>
         (await actions.status(null, { host } as Parameters<typeof actions.status>[1])) as Status,
     }
@@ -151,7 +161,7 @@ async function repo(home: string) {
   return root
 }
 
-it('serves on project enable, follows the web endpoint, and trusts allowlists only from user settings', async () => {
+it('serves on project enable and takes the allowlist only from user settings', async () => {
   const f = await fixture()
   const root = await repo(f.home)
   const server = await createServer({
@@ -169,34 +179,54 @@ it('serves on project enable, follows the web endpoint, and trusts allowlists on
     (await post(server, '/api/extensions/tailscale/actions/status', { args: null })).data
       .result as Status
   expect(await status()).toMatchObject({ state: 'ready', allow: ['owner@example.com'] })
-  expect(server.system.current().access.origins).toHaveLength(1)
-
-  const url = server.url
-  expect(url).toMatch(/^http:\/\/127\.0\.0\.1:/)
-  const mappings = async () =>
-    Object.keys(JSON.parse(await readFile(f.config, 'utf8')).serve.Web ?? {})
-  const withdrawals = async () => (await f.invocations()).filter((args) => args.includes('off'))
-  expect(await mappings()).toHaveLength(1)
-  const facet = join(root, 'extensions/web/server.ts')
-  const removed = join(f.home, 'web-server.ts')
-  await rename(facet, removed)
-  await until(async () => server.url === undefined && (await mappings()).length === 0)
-  expect(await withdrawals()).toHaveLength(1)
-  await rename(removed, facet)
-  await until(async () => server.url === url && (await mappings()).length === 1)
-
+  // The mapping is published on the tailnet: its origin is one a remote browser is admitted on.
+  await until(() => server.system.current().access.origins.length === 1)
+  expect(server.system.current().access.origins).toEqual([
+    `https://rog.example.ts.net:${server.port}`,
+  ])
   await writeFile(
     join(f.home, '.ultimate/settings.json'),
     '{"tailscale":{"allow":["changed@example.com"]}}',
   )
   await until(async () => (await status()).allow.includes('changed@example.com'))
-  expect(await withdrawals()).toHaveLength(2)
+  expect((await f.invocations()).filter((args) => args.includes('off'))).toHaveLength(1)
   await writeFile(join(root, '.ultimate/settings.json'), '{}')
   await until(
     () => server.extensions.info().find((entry) => entry.name === 'tailscale')?.enabled === false,
   )
-  await until(async () => (await withdrawals()).length === 3)
+  await until(
+    async () => (await f.invocations()).filter((args) => args.includes('off')).length === 2,
+  )
   await until(() => server.system.current().access.origins.length === 0)
+})
+
+// The rog outage: a scratch server of the live project, started on its own home without ULTIMATE_INSTANCE_OWNER,
+// took the project's registration and removed the live mapping when it stopped, while the live server said ready.
+it('withdraws the tailnet mapping when the web endpoint goes away and republishes when it returns', async () => {
+  const f = await fixture()
+  const app = await f.instance()
+  const mappings = async () =>
+    Object.keys(JSON.parse(await readFile(f.config, 'utf8')).serve.Web ?? {})
+  expect(await app.status()).toMatchObject({
+    state: 'ready',
+    url: 'https://rog.example.ts.net:4747',
+  })
+  expect(await mappings()).toEqual(['rog.example.ts.net:4747'])
+  const endpoint = 'http://127.0.0.1:4747'
+  // The web facet left: no endpoint to serve, so the mapping and its access origin go.
+  app.setEndpoint(undefined)
+  await until(async () => (await mappings()).length === 0)
+  expect(app.access.origins()).toEqual([])
+  expect((await f.invocations()).filter((args) => args.includes('off'))).toContainEqual([
+    'serve',
+    '--https=4747',
+    'off',
+  ])
+  // It came back: the same port is claimed again.
+  app.setEndpoint(endpoint)
+  await until(async () => (await mappings()).length === 1)
+  await until(() => app.access.origins().length === 1)
+  expect(app.access.origins()).toEqual(['https://rog.example.ts.net:4747'])
 })
 
 it('serves, verifies the owner login by default, and tears down only its port', async () => {

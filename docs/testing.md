@@ -10,6 +10,13 @@ responses are scripted, but the server startup is real. Use at most one full ser
 suite. Keep that start for the critical path that needs real runtime behavior. Use `test/e2e/` for tests that must
 prove a restart or isolation between servers. Use a browser only when browser behavior is part of the check.
 
+`extensionHarness()` in `test/extension-harness.ts` opens the durable runtime and the real extension manager in the
+test process, without a Vite server or a web bundle. It reports the server's own system info, built by
+`createSystem` as `server/main.ts` builds it: the project setup and decision, the skills, the extension diagnostics
+and the access origins. A check that reads the system feed needs no server. `watchSources: true` adds Vite and its
+watcher, for a check whose subject is a source reload; `localSetup: false` leaves the project undecided, as a fresh
+project is; `web()` serves the real JSON routes on a temporary listener.
+
 Use `sourceCopy()` only when a smaller fixture cannot prove the result. If tests need the same source tree, share
 one copy only if the tests do not modify it. Give each test separate settings and storage. If a test must change
 the source tree, give it a separate copy.

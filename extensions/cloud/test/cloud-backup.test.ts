@@ -7,8 +7,6 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { backUp, backupPath, classify, Conflict, readBackup } from '../backup.ts'
-import { BackupEvent } from '../refs.ts'
-import { actions } from '../server.ts'
 import { uploadSnapshot } from '../snapshot.ts'
 import { git } from 'ultimate-project-git-support/run'
 import {
@@ -18,13 +16,14 @@ import {
   requestChapter,
 } from '@ultimate/lib/chapters.ts'
 import { context, prepareHarness } from '@ultimate/server/harness.ts'
-import type { ExtensionHost } from '@ultimate/server/extensions.ts'
-import { actionExec } from '@ultimate/server/actions.ts'
+import { EventFeed } from '@ultimate/server/events.ts'
+import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import { openNodeSqliteStorage } from '@earendil-works/pi-durable/storage/sqlite/node'
 import { acquireLock } from '@ultimate/server/lock.ts'
 import { findProject, main, restore } from '@ultimate/scripts/restore.ts'
 import { cloudStub } from './cloud-stub.ts'
-import { eventHost, temp } from '@ultimate/test/helpers.ts'
+import { post, sharedSource, temp } from '@ultimate/test/helpers.ts'
+import { extensionHarness } from '@ultimate/test/extension-harness.ts'
 
 const key = 'github.com/o/app'
 const stub = cloudStub()
@@ -654,7 +653,7 @@ it('finds a project in the register by name or key, and names the ones it knows 
   )
 })
 
-it('backs up through the action, records the refusal as a failed event with the sentence, and forces on request', async () => {
+it('backs up from the UI, records the refusal as a failed event with the sentence, and forces on request', async () => {
   const userHome = await temp('ultimate-backup-server-')
   const projectRoot = join(userHome, 'app')
   await git(userHome, 'init', '-q', '-b', 'main', projectRoot)
@@ -676,41 +675,31 @@ it('backs up through the action, records the refusal as a failed event with the 
   vi.stubEnv('ULTIMATE_CLOUD_TOKEN', cloud.token)
   vi.stubEnv('ULTIMATE_CLOUD_SNAPSHOT_KEY', cloud.secret)
   vi.stubEnv('ULTIMATE_CLOUD_MACHINE', 'desk')
-  const prepared = await prepareHarness({
-    ultimateRoot: userHome,
+  // Cloud ships off: the browser's page ran it because the user had enabled it.
+  await mkdir(join(userHome, '.ultimate'), { recursive: true })
+  await writeFile(
+    join(userHome, '.ultimate/settings.json'),
+    JSON.stringify({ extensions: { enable: ['cloud'] } }),
+  )
+  const server = await extensionHarness({
+    ultimateRoot: await sharedSource(),
     projectRoot,
     userHome,
     home: join(userHome, 'state'),
-    faux: fauxProvider(),
   })
-  const opened = await prepared.open()
-  const events = eventHost(() => opened.harness, 'test')
-  const resources = new Map<string, unknown>()
-  const host = {
-    ...prepared,
-    harness: () => opened.harness,
-    emit: events.emit,
-    want: () => undefined,
-    resource: (name: string, create: () => unknown) => {
-      if (!resources.has(name)) resources.set(name, create())
-      return resources.get(name)
-    },
-    notice: (message: string) => {
-      throw new Error(message)
-    },
-  } as unknown as ExtensionHost
-  const signal = new AbortController().signal
-  const action = { host, signal, exec: actionExec(projectRoot, signal) }
-  const state = () => actions.state(null, action)
-  const backup = (force = false) => actions.backup({ force }, action)
   try {
-    const first = await backup()
-    expect(first).toMatchObject({ machine: 'desk' })
-    expect(await state()).toMatchObject({
+    // The browser's own route, over the harness's listener: the page posts each action.
+    const url = await server.web()
+    const action = (name: string, args: unknown = null) =>
+      post(url, `/api/extensions/cloud/actions/${name}`, { args })
+    const first = await action('backup')
+    expect(first.status).toBe(200)
+    expect(first.data.result).toMatchObject({ machine: 'desk' })
+    expect((await action('state')).data.result).toMatchObject({
       status: 'on',
       name: 'app',
       machine: 'desk',
-      lastBackup: { id: first.id },
+      lastBackup: { id: first.data.result.id },
     })
     // Another machine backs up after it: this home's parent is stale now.
     stub.register.projects.find((project) => project.key === other)!.latest = {
@@ -718,22 +707,27 @@ it('backs up through the action, records the refusal as a failed event with the 
       id: 'zz-other',
       machine: 'rog',
     }
+    const refused = await action('backup')
+    expect(refused.status).not.toBe(200)
     const sentence =
       'rog backed up app after this machine last did; restore its backup or back up anyway to replace it'
-    await expect(backup()).rejects.toThrow(sentence)
-    expect(await state()).toMatchObject({
-      lastBackup: { id: first.id },
+    expect(JSON.stringify(refused.data)).toContain(sentence)
+    expect((await action('state')).data.result).toMatchObject({
+      lastBackup: { id: first.data.result.id },
       conflict: { error: sentence, latest: { id: 'zz-other', machine: 'rog' } },
     })
-    const recorded = await events.eventLog.recent({ events: [BackupEvent] })
-    expect(recorded.map((event) => event.data)).toContainEqual(
+    const recorded = (await server.harness.snapshot(EventFeed, ROOT_CONVERSATION_ID, context))
+      ?.events
+    expect(recorded?.map((event) => event.data)).toContainEqual(
       expect.objectContaining({ phase: 'failed', reason: 'conflict', error: sentence }),
     )
-    await backup(true)
-    expect(stub.commits.at(-1)).toMatchObject({ force: true, parent: first.id })
-    expect(await state()).not.toHaveProperty('conflict')
+    // The page can force it.
+    const forced = await action('backup', { force: true })
+    expect(forced.status).toBe(200)
+    expect(stub.commits.at(-1)).toMatchObject({ force: true, parent: first.data.result.id })
+    expect((await action('state')).data.result).not.toHaveProperty('conflict')
   } finally {
-    await opened.close()
+    await server.close()
     vi.unstubAllEnvs()
   }
 })

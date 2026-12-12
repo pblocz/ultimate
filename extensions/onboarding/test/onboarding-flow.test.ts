@@ -1,7 +1,8 @@
 /**
  * The onboarding suite's one full server start: a fresh project and a scripted model, onboarded through the real API.
- * The first-run choices are saved and reach the running system, the first memories are written, and the first branch
- * runs on the model chosen for @ultimate. Everything else is in the sibling files, and a restart is in `test/e2e/`.
+ * The first-run choices are saved and reach the running system, the first memories are written, and the coordinator's
+ * first branch starts from the memory brief. The onboarding cards and settings are in the sibling files, and the trust
+ * readers in `trust.test.ts`.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -29,6 +30,7 @@ import {
   temp,
   until,
 } from '@ultimate/test/helpers.ts'
+import { extensionHarness } from '@ultimate/test/extension-harness.ts'
 
 const text = (content: unknown) =>
   typeof content === 'string'
@@ -98,7 +100,7 @@ function onboarding(project: string): FauxResponseFactory {
   }
 }
 
-it('onboards a fresh project once and starts its first branch on the chosen model', async () => {
+it('onboards a fresh project once: its facts, the setup choices, the README, the first memories and a branch from the brief', async () => {
   const home = await temp('ultimate-onboarding-flow-')
   const project = join(home, 'project')
   // A project with its own extension, agent, skill and settings, none of them applied before the user chooses it.
@@ -122,7 +124,7 @@ it('onboards a fresh project once and starts its first branch on the chosen mode
     await mkdir(dirname(join(project, path)), { recursive: true })
     await writeFile(join(project, path), content)
   }
-  // Two models with a login: onboarding must use the one Get ready chose, not the first.
+  // Two models with a login: the first run must stay on the default one here; the chosen model is the next check's.
   const faux = fauxProvider({ models: [{ id: 'first' }, { id: 'chosen', reasoning: true }] })
   const server = await fauxServer({
     ultimateRoot: await sharedSource(),
@@ -275,24 +277,13 @@ it('onboards a fresh project once and starts its first branch on the chosen mode
     expect((await server.root.context(context)).entries).toEqual([])
     expect((await start()).data.result).toEqual({ id })
 
-    // Get ready's model and thinking level reach the first coordinator (#550720: it ran on the first model with a
-    // login, with thinking off).
-    const provider = faux.getModel().provider
-    const chosen = { model: { provider, modelId: 'chosen' }, thinkingLevel: 'high' }
-    const saved = await post(server, '/api/extensions/models/actions/setDefault', {
-      args: { model: `${provider}/chosen` },
-      conversationId: id,
-    })
-    expect(saved.status).toBe(200)
-    expect(await conversation.agent(context)).toMatchObject(chosen)
-    expect(await server.harness.snapshot(Family, id, context)).toEqual({ name: 'default' })
     await conversation.submit({ type: 'input', content: 'Explore a first feature' }, context)
     const branchMessage = async () =>
       (await server.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context))?.messages.find(
         (message) => message.from === id && message.text === 'Explore a first feature',
       )
     await until(async () => (await branchMessage())?.state === 'delivered')
-    // The first branch makes the root a tally and starts from the memory brief, on the chosen model.
+    // The first branch makes the root a tally and starts from the memory brief.
     const task = (await branchMessage())!
     expect(task.reply).toBe(false)
     const branch = task.to as ConversationId
@@ -305,14 +296,7 @@ it('onboards a fresh project once and starts its first branch on the chosen mode
     )
     expect(JSON.stringify(brief)).toContain('<project_memory root=\\"#1\\">')
     expect(JSON.stringify(brief)).toContain('user-instructions')
-    expect(await branchConversation.agent(context)).toMatchObject(chosen)
-    expect(await server.harness.snapshot(Family, branch, context)).toEqual({ name: 'default' })
-    // What it ran on, from its answer rather than its configuration.
     await branchConversation.waitForIdle(context)
-    const ran = (await branchConversation.context(context)).entries
-      .flatMap((entry) => entry.model ?? [])
-      .find((message) => message.role === 'assistant')
-    expect(ran).toMatchObject({ model: 'chosen', thinkingLevel: 'high' })
 
     expect(await tools()).not.toContain('setup')
     await mkdir(join(home, '.ultimate/agents'), { recursive: true })
@@ -349,6 +333,72 @@ it('onboards a fresh project once and starts its first branch on the chosen mode
       )
       expect(JSON.stringify(result)).toContain(`${ext}/${name} is a user-only action`)
     }
+  } finally {
+    await server.close()
+    await removeTemp(home)
+  }
+})
+
+it("starts the first branch on Get ready's model and thinking level, not on the first model with a login", async () => {
+  // Newcomer test, 2026-11-10 (#550720): the model chosen in Get ready configured only @ultimate's conversation, so
+  // the first coordinator ran on the first logged-in model with thinking off.
+  const home = await temp('ultimate-onboarding-model-')
+  const project = join(home, 'project')
+  await mkdir(project, { recursive: true })
+  // Two models with a login: onboarding must use the one Get ready chose, not the first.
+  const faux = fauxProvider({ models: [{ id: 'first' }, { id: 'chosen', reasoning: true }] })
+  const server = await extensionHarness({
+    ultimateRoot: await sharedSource(),
+    projectRoot: project,
+    userHome: home,
+    home: join(home, 'state'),
+    faux,
+  })
+  const signal = new AbortController().signal
+  const answer: FauxResponseFactory = (transcript) => {
+    faux.appendResponses([answer])
+    const last = transcript.messages.findLast((message) => message.role !== 'system')!
+    return last.role === 'user' && text(last.content) === 'Build it'
+      ? call('branch', { root: 1, prompt: 'Build it', isolated: false })
+      : fauxAssistantMessage('Done.')
+  }
+  try {
+    const provider = faux.getModel().provider
+    const standing = (await server.extensions.invoke(
+      'subagents',
+      'standing',
+      { name: 'ultimate' },
+      signal,
+    )) as ConversationId
+    const saved = await server.extensions.invoke(
+      'models',
+      'setDefault',
+      { model: `${provider}/chosen` },
+      signal,
+      standing,
+    )
+    expect(saved).toBeNull()
+    const chosen = { model: { provider, modelId: 'chosen' }, thinkingLevel: 'high' }
+    const ultimate = (await server.harness.conversation(standing, context))!
+    expect(await ultimate.agent(context)).toMatchObject(chosen)
+    expect(await server.harness.snapshot(Family, standing, context)).toEqual({ name: 'default' })
+    faux.setResponses([answer])
+    await ultimate.submit({ type: 'input', content: 'Build it' }, context)
+    const branchMessage = async () =>
+      (await server.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context))?.messages.find(
+        (message) => message.from === standing && message.text === 'Build it',
+      )
+    await until(async () => (await branchMessage())?.state === 'delivered')
+    const id = (await branchMessage())!.to as ConversationId
+    const branch = (await server.harness.conversation(id, context))!
+    expect(await branch.agent(context)).toMatchObject(chosen)
+    expect(await server.harness.snapshot(Family, branch.id, context)).toEqual({ name: 'default' })
+    // What it ran on, from its answer rather than its configuration.
+    await branch.waitForIdle(context)
+    const ran = (await branch.context(context)).entries
+      .flatMap((entry) => entry.model ?? [])
+      .find((message) => message.role === 'assistant')
+    expect(ran).toMatchObject({ model: 'chosen', thinkingLevel: 'high' })
   } finally {
     await server.close()
     await removeTemp(home)

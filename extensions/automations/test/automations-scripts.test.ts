@@ -19,7 +19,6 @@ afterAll(async () => {
   await Promise.all(servers.splice(0).map((server) => server.close()))
   for (const home of homes.splice(0)) await removeTemp(home)
 })
-
 it('accepts loose FIRE text, including JSON and an empty payload, only on stdout', () => {
   expect(fireText('FIRE done', true)).toBe('done')
   expect(fireText('FIRE {"status":"ok"}', true)).toBe('{"status":"ok"}')
@@ -49,10 +48,24 @@ it('retains the newest output within both line and byte limits', () => {
   expect(trimLog('progress\n')).toBe('progress\n')
 })
 
-it('stops watchers when the owner or an extension pauses or deletes their automations', async () => {
-  // Regression: an owner deleted a script automation while its watcher was mid-turn; the watcher read "Unknown
-  // automation", created it again with a new watcher, and that chain repeated five times. Watchers also resumed
-  // automations their owner had just paused.
+// A project extension outside the clone cannot import api.ts; the token is its name, which is all `want` needs.
+const consumer = `
+import { defineExtension } from '@earendil-works/pi-durable'
+const Automations = { name: 'automations' }
+export default () => defineExtension({ name: 'prs' })
+export const actions = {
+  call: async ({ method, id }, { host }) => {
+    const automations = host.want(Automations)
+    if (!automations) return 'missing'
+    try { return await automations[method](id) } catch (error) { return String(error) }
+  },
+}`
+
+/**
+ * One start for the two checks below, which both drive real watchers: their scripts run as real processes, so a stand-in
+ * host cannot serve them. The first check to run pays for the start, inside its own test timeout.
+ */
+async function start() {
   const home = await temp('ultimate-automations-watcher-')
   homes.push(home)
   const definitions = join(home, '.ultimate/agents')
@@ -94,11 +107,23 @@ it('stops watchers when the owner or an extension pauses or deletes their automa
   )
   const invoke = (action: string, args: JsonValue, from?: ConversationId) =>
     server.extensions.invoke('automations', action, args, new AbortController().signal, from)
-  const create = async (name: string) =>
-    (await invoke('create', { name, ask: 'Watch deploys' }, caller.id)) as Automation
   const busy = async (id: ConversationId) =>
     (await server.harness.snapshot(LiveDoc, id, context))?.run !== undefined
   const ledger = async () => (await server.harness.snapshot(Automations, context))!
+  return { home, server, caller, invoke, busy, ledger }
+}
+
+type Fixture = Awaited<ReturnType<typeof start>>
+let running: Promise<Fixture> | undefined
+const fixture = () => (running ??= start())
+
+it('stops a paused or deleted automation’s watcher, which can neither resume nor recreate it', async () => {
+  // Regression: an owner deleted a script automation while its watcher was mid-turn; the watcher read "Unknown
+  // automation", created it again with a new watcher, and that chain repeated five times. Watchers also resumed
+  // automations their owner had just paused.
+  const { home, server, caller, invoke, busy, ledger } = await fixture()
+  const create = async (name: string) =>
+    (await invoke('create', { name, ask: 'Watch deploys' }, caller.id)) as Automation
 
   const deleted = await create('Deleted')
   const watcher = deleted.script!.conversationId as ConversationId
@@ -134,7 +159,10 @@ it('stops watchers when the owner or an extension pauses or deletes their automa
     enabled: false,
     script: { state: 'stopped' },
   })
+})
 
+it('lets a project extension read, pause and resume an automation through the service', async () => {
+  const { server, caller, invoke } = await fixture()
   const sub = (await invoke(
     'create',
     { name: 'Watch', ask: 'Watch ship/* PRs', once: false },
@@ -169,16 +197,3 @@ it('stops watchers when the owner or an extension pauses or deletes their automa
     wants: ['goal', 'prs'],
   })
 })
-
-// A project extension outside the clone cannot import api.ts; the token is its name, which is all `want` needs.
-const consumer = `
-import { defineExtension } from '@earendil-works/pi-durable'
-const Automations = { name: 'automations' }
-export default () => defineExtension({ name: 'prs' })
-export const actions = {
-  call: async ({ method, id }, { host }) => {
-    const automations = host.want(Automations)
-    if (!automations) return 'missing'
-    try { return await automations[method](id) } catch (error) { return String(error) }
-  },
-}`
