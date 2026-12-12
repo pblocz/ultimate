@@ -4,7 +4,7 @@ title: Remove the History page and the branch tally
 status: To implement
 assignee: []
 created_date: '2026-12-12T02:25:50Z'
-updated_date: '2026-12-12T22:45:37Z'
+updated_date: '2026-12-12T22:48:13Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -16,7 +16,7 @@ ordinal: 120000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Remove the read-only History page on conversation 1 and the branch tally behind it: the root list, the tally document, the branch summary cards, and the tally text a branch inherits when its project has no memories. Keep the sidebar's Landed section, note cards, project memory, and the branch markers that show where a branch forked. Do not delete stored conversation history. Branches continue to start from their handoff prompt and, when the project has memories, from the memory brief.
+Remove the read-only History page on conversation 1 and the branch tally behind it: the root list, the tally document, the branch summary cards, and the tally text a branch inherits when its project has no memories. Keep the sidebar's Landed section, note cards, project memory, and the branch markers that show where a branch forked. Do not delete stored conversation history. Each branch starts its model context with its handoff prompt and instructions, without inherited messages or injected memory or tally text.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -89,6 +89,7 @@ Conversation 1 keeps the project's memory and its landing notes, but no page rea
 - `extensions/side-chat/`: README and tests.
 - `extensions/workspaces/README.md`, `extensions/supercoordinator/README.md`: the sentences about tallies, abstracts and the tally line.
 - `AGENTS.md`, `README.md`, `docs/architecture/conversations-and-branches.md`, `docs/pi-upstream.md`, `.ultimate/skills/trace-origin/SKILL.md`.
+- `docs/extensions/renderers.md`: remove the obsolete example of the read-only History banner.
 - `test/`: the helper that seeds a tally and the tests that call it.
 
 **Related tasks:**
@@ -139,4 +140,8 @@ Refinement in progress, #147986. Draft fixes from the review of ULT-95.9:
 - The summary test could miss the write because the test fixture uses `test.abstract`. Exercise the old write path with real lineage; check the model request and new `lineage.abstract` entries. Check the original branch intent and feature separately as a regression.
 - The no-tally-writes check could pass if the old path was inactive. Exercise that path and check for no new writes. Check existing history separately.
 - `docs/extensions/renderers.md` still describes the read-only History banner. The draft proposes adding that guide to Files for that example only; this scope line is not yet approved.
+
+Amendments approved by the user on 2026-12-12 in #147986 (card 1925).
+
+Refinement review: The task description now matches the approved prompt-only start. The first model request covers the old fallback when a project has no memories. The summary check exercises real lineage and observes both the request and any new abstract entry. The tally check exercises the former write path and looks for new writes; the old history check is separate. The UI checks separate appearance from message submission and the Memory click. The memory schema check is separate from the regression for memory in conversation 1. The user approved adding `docs/extensions/renderers.md` only for the obsolete History banner example. No design decision, dependency, milestone, or status changed.
 <!-- SECTION:NOTES:END -->
