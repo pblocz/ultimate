@@ -4,9 +4,9 @@ title: Keep server notices and failed runs in Inbox
 status: To refine
 assignee: []
 created_date: '2026-12-12T01:53:35Z'
-updated_date: '2026-12-12T01:53:46Z'
+updated_date: '2026-12-12T02:38:45Z'
 labels: []
-milestone: m-1
+milestone: m-7
 dependencies: []
 parent_task_id: ULT-95
 type: feature
