@@ -4,9 +4,9 @@ title: Replace Side chat with Threads
 status: To refine
 assignee: []
 created_date: '2026-12-12T00:55:44Z'
-updated_date: '2026-12-12T01:19:54Z'
+updated_date: '2026-12-12T02:38:33Z'
 labels: []
-milestone: m-5
+milestone: m-7
 dependencies: []
 parent_task_id: ULT-95
 type: feature
