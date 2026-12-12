@@ -1,0 +1,45 @@
+---
+id: ULT-99
+title: Install Git 2.54 or newer in the base Docker image
+status: To refine
+assignee: []
+created_date: '2026-12-12T13:59:47Z'
+labels:
+  - container
+  - project-git
+dependencies: []
+type: chore
+ordinal: 125000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+The user wants the newer Git in the base Docker image, built once, so a restart or a container recreate does not lose it.
+
+The image is Debian 12 and ships `git 1:2.39.5` with glibc 2.36. Git 2.54 added config-based hooks (`hook.<name>.event` and `hook.<name>.command`), and this fork's `extensions/project-git/bash.ts` builds commit attribution on them, so the image cannot attribute a commit to a conversation today.
+
+No distribution package works on this image, measured on 12 December:
+
+| Source | Version | Why it does not work |
+|---|---|---|
+| bookworm-backports | none | no git package |
+| trixie | 2.47.3 | too old |
+| trixie-backports, Ubuntu 26.04 | 2.53.0 | too old, and built for a newer glibc |
+| sid | 2.55.0 | the binary needs `GLIBC_2.38`; the image has 2.36 |
+| Homebrew `x86_64_linux` bottle | 2.56.1 | needs `GLIBC_2.38` |
+
+So the image must either build Git inside a build stage from the signed source tarball (`https://mirrors.edge.kernel.org/pub/software/scm/git/git-2.56.1.tar.gz` and its `.tar.sign`), or copy a static build in. The build belongs in a builder stage, not in the runtime image, so the compiler and the headers stay out.
+
+Related: the same requirement makes 15 of 18 tests in `extensions/project-git/test/e2e/commit-events.test.ts` and `commit-trailer.test.ts` fail on the current image.
+
+The user's words: "add that version of Git to the base Docker image so that way it is built only once and then even on restart we won't lose anything".
+<!-- SECTION:DESCRIPTION:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 Checks pass
+- [ ] #2 Docs updated
+- [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
+<!-- DOD:END -->
