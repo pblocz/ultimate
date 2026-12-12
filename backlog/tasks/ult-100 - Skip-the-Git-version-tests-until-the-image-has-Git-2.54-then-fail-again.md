@@ -1,10 +1,10 @@
 ---
 id: ULT-100
 title: Skip the Git-version tests until the image has Git 2.54, then fail again
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-12T13:59:53Z'
-updated_date: '2026-12-12T14:03:37Z'
+updated_date: '2026-12-12T14:04:40Z'
 labels:
   - project-git
   - tests
