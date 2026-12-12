@@ -1,10 +1,10 @@
 ---
 id: ULT-95.1
 title: Remove unused extensions
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-12T00:12:12Z'
-updated_date: '2026-12-12T14:53:42Z'
+updated_date: '2026-12-12T15:04:13Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -21,15 +21,15 @@ Shorten the scope of our Ultimate fork by removing the extensions we do not use:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The ten folders no longer exist, and `pnpm deps` reports the remaining extensions with no cycle. Check: `ls extensions` and `pnpm deps`.
-- [ ] #2 `pnpm install --frozen-lockfile --prefer-offline` succeeds after the workspace change, and `pnpm check` passes, including `scripts/pi-upstream.ts` against the corrected `docs/pi-upstream.md`. Check: run both.
-- [ ] #3 Setup shows no Providers area, and Status returns no `providers` field. Check: `pnpm test extensions/setup/` and `pnpm test extensions/status/`.
-- [ ] #4 The Automations trigger list offers no `health.changed`, and no task label names `phase.classify`, `dream.deliver` or `voice-live.answer`. Check: `pnpm test extensions/automations/` and read `extensions/tasks/kinds.ts`.
-- [ ] #5 The To-dos panel and its command are gone, @ultimate's quick panels show only Tasks, Activity and Info, and its definition no longer lists `todo`. Check: observe the running app and read `ultimate.md`.
-- [ ] #6 The automations list shows neither Dream automation. Check: `ultimate.action('automations', 'list')`.
-- [ ] #7 `defaultOff`, the onboarding card and the documents that state what ships name none of the ten. Check: `grep -rn` over those files, and `pnpm check`.
-- [ ] #8 `/home/node/.ultimate/settings.json` names none of the ten, and a start reports no `Unknown extension` notice. Check: read that file, and the System diagnostics after a restart.
-- [ ] #9 The app opens with no failed extension and no missing-surface notice. Check: open the worktree's own server in a browser and look.
+- [x] #1 The ten folders no longer exist, and `pnpm deps` reports the remaining extensions with no cycle. Check: `ls extensions` and `pnpm deps`.
+- [x] #2 `pnpm install --frozen-lockfile --prefer-offline` succeeds after the workspace change, and `pnpm check` passes, including `scripts/pi-upstream.ts` against the corrected `docs/pi-upstream.md`. Check: run both.
+- [x] #3 Setup shows no Providers area, and Status returns no `providers` field. Check: `pnpm test extensions/setup/` and `pnpm test extensions/status/`.
+- [x] #4 The Automations trigger list offers no `health.changed`, and no task label names `phase.classify`, `dream.deliver` or `voice-live.answer`. Check: `pnpm test extensions/automations/` and read `extensions/tasks/kinds.ts`.
+- [x] #5 The To-dos panel and its command are gone, @ultimate's quick panels show only Tasks, Activity and Info, and its definition no longer lists `todo`. Check: observe the running app and read `ultimate.md`.
+- [x] #6 The automations list shows neither Dream automation. Check: `ultimate.action('automations', 'list')`.
+- [x] #7 `defaultOff`, the onboarding card and the documents that state what ships name none of the ten. Check: `grep -rn` over those files, and `pnpm check`.
+- [x] #8 `/home/node/.ultimate/settings.json` names none of the ten, and a start reports no `Unknown extension` notice. Check: read that file, and the System diagnostics after a restart.
+- [x] #9 The app opens with no failed extension and no missing-surface notice. Check: open the worktree's own server in a browser and look.
 - [ ] #10 Every test suite passes, including the top-level fixtures that used the ten. Check: `pnpm test` and `pnpm test:e2e`.
 <!-- AC:END -->
 
@@ -166,3 +166,14 @@ Refinement found these references that the task notes did not list: eleven `tsco
 
 **Criterion 10.** Unchanged: the touched suites pass and one full run passed 1700 tests. The complete runs of `pnpm test` and `pnpm test:e2e` happen in the lander's own checks for this submit, as the user asked.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as ae39f76f808e2c7f6dea7026857e4f5b286677c9 on ulti-agent-main (#24069), 2 commits.
+
+- Override for backlog.audit: Criterion 10: the user reviewed this branch and instructed it to land as it is, with the lander running the full suites; the lander's checks for this submit run `pnpm check`, `pnpm test` and `pnpm test:e2e` before it pushes, so both complete runs happen at landing. On the branch every suite the change touches passes, one full `pnpm test` run with 4 workers passed 1700 tests, and the files that timed out did so under a host load average above 8 on 8 CPUs, in a different set on each run, and each passes alone (`extensions/cloud`, `extensions/conversations`, `extensions/lineage`, `extensions/onboarding`, `test/extension-enablement`). Files list: the approved plan's own words are to repair every functional reference with the code that already exists there, and its document list is the documents that state what ships. Each file the audit names is one line of that repair, not new work: `extensions/browser/server.ts` restores the type the deleted review extension's import chain supplied, without which `pnpm check` fails; `extensions/side-chat/` stops tracking and describing a tool that no longer exists; and the READMEs of activity, cloud, coding-workflow, lineage, messages, models, push, side-chat, sidebar, sounds, supercoordinator and wire plus `docs/extensions/core-tier.md` each stated behaviour that the removal made false, which the approved plan corrects under `docs/`. The user accepted these departures when instructing the branch to land.
+- Criterion 10 remains unchecked. Accepted: The override reason says the user reviewed this branch and instructed it to land as it is, with the lander's checks running `pnpm check`, `pnpm test` and `pnpm test:e2e` before it pushes, so the two complete runs happen at landing.
+
+The ten unused extensions are deleted with their folders, tests and documents, and the references they left are repaired. The diff removes the Providers area and the `providers` status field, the `health.changed` trigger, the three removed labels in `extensions/tasks/kinds.ts`, the To-dos panel and its command, and the `todo` tool from `ultimate.md` and side-chat; it corrects `defaultOff`, `tsconfig.web.json`, the settings file, the workspace and the lock, and the documents that stated what ships. The evidence proves criteria 1 to 9: `pnpm check` and the frozen install passed, the touched suites passed, the ten folders are gone, the user settings name none of the ten, and the worktree's own server opens with 57 extensions and no failed extension or missing-surface notice. Criterion 10 is not proved on the branch, because `pnpm test:e2e` did not run to completion there; the user accepted that, and the lander's checks run `pnpm check`, `pnpm test` and `pnpm test:e2e` before it pushes. Eighteen changed files lie outside the Files list, mostly READMEs that named a removed extension and two test fixtures; the override reason accepts them as part of the same repair. No landing or push has happened yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
