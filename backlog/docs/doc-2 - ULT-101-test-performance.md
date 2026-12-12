@@ -3,7 +3,7 @@ id: doc-2
 title: ULT-101 test performance
 type: other
 created_date: '2026-12-12T17:16:54Z'
-updated_date: '2026-12-12T17:29:14Z'
+updated_date: '2026-12-12T17:29:25Z'
 ---
 # ULT-101: fast-suite server starts and slow tests
 
@@ -201,7 +201,7 @@ full-suite result; the comparable numbers are in the section above.
 | `extensions/supercoordinator/test/binding.test.ts` | 23.6 | 3.9 |
 | `extensions/onboarding/test/onboarding.test.ts` | 18.0 | 0.3 |
 | `test/projects.test.ts` | 19.1 | 11.6 |
-| `test/history.test.ts` | 17.2 | not yet re-measured |
+| `test/history.test.ts` | 17.2 | 7.9 |
 | `extensions/onboarding/test/onboarding-flow.test.ts` | 15.1 | 4.7 |
 | `test/conversation-selection-http.test.ts` | 14.9 | 9.1 |
 | `test/channel-host-parity.test.ts` | 15.7 | 8.4 |
