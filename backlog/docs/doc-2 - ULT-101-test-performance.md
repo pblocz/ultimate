@@ -3,7 +3,7 @@ id: doc-2
 title: ULT-101 test performance
 type: other
 created_date: '2026-12-12T17:16:54Z'
-updated_date: '2026-12-12T17:17:00Z'
+updated_date: '2026-12-12T17:29:14Z'
 ---
 # ULT-101: fast-suite server starts and slow tests
 
@@ -128,11 +128,64 @@ its one server test passed in 4.4 s, against 18.0 s. No timeout was raised and n
 `extensions/cloud/test/cloud-snapshot.test.ts` also timed out in its 5 s `beforeAll` under load. It now needs about
 0.7 s for its Git setup.
 
+## After: a comparable full run
+
+Same machine, same worker count as the reference run: `pnpm test --run --maxWorkers=4 --hookTimeout 15000`
+(the lander's own command), with no other suite active.
+
+| | before (12-12 13:13) | after (12-12 17:24) |
+|---|---|---|
+| elapsed | 358.8 s | 234.3 s |
+| files | 246, 1 failed | 246, 0 failed |
+| tests | 1700 passed, 11 skipped | 1714 passed |
+
+The 14 extra tests are the two new restart tests and the ones the moved checks now hold in the process suite.
+
+Files at or above 10 s in the after run, with the earlier figure:
+
+| file | before s | after s |
+|---|---|---|
+| `extensions/subagents/test/subagents.test.ts` | 43.7 | 41.3 |
+| `extensions/side-chat/test/side-chat.test.ts` | 88.3 | 33.9 |
+| `test/ultimate.test.ts` | 74.0 | 29.6 |
+| `extensions/codemode/test/codemode.test.ts` | 30.5 | 23.7 |
+| `extensions/conversations/test/conversations-summary.test.ts` | 71.9 | 19.9 |
+| `extensions/messages/test/messages.test.ts` | 20.8 | 19.2 |
+| `extensions/conversations/test/conversations.test.ts` | 43.0 | 18.9 |
+| `test/server.test.ts` | 29.9 | 16.8 |
+| `test/projects.test.ts` | 19.1 | 16.7 |
+| `test/extension-enablement.test.ts` | 40.9 | 16.6 |
+| `test/conversations-reopen.test.ts` | 15.4 | 14.3 |
+| `test/channel-host-parity.test.ts` | 15.7 | 14.1 |
+| `test/conversation-selection-http.test.ts` | 14.9 | 13.3 |
+| `extensions/tailscale/test/tailscale.test.ts` | 11.9 | 12.6 |
+| `test/profile-prompt.test.ts` | 53.7 | 11.2 |
+| `test/channel-host-lifecycle.test.ts` | 19.9 | 10.9 |
+| `extensions/onboarding/test/onboarding-flow.test.ts` | 15.1 | 10.8 |
+
+Per extension by summed file time: subagents 50.5 s, conversations 39.9 s, lineage 38.0 s, side chat 33.9 s,
+codemode 25.0 s, messages 19.4 s, cloud 17.8 s, automations 17.0 s, tailscale 12.6 s, onboarding 12.5 s. Before, the
+same measure gave lineage 161.8 s, conversations 116.0 s, side chat 88.3 s, subagents 59.6 s and onboarding 46.3 s.
+
+Lineage fell from 161.8 s to 38.0 s and from 57 full starts to 1: its fixtures now open the core harness and install
+the extensions they assert by hand, and the branch through the browser route, the manager's trace and the history
+route keep one real server in `extensions/lineage/test/lineage-server.test.ts`.
+
+## Above the 10 s target, and why
+
+- `extensions/subagents/test/subagents.test.ts` (41.3 s) starts no server. Two provider-recovery tests each wait
+  14 s for a watchdog retry, which is the subject, not a fixture cost.
+- `test/server.test.ts` (16.8 s) proves 28 separate startups, reloads and listeners, one per test, through
+  `test/server-fixture.ts`; joining them would stop them proving separate starts.
+- `extensions/messages/test/messages.test.ts` (19.2 s) holds one real start for the installed Codemode boundary.
+- The remaining 10 to 17 s files are transport tests (parity, reopen, selection, lifecycle), Tailscale's real CLI
+  process, and projects' several homes. Each needs the behavior it proves.
+
 ## Measured timings
 
 Each row is one focused run of this branch on the same machine, at one or two workers, taken while other work ran. The
-earlier figure is from the clean 4-worker run of #139463. These are indicative per-file times, not a comparable
-full-suite result.
+earlier figure is from the clean 4-worker run of #139463. These are indicative per-file times from focused runs, not a comparable
+full-suite result; the comparable numbers are in the section above.
 
 | file | before s | after s |
 |---|---|---|
