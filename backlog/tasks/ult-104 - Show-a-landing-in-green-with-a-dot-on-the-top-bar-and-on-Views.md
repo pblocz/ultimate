@@ -4,7 +4,7 @@ title: Show a landing in green, with a dot on the top bar and on Views
 status: To refine
 assignee: []
 created_date: '2026-12-12T23:20:50Z'
-updated_date: '2026-12-12T23:34:21Z'
+updated_date: '2026-12-12T23:37:03Z'
 labels:
   - ui
 dependencies: []
@@ -45,4 +45,10 @@ Scope decision by the user: the green landing dot goes on the phone only, on the
 Second decision by the user: correct the lander's colours on desktop and on phone, not only on the phone. The lander's sidebar row says `landing` in `text-brand` (purple) while a submission lands (`extensions/coding-workflow/lander.tsx:88`), where a branch row says `landing` in `text-success` (green, `extensions/coding-workflow/root.tsx`).
 
 Open: what the green dot means on the phone, a landing in progress or a landing since the user last looked. This changes whether the task adds a seen record.
+
+Refinement in progress, #159777.
+
+Decision by the user on the phone dot: it has two states. It blinks while a submission is landing, and it stays fixed when a landing has happened since the user last looked. The user's words: "let's do blinking while something is landing and fixed when something has landed since the last time you looked. So a combination of both cases". Blinking reuses the app's `animate-pulse-dot` (a 1.2 s opacity pulse), the same animation a working mark uses. The colour is `bg-success`, the green of a landed branch row. The dot sits at the top-right corner of the Views grid icon, above the amber question dot at its bottom-right corner.
+
+The fixed state needs a stored "last looked" time, so the next question is which look clears it.
 <!-- SECTION:NOTES:END -->
