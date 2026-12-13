@@ -4,6 +4,7 @@ title: The Info panel shows the project's context files, not the ones a branch l
 status: To refine
 assignee: []
 created_date: '2026-12-13T12:38:24Z'
+updated_date: '2026-12-13T12:55:09Z'
 labels: []
 dependencies: []
 type: bug
@@ -28,3 +29,9 @@ Found in conversation #180100 on 2026-12-13:
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #182148. Decision (user): the Skills section of the Info panel has the same defect as its Context files section; fix both in this task. Reason: one fix for the whole panel, chosen over a follow-up task. Findings from the code and this installation: `server/system.ts` builds both lists once from the project root; the prompt's `contextFiles` for the branch worktree #182148 adds `worktrees/182148/AGENTS.md` (measured with the function itself, no code change); `host.skills(cwd)` already takes a folder but returns no diagnostics; `skillInfo` in `server/system.ts` maps a loaded skill to the panel's row.
+<!-- SECTION:NOTES:END -->
