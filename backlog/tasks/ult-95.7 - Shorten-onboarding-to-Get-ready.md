@@ -4,7 +4,7 @@ title: Shorten onboarding to Get ready
 status: To refine
 assignee: []
 created_date: '2026-12-12T01:58:53Z'
-updated_date: '2026-12-13T03:03:22Z'
+updated_date: '2026-12-13T03:17:36Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -39,4 +39,8 @@ Keep Get ready for provider login and model selection. Keep project trust and ex
 Refinement in progress, #174980.
 
 Decision 1 (user): after the removal, @ultimate reads the project on the user's first input in a project, as upstream step 9 does. One paragraph in `extensions/supercoordinator/agents/ultimate.md`: read `README.md`, `AGENTS.md` and the repository, write one `project-overview` memory, and offer `.ultimate/settings.json` only when the user wants it. Reason: the tour wrote the project's first memories, and the project bar shows that memory count; the reading must not need a turn the user did not ask for. Rejected: pure removal with nothing reading the project, because a new project then starts with an empty memory and nothing learns the project.
+
+Refinement in progress, #174980.
+
+Decision 2 (user): remove `integrate-ultimate` and `adopt-ultimate-setup` with `how-ultimate-works`, as upstream step 9 does. Also remove the @ultimate sentence that names `integrate-ultimate`. Reason: after the tour goes, no automatic path reaches these skills, and the generic documents hold the advice a direct request needs. Rejected: keeping them with rewritten trigger text, because that leaves three onboarding skills in a fork that shortens onboarding.
 <!-- SECTION:NOTES:END -->
