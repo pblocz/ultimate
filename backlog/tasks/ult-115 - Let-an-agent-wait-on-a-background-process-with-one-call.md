@@ -1,10 +1,10 @@
 ---
 id: ULT-115
 title: Let an agent wait on a background process with one call
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-13T17:42:15Z'
-updated_date: '2026-12-13T23:00:56Z'
+updated_date: '2026-12-13T23:04:15Z'
 labels:
   - tools
 milestone: m-4
@@ -23,23 +23,23 @@ The review found that the `process` tool has no `wait` operation, so an agent th
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `wait` stays pending while the process runs, then returns its state, its exit code or stop reason, and the tail of its output. Check: one fast test: a `wait` on a fake group that has not ended gives no result; the group then ends with code 3 and one line, and the call returns `done`, 3 and that line.
-- [ ] #2 A `wait` whose process ends at the same moment as the message about its end returns the end, not the interrupted notice. Check: one fast test: a wait with a steer delivered as the group ends returns `done` with its exit code.
-- [ ] #3 The cap is 600 s by default and `timeout` overrides it; at the cap the call returns the record and the tail with the line that the process is still running, and the group is not stopped. Check: one fast test on a group that never ends: the call with no `timeout` returns that line, the call with `timeout: 0` does the same, the fake group received no stop, and the default cap is 600 s.
-- [ ] #4 A cancelled `wait` ends with `[Cancelled by the user after Ns; <id> keeps running.]`, and the group is not stopped, also when the cancel arrives after the wait started. Check: one fast test over the tool call with a fake watch that delivers the cancel after the call starts.
-- [ ] #5 A steering message ends a `wait` the same way, with `[Interrupted by a steering message after Ns; <id> keeps running.]`, also when the steer arrives after the wait started. Check: one fast test over the tool call with a fake inbox watch that delivers the steer after the call starts.
-- [ ] #6 The cancel marks the call id and drops the marks of calls no longer running; a call that is not running fails with its message. Check: one fast test over the marking with a running set and with one that omits the call.
-- [ ] #7 The × on a running wait card sends the cancel for that call. Check: one fast web card test that clicks the × and asserts the action call carries the call id.
-- [ ] #8 When the group of a process the task watches ends, one input enters its conversation with the entry kind `processes.ended`, the exit code and the last lines, and an idle conversation starts a run for it. Check: one fast test over the durable harness: the entries hold one `processes.ended` input with the record, and a run starts.
-- [ ] #9 A process the user kills while the agent is idle sends the notice, with the reason `killed`. Check: one fast test over the durable harness: a kill of a watched process puts one `processes.ended` input with that reason in the entries.
-- [ ] #10 A process that ended inside its own `run` call sends no notice, and a conversation that concludes while its process runs gets none after its task stops. Check: one fast test over the durable harness: neither conversation holds a `processes.ended` input.
-- [ ] #11 The `process` tool's description names `wait` and says when to use it. Check: one fast test reads the registered tool's description.
-- [ ] #12 The guidance an agent reads recommends waiting on a process instead of sleeping: the prompt's `process` line names `wait`, the bash `interruptible` line stays as it is, and the codemode note points at the process wait. Check: one fast test in `extensions/prompt/` renders the tools section for an agent with `process` and `bash` and shows both lines; one fast test in `extensions/codemode/` renders the codemode section for an agent with `codemode` and `process` and shows the wait sentence.
-- [ ] #13 The arrow finds the call that started the process among the entries the page holds, is absent when the call is not there, and a click reveals that entry with its call id. Check: one fast web test of the finder with entries that hold the call and entries that do not; one fast web card test that the click emits the reveal.
-- [ ] #14 The cards show their states: the wait card the command, `wait p1`, the elapsed time, the output and the ×; the end card the icon of the end, and it is folded when the process ended cleanly and open when it failed or was stopped; the call at the cap reads `still running`. Check: one fast web card test for each of the three.
-- [ ] #15 The cards match the approved images at desktop and phone width, in the dark and light theme. Check: four screenshots of a preview next to `process-cards.png` and `process-cards-phone.png`.
-- [ ] #16 The README lists `wait` in its operations table and explains the cap and its override, the wake, the cancel and the end card. Check: read `extensions/processes/README.md`.
-- [ ] #17 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 `wait` stays pending while the process runs, then returns its state, its exit code or stop reason, and the tail of its output. Check: one fast test: a `wait` on a fake group that has not ended gives no result; the group then ends with code 3 and one line, and the call returns `done`, 3 and that line.
+- [x] #2 A `wait` whose process ends at the same moment as the message about its end returns the end, not the interrupted notice. Check: one fast test: a wait with a steer delivered as the group ends returns `done` with its exit code.
+- [x] #3 The cap is 600 s by default and `timeout` overrides it; at the cap the call returns the record and the tail with the line that the process is still running, and the group is not stopped. Check: one fast test on a group that never ends: the call with no `timeout` returns that line, the call with `timeout: 0` does the same, the fake group received no stop, and the default cap is 600 s.
+- [x] #4 A cancelled `wait` ends with `[Cancelled by the user after Ns; <id> keeps running.]`, and the group is not stopped, also when the cancel arrives after the wait started. Check: one fast test over the tool call with a fake watch that delivers the cancel after the call starts.
+- [x] #5 A steering message ends a `wait` the same way, with `[Interrupted by a steering message after Ns; <id> keeps running.]`, also when the steer arrives after the wait started. Check: one fast test over the tool call with a fake inbox watch that delivers the steer after the call starts.
+- [x] #6 The cancel marks the call id and drops the marks of calls no longer running; a call that is not running fails with its message. Check: one fast test over the marking with a running set and with one that omits the call.
+- [x] #7 The × on a running wait card sends the cancel for that call. Check: one fast web card test that clicks the × and asserts the action call carries the call id.
+- [x] #8 When the group of a process the task watches ends, one input enters its conversation with the entry kind `processes.ended`, the exit code and the last lines, and an idle conversation starts a run for it. Check: one fast test over the durable harness: the entries hold one `processes.ended` input with the record, and a run starts.
+- [x] #9 A process the user kills while the agent is idle sends the notice, with the reason `killed`. Check: one fast test over the durable harness: a kill of a watched process puts one `processes.ended` input with that reason in the entries.
+- [x] #10 A process that ended inside its own `run` call sends no notice, and a conversation that concludes while its process runs gets none after its task stops. Check: one fast test over the durable harness: neither conversation holds a `processes.ended` input.
+- [x] #11 The `process` tool's description names `wait` and says when to use it. Check: one fast test reads the registered tool's description.
+- [x] #12 The guidance an agent reads recommends waiting on a process instead of sleeping: the prompt's `process` line names `wait`, the bash `interruptible` line stays as it is, and the codemode note points at the process wait. Check: one fast test in `extensions/prompt/` renders the tools section for an agent with `process` and `bash` and shows both lines; one fast test in `extensions/codemode/` renders the codemode section for an agent with `codemode` and `process` and shows the wait sentence.
+- [x] #13 The arrow finds the call that started the process among the entries the page holds, is absent when the call is not there, and a click reveals that entry with its call id. Check: one fast web test of the finder with entries that hold the call and entries that do not; one fast web card test that the click emits the reveal.
+- [x] #14 The cards show their states: the wait card the command, `wait p1`, the elapsed time, the output and the ×; the end card the icon of the end, and it is folded when the process ended cleanly and open when it failed or was stopped; the call at the cap reads `still running`. Check: one fast web card test for each of the three.
+- [x] #15 The cards match the approved images at desktop and phone width, in the dark and light theme. Check: four screenshots of a preview next to `process-cards.png` and `process-cards-phone.png`.
+- [x] #16 The README lists `wait` in its operations table and explains the cap and its override, the wake, the cancel and the end card. Check: read `extensions/processes/README.md`.
+- [x] #17 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -259,3 +259,11 @@ Landing audit #202858 checked 35c3372: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 96258a4552fb42c2000dd1da0b62368c0827415e on ulti-agent-main (#24069), 7 commits.
+
+The `process` tool gains `wait`, which blocks on a background process and returns its record and output tail, and the durable task that watches a process now leaves one `processes.ended` input in its conversation. A wait ends at its 600 s cap or its `timeout`, at a steering message, or at the user's cancel from the card's ×, and no path stops the group. The two new cards link back to the `run` call, and the guidance that sent agents to a bash sleep is corrected in the tool description, the README, the prompt's `process` line and the codemode note. The evidence is the fast tests named for each criterion, run at the tip with 103 tests in 8 files, plus four preview screenshots that match the approved cards at desktop and phone width in both themes. A recorded review approves the whole range up to the submitted tip. The landing and the push have not happened yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
