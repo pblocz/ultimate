@@ -4,7 +4,7 @@ title: Start the Git merge-conflict agent as a branch with no starter
 status: In progress
 assignee: []
 created_date: '2026-12-13T17:37:24Z'
-updated_date: '2026-12-13T20:24:23Z'
+updated_date: '2026-12-13T20:25:33Z'
 labels:
   - git
   - coding-workflow
@@ -239,6 +239,26 @@ Landing audit #194908 checked ee8968c: passed.
 - Criterion 9: met. `sync.test.ts` covers one Git directory in both folders and the project root as the folder, then different Git directories, a project root outside Git and neither folder answering, each keeping the tracked folder. Commit ee8968c97 records the passing run at the tip.
 - Criterion 10: met. `extensions/project-git/README.md` "Sync and merge" says the dialog starts a coordinator branch through the coding workflow's `startBranch` action in a worktree of that repository, and names `startBranch {text, title, path, isolated: true}`. `extensions/coding-workflow/README.md` lists `startBranch {text, starter?, path?, title?, isolated?, settings?}` and states what `title` and `isolated` mean.
 - Criterion 11: met. The Review sections of #194197 cover b87677ef4..075fb6c99 and the follow-up 075fb6c99..ee8968c97, which ends at the tip, with no commit after it. Each P0 to P2 finding has a result: the first review's seven P2 findings are marked fixed, which the follow-up confirms in the range, and the follow-up's three P2 findings are answered by the evidence rows it asked for, which the notes hold. There is no `no change` and no `user decision` row to judge.
+
+---
+
+author: landing-audit
+created: 2026-12-13T20:25:33Z
+
+---
+
+Landing audit #195208 checked ab73a03: passed.
+- Criterion 1: met. Audit #194908 checked commit ee8968c. `start.test.ts` "refuses a start that requires a worktree when no provider can make one, and starts no conversation" calls `startBranch {text, isolated: true}` with `workspaces` disabled, expects the rejection text and reads the conversation count before and after; the base run and the passing run are in commit ee8968c97. I compared the commits since that audit: the only change to this test file is line re-wrapping, and the test name and assertions are the same at ab73a036f.
+- Criterion 2: met. Audit #194908 checked commit ee8968c. `start.test.ts` "names the branch with the title it is given and the starter the point names" reads `lineage.branch.from` as the project root, the given title and `Started.by` as the standing conversation; the base failure is recorded in ee8968c97. The commits since that audit re-wrap lines of this file and change no assertion.
+- Criterion 3: met. Audit #194908 checked commit ee8968c. `start.test.ts` "forks the conversation the call names as its starter, and the project root without one" runs the action with a starter and without one and reads each branch document and stored first input; ee8968c97 records that it passed on the base revision too. Only line re-wrapping changed in that file since the audit.
+- Criterion 4: met. Audit #194908 checked commit ee8968c. `sync.test.ts` "offers the merge prompt, its title and its folder, starting no conversation" runs on the fixture that provides neither `subagents` nor `workspaces`, reads the title, the folder and the refs and Git error in the prompt, and asserts `createChild`, `create`, `submit` and `tx.doc` are uncalled; the base failure and the passing run are in ee8968c97. Only line re-wrapping changed in that file since the audit.
+- Criterion 5: met. Audit #194908 checked commit ee8968c. `sync.test.ts` "refuses a merge whose branch name or tips changed since the pull" rejects for a changed branch with the offered tips, a changed upstream with the offered branch and tips, and changed tips with the offered branch and upstream; ee8968c97 records the passing run. The commits since change neither that source nor that test beyond line re-wrapping.
+- Criterion 6: met. Audit #194908 checked commit ee8968c. `chip.test.ts` "starts the branch the check offers, and opens it" holds `merge` pending, reads one merge call and no start before it resolves, then reads the start's `{text, title, path, isolated: true}` with no `starter`, where the offer's folder `/work/alpha` differs from the ask's `/home/u/x`, and `switchConversation(42)`. I compared the commits since the audit: that file changed by re-wrapping only.
+- Criterion 7: met. Audit #194908 checked commit ee8968c. `chip.test.ts` "keeps the ask open with the reason the check refuses with, switching no conversation" and the matching start-refusal test read the returned failure, no switch, no surface change and the reason in the ask; the notes hold the per-test base outcome, and ee8968c97 records the passing run. The test file changed by line re-wrapping only since the audit.
+- Criterion 8: met. Audit #194908 checked commit ee8968c. `chip.test.ts` "sends no second start when Start a branch is clicked again while the check is pending" clicks the dialog's own control twice and reads one merge call and no start while the check is pending, then one start and one switch; ee8968c97 records the passing run. That test is unchanged apart from formatting.
+- Criterion 9: met. Audit #194908 checked commit ee8968c. `sync.test.ts` covers one Git directory in both folders with the project root as the folder, and different Git directories, a project root outside Git and neither folder answering, each keeping the tracked folder; ee8968c97 records the passing run. The folder rule in `sync.ts` and that test are unchanged since the audit, apart from the test's formatting.
+- Criterion 10: met. Audit #194908 checked commit ee8968c. I read both documents at ab73a036f: `extensions/project-git/README.md` "Sync and merge" says the dialog starts a coordinator branch through the coding workflow's `startBranch` in a worktree of that repository and names `startBranch {text, title, path, isolated: true}`, and `extensions/coding-workflow/README.md` lists `startBranch {text, starter?, path?, title?, isolated?, settings?}` and states what `title` and `isolated` mean. The READMEs did not change since that audit.
+- Criterion 11: met. Audit #194908 checked commit ee8968c, and the task notes gained a Review follow-up for the formatting commit since then, so I checked this again. The Review sections of #194197 cover `b87677ef4..075fb6c99`, `075fb6c99..ee8968c97` and `ee8968c97..ab73a036f`, which end at the submitted tip; the last section approves the whole range. Each P0 to P2 finding has a result: the first review's seven P2 findings are marked fixed and named in the follow-up's fixed list, the second round's three P2 findings are answered by the evidence rows the notes hold, and there is no `no change` or `user decision` row.
 
 ---
 <!-- COMMENTS:END -->
