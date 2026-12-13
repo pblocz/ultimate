@@ -1,10 +1,10 @@
 ---
 id: ULT-108
 title: The Info panel shows the project's context files, not the ones a branch loads
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-13T12:38:24Z'
-updated_date: '2026-12-13T13:14:18Z'
+updated_date: '2026-12-13T14:19:12Z'
 labels: []
 dependencies: []
 type: bug
