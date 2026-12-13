@@ -1,7 +1,9 @@
 // A question card draws the Markdown its question text and options write: paragraphs and bullets above the options,
 // inline marks in a label, and after the answer a card that keeps the question with the chosen option under it and
 // the note, today and after a reload. A question answered after its call was stopped draws the same. The reply names
-// each answer by its number alone (`1a. …`), so a multi-paragraph question cannot break it.
+// each answer by its number alone (`1a. …`), so a multi-paragraph question cannot break it. The card draws whatever
+// the reply names: a note sent on its own, and text typed in the transcript, keep every question `skipped` with the
+// words on the note row, a question left out of a partial answer keeps `skipped`, and a dismissal reads `not answered`.
 import { mkdir } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
@@ -69,6 +71,9 @@ async function shoot(card: Locator, name: string) {
   await mkdir(dir, { recursive: true })
   await card.screenshot({ path: join(dir, `${name}.png`) })
 }
+
+/** `text` on one line, for a comparison with words that wrap in the DOM. */
+const normalized = (text: string) => text.replace(/\s+/g, ' ').trim()
 
 /** @ultimate's conversation, the card it asked, and a browser on it. `stop` ends the run parked on the card. */
 async function openCard(stop = false, prompt = 'ask') {
@@ -181,6 +186,12 @@ it('keeps the questions with the chosen option and the note, after a reload too'
     expect(words).not.toContain('**')
     // The question's own text stays, rendered, with its bullet list.
     expect(await shown.locator('[data-ui="question-text"] li').count()).toBe(2)
+    // The chosen option sits under its own question, and the note on its own row below every question.
+    expect(await shown.locator('[data-question="0"] [data-chosen-option]').count()).toBe(1)
+    const note = shown.locator('[data-answered-note]')
+    expect(await note.count()).toBe(1)
+    expect(normalized(await note.innerText())).toBe(`note ${NOTE}`)
+    expect(await shown.locator('[data-question] [data-answered-note]').count()).toBe(0)
   }
   await settled(answered)
   // The answered card answers nothing: no note field, no buttons, no keys, no undo bar.
@@ -263,4 +274,78 @@ it("draws @ultimate's settlement, and a dismissal, in the headings the card name
     .filter({ hasText: 'You dismissed it' })
   await dismissed.waitFor()
   expect(await dismissed.innerText()).not.toContain(NOTE)
+  // Nothing was answered: every question says so, and no note row joins them.
+  expect(await dismissed.innerText()).toContain('not answered')
+  expect(await dismissed.locator('[data-answered-note]').count()).toBe(0)
+})
+
+it('keeps the card of a note sent on its own, every question skipped, after a reload too', async () => {
+  const { page, asked, card } = await openCard()
+  await card.locator('textarea[data-note]').fill('Yes.')
+  await card.getByRole('button', { name: 'Send note', exact: true }).click()
+  const answered = page
+    .locator(`[data-message-outgoing="${asked.id}"] [data-answered-card]`)
+    .first()
+  await answered.waitFor()
+  const settled = async (shown: Locator) => {
+    const words = await shown.innerText()
+    expect(words).toContain('You answered')
+    expect(words).toContain('1 question')
+    // The question keeps its number and its text, and reads `skipped`.
+    const question = normalized(await shown.locator('[data-question="0"]').innerText())
+    expect(question).toContain('1 The landing audit blocked')
+    expect(question).toContain('criterion 10 is unobservable')
+    expect(question).toContain('skipped')
+    // The words the note held keep their own row.
+    expect(normalized(await shown.locator('[data-answered-note]').innerText())).toBe('note Yes.')
+    // The card answers nothing: no note field, no button of the open card, no countdown bar.
+    expect(await shown.locator('textarea[data-note]').count()).toBe(0)
+    expect(await shown.locator('[data-countdown]').count()).toBe(0)
+    for (const name of ['Send note', 'Dismiss', 'Undo', 'Accept picks'])
+      expect(await shown.getByRole('button', { name, exact: true }).count()).toBe(0)
+  }
+  await settled(answered)
+  await shoot(answered, 'answered-note')
+  // At phone width the card reads the words its live state showed while sending.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.reload()
+  const again = page.locator(`[data-message-outgoing="${asked.id}"] [data-answered-card]`).first()
+  await again.waitFor()
+  await settled(again)
+  await shoot(again, 'answered-note-phone')
+})
+
+it('draws the card for a reply that names no question, with the words and every question skipped', async () => {
+  const { server, page, asked } = await openCard()
+  const { status, data } = await post(server, '/api/extensions/questions/actions/answer', {
+    args: { messageId: asked.id, text: 'Go ahead.' },
+  })
+  expect([status, data.error]).toEqual([200, undefined])
+  const answered = page
+    .locator(`[data-message-outgoing="${asked.id}"] [data-answered-card]`)
+    .first()
+  await answered.waitFor()
+  expect(await answered.innerText()).toContain('You answered')
+  expect(await answered.locator('[data-question="0"]').innerText()).toContain('skipped')
+  expect(normalized(await answered.locator('[data-answered-note]').innerText())).toBe(
+    'note Go ahead.',
+  )
+})
+
+it('keeps one answer under its own question and `skipped` under the question left open', async () => {
+  const { page, asked, card } = await openCard(false, 'ask two')
+  // The composer keeps focus on desktop; the card takes the keys once the user leaves it.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.press('a')
+  await card.getByRole('button', { name: 'Send 1 of 2', exact: true }).click()
+  const answered = page
+    .locator(`[data-message-outgoing="${asked.id}"] [data-answered-card]`)
+    .first()
+  await answered.waitFor()
+  const first = await answered.locator('[data-question="0"]').innerText()
+  const second = await answered.locator('[data-question="1"]').innerText()
+  expect(first).toContain('First path')
+  expect(first).not.toContain('skipped')
+  expect(second).toContain('skipped')
+  expect(second).not.toContain('First path')
 })
