@@ -1,5 +1,6 @@
 /**
- * The Agents panel: one overview of what runs on which model. Each model family heads a group (its model and thinking;
+ * The Agents & model families section of the Settings page: one overview of what runs on which model. Each model family
+ * heads a group (its model and thinking;
  * a click edits them in place), and every agent definition and feature on it sits under it. An agent row opens
  * its definition; its dot moves it to another family, which writes the definition (an overlay for a built-in). A
  * feature's dot moves it in the project's families. Agents and features that pin a model of their own come last.
@@ -28,7 +29,7 @@ import {
 } from '@ultimate/ext/models/ui.tsx'
 import type { FamiliesView, FamilyView } from '@ultimate/ext/models/ui.tsx'
 import { definitionDialog, moveDefinition, parseError, useOpenDefinition } from './definitions.tsx'
-import { Heading, Tag } from './parts.tsx'
+import { Tag } from './parts.tsx'
 import { DefinitionsAction } from './refs.ts'
 import type { Definition, Discovery } from './refs.ts'
 
@@ -74,29 +75,27 @@ export function AgentsOverview() {
 
   return (
     <div className="py-2" data-agents-overview>
-      <Heading
-        meta={
-          <>
-            <span>
-              {definitions.length}
-              {errors.length > 0 && <span className="text-error"> · {errors.length} invalid</span>}
-            </span>
-            <AddFamily view={families} />
-            <Button
-              className="h-5 gap-1 px-1.5 font-mono text-[11px] text-muted-foreground hover:text-foreground"
-              onClick={() => show('')}
-              size="xs"
-              title="New agent definition"
-              variant="ghost"
-            >
-              <PlusIcon className="size-3" />
-              Agent
-            </Button>
-          </>
-        }
-      >
-        Agents
-      </Heading>
+      <div className="flex items-center gap-2 px-3 pb-2">
+        <p className="min-w-0 flex-1 text-[12px] leading-snug text-muted-foreground">
+          Each family heads the definitions and features that run on it.
+        </p>
+        {errors.length > 0 && (
+          <span className="shrink-0 font-mono text-[11px] text-error">
+            {errors.length} invalid
+          </span>
+        )}
+        <AddFamily view={families} />
+        <Button
+          className="h-5 gap-1 px-1.5 font-mono text-[11px] text-muted-foreground hover:text-foreground"
+          onClick={() => show('')}
+          size="xs"
+          title="New agent definition"
+          variant="ghost"
+        >
+          <PlusIcon className="size-3" />
+          Agent
+        </Button>
+      </div>
       {families.errors.map((problem) => (
         <p className="px-3 pb-2 font-mono text-[11px] leading-snug text-error" key={problem}>
           {problem}

@@ -103,11 +103,13 @@ cd ~/Projects/app && ultimate  # or Ultimate on one of your projects
   `pi`, and so is logging out; already logged in to `pi`, you skip this step. Log in on each machine; never copy
   `~/.pi/agent/auth.json` between machines, since a token refresh on one revokes the other's copy.
 - **A folder with its own `.ultimate/`** asks once: its setup or your global one. Its extensions, agents, and skills
-  stay off until you choose it. The choice is in the Extensions panel, and **About this setup** there expands to the
-  chips and the `.ultimate/README.md` it would bring. The status line's **project setup** link opens that panel while
-  the choice is open.
-- **The Extensions panel** (right panel, or `Ctrl+K` → "Extensions…") lists every extension and turns it on or off
-  live, for this project or everywhere, and can change the project choice.
+  stay off until you choose it. The choice is in the Settings page's **Extensions** section, and **About this setup**
+  there expands to the chips and the `.ultimate/README.md` it would bring. The status line's **project setup** link
+  opens that section while the choice is open.
+- **Settings** (`Ctrl+K` → "Open settings", or the last surface in the switcher) collects the configuration: **Models &
+  logins**, **Agents & model families** and **Extensions**, each section written by the extension that owns it. **The
+  Extensions** section lists every extension and turns it on or off live, for this project or everywhere, and can change
+  the project choice.
 - On another machine: `ssh -L 4747:127.0.0.1:4747 <host>`, then open `http://127.0.0.1:4747`. Ultimate only listens on
   loopback.
 
@@ -127,7 +129,8 @@ other agents are your choice. Both run on the default family, and the model you 
 family's model with thinking high, so it is what @ultimate, new conversations and branches start on. Get ready
 pre-selects Opus 5.5 when Claude Code is logged in, otherwise `openai-codex/gpt-6-astra` with a ChatGPT login,
 otherwise the first model you are logged in for. Later, the model picker changes only the conversation it is opened
-in, to a model preset (a family) or a direct model; the default family is changed in the Agents panel (⌘K → **Model families…**). (This repository puts its
+in, to a model preset (a family) or a direct model; the default family is changed in the Settings page's **Agents &
+model families** section (⌘K → **Model families…**). (This repository puts its
 coordinator on the `lead` family, set to Opus 5.5 with high thinking in `.ultimate/settings.json`.) To set Claude Code
 up, install the CLI (`npm install -g @anthropic-ai/claude-code`) and run `claude auth login`; ⌘K → **Claude Code
 setup…** shows the login status. The
@@ -203,7 +206,8 @@ stays docked on every surface, and the choice is durable: reloads, other tabs, a
 - "Build a small extension that …" — it reads [extensions/README.md](extensions/README.md), writes
   `<project>/.ultimate/extensions/<name>/web.tsx`, and the UI switches to it in front of you.
 - "Take a screenshot of yourself and tell me what looks off" — it can see and drive its own UI.
-- "Delegate to a worker: …" — subagents run as their own conversations (Agents tab, `open #id`).
+- "Delegate to a worker: …" — subagents run as their own conversations (Settings → **Agents & model families** for the
+definitions, or `open #id`).
 - "Use codemode to check which of your extensions failed to load" — one sandboxed script over its own runtime.
 - Change something in `server/` and ask it to `restart`: a new process boots and type-checks next to the old one, and the
   conversation carries on in the new generation. A failed boot rolls back.

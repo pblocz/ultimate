@@ -55,7 +55,7 @@ export const FamilyDoc = docRef<{ name: string | null }>('models.family')
 /** `{ family }` → null: record the family the calling conversation now runs as (null: none, a model picked by id). */
 export const SetFamilyAction = actionRef<{ family: string | null }, null>('models', 'setFamily')
 
-/** One model family as the Agents panel shows it. */
+/** One model family as the Settings page's Agents & model families section shows it. */
 export type FamilyView = {
   name: string
   color: string

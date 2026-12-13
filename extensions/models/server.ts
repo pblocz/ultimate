@@ -111,7 +111,7 @@ const loginChanged = async (host: ActionContext['host'], provider: string) =>
     })
 
 export const actions = {
-  /** The families, and who runs on which, for the Agents panel. */
+  /** The families, and who runs on which, for the Settings page's Agents & model families section. */
   families: implementAction(FamiliesAction, (_args, { host }) => familiesView(host)),
   /** Save the families: their models, the features' assignments; optionally move open conversations along. */
   saveFamilies: implementAction(SaveFamiliesAction, (args, { host }) => {

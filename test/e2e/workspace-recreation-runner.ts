@@ -135,7 +135,7 @@ if (phase === 'prepare') {
   assert.ok(untrusted)
   assert.equal(untrusted.enabled, false)
   assert.equal(untrusted.server?.loadedAt, undefined)
-  await post('/api/extensions/onboarding/actions/decide', { args: { local: true } })
+  await post('/api/extensions/extensions/actions/decide', { args: { local: true } })
   await until(() =>
     server.extensions
       .info()

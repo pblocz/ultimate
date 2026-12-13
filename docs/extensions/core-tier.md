@@ -6,15 +6,23 @@ The core tier is the fixed heart of Ultimate that every other extension may rely
 line in its `api.ts`, `export const tier = 'core'` (`coreTier` in `shared/extension-api.ts`); nothing in `server/`
 names them. A user or project folder is core only when it replaces a core built-in of the same name. Discovery reads
 the line: a core-tier extension stays enabled whatever `extensions.disable` says (the
-ignored entry becomes an extension diagnostic), and `ExtensionInfo.core` marks it, so the Extensions panel shows it as
+ignored entry becomes an extension diagnostic), and `ExtensionInfo.core` marks it, so the Extensions section of Settings
+shows it as
 `core` with a locked switch. Being always on, a core-tier service is there for every extension: consumers `need` it.
 `want` is for optional extensions' services and for extension points, which another extension fills. An optional
 extension can still be a required provider for another optional extension. If the provider is disabled and its
 dependent stays enabled, the host reports the missing provider. It does not enable the
 provider automatically. `test/e2e/disable-each.test.ts` checks both cases.
 
-Today's core tier: agent, prompt, coding-tools, conversations, models, documents, notices, secrets, theme,
-subagents, messages, onboarding (the first run, project trust and the Extensions panel), and sidebar.
+Today's core tier: agent, prompt, coding-tools, conversations, models, documents, notices, secrets, settings,
+extensions, theme, subagents, messages, onboarding (the first run), and sidebar.
+
+`settings` is the page: one full-screen surface that collects configuration, and nothing else. It is core because a
+person reaches every setting there, and because it imports no extension: each section arrives through its
+`settings.section` web point. `extensions` is the extension list, the switches, the project's setup decision and the
+status line's reminder about it. It is core because it is the only way to turn an extension back on, and because the trust
+decision is the user's alone: the host refuses those actions to an agent. It also owns the
+`extensions.extension-details` point that `mcp` fills, so an extension's open row can show more of it.
 
 Dependencies point one way. A core-tier extension imports (runtime or type), needs and wants only core-tier
 extensions; lint's `core-tier-deps` enforces the imports, and the catalogue has no cycles. `pnpm deps`
@@ -22,25 +30,27 @@ extensions; lint's `core-tier-deps` enforces the imports, and the catalogue has 
 type, re-export, dynamic) and every `need`/`want` of another extension's token, and fails on a cycle or a core-tier
 extension depending on an optional one. The core layers, lowest first, each depending only on layers below it:
 
-1. prompt, coding-tools, documents, notices, secrets, theme: stand alone.
+1. prompt, coding-tools, documents, notices, secrets, settings, theme: stand alone.
 2. models.
 3. conversations: titles, summaries, overview, concluding; `ConversationRef`, `FeatureTag`, `AgentMark`.
 4. subagents: child conversations and standing agents.
 5. messages: delivery, replies, and optional workflow points.
-6. onboarding and agent. Onboarding depends only on models and secrets, and registers no tool: it is UI over settings
-   and project trust.
-7. sidebar: the ordinary conversation list and the sidebar's points. `coding-workflow` adds the project tree.
-   `supercoordinator` adds the title-bar shortcut.
+6. extensions and agent. Extensions is the extension list and the project decision, and registers no tool: it is UI over
+   settings and project trust.
+7. onboarding and sidebar. Onboarding is the first run, and depends only on models and secrets. The sidebar is the
+   ordinary conversation list and the sidebar's points; `coding-workflow` adds the project tree, and `supercoordinator`
+   adds the title-bar shortcut.
 
 Where a lower extension needs something a higher one knows, it declares the contract and the higher one fills it:
 server extension points (`conversations.release` from conversations, `workspaces.branches`
 from workspaces, `messages.workflow` from messages, `subagents.workflow` and `subagents.child-operations` from
 subagents), web points (`conversations.phase`, `messages.answers`, `lineage.memory-header`, `workspaces.review`,
-`subagents.child-badge`, `subagents.child-result`, `messages.agent-name`, `onboarding.extension-details`,
+`subagents.child-badge`, `subagents.child-result`, `messages.agent-name`, `extensions.extension-details`,
 `sidebar.unlisted`), or durable events (`workspaces.landed`, `models.login-changed`). Optional extensions plug into the
 core the same way: questions and `coding-workflow` provide points and react to events; the core never imports them. A
 web point is `definePoint` in the owner's `ui.tsx`, rendered with `<Provided>` and filled by `provides` in another facet
-(see [Web points](contracts.md#web-points)).
+(see [Web points](contracts.md#web-points)). The Settings page combines every provider of `settings.section` with
+`<AllProvided>`, so `models`, `subagents` and `extensions` each add their section without the page importing them.
 
 `workspaces` and `lineage` are optional and stay enabled by default in the full checkout. `coding-workflow` requires
 `lineage` and wants `workspaces`; `lineage` wants `workspaces` too. Branching is an agent strategy and isolation a

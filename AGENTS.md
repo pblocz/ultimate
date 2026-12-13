@@ -15,9 +15,10 @@ A project is its keeper conversation (conversation 1), its standing agents, and 
   model and thinking, writes the first-run marker, and opens this conversation empty, with focus in its composer;
   nothing is sent here. The user's first input is what makes @ultimate read the project: its `README.md`, its
   `AGENTS.md` when it has one, and the repository layout. It then writes one `project-overview` memory with
-  `remember`, and keeps the user's instructions verbatim. Project trust and the extension switches live in the
-  Extensions panel (`⌘K` → Extensions…), not here, and @ultimate offers `.ultimate/settings.json` only when the user
-  wants it. @ultimate maintains memory with `remember` and the memory review (`extensions/lineage/README.md`).
+  `remember`, and keeps the user's instructions verbatim. Project trust and the extension switches live in the Settings
+  page's **Extensions** section (`⌘K` → Extensions…), not here, and @ultimate offers `.ultimate/settings.json` only when
+  the user wants it. @ultimate maintains memory with `remember` and the memory review
+  (`extensions/lineage/README.md`).
 - **A branch** is a feature, a fix, an experiment. @ultimate starts a coordinator branch, which forks the conversation
   it is started from. A plain reset follows the fork, so the branch starts from its own prompt and its instructions
   only: it reads the project memory in conversation 1 with the `memory` tool. A branch is never a subagent.
@@ -67,16 +68,18 @@ builds it.
 A surface is a full-screen app the user switches to (header, ⌘K, `mod+1…9`); the conversation itself is the built-in
 `agent` surface, and a project's apps go in `<project>/.ultimate/extensions/` (see [surfaces](docs/extensions/surfaces.md)).
 
-The first run, project trust and the extension switches are `extensions/onboarding/`, which reloads like any other
-extension. Get ready has two steps, connect a model provider and choose a model, and Continue writes the first-run
-marker. A standing @ultimate then opens empty, with focus in its composer, and nothing is sent to it.
+The first run is `extensions/onboarding/`, which reloads like any other extension. Get ready has two steps, connect a
+model provider and choose a model, and Continue writes the first-run marker. A standing @ultimate then opens empty, with
+focus in its composer, and nothing is sent to it.
 
-The Extensions panel (`⌘K` → Extensions…) holds the project decision, one switch per extension and a button that copies
-the project's extension choices into the user's settings. A switch saves to `~/.ultimate/settings.json` or, once the
-project is chosen, to its `.ultimate/settings.json`. **About this setup** expands in place to the project's chips and
-its `.ultimate/README.md`, and nothing there asks @ultimate. A project with its own `.ultimate/` and no decision shows
-the **project setup** reminder in the status line, which opens that panel. `"onboarding": false` in
-`~/.ultimate/settings.json` skips the first run; the panel, ⌘K **Get ready…** and that reminder stay.
+The Settings page (`⌘K` → Open settings) collects the configuration in one full-screen surface, each section written by
+the extension that owns it: **Models & logins**, **Agents & model families**, and **Extensions**. The **Extensions**
+section (`extensions/extensions/`, `⌘K` → Extensions…) holds the project decision, one switch per extension and a button
+that copies the project's extension choices into the user's settings. A switch saves to `~/.ultimate/settings.json` or,
+once the project is chosen, to its `.ultimate/settings.json`. **About this setup** expands in place to the project's chips
+and its `.ultimate/README.md`, and nothing there asks @ultimate. A project with its own `.ultimate/` and no decision shows
+the **project setup** reminder in the status line, which opens that section. `"onboarding": false` in
+`~/.ultimate/settings.json` skips the first run; ⌘K **Get ready…** and that reminder stay.
 
 New UI is a new extension folder, not a change to `web/`: follow the `write-extension` skill, which points into
 [extensions/README.md](extensions/README.md), and copy the closest existing one (`status-line`, `coding-tools`).

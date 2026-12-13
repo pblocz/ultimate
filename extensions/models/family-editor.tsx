@@ -1,7 +1,8 @@
 /**
  * Editing model families in place: a family's popover (model, thinking, color, removal), a new
  * family, and moving a feature to a family. Each saves this project's families at once through `SaveFamiliesAction`;
- * the Agents panel lists the families with who runs on each. An agent's family is its definition's, not saved here.
+ * the Agents & model families section of the Settings page lists the families with who runs on each. An agent's family
+ * is its definition's, not saved here.
  */
 import { ChevronsUpDownIcon, PlusIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'

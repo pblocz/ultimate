@@ -411,7 +411,7 @@ export const reloadOnSettings = true
 
 export const userActions = ['replaceStanding', 'clearConversation']
 
-/** Browser actions for the Agents tab. */
+/** Browser actions for the Settings page's Agents & model families section. */
 export const actions = {
   /** `{name}`: open the current definition's standing conversation. */
   defaultDestination: implementAction(DefaultDestinationAction, async (_args, { host }) => {

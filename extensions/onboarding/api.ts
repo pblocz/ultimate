@@ -1,5 +1,5 @@
 /**
- * Onboarding: the first run, project trust and the Extensions panel. Core tier, no service: every part is generic,
- * and the guides are in its README.
+ * Onboarding: the first run. Core tier, no service: every part is generic, and the guide is in its README. The extension
+ * list, its switches and the project decision are the Extensions section of the Settings page (`extensions/extensions/`).
  */
 export const tier = 'core'

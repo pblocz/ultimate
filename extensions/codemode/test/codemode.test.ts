@@ -401,7 +401,7 @@ it('reserves trust and secret writes for the UI while allowing normal actions', 
   await cp(resolve('server/lock.ts'), join(options.ultimateRoot, 'server/lock.ts'))
   // Onboarding and secrets use the shared helpers in lib/.
   await cp(resolve('lib'), join(options.ultimateRoot, 'lib'), { recursive: true })
-  const probes = { onboarding: 'decide', secrets: 'set' } as const
+  const probes = { extensions: 'decide', secrets: 'set' } as const
   for (const [name, probe] of Object.entries(probes)) {
     await cp(resolve(`extensions/${name}`), join(options.ultimateRoot, `extensions/${name}`), {
       recursive: true,
@@ -410,7 +410,7 @@ it('reserves trust and secret writes for the UI while allowing normal actions', 
     await until(() => !!server.extensions.action(name, probe))
   }
   for (const [extension, action, args] of [
-    ['onboarding', 'decide', { local: true }],
+    ['extensions', 'decide', { local: true }],
     ['secrets', 'set', { name: 'TEST_KEY', value: 'test-value' }],
   ] as const) {
     const denied = await run(

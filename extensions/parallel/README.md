@@ -13,6 +13,6 @@ Ported from [HazAT/pi-parallel](https://github.com/hazat/pi-parallel) at `75d933
 - **search:** the query, the top three domains, and `n results`; expanded, each result's title as a link, its domain, date, and a three-line excerpt.
 - **fetch:** the URL or the top domains, and `n pages`; expanded, each page's title and source link, and its content as markdown behind a disclosure (open for a single page): `content` when the server sends it, otherwise the excerpts.
 - **Failures and warnings:** counts in the header (`1 failed`, `1 warning`) and one compact line each when expanded. A failed call opens itself to show the error with its HTTP status and reference.
-- **Missing or rejected key:** Add key (Replace key) beside the header opens the Secrets panel at `PARALLEL_API_KEY`; while `secrets` is off, Turn on secrets opens the Extensions panel.
+- **Missing or rejected key:** Add key (Replace key) beside the header opens the Secrets panel at `PARALLEL_API_KEY`; while `secrets` is off, Turn on secrets opens the Settings page at its Extensions section.
 
 The renderers request nothing from the web: links load only when followed, and fetched markdown renders without images.

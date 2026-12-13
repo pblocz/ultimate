@@ -16,7 +16,8 @@ import {
   useSystem,
   useUltimate,
 } from '@/sdk'
-import { agentsPanel, FamilyLabel, refreshFamilies, useFamilies } from '@ultimate/ext/models/ui.tsx'
+import { FamilyLabel, refreshFamilies, useFamilies } from '@ultimate/ext/models/ui.tsx'
+import { openSettings } from '@ultimate/ext/settings/ui.tsx'
 import {
   Field,
   InstructionsEditor,
@@ -244,7 +245,7 @@ function Form({
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string>()
   const models = useModels()
-  const { openPanel } = useUltimate()
+  const ui = useUltimate()
   const families = useFamilies()
   const [pinning, setPinning] = useState(!!draft.model)
   const familyOf = (name: string | null) =>
@@ -427,10 +428,10 @@ function Form({
                   Families and who runs on each are set in the{' '}
                   <button
                     className="cursor-pointer text-foreground hover:underline"
-                    onClick={() => openPanel(agentsPanel)}
+                    onClick={() => openSettings(ui, 'agents')}
                     type="button"
                   >
-                    Agents panel
+                    Settings
                   </button>
                   .{' '}
                   <button
@@ -540,7 +541,7 @@ function Form({
                 title:
                   discovery.projectSetup === 'trusted'
                     ? "This project's .ultimate/agents, shared with its team"
-                    : "Choose this project's local setup first (Extensions panel)",
+                    : "Choose this project's local setup first (Settings → Extensions)",
               },
               { value: 'user', label: 'user', title: 'Your ~/.ultimate/agents, in every project' },
             ]}

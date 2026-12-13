@@ -1,4 +1,4 @@
-import { NetworkIcon, SquareArrowOutUpRightIcon } from 'lucide-react'
+import { SquareArrowOutUpRightIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { MentionText, Message, MessageResponse } from '@/components/ai/message'
 import { Shimmer } from '@/components/ai/shimmer'
@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button'
 import {
   cn,
   defineWebExtension,
+  provide,
   Provided,
   useConversation,
   useConversationSummary,
@@ -21,10 +22,10 @@ import {
   useUltimate,
 } from '@/sdk'
 import type { ToolCallView } from '@/sdk'
-import { agentsPanel } from '@ultimate/ext/models/ui.tsx'
+import { openSettings, SettingsSection } from '@ultimate/ext/settings/ui.tsx'
 import { DefinitionDialog } from './definitions.tsx'
 import { PersonaButton } from './persona.tsx'
-import { AgentsOverview } from './overview.tsx'
+import { useAgentsSection } from './section.tsx'
 import { Tag } from './parts.tsx'
 import { AgentInbox, AgentInput, AgentMessages } from './messages.tsx'
 import { ChildBadge, ChildResult, openAgentSource, RunName } from './ui.tsx'
@@ -189,9 +190,7 @@ function ChildList({ output }: { output: string }) {
 
 export default defineWebExtension({
   tools: { subagent: SubagentCall },
-  panels: [
-    { id: agentsPanel, title: 'Agents', icon: NetworkIcon, component: AgentsOverview, order: 3 },
-  ],
+  provides: [provide(SettingsSection, useAgentsSection)],
   entries: { 'subagents.instruction': AgentInput, 'subagents.report': AgentInput },
   inbox: AgentInbox,
   slots: {
@@ -203,7 +202,7 @@ export default defineWebExtension({
     {
       id: 'subagents.open',
       title: 'Show agent definitions',
-      run: (context) => context.openPanel(agentsPanel),
+      run: (context) => openSettings(context, 'agents'),
     },
   ],
 })

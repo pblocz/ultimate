@@ -20,8 +20,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Kbd } from '@/components/ui/kbd'
 import { api, cn, errorMessage, useDialog, useUltimate } from '@/sdk'
 import { familyTitle } from '@ultimate/lib/families.ts'
+import { openSettings } from '@ultimate/ext/settings/ui.tsx'
 import {
-  agentsPanel,
   FamilyDot,
   familyOf,
   modelIdOf,
@@ -310,7 +310,7 @@ export function ModelPicker() {
                 className="gap-2 py-1 font-mono text-[12px]"
                 onSelect={() => {
                   setOpen(false)
-                  actions.openPanel(agentsPanel)
+                  openSettings(actions, 'agents')
                 }}
                 value="families"
               >

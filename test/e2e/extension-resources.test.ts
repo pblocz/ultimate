@@ -125,7 +125,7 @@ export const actions = {
   expect(neutral).toContain('You are an assistant running in a durable agent runtime')
   expect(await listed()).toEqual([])
 
-  expect((await action('onboarding', 'decide', { local: true })).status).toBe(200)
+  expect((await action('extensions', 'decide', { local: true })).status).toBe(200)
   await until(() => listedSkill()?.extension === 'resource-probe')
   expect(listedSkill()).toMatchObject({
     scope: 'extension',
@@ -149,7 +149,7 @@ export const actions = {
 
   expect(
     (
-      await action('onboarding', 'setExtension', {
+      await action('extensions', 'setExtension', {
         name: 'resource-probe',
         enabled: false,
         scope: 'project',
@@ -180,7 +180,7 @@ export const actions = {
   // Reactivation restores the resources, but does not expand the old chat's history retroactively.
   expect(
     (
-      await action('onboarding', 'setExtension', {
+      await action('extensions', 'setExtension', {
         name: 'resource-probe',
         enabled: true,
         scope: 'project',

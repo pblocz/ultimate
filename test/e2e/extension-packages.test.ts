@@ -255,7 +255,7 @@ it('installs no project package before the project is trusted, and installs it o
   expect(await skipped(server)).toEqual([])
 
   expect(
-    (await post(server, '/api/extensions/onboarding/actions/decide', { args: { local: true } }))
+    (await post(server, '/api/extensions/extensions/actions/decide', { args: { local: true } }))
       .status,
   ).toBe(200)
   expect(await readFile(installed, 'utf8')).toBe('v1')

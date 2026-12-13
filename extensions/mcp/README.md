@@ -42,6 +42,6 @@ Servers connect when the server opens, each on its own: a failing one never bloc
 
 ## UI
 
-The status line's `mcp 2/3` chip counts connected out of configured servers, turns red while one failed, and is hidden when none is configured. Its popover lists each server with its transport, source, state or tool count, the error and the next retry, and a reconnect button. The Extensions panel's `mcp` row lists the same servers when opened.
+The status line's `mcp 2/3` chip counts connected out of configured servers, turns red while one failed, and is hidden when none is configured. Its popover lists each server with its transport, source, state or tool count, the error and the next retry, and a reconnect button. The **Extensions** section of the Settings page lists the same servers under its `mcp` row when opened, through the `extensions.extension-details` point.
 
 Actions: `status` → every server's state; `reconnect {name}` → connects one again and returns the states.

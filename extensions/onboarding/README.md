@@ -1,10 +1,10 @@
-The first-run prerequisites, the project setup reminder, and the Extensions panel that turns extensions on and off live
-here.
+The first run: the prerequisites no conversation starts without. These are generic settings. They depend only on `models`
+and `secrets`, and they work in an ordinary chat and on the empty new-chat screen without `@ultimate` or a model turn. The
+extension is in the core tier and implements no service: nothing here starts an agent.
 
-These are generic settings. They depend only on `models` and `secrets`, and they work in an ordinary chat and on the
-empty new-chat screen without `@ultimate` or a model turn. The extension is in the core tier and implements no service:
-nothing here starts an agent, and no card asks the user to choose during a model run. Opening settings does not
-initialize Git and does not change project trust.
+The extension list, its switches and the project's setup decision are not here: they are the **Extensions** section of the
+Settings page, in `extensions/extensions/` (`⌘K` → **Extensions…**). This extension keeps the first run, and the
+`"onboarding": false` setting that skips it.
 
 ## First run
 
@@ -32,61 +32,10 @@ to the composer. An automated browser (`navigator.webdriver`) does not get this 
 
 The extension is core tier, so `extensions.disable` ignores it. A machine whose user knows Ultimate sets
 `"onboarding": false` in `~/.ultimate/settings.json` (user settings only; a project cannot turn it off for its users).
-`status` then reports `off: true` and `firstRun: false`, so no Get ready appears. The **project setup** reminder of an
-undecided project stays, because nothing else asks. The Extensions panel and ⌘K **Get ready…** still work on demand.
-
-## Status line
-
-The status line shows **project setup** while a project has a setup of its own (its `.ultimate/` holds extensions,
-agents, skills or `settings.json`) and nobody decided on it. A project without such a setup shows nothing.
-
-An old dismissal record of the removed Start here card does not hide the reminder, and `"onboarding": false` does not
-hide it either. Clicking it opens the Extensions panel at the project decision, and it sends nothing to @ultimate.
-
-## Extensions panel
-
-The right-panel tab (id `extensions`, palette **Extensions…**) shows the project decision, with the choices **This
-project's setup** and **Global setup**, the Use this project's setup everywhere button, and every extension with its
-source, deciding layer, README line and switch. The **Changes apply** control names the scope of those switches:
-**this project** (available once the project's setup is chosen) or **everywhere**. Switches save everywhere
-(`~/.ultimate/settings.json`) unless you pick this project: a project's settings file is usually committed, so a
-personal toggle never lands there by default. A core-tier extension's switch stays on and disabled, its deciding layer
-reads `core`: the server keeps the core tier enabled whatever the settings say. Failures show on the row; the list
-follows system info.
-
-**About this setup**, shown when the project has a setup of its own, expands in place inside the panel. It shows the
-project's chips (`What it brings`: the extensions it adds, the built-ins it turns on or off, and its agents and skills)
-and its `.ultimate/README.md` text behind "What's in it". It asks nothing of @ultimate.
-
-Clicking a row opens it in place (open rows are kept in UI state): its tools with their description's first line,
-contract summary, what it provides, needs and wants, actions, documents, events, web contributions, secrets, prompt
-sections and hooks, and its folder. Empty groups share one dim line. Another extension adds more to an open row through
-the `onboarding.extension-details` point (`points.tsx`, exported by `ui.tsx`; `mcp` lists its servers there).
+`status` then reports `off: true` and `firstRun: false`, so no Get ready appears, and ⌘K **Get ready…** still works on
+demand. The status line's **project setup** reminder is not this extension's, and this setting does not hide it.
 
 ## Actions
 
-This default-on built-in exports browser actions. Settings choices and completion actions are user-only: agents
-cannot apply them through codemode `ultimate.action`.
-
-- `status`: `{ firstRun, off, project, adds }`: the first-run flag, the off switch, the project's setup with its
-  decision and README, and `adds`, the project's agents, skills, extension folders, replacements and declared settings,
-  inspected even while undecided.
-- `firstRunDone`: records completion in the injected user home's `.ultimate/onboarding.json`.
-- `decide { local }`: saves the project choice through Pi's `ProjectTrustStore` and reloads extensions/web facets.
-  Linked worktrees share their main checkout's choice.
-- `setExtension { name, enabled, scope }`: updates user or project settings, preserving other keys. Project writes
-  require a local decision.
-- `adoptProjectSetup`: merges project enable/disable lists into user settings.
-- `extensions`: discovered names, sources, effective enablement, deciding layers and README first sentences.
-- `details { name }`: the extension's contract summary (first api.ts or refs.ts doc sentence), the catalogue APIs it
-  provides, declares, needs and wants, and the events its contract files define.
-
-Undecided projects use global configuration. Only a local decision enables project extension folders, settings,
-agents and skills. Settings and completion-marker writes use same-directory temporary files and atomic renames,
-with two-space JSON and a trailing newline; `settings.ts` holds the writer.
-
-## Stored history
-
-Stored history is not migrated. Old `onboarding.start`, `walkthrough.start` and `onboarding.choice` entries stay as
-records of their conversations. An `onboarding.choice` entry still renders its recorded summary, and it offers no
-control.
+`status` reads the first-run flag from the settings and the marker file; `firstRunDone` writes the marker. Only the user
+records it: the host refuses `firstRunDone` to an agent's call (`userActions`).

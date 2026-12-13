@@ -46,7 +46,8 @@ export const BUILTIN_FAMILIES: Record<string, FamilySpec & { color: FamilyColor 
   design: { model: 'claude-code/claude-opus-5-5', color: 'pink' },
 }
 
-/** Feature users: what each runs when no setting pins a model, and how the Agents panel names it. */
+/** Feature users: what each runs when no setting pins a model, and how the Settings page's Agents & model families
+ * section names it. */
 export const FEATURES = {
   summaries: {
     family: 'tiny',

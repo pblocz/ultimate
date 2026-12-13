@@ -37,9 +37,9 @@ import {
   DecideAction,
   DetailsAction,
   SetExtensionAction,
-  StatusAction,
+  SetupAction,
 } from './refs.ts'
-import type { OnboardingStatus } from './refs.ts'
+import type { ProjectAdds } from './refs.ts'
 import { switchScope } from './choices.tsx'
 import { ListAction } from '@ultimate/ext/secrets/ui.tsx'
 import type { Secret } from '@ultimate/ext/secrets/refs.ts'
@@ -90,9 +90,10 @@ function Diagnostics({ messages }: { messages: readonly string[] }) {
 }
 
 /**
- * What the project's `.ultimate/` holds, as the panel's About this setup shows it in place: its chips, then its README.
+ * What the project's `.ultimate/` holds, as the section's About this setup shows it in place: its chips, then its
+ * README.
  */
-function ProjectContents({ adds }: { adds?: OnboardingStatus['adds'] }) {
+function ProjectContents({ adds }: { adds?: ProjectAdds }) {
   const system = useSystem()
   const chips = adds
     ? [
@@ -159,7 +160,7 @@ function ProjectContents({ adds }: { adds?: OnboardingStatus['adds'] }) {
 /** The project's setup: the remembered choice, a way to change it, and taking its setup everywhere. */
 function ProjectSetup({ system }: { system: SystemInfo }) {
   const { project } = system
-  const adds = useAction(StatusAction).data?.adds
+  const adds = useAction(SetupAction).data?.adds
   const [busy, setBusy] = useState<'local' | 'global' | 'adopt'>()
   const [error, setError] = useState<string>()
   const [adopted, setAdopted] = useState(false)
@@ -628,10 +629,11 @@ function Row({
 }
 
 /**
- * Every extension, on and available, with its source, the layer that decided it, and a switch that writes the chosen
- * scope's settings. The list follows system info, so a change shows when it is live.
+ * The Extensions section: every extension, on and available, with its source, the layer that decided it, and a switch
+ * that writes the chosen scope's settings, above the project decision and what its own setup holds. The list follows
+ * system info, so a change shows when it is live.
  */
-export function ExtensionsPanel() {
+export function ExtensionsSection() {
   const system = useSystem()
   const { line, replaces } = useDescribed()
   const [chosen, setChosen] = useState<Scope>()
@@ -663,7 +665,7 @@ export function ExtensionsPanel() {
     if (settled) follow.current = undefined
   })
   if (!system)
-    return <div className="p-3 font-mono text-[11.5px] text-muted-foreground">connecting…</div>
+    return <div className="px-3 py-1 font-mono text-[11.5px] text-muted-foreground">connecting…</div>
   const local = system.project.decision === true
   const scope: Scope = switchScope(local, chosen)
   const file =
@@ -707,41 +709,39 @@ export function ExtensionsPanel() {
     ['Available', sorted.filter((extension) => !extension.enabled)],
   ]
   return (
-    <div className="pb-4" ref={root}>
+    <div ref={root}>
       <p aria-live="polite" className="sr-only">
         {announcement}
       </p>
       <Diagnostics messages={system.extensionDiagnostics} />
       <ProjectSetup system={system} />
       <SecretsLine secrets={secrets} />
-      <div className="sticky top-0 z-10 border-b border-border/60 bg-sidebar/95 px-3 py-2 backdrop-blur-sm">
-        <div className="flex items-center gap-2">
-          <Heading className="flex-1">Changes apply</Heading>
-          <Segmented
-            label="Where switches save"
-            onChange={setChosen}
-            options={[
-              {
-                value: 'project',
-                label: 'this project',
-                disabled: !local,
-                title: local
-                  ? "Save to this project's .ultimate/settings.json"
-                  : "Choose this project's setup to change extensions for this folder only",
-              },
-              {
-                value: 'user',
-                label: 'everywhere',
-                title: 'Save to ~/.ultimate/settings.json',
-              },
-            ]}
-            value={scope}
-          />
-        </div>
-        <p className="mt-1 truncate font-mono text-[10.5px] text-muted-foreground/70" title={file}>
-          saved in {file}
-        </p>
+      <div className="flex items-center gap-2 px-3 pt-3">
+        <Heading className="flex-1">Changes apply</Heading>
+        <Segmented
+          label="Where switches save"
+          onChange={setChosen}
+          options={[
+            {
+              value: 'project',
+              label: 'this project',
+              disabled: !local,
+              title: local
+                ? "Save to this project's .ultimate/settings.json"
+                : "Choose this project's setup to change extensions for this folder only",
+            },
+            {
+              value: 'user',
+              label: 'everywhere',
+              title: 'Save to ~/.ultimate/settings.json',
+            },
+          ]}
+          value={scope}
+        />
       </div>
+      <p className="mt-1 truncate px-3 font-mono text-[10.5px] text-muted-foreground/70" title={file}>
+        saved in {file}
+      </p>
       {groups.map(([title, extensions]) => (
         <section aria-label={title} className="pt-3" key={title}>
           <Heading className="px-3 pb-1" meta={extensions.length}>

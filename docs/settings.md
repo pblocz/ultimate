@@ -46,15 +46,15 @@ Workspace skills live in `data/workspace/.ultimate/skills/`, mounted at `/worksp
 These are separate folders; the loader does not copy files between them.
 The existing bundled skills belong to `coding-workflow` and `self`, and follow those extensions' enabled state.
 
-Built-ins are on by default, including `web` (the browser channel and its loopback listener; off, nothing listens), `messages` (durable agent messages and @ultimate's messages to you), `questions` (answer cards for @ultimate's questions to the user), `lineage` (branches, notes between conversations, and the project memory) and `update` (tells you when the Ultimate clone is behind `origin`, checked hourly). The ones that need something of their own ship installed but off (`defaultOff` in `shared/extension-api.ts`): `cloud` (backups; your own backup Worker), `parallel` (web tools; a Parallel API key), `tailscale` (remote access; Tailscale on this machine), `classify` (Jev typed judgments; a Jev key), `sounds` (notification sounds), `push`, and `wire` (keeps each conversation's raw model requests and responses on disk; System's Wire tab). `recall` (project memories recalled for @ultimate's messages) is on but idle until `classify` is. The Extensions panel turns them on in user settings. Settings layer defaults, `~/.ultimate/settings.json`, then `<project>/.ultimate/settings.json`:
+Built-ins are on by default, including `web` (the browser channel and its loopback listener; off, nothing listens), `messages` (durable agent messages and @ultimate's messages to you), `questions` (answer cards for @ultimate's questions to the user), `lineage` (branches, notes between conversations, and the project memory) and `update` (tells you when the Ultimate clone is behind `origin`, checked hourly). The ones that need something of their own ship installed but off (`defaultOff` in `shared/extension-api.ts`): `cloud` (backups; your own backup Worker), `parallel` (web tools; a Parallel API key), `tailscale` (remote access; Tailscale on this machine), `classify` (Jev typed judgments; a Jev key), `sounds` (notification sounds), `push`, and `wire` (keeps each conversation's raw model requests and responses on disk; System's Wire tab). `recall` (project memories recalled for @ultimate's messages) is on but idle until `classify` is. The **Extensions** section of the Settings page turns them on in user settings (`⌘K` → **Extensions…**). Settings layer defaults, `~/.ultimate/settings.json`, then `<project>/.ultimate/settings.json`:
 `extensions.enable` and `extensions.disable` are name arrays, later layers win, and changes apply live without a
 restart. User/project extension folders are on by default too; `disable` turns off any extension outside the core
 tier, while a core-tier name (`onboarding`, `subagents`, `messages`, …) is ignored with a notice. Unknown names
 produce a notice. To skip onboarding on a machine whose user knows Ultimate, set `"onboarding": false` in
-`~/.ultimate/settings.json` (user settings only): the first run does not open, while the Extensions panel, ⌘K Get
-ready… and the status line's **project setup** reminder stay available. That reminder follows the project decision
-alone, so an undecided project shows it whatever this setting says. Model families (⌘K Model families…,
-`extensions/models/README.md`) are kept per project in `~/.ultimate/model-families.json`, with the most recently saved
+`~/.ultimate/settings.json` (user settings only): the first run does not open, while the Settings page's **Extensions**
+section, ⌘K Get ready… and the status line's **project setup** reminder stay available. That reminder follows the project
+decision alone, so an undecided project shows it whatever this setting says. Model families (⌘K Model families…, which
+opens the Settings page at **Agents & model families**; `extensions/models/README.md`) are kept per project in `~/.ultimate/model-families.json`, with the most recently saved
 ones as the start for projects without their own; a user's `.ultimate/settings.json` `modelFamilies` supplies defaults
 below the recent and project layers. The project's `.ultimate/settings.json` `modelFamilies` is the team's default: it applies over that start, and a person's own families for the project apply over it. `summaryModel` (`"provider/id[:thinking]"`; project over user; without it the
 summaries family's model, by default the tiny family's `openai-codex/gpt-6-luna:low`)
@@ -114,7 +114,8 @@ A project's `.ultimate/` applies only once it is chosen: its `extensions/`, the 
 `ProjectTrustStore` in `~/.ultimate/trust.json`. The installation's project identity module (below) chooses that path; with
 `project-git`'s module, a linked git worktree shares its main checkout's. Undecided behaves like global and is reported in system info
 (`project.decision`). Every `.ultimate/settings.json` key (`defaultSurface`, `isolates`, …) goes through the gated
-`host.projectSettings()`; onboarding reads the file only to show what choosing the project would bring. The `onboarding` extension asks once and its Extensions panel changes the choice live. Resources you add to a
+`host.projectSettings()`; the `extensions` extension reads the file only to show what choosing the project would bring. The
+`extensions` extension asks once and its Extensions section changes the choice live. Resources you add to a
 project's `.ultimate/` stay unloaded until that project is local; tests seed the decision in their temporary home.
 
 ## Project identity

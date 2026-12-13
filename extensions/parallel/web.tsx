@@ -91,8 +91,8 @@ function Action({ label, onClick }: { label: string; onClick: () => void }) {
 }
 
 /**
- * For a missing or rejected PARALLEL_API_KEY: opens the Secrets panel at it, or, while `secrets` is off, the
- * Extensions panel to turn it on.
+ * For a missing or rejected PARALLEL_API_KEY: opens the Secrets panel at it, or, while `secrets` is off, the Settings
+ * page at its Extensions section to turn it on.
  */
 function KeyAction({ error }: { error: string }) {
   const commands = useCommands()
@@ -106,8 +106,8 @@ function KeyAction({ error }: { error: string }) {
         onClick={() => events.emit('secrets:open', { name: 'PARALLEL_API_KEY' })}
       />
     )
-  if (has('onboarding.extensions'))
-    return <Action label="Turn on secrets" onClick={() => ui.runCommand('onboarding.extensions')} />
+  if (has('extensions.open'))
+    return <Action label="Turn on secrets" onClick={() => ui.runCommand('extensions.open')} />
   return null
 }
 

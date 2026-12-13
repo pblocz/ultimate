@@ -126,10 +126,16 @@ it('reads the project on the first input, writes one memory, and starts no setup
     expect(response.status).toBe(200)
     return response.data.result
   }
+  // The Extensions section of Settings owns the project decision and the extension list.
+  const section = async (name: string, args: unknown = {}) => {
+    const response = await post(server, `/api/extensions/extensions/actions/${name}`, { args })
+    expect(response.status).toBe(200)
+    return response.data.result
+  }
   try {
     // Undecided: the project's folders are shown, but nothing of it is applied.
-    expect(await action('status')).toMatchObject({
-      firstRun: true,
+    expect(await action('status')).toMatchObject({ firstRun: true })
+    expect(await section('setup')).toMatchObject({
       project: { config: true, decision: null },
       adds: {
         agents: ['y'],
@@ -149,7 +155,7 @@ it('reads the project on the first input, writes one memory, and starts no setup
     expect(enabled('automations')).toBe(true)
     expect(server.system.current().skills.some((skill) => skill.name === 'local-skill')).toBe(false)
     expect(
-      ((await action('extensions')) as { name: string }[]).find((entry) => entry.name === 'x'),
+      ((await section('extensions')) as { name: string }[]).find((entry) => entry.name === 'x'),
     ).toMatchObject({
       source: 'project',
       enabled: false,
@@ -157,7 +163,7 @@ it('reads the project on the first input, writes one memory, and starts no setup
       readme: 'A local extension.',
     })
     // details: the contract summary, catalogue edges and refs events of a loaded extension.
-    expect(await action('details', { name: 'messages' })).toMatchObject({
+    expect(await section('details', { name: 'messages' })).toMatchObject({
       summary: expect.stringMatching(/\S/),
       provides: expect.arrayContaining(['messages']),
       needs: expect.arrayContaining(['subagents']),
@@ -167,7 +173,7 @@ it('reads the project on the first input, writes one memory, and starts no setup
       server.extensions.info().find((entry) => entry.name === 'messages')?.server?.tools,
     ).toContainEqual({ name: 'agent_message', description: expect.stringMatching(/\S/) })
     await expect(
-      post(server, '/api/extensions/onboarding/actions/details', { args: { name: 'nope' } }),
+      post(server, '/api/extensions/extensions/actions/details', { args: { name: 'nope' } }),
     ).resolves.toMatchObject({ status: 500 })
 
     // The user's own first input in @ultimate: no start action, no setup card, no entry that asks for one.
@@ -200,7 +206,7 @@ it('reads the project on the first input, writes one memory, and starts no setup
     expect((await server.root.context(context)).entries).toEqual([])
 
     // The project decision is still the user's, and it applies the project's setup live.
-    await action('decide', { local: true })
+    await section('decide', { local: true })
     expect(enabled('x')).toBe(true)
     expect(enabled('automations')).toBe(false)
     expect((await web()).some((path) => path.endsWith('/x/web.tsx'))).toBe(true)
@@ -209,11 +215,11 @@ it('reads the project on the first input, writes one memory, and starts no setup
       decision: true,
       settings: { defaultSurface: 'workbench', custom: { keep: 1 } },
     })
-    // A change made from the Extensions panel applies live, in the scope it names.
-    await action('setExtension', { name: 'diagrams', enabled: false, scope: 'project' })
+    // A change made from the Extensions section applies live, in the scope it names.
+    await section('setExtension', { name: 'diagrams', enabled: false, scope: 'project' })
     expect(enabled('diagrams')).toBe(false)
     expect((await web()).some((path) => path.endsWith('/diagrams/web.tsx'))).toBe(false)
-    await action('setExtension', { name: 'diagrams', enabled: true, scope: 'project' })
+    await section('setExtension', { name: 'diagrams', enabled: true, scope: 'project' })
     expect(enabled('diagrams')).toBe(true)
     expect((await web()).some((path) => path.endsWith('/diagrams/web.tsx'))).toBe(true)
     // What only the user decides stays out of an agent's reach.
@@ -228,8 +234,9 @@ it('reads the project on the first input, writes one memory, and starts no setup
     expect(guide.status).toBe(200)
     const setup = (await server.harness.conversation(guide.data.result, context))!
     for (const [ext, name, args] of [
-      ['onboarding', 'decide', { local: false }],
-      ['onboarding', 'setExtension', { name: 'sounds', enabled: true, scope: 'user' }],
+      ['extensions', 'decide', { local: false }],
+      ['extensions', 'setExtension', { name: 'sounds', enabled: true, scope: 'user' }],
+      ['onboarding', 'firstRunDone', {}],
     ] as const) {
       const content = `Try ${ext}/${name}`
       const probe: FauxResponseFactory = (transcript) => {

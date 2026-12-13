@@ -1,16 +1,13 @@
 /**
  * Model families in the browser: one shared copy of the families (fetched once, again on window focus, after a save
  * and when the system info shows new project settings or a new commit), and a family's dot and "Family (model)" label
- * for the Agents panel and the definition form.
+ * for the Agents & model families section of Settings and the definition form.
  */
 import { useEffect, useSyncExternalStore } from 'react'
 import { api, cn, useSystem } from '@/sdk'
 import { DEFAULT_FAMILY, familyColor, familyTitle } from '@ultimate/lib/families.ts'
 import { FamiliesAction } from './refs.ts'
 import type { FamiliesView, FamilyView } from './refs.ts'
-
-/** The Agents panel (subagents' own), where the families are edited beside who runs on each. */
-export const agentsPanel = 'agents'
 
 let view: FamiliesView | undefined
 /** The project settings and commit `view` was last fetched for. */

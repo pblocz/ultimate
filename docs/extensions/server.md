@@ -74,8 +74,9 @@ only the manager. Sources, packages and precedence: [where extensions live](plac
 | `agentFolders()`                           | Nothing                                                                                                                          | See the host field above                                                                                                                      | None.                                                                                                     |
 | `setEnabled(changes, scope)`               | See the host field above                                                                                                         | After the write                                                                                                                               | Rejects for an undecided project; an unreadable settings file is not overwritten.                         |
 
-The server's Vite plugin, the web build child (`WebBuildRequest.extensions`), the web bundle, agent discovery and
-onboarding read the manager's list. The web bundle watches only `web/`, `vite.config.ts` and `pnpm-lock.yaml` itself.
+The server's Vite plugin, the web build child (`WebBuildRequest.extensions`), the web bundle, agent discovery and the
+`extensions` extension read the manager's list. The web bundle watches only `web/`, `vite.config.ts` and
+`pnpm-lock.yaml` itself.
 
 ## Lifecycle
 

@@ -5,7 +5,6 @@
 export { ModelRow } from './picker.tsx'
 export { AddFamily, FamilyPopover, moveFeature } from './family-editor.tsx'
 export {
-  agentsPanel,
   FamilyDot,
   FamilyLabel,
   familyOf,

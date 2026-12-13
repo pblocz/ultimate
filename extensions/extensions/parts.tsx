@@ -3,9 +3,6 @@ import { cn, useAction, useSystem } from '@/sdk'
 import type { ExtensionInfo, SystemInfo } from '@/sdk'
 import { ExtensionsAction } from './refs.ts'
 
-/** ⌘K Get ready…: the first run again, whatever the recorded state. */
-export const firstRunDialog = 'onboarding.first-run'
-
 export const sources: Record<ExtensionInfo['source'], string> = {
   builtin: 'built-in',
   user: 'yours',

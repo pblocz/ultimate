@@ -12,7 +12,7 @@ import {
   useEvent,
   useNow,
 } from '@/sdk'
-import { ExtensionDetails } from '@ultimate/ext/onboarding/ui.tsx'
+import { ExtensionDetails } from '@ultimate/ext/extensions/ui.tsx'
 import { ReconnectAction, StatusAction } from './refs.ts'
 import type { McpServerStatus } from './refs.ts'
 
@@ -165,7 +165,7 @@ function Chip() {
   )
 }
 
-/** The server list under the mcp row of the Extensions panel. */
+/** The server list under the mcp row of the Settings page's Extensions section. */
 function useDetails(name: string) {
   const { data: servers, refetch } = useServers(name === 'mcp')
   if (name !== 'mcp') return null

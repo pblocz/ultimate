@@ -11,16 +11,19 @@ import {
   getConversation,
   getState,
   Provided,
+  provide,
   useConversation,
   useDialog,
   useTranscript,
   useUltimate,
 } from '@/sdk'
 import type { EntryRecord } from '@/sdk'
+import { openSettings, SettingsSection } from '@ultimate/ext/settings/ui.tsx'
 import { LoginDialog } from './login.tsx'
 import { familyTitle } from '@ultimate/lib/families.ts'
-import { agentsPanel, FamilyDot, familyOf, useFamilies } from './families.tsx'
+import { FamilyDot, familyOf, useFamilies } from './families.tsx'
 import { ModelPicker } from './picker.tsx'
+import { useLoginsSection } from './section.tsx'
 import {
   ModelTargetPoint,
   nextThinking,
@@ -268,6 +271,7 @@ function FellBack({ entry }: { entry: EntryRecord }) {
 
 export default defineWebExtension({
   entries: { 'pi.assistant': Switched, 'models.fallback': FellBack },
+  provides: [provide(SettingsSection, useLoginsSection)],
   slots: {
     'composer.toolbar': [ModelButton, ThinkingButton, TargetSync],
     overlay: [ModelPicker, LoginDialog],
@@ -276,7 +280,7 @@ export default defineWebExtension({
     {
       id: 'model.families',
       title: 'Model families…',
-      run: (context) => context.openPanel(agentsPanel),
+      run: (context) => openSettings(context, 'agents'),
     },
     {
       id: 'model.pick',

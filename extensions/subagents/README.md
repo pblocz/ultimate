@@ -83,7 +83,7 @@ Fields (others are errors):
 
 - `name`, `description`: required.
 - `family`: the model family it runs on; the default family runs on the parent's model. Change a family's model in the
-  Agents panel.
+  Settings page's **Agents & model families** section.
 - `model`: a pin, `provider/id`, a fuzzy id or name, optionally with `:thinking` (Pi's `resolveCliModel`; custom models
   go in Pi's `models.json`). Unknown models are errors; a pin whose provider has no login here is skipped.
 - `thinking`: a Pi thinking level; overrides a model suffix.
@@ -198,7 +198,7 @@ Each conversation configured as an agent emits `subagents.started` (`Started` in
 `{ id, agent, model?, thinking?, parent?, kind }`, `kind` `child` (a subagent or automation run), `standing` (a new
 standing conversation; refreshes emit none) or `branch` (emitted by lineage).
 
-Actions for the Agents tab:
+Actions for the **Agents & model families** section of the Settings page:
 
 - `definitions` returns the definitions (without instructions), files that failed to parse, the main conversation's
   model, thinking and tools, the user and project folders, and whether the project's setup is local.

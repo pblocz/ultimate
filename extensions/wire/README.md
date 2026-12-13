@@ -1,4 +1,4 @@
-Wire shows the request, response, and usage for recent calls in a conversation. It includes chat calls and automatic summaries. Wire is off by default. Enable it in the Extensions tab or with `extensions.enable: ["wire"]`. Wire captures new calls only. If you disable it, capture stops and the Wire tab and transcript links disappear.
+Wire shows the request, response, and usage for recent calls in a conversation. It includes chat calls and automatic summaries. Wire is off by default. Enable it in the Settings page's Extensions section, or with `extensions.enable: ["wire"]`. Wire captures new calls only. If you disable it, capture stops and the Wire tab and transcript links disappear.
 
 ## In the UI
 

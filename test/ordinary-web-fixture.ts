@@ -32,6 +32,7 @@ export const ordinaryExtensions = [
   'agent',
   'sidebar',
   'onboarding',
+  'settings',
   'documents',
   'notices',
   'secrets',

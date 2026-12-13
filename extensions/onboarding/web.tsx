@@ -1,17 +1,14 @@
-import { BlocksIcon } from 'lucide-react'
 import { useState } from 'react'
-import { defineWebExtension, useAction, useDialog, useSystem, useUltimate } from '@/sdk'
+import { defineWebExtension, useAction, useDialog, useUltimate } from '@/sdk'
 import type { EntryRecord } from '@/sdk'
 import { talkToCoordinator } from '@ultimate/ext/subagents/ui.tsx'
 import { FirstRun } from './pages.tsx'
-import { ExtensionsPanel } from './panel.tsx'
-import { firstRunDialog } from './parts.tsx'
 import { StatusAction } from './refs.ts'
 
-/**
- * Get ready, the status line's reminder about an undecided project, and the Extensions panel. Nothing here starts an
- * agent: the first input in @ultimate is the user's own.
- */
+/** ⌘K Get ready…: the first run again, whatever the recorded state. */
+const firstRunDialog = 'onboarding.first-run'
+
+/** Get ready. Nothing here starts an agent: the first input in @ultimate is the user's own. */
 function Onboarding() {
   const status = useAction(StatusAction)
   const ui = useUltimate()
@@ -36,23 +33,6 @@ function Onboarding() {
   )
 }
 
-/** The project's own `.ultimate/` is there, and nobody decided yet: the Extensions panel holds the choice. */
-function Undecided() {
-  const project = useSystem()?.project
-  const ui = useUltimate()
-  if (!project?.config || project.decision !== null) return null
-  return (
-    <button
-      className="-mx-1 flex items-center gap-1.5 rounded-sm px-1 transition-colors hover:bg-accent hover:text-foreground"
-      onClick={() => ui.openPanel('extensions')}
-      title="Decide on this project's setup."
-      type="button"
-    >
-      project setup
-    </button>
-  )
-}
-
 type Choice = { card: string; summary: string; toolCallId: string }
 /**
  * `onboarding.choice`: the answer to a setup card. The cards went with the coding onboarding; what was chosen stays a
@@ -72,25 +52,8 @@ export default defineWebExtension({
   entries: {
     'onboarding.choice': ChoiceCard,
   },
-  slots: {
-    overlay: [Onboarding],
-    'statusline.right': [{ component: Undecided, phone: true }],
-  },
-  panels: [
-    {
-      id: 'extensions',
-      title: 'Extensions',
-      icon: BlocksIcon,
-      component: ExtensionsPanel,
-      order: 8,
-    },
-  ],
+  slots: { overlay: [Onboarding] },
   commands: [
-    {
-      id: 'onboarding.extensions',
-      title: 'Extensions…',
-      run: (context) => context.openPanel('extensions'),
-    },
     {
       id: 'onboarding.first-run',
       title: 'Get ready…',

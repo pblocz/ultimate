@@ -23,7 +23,7 @@ The status line's `tailnet` indicator opens a popover with the `status` action, 
 
 - **ready:** the URL as a QR code to scan, with copy and open buttons, who may open it (`allow`), and that it is tailnet-only.
 - **Problems** (`not-installed`, `not-running`, `not-operator`, `https-disabled`, `port-conflict`, `error`): a short title and the hint; a command in the hint, such as `sudo tailscale set --operator=$USER`, becomes a chip that copies it. After a fix, **Check again** starts again in place; a settings change or a restart does too. While ready, **Check again** serves the mapping again if something removed it.
-- **disabled:** "off", only while the extension shuts down; turn it on in the Extensions tab.
+- **disabled:** "off", only while the extension shuts down; turn it on in the Settings page's Extensions section.
 - **starting:** a quiet spinner.
 
 Other extensions read the status through `TailscaleApi` (`api.ts`), `host.want(TailscaleApi)?.status()`; `instance` takes the DNS name of its `url` for its previews' tailnet addresses.

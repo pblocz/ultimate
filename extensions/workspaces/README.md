@@ -180,7 +180,8 @@ colours. Below it an "N steps" toggle, open while queued or landing and closed o
 rows and ends in a quiet "full log in #<lander>" link. The lander's report message renders as an outcome card with
 a success, warning (landed, push failed) or error accent and the same collapsed steps, and the landing's clock time
 at the right end of its landed line (see the shared card below). Nobody has to open the lander
-conversation; it keeps the full log, grouped by submission, and shows in the Agents tab.
+conversation; it keeps the full log, grouped by submission, and shows under the Settings page's Agents & model families
+section.
 The commit that records a landed outcome (also when only its push failed) emits the durable event
 `workspaces.landed` (`SubmissionLanded` in `api.ts`): submission, submitter and its `at`, `sha`, `base`, `target`,
 lander, divergence, the submit-time title, summary and feature, the first ten commits with `commitCount`, the first

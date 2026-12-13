@@ -199,7 +199,7 @@ function extensionsArea(host: CheckHost): SetupIssue | undefined {
     status: 'warn',
     summary: `${broken.map((extension) => extension.name).join(', ')} failed to load`,
     impact: broken[0].server!.error!.split('\n')[0],
-    fix: { label: 'Open', command: 'onboarding.extensions' },
+    fix: { label: 'Open', command: 'extensions.open' },
   }
 }
 
