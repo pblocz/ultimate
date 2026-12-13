@@ -4,7 +4,7 @@ title: Let an agent wait on a background process with one call
 status: To refine
 assignee: []
 created_date: '2026-12-13T17:42:15Z'
-updated_date: '2026-12-13T19:31:18Z'
+updated_date: '2026-12-13T19:35:56Z'
 labels:
   - tools
 milestone: m-4
@@ -41,4 +41,6 @@ Refinement in progress, #187262. Wake decision (user, message 2082), which exten
 Refinement in progress, #187262. Cancel and link decisions (user, message 2096): the cancel mechanism is a copy of the shape `coding-tools` uses today (a durable conversation document of cancelled calls, a user-only `cancel { callId }` action, a watch inside the call, and the × on the running card), kept inside `extensions/processes/`; a follow-up task will settle the shared design of that mechanism for both extensions. The wait card and the end card also get a link to the `run` call that started the process, from `meta.call`, which the record already keeps. Rejected for now: moving the shared part to `lib/` in this task, because the user wants the shared design, with any further refactor, decided in its own task.
 
 Refinement in progress, #187262. Control decision (user, message 2094): the control on a running `wait` card is the same × as bash's cancel, with the tooltip "Cancel this wait; the process keeps running". The user chose it over a distinct stop icon after seeing both mocks.
+
+Refinement in progress, #187262. Independent review of the draft (refinement-review subagent) and its results. (1) The wake was proven only by an entry in history; the checks now also show that an idle conversation starts a run, that a card kill sends the notice with its reason, and that a process which ends inside its own `run` call and a concluded conversation get none. (2) A `wait` could return at once and still pass; the check now shows the call pending before the group ends, and the default cap is checked at 600 s through the host's value, with `timeout` as the override; no fake clock is needed because the cap is a value the test reads. (3) The cancel and the steer were proven by a mark in place; they are now delivered after the wait starts, the marking is checked with a running set, and the × click is a fast card test instead of a preview click. (4) The arrow was proven by a lookup alone; a card test now checks the click and the absence of the arrow. (5) The guidance checks asserted only a word; they now check that the `process` line recommends the wait, that the bash `interruptible` line stays, and that the codemode note points at the wait. (6) The end must win over a steer that arrives with it, and 600 s is the default, not a ceiling: a criterion for the end winning was added, and the wording changed. (7) The Approach and the Plan no longer name internal helpers or the order of the operations, and the plan runs the check with the fast tests of the changed folders.
 <!-- SECTION:NOTES:END -->
