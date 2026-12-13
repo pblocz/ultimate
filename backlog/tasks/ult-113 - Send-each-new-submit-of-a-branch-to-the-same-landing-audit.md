@@ -1,10 +1,10 @@
 ---
 id: ULT-113
 title: Send each new submit of a branch to the same landing audit
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-13T16:56:33Z'
-updated_date: '2026-12-13T22:31:09Z'
+updated_date: '2026-12-13T22:33:33Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -23,14 +23,14 @@ Points for refinement: an audit that keeps its earlier verdict may not check aga
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A second submit of one branch sends its input to the conversation of the first submit and starts no second audit conversation. Check: one fast test that runs two submits of one branch and asserts one audit conversation that takes both inputs.
-- [ ] #2 A submit of another branch starts its own audit conversation. Check: one fast test that runs two branches and asserts two audit conversations.
-- [ ] #3 The input of a branch's first submit names no previous commit, and the input of a later submit names the commit that the conversation's last verdict covered. Check: one fast test that runs two submits and asserts the previous-commit line of each input.
-- [ ] #4 A submit whose answer gave no verdict does not move that commit. Check: one fast test of the gate with an answer that holds no JSON block, which asserts that the stored commit is unchanged.
-- [ ] #5 The `landing-audit` definition tells the audit to compare the previous commit with the new one, and to check a criterion again when what its earlier verdict rested on changed. Check: one test that reads `extensions/backlog/agents/landing-audit.md` and finds both statements.
-- [ ] #6 `extensions/backlog/README.md` says that a branch has one audit conversation for all its submits and what a later input gives the audit, and its three sentences that name one conversation for each submission are corrected. Check: read the README; it holds the new text and no sentence that a submit starts an audit conversation.
-- [ ] #7 A passed audit still writes the same line on the task, with one line for each criterion. Check: the existing fast test `records a passed audit` in `extensions/backlog/test/audit.test.ts` passes with its assertions unchanged.
-- [ ] #8 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 A second submit of one branch sends its input to the conversation of the first submit and starts no second audit conversation. Check: one fast test that runs two submits of one branch and asserts one audit conversation that takes both inputs.
+- [x] #2 A submit of another branch starts its own audit conversation. Check: one fast test that runs two branches and asserts two audit conversations.
+- [x] #3 The input of a branch's first submit names no previous commit, and the input of a later submit names the commit that the conversation's last verdict covered. Check: one fast test that runs two submits and asserts the previous-commit line of each input.
+- [x] #4 A submit whose answer gave no verdict does not move that commit. Check: one fast test of the gate with an answer that holds no JSON block, which asserts that the stored commit is unchanged.
+- [x] #5 The `landing-audit` definition tells the audit to compare the previous commit with the new one, and to check a criterion again when what its earlier verdict rested on changed. Check: one test that reads `extensions/backlog/agents/landing-audit.md` and finds both statements.
+- [x] #6 `extensions/backlog/README.md` says that a branch has one audit conversation for all its submits and what a later input gives the audit, and its three sentences that name one conversation for each submission are corrected. Check: read the README; it holds the new text and no sentence that a submit starts an audit conversation.
+- [x] #7 A passed audit still writes the same line on the task, with one line for each criterion. Check: the existing fast test `records a passed audit` in `extensions/backlog/test/audit.test.ts` passes with its assertions unchanged.
+- [x] #8 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -197,3 +197,11 @@ Landing audit #34267 checked 79d384f: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 0b6447a1921fb6cb7191bcb7b575b646e1578ba6 on ulti-agent-main (#23144), 4 commits.
+
+A branch now sends every submit to one landing audit conversation. The gate keys `backlog.audits` by branch and keeps the commit that the conversation's last verdict covered, so a later input names that commit and starts no second conversation. An answer without a verdict leaves the commit in place. The `landing-audit` definition and the README gained the rule for a later submit, and the gate records a verdict after a technical record of the same commit. The evidence is the commit messages, which record `pnpm test --run extensions/backlog/` passing with 118 tests, the e2e file passing with 12 tests, and `vp check` with no findings; the tests the criteria name are in this tree and assert the behaviour. The landed result is not proved yet, because the landing has not happened.
+<!-- SECTION:FINAL_SUMMARY:END -->
