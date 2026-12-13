@@ -179,6 +179,14 @@ A pass with a finding that does not block, or with an accepted finding, is a pas
 
 The `backlog.audits` document on the root maps each submission to its audit conversation. A gate run after a host restart waits for the same conversation, so one submission has at most one audit. At the gate's deadline or a lander cancel, the gate stops the audit conversation. A host close keeps it.
 
+### The record on the task
+
+Each audit appends one comment to its task, authored `landing-audit`. The record starts `Landing audit #<audit> checked <short commit>: <verdict>.` The verdict is `passed`, `passed with findings` when a finding was accepted, or `blocked`. Then one line follows for each acceptance criterion with the verdict and reason the audit gave, and one line for each file outside the Files list. An accepted finding keeps both reasons: the audit's reason and the reason the override gave. A `Landing audit #<audit> checked <short commit>: technical error, no verdict.` record says that the answer had no usable verdict, or that the audit ended without one. A gate that blocks before an audit runs, such as for a status or an uncommitted file, writes no record. A record the ledger cannot commit leaves the ledger as it was, and the host reports a warning that names the task and the audit.
+
+The gate commits the record in the target branch's ledger before it returns, so a block and a pass are recorded the same way, and the lander's base holds the commit. A gate run for a submission that the task already records appends no second record.
+
+A later audit reads these records. It may reuse an earlier verdict, met or unmet, only when neither the commits since that audit's commit nor anything else that audit read changed what the criterion rests on. It names the audit and the commit when it reuses one, and it says why when it checks a criterion again. When it cannot recover the earlier text or the commit, it checks the criterion again.
+
 The audit conversation is a child of the branch it audits: the gate creates one task owned by that branch, and the audit belongs to that task. The sidebar draws a branch's children, so the branch's In flight row shows one `landing-audit #<id>` line for each submission while the gate runs, and a click opens the audit's transcript. After the gate finishes, the audit stays under that branch's Sub-agents group.
 
 ## Close a task after landing

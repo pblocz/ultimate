@@ -225,6 +225,10 @@ that throws or does not return within ten minutes causes a technical error. The 
 at the deadline. Callbacks run outside the write transaction. A resumed submission keeps the results of gates that
 finished.
 
+A gate must not change the submitted branch's worktree or the lander's documents. It may commit the target branch: the
+lander reads the target after the gates, so a commit a gate makes there is in the base it merges onto. The Backlog
+gate uses this to record each audit on its task.
+
 ### Add details to a landing card
 
 In `web.tsx`, use `provide` with `LandingCardAdditions` from `@ultimate/ext/workspaces/ui.tsx`. The provider receives
