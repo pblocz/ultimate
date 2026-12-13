@@ -6,7 +6,7 @@ title: >-
 status: To refine
 assignee: []
 created_date: '2026-12-13T14:28:19Z'
-updated_date: '2026-12-13T14:28:33Z'
+updated_date: '2026-12-13T14:36:48Z'
 labels:
   - ui
   - sidebar
@@ -39,3 +39,19 @@ The intended result: the @ultimate row says `waits on you` only when @ultimate i
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #20753. Findings from the code (2026-12-13):
+
+- The rule lives in one place: `conversationState` in `extensions/messages/data.tsx`. Its condition is `kind === 'primary' ? waitingOnUser(log) > 0 : kind === 'other' && <own open question>`. The fix is one condition for every non-subagent kind: `kind !== 'subagent' && log.messages.some((m) => m.from === id && openQuestion(m))`. `kind === 'other'` would be wrong: it drops the primary's own card.
+- Every view reads that function, so the System surface's primary lane follows with no other change. Its comment in `extensions/system/web.tsx` (`useStates`) says "only the primary agent can wait on you" and needs the new rule.
+- `extensions/sidebar/row.tsx:57` and `extensions/sidebar/pinned.tsx:100` pass `kind: 'other'`; their tests (ordinary-row.test.ts:51, pinned.test.ts:88) do not exercise the primary and stay green.
+- `extensions/coding-workflow/sidebar.tsx` has no test file. Its `stateOf` falls back to `waiting > 0 ? 'waits' : 'idle'` for @ultimate before its conversation exists (line 311), and `waiting` is the `waitingOnUser` count passed down from `Conversations` (lines 169, 174, 184, 188). With the new rule the fallback reads `idle` and the prop goes.
+- `stateWord`'s `waiting` parameter (`N waiting on you`) has no caller with a count: sidebar.tsx:382, row.tsx:114, pinned.tsx:141, lander.tsx:127 and lanes.tsx:233 all pass one argument.
+- Why the current rule exists: commit `8bce83ea6` "Rank open questions to the user over working on @ultimate's row and phone button" (#560838, 2026-11-10 21:14) fixed a row that said `working` and hid branch questions. The Inbox landed 34 minutes later (`995c52d42`, 21:48). The phone label that commit touched (`extensions/sidebar/ultimate.tsx`) no longer exists in v2; the phone's only signal is the amber count on the Views button (`WaitingQuestions` in `extensions/supercoordinator/shortcut.tsx`), which counts every open card and stays.
+- The Inbox row already carries the count: `useInboxRow` in `extensions/inbox/web.tsx` draws `Inbox · N · oldest 2h` under @ultimate's row (`sidebar.under-ultimate`).
+- No task depends on ULT-110. Overlap without order: ULT-40 "Explore one place for everything unread" (spike, To refine). Milestone m-6 "Conversation improvements" fits; no change.
+- Docs that state the old rule: `extensions/coding-workflow/README.md` (the @ultimate row paragraph and the state list), `extensions/inbox/README.md` (Sidebar bullet), `extensions/questions/README.md` ("Where open questions wait"). No design document in `docs/` states it, so no design conflict.
+<!-- SECTION:NOTES:END -->
