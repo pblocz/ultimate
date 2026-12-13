@@ -10,7 +10,7 @@ import { createElement as h } from 'react'
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { Board as BoardData, BoardTask } from '../../refs.ts'
+import type { Board as BoardData, BoardTask, TaskDetail } from '../../refs.ts'
 
 type Recorded = { type: unknown; props: Record<string, unknown> }
 
@@ -25,6 +25,8 @@ const state = vi.hoisted(() => ({
   notify: vi.fn<() => void>(),
   /** The board the surface reads. */
   board: undefined as BoardData | undefined,
+  /** The task the detail view reads; no test that does not set it draws the detail body. */
+  task: undefined as TaskDetail | undefined,
 }))
 
 vi.mock('react', async (original) => ({
@@ -111,9 +113,14 @@ vi.mock('@/sdk', async () => ({
   defineWebExtension: (extension: unknown) => extension,
   errorMessage: (error: unknown) => String((error as { message?: string })?.message ?? error),
   getState: () => ({ ui: { surface: { id: 'backlog' } }, requested: 1 }),
-  // The board read answers at once, so the view has its tasks from the first render.
+  // The reads answer at once, so the view has its tasks from the first render.
   useAction: (ref: { name: string }) => ({
-    data: ref.name === 'board' ? { state: 'ready', data: state.board } : undefined,
+    data:
+      ref.name === 'board'
+        ? { state: 'ready', data: state.board }
+        : ref.name === 'task' && state.task
+          ? { state: 'ready', data: state.task }
+          : undefined,
   }),
   useExtensionUiState: (key: string, initial: unknown) => [
     state.ui.has(key) ? state.ui.get(key) : initial,
@@ -356,6 +363,7 @@ beforeEach(() => {
   state.refs.clear()
   state.ui.clear()
   state.board = board
+  state.task = undefined
   state.notify.mockClear()
 })
 afterEach(() => {
@@ -513,4 +521,40 @@ it('shows the type chip in the task view header after the status, and none for a
   openCard('ULT-6')
   render()
   expect(typeChips()).toEqual([])
+})
+
+it('prints each comment of a task, in the shape the Backlog CLI returns', () => {
+  // The CLI returns one object per comment, with its body, author and time: the detail prints the bodies as text.
+  state.task = {
+    ...made({ id: 'ULT-1', title: 'Refactor the board filter', status: 'To refine' }),
+    description: null,
+    acceptanceCriteria: [],
+    definitionOfDone: [],
+    implementationPlan: null,
+    implementationNotes: null,
+    comments: [
+      {
+        index: 1,
+        body: 'Landing audit #41 checked 1a2b3c4: passed.\n- Criterion 1: met. Commit a1 ran the test.',
+        author: 'landing-audit',
+        createdAt: '2026-01-01T00:00:00Z',
+      },
+      {
+        index: 2,
+        body: 'Check at phone width.',
+        author: 'a person',
+        createdAt: '2026-01-02T00:00:00Z',
+      },
+    ],
+    finalSummary: null,
+    dependencies: [],
+    subtasks: [],
+  }
+  render()
+  openCard('ULT-1')
+  const html = render()
+  expect(html).toContain('Landing audit #41 checked 1a2b3c4: passed.')
+  expect(html).toContain('- Criterion 1: met. Commit a1 ran the test.')
+  expect(html).toContain('Check at phone width.')
+  expect(html).not.toContain('[object Object]')
 })

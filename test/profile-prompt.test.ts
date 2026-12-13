@@ -165,18 +165,15 @@ it('keeps coding guidance in coding conversations and gives an ordinary chat a n
     expect(system).not.toContain('<self>')
     expect(system).not.toContain('git log')
     expect(system).toContain('<name>maintain-ultimate</name>')
-    expect(system).toContain('<name>how-ultimate-works</name>')
+    // The coding tours went with the shortened first run: only the guides a direct request reaches stay.
+    for (const gone of ['how-ultimate-works', 'integrate-ultimate', 'adopt-ultimate-setup'])
+      expect(system).not.toContain(`<name>${gone}</name>`)
   }
   expect(ordinary).not.toContain("@ultimate's row")
 })
 
 const owned = {
-  'coding-workflow': [
-    'how-ultimate-works',
-    'adopt-ultimate-setup',
-    'integrate-ultimate',
-    'ui-preview-round',
-  ],
+  'coding-workflow': ['ui-preview-round'],
   self: ['maintain-ultimate', 'write-extension', 'verify-ui'],
 }
 it.each(Object.keys(owned) as (keyof typeof owned)[])(
@@ -191,6 +188,26 @@ it.each(Object.keys(owned) as (keyof typeof owned)[])(
         expect(system.includes(`<name>${skill}</name>`)).toBe(owner !== name)
   },
 )
+
+it('gives the standing agent no setup tool and the host no coding onboarding skills', async () => {
+  const f = await fixture()
+  const result = (await f.server.extensions.invoke(
+    'subagents',
+    'definitions',
+    null,
+    new AbortController().signal,
+  )) as {
+    definitions: { name: string; tools?: string[] }[]
+    skills: { name: string }[]
+  }
+  // The `setup` tool drew the setup cards; the shortened first run offers no card and no tool for one.
+  expect(result.definitions.find(({ name }) => name === 'ultimate')?.tools).not.toContain('setup')
+  // The three tours went with it; the guides a direct request reaches stay.
+  const skills = result.skills.map(({ name }) => name)
+  for (const gone of ['how-ultimate-works', 'integrate-ultimate', 'adopt-ultimate-setup'])
+    expect(skills).not.toContain(gone)
+  expect(skills).toEqual(expect.arrayContaining(['maintain-ultimate', 'ui-preview-round']))
+})
 
 it('refreshes shared context for standalone chats, owned children, and forks without changing configuration', async () => {
   const f = await fixture()
@@ -300,7 +317,7 @@ it('keeps the ordinary chat free of full coding procedures even with coding-work
   for (const key of ['instructions', 'coding_workflow', 'principles', 'shared_checkout']) {
     expect(sections[key]).toBeUndefined()
   }
-  expect(sections.skills).toContain('<name>how-ultimate-works</name>')
+  expect(sections.skills).toContain('<name>ui-preview-round</name>')
   expect(sections.skills).not.toContain('onboarding.choice')
 })
 

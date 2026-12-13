@@ -6,8 +6,9 @@ import type { Message } from './refs.ts'
 export const MessageAnswers = definePoint<Message, ReactNode>('messages.answers')
 
 /**
- * A message to the user that was answered or dismissed, and how: what `questions` draws its answered card from. A
- * reply that names no question leaves the messages extension's own text block.
+ * A message to the user that was answered or dismissed, and how: what `questions` draws its answered card from. The
+ * card always draws for a message that asked a question; a message that asked none shows the messages extension's own
+ * plain reply.
  */
 export type AnsweredCard = {
   /** The message that asked. */
@@ -19,7 +20,11 @@ export type AnsweredCard = {
   /** The way back to the user's input, when @ultimate settled the card for them. */
   source?: ReactNode
 }
-/** What an answered message shows in place of its plain reply (`questions` provides its answered card). */
+/**
+ * What a message to the user draws once it was answered or dismissed (`questions` provides its answered card).
+ * `messages` draws its own plain reply for a message that asked no question, and keeps that reply as the fallback
+ * when no extension provides a card.
+ */
 export const MessageAnswered = definePoint<AnsweredCard, ReactNode>('messages.answered')
 
 /**

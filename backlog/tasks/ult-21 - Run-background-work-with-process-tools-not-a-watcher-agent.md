@@ -1,13 +1,14 @@
 ---
 id: ULT-21
 title: Run background work with process tools, not a watcher agent
-status: To refine
+status: In progress
 assignee: []
 created_date: '2026-12-05T23:52:42Z'
-updated_date: '2026-12-09T19:37:35Z'
+updated_date: '2026-12-13T12:09:16Z'
 labels:
   - automation
   - tools
+milestone: m-4
 dependencies: []
 priority: medium
 ordinal: 21000
@@ -38,6 +39,25 @@ Points to research before choosing: how the automations supervisor starts, track
 Out of scope until decided: replacing the watcher for its repair behaviour, and any change to prompt automation triggers.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 `run` starts a command and returns while it runs, with the record's id, the pid and the state `running`. Check: one fast test with a fake launcher whose group stays alive: the result names the id, the pid and `running`, and the launcher received the command and the working folder.
+- [ ] #2 A command that ends at once reports its exit code and its output in the result of `run`. Check: one fast test with a fake launcher that settles at once with exit 3 and a line: the result is done, the code 3 and the line.
+- [ ] #3 `status` gives the state, the exit code and the tail of the output; `output` with `lines` gives exactly that many last lines; a stopped process gives its reason. Check: one fast test over a settled record with 300 numbered lines: `output {lines: 5}` returns the last five, `status` gives done with the code and the tail, and after a kill it gives the reason.
+- [ ] #4 Closing the host stops its processes and records each as failed with the reason for the stop. Check: one fast test: close the harness; the fake group received exactly one stop and the record says failed with the reason.
+- [ ] #5 A restart keeps the exit code and the output of a process that wrote them, and stops a process that was still running, recorded as failed with the reason `stopped when the server restarted`. Check: one fast test that opens over two records, one with its exit code and output written and one whose group is alive: the first keeps both, and the second's group is stopped with that reason.
+- [ ] #6 `kill` stops the group and records the process as failed with the reason `killed`. Check: one fast test: the fake group receives one stop and the record says failed with `killed`.
+- [ ] #7 Concluding a conversation stops the processes of that conversation only, recorded with the reason for the stop. Check: one fast test with two conversations, one process each: conclude one; its group is stopped with the reason and the other is not touched.
+- [ ] #8 `list` shows the processes of the calling conversation only. Check: one fast test: two conversations with one process each; each list holds only its own id.
+- [ ] #9 A replay of one `run` call runs the command once. Check: one fast test: the same call executed twice starts one process and leaves one record.
+- [ ] #10 An unknown id fails with `Unknown process: <id>`. Check: one fast test: `status` of an unknown id fails with that message.
+- [ ] #11 The real path works with a real process. Check: one e2e test in `extensions/processes/test/e2e/`: a real command prints a line, the record holds that line and its exit code, and a kill leaves nothing of its group alive.
+- [ ] #12 The card matches the approved look in its three states, at desktop and phone width. Check: screenshots next to `process-card.png`.
+- [ ] #13 The Kill button on a running card calls kill with that record's id. Check: one fast test in `extensions/processes/test/web/`.
+- [ ] #14 A `processes.run` task is a Processes row named after its command, in a group between Scheduled and Background. Check: one fast test in `extensions/tasks/test/`.
+- [ ] #15 While a process runs, the Tasks panel lists one row for it with its elapsed time, and the row goes when the process ends. Check: a preview screenshot of the panel with the row, then without it.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -45,6 +65,86 @@ Out of scope until decided: replacing the watcher for its repair behaviour, and 
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+An agent that starts a long command has no handle on it. `bash` runs the command to its end, and a 600 s default tripwire stops it. `nohup cmd &` outlives the call but has no state, no output and no kill. The only durable route is a `script` automation, which needs a trigger: `automation create` refuses a record without one, so a one-off command needs an invented schedule and adds a row to the Automations panel.
+
+**Why:** the user's words: "have tools for bg_run bg_status bg_kill, etc to run things on the background ... not the bodged solution right now that created an agent to create a script". That bodged solution is already gone: commit `2f00f9fa8` (ULT-95.4) removed the `watcher` agent and the `FIRE` protocol, and a `script` action is one record with no agent. Success: an agent starts a command, keeps working, and later reads its state, its output and its exit code, and stops it; the user sees the running process in the Tasks panel and stops it from its card.
+
+### Outcome
+
+A new `process` tool starts a command in the background of the host, and the agent lists, reads and stops it. A running process shows as a row in a new Processes group of the Tasks panel, and its card in the transcript has a Kill button.
+
+### Approach
+
+A new optional extension `extensions/processes` owns one durable record per process. The record keeps the run's output, its pid and the process's own exit code on disk, so an outcome survives a crash of the server. It reuses `lib/process-group.ts`: a group per command, a pid file that holds the leader's start time, and a stop that empties the group.
+
+The extension takes its process launcher as a parameter: the factory and the operations it exports accept one, and the default export passes the real launcher. A fast test calls them with a fake launcher and a temporary home, so no test except the single e2e one starts a process.
+
+Each running process is a durable task of kind `processes.run`, owned by the conversation that started it. That task is what the Tasks panel lists, and it gives the row its elapsed time. The task's abort stops the group, and concluding a conversation aborts every task of that conversation (`stopTree` in `extensions/conversations/server.ts`), so a conclusion, including the landing of a branch, stops its processes with no change to `extensions/conversations`.
+
+`extensions/tasks` gains the group and the words. The card copies the frame of the Bash card (`web/src/components/ai/tool.tsx`) and its terminal block. The approved look is [process-card.png](../assets/ult-21/process-card.png), with the phone width in [process-card-phone.png](../assets/ult-21/process-card-phone.png).
+
+```mermaid
+flowchart LR
+  agent["agent: process run"] --> ext["processes"]
+  ext --> files["project home: output, pid, exit code"]
+  ext --> task["durable task processes.run"]
+  task --> panel["Tasks panel: Processes"]
+  card["transcript card"] -- "Kill" --> ext
+  test["fast test: fake launcher"] -- "same operations" --> ext
+```
+
+### Scope
+
+**Size:** one branch, two extensions.
+
+**Follow-up tasks:** none.
+
+**Non-goals:**
+- Do not change the `bash` tool, the `automation` tool or any automation kind. A `script` action keeps its own record and its own trigger.
+- Do not add a status-line chip, a sidebar list or a panel of the extension of its own. The Tasks panel group is the only list.
+- Do not put a Kill control on the Tasks panel row. The Kill button is on the card.
+- Do not keep a process past the host that started it, and do not adopt one across a restart.
+- Do not leave a row in the Tasks panel for a process that ended.
+- Do not signal a process that this host did not start, or one whose recorded pid no longer names it.
+- Do not hunt a descendant that leaves the process group (`setsid`). A kill empties the group.
+
+**Files:**
+- `extensions/processes/`: the new extension: the tool, the records, the restart and conclusion cleanup, the transcript card, its README and its tests.
+- `extensions/tasks/kinds.ts`: the Processes group in the panel's order, and the words of a `processes.run` row.
+- `extensions/tasks/server.ts`: the row's name, read from the task's input.
+- `extensions/tasks/README.md`: the group list, which gains Processes.
+- `extensions/tasks/test/`: the test for the new kind.
+
+**Related tasks:**
+- ULT-72 "The Bash tool card crashes on a command that is only cd": another card in another extension, and no order between them.
+- ULT-59 "Let an automation start its work in a chosen folder": automations only, and no order between them.
+
+### Decisions
+
+1. The direction: process tools, not a second change to automations. The script route already works as one record without an agent. [user]
+2. Lifetime: a process stops when the host closes, when a restart finds it (recorded as failed with the reason `stopped when the server restarted`), and when its conversation concludes. [user]
+3. The look, as the approved mock shows it: the state icon, the tool name, the command and the process id in the header, with the elapsed time while it runs and the exit code when it ends; a Kill icon button while it runs; and for a stop, the short state word in warning in the header, with the reason in the first muted line of the body above the output. [user]
+4. The Tasks panel: a new Processes group between Scheduled and Background, with one row per running process that names the command. [user]
+5. The checks: every rule is proved without a process and without a real wait, and one e2e test proves the real path. [user]
+
+### Choices I made
+
+- One tool, `process`, with `operation`: `run`, `list`, `status`, `output` and `kill`. The three names in the user's request, `bg_run`, `bg_status` and `bg_kill`, are its operations. A multi-operation tool takes one name with an `operation` in this project (`automation`, `backlog`), and this keeps one schema and one card.
+- A new optional extension, not part of `extensions/coding-tools`: coding-tools is core tier and holds Pi's own tools, while a background supervisor has its own record, its own card and its own lifetime rules.
+- The launcher is a parameter of the factory and the operations, and only the default export passes the real one. This is what lets each fast test prove a rule with a fake group.
+- `run` waits until the command ends or one second passes, so a command that fails at once reports its exit code and output instead of looking started.
+- The record keeps the last 2000 lines or 256 KiB of output, as an automation run does. `status` shows the last 200 lines, and `output` takes `lines`.
+- `cwd` defaults to the tool's own working folder, which in a branch is that branch's worktree. The command gets the same environment as `bash`.
+- `list` shows the processes that the calling conversation started. `status`, `output` and `kill` accept any id in the project home, so a conversation can read a process it did not start.
+- An unknown id fails with `Unknown process: <id>`.
+- The process task's input holds the id and the command, so the panel names a row without reading a record.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -86,4 +186,78 @@ Questions for the user:
 - Does the `nohup` route through the bash tool already cover part of the need, because a backgrounded command survives the bash call but gives no status, no kill and no owner?
 
 Not checked: I did not read the e2e tests under `extensions/automations/test/`; I did not check how a process would be owned and cleaned up when a conversation concludes or the host restarts; the task holds no acceptance criteria, so there are none to test.
+
+Refinement in progress, #175901. Direction settled by the user: process tools only.
+
+Why the other half is closed before the work starts: commit 2f00f9fa8 ("Make automations a generic trigger and action extension", ULT-95.4) removed extensions/automations/agents/watcher.md, the FIRE/DONE script protocol and the per-script conversation. A background command is now one record: `automation create {name, trigger, action: {kind: 'script', command}}`, then `automation run`, then `runs` for its output and exit code (extensions/automations/README.md, "A fire" and "Commands"). So the "pure script automation" direction the description allowed is delivered, and ULT-21 keeps the process-tool direction.
+
+What the task gains from that: the premise "the only route puts an agent in the loop" no longer holds. The remaining gap is a handle on work started from a conversation. Today bash runs to its end (600 s default tripwire), `nohup cmd &` survives the call with no state, output or kill, and a `script` record needs a trigger (extensions/automations/engine.ts:414, "trigger is required"), so a one-off command needs an invented trigger and adds a row to the Automations panel.
+
+Refinement in progress, #175901. Lifetime settled by the user: a process stops on host close, on restart, and when its conversation concludes (option a of the lifetime card).
+
+What that means, from the code it reuses:
+- Host close: stop every process this host started, the way previews do (`extensions/instance/server.ts:252`, `host.onClose`).
+- Restart: stop what a previous host left, from the run's `pid` file, and record the run failed with the reason `stopped when the server restarted`, as the automations command action does (`extensions/automations/providers/script.ts`, `RESTART_REASON`; `extensions/automations/runner.ts`, `stopRecorded` and `running`).
+- Conclusion: stop the processes of a concluded conversation through the `OnConclude` extension point (`extensions/conversations/api.ts:96`), which previews use. This keeps a landed branch from leaving a process in a worktree that its landing removes.
+
+Refinement in progress, #175901. Card look settled by the user (option a): the mock at `/home/node/refine/ult-21/card.html` is the approved look of the `process` card.
+
+The card copies the Bash card's frame (`web/src/components/ai/tool.tsx`: `Tool`, `ToolHeader` with title, meta and a trailing action, `ToolContent`) and its terminal block: the tool name `process`, the command as the title, the meta `p1 · 12s` with the process id, the duration and the state word, a Kill icon button while the process runs, and for a stopped process the short state word in the meta with the reason in the first muted line of the body. Rendered at 1280 and 390 px: at phone width the long reason does not fit the header, so the header keeps the word and the body carries the reason. Approved from `/tmp/playwright-cli/c175901-card-desktop.png` and `c175901-card-phone.png`.
+
+Correction on my part: the user's earlier question about "the task site panel" asked about the Tasks panel in the right panel, not about this ledger task. That is a separate open point, asked next.
+
+Refinement in progress, #175901. Tasks panel settled by the user (option a): a new Processes group.
+
+The user's reason, in their words: they asked whether a process would be a durable task "to see if it was going to show in the sidebar" (the right panel). So the panel row is part of this task, not a follow-up.
+
+From the code: the panel lists the live durable task graph. `extensions/tasks/kinds.ts` gives each kind its group and words (the string `groups` array is the order), and `extensions/tasks/server.ts` `facts()` reads the name from the task's input. An unknown kind falls to the Background group under its raw kind name (`kinds.ts`, the final return). So the work adds `extensions/tasks/kinds.ts` and `extensions/tasks/server.ts` to the Files list, and each running process becomes a durable task of kind `processes.run` owned by the conversation that started it. The new group's order is between Scheduled and Background.
+
+Refinement in progress, #175901. Independent review done (subagent `refinement-review`). 12 minor evidence gaps, 1 gap, 3 answered by the code, 1 too-much, 3 marked for the user. Results:
+
+- 12 minor evidence gaps, one per criterion. Fixed: each check now names the value or the control that tells the behaviour from its absence. Criterion 1 adds the live pid, criterion 3 adds `output {lines: 5}` over 300 printed lines, criterion 5 keeps a second conversation's process alive as a control, criterion 6 says both pids are alive before the kill, criterion 9 counts the line the command appends, criterion 11 compares all three card states at desktop and phone width, criterion 13 reads the real task input, criterion 14 checks removal after both an exit and a kill.
+- Gap, host close: fixed. A new criterion says closing the host stops its processes, and a test proves the group is gone before the next host opens.
+- Safe restart: no change. `lib/process-group.ts` writes the leader's start time beside the pid file and refuses to signal a pid that no longer names it (`test/e2e/process-group.test.ts:169`), and the extension reuses `spawnGroup` and `stopGroup`.
+- Conclusion: fixed, and the files got smaller. The conclusion needs no `OnConclude` and no change to `extensions/conversations`: the process task is owned by the conversation, and `stopTree` in `extensions/conversations/server.ts` aborts every task of a concluded conversation, so the task's abort stops the group. `extensions/conversations` leaves the Files list.
+- Tool names, marked for the user: fixed as one tool `process` with the operations the user named, stated plainly, and the approval card names it so the user can change it.
+- Kill scope, marked for the user: fixed. The wording now says the process group, and a descendant that leaves the group (`setsid`) is a non-goal.
+- Card header, marked for the user: fixed. Decision 3 now describes the mock exactly: the state icon, the id, the elapsed time while it runs, the exit code when it ends, and for a stop the short state word in warning plus the reason in the first line of the body.
+- Tasks documentation: fixed. `extensions/tasks/README.md` joins the Files list, because it lists the panel's groups.
+- Output operation: fixed, folded into criterion 3.
+- Too much (the record's file names): fixed. The exact file names left the diagram and the Approach keeps the requirement: the output, the pid and the process's own exit code survive a crash.
+
+Refinement in progress, #175901. The user rejected the first draft's checks: six e2e tests are an anti-pattern. Their rule, in their words: "you need to test the functionality without espouring real-time weights and processes ... you can do a single n-to n test if needed to test the real functionality, but the rest should be fast tests."
+
+The rule for the criteria is now: each criterion is proved without a process and without a real wait. Read this way, and not as a request to move the e2e checks into the fast suite.
+
+What changed:
+- Criteria 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13 and 14 are fast tests. Each drives the extension with a fake process launcher and a temporary home: it names the value or the count that proves the behaviour (the pid, the exit code, the last five lines, the stop count, the reason string, the start count).
+- Criterion 11 is the single e2e test: a real command prints a line, the record holds it with the exit code, and a kill leaves nothing of its group alive.
+- Criteria 12 and 15 are observations: the card's look next to the approved mock, and the Tasks panel row with its elapsed time, then without it.
+- The restart rule no longer needs two hosts: a fast test opens over two records, one with its exit code written and one whose group is alive.
+- `docs/testing.md` does not change, so the conflict with its rule "no spawned processes (those go to a `test/e2e` folder)" is resolved: the fast suite spawns nothing.
+
+Design consequence, added to the draft's choices: the extension takes its process launcher as a parameter. The factory and the operations accept a launcher, and the default export passes the real one, so a fast test calls them with a fake and a temporary home.
+
+Approved by the user on 2026-12-13 in #175901.
+
+Rejected: pure script automation only, with no new tool, because the user chose process tools, and the script route already works as one record without an agent.
+Rejected: process tools plus a trigger-less `manual` script record, because the user chose process tools only.
+Rejected: a status-line chip and a panel of the extension's own, because the user chose the Tasks panel group and the card's Kill button instead.
+Rejected: six e2e tests for the checks, because the user directed that every rule is proved without a process and without a real wait, with one e2e test for the real path.
+Rejected: a process that outlives the host and is adopted at the next start, because the user chose to stop it at host close, on restart and on conclusion.
+Rejected: a home in `extensions/coding-tools`, because the extension gets its own record, card and lifetime rules.
+
+Refinement review (independent, on the first draft; the checks were re-checked after the user's rule):
+- Twelve evidence gaps, one per criterion. Fixed: each check names the value or the count that tells the behaviour from its absence (the pid, the exit code, the last five lines, the stop count, the reason string, the start count, and a control conversation in criteria 5 and 7).
+- Gap: host close had no criterion. Fixed: criterion 4.
+- Safe restart: no change. `lib/process-group.ts` writes the leader's start time beside the pid file and refuses to signal a pid that no longer names it (`test/e2e/process-group.test.ts:169`).
+- Conclusion: fixed. The conclusion goes through the process task that the conversation owns, and `stopTree` aborts it, so `extensions/conversations` is not touched.
+- Tool names: fixed. One tool, `process`, with the operations the user named.
+- Kill scope: fixed. The wording says the process group; a descendant that leaves it with `setsid` is a non-goal.
+- Card header: fixed. Decision 3 describes the mock exactly.
+- Tasks documentation: fixed. `extensions/tasks/README.md` is in the Files list.
+- Output operation: fixed. Criterion 3 proves `output` with a line count.
+- Too much, the record's file names: fixed. The diagram drops them; the Approach keeps the durability requirement.
+
+Approved look: `assets/ult-21/process-card.png` and `assets/ult-21/process-card-phone.png`.
 <!-- SECTION:NOTES:END -->

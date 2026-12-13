@@ -12,8 +12,9 @@ import type { Workspaces, workspaces } from './workspaces.ts'
 type Implementation = ReturnType<typeof workspaces>
 
 /**
- * What a landing gate receives about one submission. A gate reads its own state and answers; it must not change the
- * checkout or the lander's documents.
+ * What a landing gate receives about one submission. A gate reads its own state and answers. It must not change the
+ * submitted branch's worktree or the lander's documents. It may commit the target branch, as the Backlog record of an
+ * audit does: the lander reads the target after the gates, so that commit is in the base it merges onto.
  */
 export type LandingGateContext = {
   /** The submission's id in the lander's queue. */
@@ -64,8 +65,6 @@ export type WorkspaceService = {
    * list, and a gate that is missing when it must run is a technical error.
    */
   registerGate(id: string, gate: LandingGate): () => void
-  /** Make the project folder a Git repository with a first commit, so worktrees and landing work. */
-  setupGit(): Promise<void>
 }
 /** Worktrees and landing. Use `need` when required, `want` when optional. */
 export const WorkspacesApi = defineApi<WorkspaceService>()('workspaces')

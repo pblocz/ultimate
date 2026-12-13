@@ -25,9 +25,10 @@ export type LanderRowProps = {
 
 /**
  * A lander's row, in two lines: its name and the folder it serves, with when it last landed and its menu; then its
- * state word, how many submissions wait in its queue, and at the right the toggle that folds what it landed. Its name
- * is the conversation title without the `@`, so a lander of another repository reads `Lander /repo/src`. A click opens
- * it; the toggle is beside the conversation button, so a click on the toggle folds the list instead.
+ * state word (green `landing` while one of its submissions lands), how many submissions wait in its queue, and at the
+ * right the toggle that folds what it landed. Its name is the conversation title without the `@`, so a lander of
+ * another repository reads `Lander /repo/src`. A click opens it; the toggle is beside the conversation button, so a
+ * click on the toggle folds the list instead.
  */
 export function LanderRow({
   conversation,
@@ -46,6 +47,7 @@ export function LanderRow({
   const folder = rest.join(' ')
   const queued = queueOf(index, conversation.id)
   const at = lastLandedAt(index, conversation.id)
+  const word = landerWord(landing, state)
   return (
     <div
       className={cn(
@@ -84,11 +86,7 @@ export function LanderRow({
         </span>
         <span className="flex w-full min-w-0 items-center gap-2 pr-16 font-mono text-[10px] leading-4 text-muted-foreground">
           {/* It lands without a model run: its word says what it is doing now, not only its conversation state. */}
-          {landing ? (
-            <span className="shrink-0 text-brand">landing</span>
-          ) : (
-            <span className={cn('shrink-0', stateTone[state])}>{stateWord(state)}</span>
-          )}
+          <span className={cn('shrink-0', word.tone)}>{word.word}</span>
           {queued > 0 && <span className="shrink-0 text-foreground/80">queue {queued}</span>}
         </span>
       </button>
@@ -97,6 +95,36 @@ export function LanderRow({
     </div>
   )
 }
+
+/** Whether one of the lander conversation `id`'s submissions lands now. */
+export function landingOf(index: ReturnType<typeof useWorkspaceIndex>, id: number) {
+  return index.queue.some(
+    (item) => item.state === 'landing' && index.landerConversations[item.source] === id,
+  )
+}
+
+/**
+ * A lander's mark: pulsing green while it lands, else pulsing brand while it works or is busy, amber while it waits on
+ * the user, else idle.
+ */
+export const landerPresence = (
+  state: ConversationState,
+  busy: boolean,
+  landing: boolean,
+): Presence =>
+  landing
+    ? 'landing'
+    : state === 'working' || (busy && state === 'waits')
+      ? 'working'
+      : state === 'waits'
+        ? 'waiting'
+        : 'idle'
+
+/** Its second-line word and colour: green `landing` while a submission lands, else its state word as the state says. */
+export const landerWord = (landing: boolean, state: ConversationState) =>
+  landing
+    ? { word: 'landing', tone: 'text-success' }
+    : { word: stateWord(state), tone: stateTone[state] }
 
 /** How many submissions wait in the lander conversation `id`'s queue. */
 export function queueOf(index: ReturnType<typeof useWorkspaceIndex>, id: number) {

@@ -204,18 +204,21 @@ function chosenOf(question: Question, part: ReplyPart) {
 
 /**
  * One question of an answered card: folded to a line with its answer, or open with its text as Markdown and the chosen
- * option under it, as the card drew them while it was open.
+ * option under it, as the card drew them while it was open. `unanswered` is what the card says when the reply left
+ * this question out: `skipped` for a card that was sent, `not answered` for one that was dismissed.
  */
 function AnsweredQuestion({
   question,
   index,
   part,
+  unanswered,
   open,
   onOpen,
 }: {
   question: Question
   index: number
   part: ReplyPart | undefined
+  unanswered: string
   open: boolean
   onOpen: () => void
 }) {
@@ -233,7 +236,13 @@ function AnsweredQuestion({
         <span className="min-w-0 shrink truncate text-[13px] leading-snug text-foreground/85">
           {plainText(question.text)}
         </span>
-        <span className="ml-auto flex min-w-0 shrink-[2] items-center gap-1.5 font-mono text-[11px]">
+        <span
+          className={cn(
+            'ml-auto flex items-center gap-1.5 font-mono text-[11px]',
+            // An answer gives way to the question's text; the word for a question left out keeps its room.
+            part?.answer ? 'min-w-0 shrink-[2]' : 'shrink-0',
+          )}
+        >
           {part?.answer ? (
             <>
               <span className="shrink-0 text-brand">
@@ -245,7 +254,7 @@ function AnsweredQuestion({
               </span>
             </>
           ) : (
-            <span className="whitespace-nowrap text-muted-foreground/60">not answered</span>
+            <span className="whitespace-nowrap text-muted-foreground/60">{unanswered}</span>
           )}
         </span>
       </button>
@@ -282,7 +291,7 @@ function AnsweredQuestion({
               {part.answer}
             </div>
           ) : (
-            <p className="px-2.5 text-xs text-muted-foreground/70">Not answered.</p>
+            <p className="px-2.5 text-xs text-muted-foreground/70">{unanswered}</p>
           )}
         </div>
       </QuestionText>
@@ -292,27 +301,30 @@ function AnsweredQuestion({
 
 /**
  * A message that asked the user questions, once they answered or dismissed it: the questions stay with the chosen
- * option under each and the note, read from the message and its reply, so they draw again after a reload. A reply
- * that names no question keeps the plain text block the messages extension draws instead.
+ * option under each and the reply's words, read from the message and its reply, so they draw again after a reload.
+ * The card always draws: a reply that names no question marks every question `skipped` and keeps its words on the note
+ * row. A message that asked no question has no card here; the messages extension draws its plain reply instead.
  */
 export function MessageAnswered({ question, answer, settled, source }: AnsweredCard) {
   const now = useNow(60000)
   const questions = question.questions ?? []
   const dismissed = question.state === 'dismissed'
   const { parts, note } = replyOf(questions, answer.text)
-  const [open, setOpen] = useState<number | undefined>(questions.length === 1 ? 0 : undefined)
-  // A card answered before answers read by their number wrote the question into the reply: it keeps its text block.
-  const legacy = questions.some((item, index) => {
-    const words = parts[index]?.answer
-    return (
-      words !== undefined &&
-      (words.startsWith(`${item.text}: `) || words.startsWith(`${plainText(item.text)}: `))
-    )
-  })
-  // A message that asked no question keeps the plain reply text; so does a typed reply, which names no question.
-  if (legacy || !questions.length || (!dismissed && !parts.some((part) => part !== undefined)))
-    return null
-  const words = dismissed ? (answer.via ? answer.text.trim() : undefined) : note
+  // A one-question card opens on its answer when the reply gave it one; otherwise the card reads its lines the way
+  // the live summary read them while sending, each question with `skipped` and the words on the note row.
+  const [open, setOpen] = useState<number | undefined>(
+    questions.length === 1 && !dismissed && parts[0] !== undefined ? 0 : undefined,
+  )
+  if (!questions.length) return null
+  // A question the reply left out reads what the card's live summary read while sending, or why it was closed.
+  const unanswered = dismissed ? 'not answered' : 'skipped'
+  // The reply's words: the note line, or the whole reply when it names no question at all. A dismissal of your own
+  // says nothing here; @ultimate's keeps the reason it gave.
+  const words = dismissed
+    ? answer.via
+      ? answer.text.trim()
+      : undefined
+    : note || (parts.some((part) => part !== undefined) ? undefined : answer.text.trim())
   return (
     <div
       className="border-t border-border/60 px-3 py-2.5"
@@ -346,6 +358,7 @@ export function MessageAnswered({ question, answer, settled, source }: AnsweredC
               question={item}
               index={index}
               part={parts[index]}
+              unanswered={unanswered}
               open={open === index}
               onOpen={() => setOpen(open === index ? undefined : index)}
             />
@@ -353,7 +366,7 @@ export function MessageAnswered({ question, answer, settled, source }: AnsweredC
         ))}
       </div>
       {words && (
-        <p className="mt-1.5 flex gap-2 px-2.5 text-[13px] leading-relaxed">
+        <p data-answered-note className="mt-1.5 flex gap-2 px-2.5 text-[13px] leading-relaxed">
           <span className="shrink-0 font-mono text-[11px] text-muted-foreground">note</span>
           <span className="min-w-0 whitespace-pre-wrap text-foreground">{words}</span>
         </p>

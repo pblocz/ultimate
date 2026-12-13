@@ -66,8 +66,8 @@ Then:
    it and the page stops answering. It opens a window and prints its URL (the first free port from 4747, so not
    always 4747), where Get ready asks for a login and a model the first time.
 5. In a few sentences, using AGENTS.md "How work is organised", explain what I'll see: @ultimate in the first
-   sidebar row, the command palette, and branches doing the work. Then suggest a first prompt, such as "Walk me through how you
-   work" or a small real task in my project.
+   sidebar row, the command palette, and branches doing the work. Then suggest a first prompt: a small real task in
+   my project.
 
 Stop and ask me whenever a step needs my password, a login or a decision.
 ```
@@ -90,9 +90,11 @@ pnpm start          # Ultimate on its own repository; opens http://127.0.0.1:474
 cd ~/Projects/app && ultimate  # or Ultimate on one of your projects
 ```
 
-- **First start** on a machine shows Get ready: log in to a provider and choose a model. With the coding workflow on
-  (the default), Continue opens @ultimate, which offers inline setup cards, reads the project and writes the project's
-  first memories in conversation 1. A page opens the latest ordinary conversation, or the empty new-chat screen when there is none.
+- **First start** on a machine shows Get ready: log in to a provider and choose a model. Continue saves the model and
+  thinking level as the default, and with the coding workflow on (the default) opens @ultimate's conversation, empty,
+  with focus in its composer. Nothing follows it: no tour and no setup cards, so @ultimate reads your project when you
+  first type in it and records one `project-overview` memory. A page opens the latest ordinary conversation, or the
+  empty new-chat screen when there is none.
 - **Ordinary conversations** start from **New conversation** at the top of the sidebar. Each one has its own history
   and shares the workspace files. Its **Persona** button selects one of the agent definitions (or none), and the model
   button selects a model preset or a model, independently of the persona.
@@ -101,7 +103,9 @@ cd ~/Projects/app && ultimate  # or Ultimate on one of your projects
   `pi`, and so is logging out; already logged in to `pi`, you skip this step. Log in on each machine; never copy
   `~/.pi/agent/auth.json` between machines, since a token refresh on one revokes the other's copy.
 - **A folder with its own `.ultimate/`** asks once: its setup or your global one. Its extensions, agents, and skills
-  stay off until you choose it; @ultimate asks with an inline setup card during onboarding.
+  stay off until you choose it. The choice is in the Extensions panel, and **About this setup** there expands to the
+  chips and the `.ultimate/README.md` it would bring. The status line's **project setup** link opens that panel while
+  the choice is open.
 - **The Extensions panel** (right panel, or `Ctrl+K` → "Extensions…") lists every extension and turns it on or off
   live, for this project or everywhere, and can change the project choice.
 - On another machine: `ssh -L 4747:127.0.0.1:4747 <host>`, then open `http://127.0.0.1:4747`. Ultimate only listens on
@@ -191,8 +195,8 @@ stays docked on every surface, and the choice is durable: reloads, other tabs, a
 
 ## What to try
 
-- Start a new project with **Set up with @ultimate** on the Start here card in @ultimate's conversation (or Continue on the first-run Get ready page).
-  Choose setup on the inline cards, steer its reading, then start your first coordinator branch from the project's context.
+- Open @ultimate and type what you want done: on your first input it reads your project's `README.md`, `AGENTS.md`
+  and layout, and records one `project-overview` memory. Then start a coordinator branch from the project's context.
 - Ask it anything about this repository; watch tool calls, diffs, and thinking stream in.
 - "Build a surface for …" — a whole app with its UI, server actions, and the agent docked beside it; switch to it while
   it is being built.

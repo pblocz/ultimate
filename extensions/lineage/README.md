@@ -60,7 +60,7 @@ the project reads this one memory.
 
 Record durable decisions, facts, and lessons with `remember`, not with a `note` to @ultimate. Do not copy live settings or catalogue data into memory. If `codemode` is offered, use `ultimate.entries(id)` and `ultimate.search(text)` to read a conversation when you need its history.
 
-During coding onboarding, record the project's purpose, commands, architecture, and current state if project memory is available. Keep the user's instructions verbatim. Split long instructions across numbered memories if necessary. Record relevant user preferences separately. Write one batch. If a batch is refused, correct it before you retry.
+On the first input in a project, record its purpose, commands, architecture, and current state as one `project-overview` memory if project memory is available. Keep the user's instructions verbatim. Split long instructions across numbered memories if necessary. Record relevant user preferences separately. Write one batch. If a batch is refused, correct it before you retry.
 
 When `compact` is offered and the context is large or a phase ends, request compaction with any details to preserve. Then end the turn.
 
@@ -73,7 +73,7 @@ and `MemoryChip` open it on one memory.
 
 Use this procedure when the user asks for a project memory review. Ordinary chat does not require project memory.
 
-The first memories are written by @ultimate during onboarding with `remember`. Later, a review branch @ultimate
+The first memories are written by @ultimate with `remember` on its first input in a project. Later, a review branch @ultimate
 starts reads the memory, the project context, old conversations, the code and `git log`, and fact-checks each memory:
 still true, outdated (with evidence) or contradicted by a later decision. It proposes new ones with their source and
 date. It never writes memory. It lists the add, update and delete ops, each with a short reason, and asks the user with `ask_user` which ops to apply. It sends the approved ops as a `Decisions:` block with `conclude {text, wake: true}`. @ultimate applies them with one `remember` batch.

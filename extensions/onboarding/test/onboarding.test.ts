@@ -1,19 +1,14 @@
 /**
- * Onboarding's actions, settings and setup cards, checked where they run: over real files and a real harness. The
- * trust readers have their own file (`trust.test.ts`), and `onboarding-flow.test.ts` keeps the suite's full start.
+ * Onboarding's actions and settings, checked where they run: over real files and a real harness. The trust readers
+ * have their own file (`trust.test.ts`), and `onboarding-flow.test.ts` keeps the suite's full start.
  */
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
-import { fauxAssistantMessage } from '@earendil-works/pi-ai/providers/faux'
-import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
 import type { JsonObject } from '@earendil-works/pi-durable'
-import { expect, it, vi } from 'vitest'
-import { context } from '@ultimate/server/harness.ts'
+import { expect, it } from 'vitest'
 import { projectDecision } from '@ultimate/server/project-setup.ts'
 import { extensionHarness } from '@ultimate/test/extension-harness.ts'
 import { removeTemp, temp, until } from '@ultimate/test/helpers.ts'
-import { OnboardingWorkflow } from '../api.ts'
-import type { OnboardingWorkflowService } from '../api.ts'
 import onboarding, { actions, userActions } from '../server.ts'
 import { actionContext, fakeHost, info, onboardingHome, projectInfo } from './fixture.ts'
 
@@ -35,34 +30,11 @@ const projectFiles = {
     '---\nname: local-skill\ndescription: Project skill\n---\nInspect.',
 }
 
-/** The workflow onboarding provides to the coding workflow; a test overrides what it checks. */
-const workflow = (
-  overrides: Partial<OnboardingWorkflowService> = {},
-): OnboardingWorkflowService => ({
-  start: async () => ({ id: 7 }),
-  walkthrough: async () => ({ id: 7 }),
-  help: async () => ({ id: 7 }),
-  gitReason: async () => 'Not a Git repository',
-  setupGit: async () => {},
-  ...overrides,
-})
-
-it.concurrent('rejects malformed setup choices without writing settings or trust', async () => {
+it.concurrent('rejects malformed project and extension choices without writing settings or trust', async () => {
   const home = await onboardingHome({ files: projectFiles })
   const { host, calls } = fakeHost(home)
   const ctx = actionContext(host, 1)
   try {
-    const badFirstRun: unknown[] = [
-      {},
-      { extensions: { activity: 'yes' } },
-      { extensions: {}, local: 1 },
-      { extensions: { '': true } },
-      { extensions: { ' ': false } },
-    ]
-    for (const args of badFirstRun)
-      await expect(actions.applyFirstRun(args as JsonObject, ctx)).rejects.toThrow(
-        'Expected extensions as non-empty names to booleans, and local as a boolean if given',
-      )
     await expect(actions.decide({ local: 'yes' }, ctx)).rejects.toThrow('local must be a boolean')
     const badExtensions: unknown[] = [
       { name: 'diagrams', enabled: false, scope: 'universal' },
@@ -74,22 +46,6 @@ it.concurrent('rejects malformed setup choices without writing settings or trust
       await expect(actions.setExtension(args as JsonObject, ctx)).rejects.toThrow(
         'Expected name, enabled boolean, and scope project or user',
       )
-    const badCards: unknown[] = [{}, { card: 'arbitrary' }, { card: ['project'] }]
-    for (const args of badCards)
-      await expect(actions.help(args as JsonObject, ctx)).rejects.toThrow(
-        'Expected project or git card',
-      )
-    await expect(actions.start({ root: 0 }, ctx)).rejects.toThrow('Expected root id')
-    await expect(actions.start({ instructions: 4 }, ctx)).rejects.toThrow('Expected root id')
-    await expect(
-      actions.choose({ card: 'extensions', toolCallId: ' ', extensions: { activity: true } }, ctx),
-    ).rejects.toThrow('Expected card and toolCallId')
-    await expect(
-      actions.choose({ card: 'extensions', toolCallId: 'a', extensions: { ' ': true } }, ctx),
-    ).rejects.toThrow('Expected extensions as names to booleans')
-    await expect(
-      actions.choose({ card: 'project', toolCallId: 'a', local: 'yes' }, ctx),
-    ).rejects.toThrow('Expected extensions, project with local, or git with initialize')
     // Nothing was written, and the settings the project declared are untouched.
     expect(calls).toEqual({ enabled: [], decisions: [], reloads: 0 })
     expect(await readFile(join(home.projectRoot, '.ultimate/settings.json'), 'utf8')).toContain(
@@ -115,11 +71,11 @@ it.concurrent("shows an undecided project's setup, and takes the first run from 
   const ctx = actionContext(host)
   try {
     // Undecided: the project's own folders show, but nothing of it is applied.
-    expect(await actions.status(null, ctx)).toEqual({
+    const status = await actions.status(null, ctx)
+    expect(status).toEqual({
       firstRun: true,
       off: false,
       project: { config: true, decision: null, readme: 'Project setup.\n' },
-      user: { enable: [], disable: [] },
       adds: {
         agents: ['y'],
         skills: ['local-skill'],
@@ -129,8 +85,10 @@ it.concurrent("shows an undecided project's setup, and takes the first run from 
         disable: ['automations'],
       },
     })
+    // Only what the first run and the Extensions panel read: no first-run extension lists.
+    expect(Object.keys(status as object)).toEqual(['firstRun', 'off', 'project', 'adds'])
     expect(await actions.firstRunDone(null, ctx)).toEqual({ firstRun: false })
-    expect(await actions.status(null, ctx)).toMatchObject({ firstRun: false })
+    expect(await actions.status(null, actionContext(host))).toMatchObject({ firstRun: false })
     // `"onboarding": false` in the user's settings skips the first run with no marker at all.
     const other = await onboardingHome({ userSettings: { onboarding: false } })
     const off = fakeHost(other)
@@ -253,92 +211,9 @@ it.concurrent('reports a contract summary and its edges to the details panel', a
   await home.close()
 })
 
-it.concurrent('applies one setup card once and tells the agent once, even after an interrupted call', async () => {
-  const home = await onboardingHome({ files: projectFiles })
-  const opened = await home.open()
-  const record = await opened.harness.createConversation(
-    { ownership: { kind: 'ownerless' } },
-    context,
-  )
-  const conversation = (await opened.harness.conversation(record.id, context))!
-  const answer: FauxResponseFactory = () => {
-    home.faux.appendResponses([answer])
-    return fauxAssistantMessage('Noted.')
-  }
-  home.faux.setResponses([answer])
-  const { host, calls } = fakeHost(home, { services: { [OnboardingWorkflow.name]: workflow() } })
-  const ctx = actionContext(host, conversation.id)
-  const entries = async () =>
-    (await conversation.context(context)).entries.filter(
-      (entry) => entry.kind === 'onboarding.choice',
-    )
-  try {
-    const choice = {
-      card: 'extensions',
-      extensions: { messages: true, faux: false },
-      toolCallId: 'setup-1',
-    }
-    const receipts = await Promise.all([actions.choose(choice, ctx), actions.choose(choice, ctx)])
-    expect(receipts).toEqual([{ sent: true }, { sent: true }])
-    await opened.harness.waitForIdle(context)
-    const sent = await entries()
-    expect(sent).toHaveLength(1)
-    expect(sent[0].data).toEqual({
-      card: 'extensions',
-      toolCallId: choice.toolCallId,
-      summary: 'enabled messages; disabled faux',
-    })
-    expect(JSON.stringify(sent[0].model)).toContain(
-      'Setup choice (extensions): enabled messages; disabled faux',
-    )
-    // The same card, a different choice: a second tab loses.
-    await expect(
-      actions.choose({ ...choice, extensions: { messages: false, faux: true } }, ctx),
-    ).rejects.toThrow('already has a different choice')
-    expect(
-      JSON.parse(await readFile(join(home.userHome, '.ultimate/settings.json'), 'utf8')).extensions,
-    ).toMatchObject({ enable: ['messages'], disable: ['faux'] })
-    // The card applied the user's first run once.
-    expect(calls.enabled.filter((call) => call.scope === 'user')).toEqual([
-      { changes: { messages: true, faux: false }, scope: 'user' },
-    ])
-
-    // A call that fails after applying its setting and before admission is retried: one notification, not two.
-    const retry = { card: 'project', local: true, toolCallId: 'retry-project' }
-    const lookup = vi.spyOn(opened.harness, 'conversation').mockResolvedValueOnce(conversation)
-    const submit = vi
-      .spyOn(conversation, 'submit')
-      .mockRejectedValueOnce(new Error('Interrupted before notification'))
-    try {
-      await expect(actions.choose(retry, ctx)).rejects.toThrow('Interrupted before notification')
-    } finally {
-      submit.mockRestore()
-      lookup.mockRestore()
-    }
-    expect(projectDecision(home.projectRoot, home.userHome)).toBe(true)
-    expect(
-      (await entries()).filter(
-        (entry) =>
-          (entry.data as { toolCallId?: string } | undefined)?.toolCallId === retry.toolCallId,
-      ),
-    ).toHaveLength(0)
-    for (let attempt = 0; attempt < 2; attempt++)
-      expect(await actions.choose(retry as JsonObject, ctx)).toEqual({ sent: true })
-    await opened.harness.waitForIdle(context)
-    expect(
-      (await entries()).filter(
-        (entry) =>
-          (entry.data as { toolCallId?: string } | undefined)?.toolCallId === retry.toolCallId,
-      ),
-    ).toHaveLength(1)
-  } finally {
-    await home.close()
-  }
-})
-
 it.concurrent('writes extension choices in the scope asked, and adopts the project lists once chosen', async () => {
   const home = await onboardingHome({ files: projectFiles, userSettings: { custom: 'user' } })
-  const { host, calls } = fakeHost(home, { services: { [OnboardingWorkflow.name]: workflow() } })
+  const { host, calls } = fakeHost(home)
   const ctx = actionContext(host, 1)
   const userFile = join(home.userHome, '.ultimate/settings.json')
   const projectFile = join(home.projectRoot, '.ultimate/settings.json')
@@ -411,53 +286,9 @@ it.concurrent('writes extension choices in the scope asked, and adopts the proje
     const before = await readFile(userFile, 'utf8')
     expect(await actions.adoptProjectSetup(null, ctx)).toEqual({ ok: true })
     expect(await readFile(userFile, 'utf8')).toBe(before)
-    // The first run's choices in one step: extensions and the project decision, applied in one reload.
-    expect(
-      await actions.applyFirstRun({ extensions: { info: false, activity: true } }, ctx),
-    ).toEqual({
-      firstRun: false,
-    })
-    expect((await read(userFile)).extensions).toMatchObject({
-      enable: expect.arrayContaining(['activity']),
-      disable: expect.arrayContaining(['info']),
-    })
     // Letting the project go is recorded too.
     await actions.decide({ local: false }, ctx)
     expect(calls.decisions).toEqual([true, false])
-  } finally {
-    await home.close()
-  }
-})
-
-it.concurrent('offers each setup card only where it applies', async () => {
-  const home = await onboardingHome({ files: projectFiles })
-  const { host } = fakeHost(home, {
-    services: {
-      [OnboardingWorkflow.name]: workflow({ gitReason: async () => undefined }),
-    },
-  })
-  const tool = onboarding(host).tools!.find((candidate) => candidate.name === 'setup')!
-  // Deferred: only a definition that names `setup` in its tools gets it, so an ordinary chat cannot show a card.
-  expect(tool.deferred).toBe(true)
-  const run = (card: 'extensions' | 'project' | 'git') =>
-    tool.execute({ card }, {} as never, undefined as never)
-  try {
-    // An undecided project with a `.ultimate/` folder is offered, with the names it would add.
-    expect(JSON.stringify(await run('project'))).toContain('undecided')
-    // A folder it can isolate needs no Git card; one it cannot gets the reason to show.
-    await expect(run('git')).rejects.toThrow('already isolatable')
-    const stuck = onboarding(
-      fakeHost(home, { services: { [OnboardingWorkflow.name]: workflow() } }).host,
-    ).tools!.find((candidate) => candidate.name === 'setup')!
-    expect(
-      JSON.stringify(await stuck.execute({ card: 'git' }, {} as never, undefined as never)),
-    ).toContain('Not a Git repository')
-    expect(JSON.stringify(await run('extensions'))).toContain('Choose recommended extensions')
-    await actions.decide({ local: false }, actionContext(host))
-    await expect(run('project')).rejects.toThrow('already decided')
-    // Absence is checked independently of the remembered project decision.
-    await rename(join(home.projectRoot, '.ultimate'), join(home.dir, 'setup-backup'))
-    await expect(run('project')).rejects.toThrow('no .ultimate/ setup')
   } finally {
     await home.close()
   }
@@ -477,7 +308,6 @@ it.concurrent('shows the project replacement and takes a choice over an unreadab
         replaces: 'builtin',
       }),
     ],
-    services: { [OnboardingWorkflow.name]: workflow() },
   })
   const ctx = actionContext(host)
   try {
@@ -546,16 +376,21 @@ it('applies the choice to the running system: its setup, its skills and its own 
 
 it.concurrent('keeps the choices only the user makes away from the agent', () => {
   // The server refuses these to an agent's call (server/extensions.ts); this list is onboarding's side of it.
-  expect(userActions).toEqual([
-    'start',
-    'dismiss',
-    'walkthrough',
-    'help',
-    'choose',
-    'decide',
-    'setExtension',
+  expect(userActions).toEqual(['decide', 'setExtension', 'adoptProjectSetup', 'firstRunDone'])
+})
+
+it.concurrent('registers no coding onboarding: no setup flow action and no setup tool', () => {
+  const tools = onboarding({} as never).tools ?? []
+  // A deferred `setup` tool drew the setup cards; without it no agent can show one.
+  expect(tools.map(({ name }) => name)).toEqual([])
+  // The actions of the coding flow are gone, and the generic ones stay.
+  expect(Object.keys(actions).toSorted()).toEqual([
     'adoptProjectSetup',
-    'applyFirstRun',
+    'decide',
+    'details',
+    'extensions',
     'firstRunDone',
+    'setExtension',
+    'status',
   ])
 })

@@ -18,7 +18,7 @@ import { implementAction } from '@ultimate/lib/actions.ts'
 import { hostDefault } from '@ultimate/lib/agents.ts'
 import type { ActionInput } from '@ultimate/lib/actions.ts'
 import { git } from 'ultimate-project-git-support/run'
-import { empty, isolatable, noCommit, noRepository } from 'ultimate-project-git-support/checkout'
+import { empty, isolatable } from 'ultimate-project-git-support/checkout'
 import type { ActionContext } from '@ultimate/server/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { ConversationsApi, Release } from '@ultimate/ext/conversations/api.ts'
@@ -43,7 +43,6 @@ import { workspaceChildOperations, workspaceNotReady, workspacePersona } from '.
 import { PersonaApplication } from '@ultimate/shared/persona-application.ts'
 export const order = -200
 export const docs = [Workspaces, GateRecord]
-export const userActions = ['setupGit']
 const finish = (value: unknown) => ({
   output: [{ type: 'text' as const, text: JSON.stringify(value) }],
 })
@@ -52,16 +51,6 @@ function workspaceId(args: ActionInput<{ id: number }>) {
   if (typeof id !== 'number' || !Number.isSafeInteger(id) || id < 1)
     throw new Error('Expected a workspace conversation id')
   return id as ConversationId
-}
-async function setupGit(host: ExtensionHost) {
-  const checkout = await isolatable(host.projectRoot)
-  if (!('reason' in checkout)) return
-  if (!(await empty(host.projectRoot)))
-    throw new Error('This folder has files; ask the agent to choose what the first commit holds')
-  if (checkout.reason === noRepository) await git(host.projectRoot, 'init')
-  else if (checkout.reason !== noCommit) throw new Error(checkout.reason)
-  await git(host.projectRoot, 'commit', '--allow-empty', '--message', 'Initial commit')
-  await workspaces(host).standLander(context)
 }
 
 export const actions = {
@@ -107,9 +96,9 @@ export const actions = {
     return { id }
   },
   /**
-   * Why the project cannot start isolated conversations, if it cannot, and whether its folder is still empty, so
-   * `setupGit` can make the first commit. Once it can, the project's lander is stood if it has none yet, so a first
-   * commit made in a conversation brings the lander without a restart.
+   * Why the project cannot start isolated conversations, if it cannot, and whether its folder is still empty. Once it
+   * can, the project's lander is stood if it has none yet, so a first commit made in a conversation brings the lander
+   * without a restart.
    */
   isolation: implementAction(IsolationAction, async (_args, { host }) => {
     const checkout = await isolatable(host.projectRoot)
@@ -120,14 +109,6 @@ export const actions = {
       await workspaces(host).standLander(context)
     return {}
   }),
-  /**
-   * Make an empty folder isolatable: `git init` where there is no repository, then an empty first commit. A folder
-   * with files needs judgement about what to commit, so it is left to an agent.
-   */
-  async setupGit(_args: JsonValue, { host }: ActionContext) {
-    await setupGit(host)
-    return {}
-  },
   info: implementAction(InfoAction, (args, { host }) =>
     workspaces(host).info(workspaceId(args), context),
   ),
@@ -148,7 +129,6 @@ export default function workspaceExtension(host: ExtensionHost) {
     ...gatesService(host),
     git,
     doc: Workspaces,
-    setupGit: () => setupGit(host),
   })
   host.implement(ChildOperations, workspaceChildOperations(service))
   host.implement(PersonaApplication, workspacePersona(service, host))

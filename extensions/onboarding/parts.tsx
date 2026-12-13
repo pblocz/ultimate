@@ -3,10 +3,6 @@ import { cn, useAction, useSystem } from '@/sdk'
 import type { ExtensionInfo, SystemInfo } from '@/sdk'
 import { ExtensionsAction } from './refs.ts'
 
-/** The Extensions panel's setup entry point; the overlay routes it to @ultimate, not a dialog. */
-export const projectDialog = 'onboarding.project'
-/** The start page's Isolated switch entry point; the overlay routes it to @ultimate. */
-export const gitDialog = 'onboarding.git'
 /** ⌘K Get ready…: the first run again, whatever the recorded state. */
 export const firstRunDialog = 'onboarding.first-run'
 

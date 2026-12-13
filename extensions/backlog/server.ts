@@ -20,7 +20,8 @@ import { strEnum } from '@ultimate/lib/schema.ts'
 import type { ActionContext } from '@ultimate/server/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { isMap, isScalar, parseDocument } from 'yaml'
-import { AUDIT_GATE, AuditAnchor, AuditReports, auditGate, ClosingAudits } from './audit.ts'
+import { AUDIT_GATE, AuditAnchor, AuditReports, auditGate, auditRun, ClosingAudits, keepFindings, keepVerdict } from './audit.ts'
+import type { AuditRecord } from './audit.ts'
 import {
   AddMilestoneAction,
   ArchiveTaskAction,
@@ -752,6 +753,62 @@ async function closeTask(
   return { ...result, status }
 }
 
+/** Who writes the record of a landing audit: the author that the comment of a task names. */
+const AUDIT_AUTHOR = 'landing-audit'
+
+/**
+ * The record writer: append `input.text` to the comments of task `input.task` as `landing-audit`, and commit only its
+ * file. A write that the ledger cannot commit puts the task file and its index entry back, so the ledger stays as it was.
+ */
+async function recordAudit(source: Source, input: AuditRecord) {
+  const { root } = await locate(source.run, source.host)
+  await ledgerConfig(root)
+  const task = await viewTask(source, root, input.task)
+  const file = resolve(dirname(root), task.path)
+  // The write path leaves pre-existing changes out of its commit. Do not edit a file it cannot commit.
+  if ((await changedPaths(source, root, file)).size)
+    throw new Error('The task file has uncommitted changes.')
+  const before = await readFile(file, 'utf8')
+  try {
+    await write(source, {
+      run: async (backlog) => ({
+        stdout: await backlog(
+          'task',
+          'edit',
+          input.task,
+          '--comment',
+          input.text,
+          '--comment-author',
+          AUDIT_AUTHOR,
+        ),
+        file,
+      }),
+      subject: () => `Ledger: record audit #${input.audit} of ${input.task}`,
+    })
+  } catch (error) {
+    await restore(source, file, before)
+    throw error
+  }
+}
+
+/**
+ * Put `file` back as it was and take it out of the index. The record fails already, and its own message says why: a
+ * restore that fails as well changes nothing that the caller could report.
+ */
+async function restore(source: Source, file: string, before: string) {
+  try {
+    await writeFile(file, before)
+    await source.run('git', ['reset', '--quiet', '--', file], dirname(file))
+  } catch {
+    // A ledger that cannot take the record cannot take the restore either.
+  }
+}
+
+/** The record writer of the landing audit, as the gate takes it: bound to `host` and to the gate's signal. */
+export function auditRecorder(host: Host, signal?: AbortSignal) {
+  return (input: AuditRecord) => recordAudit(toolSource(host, signal), input)
+}
+
 const describe = ({ subject, ledger, checkout, branch, commit }: WriteResult) =>
   commit
     ? `${subject} in ${ledger}; committed ${commit} in ${checkout} on ${branch}.`
@@ -1072,6 +1129,12 @@ export default function backlogExtension(host: ExtensionHost) {
           branchTask((await host.harness().snapshot(BranchSettingsDoc, id, ctx))?.task),
         task: (id, signal) => ledgerTask(toolSource(host, signal), id),
         workflow: () => workflowOf(host),
+        workspace: async (id, ctx) =>
+          (await host.need(WorkspacesApi).get(id, ctx))?.path,
+        audit: auditRun(host),
+        record: (input, signal) => auditRecorder(host, signal)(input),
+        findings: (report, landing, ctx) => keepFindings(host, report, landing, ctx),
+        keep: (verdict, landing, ctx) => keepVerdict(host, verdict, landing, ctx),
       }),
     )
     unregister = [setting, gate].filter((remove) => remove !== undefined)

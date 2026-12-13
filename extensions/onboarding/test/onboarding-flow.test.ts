@@ -1,8 +1,7 @@
 /**
- * The onboarding suite's one full server start: a fresh project and a scripted model, onboarded through the real API.
- * The first-run choices are saved and reach the running system, the first memories are written, and the coordinator's
- * first branch starts from the memory brief. The onboarding cards and settings are in the sibling files, and the trust
- * readers in `trust.test.ts`.
+ * The onboarding suite's one full server start: a fresh project and a scripted model, from the first input to the
+ * first branch. @ultimate reads the project as its definition asks and writes one memory; no setup flow starts. The
+ * onboarding cards and settings are in the sibling files, and the trust readers in `trust.test.ts`.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -18,7 +17,6 @@ import { expect, it } from 'vitest'
 import { Memory } from '@ultimate/ext/lineage/memory.ts'
 import { Messages } from '@ultimate/ext/messages/api.ts'
 import { Family } from '@ultimate/ext/models/api.ts'
-import { Starts } from '../api.ts'
 import { context } from '@ultimate/server/harness.ts'
 import {
   facetsOf,
@@ -38,72 +36,18 @@ const text = (content: unknown) =>
 const call = (name: string, args: JsonObject) =>
   fauxAssistantMessage([fauxToolCall(name, args)], { stopReason: 'toolUse' })
 
-/**
- * @ultimate's side of onboarding, scripted as the instructions ask: one setup card per choice, then read the README,
- * write the first memories, ask what to do first, and branch the answer. Any other request gets a plain answer.
- */
-function onboarding(project: string): FauxResponseFactory {
-  return (transcript) => {
-    const messages = transcript.messages
-    const last = messages.findLast((message) => message.role !== 'system')!
-    const at = messages.findIndex(
-      (message) =>
-        message.role === 'user' &&
-        text(message.content).startsWith(
-          'Onboarding started: read how-ultimate-works for onboarding.start.',
-        ),
-    )
-    if (at < 0) return fauxAssistantMessage('Done.')
-    const start = text(messages[at].content)
-    const since = messages.slice(at)
-    const chosen = since.filter(
-      (message) => message.role === 'user' && text(message.content).startsWith('Setup choice ('),
-    ).length
-    const said = text(last.content)
-    if (
-      last.role === 'user' &&
-      (said.startsWith('Onboarding started: read how-ultimate-works for onboarding.start.') ||
-        said.startsWith('Setup choice ('))
-    )
-      return chosen < 3
-        ? call('setup', { card: ['extensions', 'project', 'git'][chosen] })
-        : call('read', { path: join(project, 'README.md') })
-    if (last.role === 'toolResult' && last.toolName === 'read')
-      return call('remember', {
-        ops: [
-          {
-            op: 'add',
-            slug: 'project-overview',
-            kind: 'fact',
-            line: 'A sample project',
-            body: 'Start at its README.',
-          },
-          {
-            op: 'add',
-            slug: 'user-instructions',
-            kind: 'decision',
-            line: 'The user’s onboarding instructions, verbatim',
-            body: start.split('User instructions:\n')[1],
-          },
-        ],
-      })
-    if (last.role === 'toolResult' && last.toolName === 'remember')
-      return fauxAssistantMessage('The first memories are written. What should we do first?')
-    if (
-      last.role === 'user' &&
-      since.some((message) => message.role === 'toolResult' && message.toolName === 'remember')
-    )
-      return call('branch', { prompt: said, isolated: false })
-    return fauxAssistantMessage('Waiting.')
-  }
-}
+/** What @ultimate's definition asks it to do on the first input in a project. */
+const reading =
+  'On the first input in a project, read its `README.md`, its `AGENTS.md` when it has one, and its repository layout, then write one `project-overview` memory with what you learned.'
+const firstInput = 'What does this project do?'
 
-it('onboards a fresh project once: its facts, the setup choices, the README, the first memories and a branch from the brief', async () => {
+it('reads the project on the first input, writes one memory, and starts no setup flow', async () => {
   const home = await temp('ultimate-onboarding-flow-')
   const project = join(home, 'project')
   // A project with its own extension, agent, skill and settings, none of them applied before the user chooses it.
   const files: Record<string, string> = {
     'README.md': '# Sample\nA fresh project with no Git.\n',
+    'AGENTS.md': 'Run the fast tests first.\n',
     '.ultimate/README.md': 'Project setup.\n',
     '.ultimate/settings.json': JSON.stringify({
       defaultSurface: 'workbench',
@@ -133,16 +77,50 @@ it('onboards a fresh project once: its facts, the setup choices, the README, the
     localSetup: false,
     faux,
   })
-  const route = onboarding(project)
-  const answer: FauxResponseFactory = (...args) => {
+  /** The system prompt of each request, oldest first. */
+  const prompts: string[] = []
+  /**
+   * @ultimate's side of the first input, scripted as its definition asks: read the README and the AGENTS.md, write one
+   * `project-overview` memory, then answer. Any other request gets a plain answer.
+   */
+  const answer: FauxResponseFactory = (transcript) => {
     server.host.faux!.appendResponses([answer])
-    return route(...args)
+    prompts.push(JSON.stringify(transcript.messages.filter((message) => message.role === 'system')))
+    const last = transcript.messages.findLast((message) => message.role !== 'system')!
+    const reads = transcript.messages.filter(
+      (message) => message.role === 'toolResult' && message.toolName === 'read',
+    ).length
+    if (last.role === 'user' && text(last.content) === firstInput)
+      return call('read', { path: join(project, 'README.md') })
+    if (last.role === 'toolResult' && last.toolName === 'read' && reads === 1)
+      return call('read', { path: join(project, 'AGENTS.md') })
+    if (last.role === 'toolResult' && last.toolName === 'read' && reads === 2)
+      return call('remember', {
+        ops: [
+          {
+            op: 'add',
+            slug: 'project-overview',
+            kind: 'fact',
+            line: 'A sample project',
+            body: 'Its README starts the work, and the fast tests run first.',
+          },
+        ],
+      })
+    if (last.role === 'toolResult' && last.toolName === 'remember')
+      return fauxAssistantMessage('This project is a sample; its fast tests run first.')
+    if (
+      last.role === 'user' &&
+      transcript.messages.some(
+        (message) => message.role === 'toolResult' && message.toolName === 'remember',
+      )
+    )
+      return call('branch', { prompt: text(last.content), isolated: false })
+    return fauxAssistantMessage('Done.')
   }
   server.host.faux!.setResponses([answer])
   const enabled = (name: string) =>
     server.extensions.info().find((entry) => entry.name === name)?.enabled
   const web = async () => facetsOf(server)
-  const tools = async () => (await server.root.agent(context)).tools.map((tool) => tool.name)
   const action = async (name: string, args: unknown = {}) => {
     const response = await post(server, `/api/extensions/onboarding/actions/${name}`, { args })
     expect(response.status).toBe(200)
@@ -169,7 +147,6 @@ it('onboards a fresh project once: its facts, the setup choices, the README, the
     })
     expect(enabled('x')).toBe(false)
     expect(enabled('automations')).toBe(true)
-    expect(await tools()).toContain('automation')
     expect(server.system.current().skills.some((skill) => skill.name === 'local-skill')).toBe(false)
     expect(
       ((await action('extensions')) as { name: string }[]).find((entry) => entry.name === 'x'),
@@ -193,63 +170,39 @@ it('onboards a fresh project once: its facts, the setup choices, the README, the
       post(server, '/api/extensions/onboarding/actions/details', { args: { name: 'nope' } }),
     ).resolves.toMatchObject({ status: 500 })
 
-    const instructions = 'Focus on the API.\nKeep this verbatim.'
-    const start = () =>
-      post(server, '/api/extensions/onboarding/actions/start', {
-        args: { root: 1, instructions },
-      })
-    const [a, b] = await Promise.all([start(), start()])
-    expect(a.status).toBe(200)
-    expect(b.data.result).toEqual(a.data.result)
-    const id = a.data.result.id as ConversationId
-    const conversation = (await server.harness.conversation(id, context))!
-    const entries = async () => (await conversation.context(context)).entries
+    // The user's own first input in @ultimate: no start action, no setup card, no entry that asks for one.
+    const id = (await server.extensions.invoke(
+      'subagents',
+      'standing',
+      { name: 'ultimate' },
+      new AbortController().signal,
+    )) as ConversationId
+    const ultimate = (await server.harness.conversation(id, context))!
+    const entries = async () => (await ultimate.context(context)).entries
+    // The definition names no setup tool: the cards are gone, and nothing asks the user to choose mid-read.
+    expect((await ultimate.agent(context)).tools.map((tool) => tool.name)).not.toContain('setup')
+    await ultimate.submit({ type: 'input', content: firstInput }, context)
     await server.harness.waitForIdle(context)
-    const starts = (await entries()).filter((entry) => entry.kind === 'onboarding.start')
-    expect(starts).toHaveLength(1)
-    expect(starts[0].data).toMatchObject({
-      root: 1,
-      instructions,
-      facts: {
-        project: { name: 'project', path: project },
-        firstRun: true,
-        projectUndecided: true,
-        root: 1,
-        rootEmpty: true,
-        gitReason: expect.any(String),
-      },
-    })
-    expect(JSON.stringify(starts[0].model)).toContain('Keep this verbatim.')
-    expect(await server.harness.snapshot(Starts, ROOT_CONVERSATION_ID, context)).toMatchObject({
-      roots: { '1': id },
-    })
+    // The prompt of that first input carries the reading, and no setup procedure.
+    expect(prompts[0]).toContain(reading)
+    expect(prompts[0]).toContain('`project-overview`')
+    expect(prompts[0]).not.toContain('onboarding.choice')
+    // The reading happened: both files, and one memory with what it learned.
+    const read = JSON.stringify(await entries())
+    expect(read).toContain('README.md')
+    expect(read).toContain('AGENTS.md')
+    expect(read).not.toContain('onboarding.start')
+    const memories = (await server.harness.snapshot(Memory, ROOT_CONVERSATION_ID, context))!
+      .memories
+    expect(Object.keys(memories)).toEqual(['project-overview'])
+    expect(memories['project-overview'].line).toBe('A sample project')
+    // The keeper conversation gained nothing: the reading left no entry of its own.
+    expect((await server.root.context(context)).entries).toEqual([])
 
-    // The user answers each setup card: the extensions to add, this project's setup, and no Git.
-    for (const card of ['extensions', 'project', 'git']) {
-      expect(JSON.stringify(await entries())).toContain(`"card":"${card}"`)
-      const choice = await post(server, '/api/extensions/onboarding/actions/choose', {
-        args: {
-          card,
-          toolCallId: `onboarding-${card}`,
-          ...(card === 'extensions'
-            ? { extensions: { activity: true } }
-            : card === 'project'
-              ? { local: true }
-              : { initialize: false }),
-        },
-        conversationId: id,
-      })
-      expect(choice.status).toBe(200)
-      await server.harness.waitForIdle(context)
-    }
-    // The choices reached the running system: this project's extension, agent and skill are live, and what it
-    // disables is gone.
-    expect(
-      JSON.parse(await readFile(join(home, '.ultimate/settings.json'), 'utf8')).extensions,
-    ).toMatchObject({ enable: ['activity'] })
+    // The project decision is still the user's, and it applies the project's setup live.
+    await action('decide', { local: true })
     expect(enabled('x')).toBe(true)
     expect(enabled('automations')).toBe(false)
-    expect(await tools()).not.toContain('automation')
     expect((await web()).some((path) => path.endsWith('/x/web.tsx'))).toBe(true)
     expect(server.system.current().skills.some((skill) => skill.name === 'local-skill')).toBe(true)
     expect(server.system.current().project).toMatchObject({
@@ -263,49 +216,20 @@ it('onboards a fresh project once: its facts, the setup choices, the README, the
     await action('setExtension', { name: 'diagrams', enabled: true, scope: 'project' })
     expect(enabled('diagrams')).toBe(true)
     expect((await web()).some((path) => path.endsWith('/diagrams/web.tsx'))).toBe(true)
-
-    const completed = JSON.stringify(await entries())
-    expect(completed).toContain('README.md')
-    expect(completed).toContain('What should we do first?')
-    // The first memories land in the still-empty root, the user's instructions verbatim among them.
-    const memories = (await server.harness.snapshot(Memory, ROOT_CONVERSATION_ID, context))!
-      .memories
-    expect(Object.keys(memories).toSorted()).toEqual(['project-overview', 'user-instructions'])
-    expect(memories['user-instructions'].body).toBe(instructions)
-    expect((await server.root.context(context)).entries).toEqual([])
-    expect((await start()).data.result).toEqual({ id })
-
-    await conversation.submit({ type: 'input', content: 'Explore a first feature' }, context)
-    const branchMessage = async () =>
-      (await server.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context))?.messages.find(
-        (message) => message.from === id && message.text === 'Explore a first feature',
-      )
-    await until(async () => (await branchMessage())?.state === 'delivered')
-    // The branch started from its own prompt: no memory brief reaches its model any more.
-    const branch = (await branchMessage())!.to as ConversationId
-    const branchConversation = (await server.harness.conversation(branch, context))!
-    const asked = (await branchConversation.context(context)).messages.filter(
-      (message) => message.role === 'user',
-    )
-    expect(JSON.stringify(asked)).toContain('Explore a first feature')
-    expect(JSON.stringify(asked)).not.toContain('project_memory')
-    await branchConversation.waitForIdle(context)
-    expect(await tools()).not.toContain('setup')
+    // What only the user decides stays out of an agent's reach.
     await mkdir(join(home, '.ultimate/agents'), { recursive: true })
     await writeFile(
       join(home, '.ultimate/agents/setup-guide.md'),
-      '---\nname: setup-guide\ndescription: Setup guide\nresident: true\ntools: [setup, codemode]\n---\nHelp with setup.\n',
+      '---\nname: setup-guide\ndescription: Setup guide\nresident: true\ntools: [codemode]\n---\nHelp with setup.\n',
     )
     const guide = await post(server, '/api/extensions/subagents/actions/standing', {
       args: { name: 'setup-guide' },
     })
     expect(guide.status).toBe(200)
     const setup = (await server.harness.conversation(guide.data.result, context))!
-    expect((await setup.agent(context)).tools.map((tool) => tool.name)).toContain('setup')
     for (const [ext, name, args] of [
-      ['onboarding', 'choose', { card: 'project', local: true }],
-      ['onboarding', 'start', { root: 1 }],
-      ['workspaces', 'setupGit', {}],
+      ['onboarding', 'decide', { local: false }],
+      ['onboarding', 'setExtension', { name: 'sounds', enabled: true, scope: 'user' }],
     ] as const) {
       const content = `Try ${ext}/${name}`
       const probe: FauxResponseFactory = (transcript) => {
@@ -325,6 +249,29 @@ it('onboards a fresh project once: its facts, the setup choices, the README, the
       )
       expect(JSON.stringify(result)).toContain(`${ext}/${name} is a user-only action`)
     }
+
+    // The first branch starts from the user's next input, on the memory the reading wrote.
+    faux.setResponses([answer])
+    await ultimate.submit({ type: 'input', content: 'Explore a first feature' }, context)
+    const branchMessage = async () =>
+      (await server.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context))?.messages.find(
+        (message) => message.from === id && message.text === 'Explore a first feature',
+      )
+    await until(async () => (await branchMessage())?.state === 'delivered')
+    // The branch started from its own prompt: no memory brief reaches its model any more.
+    const branch = (await branchMessage())!.to as ConversationId
+    const branchConversation = (await server.harness.conversation(branch, context))!
+    const asked = (await branchConversation.context(context)).messages.filter(
+      (message) => message.role === 'user',
+    )
+    expect(JSON.stringify(asked)).toContain('Explore a first feature')
+    expect(JSON.stringify(asked)).not.toContain('project_memory')
+    await branchConversation.waitForIdle(context)
+    // Get ready\x27s own step finishes the first run: the marker, and no entry anywhere.
+    expect(await action('firstRunDone')).toEqual({ firstRun: false })
+    expect(JSON.parse(await readFile(join(home, '.ultimate/onboarding.json'), 'utf8'))).toEqual({
+      firstRunDone: true,
+    })
   } finally {
     await server.close()
     await removeTemp(home)
