@@ -4,7 +4,7 @@ title: Shorten onboarding to Get ready
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:58:53Z'
-updated_date: '2026-12-13T04:20:17Z'
+updated_date: '2026-12-13T04:27:15Z'
 labels: []
 milestone: m-7
 dependencies:
@@ -242,4 +242,6 @@ Checks: `pnpm check` passes (format, lint, types, `node scripts/deps.ts` with `o
 - Continue opens @ultimate through the coordinator's open action, which creates the standing conversation when the machine has none yet. On a fresh machine the conversation does not exist before a click, so criterion 2's "opens @ultimate's conversation" needed that creation. Without a standing coordinator the view stays where it is, as the plan says, and the run is recorded either way.
 - Tests outside the plan's file list that changed for the same removal: `extensions/side-chat/test/side-chat.test.ts` (its tracked-tool list drops `setup`), `test/web/landing.test.ts` (above), plus three new fast tests for criteria 3, 4, 7, 10, 11 and 14.
 - `extensions/coding-workflow/test/web/onboarding-removed.test.ts` mocks `@/sdk`, `@/sdk/client` and `@/sdk/reads`, because the real client reads `location` outside a browser.
+
+Mutation, commit 8970e2ead: `pnpm test:mutation --mutate extensions/onboarding/server.ts --testFiles extensions/onboarding/test/onboarding.test.ts`, incremental on, 4m46s: 177 killed, 71 survived, 4 no coverage, 0 timeout, 0 error, score 70.24%. Every survivor sits in code this branch kept unchanged (agent and skill discovery in `adds()`, `declared()`, the extension README sentence and the message string literals of `extensions()` and `details()`). Five survivors are reported on the changed `userActions` line with `coveredBy: []` although all nine tests ran; setting `userActions` to `[]` by hand fails the test that asserts it, so the runner records no coverage for that module-level constant. Nothing else in the branch changes a source file outside markdown.
 <!-- SECTION:NOTES:END -->
