@@ -35,7 +35,7 @@ undefined. `host.catalogue()` and codemode's `ultimate.catalogue()` list each AP
 missing providers and the dependency cycles (each a sorted group of extensions that depend on each other in a cycle).
 
 An **extension point** is how a lower extension calls up without depending on a higher one: it declares the contract
-in its own `api.ts` as `defineApi<Service>()('<folder>.<point>')` (for example `conversations.trees`) and `want`s it;
+in its own `api.ts` as `defineApi<Service>()('<folder>.<point>')` (for example `messages.workflow`) and `want`s it;
 the higher extension imports that token and `implement`s it. The catalogue counts every edge toward the contract's
 owner, the extension its name starts with: consumers depend on it, and so does a point's provider. A point's row
 carries `owner` and lists its provider; the owner wanting its own point depends on nothing, so the dependency keeps

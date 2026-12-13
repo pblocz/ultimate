@@ -7,6 +7,7 @@ import { Subagents } from '@ultimate/ext/subagents/api.ts'
 import { join, resolve } from 'node:path'
 import { obj } from '@earendil-works/pi-schema'
 import type { Models, JsonObject } from '@earendil-works/pi-ai'
+import { defineDoc } from '@earendil-works/pi-durable'
 import type { ConversationId, EntryId, TaskId, ToolRegistration } from '@earendil-works/pi-durable'
 import { AssistantMessageEventStream } from '@earendil-works/pi-ai/utils/event-stream'
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
@@ -23,7 +24,6 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { context } from '@ultimate/server/harness.ts'
 import { Metadata } from '@ultimate/server/metadata.ts'
 import { Overview } from '../overview.ts'
-import type { TreesService } from '../api.ts'
 import {
   exchangeMessages,
   generateSummary,
@@ -228,16 +228,19 @@ const held = (gate: Promise<void>, signal: AbortSignal) =>
       signal.addEventListener('abort', () => fail(new Error('Closed')), { once: true }),
     ),
   ])
-async function launch(subagents = false, initialIntent = false, root = false, branch = false) {
-  const abstract = vi.fn<
-    (
-      tx: import('@earendil-works/pi-durable').Tx,
-      id: number,
-      data: { text: string; at: number },
-    ) => Promise<void>
-  >(async (tx, id, data) => {
-    await tx.appendEntry(id as ConversationId, { kind: 'test.abstract', data })
-  })
+/** The document lineage keeps on a branch: summaries read its intent by kind, without the extension.
+ */
+const BranchDoc = defineDoc<{ branch?: { from: number; at: number; intent: string } }>({
+  kind: 'lineage.branch',
+  checkpointWhen: () => false,
+  version: 1,
+  scope: 'conversation',
+  history: 'latest',
+  fork: 'initial',
+  initial: () => ({}),
+})
+
+async function launch(subagents = false, initialIntent = false) {
   const home = await temp('ultimate-summary-')
   const projectRoot = join(home, 'project')
   await mkdir(join(projectRoot, '.ultimate/agents'), { recursive: true })
@@ -269,7 +272,6 @@ async function launch(subagents = false, initialIntent = false, root = false, br
     activity: 'Added concise summaries to the sidebar.',
     title: 'Improve the conversation sidebar',
     summary: 'Added concise summaries to the sidebar.',
-    ...(branch ? { abstract: 'Ask: improve sidebar\nDiverged: none\nState: done' } : {}),
   }))
   const questionsRequested = vi.fn<() => Promise<void>>(async () => {})
   const install: NonNullable<Parameters<typeof extensionHarness>[1]> = (host, harness) => {
@@ -298,18 +300,12 @@ async function launch(subagents = false, initialIntent = false, root = false, br
                     (model) => model.provider === 'openai-codex' && model.id === 'gpt-6-luna',
                   ),
             },
-            // Lineage stays off here; a rooted fixture stands in for it with every conversation its own root.
+            // Lineage stays off here: a branch's intent is read by kind, as the branch fixture writes it.
+            doc: (kind: string) => (kind === BranchDoc.definition.kind ? BranchDoc : undefined),
             want: ((api: { name: string }) =>
               api.name === 'questions'
                 ? { request: questionsRequested }
-                : api.name === 'conversations.trees' && (root || branch)
-                  ? ({
-                      rootOf: async (id: number) => (root ? id : undefined),
-                      branchOf: async () =>
-                        branch ? { root: 1, intent: 'Improve the sidebar' } : undefined,
-                      abstract,
-                    } satisfies TreesService)
-                  : undefined) as NonNullable<SummaryHost['want']>,
+                : undefined) as NonNullable<SummaryHost['want']>,
           },
           generated,
         ),
@@ -349,7 +345,6 @@ async function launch(subagents = false, initialIntent = false, root = false, br
     },
     generated,
     questionsRequested,
-    abstract,
     spawn: (answer: EntryId) =>
       server.harness.commit(
         (tx) =>
@@ -820,7 +815,7 @@ it('protects preexisting and in-flight manual titles, and blank rename restores 
 })
 
 it('isolates provider errors', async () => {
-  const fixture = await launch(false, false, false, true)
+  const fixture = await launch(false, false)
   fixture.generated.mockRejectedValueOnce(new Error('Provider offline'))
   fixture.generated.mockRejectedValueOnce(new Error('Provider offline'))
   await fixture.exchange()
@@ -833,7 +828,6 @@ it('isolates provider errors', async () => {
     at: expect.any(Number),
   })
   expect((await fixture.read())?.summary).toBeUndefined()
-  expect(fixture.abstract).not.toHaveBeenCalled()
   expect(await fixture.titleChanges()).toEqual([])
   for (let count = 2; count <= 4; count++) await fixture.exchange()
   await until(async () => (await fixture.read())?.status === 'ready')
@@ -987,53 +981,6 @@ it('assesses owned children without renaming them, summarizes ownerless forks, a
   expect(fixture.generated).toHaveBeenCalledTimes(4)
   expect(fixture.generated.mock.calls.filter((call) => call[5] === 'intent')).toHaveLength(1)
 })
-
-it.each([false, true])(
-  'does not request abstracts without a branch, lineage=%s',
-  async (lineage) => {
-    const fixture = await launch(false, false, lineage)
-    await fixture.exchange()
-    expect(fixture.abstract).not.toHaveBeenCalled()
-    expect(fixture.generated.mock.calls[0][7]).toBeUndefined()
-    expect((await fixture.read())?.abstract).toBeUndefined()
-  },
-)
-
-it('writes each branch abstract atomically with its accepted answer and reuses it next time', async () => {
-  const fixture = await launch(false, false, false, true)
-  await fixture.exchange()
-  const state = await fixture.read()
-  expect(fixture.abstract).toHaveBeenCalledTimes(1)
-  expect(fixture.abstract.mock.calls[0].slice(1)).toEqual([
-    fixture.server.root.id,
-    expect.objectContaining({ at: state?.lastAnswer, text: state?.abstract }),
-  ])
-  expect((await fixture.entries()).filter((entry) => entry.kind === 'test.abstract')).toHaveLength(
-    1,
-  )
-  expect(fixture.generated.mock.calls[0][1]).toContain('Improve the sidebar')
-  expect(fixture.generated.mock.calls[0][7]).toBe(true)
-  await fixture.exchange()
-  expect(fixture.abstract).toHaveBeenCalledTimes(2)
-  expect(fixture.generated.mock.calls[1][1]).toContain(`Previous abstract:\n${state?.abstract}`)
-  expect(fixture.generated.mock.calls[1][3]).toBe(true)
-})
-
-it.each(['error', 'aborted'] as const)(
-  'does not abstract an %s main answer',
-  async (stopReason) => {
-    const fixture = await launch(false, false, false, true)
-    fixture.server.host.faux!.setResponses([fauxAssistantMessage('Unfinished.', { stopReason })])
-    const submission = await fixture.server.root.submit({ type: 'input', content: 'Work' }, context)
-    await submission.wait(context)
-    await fixture.server.root.waitForIdle(context)
-    await until(
-      async () => Object.values((await fixture.server.harness.inspect(context)).tasks).length === 0,
-    )
-    expect(fixture.abstract).not.toHaveBeenCalled()
-    expect((await fixture.read())?.abstract).toBeUndefined()
-  },
-)
 
 it('rejects an older response after a newer scheduled summary has completed', async () => {
   const fixture = await launch()
@@ -1202,16 +1149,6 @@ it('keeps the start and end of a long reply and marks what it left out', () => {
   expect(input).toContain(`[… ${report.length - 2400} characters omitted for length …]`)
   expect(input.endsWith('Residual risks: none.')).toBe(true)
 })
-
-it('asks a root for the feature its whole tree builds', async () => {
-  const branch = await launch()
-  await branch.exchange()
-  expect(branch.generated.mock.calls.at(-1)![6]).toBeFalsy()
-  const root = await launch(false, false, true)
-  await root.exchange()
-  expect(root.generated.mock.calls.at(-1)![6]).toBe(true)
-})
-
 it('stores and exposes a feature and keeps it when omitted', async () => {
   const fixture = await launch()
   fixture.generated.mockResolvedValueOnce({
@@ -1291,34 +1228,6 @@ it('validates reply-only JSON and rejects a malformed activity', async () => {
   ).toEqual(output)
   expect(getModel).toHaveBeenCalledWith('openai-codex', 'gpt-6-luna')
   expect(stream.mock.calls.at(-1)![1].systemPrompt).not.toContain('"feature"')
-  expect(stream.mock.calls.at(-1)![1].systemPrompt).not.toContain('"abstract"')
-  output = { activity: 'Done.', abstract: `  ${'x'.repeat(1300)}  ` }
-  const abstractResult = await generateSummary(
-    models,
-    'Reply',
-    new AbortController().signal,
-    false,
-    { model: luna },
-    'reply',
-    false,
-    true,
-  )
-  expect(abstractResult.abstract).toBe('x'.repeat(1200))
-  expect(stream.mock.calls.at(-1)![1].systemPrompt).toContain('"abstract"')
-  expect(stream.mock.calls.at(-1)![2]?.maxTokens).toBe(2048)
-  output = { activity: 'Done.' }
-  await expect(
-    generateSummary(
-      models,
-      'Reply',
-      new AbortController().signal,
-      false,
-      { model: luna },
-      'reply',
-      false,
-      true,
-    ),
-  ).rejects.toThrow('Invalid abstract response')
   output = {
     activity: 'Done.',
     title: 'Title',
@@ -1331,17 +1240,6 @@ it('validates reply-only JSON and rejects a malformed activity', async () => {
   expect(stream.mock.calls.at(-1)![1].systemPrompt).toContain('Also include "feature"')
   expect(stream.mock.calls.at(-1)![1].systemPrompt).toContain('Keep the previous feature exactly')
   expect(stream.mock.calls.at(-1)![1].systemPrompt).not.toContain('name the whole')
-  await generateSummary(
-    models,
-    'Reply',
-    new AbortController().signal,
-    true,
-    { model: luna },
-    'reply',
-    true,
-  )
-  expect(stream.mock.calls.at(-1)![1].systemPrompt).toContain('name the whole, not the part')
-  expect(stream.mock.calls.at(-1)![1].systemPrompt).not.toContain('product feature or area')
   output = { title: 'Delegate the sidebar', summary: 'Planning has moved to implementation.' }
   expect(
     await generateSummary(

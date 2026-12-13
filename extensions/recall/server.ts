@@ -129,8 +129,7 @@ export default function recall(host: ExtensionHost) {
           }
           const usage = await api.snapshot(ContextUsageDoc, id, ctx)
           const lineage = host.need(LineageApi)
-          const found = await lineage.memoriesOf(id, ctx)
-          const memories = found?.memories ?? {}
+          const memories = await lineage.memoriesOf(ctx)
           const tokens = usage?.tokens
           const percent = usage?.percent
           if (
@@ -190,7 +189,6 @@ export default function recall(host: ExtensionHost) {
             recalled = { role: 'user', content: recallText(picked), timestamp: Date.now() }
             const data: Recalled = {
               input: message.id,
-              root: found!.root,
               memories: picked.map(({ slug, item, confidence }) => ({
                 slug,
                 line: item.line,

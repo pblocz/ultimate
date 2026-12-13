@@ -32,9 +32,9 @@ extension depending on an optional one. The core layers, lowest first, each depe
    `supercoordinator` adds the title-bar shortcut.
 
 Where a lower extension needs something a higher one knows, it declares the contract and the higher one fills it:
-server extension points (`conversations.trees` and `conversations.release` from conversations, `workspaces.branches`
+server extension points (`conversations.release` from conversations, `workspaces.branches`
 from workspaces, `messages.workflow` from messages, `subagents.workflow` and `subagents.child-operations` from
-subagents, `onboarding.workflow` from onboarding), web points (`conversations.phase`, `conversations.unsummarized`,
+subagents, `onboarding.workflow` from onboarding), web points (`conversations.phase`,
 `messages.answers`, `lineage.memory-header`, `workspaces.review`, `subagents.child-badge`, `subagents.child-result`,
 `messages.agent-name`, `onboarding.setup-workflow`, `onboarding.setup-card`, `sidebar.unlisted`), or durable events (`workspaces.landed`,
 `models.login-changed`). Optional extensions plug into the core the same way: questions and

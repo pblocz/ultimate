@@ -19,7 +19,7 @@ export interface Prompt {
   sections: Section[]
   tools: Tool[]
 }
-/** What a context start put in front of the model before its prompt: a memory brief, a tally, a summary, a handoff. */
+/** What a context start put in front of the model before its prompt: a memory brief, a summary, a handoff. */
 export interface Injected {
   label: string
   entry?: EntryRecord

@@ -64,7 +64,7 @@ coding workflow's In flight and Landed sections use it too (`@ultimate/ext/sideb
 
 `OpenLatest` (an overlay) opens a conversation only when none is selected, on a first load or when the remembered one
 is gone (`landing`, `chats.ts`). It opens the latest ordinary chat. When there is no chat, the empty new-chat screen
-stays. It never creates `@ultimate`, starts a model turn, or selects the internal root (conversation 1).
+stays. It never creates `@ultimate`, starts a model turn, or selects conversation 1, the project's keeper.
 
 ## Points
 

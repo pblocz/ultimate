@@ -16,7 +16,6 @@ import {
 } from '@earendil-works/pi-durable'
 import { context } from '@ultimate/server/harness.ts'
 import { Messages } from '@ultimate/ext/messages/api.ts'
-import { branchOf, rootOf } from '@ultimate/ext/lineage/server.ts'
 import { Branch } from '@ultimate/ext/lineage/api.ts'
 import { Automations } from '@ultimate/ext/automations/server.ts'
 import { Index, Side, tracksEffect } from '../server.ts'
@@ -206,9 +205,6 @@ describe('side chats', () => {
       ),
     )
     expect((await f.server.harness.snapshot(AgentDoc, side, context))!.tools).toContain('compact')
-    const host = { harness: () => f.server.harness }
-    expect(await branchOf(host, side, context)).toBeUndefined()
-    expect(await rootOf(host, side, context)).toBeUndefined()
     expect((await f.server.harness.snapshot(Branch, side, context))?.branch).toBeUndefined()
     await until(
       () =>
@@ -439,7 +435,7 @@ describe('side chats', () => {
       const text = `image ${tool} ${ref}`
       const args =
         tool === 'branch'
-          ? { prompt: text, root: ROOT_CONVERSATION_ID, isolated: false }
+          ? { prompt: text, isolated: false }
           : { to: `#${target.id}`, text, reply: false }
       let screenshot: { id: number }
       if (ref === 'latest') {
@@ -490,11 +486,7 @@ describe('side chats', () => {
   it('owns branches and notify tasks in main and leaves one non-waking note for each', async () => {
     const f = await fixture()
     const side = await f.open()
-    await f.call(side, 'branch', {
-      prompt: 'bounded work',
-      root: ROOT_CONVERSATION_ID,
-      isolated: false,
-    })
+    await f.call(side, 'branch', { prompt: 'bounded work', isolated: false })
     const branchMessage = async () =>
       (await f.server.harness.snapshot(Messages, ROOT_CONVERSATION_ID, context))?.messages.find(
         (sent) => sent.text === 'bounded work',
@@ -544,7 +536,7 @@ describe('side chats', () => {
   it('names the branch mode in its note to main, and refuses a worktree it cannot get', async () => {
     const f = await fixture()
     const side = await f.open()
-    await f.call(side, 'branch', { prompt: 'bounded work', root: ROOT_CONVERSATION_ID })
+    await f.call(side, 'branch', { prompt: 'bounded work' })
     const note = async () =>
       (await entries(f.server, f.main)).find(
         (entry) =>
@@ -564,11 +556,7 @@ describe('side chats', () => {
     const conversations = async () =>
       (await f.server.harness.commit((tx) => tx.scanConversations({}, 100), context)).items.length
     const before = await conversations()
-    await f.call(side, 'branch', {
-      prompt: 'bounded work',
-      root: ROOT_CONVERSATION_ID,
-      isolated: true,
-    })
+    await f.call(side, 'branch', { prompt: 'bounded work', isolated: true })
     const result = (await entries(f.server, side))
       .filter((e) => e.kind === 'pi.tool-result')
       .at(-1)!

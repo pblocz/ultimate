@@ -9,7 +9,6 @@ import { defineEntry, LiveDoc, ROOT_CONVERSATION_ID } from '@earendil-works/pi-d
 import type { ConversationId, Cursor, EntryId, Tx } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { isolatable } from 'ultimate-project-git-support/checkout'
-import { LineageApi } from '@ultimate/ext/lineage/api.ts'
 import { Starts } from '@ultimate/ext/onboarding/api.ts'
 import type { OnboardingWorkflowService } from '@ultimate/ext/onboarding/api.ts'
 import { SubagentsApi } from '@ultimate/ext/subagents/api.ts'
@@ -78,15 +77,9 @@ export function onboardingWorkflow(host: ExtensionHost): OnboardingWorkflowServi
       )
       return { id }
     },
-    start: async (input, conversationId) => {
+    start: async (input) => {
       const name = await coordinator()
-      const lineage = host.need(LineageApi)
-      const root =
-        input.root ??
-        (conversationId === undefined
-          ? undefined
-          : await lineage.rootOf(conversationId, context)) ??
-        1
+      const root = input.root ?? ROOT_CONVERSATION_ID
       const harness = host.harness()
       const requestId = `onboarding:${root}`
       const existing = (await harness.snapshot(Starts, ROOT_CONVERSATION_ID, context))?.roots[
@@ -113,7 +106,6 @@ export function onboardingWorkflow(host: ExtensionHost): OnboardingWorkflowServi
         }, context)
         return { id: existing }
       }
-      if ((await lineage.rootOf(root, context)) !== root) throw new Error('Expected a project root')
       const id = await subagents().standing(name, context)
       const project = await host.projectSetup()
       const checkout = await isolatable(host.projectRoot)
@@ -141,12 +133,16 @@ export function onboardingWorkflow(host: ExtensionHost): OnboardingWorkflowServi
             `First run: ${facts.firstRun}`,
             `Project setup undecided: ${facts.projectUndecided}`,
             `Git isolation: ${facts.gitReason ?? 'ready'}`,
-            `Root: ${root}; empty: ${facts.rootEmpty}`,
+            `Keeper: #${root}; empty: ${facts.rootEmpty}`,
             ...(instructions === undefined ? [] : [`User instructions:\n${instructions}`]),
           ].join('\n'),
           entry: {
             kind: StartEntry.kind,
-            data: { root, ...(instructions === undefined ? {} : { instructions }), facts },
+            data: {
+              root,
+              ...(instructions === undefined ? {} : { instructions }),
+              facts,
+            },
           },
           requestId,
           whenBusy: 'followUp',

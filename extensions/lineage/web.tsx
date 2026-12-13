@@ -1,12 +1,7 @@
 import {
-  ArrowLeftIcon,
   BrainIcon,
-  ChevronRightIcon,
   CircleCheckIcon,
-  CodeIcon,
-  ExternalLinkIcon,
   GitForkIcon,
-  ScrollTextIcon,
   SearchIcon,
   StickyNoteIcon,
   SunriseIcon,
@@ -14,66 +9,38 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { MentionText, MessageResponse } from '@/components/ai/message'
-import { Button } from '@/components/ui/button'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { Kbd, KbdGroup } from '@/components/ui/kbd'
+import { MessageResponse } from '@/components/ai/message'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
   api,
-  Card,
   cn,
   column,
   defineWebExtension,
   events,
   errorMessage,
-  Fold,
-  provide,
-  Provided,
   formatAgo,
-  formatKeys,
-  formatTime,
-  formatTokens,
+  Provided,
   Header,
   Sidebar,
   StatusLine,
-  useConversation,
   useDocOf,
   useNow,
-  useTranscript,
   useUiState,
   useUltimate,
 } from '@/sdk'
 import type { EntryRecord, ToolCallView } from '@/sdk'
 import { store } from '@/sdk/client'
-import { ConversationRef, Unsummarized } from '@ultimate/ext/conversations/ui.tsx'
-import { talkToCoordinator } from '@ultimate/ext/subagents/ui.tsx'
-import { Open, useGithubRepo } from '@ultimate/ext/workspaces/ui.tsx'
-import { ForgetAction, MemoryDoc, OpenEditorAction, TallyDoc } from './refs.ts'
+import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
+import { ConversationRef } from '@ultimate/ext/conversations/ui.tsx'
+import { ForgetAction, MemoryDoc } from './refs.ts'
 import type { MemoryItem } from './refs.ts'
-import {
-  CompactAction,
-  getRoots,
-  MEMORY_FOCUS,
-  MEMORY_SURFACE,
-  MemoryHeader,
-  useRoots,
-} from './ui.tsx'
+import { MEMORY_FOCUS, MEMORY_SURFACE, MemoryHeader } from './ui.tsx'
 import { MemoryCall, NotifyCall, RememberCall } from './calls.tsx'
 
-function userText(entry: EntryRecord) {
-  const message = entry.model?.[0]
-  if (message?.role !== 'user') return ''
-  return typeof message.content === 'string'
-    ? message.content
-    : message.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n')
-}
-
-/** A branch started from this conversation: in its tree's root a card with its intent, elsewhere a quiet divider. */
+/** A branch started from this conversation: a quiet divider, never a model message. */
 function Branched({ entry }: { entry: EntryRecord }) {
   const { switchConversation } = useUltimate()
   const { branch, intent } = entry.data as { branch: number; intent: string }
-  if (entry.model) return <Started entry={entry} />
   return (
     <button
       className="flex w-full min-w-0 cursor-pointer items-center gap-3 font-mono text-[11px] text-muted-foreground/70 before:h-px before:flex-1 before:bg-border/70 after:h-px after:flex-1 after:bg-border/70 hover:text-foreground"
@@ -103,132 +70,6 @@ function Woken() {
         woke after compaction
       </span>
     </div>
-  )
-}
-
-/** The tally's branch node: which branch started, from where, with what intent (older nodes carry the whole prompt). */
-function Started({ entry }: { entry: EntryRecord }) {
-  const { switchConversation } = useUltimate()
-  const { branch, at, intent, images, from } = entry.data as {
-    branch: number
-    at: number
-    intent: string
-    images?: number
-    from?: number
-  }
-  const [open, setOpen] = useState(false)
-  const timestamp = entry.model?.[0]?.timestamp
-  return (
-    <Card data-lineage-started={branch}>
-      <header className="flex min-w-0 items-center gap-2 border-b border-border/60 px-3 py-2 font-mono text-[11px] text-muted-foreground">
-        <GitForkIcon className="size-3.5 shrink-0 text-brand" />
-        <span className="shrink-0 text-foreground">Started</span>
-        <button
-          className="flex min-w-0 cursor-pointer overflow-hidden text-foreground hover:underline"
-          onClick={() => switchConversation(branch)}
-          title={`Open #${branch}`}
-          type="button"
-        >
-          <ConversationRef id={branch} />
-        </button>
-        {from !== undefined && (
-          <button
-            className="shrink-0 cursor-pointer hover:text-foreground hover:underline"
-            onClick={() => switchConversation(from)}
-            title={`Open #${from}`}
-            type="button"
-          >
-            from #{from}/{at}
-          </button>
-        )}
-        {timestamp !== undefined && (
-          <time
-            className="ml-auto shrink-0 tabular-nums"
-            dateTime={new Date(timestamp).toISOString()}
-            title={new Date(timestamp).toLocaleString()}
-          >
-            {formatTime(new Date(timestamp))}
-          </time>
-        )}
-      </header>
-      <button
-        aria-expanded={open}
-        className="block w-full min-w-0 cursor-pointer px-3 py-2.5 text-left text-[13px] leading-relaxed"
-        onClick={() => setOpen((current) => !current)}
-        title={open ? 'Show less' : 'Show more'}
-        type="button"
-      >
-        <span className={cn('block break-words whitespace-pre-wrap', !open && 'line-clamp-3')}>
-          <MentionText text={intent} />
-        </span>
-        {!!images && (
-          <span className="mt-1.5 block font-mono text-[11px] text-muted-foreground">
-            {images} image{images === 1 ? '' : 's'}
-          </span>
-        )}
-      </button>
-    </Card>
-  )
-}
-
-type AbstractData = {
-  conversation: number
-  at: number
-  text: string
-  title?: string
-  anchor?: number
-}
-
-/**
- * A conversation's abstract at its anchor, with the text of the newest carrier that replaced it; carriers show nothing.
- * Once a landing froze it (or, in older tallies, a later abstract superseded it), it is not shown.
- */
-function Abstract({ entry }: { entry: EntryRecord }) {
-  const { switchConversation } = useUltimate()
-  const transcript = useTranscript()
-  if ((entry.data as AbstractData).anchor !== undefined) return null
-  let latest = entry
-  for (const other of transcript)
-    if (other.id > latest.id && other.edits?.some((edit) => edit.target === entry.id))
-      latest = other
-  const omitted = latest.edits?.some((edit) => edit.target === entry.id && edit.action === 'omit')
-  if (omitted) return null
-  const { conversation, at, text, title } = latest.data as AbstractData
-  return (
-    <Fold
-      card={entry.id}
-      summary={
-        <>
-          <ScrollTextIcon className="size-3 shrink-0" />
-          <span className="shrink-0">Abstract</span>
-          <span className="flex min-w-0 text-foreground/80">
-            <ConversationRef id={conversation} title={title} />
-          </span>
-        </>
-      }
-    >
-      <section
-        className="min-w-0 rounded-md border border-border bg-muted/20"
-        data-lineage-abstract={conversation}
-      >
-        <header className="flex min-w-0 items-center gap-2 border-b border-border/60 px-3 py-1.5 font-mono text-[11px] text-muted-foreground">
-          <ScrollTextIcon className="size-3.5 shrink-0" />
-          <span className="shrink-0">Abstract ·</span>
-          <button
-            className="flex min-w-0 cursor-pointer text-foreground hover:underline"
-            onClick={() => switchConversation(conversation)}
-            title={`Open #${conversation}`}
-            type="button"
-          >
-            <ConversationRef id={conversation} title={title} />
-          </button>
-          <Open className="ml-auto" entry={at} id={conversation} />
-        </header>
-        <p className="min-w-0 px-3 py-2.5 text-[12.5px] leading-relaxed break-words whitespace-pre-wrap text-muted-foreground">
-          <MentionText text={text} />
-        </p>
-      </section>
-    </Fold>
   )
 }
 
@@ -338,117 +179,6 @@ function NoteCall({ call, core }: { call: ToolCallView; core: ReactNode }) {
   )
 }
 
-/** A conversation's history distilled into the start of its tally. */
-function Genesis({ entry }: { entry: EntryRecord }) {
-  const text = userText(entry)
-  const from = /^<tally from="#(\d+)\/(\d+)">/.exec(text)
-  const source = from ? Number(from[1]) : undefined
-  const genesis = text.replace(/^<tally[^>]*>\n/, '').replace(/\n<\/tally>$/, '')
-  return (
-    <Collapsible
-      className="group/genesis rounded-lg border border-brand/30 bg-brand/5"
-      data-lineage-genesis={entry.conversationId}
-    >
-      <CollapsibleTrigger className="flex w-full cursor-pointer flex-col gap-1 px-3.5 py-2.5 text-left">
-        <span className="flex items-center gap-1.5 font-mono text-[11px] text-brand">
-          <ChevronRightIcon className="size-3.5 transition-transform group-data-[state=open]/genesis:rotate-90" />
-          Context starts here{from ? ` · distilled from #${from[1]}/${from[2]}` : ''}
-        </span>
-        <span className="text-xs text-muted-foreground">
-          {source !== undefined && source !== entry.conversationId
-            ? 'The project reading is distilled into the start of this context.'
-            : 'The conversation before this point is distilled into the start of the context. Earlier messages remain available above.'}
-        </span>
-      </CollapsibleTrigger>
-      <CollapsibleContent className="border-t border-brand/20 px-3.5 py-2.5 text-[13px]">
-        {from && <Open id={Number(from[1])} entry={Number(from[2])} />}
-        <MessageResponse>{genesis}</MessageResponse>
-      </CollapsibleContent>
-    </Collapsible>
-  )
-}
-
-/** A tally's genesis, or the empty reset a new tally starts with, which shows nothing. */
-function Reset({ entry, core }: { entry: EntryRecord; core: ReactNode }) {
-  const roots = useRoots()
-  const lineage = (entry.data as { lineage?: { tally?: true } } | undefined)?.lineage
-  if (lineage?.tally) return <Genesis entry={entry} />
-  if (!entry.model && entry.data === undefined && roots?.includes(entry.conversationId)) return null
-  return core
-}
-
-/** A root is the project's history: read-only, with the way back to @ultimate in place of its composer. */
-function RootComposer({ core, dock }: { core: ReactNode; dock?: boolean }) {
-  const id = useConversation((conversation) => conversation.id)
-  const roots = useRoots()
-  if (id === undefined || !roots?.includes(id)) return core
-  return <HistoryBanner dock={dock} id={id} />
-}
-
-function HistoryBanner({ id, dock }: { id: number; dock?: boolean }) {
-  const actions = useUltimate()
-  const github = useGithubRepo()
-  return (
-    <div className={cn(column(dock), 'pb-3')}>
-      <div
-        className="flex flex-wrap items-center gap-x-3 gap-y-2.5 rounded-lg border border-border/70 border-l-2 border-l-brand/50 bg-muted/30 px-3.5 py-3"
-        data-lineage-history={id}
-      >
-        <ScrollTextIcon className="size-4 shrink-0 text-brand" />
-        <div className="min-w-56 flex-1">
-          <p className="text-[13.5px] font-medium text-foreground">
-            You're reading the project's history
-          </p>
-          <p className="text-[12.5px] leading-snug text-muted-foreground">
-            Every branch, abstract and landing so far, read-only. To change anything, talk to
-            @ultimate.
-          </p>
-        </div>
-        <div className="ml-auto flex items-center gap-1">
-          {/* Zed opens on the machine Ultimate runs on, so a phone gets only the GitHub link. */}
-          <Button
-            className="pointer-coarse:hidden"
-            onClick={() =>
-              void api
-                .action(OpenEditorAction)
-                .catch((error: unknown) =>
-                  store.notify({ level: 'error', message: errorMessage(error) }),
-                )
-            }
-            title="Open the project folder in Zed, on the machine Ultimate runs on"
-            variant="ghost"
-          >
-            <CodeIcon />
-            Open in Zed
-          </Button>
-          {github && (
-            <Button asChild size="icon" variant="ghost">
-              <a
-                aria-label="Open on GitHub"
-                href={`https://${github}`}
-                rel="noreferrer"
-                target="_blank"
-                title={`The code as it landed, on ${github}`}
-              >
-                <ExternalLinkIcon />
-              </a>
-            </Button>
-          )}
-          <Button onClick={() => void talkToCoordinator(actions)}>
-            <ArrowLeftIcon />
-            Back to @ultimate
-            <KbdGroup className="hidden sm:inline-flex pointer-coarse:hidden">
-              {formatKeys('mod+0')[0].map((key) => (
-                <Kbd key={key}>{key}</Kbd>
-              ))}
-            </KbdGroup>
-          </Button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 /** Where a memory was learned, `#conversation/entry`, as that conversation's chip; a click opens it at the entry. */
 function MemorySource({ source }: { source: string }) {
   const { switchConversation, showSurface } = useUltimate()
@@ -475,17 +205,7 @@ function MemorySource({ source }: { source: string }) {
 }
 
 /** One memory under its kind's heading: slug, line and age; a click shows its body and source. The trash icon forgets it. */
-function MemoryRow({
-  root,
-  slug,
-  item,
-  now,
-}: {
-  root: number
-  slug: string
-  item: MemoryItem
-  now: number
-}) {
+function MemoryRow({ slug, item, now }: { slug: string; item: MemoryItem; now: number }) {
   const [open, setOpen] = useState(false)
   const [forgetting, setForgetting] = useState(false)
   // A recall chip asks for this memory: unfold it, bring it into view, and take the request.
@@ -534,7 +254,7 @@ function MemoryRow({
               onClick={() => {
                 setForgetting(true)
                 void api
-                  .action(ForgetAction, { root, slug })
+                  .action(ForgetAction, { slug })
                   .catch((error: unknown) =>
                     store.notify({ level: 'error', message: errorMessage(error) }),
                   )
@@ -569,12 +289,11 @@ const kindSections = [
 ] as const
 
 /**
- * The Memory surface: each root's project memory, what every new branch starts from, in a reading column beside the
- * sidebar, grouped into decisions, facts and lessons, newest first. A row unfolds its body and source; @ultimate
+ * The Memory surface: the project's memory, kept in conversation 1 and read by every branch, in a reading column beside
+ * the sidebar, grouped into decisions, facts and lessons, newest first. A row unfolds its body and source; @ultimate
  * maintains it. The filter narrows every group to the memories whose slug, line or body contain its text.
  */
 function MemorySurface() {
-  const roots = useRoots() ?? []
   const [filter, setFilter] = useState('')
   return (
     <>
@@ -595,15 +314,7 @@ function MemorySurface() {
                   {(header) => header}
                 </Provided>
               </div>
-              {roots.map((root) => (
-                <RootMemory
-                  filter={filter}
-                  key={root}
-                  label={roots.length > 1}
-                  root={root}
-                  setFilter={root === roots[0] ? setFilter : undefined}
-                />
-              ))}
+              <ProjectMemory filter={filter} setFilter={setFilter} />
             </div>
           </div>
         </main>
@@ -613,21 +324,15 @@ function MemorySurface() {
   )
 }
 
-function RootMemory({
-  root,
-  label,
+function ProjectMemory({
   filter,
   setFilter,
 }: {
-  root: number
-  label: boolean
   filter: string
-  /** The filter box shows above the first root's memories only, and filters every root. */
-  setFilter?: (text: string) => void
+  setFilter: (text: string) => void
 }) {
   const needle = filter.trim().toLowerCase()
-  const memories = useDocOf(root, MemoryDoc)?.memories ?? {}
-  const tally = useDocOf(root, TallyDoc)
+  const memories = useDocOf(ROOT_CONVERSATION_ID, MemoryDoc)?.memories ?? {}
   const now = useNow(60_000)
   const slugs = Object.keys(memories).toSorted(
     (a, b) => memories[b].updated - memories[a].updated || a.localeCompare(b),
@@ -639,64 +344,53 @@ function RootMemory({
         text.toLowerCase().includes(needle),
       ),
   )
+  if (slugs.length === 0)
+    return (
+      <p className="py-8 text-[12.5px] text-muted-foreground">
+        No memories yet. @ultimate keeps decisions, facts and lessons here as branches land.
+      </p>
+    )
   return (
-    <section data-lineage-memory={root}>
-      {label && <p className="pt-4 font-mono text-[11px] text-foreground">#{root}</p>}
-      {slugs.length === 0 ? (
-        <p className="py-8 text-[12.5px] text-muted-foreground">
-          No memories yet. @ultimate keeps decisions, facts and lessons here as branches land.
+    <section data-lineage-memory={ROOT_CONVERSATION_ID}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-3">
+        <p className="min-w-0 font-mono text-[10.5px] text-muted-foreground">
+          {needle ? `${matches.length} of ${slugs.length}` : slugs.length} memories
         </p>
-      ) : (
-        <>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-3">
-            <p className="min-w-0 font-mono text-[10.5px] text-muted-foreground">
-              {needle ? `${matches.length} of ${slugs.length}` : slugs.length} memories
-              {tally?.briefTokens !== undefined && (
-                <span title="Tokens every new branch starts from">
-                  {' · '}
-                  {formatTokens(tally.briefTokens)} tokens
-                </span>
-              )}
-            </p>
-            {setFilter && (
-              <label className="ml-auto flex h-7 min-w-0 items-center gap-1.5 rounded-md border border-border/70 px-2 focus-within:border-ring max-sm:w-full sm:w-56">
-                <SearchIcon className="size-3 shrink-0 text-muted-foreground" />
-                <input
-                  aria-label="Filter memories"
-                  className="min-w-0 flex-1 bg-transparent font-mono text-[11px] outline-none placeholder:text-muted-foreground/60"
-                  onChange={(event) => setFilter(event.target.value)}
-                  onKeyDown={(event) => event.key === 'Escape' && setFilter('')}
-                  placeholder="filter"
-                  value={filter}
-                />
-              </label>
-            )}
-          </div>
-          {matches.length === 0 && (
-            <p className="py-8 font-mono text-[11.5px] text-muted-foreground/70">
-              No memory mentions “{filter.trim()}”.
-            </p>
-          )}
-          {kindSections.map(([kind, title]) => {
-            const shown = matches.filter((slug) => memories[slug].kind === kind)
-            if (!shown.length) return null
-            return (
-              <div className="mt-6" data-memory-kind={kind} key={kind}>
-                <h3 className="flex items-center gap-1.5 border-b border-border/60 pb-1.5 section-label">
-                  <span className={cn('size-1.5 rounded-full', kindDots[kind])} />
-                  {title}
-                  <span className="text-muted-foreground/60">{shown.length}</span>
-                </h3>
-                <ul className="-mx-2 flex flex-col pt-1">
-                  {shown.map((slug) => (
-                    <MemoryRow item={memories[slug]} key={slug} now={now} root={root} slug={slug} />
-                  ))}
-                </ul>
-              </div>
-            )
-          })}
-        </>
+        <label className="ml-auto flex h-7 min-w-0 items-center gap-1.5 rounded-md border border-border/70 px-2 focus-within:border-ring max-sm:w-full sm:w-56">
+          <SearchIcon className="size-3 shrink-0 text-muted-foreground" />
+          <input
+            aria-label="Filter memories"
+            className="min-w-0 flex-1 bg-transparent font-mono text-[11px] outline-none placeholder:text-muted-foreground/60"
+            onChange={(event) => setFilter(event.target.value)}
+            onKeyDown={(event) => event.key === 'Escape' && setFilter('')}
+            placeholder="filter"
+            value={filter}
+          />
+        </label>
+      </div>
+      {matches.length === 0 && (
+        <p className="py-8 font-mono text-[11.5px] text-muted-foreground/70">
+          No memory mentions “{filter.trim()}”.
+        </p>
       )}
+      {kindSections.map(([kind, title]) => {
+        const shown = matches.filter((slug) => memories[slug].kind === kind)
+        if (!shown.length) return null
+        return (
+          <div className="mt-6" data-memory-kind={kind} key={kind}>
+            <h3 className="flex items-center gap-1.5 border-b border-border/60 pb-1.5 section-label">
+              <span className={cn('size-1.5 rounded-full', kindDots[kind])} />
+              {title}
+              <span className="text-muted-foreground/60">{shown.length}</span>
+            </h3>
+            <ul className="-mx-2 flex flex-col pt-1">
+              {shown.map((slug) => (
+                <MemoryRow item={memories[slug]} key={slug} now={now} slug={slug} />
+              ))}
+            </ul>
+          </div>
+        )
+      })}
     </section>
   )
 }
@@ -707,12 +401,6 @@ const kindDots: Record<MemoryItem['kind'], string> = {
   lesson: 'bg-amber-500',
 }
 
-/** Keeps the roots streaming for synchronous readers, such as the `when` of the agent's Compact command. */
-function Roots() {
-  useRoots()
-  return null
-}
-
 export default defineWebExtension({
   tools: { note: NoteCall, notify: NotifyCall, memory: MemoryCall, remember: RememberCall },
   entries: {
@@ -720,43 +408,16 @@ export default defineWebExtension({
     'lineage.note': Note,
     'lineage.finished': Finished,
     'lineage.woken': Woken,
-    'lineage.abstract': Abstract,
-    'pi.reset': Reset,
   },
-  composer: RootComposer,
   // After Review, so the switcher's existing mod+1…9 keys stay put.
   surfaces: [
     {
       id: MEMORY_SURFACE,
       title: 'Memory',
       icon: BrainIcon,
-      description: 'What every new branch starts from: decisions, facts and lessons',
+      description: "Decisions, facts and lessons every branch reads: the project's memory",
       order: 70,
       component: MemorySurface,
-    },
-  ],
-  slots: { overlay: [Roots] },
-  // A root runs no turns and gets no summaries: its tally speaks for it.
-  provides: [provide(Unsummarized, (id) => useRoots()?.includes(id) ?? false)],
-  // These replace agent's commands of the same id (a later extension in discovery order wins an id): a root compacts
-  // through lineage, which admits only a tally and gives it the root's summary focus, and has no composer to focus.
-  commands: [
-    {
-      id: 'agent.compact',
-      title: 'Compact the context',
-      group: 'Ultimate',
-      run: (context) =>
-        context.conversationId !== undefined && getRoots()?.includes(context.conversationId)
-          ? api.action(CompactAction, { id: context.conversationId })
-          : api.compact(),
-    },
-    {
-      id: 'agent.composer',
-      title: 'Focus the composer',
-      group: 'Ultimate',
-      when: (context) =>
-        context.conversationId === undefined || !getRoots()?.includes(context.conversationId),
-      run: (context) => context.focusComposer(),
     },
   ],
 })

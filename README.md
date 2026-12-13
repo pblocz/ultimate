@@ -32,10 +32,11 @@ What Ultimate is and why it exists, in plain words: [danielgriesser.com/ultimate
   to every project.
 - **Built-ins you switch on and off.** A fresh Ultimate is Pi's coding agent with its built-ins: subagents, the
   backlog, documents, automations, remote access and the rest ship in the clone (see "Building blocks" below).
-- **A forest of conversation trees.** Each root keeps a read-only context: branch intents, latest conversation abstracts,
-  and landings with divergence and links back to their source. Talk to @ultimate in its conversation: it starts coordinator
-  branches that inherit a root's context before their prompt. Resuming a branch catches it up on what its tree learned.
-  @ultimate keeps each root's context accurate and compacts it without deleting history.
+- **One project, many branches.** Conversation 1 keeps the project memory: decisions, facts and lessons, and the notes
+  of every landing. Talk to @ultimate in its conversation: it starts coordinator branches that fork the conversation
+  they come from and start from their own prompt. A branch reads the project memory in conversation 1 with the `memory`
+  tool, and the sidebar's Memory surface shows it. @ultimate keeps that memory accurate and compacts its own context
+  without deleting history.
 - **You can build whole applications in it, too.** A surface is a full-screen app next to the docked agent.
   The point is an agent shaped for the project you work on.
 - **Lean and malleable.** Like Pi and Pi Durable, the core stays as small as possible and everything else is
@@ -90,8 +91,8 @@ cd ~/Projects/app && ultimate  # or Ultimate on one of your projects
 ```
 
 - **First start** on a machine shows Get ready: log in to a provider and choose a model. With the coding workflow on
-  (the default), Continue opens @ultimate, which offers inline setup cards, reads the project and writes the root's
-  first context. A page opens the latest ordinary conversation, or the empty new-chat screen when there is none.
+  (the default), Continue opens @ultimate, which offers inline setup cards, reads the project and writes the project's
+  first memories in conversation 1. A page opens the latest ordinary conversation, or the empty new-chat screen when there is none.
 - **Ordinary conversations** start from **New conversation** at the top of the sidebar. Each one has its own history
   and shares the workspace files. Its **Persona** button selects one of the agent definitions (or none), and the model
   button selects a model preset or a model, independently of the persona.

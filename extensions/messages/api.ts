@@ -149,8 +149,6 @@ export type MessagesWorkflowService = {
     text: string
     requestId: string
   }): Promise<void>
-  /** Apply workflow-only recipient rules, such as refusing input to a read-only tally. */
-  validateRecipient(tx: Tx, id: ConversationId): Promise<void>
   /** Whether this conversation sees all user questions and the instruction for settling them. */
   questionContext(tx: Tx, id: ConversationId): Promise<{ all: boolean; settleHint?: string }>
   /** Publish workflow facts about a new message in its admission transaction. */

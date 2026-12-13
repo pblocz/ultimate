@@ -7,14 +7,13 @@ import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { actingAs } from '@ultimate/lib/acting-as.ts'
 import { implementAction } from '@ultimate/lib/actions.ts'
 import { definitionFamily } from '@ultimate/lib/agents.ts'
-import { LineageApi, Roots } from '@ultimate/ext/lineage/api.ts'
+import { LineageApi } from '@ultimate/ext/lineage/api.ts'
 import { MessagesApi } from '@ultimate/ext/messages/api.ts'
 import { BranchStarter } from './api.ts'
 import {
   branchFolder,
   branchFolders,
   branchRequirement,
-  branchRoot,
   configureCoordinator,
   coordinatorOf,
   givenSettings,
@@ -40,7 +39,7 @@ function choices(args: unknown) {
 
 /**
  * The conversation `value` names as a branch's starter, checked: a top-level conversation that takes inputs. A side
- * chat gives its main conversation. A missing conversation, a root and a subagent are refused. Undefined for none.
+ * chat gives its main conversation. A missing conversation and a subagent are refused. Undefined for none.
  */
 async function starterFor(host: ExtensionHost, value: unknown) {
   if (value === undefined || value === null) return undefined
@@ -49,8 +48,6 @@ async function starterFor(host: ExtensionHost, value: unknown) {
   if (!(await host.harness().conversation(value as ConversationId, context)))
     throw new Error(`No conversation #${value}`)
   const id = await actingAs(host, value as ConversationId, context)
-  const roots = (await host.harness().snapshot(Roots, ROOT_CONVERSATION_ID, context))?.roots ?? []
-  if (roots.includes(id)) throw new Error(`#${id} is a root and cannot start a branch`)
   if ((await host.need(MessagesApi).parent(id, context)) !== undefined)
     throw new Error(`#${id} is a subagent and cannot start a branch`)
   return id
@@ -64,12 +61,7 @@ export const actions = {
   // The call's conversation is not read: the browser sends one with every call, also from a page with none shown.
   branchDefaults: implementAction(BranchDefaultsAction, async (args, { host }) => {
     try {
-      const resolved = await coordinatorOf(
-        host,
-        await branchRoot(host, undefined, context),
-        context,
-        choices(args),
-      )
+      const resolved = await coordinatorOf(host, ROOT_CONVERSATION_ID, context, choices(args))
       const { model, thinkingLevel } = resolved.change
       return {
         family: definitionFamily(resolved.coordinator, resolved.change),
@@ -91,21 +83,20 @@ export const actions = {
     if (path != null && (typeof path !== 'string' || !path))
       throw new Error('Expected path to be a folder')
     const starter = await starterFor(host, given.starter)
-    const root = await branchRoot(host, starter, context)
-    const resolved = await coordinatorOf(host, root, context, choices(args))
+    // A branch the user starts forks the conversation it names as its starter, else the project's keeper.
+    const from = starter ?? ROOT_CONVERSATION_ID
+    const resolved = await coordinatorOf(host, from, context, choices(args))
     const { model, thinkingLevel } = resolved.change
     // A folder that is missing or not allowed fails here, before the fork, with the `branch` tool's text.
     const { cwd } = await branchFolder(host, path ?? undefined)
     const asked = givenSettings(settings as Settings | undefined)
     const parsed = asked && (await parseSettings(host, asked, context))
     // The forking commit makes it a coordinator, gives it its isolation through the persona point, and schedules its
-    // first input. Without `starter`, the branch's starter is the one the optional point names in that commit: the
-    // tally line names only a `starter` given here.
+    // first input. Without `starter`, the branch's starter is the one the optional point names in that commit.
     const { id } = await host.need(LineageApi).branch(
       {
-        from: root,
+        from,
         prompt: text,
-        ...(starter === undefined ? {} : { by: starter }),
         cwd,
         ...(model ? { model } : {}),
         ...(thinkingLevel ? { thinkingLevel } : {}),

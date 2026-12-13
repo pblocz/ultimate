@@ -1,5 +1,5 @@
 import { PencilIcon } from 'lucide-react'
-import { formatTime, Provided, useCompact } from '@/sdk'
+import { formatTime, useCompact } from '@/sdk'
 import type { EntryRecord } from '@/sdk'
 import type {
   FeatureChange,
@@ -9,7 +9,6 @@ import type {
   SummaryDiscard,
   TitleChange,
 } from './types.ts'
-import { Unsummarized } from './ui.tsx'
 
 /** What a summary task concluded, as one quiet line; each entry traces to its task by `byTaskId`. */
 function summaryText(entry: EntryRecord) {
@@ -37,13 +36,9 @@ function summaryText(entry: EntryRecord) {
 
 export function SummaryAction({ entry }: { entry: EntryRecord }) {
   const compact = useCompact()
-  // An agent in compact mode and a root get no summaries; older lines would only interrupt them.
+  // An agent in compact mode gets no summaries; older lines would only interrupt it.
   if (compact) return null
-  return (
-    <Provided input={entry.conversationId} point={Unsummarized}>
-      {(unsummarized) => (unsummarized ? null : <SummaryLine entry={entry} />)}
-    </Provided>
-  )
+  return <SummaryLine entry={entry} />
 }
 
 function SummaryLine({ entry }: { entry: EntryRecord }) {

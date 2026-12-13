@@ -3,14 +3,8 @@ import { realpath, stat } from 'node:fs/promises'
 import { relative } from 'node:path'
 import type { Context } from '@earendil-works/chord/context'
 import type { ModelThinkingLevel } from '@earendil-works/pi-ai'
-import { bool, num, obj, opt, str } from '@earendil-works/pi-schema'
-import {
-  AgentDoc,
-  configure,
-  defineTool,
-  ROOT_CONVERSATION_ID,
-  wrapTool,
-} from '@earendil-works/pi-durable'
+import { bool, obj, opt, str } from '@earendil-works/pi-schema'
+import { AgentDoc, configure, defineTool, wrapTool } from '@earendil-works/pi-durable'
 import type { ConversationId, Tx } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import {
@@ -23,7 +17,7 @@ import {
 import { Family } from '@ultimate/ext/models/api.ts'
 import { readFamilies } from '@ultimate/lib/families-settings.ts'
 import { isWithin, readFolders, resolveFolder } from '@ultimate/lib/folders-settings.ts'
-import { LineageApi, Roots } from '@ultimate/ext/lineage/api.ts'
+import { LineageApi } from '@ultimate/ext/lineage/api.ts'
 import { actingAs } from '@ultimate/lib/acting-as.ts'
 import { MessagesApi, Started } from '@ultimate/ext/messages/api.ts'
 import { imagesParameter } from '@ultimate/lib/entries.ts'
@@ -108,34 +102,25 @@ export function branchRequirement(
 }
 
 /**
- * The root a branch started from conversation `from` forks: `root` when given, else the tree's of `from` when given,
- * else the only one.
+ * The entry a branch from `from` forks at: its newest entry, or the one before it while that is the assistant message
+ * whose tool call starts the branch, so the branch does not store its own start. Undefined for an empty conversation.
  */
-export async function branchRoot(
-  host: ExtensionHost,
-  from: number | undefined,
-  ctx: Context,
-  root?: number,
-): Promise<number> {
-  const roots = (await host.harness().snapshot(Roots, ROOT_CONVERSATION_ID, ctx))?.roots ?? []
-  const found =
-    root ??
-    (from === undefined ? undefined : await host.need(LineageApi).rootOf(from, ctx)) ??
-    (roots.length === 1 ? roots[0] : undefined)
-  if (found === undefined || !roots.includes(found))
-    throw new Error(
-      `Choose a root. Roots: ${roots.map((candidate) => `#${candidate}`).join(', ') || '(none)'}`,
-    )
-  return found
+async function forkPoint(host: ExtensionHost, from: number, ctx: Context) {
+  return host.harness().commit(async (tx) => {
+    const [newest, older] = (await tx.scanEntries({ conversationId: from as ConversationId }, 2))
+      .items
+    if (!newest) return undefined
+    return newest.kind === 'pi.assistant' ? older?.id : newest.id
+  }, ctx)
 }
 
 /**
- * The coordinator a branch of `root` starts as, on `family`'s model and thinking instead of its own when given, and on
- * `thinkingLevel` when given, which its model must support.
+ * The coordinator a branch started from `from` runs as, on `family`'s model and thinking instead of its own when given,
+ * and on `thinkingLevel` when given, which its model must support.
  */
 export async function coordinatorOf(
   host: ExtensionHost,
-  root: number,
+  from: number,
   ctx: Context,
   { family, thinkingLevel }: { family?: string; thinkingLevel?: ModelThinkingLevel } = {},
 ) {
@@ -152,8 +137,8 @@ export async function coordinatorOf(
           host.modelRuntime.getAvailableSnapshot(),
         )
   // The model and thinking level the definition pins when its provider has a login here, thinking clamped to what the
-  // model supports; without one, the current default model and thinking level, never what the root last stored.
-  const rootAgent = await (await host.harness().conversation(root as ConversationId, ctx))!.agent(
+  // model supports; without one, the current default model and thinking level, never what `from` last stored.
+  const rootAgent = await (await host.harness().conversation(from as ConversationId, ctx))!.agent(
     ctx,
   )
   const change = definitionAgent(
@@ -252,7 +237,6 @@ const branchParameters = (settingsDescription: string) =>
   obj({
     prompt: str({ minLength: 1 }),
     title: opt(str({ minLength: 1, maxLength: 60 })),
-    root: opt(num()),
     family: opt(str({ minLength: 1 })),
     path: opt(str({ minLength: 1 })),
     isolated: opt(bool()),
@@ -265,7 +249,7 @@ export const branchTool = (host: ExtensionHost) =>
     name: 'branch',
     deferred: true,
     description:
-      "Start a lineage branch. The branch asks the user its decisions in its own conversation, and concludes with a result. To follow up on a branch's work, also after it concluded, message it instead: a message resumes it with its context. Give it a title: one short line naming the work (at most 60 characters), shown in the sidebar and the tally until its summary renames it; without one, the prompt's first 80 characters name it. family names a model family the coordinator runs on instead of its own. path names the folder the branch works in, relative to the project root; isolation uses that folder's repository. isolated: omit it to isolate the branch when the folder can be isolated, as the coordinator definition asks; true requires a worktree and fails without one; false gives the shared folder. settings: optional values, by key, that extensions record on the branch; its description lists them.",
+      "Start a lineage branch: a new conversation that forks this one, starts from your prompt and works until it concludes with a result. The branch asks the user its decisions in its own conversation. To follow up on a branch's work, also after it concluded, message it instead: a message resumes it with its context. Give it a title: one short line naming the work (at most 60 characters), shown in the sidebar until its summary renames it; without one, the prompt's first 80 characters name it. family names a model family the coordinator runs on instead of its own. path names the folder the branch works in, relative to the project root; isolation uses that folder's repository. isolated: omit it to isolate the branch when the folder can be isolated, as the coordinator definition asks; true requires a worktree and fails without one; false gives the shared folder. settings: optional values, by key, that extensions record on the branch; its description lists them.",
     parameters: branchParameters('No branch settings are available.'),
     // Lineage atomically deduplicates the fork; Sent deduplicates its first message.
     replay: 'safe',
@@ -276,10 +260,9 @@ export const branchTool = (host: ExtensionHost) =>
       let mode = await api.memo<string>('branch-mode', ctx)
       if (id === undefined) {
         const lineage = host.need(LineageApi)
-        const root = await branchRoot(host, api.conversationId, ctx, input.root)
         const resolved = await coordinatorOf(
           host,
-          root,
+          from,
           ctx,
           input.family === undefined ? {} : { family: input.family },
         )
@@ -296,14 +279,16 @@ export const branchTool = (host: ExtensionHost) =>
           ((await api.memo<Settings>('branch-settings', ctx)) ??
             (await api.memo('branch-settings', await parseSettings(host, given, ctx), ctx)))
         let applied: BranchMode | undefined
+        // The fork starts where the caller's history stands, less this message: the branch does not store its own start.
+        const at = await forkPoint(host, from, ctx)
         // The fork, its coordinator configuration, and its checkout commit together, or not at all.
         const branch = await lineage.branch(
           {
-            from: root,
+            from,
+            ...(at === undefined ? {} : { at }),
             prompt: input.prompt,
             ...(input.title ? { title: input.title } : {}),
             deliver: false,
-            by: from,
             receipt: { taskId: api.taskId, callId: api.callId },
             ...(model ? { model } : {}),
             ...(thinkingLevel ? { thinkingLevel } : {}),

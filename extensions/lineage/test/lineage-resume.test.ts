@@ -15,7 +15,7 @@ const notes = async (server: Server, id: ConversationId) =>
     .filter((entry) => entry.conversationId === id && entry.kind === 'lineage.note')
     .map((entry) => (entry.data as { source?: string }).source)
 
-/** The branch node the root holds for `branch`. */
+/** The marker conversation 1 holds for `branch`. */
 const nodeOf = async (server: Server, branch: ConversationId) =>
   (await view(server, ROOT_CONVERSATION_ID)).entries.find(
     (entry) =>
@@ -46,33 +46,36 @@ it('gives an idle branch a second input of its own when its tree changed meanwhi
   ])
 })
 
-it('starts a branch forked at an older entry, and a branch of a branch, on what it inherited', async () => {
+it('forks at the entry it is given, and starts every branch from its own prompt', async () => {
   const { server, requests } = await echoFixture()
   const a = await branchFrom(server, { from: 1, prompt: 'Feature A' })
   await settled(server, a)
   const node = await nodeOf(server, a)
-  // The root's first entry is the point A forked from, which its node names.
-  const base = (await view(server, ROOT_CONVERSATION_ID)).entries[0]
   const b = await branchFrom(server, { from: 1, prompt: 'Feature B' })
   await settled(server, b)
 
-  // Forked at A's node, before B started: nothing but the entries up to that point, then its prompt.
+  // Forked at A's marker, before B started: its stored history ends there, and its model still sees only its prompt.
   const early = await branchFrom(server, { from: 1, at: node.id, prompt: 'Feature C' })
   await settled(server, early)
   expect(said(requestOf(requests, 'Feature C'))).toEqual([
-    ['user', `#${a} started from #1/${base.id}: Feature A`],
     ['user', `You are conversation #${early}.`],
     ['user', 'Feature C'],
   ])
-  expect(await notes(server, early)).toEqual([])
+  // Its stored history ends at A's marker: the model context starts at its prompt, the entries stay readable.
+  const history = await (await server.harness.conversation(early, context))!.entries(
+    { order: 'ascending' },
+    200,
+    undefined,
+    context,
+  )
+  expect(
+    history.items.filter((entry) => entry.conversationId === ROOT_CONVERSATION_ID).at(-1)?.id,
+  ).toBe(node.id)
 
-  // A branch of a branch keeps the context of its source, which already holds the tree's news.
+  // A branch of a branch starts from its own prompt too, not from what its source saw.
   const nested = await branchFrom(server, { from: b, prompt: 'Nested in B' })
   await settled(server, nested)
-  const nestedSaid = said(requestOf(requests, 'Nested in B'))
-  expect(nestedSaid).toContainEqual(['user', 'Feature B'])
-  expect(nestedSaid).toContainEqual(['assistant', 'echo Feature B'])
-  expect(nestedSaid.slice(-2)).toEqual([
+  expect(said(requestOf(requests, 'Nested in B'))).toEqual([
     ['user', `You are conversation #${nested}.`],
     ['user', 'Nested in B'],
   ])
