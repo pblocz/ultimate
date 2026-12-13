@@ -4,7 +4,7 @@ title: Track each landing audit conversation and commit on its Backlog task
 status: To refine
 assignee: []
 created_date: '2026-12-13T02:24:32Z'
-updated_date: '2026-12-13T03:08:42Z'
+updated_date: '2026-12-13T03:16:40Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -40,4 +40,6 @@ Refinement in progress, #173203. A later audit does not ignore the earlier recor
 Refinement in progress, #173203. Refinement review findings, each resolved in the draft. The reuse rule covers an earlier verdict that was met and one that was unmet, because a finding that was fixed must be checked again when its evidence changed; the reuse condition now names the commits and the task's own text. A blocked record keeps the lines of the findings that were accepted, and its word stays `blocked` while any finding blocks. An audit that the gate cancels (host close or lander cancel) writes no record, because the same conversation resumes at the next gate run; a deadline stops the audit and records a technical error. The checks now name the value each criterion proves: the committed task file and its clean worktree, a verdict that meets some criteria and fails one, an accepted criterion and an accepted extra file, the gate's technical error result, an unchanged ledger for a missing task, a second submission at the same commit, both causes of a failed record write, two comment objects in the CLI's shape, and the tools that the audit conversation is offered. A record whose commit fails now restores the task file, so the ledger is not left dirty.
 
 Refinement in progress, #173203. The review report holds two findings for the user, and both are already settled. Codemode carries `ultimate.action`, a write path that the persona forbids but cannot remove; the user chose codemode at message 1988 after that cost was named, so the task states the read-only rule and does not widen to a tool restriction outside Backlog. The exact number of persona sections and the ledger commit subject are gone from the draft, as the review asked. Criterion 11 (an audited submit still lands) stays: it is the regression check for behavior that must not change, and the draft now asserts the record's commit in the target's history.
+
+Refinement in progress, #173203. An end-to-end test is not evidence for an acceptance criterion: every criterion is proved by a fast test in `pnpm test extensions/backlog/` or by reading a document. [user, message 1996] To make the record behavior provable there, the gate takes its effects from `AuditSources`: the branch worktree, the audit run, the record write, the findings card and note, and the kept verdict. `test/audit.test.ts` (new) drives the whole gate in-process with a temporary ledger, a scripted Backlog CLI and fake effects. The landing of an audited submit moved to the plan's Post-landing check. The task-detail comment shape fix stays, because the record must show in the board.
 <!-- SECTION:NOTES:END -->
