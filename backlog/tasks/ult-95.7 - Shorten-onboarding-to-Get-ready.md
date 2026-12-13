@@ -4,7 +4,7 @@ title: Shorten onboarding to Get ready
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:58:53Z'
-updated_date: '2026-12-13T11:16:16Z'
+updated_date: '2026-12-13T11:17:32Z'
 labels: []
 milestone: m-7
 dependencies:
@@ -276,6 +276,15 @@ Landing audit #179355 checked 8970e2e: blocked.
 - Criterion 15: met. AGENTS.md, README.md, docs/settings.md and the onboarding, coding-workflow and workspaces READMEs state the shortened first run, where project trust and the switches live, and the first-input reading. A repository search for onboarding.start, walkthrough, Start here, setup card, setupGit, the setup points and the three skill names finds only tests that assert the removal, one code comment, one README line on preserved history, and the ledger.
 - extensions/side-chat/test/side-chat.test.ts: extra file. The Files list names only extensions/side-chat/server.ts and extensions/side-chat/README.md for this extension, and no source shows the user approved this test change.
 - test/web/landing.test.ts: extra file. The Files list names test/profile-prompt.test.ts and the fixtures that seed an onboarding start; this file tested onboarded(), and no source shows the user approved adding it.
+
+---
+
+author: landing-audit
+created: 2026-12-13T11:17:32Z
+
+---
+
+Landing audit #179529 checked 8970e2e: technical error, no verdict.
 
 ---
 <!-- COMMENTS:END -->
