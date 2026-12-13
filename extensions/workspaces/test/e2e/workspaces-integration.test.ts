@@ -2488,6 +2488,41 @@ it.concurrent('lands two submissions in order onto a moved target and reports bo
   // Lineage is disabled in this fixture: landings leave no root note.
   expect(await rootNotes(f)).toHaveLength(0)
 })
+it.concurrent('lands a target that moved during the checks without a new check, with the queue off', async () => {
+  const f = await fixture()
+  const checked = join(f.directory, 'check-started')
+  const hold = join(f.directory, 'check-hold')
+  f.host.projectSettings = async () => ({
+    lander: {
+      queue: false,
+      checks: [`touch '${checked}'; until test -f '${hold}'; do sleep 0.02; done`],
+    },
+  })
+  const id = await f.create()
+  await f.service.ready(id, context)
+  await commit((await f.service.get(id, context))!.path, 'work.txt')
+  await f.service.submit(id, 'None', context)
+  await until(() =>
+    access(checked).then(
+      () => true,
+      () => false,
+    ),
+  )
+  // Another writer commits on the target while the check runs.
+  await commit(f.projectRoot, 'arrived.txt')
+  await writeFile(hold, '')
+  const saved = await submissionResult(f, id)
+  expect(saved.outcome).toBe('landed')
+  expect(saved.steps.map((row) => row.step)).toContain('landing on the moved target')
+  const [report] = await submitted(f, id)
+  expect(report).toContain('main moved during the checks: 1 commit arrived; no check ran again.')
+  // No check ran again: the landing joined the commit that arrived instead of starting the attempt again.
+  const checks = await f.host.eventLog.recent({ events: [CheckRan], limit: 20 })
+  expect(checks.filter((event) => event.data.submission === saved.id)).toHaveLength(1)
+  expect(await git(f.projectRoot, 'rev-parse', 'main')).toBe(saved.sha)
+  for (const name of ['work.txt', 'arrived.txt'])
+    expect(await readFile(join(f.projectRoot, name), 'utf8')).toBe(name)
+})
 it.concurrent('runs a check group concurrently and records each summary', async () => {
   const f = await fixture()
   /** Both checks must start before either gate is released; serial execution cannot pass. */
