@@ -12,13 +12,15 @@ Read the project instructions first. This skill describes a workflow a project c
 
 ## Read and write tasks
 
-Use `ultimate.action('backlog', 'board')` to read the configured statuses, tasks, and milestones. Read a task by ID with `ultimate.action('backlog', 'task', 'ULT-n')`.
+Use `ultimate.action('backlog', 'board')` to read the configured statuses, tasks, and milestones. Read a task by ID with `ultimate.action('backlog', 'task', 'ULT-n')`. Use `ultimate.action('backlog', 'location')` to read where the ledger is and which checkout a write commits in.
 
 Use the `backlog` tool for writes. See its help for the fields each action accepts:
 
 - `create` adds a task in the default status.
 - `edit` changes `title`, `description`, `type`, `priority`, `milestone`, `parent`, `status`, and `assignee`. It appends `notes`, replaces `plan`, and adds `acceptanceCriteria`. It replaces the `labels` and `deps` lists. Use `[]` to clear either list.
 - `close` records the final summary and checks items by their 1-based index. It sets the last configured status.
+
+Each write makes one commit in the checkout that holds the ledger, and its result names that commit.
 
 Do not edit ledger files by hand. If a write is not supported, check the project instructions before you use the CLI.
 
