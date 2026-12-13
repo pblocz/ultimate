@@ -4,7 +4,7 @@ title: Replace Side chat with Threads
 status: To refine
 assignee: []
 created_date: '2026-12-12T00:55:44Z'
-updated_date: '2026-12-13T14:48:04Z'
+updated_date: '2026-12-13T15:43:41Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -43,4 +43,8 @@ Replace our Side chat UI with the upstream Threads design shown in the review. O
 Refinement in progress, #19959. **Ending, decided by the user:** a thread ends by closing it (the panel's X, or Conclude). The source gets one quiet line per event: a thread started, a branch of it started, a branch of it landed, a thread closed. No Discard and no summary card, so today's `sidechat.ending` task, the `effects` lock and the summary write path do not move to threads. Upstream does the same. Basis: the thread stays readable in the panel and the source keeps a line under the message, so a summary is no longer the only way back.
 
 **Scope change, stated by the user in the same answer:** a thread must be startable from any conversation (a branch, an ordinary chat), not only from the standing @ultimate. Today `open` refuses any conversation that is not `SubagentsApi.defaultConversation`, and the sidebar nests side chats only under @ultimate's row through the `sidebar.under-ultimate` point. The sidebar row and the action's guard therefore need a source-independent design. Investigation in progress.
+
+Refinement in progress, #19959. **Sidebar row, decided by the user:** a thread is nested under its source's own row, in the coding tree and in the ordinary chat list, as upstream's `UnderRow` point does. Our fork has only `sidebar.under-ultimate` (input: @ultimate's id), used by Inbox and side-chat, so the work adds a conversation-keyed point and asks it from both row lists: `extensions/sidebar/ui.tsx` for the point, `extensions/sidebar/ordinary.tsx` and `extensions/coding-workflow/sidebar.tsx` for the render sites. Rejected: one "Threads" section (`b`), and no sidebar row (`c`).
+
+**Upstream reference, read for this decision:** upstream's sidebar is 288 px by default and resizable (minimum 224 px); its right panel is 352 px by default and resizable (minimum 280 px), which matches our fixed 22rem. A thread row is 10.5 px monospace, indented 30 px, 28 px high, a two-speech-bubble icon, the title, the age, at most three rows then `+N more`; a closed thread leaves the list. The earlier screenshot in this task shows the thread panel and the line under the source message, and no thread row.
 <!-- SECTION:NOTES:END -->
