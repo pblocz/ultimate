@@ -4,7 +4,7 @@ title: Shorten onboarding to Get ready
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:58:53Z'
-updated_date: '2026-12-13T04:27:15Z'
+updated_date: '2026-12-13T11:13:19Z'
 labels: []
 milestone: m-7
 dependencies:
@@ -245,3 +245,33 @@ Checks: `pnpm check` passes (format, lint, types, `node scripts/deps.ts` with `o
 
 Mutation, commit 8970e2ead: `pnpm test:mutation --mutate extensions/onboarding/server.ts --testFiles extensions/onboarding/test/onboarding.test.ts`, incremental on, 4m46s: 177 killed, 71 survived, 4 no coverage, 0 timeout, 0 error, score 70.24%. Every survivor sits in code this branch kept unchanged (agent and skill discovery in `adds()`, `declared()`, the extension README sentence and the message string literals of `extensions()` and `details()`). Five survivors are reported on the changed `userActions` line with `coveredBy: []` although all nine tests ran; setting `userActions` to `[]` by hand fails the test that asserts it, so the runner records no coverage for that module-level constant. Nothing else in the branch changes a source file outside markdown.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-13T11:13:19Z
+
+---
+
+Landing audit #179355 checked 8970e2e: blocked.
+- Criterion 1: met. Task notes: a preview on the branch's own scratch server (port 4799, fresh home, navigator.webdriver false) showed the two steps, Continue and no extension list, with screenshot /tmp/playwright-cli/c176671-get-ready.png.
+- Criterion 2: met. Same preview: ~/.ultimate/onboarding.json held {"firstRunDone": true}, no conversation gained a message entry before and after (the keeper gained only the event records of creating and opening @ultimate, which the criterion's own opening cannot avoid), and focus was on #composer-input in conversation 56.
+- Criterion 3: met. extensions/onboarding/test/onboarding.test.ts > 'registers no coding onboarding' asserts an empty tool list and exactly the seven generic action names, so start, walkthrough, help, dismiss, choose and applyFirstRun are absent.
+- Criterion 4: met. extensions/onboarding/test/onboarding.test.ts > 'shows an undecided project's setup' asserts the status object and Object.keys(status) equal firstRun, off, project, adds.
+- Criterion 5: met. extensions/onboarding/test/trust.test.ts is unchanged in the branch and passes; the switchScope assertions in extensions/onboarding/test/web/onboarding.test.ts are unchanged, and the decide and setExtension assertions stay in both onboarding test files.
+- Criterion 6: met. Task notes: the sounds switch went false to true and 'This project's setup' was chosen; after a reload status.project.decision was true and extensions reported sounds.enabled true.
+- Criterion 7: met. extensions/onboarding/test/web/onboarding-statusline.test.ts renders the four states: undecided with .ultimate/ and a stored dismissal shows 'project setup'; decided true or false shows nothing; no .ultimate/ shows nothing.
+- Criterion 8: met. Task notes: with onboarding and @ultimate active and the project undecided, clicking project setup opened the Extensions panel ('Changes apply' present) and @ultimate's conversation 56 stayed at 0 entries.
+- Criterion 9: met. Task notes record the known chips and README text expanding in place with 0 new entries in conversation 56, and the user approved the 1280x720 screenshot in conversation #176671 ('1a. Approve as shown', message 2016).
+- Criterion 10: met. extensions/coding-workflow/test/web/onboarding-removed.test.ts reads both facets: the coding workflow has no composer, no commands, no entries, no statusline.right and provides neither onboarding.setup-workflow nor onboarding.setup-card; the onboarding facet's tools are empty.
+- Criterion 11: met. extensions/onboarding/test/web/setup-choice.test.ts renders a stored onboarding.choice entry through facet.entries['onboarding.choice'] and asserts 'Setup choice', the card and the summary, and no <button.
+- Criterion 12: met. extensions/onboarding/test/onboarding-flow.test.ts captures prompts[0] on the first input and asserts the reading paragraph ('README.md', 'AGENTS.md', repository layout) and 'project-overview', and that no onboarding.choice reaches it; the scripted model read both files and wrote one memory.
+- Criterion 13: met. test/profile-prompt.test.ts > 'gives the standing agent no setup tool and the host no coding onboarding skills' asserts the ultimate definition's tools exclude setup and the discovered skills exclude how-ultimate-works, integrate-ultimate and adopt-ultimate-setup while keeping maintain-ultimate and ui-preview-round.
+- Criterion 14: met. extensions/workspaces/test/registry.test.ts asserts Object.keys(actions) has no setupGit and the registered workspace service has no setupGit member.
+- Criterion 15: met. AGENTS.md, README.md, docs/settings.md and the onboarding, coding-workflow and workspaces READMEs state the shortened first run, where project trust and the switches live, and the first-input reading. A repository search for onboarding.start, walkthrough, Start here, setup card, setupGit, the setup points and the three skill names finds only tests that assert the removal, one code comment, one README line on preserved history, and the ledger.
+- extensions/side-chat/test/side-chat.test.ts: extra file. The Files list names only extensions/side-chat/server.ts and extensions/side-chat/README.md for this extension, and no source shows the user approved this test change.
+- test/web/landing.test.ts: extra file. The Files list names test/profile-prompt.test.ts and the fixtures that seed an onboarding start; this file tested onboarded(), and no source shows the user approved adding it.
+
+---
+<!-- COMMENTS:END -->
