@@ -4,7 +4,7 @@ title: Track each landing audit conversation and commit on its Backlog task
 status: To refine
 assignee: []
 created_date: '2026-12-13T02:24:32Z'
-updated_date: '2026-12-13T03:16:40Z'
+updated_date: '2026-12-13T03:24:26Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -42,4 +42,8 @@ Refinement in progress, #173203. Refinement review findings, each resolved in th
 Refinement in progress, #173203. The review report holds two findings for the user, and both are already settled. Codemode carries `ultimate.action`, a write path that the persona forbids but cannot remove; the user chose codemode at message 1988 after that cost was named, so the task states the read-only rule and does not widen to a tool restriction outside Backlog. The exact number of persona sections and the ledger commit subject are gone from the draft, as the review asked. Criterion 11 (an audited submit still lands) stays: it is the regression check for behavior that must not change, and the draft now asserts the record's commit in the target's history.
 
 Refinement in progress, #173203. An end-to-end test is not evidence for an acceptance criterion: every criterion is proved by a fast test in `pnpm test extensions/backlog/` or by reading a document. [user, message 1996] To make the record behavior provable there, the gate takes its effects from `AuditSources`: the branch worktree, the audit run, the record write, the findings card and note, and the kept verdict. `test/audit.test.ts` (new) drives the whole gate in-process with a temporary ledger, a scripted Backlog CLI and fake effects. The landing of an audited submit moved to the plan's Post-landing check. The task-detail comment shape fix stays, because the record must show in the board.
+
+Refinement in progress, #173203. The Workspaces gate contract is clarified: a gate must not change the submitted branch's worktree or the lander's documents, and it may commit the ledger on the target branch, which the lander reads after the gates. Files: `extensions/workspaces/api.ts` and `extensions/workspaces/README.md`. [user, message 1999, option a]
+
+Refinement in progress, #173203. Second refinement review, every finding resolved in the draft. A record is written only when the gate itself reaches an answer: the runner reports a deadline without waiting for the gate, a lander cancel stops the audit, and a host close keeps it for the next gate run, so none of those three writes a record. The criteria are split one requirement each and name their case: a passed record, a blocked record, an accepted finding, a technical error, an audit without an answer, no record for a block by code, no repeat record, one record per submission, a failed write leaving the ledger as it was, the warning, the task detail, the tool list, the reuse rule, the read-only rule, unrelated worktree files, the contract text, the README and the ledger skill. The reuse rule also names the divergence and the override reason, and says to check again when the earlier text or the commit cannot be recovered. The fast tests use the production record writer with a temporary ledger and a scripted CLI, at least once for a pass and once for a failure.
 <!-- SECTION:NOTES:END -->
