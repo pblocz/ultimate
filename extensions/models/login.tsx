@@ -402,6 +402,8 @@ function Chooser({
 }) {
   const models = useModels()
   const [query, setQuery] = useState(initialQuery)
+  /** Whether the reader has edited the search: until then it still names the provider the dialog opened on. */
+  const [edited, setEdited] = useState(false)
   const [busy, setBusy] = useState<string>()
   const [error, setError] = useState<string>()
   /** The row whose logout waits for a second click: the credential is shared with pi. */
@@ -419,7 +421,7 @@ function Chooser({
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean)
   // The provider this dialog opened on, while the search is still what named it: Manage opens on that provider alone,
   // and a keystroke widens the list again.
-  const exact = methods.filter((method) => method.provider.id === query)
+  const exact = edited ? [] : methods.filter((method) => method.provider.id === query)
   const shown =
     exact.length > 0
       ? exact
@@ -451,7 +453,10 @@ function Chooser({
         <input
           autoFocus
           className="h-full min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => {
+            setEdited(true)
+            setQuery(event.target.value)
+          }}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && shown[0]) onChoose(shown[0])
           }}
