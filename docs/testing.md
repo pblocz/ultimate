@@ -79,15 +79,33 @@ Behavior that must not change needs a regression test that passes after the chan
 unchanged on the revision before the change, record that passing run too. A new test for behavior that the base
 revision cannot run, for example because the interface changed, needs only the run after the change.
 
-Before you submit a branch that changes source, mutate the change: run the mutation check on the source files the
-branch touched, with incremental mode on. Fix each surviving mutant, or state in the commit message why it is
-equivalent and cannot die. The budget is five minutes. Skip the check when the branch changes no source file.
+Before you submit a branch that changes source, mutate the change: run the mutation check on the lines the branch
+changed, not on whole files, with incremental mode on. Fix each surviving mutant on a changed line, or state in the
+commit message why it is equivalent and cannot die. The budget is five minutes. Skip the check when the branch changes
+no source file.
 
-The command names both the sources and their tests:
+The command names the changed line ranges, their tests, and `--ignoreStatic`:
 
 ```bash
-pnpm test:mutation --mutate <changed source files> --testFiles <their test files>
+pnpm test:mutation --mutate <changed line ranges> --testFiles <their test files> --ignoreStatic
 ```
+
+A range is `file:start-end`, and several ranges are separated by commas. This command prints the ranges of a branch,
+without test files:
+
+```bash
+git diff -U0 <base> <tip> -- '*.ts' '*.tsx' ':!**/test/**' ':!test/**' | awk '/^\+\+\+ b\//{f=substr($0,7)} /^@@/{split($3,a,","); s=substr(a[1],2); n=(a[2]==""?1:a[2]); if(n>0) printf "%s%s:%d-%d", (c++?",":""), f, s, s+n-1} END{print ""}'
+```
+
+A whole file holds code the branch did not change, so its survivors hide the result for the change, and the run is
+slow: one whole-file run took 4 min 46 s with 71 survivors in unchanged code, and the same change as ranges took 9 s.
+If a large new file passes the budget, run one file at a time; incremental mode keeps the finished results.
+
+`--ignoreStatic` is required with this runner. A static mutant changes code that runs only when the module loads, such
+as a module-level constant or a `const f = () => ...` definition. Vitest does not load the module again for each
+mutant, so a static mutant survives with no covering test even when it breaks the code. With the flag, the report
+shows it as `Ignored`. For each ignored static mutant on a changed line, name in the commit message the test that
+asserts that value.
 
 The test list is required. The Vitest config includes every fast test, and the test list is what keeps a run small.
 `stryker.config.mjs` sets `vitest.related: false` because many tests reach the code through a fixture or the
