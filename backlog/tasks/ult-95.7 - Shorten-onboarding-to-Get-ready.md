@@ -4,7 +4,7 @@ title: Shorten onboarding to Get ready
 status: To refine
 assignee: []
 created_date: '2026-12-12T01:58:53Z'
-updated_date: '2026-12-13T03:17:36Z'
+updated_date: '2026-12-13T03:22:39Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -43,4 +43,23 @@ Decision 1 (user): after the removal, @ultimate reads the project on the user's 
 Refinement in progress, #174980.
 
 Decision 2 (user): remove `integrate-ultimate` and `adopt-ultimate-setup` with `how-ultimate-works`, as upstream step 9 does. Also remove the @ultimate sentence that names `integrate-ultimate`. Reason: after the tour goes, no automatic path reaches these skills, and the generic documents hold the advice a direct request needs. Rejected: keeping them with rewritten trigger text, because that leaves three onboarding skills in a fork that shortens onboarding.
+
+Refinement in progress, #174980. Independent review of the draft (the `refinement-review` subagent), and each finding:
+
+- **Fixed, criteria 1 and 2:** the first run had one check for two results. The dialog's content is now its own criterion (two steps, no extension list), and the Continue result another, both as one preview observation on a private preview without a completed first run.
+- **Fixed, criterion 3:** a registry test cannot show that the Start here card, the setup card and the Walk me through command are gone. Added criterion 9, a web test on the coding workflow's facet contributions, and added `applyFirstRun` to the removed actions, since the retired `choose` action was its only caller.
+- **Fixed, criterion 4:** the `status` shape is its own test, not the same test as criterion 3.
+- **Fixed, criterion 5:** `trust.test.ts` does not call the switch action, so the check now also names the switch assertions in `onboarding.test.ts`.
+- **Fixed, criterion 6:** the reminder check now covers four states: undecided with `.ultimate/`, undecided with an old dismissed record, decided, and no `.ultimate/`.
+- **Fixed, criteria 7 and 8:** the previews now name an undecided project with the coding workflow enabled, and a known `.ultimate/README.md` text, so the old route cannot pass them.
+- **Fixed, criterion 10:** the old `onboarding.choice` check now asserts the recorded summary and the absence of a setup control, and adds stored start and walkthrough entries.
+- **Fixed, criterion 11:** the definition's instructions are captured from @ultimate's first prompt in the scripted fixture, because the `definitions` action omits the instructions.
+- **Fixed, criterion 12:** the host's discovered skill list is checked, not only the prompt, and the tool list separately.
+- **Fixed, criterion 13:** the registered `workspaces` actions and service members are checked, not the `userActions` list, which does not register an action.
+- **Fixed, criterion 14:** the check reads the guides for the three statements and uses the search only to find stale text.
+- **Fixed, Approach:** the internal cleanup list is gone; the public contracts stay.
+- **Fixed, Files:** added `extensions/setup/server.ts` (two impact lines name the `integrate-ultimate` skill), `extensions/lineage/README.md` (two lines describe the first memories as written during onboarding) and `.ultimate/README.md` (offers the `adopt-ultimate-setup` tour).
+- **No change, Continue without a standing @ultimate:** the reviewer asked what Continue opens then. It leaves the view where it is and still records the run, which is a choice I made, and first-run completion does not depend on it.
+- **No change, the parent repository's `docs/agent-core.md`:** this branch works in the `src` submodule, so the parent checkout records that update after this lands. It is a non-goal.
+- **Fixed, the destination after ULT-95.10:** the Approach says the Extensions section of the Settings page is the surface named here if that task has landed first.
 <!-- SECTION:NOTES:END -->
