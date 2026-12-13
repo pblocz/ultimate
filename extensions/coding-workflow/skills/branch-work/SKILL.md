@@ -86,7 +86,7 @@ A gate that blocks a submit names each finding and its reason. Fix the causes. D
 3. If a finding needs a decision that you cannot make, ask the user. Record the answer where the gate reads it, such as the task notes.
 4. Do not make a commit only to get a new tip.
 5. Do not start a gate's audit or check by hand to read its verdict.
-6. Do not submit an unchanged tip again. Exception: after a technical error or an error of the gate itself, submit again.
-7. Do not use `override` for a finding that a record can settle. Use it only for a gate that cannot read the record, and name the user's decision.
+6. Submit the same tip again only when something that the gate reads changed, such as the task notes, or after a technical error or an error of the gate itself. If nothing changed, do not submit again.
+7. Do not use `override` for a finding that a record can settle. If a finding still blocks after you recorded the user's decision, submit the same tip with `override`, and name that recorded decision in the reason.
 
 If work finishes without a landing and `conclude` is offered, use it with `wake: true`.

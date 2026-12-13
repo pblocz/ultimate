@@ -717,7 +717,16 @@ describe('the landing audit definition', () => {
     expect(definition).toContain(
       "unless the task notes record the user's decision to land before it is proved",
     )
+    expect(definition).toContain('Quote that note in the reason')
+    // A user decision cannot skip a criterion that the audit's own instructions add, such as the review.
+    expect(definition).toContain("This rule applies only to the task's own criteria")
+    expect(definition).toContain('a user decision cannot skip it')
+    // The example shows a criterion met by a recorded user decision, quoted, and no override that marks it.
+    expect(definition).toContain(
+      '"reason": "The task notes hold `user decision: land now, check the deployed host after the landing`."',
+    )
     expect(definition).not.toContain('The branch explains it in an override reason')
+    expect(definition).not.toContain('The override reason says the check can run only after the landing')
   })
 
   it('asks for the decision and its rule, and numbers an added criterion after the last one', async () => {
