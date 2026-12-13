@@ -4,7 +4,7 @@ title: Consolidate configuration into one Settings page
 status: In progress
 assignee: []
 created_date: '2026-12-12T02:30:34Z'
-updated_date: '2026-12-13T16:28:55Z'
+updated_date: '2026-12-13T16:35:05Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -367,6 +367,42 @@ Landing audit #28835 checked 0b31542: blocked.
 - backlog/assets/ult-95.10/settings-page-extensions-open.png: extra file. The Files list names no backlog/ path. It holds the Extensions open screenshot.
 - backlog/assets/ult-95.10/settings-page-phone-390.png: extra file. The Files list names no backlog/ path. It holds the 390 px screenshot.
 - backlog/assets/ult-95.10/settings-page-phone-extensions-open.png: extra file. The Files list names no backlog/ path. It holds the second 390 px screenshot.
+
+---
+
+author: landing-audit
+created: 2026-12-13T16:35:05Z
+
+---
+
+Landing audit #28944 checked 0b31542: passed with findings.
+- Criterion 1: met. Audit #28835 checked this tip, 0b31542. I re-read extensions/settings/test/web/facet.test.ts: it asserts the surface id 'settings', the title 'Settings', surfaceItems([memory, settings]) as ['memory','settings'], and that Open settings shows the surface and writes no open row.
+- Criterion 2: met. Audit #28835. I re-read page.test.ts and order.test.ts: stub sections given out of order draw as models, agents, extensions and secrets, each with its title and summary, and a section without a summary shows only its title.
+- Criterion 3: met. Audit #28835. page.test.ts renders one open section and one closed, replays the closed row's click, and renders again from the stored set; closing removes the row.
+- Criterion 4: met. Audit #28835. page.test.ts and order.test.ts add only the closed section to the open set, mark the named row with the scroll request, and scroll once per request.
+- Criterion 5: met. Audit #28835. extensions/extensions/test/web/command.test.ts runs Extensions... with a stub context: showSurface receives 'settings', ext.settings.open becomes ['extensions'], and the facet declares no panel.
+- Criterion 6: met. Audit #28835. extensions/models/test/web/commands.test.ts and extensions/subagents/test/web/command.test.ts each show 'settings' and open ['agents'].
+- Criterion 7: met. Audit #28835. extensions/models/test/web/picker.test.ts replays the family row: 'settings' shows, 'agents' opens, and the picker closes.
+- Criterion 8: met. Audit #28835. extensions/onboarding/test/web/onboarding.test.ts, extensions/subagents/test/web/command.test.ts and extensions/extensions/test/web/command.test.ts each assert an empty panel list.
+- Criterion 9: met. Audit #28835. extensions/models/test/web/section.test.ts uses three stubbed providers: Anthropic with 'stored', OpenCode Go with 'env', OpenAI absent, and the row reads '2 logins' and '1 login'.
+- Criterion 10: met. Audit #28835. The same test replays Manage, which opens the dialog on anthropic, then Log in to a provider, which opens it on none.
+- Criterion 11: unmet. The notes record the family-group assertion as Not done, and extensions/subagents/test/web/section.test.ts compares text positions, so a definition drawn in the pinned group still passes. Accepted: Card 135 named this test gap and the user answered 'Submit now', which the divergence records.
+- Criterion 12: met. Audit #28835. extensions/extensions/test/web/section.test.ts asserts the project decision with About this setup, the secrets line, the scope choice, the On and Available groups with source, layer and switch, and a core row's switch on and disabled.
+- Criterion 13: met. Audit #28835. The tests moved to extensions/extensions/test/ and extensions/codemode/ with their behavior assertions and the owner name changed. I checked that the folders now hold actions, trust, system, choices, statusline, section and command tests.
+- Criterion 14: unmet. The notes record the move menus, the family editor and the definition form as not replayed, and no source records a pass on the base revision. Accepted: Card 135 named the replays of the move menus, the family editor and the definition form, and the user answered 'Submit now'.
+- Criterion 15: unmet. extensions/mcp/test/web/details.test.ts renders the point through Provided with mcp's registered facet, not the Extensions section's open row. Accepted: Card 135 named the test that renders the real Extensions row with mcp's own contribution, and the user answered 'Submit now'.
+- Criterion 16: met. Commit 9cf2e8abc added six screenshots under backlog/assets/ult-95.10/ next to settings-page-mock.png. I opened settings-page-all-closed.png (three closed rows with their summaries, Settings after Memory) and settings-page-phone-390.png (the page at 390 px). The divergence records the user's acceptance of the wrapped title and the 6 px body gap.
+- Criterion 17: met. Audit #28835 checked the named pages. I re-read docs/extensions/core-tier.md (settings and extensions with their layer, why they are core, and the moved extensions.extension-details point), docs/settings.md, README.md and AGENTS.md: each names the Settings page and sends no configuration task to a removed tab.
+- Criterion 18 (not in the task): unmet. The reviewed ranges end at 149cae39b and 2c05114e1 follows the last reviewed tip. The six fixes are named only in commit 182437f1f's message, not in the notes' Fixed line. Accepted: The override names 2c05114e1 as the reviewer's own P3, and the commit deletes one blank line at the end of extensions/models/test/web/login.test.ts and changes nothing else. The other P0 to P2 findings have stated outcomes in commit 182437f1f's message, in card 135's answer and in the accepted departures.
+- docs/extensions/server.md: extra file. The Files list names only docs/extensions/core-tier.md and docs/settings.md under docs/. Accepted: The line it changed named onboarding as a reader of the manager's list for the extension list, which this task moves to the extensions extension; the override names the file.
+- docs/subagents.md: extra file. The Files list does not name it. Accepted: The file sent the reader to the Agents panel twice, and this task removes that panel.
+- extensions/info/README.md: extra file. The Files list does not name extensions/info/. Accepted: Criterion 17 asks the READMEs that named the Extensions or Agents tab to name the Settings section instead, and this README held such a line.
+- backlog/assets/ult-95.10/settings-page-all-closed.png: extra file. The Files list names no backlog/ path. Accepted: Criterion 16 asks for screenshots next to settings-page-mock.png in this folder.
+- backlog/assets/ult-95.10/settings-page-models-open.png: extra file. The Files list names no backlog/ path. Accepted: Criterion 16 asks for a screenshot of each section open, next to the mock in this folder.
+- backlog/assets/ult-95.10/settings-page-agents-open.png: extra file. The Files list names no backlog/ path. Accepted: Criterion 16 asks for a screenshot of each section open, next to the mock in this folder.
+- backlog/assets/ult-95.10/settings-page-extensions-open.png: extra file. The Files list names no backlog/ path. Accepted: Criterion 16 asks for a screenshot of each section open, next to the mock in this folder.
+- backlog/assets/ult-95.10/settings-page-phone-390.png: extra file. The Files list names no backlog/ path. Accepted: Criterion 16 asks for a screenshot at 390 px, next to the mock in this folder.
+- backlog/assets/ult-95.10/settings-page-phone-extensions-open.png: extra file. The Files list names no backlog/ path. Accepted: Criterion 16 asks for a screenshot at 390 px, next to the mock in this folder.
 
 ---
 <!-- COMMENTS:END -->
