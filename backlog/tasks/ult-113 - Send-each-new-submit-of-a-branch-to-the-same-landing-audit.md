@@ -4,7 +4,7 @@ title: Send each new submit of a branch to the same landing audit
 status: In progress
 assignee: []
 created_date: '2026-12-13T16:56:33Z'
-updated_date: '2026-12-13T22:29:57Z'
+updated_date: '2026-12-13T22:31:09Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -176,3 +176,24 @@ Corrections to the notes above, from reading them back.
 - The drift bullet about the definition has one garbled sentence; it means only this: the definition's first paragraph now names the previous commit among the input's facts, and its "Earlier audits" section says that the gate writes one record for each commit it gives a verdict on. The definition has no other change, and nothing about a profile changed.
 - Criterion 6 cites the `backlog.audits` paragraph at `README.md:184`, not `:183`.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-13T22:31:09Z
+
+---
+
+Landing audit #34267 checked 79d384f: passed.
+- Criterion 1: met. `extensions/backlog/test/audit-run.test.ts:205` runs two submits of branch 5 and asserts inputs `[901, 901]` and one created child; commit e1cb4a21 records the file passing.
+- Criterion 2: met. The same file at `:232` runs branches 5 and 6 and asserts inputs `[901, 902]`; commit e1cb4a21 records the file passing.
+- Criterion 3: met. The same file at `:251` asserts `Previous commit: none` then `Previous commit: "aaaaaaa"`, and `audit.ts` adds the line to `auditPrompt`; the e2e case asserts both lines end to end.
+- Criterion 4: met. The same file at `:261` asserts the stored record stays `{ conversation: 901, commit: 'aaaaaaa' }` after an answer with no JSON block, and `audit.test.ts` asserts `covered` stays empty for a rejected answer and a `NoAnswer`.
+- Criterion 5: met. `audit.test.ts` reads `extensions/backlog/agents/landing-audit.md` and finds both statements; the definition diff holds `Compare the previous commit with the new tip` and `Check a criterion again when what your earlier verdict rested on changed`.
+- Criterion 6: met. I read the README at the tip: step 4, the `backlog.audits` paragraph and the sidebar sentence give one conversation for the branch, the previous commit and one line while its audit runs. Searches for `each submission`, `per submission`, `Its first input` and `Every audit appends` find no hit.
+- Criterion 7: met. `git diff` shows the test `records a passed audit` unchanged against `ulti-agent-main`, assertions included, and commit 3bd168e1 records `pnpm test --run extensions/backlog/` passing with 118 tests; the sole later commit changes one comment in `audit.ts`.
+- Criterion 8: met. The Review sections of the notes cover `42c140d6a..e1cb4a21`, `e1cb4a21..3bd168e1` and `3bd168e1..79d384f8`, which ends at the tip; both P2 findings are fixed in 3bd168e1 and every P3 finding has a result.
+
+---
+<!-- COMMENTS:END -->
