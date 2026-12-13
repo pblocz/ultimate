@@ -22,8 +22,8 @@ export const waitingOnUser = (log: MessagesData) => log.messages.filter(openQues
  * - `paused`: the host is paused and its run is parked: no task of it executes until Play;
  * - `waits`: one of its own questions waits on the user, even while it or a subagent of it works, since the question
  *   asks the user to act: for any non-subagent conversation, one that it asked itself; a card another conversation
- *   asked belongs to that conversation's row and to the Inbox, never to this one; views that can keep showing the work
- *   (a pulsing mark) do;
+ *   asked belongs to that conversation's row and to the Inbox row under @ultimate's, which counts every open
+ *   question, never to this one; views that can keep showing the work (a pulsing mark) do;
  * - `working`: it runs, or has input queued;
  * - `awaiting`: a non-subagent has an open reply-expected message to the primary agent (@ultimate);
  * - `done`: a subagent answered, and its answer went to its parent;

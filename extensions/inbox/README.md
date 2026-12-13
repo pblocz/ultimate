@@ -27,6 +27,6 @@ does the same at runtime (a push notification's tap, `extensions/push`).
 
 - **Sidebar**: a row under @ultimate's (`sidebar.under-ultimate`), amber `Inbox · N · oldest 2h` while items wait,
   a quiet `Inbox` at zero; a click opens the surface. @ultimate's own row says `waits on you` only for a card it asked
-  itself; the row below carries the count of every card.
+  itself; the row below carries the count of every open question.
 - **To-dos**: the panel's "For you" keeps one `Inbox · N` row that opens it.
 - ⌘K **Open Inbox**.
