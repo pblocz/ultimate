@@ -4,7 +4,7 @@ title: Run background work with process tools, not a watcher agent
 status: To refine
 assignee: []
 created_date: '2026-12-05T23:52:42Z'
-updated_date: '2026-12-13T11:29:37Z'
+updated_date: '2026-12-13T11:41:58Z'
 labels:
   - automation
   - tools
@@ -124,4 +124,17 @@ Refinement in progress, #175901. Independent review done (subagent `refinement-r
 - Tasks documentation: fixed. `extensions/tasks/README.md` joins the Files list, because it lists the panel's groups.
 - Output operation: fixed, folded into criterion 3.
 - Too much (the record's file names): fixed. The exact file names left the diagram and the Approach keeps the requirement: the output, the pid and the process's own exit code survive a crash.
+
+Refinement in progress, #175901. The user rejected the first draft's checks: six e2e tests are an anti-pattern. Their rule, in their words: "you need to test the functionality without espouring real-time weights and processes ... you can do a single n-to n test if needed to test the real functionality, but the rest should be fast tests."
+
+The rule for the criteria is now: each criterion is proved without a process and without a real wait. Read this way, and not as a request to move the e2e checks into the fast suite.
+
+What changed:
+- Criteria 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13 and 14 are fast tests. Each drives the extension with a fake process launcher and a temporary home: it names the value or the count that proves the behaviour (the pid, the exit code, the last five lines, the stop count, the reason string, the start count).
+- Criterion 11 is the single e2e test: a real command prints a line, the record holds it with the exit code, and a kill leaves nothing of its group alive.
+- Criteria 12 and 15 are observations: the card's look next to the approved mock, and the Tasks panel row with its elapsed time, then without it.
+- The restart rule no longer needs two hosts: a fast test opens over two records, one with its exit code written and one whose group is alive.
+- `docs/testing.md` does not change, so the conflict with its rule "no spawned processes (those go to a `test/e2e` folder)" is resolved: the fast suite spawns nothing.
+
+Design consequence, added to the draft's choices: the extension takes its process launcher as a parameter. The factory and the operations accept a launcher, and the default export passes the real one, so a fast test calls them with a fake and a temporary home.
 <!-- SECTION:NOTES:END -->
