@@ -4,6 +4,7 @@ title: Let an agent wait on a background process with one call
 status: To refine
 assignee: []
 created_date: '2026-12-13T17:42:15Z'
+updated_date: '2026-12-13T18:20:27Z'
 labels:
   - tools
 milestone: m-4
@@ -27,3 +28,9 @@ The review found that the `process` tool has no `wait` operation, so an agent th
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #187262. Scope decision (user, message 2066): add the `wait` operation and fix the text that tells agents to sleep. That text is the `process` tool description and `extensions/processes/README.md`, one `process` line in the tool list of `extensions/prompt/server.ts`, and the codemode note in `extensions/codemode/server.ts` that says "wait with a bash sleep". The bash `interruptible` text stays, because it still covers a command that bash runs itself. Reason: the review of the origin conversation found that the agent follows the only wait rule that it reads.
+<!-- SECTION:NOTES:END -->
