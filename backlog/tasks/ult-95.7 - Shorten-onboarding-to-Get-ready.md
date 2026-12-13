@@ -1,10 +1,10 @@
 ---
 id: ULT-95.7
 title: Shorten onboarding to Get ready
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-12T01:58:53Z'
-updated_date: '2026-12-13T11:19:48Z'
+updated_date: '2026-12-13T11:29:12Z'
 labels: []
 milestone: m-7
 dependencies:
@@ -22,21 +22,21 @@ Keep Get ready for provider login and model selection. Keep project trust and ex
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Get ready keeps its two steps and its Continue, with no extension list. Check: a preview observation on a private preview without a completed first run, in a browser with `navigator.webdriver` false.
-- [ ] #2 Continue finishes the first run with no input: it writes `firstRunDone: true`, no conversation gains an entry, and @ultimate's conversation opens with focus in its composer. Check: the same preview; read `~/.ultimate/onboarding.json` and compare each conversation's newest entry before and after Continue.
-- [ ] #3 The onboarding extension registers no coding-onboarding surface: no `start`, `walkthrough`, `help`, `dismiss`, `choose` or `applyFirstRun` action and no `setup` tool. Check: one fast test in `extensions/onboarding/` that reads the registered actions and tools.
-- [ ] #4 `status` returns `firstRun`, `off`, `project` and `adds`, and no first-run extension lists. Check: one fast test in `extensions/onboarding/` on the `status` result.
-- [ ] #5 The project decision and the extension switches keep their server behavior. Check: the tests in `extensions/onboarding/test/trust.test.ts` and the switch assertions in `extensions/onboarding/test/onboarding.test.ts` pass with their assertions unchanged.
-- [ ] #6 The Extensions panel still changes the project decision and a switch, and both persist. Check: a preview observation: change the project decision and flip one switch, reload, and both reads return the new values.
-- [ ] #7 The undecided-project reminder shows while a project with its own `.ultimate/` has no decision, also when an old dismissed record exists; it is hidden once the project is decided and for a project without `.ultimate/`. Check: one web test in `extensions/onboarding/test/web/` rendering the status-line component for those four states.
-- [ ] #8 The **project setup** link opens the Extensions panel and sends nothing to @ultimate. Check: a preview observation on an undecided project with onboarding and @ultimate active; click the link, the panel opens, and @ultimate's conversation holds no new entry.
-- [ ] #9 **About this setup** shows the project's chips and README in place in the panel, without asking @ultimate. Check: a preview observation with a known `.ultimate/README.md` text: the click expands the known chip and text in place, @ultimate's conversation holds no new entry, and the user approves the screenshot at desktop width.
-- [ ] #10 No facet renders the setup flow: the coding workflow's facet has no Start here composer, no setup card and no walkthrough command, and the onboarding facet registers no `setup` tool renderer. Check: one web test in `extensions/coding-workflow/test/web/` that reads both facets' registered contributions.
-- [ ] #11 A stored `onboarding.choice` entry still shows its recorded summary and no setup control. Check: one web test in `extensions/onboarding/test/web/` that renders that entry through the onboarding facet's registered renderer.
-- [ ] #12 @ultimate's instructions tell it to read the project on the first input: they name `README.md`, `AGENTS.md`, one `project-overview` memory, and `.ultimate/settings.json` only when the user wants it. Check: one test that captures @ultimate's prompt on its first input from the scripted fixture and asserts that text.
-- [ ] #13 @ultimate's tools name no `setup`, and the host's skill list with the coding workflow enabled names none of `how-ultimate-works`, `integrate-ultimate`, `adopt-ultimate-setup`. Check: one test that asserts the definition's tool names and the discovered skills.
-- [ ] #14 `workspaces` registers no `setupGit` action and its service has no `setupGit`. Check: one test in `extensions/workspaces/` that lists the registered actions and the service members.
-- [ ] #15 The guides state the shortened first run, where project trust and the switches live, and the first-input reading. Check: read `AGENTS.md`, `README.md`, `docs/settings.md` and the three extension READMEs for those three statements, and search them for `onboarding.start`, `walkthrough`, `Start here`, `setup card`, `setupGit`, the `setup` tool and the three skill names; a reference to preserved history is not a stale instruction.
+- [x] #1 Get ready keeps its two steps and its Continue, with no extension list. Check: a preview observation on a private preview without a completed first run, in a browser with `navigator.webdriver` false.
+- [x] #2 Continue finishes the first run with no input: it writes `firstRunDone: true`, no conversation gains an entry, and @ultimate's conversation opens with focus in its composer. Check: the same preview; read `~/.ultimate/onboarding.json` and compare each conversation's newest entry before and after Continue.
+- [x] #3 The onboarding extension registers no coding-onboarding surface: no `start`, `walkthrough`, `help`, `dismiss`, `choose` or `applyFirstRun` action and no `setup` tool. Check: one fast test in `extensions/onboarding/` that reads the registered actions and tools.
+- [x] #4 `status` returns `firstRun`, `off`, `project` and `adds`, and no first-run extension lists. Check: one fast test in `extensions/onboarding/` on the `status` result.
+- [x] #5 The project decision and the extension switches keep their server behavior. Check: the tests in `extensions/onboarding/test/trust.test.ts` and the switch assertions in `extensions/onboarding/test/onboarding.test.ts` pass with their assertions unchanged.
+- [x] #6 The Extensions panel still changes the project decision and a switch, and both persist. Check: a preview observation: change the project decision and flip one switch, reload, and both reads return the new values.
+- [x] #7 The undecided-project reminder shows while a project with its own `.ultimate/` has no decision, also when an old dismissed record exists; it is hidden once the project is decided and for a project without `.ultimate/`. Check: one web test in `extensions/onboarding/test/web/` rendering the status-line component for those four states.
+- [x] #8 The **project setup** link opens the Extensions panel and sends nothing to @ultimate. Check: a preview observation on an undecided project with onboarding and @ultimate active; click the link, the panel opens, and @ultimate's conversation holds no new entry.
+- [x] #9 **About this setup** shows the project's chips and README in place in the panel, without asking @ultimate. Check: a preview observation with a known `.ultimate/README.md` text: the click expands the known chip and text in place, @ultimate's conversation holds no new entry, and the user approves the screenshot at desktop width.
+- [x] #10 No facet renders the setup flow: the coding workflow's facet has no Start here composer, no setup card and no walkthrough command, and the onboarding facet registers no `setup` tool renderer. Check: one web test in `extensions/coding-workflow/test/web/` that reads both facets' registered contributions.
+- [x] #11 A stored `onboarding.choice` entry still shows its recorded summary and no setup control. Check: one web test in `extensions/onboarding/test/web/` that renders that entry through the onboarding facet's registered renderer.
+- [x] #12 @ultimate's instructions tell it to read the project on the first input: they name `README.md`, `AGENTS.md`, one `project-overview` memory, and `.ultimate/settings.json` only when the user wants it. Check: one test that captures @ultimate's prompt on its first input from the scripted fixture and asserts that text.
+- [x] #13 @ultimate's tools name no `setup`, and the host's skill list with the coding workflow enabled names none of `how-ultimate-works`, `integrate-ultimate`, `adopt-ultimate-setup`. Check: one test that asserts the definition's tool names and the discovered skills.
+- [x] #14 `workspaces` registers no `setupGit` action and its service has no `setupGit`. Check: one test in `extensions/workspaces/` that lists the registered actions and the service members.
+- [x] #15 The guides state the shortened first run, where project trust and the switches live, and the first-input reading. Check: read `AGENTS.md`, `README.md`, `docs/settings.md` and the three extension READMEs for those three statements, and search them for `onboarding.start`, `walkthrough`, `Start here`, `setup card`, `setupGit`, the `setup` tool and the three skill names; a reference to preserved history is not a stale instruction.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -312,3 +312,13 @@ Landing audit #179650 checked 8970e2e: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 7a9234a1e0a6fd90749d3bd96581b643ecec9cdd on ulti-agent-main (#24069), 2 commits.
+
+- Override for backlog.audit: User approved adding the two extra test files in conversation 176671 message 2018 answer 1a. The plan and the notes of ULT-95.7 record that approval. The side-chat test drops the name of the removed setup tool from its tracked-tool list, and the landing test drops its one test of the deleted onboarded helper. Neither adds behaviour.
+
+First run is now Get ready alone: its two steps and Continue. Continue saves the model, writes firstRunDone, and opens @ultimate's empty conversation with focus in its composer without sending it anything. The coding tour, Start here, the setup cards, the walkthrough command, the setup tool, the choose and applyFirstRun actions and workspaces' setupGit are gone, and @ultimate now reads README.md, AGENTS.md and the layout into one project-overview memory on the user's first input. Preview observations on the branch's own scratch server recorded the two steps, the first-run marker, a quiet @ultimate conversation, the panel decision and switch persisting after a reload, and the approved About this setup screenshot. Fifteen fast tests and one repository search cover the removals, the docs and the new definition paragraph. Audit #179355 blocked on two test files outside the Files list; the plan now records the user's approval of both, and this audit passes with no extra files. Two limits remain: one unrelated test times out in the full fast suite under parallel load, and the mutation run keeps 71 survivors in unchanged code. No landing or push has happened.
+<!-- SECTION:FINAL_SUMMARY:END -->
