@@ -1,10 +1,10 @@
 ---
 id: ULT-119
 title: Add a settings flag to enable the landing queue
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-13T20:57:43Z'
-updated_date: '2026-12-13T21:24:14Z'
+updated_date: '2026-12-13T21:35:06Z'
 labels:
   - lander
   - workspaces
