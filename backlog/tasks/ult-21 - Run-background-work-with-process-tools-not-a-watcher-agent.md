@@ -4,7 +4,7 @@ title: Run background work with process tools, not a watcher agent
 status: In progress
 assignee: []
 created_date: '2026-12-05T23:52:42Z'
-updated_date: '2026-12-13T13:45:40Z'
+updated_date: '2026-12-13T13:50:30Z'
 labels:
   - automation
   - tools
@@ -354,6 +354,15 @@ Landing audit #184805 checked 4ce7912: passed.
 - Criterion 13: met. Audit #184058 at commit 4ce7912. Its finding holds: the web test `kills the process its record names` in `extensions/processes/test/web/process-card.test.ts` renders a running card, clicks the Kill button and asserts the call `{ extension: 'processes', name: 'kill' }` with `{ id: 'p1' }`.
 - Criterion 14: met. Audit #184058 at commit 4ce7912. Its finding holds: the test `lists a running process in a Processes group between the scheduled and the background work` asserts the group order `scheduled, processes, background` and the row text from the command, and `gives the Tasks panel the command its row is named after` reads the command from a real task's input. The notes record `pnpm test --run extensions/tasks/` passing.
 - Criterion 15: met. Audit #184058 at commit 4ce7912. Its finding holds, since both images are unchanged: `tasks-panel-with-process.png` shows the Processes group with one row named after its command, its phase and its elapsed time, and `tasks-panel-without-process.png` shows the panel after the kill, with no Processes group.
+
+---
+
+author: landing-audit
+created: 2026-12-13T13:50:30Z
+
+---
+
+Landing audit #185133 checked 4db1cc4: technical error, no verdict.
 
 ---
 <!-- COMMENTS:END -->
