@@ -97,16 +97,22 @@ export function threadsByMessage(
 ): Map<number, Thread[]> {
   const cached = grouped.get(entries)
   if (cached && cached.threads === threads) return cached.byMessage
-  const forks = new Map(threads.map((thread) => [thread.at, thread]))
+  const forks = new Map<number, Thread[]>()
+  for (const thread of threads) {
+    const list = forks.get(thread.at)
+    if (list) list.push(thread)
+    else forks.set(thread.at, [thread])
+  }
   const byMessage = new Map<number, Thread[]>()
   let message: number | undefined
   for (const entry of entries) {
     if (isMessageEntry(entry)) message = entry.id
-    const thread = forks.get(entry.id)
-    if (thread === undefined || message === undefined) continue
-    const list = byMessage.get(message)
-    if (list) list.push(thread)
-    else byMessage.set(message, [thread])
+    if (message === undefined) continue
+    for (const thread of forks.get(entry.id) ?? []) {
+      const list = byMessage.get(message)
+      if (list) list.push(thread)
+      else byMessage.set(message, [thread])
+    }
   }
   grouped.set(entries, { threads, byMessage })
   return byMessage
