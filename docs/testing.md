@@ -11,10 +11,10 @@
 
 ## Two suites
 
-| Suite | Command | Files | Its job |
-|---|---|---|---|
-| Fast | `pnpm test` | `test/**/*.test.ts`, `extensions/*/test/**/*.test.ts`, without the e2e folders | Proves each behavior. The mutation check (`pnpm test:mutation`) runs only this suite. |
-| End-to-end (e2e) | `pnpm test:e2e` | `test/e2e/`, `extensions/*/test/e2e/` | Proves that the parts work together: a real restart, isolation between servers, a real supervisor or a real external process. |
+| Suite            | Command         | Files                                                                          | Its job                                                                                                                       |
+| ---------------- | --------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| Fast             | `pnpm test`     | `test/**/*.test.ts`, `extensions/*/test/**/*.test.ts`, without the e2e folders | Proves each behavior. The mutation check (`pnpm test:mutation`) runs only this suite.                                         |
+| End-to-end (e2e) | `pnpm test:e2e` | `test/e2e/`, `extensions/*/test/e2e/`                                          | Proves that the parts work together: a real restart, isolation between servers, a real supervisor or a real external process. |
 
 The project's lander settings decide which suites run at landing. The mutation check cannot see an e2e test, so
 the mutants of code that only an e2e test reaches report `no coverage`.

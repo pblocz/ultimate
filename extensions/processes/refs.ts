@@ -30,10 +30,7 @@ export const StatusAction = actionRef<{ id: string }, ProcessRecord & { output: 
 )
 
 /** `{ id, lines }` → the last `lines` lines of its output; 200 lines without it. */
-export const OutputAction = actionRef<{ id: string; lines?: number }, string>(
-  'processes',
-  'output',
-)
+export const OutputAction = actionRef<{ id: string; lines?: number }, string>('processes', 'output')
 
 /** → the processes the calling conversation started, newest first. */
 export const ListAction = actionRef<null, ProcessRecord[]>('processes', 'list')

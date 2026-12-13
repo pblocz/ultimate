@@ -89,7 +89,9 @@ it('lists a running process in a Processes group between the scheduled and the b
     'background',
   ])
   // The row is named after its command, so a long one and a short one are told apart at a glance.
-  expect(meaning(task('processes.run', { status: 'running', phase: 'wait' }), { command: 'pnpm dev' })).toEqual({
+  expect(
+    meaning(task('processes.run', { status: 'running', phase: 'wait' }), { command: 'pnpm dev' }),
+  ).toEqual({
     group: 'processes',
     text: 'pnpm dev',
   })
