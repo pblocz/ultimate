@@ -21,6 +21,19 @@ Use `sourceCopy()` only when a smaller fixture cannot prove the result. If tests
 one copy only if the tests do not modify it. Give each test separate settings and storage. If a test must change
 the source tree, give it a separate copy.
 
+## Targeted checks
+
+Check the files you changed, not the whole repository. The whole-repository run belongs to the lander.
+
+- `pnpm exec vp lint <paths>` is the cheapest check for a file you edited. One file takes about 5 seconds.
+- `pnpm exec vp check --no-fmt <paths>` adds the type check. One file takes 4 to 9 seconds; one extension
+  folder takes about 20; the whole repository takes about 38.
+- `pnpm test --run <paths>` runs the tests under the paths. Name the test file, not the extension folder,
+  unless the change reaches the folder.
+- `pnpm exec vp check web/src/...` adds the format check, but only for a path under `web/`. `vite.config.ts`
+  sets `root: 'web'`, so the format stage finds no file for any other path. A path with `..` fails.
+- Neither `vp check` nor `vp fmt` reads Markdown. A change to Markdown only runs no formatting check.
+
 ## Test design
 
 One test names one behavior. If a test checks several unrelated things, split it. A name that needs the word
