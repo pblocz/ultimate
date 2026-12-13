@@ -6,6 +6,7 @@ title: >-
 status: To refine
 assignee: []
 created_date: '2026-12-13T16:04:41Z'
+updated_date: '2026-12-13T16:06:37Z'
 labels: []
 dependencies: []
 ordinal: 137000
@@ -38,3 +39,11 @@ Open for refinement: what the gate does when the two decisions disagree, and whe
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Decisions (user, before refinement):
+1. When the agent's explicit decision and the decision in code disagree, the gate blocks.
+2. An extra unmet row (a criterion number that the task does not list) blocks.
+<!-- SECTION:NOTES:END -->
