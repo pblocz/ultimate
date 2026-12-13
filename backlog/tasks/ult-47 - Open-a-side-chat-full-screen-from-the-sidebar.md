@@ -1,10 +1,10 @@
 ---
 id: ULT-47
 title: Open a side chat full screen from the sidebar
-status: To refine
+status: Done
 assignee: []
 created_date: '2026-12-06T18:23:04Z'
-updated_date: '2026-12-09T19:51:49Z'
+updated_date: '2026-12-13T17:27:24Z'
 labels:
   - ui
 milestone: m-5
@@ -65,3 +65,9 @@ Questions for the user:
 
 Not checked: the rendered layout. No test renders the sheet or the row, so the evidence is the code and the README.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed without implementation. ULT-95.2 replaces side chat with threads: a thread is an ordinary conversation shown in the right panel beside its source, so a "full screen" view of a side chat has no subject. What this task asked for now lives in the panel that ULT-95.2 builds.
+<!-- SECTION:FINAL_SUMMARY:END -->
