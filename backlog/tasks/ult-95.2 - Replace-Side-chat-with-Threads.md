@@ -4,7 +4,7 @@ title: Replace Side chat with Threads
 status: In progress
 assignee: []
 created_date: '2026-12-12T00:55:44Z'
-updated_date: '2026-12-13T21:49:59Z'
+updated_date: '2026-12-13T21:57:10Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -333,6 +333,28 @@ Evidence added in `2e2b9982b`:
 Review, #200056, range faab70f8a..2e2b9982b: not run. The range is 20 lines of test assertions plus an unused line removed, and both blocking points of the earlier round are answered with an assertion. The record of the tip is therefore one review of the whole change (#195633), one review of the first fix range (#199023) and one review of the second (#200056), plus this stated gap for the last 20 test lines.
 
 The tree is `2e2b9982b`.
+
+### Assets, next to the approved upstream screenshot
+
+Desktop, 1280 px, from a scratch server of this worktree: the source in the middle, the line under its message, the thread in the right panel with its header and close X, and the thread's row in the sidebar.
+
+![Threads at 1280 px](../assets/ULT-95.2/threads-desktop-1280.png)
+
+Phone, 390 px, the same thread where the panel is the shell's drawer:
+
+![Threads at 390 px](../assets/ULT-95.2/threads-phone-390.png)
+
+The model was rate-limited while I seeded the preview, so the thread holds its source's message and no answer; the panel, the line, the sidebar row, the composer mode and the drawer are the states to judge.
+
+### Reviews after the earlier sections
+
+Review, #200056, range e05b9ca8d..faab70f8a: NEEDS CHANGES → answered in `2e2b9982b` (recorded evidence for `pinned.tsx`, the failed-close assertion, the unused pin line).
+Review, #200170, range faab70f8a..2e2b9982b: APPROVED (both points fixed; three P3 notes recorded here: the panel-visibility key is not asserted, the commit message names the mutation target of an earlier commit, and the close handler has no mutation run).
+Review, #200171, range 2e2b9982b..c5d55edfd: APPROVED (the e2e fix; one P3: the case asserts the marker in the thread but not its absence in the source).
+
+Criterion 13 evidence: `npx vitest run --config test/e2e/vitest.config.ts extensions/coding-workflow/test/e2e/start-branch.test.ts -t "thread as its own starter"` = 1 passed, 12 skipped, at `c5d55edfd`. The neighbouring case "refuses a root…" fails at this branch and at the base: no product text matches `#1 is a root`, so it is not this task's regression.
+
+The tip is `c5d55edfd`, and the reviews above cover it.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
