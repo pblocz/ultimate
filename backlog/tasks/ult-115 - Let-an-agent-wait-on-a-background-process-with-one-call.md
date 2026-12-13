@@ -1,10 +1,10 @@
 ---
 id: ULT-115
 title: Let an agent wait on a background process with one call
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-13T17:42:15Z'
-updated_date: '2026-12-13T19:39:13Z'
+updated_date: '2026-12-13T20:29:35Z'
 labels:
   - tools
 milestone: m-4

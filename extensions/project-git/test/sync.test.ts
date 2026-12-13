@@ -1,34 +1,36 @@
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
+import { join } from 'node:path'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { SubagentsApi } from '@ultimate/ext/subagents/api.ts'
 import { WorkspacesApi } from '@ultimate/ext/workspaces/api.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { apis } from '@ultimate/test/helpers.ts'
+import { MergeAction } from '../refs.ts'
 import { actions, userActions } from '../server.ts'
-import { MergeRequests } from '../sync.ts'
 import { git } from '../support/run.ts'
 
 vi.mock('../support/run.ts', () => ({ git: vi.fn<typeof git>() }))
-vi.mock('@ultimate/lib/agents.ts', () => ({
-  discoverAgents: async () => ({ definitions: [{ name: 'scout' }, { name: 'coordinator' }] }),
-  hostDefault: async () => ({ model: { provider: 'faux', modelId: 'default' } }),
-}))
 
 const root = process.cwd()
 const head = 'a'.repeat(40)
 const gitMock = vi.mocked(git)
 const refusal = 'fatal: Not possible to fast-forward, aborting.'
 
-function fixture() {
+/**
+ * A host with the conversation stub the landing check reads, and the spies of the calls that make a conversation: a
+ * merge check makes none. Neither `subagents` nor `workspaces` provides a service, so a call that reached one would
+ * fail.
+ */
+function fixture({
+  projectRoot = root,
+  workspaces = false,
+}: { projectRoot?: string; workspaces?: boolean } = {}) {
   const resources = new Map<string, unknown>()
   const services = apis()
   const queue: { source: string; state: string }[] = []
   const doc = Symbol('workspaces')
-  const requests: Record<string, { id: number; submitted?: true }> = {}
-  const tx = { doc: vi.fn<(...args: unknown[]) => Promise<typeof requests>>(async () => requests) }
-  let id = 10
+  const tx = { doc: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => ({})) }
   const createChild = vi.fn<(tx: unknown, options: unknown) => Promise<{ id: number }>>(
-    async () => ({ id: ++id }),
+    async () => ({ id: 11 }),
   )
   const create = vi.fn<(...args: unknown[]) => Promise<{ target: string; base: string }>>(
     async () => ({ target: 'main', base: head }),
@@ -42,7 +44,7 @@ function fixture() {
   }))
   const host = {
     ...services,
-    projectRoot: root,
+    projectRoot,
     projectSettings: async () => ({}),
     notice: vi.fn<(message: string) => void>(),
     resource: <T>(key: string, initial: () => T) => {
@@ -56,8 +58,8 @@ function fixture() {
     }),
     channelHost: () => ({ conversations: { submit } }),
   } as unknown as ExtensionHost
-  services.provided.set(SubagentsApi.name, { createChild })
-  services.provided.set(WorkspacesApi.name, { create, doc })
+  // Only the landing check reads a workspace: every other call in this file runs with no provider at all.
+  if (workspaces) services.provided.set(WorkspacesApi.name, { doc })
   // The extension actions use the host only.
   const context = { host } as Parameters<typeof actions.sync>[1]
   return { context, queue, snapshot, createChild, create, submit, tx, services, doc }
@@ -68,18 +70,35 @@ function repository({
   pull = async () => '',
   fetch = async () => '',
   tip = () => 'b'.repeat(40),
-}: { pull?: () => Promise<string>; fetch?: () => Promise<string>; tip?: () => string } = {}) {
+  branch = () => 'main',
+  upstream = () => 'origin/main',
+  gitDir = () => `${root}/.git`,
+}: {
+  pull?: () => Promise<string>
+  fetch?: () => Promise<string>
+  tip?: () => string
+  branch?: () => string
+  upstream?: () => string
+  /** The Git directory each folder answers with: two folders share a repository when these are equal. */
+  gitDir?: (folder: string) => string | undefined
+} = {}) {
   const commands: string[] = []
-  gitMock.mockImplementation(async (_cwd, ...args) => {
+  gitMock.mockImplementation(async (cwd, ...args) => {
     const command = args.join(' ')
     commands.push(command)
+    const folder = typeof cwd === 'string' ? cwd : cwd.cwd
     switch (command) {
       case 'rev-parse --show-toplevel':
         return root
+      case 'rev-parse --absolute-git-dir': {
+        const answered = gitDir(folder)
+        if (answered === undefined) throw new Error('fatal: not a git repository')
+        return answered
+      }
       case 'symbolic-ref -q --short HEAD':
-        return 'main'
+        return branch()
       case 'rev-parse --abbrev-ref --symbolic-full-name @{upstream}':
-        return 'origin/main'
+        return upstream()
       case 'rev-parse --git-path FETCH_HEAD':
         return ''
       case 'config --get branch.main.remote':
@@ -105,76 +124,122 @@ const failPull = async () => {
   throw new Error(refusal)
 }
 
+/** The offered merge of the failed pull in `path`. */
+async function offer(context: Parameters<typeof actions.merge>[1], path = root) {
+  await actions.sync({ path }, context)
+  return actions.merge({ path }, context)
+}
+
 beforeEach(() => {
   gitMock.mockReset()
 })
 
-it('creates an ownerless coordinator and its worktree before sending the Git details', async () => {
+it('offers the merge prompt, its title and its folder, starting no conversation', async () => {
   const { context, createChild, create, submit, tx } = fixture()
   repository({ pull: failPull })
-  await actions.sync({ path: root }, context)
-  await expect(actions.merge({ path: root }, context)).resolves.toEqual({ id: 11 })
-  expect(tx.doc).toHaveBeenCalledWith(MergeRequests, ROOT_CONVERSATION_ID)
-  expect(createChild).toHaveBeenCalledExactlyOnceWith(
-    tx,
-    expect.objectContaining({
-      definition: { name: 'coordinator' },
-      owner: { kind: 'ownerless' },
-      label: 'chat',
-      cwd: root,
-      title: `${root.split('/').at(-1)} · merge origin/main`,
-      parentAgent: { tools: ['bash'], model: { provider: 'faux', modelId: 'default' } },
-    }),
-  )
-  expect(createChild.mock.calls[0]?.[1]).not.toHaveProperty('fork')
-  expect(create).toHaveBeenCalledExactlyOnceWith(tx, 11, root)
-  expect(create).toHaveBeenCalledBefore(submit)
-  expect(submit).toHaveBeenCalledExactlyOnceWith(
-    11,
-    expect.objectContaining({ requestId: `git-sync:${root}:${head}..${'b'.repeat(40)}` }),
-  )
-  const input = submit.mock.calls[0]?.[1].text
-  expect(input).toContain(`Repository: "${root.split('/').at(-1)}"`)
-  expect(input).toContain(`Folder: "${root}"`)
-  expect(input).toContain('Branch: "main"')
-  expect(input).toContain('Upstream: "origin/main"')
-  expect(input).toContain('Not possible to fast-forward')
-  expect(input).toContain('`ask_user`')
-  expect(input).toContain('`workspace submit`')
+  const merged = await offer(context)
+  expect(merged.title).toBe(`${root.split('/').at(-1)} · merge origin/main`)
+  expect(merged.folder).toBe(root)
+  const prompt = merged.prompt
+  expect(prompt).toContain(`Repository: "${root.split('/').at(-1)}"`)
+  expect(prompt).toContain(`Folder: "${root}"`)
+  expect(prompt).toContain('Branch: "main"')
+  expect(prompt).toContain('Upstream: "origin/main"')
+  expect(prompt).toContain('Not possible to fast-forward')
+  expect(prompt).toContain('Never rebase')
+  expect(prompt).toContain('`ask_user`')
+  expect(prompt).toContain('`workspace submit`')
+  // Nothing of the check reaches a conversation or a service that makes one.
+  expect(createChild).not.toHaveBeenCalled()
+  expect(create).not.toHaveBeenCalled()
+  expect(submit).not.toHaveBeenCalled()
+  expect(tx.doc).not.toHaveBeenCalled()
 })
 
-it('opens one merge conversation per pair of tips, even on concurrent clicks', async () => {
-  const { context, createChild, submit } = fixture()
-  let tip = 'b'.repeat(40)
-  repository({ pull: failPull, tip: () => tip })
+it('refuses a merge whose branch name or tips changed since the pull', async () => {
+  const { context } = fixture()
+  const refs = { branch: 'main', upstream: 'origin/main', tip: 'b'.repeat(40) }
+  repository({
+    pull: failPull,
+    branch: () => refs.branch,
+    upstream: () => refs.upstream,
+    tip: () => refs.tip,
+  })
   await actions.sync({ path: root }, context)
-  const merge = () => actions.merge({ path: root }, context)
-  await expect(Promise.all([merge(), merge()])).resolves.toEqual([{ id: 11 }, { id: 11 }])
-  await expect(merge()).resolves.toEqual({ id: 11 })
-  expect(createChild).toHaveBeenCalledTimes(1)
-  expect(submit).toHaveBeenCalledTimes(1)
-
-  tip = 'c'.repeat(40)
-  await expect(merge()).rejects.toThrow('The Git refs changed')
-  await actions.sync({ path: root }, context)
-  await expect(merge()).resolves.toEqual({ id: 12 })
-  expect(createChild).toHaveBeenCalledTimes(2)
-  expect(submit).toHaveBeenCalledTimes(2)
+  // The tips are the ones offered, the branch is not.
+  refs.branch = 'release'
+  await expect(actions.merge({ path: root }, context)).rejects.toThrow(
+    'The Git refs changed. Run Sync again.',
+  )
+  // The branch and tips are the ones offered, the upstream is not.
+  refs.branch = 'main'
+  refs.upstream = 'origin/release'
+  await expect(actions.merge({ path: root }, context)).rejects.toThrow(
+    'The Git refs changed. Run Sync again.',
+  )
+  // The branch and upstream are the ones offered, the tips are not.
+  refs.upstream = 'origin/main'
+  refs.tip = 'c'.repeat(40)
+  await expect(actions.merge({ path: root }, context)).rejects.toThrow(
+    'The Git refs changed. Run Sync again.',
+  )
 })
 
-it.each([SubagentsApi.name, WorkspacesApi.name])(
-  'does not create an agent without %s',
-  async (name) => {
-    const { context, services, createChild, create, submit } = fixture()
-    services.provided.delete(name)
-    await expect(actions.merge({ path: root }, context)).rejects.toThrow(
-      'Enable subagents and workspaces',
-    )
-    expect(createChild).not.toHaveBeenCalled()
-    expect(create).not.toHaveBeenCalled()
-    expect(submit).not.toHaveBeenCalled()
-  },
-)
+it('offers a merge in the project root when the tracked folder is its repository', async () => {
+  const projectRoot = join(root, 'extensions')
+  const { context } = fixture({ projectRoot })
+  // One Git directory for both folders: the project is a folder of the tracked repository.
+  repository({ pull: failPull, gitDir: () => `${root}/.git` })
+  const merged = await offer(context)
+  expect(merged.folder).toBe(projectRoot)
+  expect(merged.prompt).toContain(`Folder: "${projectRoot}"`)
+})
+
+it('offers a merge in the tracked folder when it is another repository', async () => {
+  const projectRoot = join(root, 'extensions')
+  const { context } = fixture({ projectRoot })
+  // A submodule, or a second repository: the project root is inside the tracked folder and is not it.
+  repository({ pull: failPull, gitDir: (folder) => `${folder}/.git` })
+  const merged = await offer(context)
+  expect(merged.folder).toBe(root)
+  expect(merged.prompt).toContain(`Folder: "${root}"`)
+})
+
+it('offers a merge in the tracked folder when the project root is outside Git', async () => {
+  const projectRoot = join(root, 'extensions')
+  const { context } = fixture({ projectRoot })
+  // The project folder is not in a repository, so Git there answers nothing to compare.
+  repository({
+    pull: failPull,
+    gitDir: (folder) => (folder === projectRoot ? undefined : `${root}/.git`),
+  })
+  const merged = await offer(context)
+  expect(merged.folder).toBe(root)
+})
+
+it('offers a merge in the tracked folder when neither folder answers a Git directory', async () => {
+  const projectRoot = join(root, 'extensions')
+  const { context } = fixture({ projectRoot })
+  // Two folders that share no Git directory do not share a repository, and an unknown one names none.
+  repository({ pull: failPull, gitDir: () => undefined })
+  const merged = await offer(context)
+  expect(merged.folder).toBe(root)
+  expect(merged.prompt).toContain(`Folder: "${root}"`)
+})
+
+it('registers the merge action the browser calls', () => {
+  // The browser sends `MergeAction`, and the manager routes by the extension and the key of this table.
+  expect(MergeAction).toEqual({ extension: 'project-git', name: 'merge' })
+  expect(Object.hasOwn(actions, MergeAction.name)).toBe(true)
+})
+
+it('refuses a merge before a pull has failed', async () => {
+  const { context } = fixture()
+  repository()
+  await expect(actions.merge({ path: root }, context)).rejects.toThrow(
+    'No failed pull to merge. Run Sync first.',
+  )
+})
 
 it('joins a running fetch and a repeated sync, without a fetch on a state read during sync', async () => {
   const { context } = fixture()
@@ -212,7 +277,7 @@ it('joins a running fetch and a repeated sync, without a fetch on a state read d
 })
 
 it('refuses sync while the lander is landing into this repository', async () => {
-  const { context, queue, snapshot, doc } = fixture()
+  const { context, queue, snapshot, doc } = fixture({ workspaces: true })
   queue.push({ source: root, state: 'landing' })
   const commands = repository()
   await expect(actions.sync({ path: root }, context)).resolves.toEqual({

@@ -12,7 +12,7 @@ The board narrows what it draws, so a ledger of a hundred tasks keeps a short pa
 - **Six cards a column.** A column draws six cards, then `show N more`, which draws the rest of that column in place. A change to the filter returns the column to six cards.
 - **Folded columns.** The fold control in a column header closes the column into a 34 px strip with its name and its count. The other columns take the free width. Select the strip to open the column again.
 - **Counts.** A column header and a status tab count the tasks the filter keeps, not the cards on screen. A column of 47 tasks with six cards on screen reads 47.
-- **Phone.** Below 42 rem of width the board draws one status at a time: a row of status tabs with a count each, then the column of the chosen tab. The tab row stays at the top while the column scrolls. The first status is chosen on the first open. The board never changes the tab itself: when the filter matches nothing in the shown status, the counts of the other tabs show where the matches are.
+- **Phone.** Below 42 rem of width the board draws one status at a time: a row of status tabs with a count each, then the column of the chosen tab. The tab row stays at the top while the column scrolls. The first status is chosen on the first open. The board never changes the tab itself: when the filter matches nothing in the shown status, the counts of the other tabs show where the matches are. The phone board draws no column header and no fold control. A card's body keeps the width of the branch icon free, so a title never runs under it (ULT-86).
 - **Kept state.** The chosen tab and the folded columns stay after the surface closes. The filter starts empty on each visit. A return from the task details keeps the filter.
 
 The Start branch control of a card sits in its ID row, after the priority. It opens the same dialog as the detail view, and the card body still opens the task details.
@@ -191,7 +191,7 @@ The gate commits the record in the target branch's ledger before it returns, so 
 
 A later audit reads these records. It may reuse an earlier verdict, met or unmet, only when neither the commits since that audit's commit nor anything else that audit read changed what the criterion rests on. It names the audit and the commit when it reuses one, and it says why when it checks a criterion again. When it cannot recover the earlier text or the commit, it checks the criterion again.
 
-The audit conversation is a child of the branch it audits: the gate creates one task owned by that branch, and the audit belongs to that task. The sidebar draws a branch's children, so the branch's In flight row shows one `landing-audit #<id>` line for each submission while the gate runs, and a click opens the audit's transcript. After the gate finishes, the audit stays under that branch's Sub-agents group.
+The audit conversation is a child of the branch it audits: the gate creates one task owned by that branch, and the audit belongs to that task. The sidebar draws a branch's children, so the branch's In flight row shows one `landing-audit #<id>` line for each submission while the gate runs, and a click opens the audit's transcript. The line always shows: no setting hides it (ULT-71). After the gate finishes, the audit stays under that branch's Sub-agents group.
 
 ## Close a task after landing
 

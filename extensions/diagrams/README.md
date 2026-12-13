@@ -24,7 +24,8 @@ top-level `data:` URL. Both come from the running page, because the drawing keep
 that made it.
 
 The corner controls show while the block is hovered, and always at phone width and on a touch screen. A touch screen
-gets larger controls with a patch of the block's colour behind them, so both stay readable over a drawing. They never
+gets larger controls, 32 px square with a 16 px icon, with a patch of the block's colour behind them, so both stay
+readable over a drawing. The user chose 32 px over the 22 px of the approved mock (ULT-74). They never
 show while a fence streams, in the `text` mode, or when a finished diagram could not be drawn.
 
 The image arrives after the block first shows something, so the block shows the Unicode art of `lovely-mermaid` in the
