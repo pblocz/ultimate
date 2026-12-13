@@ -300,11 +300,14 @@ async function fixture(options: Parameters<typeof seedProject>[2] = {}) {
     return found
   }
 
+  /** Every input of audit conversation `id`, in order. */
+  const inputs = async (id: number) =>
+    (await entriesOf(id))
+      .filter((item) => item.kind === 'pi.user')
+      .map((entry) => textOf((entry.model?.[0] as { content?: unknown } | undefined)?.content))
+
   /** The first input of audit conversation `id`. */
-  const firstInput = async (id: number) => {
-    const entry = (await entriesOf(id)).find((item) => item.kind === 'pi.user')
-    return textOf((entry?.model?.[0] as { content?: unknown } | undefined)?.content)
-  }
+  const firstInput = async (id: number) => (await inputs(id))[0]
 
   /** The notes left in branch `id`. */
   const notes = async (id: number) =>
@@ -358,6 +361,7 @@ async function fixture(options: Parameters<typeof seedProject>[2] = {}) {
     submit,
     lastResult,
     audits,
+    inputs,
     firstInput,
     auditNotes: async (id: number) => (await notes(id)).filter((text) => text.startsWith('Task audit')),
     closeNotes,
@@ -487,7 +491,8 @@ it('blocks by code a task out of progress, archived or missing, and committed fi
   await rm(join(other.cwd, 'scratch.txt'))
   const tip = await git(other.cwd, 'rev-parse', 'HEAD')
   expect(await f.submit(other.id)).toContain('Landed')
-  const [audit, ...more] = (await f.audits()).filter((id) => !before.includes(id))
+  // The submit goes to the conversation that the earlier gate run started for this branch.
+  const [audit, ...more] = await f.audits()
   expect(more).toEqual([])
   expect(await f.family(audit)).toBe('fast')
   // Criterion 9: the first input names the task, the ledger, the worktree, the target, the tip and the divergence.
@@ -547,7 +552,7 @@ it('blocks unmet criteria and extra files, then passes what the audit accepts fo
   const f = await fixture()
   const branch = await f.start('TASK-1')
   await f.commit(branch.cwd, 'src/export.ts')
-  await f.commit(branch.cwd, 'src/extra.ts')
+  const tip = await f.commit(branch.cwd, 'src/extra.ts')
   // The agent accepts nothing without a reason, and names the findings it would accept with one.
   f.answer(verdict({ unmet: [2], extra: ['src/extra.ts'] }))
   const blocked = await f.submit(branch.id)
@@ -585,14 +590,20 @@ it('blocks unmet criteria and extra files, then passes what the audit accepts fo
       '- Criterion 2 remains unchecked. Accepted: The override reason explains it.\n\n' +
       CLOSING_SUMMARY,
   )
-  const [, second, ...more] = await f.audits()
-  expect(more).toEqual([])
-  // Criterion 16: the override reason reaches the audit's first input.
-  expect(await f.firstInput(second)).toContain(`Override reason: ${JSON.stringify(reason)}`)
+  // The branch keeps its one audit conversation for the retry, which names the commit that the blocked verdict
+  // covered.
+  const audits = await f.audits()
+  expect(audits).toEqual([first])
+  const inputs = await f.inputs(first)
+  expect(inputs).toHaveLength(2)
+  // Criterion 16: the override reason reaches the input of the submit that gave it.
+  expect(inputs[1]).toContain(`Override reason: ${JSON.stringify(reason)}`)
+  expect(inputs[0]).toContain('Previous commit: none')
+  expect(inputs[1]).toContain(`Previous commit: ${JSON.stringify(tip.slice(0, 7))}`)
   // Criterion 19: the note names each finding, each accepted reason and the audit conversation.
   const notes = await f.auditNotes(branch.id)
   expect(notes).toHaveLength(1)
-  expect(notes[0]).toContain(`Task audit #${second} of TASK-1 passed with findings`)
+  expect(notes[0]).toContain(`Task audit #${first} of TASK-1 passed with findings`)
   expect(notes[0]).toContain('- Criterion 2: No commit message shows check 2.')
   expect(notes[0]).toContain('- src/extra.ts: Not in the Files list')
   expect(notes[0]).toContain('Accepted: The override reason explains it.')

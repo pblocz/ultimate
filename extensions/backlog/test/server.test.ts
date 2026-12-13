@@ -1188,6 +1188,7 @@ describe('Backlog landing audit', () => {
         // A block by code ends before any of these runs.
         workspace: noEffect,
         audit: noEffect,
+        covered: noEffect,
         record: noEffect,
         findings: noEffect,
         keep: noEffect,

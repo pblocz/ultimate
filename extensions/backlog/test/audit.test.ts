@@ -16,7 +16,7 @@ import type { LandingGateContext } from '@ultimate/ext/workspaces/api.ts'
 import { describe, expect, it, vi } from 'vitest'
 import { parse } from 'yaml'
 import { auditGate, NoAnswer } from '../audit.ts'
-import type { AuditRun, AuditSources } from '../audit.ts'
+import type { AuditCovered, AuditRun, AuditSources } from '../audit.ts'
 import type { AuditReport, ClosingAudit, TaskComment, TaskDetail } from '../refs.ts'
 import { auditRecorder } from '../server.ts'
 
@@ -215,6 +215,7 @@ async function audit(
 ) {
   const calls = { audit: 0 }
   const inputs: AuditRun[] = []
+  const covered: AuditCovered[] = []
   const findings: AuditReport[] = []
   const kept: ClosingAudit[] = []
   const noticed: string[] = []
@@ -239,6 +240,9 @@ async function audit(
       }
     },
     record: filmOf.record,
+    covered: async (input) => {
+      covered.push(input)
+    },
     findings: async (report) => {
       findings.push(report)
     },
@@ -263,6 +267,7 @@ async function audit(
     gate,
     calls,
     inputs,
+    covered,
     findings,
     kept,
     noticed,
@@ -759,5 +764,13 @@ describe('the landing audit definition', () => {
     expect(definition).toContain(
       'When you cannot recover the earlier text or the commit, check the criterion again',
     )
+  })
+
+  it('tells the audit what a later submit in its own conversation adds', async () => {
+    const { definition } = await read()
+    // The previous commit of a later input, and the verdicts of the earlier submit that it may keep.
+    expect(definition).toContain('A later input names the previous commit as well')
+    expect(definition).toContain('Compare the previous commit with the new tip')
+    expect(definition).toContain('Check a criterion again when what your earlier verdict rested on changed')
   })
 })
