@@ -4,7 +4,7 @@ title: Run background work with process tools, not a watcher agent
 status: To refine
 assignee: []
 created_date: '2026-12-05T23:52:42Z'
-updated_date: '2026-12-13T11:21:24Z'
+updated_date: '2026-12-13T11:24:58Z'
 labels:
   - automation
   - tools
@@ -105,4 +105,10 @@ Refinement in progress, #175901. Card look settled by the user (option a): the m
 The card copies the Bash card's frame (`web/src/components/ai/tool.tsx`: `Tool`, `ToolHeader` with title, meta and a trailing action, `ToolContent`) and its terminal block: the tool name `process`, the command as the title, the meta `p1 · 12s` with the process id, the duration and the state word, a Kill icon button while the process runs, and for a stopped process the short state word in the meta with the reason in the first muted line of the body. Rendered at 1280 and 390 px: at phone width the long reason does not fit the header, so the header keeps the word and the body carries the reason. Approved from `/tmp/playwright-cli/c175901-card-desktop.png` and `c175901-card-phone.png`.
 
 Correction on my part: the user's earlier question about "the task site panel" asked about the Tasks panel in the right panel, not about this ledger task. That is a separate open point, asked next.
+
+Refinement in progress, #175901. Tasks panel settled by the user (option a): a new Processes group.
+
+The user's reason, in their words: they asked whether a process would be a durable task "to see if it was going to show in the sidebar" (the right panel). So the panel row is part of this task, not a follow-up.
+
+From the code: the panel lists the live durable task graph. `extensions/tasks/kinds.ts` gives each kind its group and words (the string `groups` array is the order), and `extensions/tasks/server.ts` `facts()` reads the name from the task's input. An unknown kind falls to the Background group under its raw kind name (`kinds.ts`, the final return). So the work adds `extensions/tasks/kinds.ts` and `extensions/tasks/server.ts` to the Files list, and each running process becomes a durable task of kind `processes.run` owned by the conversation that started it. The new group's order is between Scheduled and Background.
 <!-- SECTION:NOTES:END -->
