@@ -67,12 +67,7 @@ vi.mock('react/jsx-dev-runtime', async (original) => {
     jsxDEV: (type: unknown, props: unknown, key?: unknown, ...rest: unknown[]) => {
       if (props && typeof props === 'object')
         shell.records.push({ type, props: props as Record<string, unknown> })
-      return (real.jsxDEV as unknown as (...args: unknown[]) => unknown)(
-        type,
-        props,
-        key,
-        ...rest,
-      )
+      return (real.jsxDEV as unknown as (...args: unknown[]) => unknown)(type, props, key, ...rest)
     },
   }
 })

@@ -74,23 +74,18 @@ async function fixture() {
 
 /** How many conversations exist. */
 const conversations = async (server: Server) =>
-  (server.harness.commit((tx) => tx.scanConversations({}, 1000), context)).then(
-    (page) => page.items.length,
-  )
+  server.harness
+    .commit((tx) => tx.scanConversations({}, 1000), context)
+    .then((page) => page.items.length)
 
 const branchOf = (server: Server, id: number) =>
   server.harness.snapshot(Branch, id as ConversationId, context)
 
 const titleOf = (server: Server, id: number) =>
-  server.harness.commit(
-    async (tx) => (await tx.doc(Metadata, id as ConversationId)).title,
-    context,
-  )
+  server.harness.commit(async (tx) => (await tx.doc(Metadata, id as ConversationId)).title, context)
 
 const startedBy = (server: Server, id: number) =>
-  server.harness
-    .snapshot(Started, id as ConversationId, context)
-    .then((started) => started?.by)
+  server.harness.snapshot(Started, id as ConversationId, context).then((started) => started?.by)
 
 /** The text of each user input `id` was given, oldest first. */
 const inputs = (server: Server, id: number) =>

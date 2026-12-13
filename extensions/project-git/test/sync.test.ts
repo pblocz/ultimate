@@ -20,7 +20,10 @@ const refusal = 'fatal: Not possible to fast-forward, aborting.'
  * merge check makes none. Neither `subagents` nor `workspaces` provides a service, so a call that reached one would
  * fail.
  */
-function fixture({ projectRoot = root, workspaces = false }: { projectRoot?: string; workspaces?: boolean } = {}) {
+function fixture({
+  projectRoot = root,
+  workspaces = false,
+}: { projectRoot?: string; workspaces?: boolean } = {}) {
   const resources = new Map<string, unknown>()
   const services = apis()
   const queue: { source: string; state: string }[] = []
