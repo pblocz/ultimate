@@ -4,7 +4,7 @@ title: The Info panel shows the project's context files, not the ones a branch l
 status: In progress
 assignee: []
 created_date: '2026-12-13T12:38:24Z'
-updated_date: '2026-12-13T15:47:32Z'
+updated_date: '2026-12-13T15:51:10Z'
 labels: []
 dependencies: []
 type: bug
@@ -225,6 +225,15 @@ Landing audit #26416 checked a9a243f: passed with findings.
 - extensions/subagents/test/subagents.test.ts: extra file. Not in the Files list. Its two fake hosts returned the old array shape and must return the new shape. Accepted: The override reason says this test's fake hosts follow the same new shape. The diff shows the two fakes only.
 - test/skills.test.ts: extra file. Not in the Files list. It imported the loaded-skill mapping from `server/system.ts`, which moved to `extensions/prompt/server.ts` because an extension may not import `server/**` at runtime. Accepted: The override reason says the mapping moved to the extension that answers it because an extension may not import `server/` at runtime, and I confirmed that rule in `vite.config.ts`. The test imports the mapping from its new owner.
 - test/system-info.test.ts: extra file. Not in the Files list. It is the new fast test over the extension harness that criterion 8 requires, and no listed file fits that check. Accepted: The override reason says criterion 8 itself requires a fast test over the extension harness, the Files list names no test file for it, and no listed fast test file fits the check. Criterion 8 asks for exactly this check.
+
+---
+
+author: landing-audit
+created: 2026-12-13T15:51:10Z
+
+---
+
+Landing audit #26871 checked 0df3a86: technical error, no verdict.
 
 ---
 <!-- COMMENTS:END -->
