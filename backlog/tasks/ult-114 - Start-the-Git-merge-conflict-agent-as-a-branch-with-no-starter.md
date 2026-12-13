@@ -4,7 +4,7 @@ title: Start the Git merge-conflict agent as a branch with no starter
 status: To refine
 assignee: []
 created_date: '2026-12-13T17:37:24Z'
-updated_date: '2026-12-13T18:19:26Z'
+updated_date: '2026-12-13T18:27:04Z'
 labels:
   - git
   - coding-workflow
@@ -37,4 +37,6 @@ The capability the user names is ULT-64.2: `startBranch` in `extensions/coding-w
 
 <!-- SECTION:NOTES:BEGIN -->
 Refinement in progress, #187003. The user said that the rejections recorded in ULT-29 ("a new start-branch API in `extensions/coding-workflow`", "a bare fork through `LineageApi.branch`") do not apply here: ULT-29 was written before a branch could start in any folder and without a parent (message 2065). The boundary where the Git extension reaches the branch start is therefore open, and refinement chose it without a question. Draft choice: `extensions/coding-workflow/api.ts` gains one branch-start service, and the action behind the Branch pill moves onto the same function, so the Git chip and the pill run one implementation. The alternative, `project-git` calling `LineageApi.branch` with the `branchFolder` and `configureCoordinator` helpers that coding-workflow already exports, writes the start order a second time and can drift from the pill.
+
+Refinement in progress, #187003. Refinement review (subagent 188410) found five minor evidence gaps; all are fixed in the draft. (1) The criterion that the start makes a branch now runs the service over the extension harness, so it proves a real `lineage.branch` document and first input, not only a stand-in's arguments. (2) The refusal criterion drops "the lineage fork is not called": a fork that rolls back satisfies "no branch exists", so the check reads the branch state. (3) The dialog's failure line needs no criterion: `extensions/project-git/test/web/chip.test.ts` already proves that a rejected merge keeps the ask open with its reason. The new refusal criterion is the missing-service text. (4) The Branch pill's criterion gives the action the arguments the pill gives, with a starter and without one. (5) The one-branch-per-pair-of-tips criterion adds a retry after the request was recorded and a fresh sync for new tips.
 <!-- SECTION:NOTES:END -->
