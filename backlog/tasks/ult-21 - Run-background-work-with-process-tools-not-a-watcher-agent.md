@@ -4,7 +4,7 @@ title: Run background work with process tools, not a watcher agent
 status: In progress
 assignee: []
 created_date: '2026-12-05T23:52:42Z'
-updated_date: '2026-12-13T13:23:28Z'
+updated_date: '2026-12-13T13:28:26Z'
 labels:
   - automation
   - tools
@@ -296,6 +296,32 @@ created: 2026-12-13T13:23:28Z
 ---
 
 Landing audit #183695 checked 4ce7912: technical error, no verdict.
+
+---
+
+author: landing-audit
+created: 2026-12-13T13:28:26Z
+
+---
+
+Landing audit #184058 checked 4ce7912: blocked.
+- Criterion 1: met. The test `starts a command in its own folder and returns while it runs` (commit e3252dec) asserts id `p1`, state `running`, pid 500, and that the fake group received the command `pnpm dev` and the working folder. Commits e3252dec and d272f8fd record `pnpm test --run extensions/processes/` passing, 12 and then 15 tests.
+- Criterion 2: met. The test `gives the exit code and the output of a command that ends at once` asserts state `done`, exit code 3 and the line `built in 2s`, plus the record files `exit` and `ended`.
+- Criterion 3: met. The test over 300 numbered lines returns `line 296` to `line 300` for 5 lines and 200 lines for 200; the test `gives the state, the exit code and the tail` asserts `status` done with exit 0 and the tail; the test `gives the reason a stopped process stopped` asserts state `stopped` with reason `killed`.
+- Criterion 4: met. The test `stops every group it holds when the host closes, and records why` closes the harness and asserts one stop per fake group and both records stopped with reason `stopped when the server closed`. The record says `stopped`, not `failed`, and it holds the reason.
+- Criterion 5: met. The test `keeps what a finished process wrote, and stops one a restart finds` opens over two records: the finished one keeps exit code 0 and its line, and the live one's group is the only stop and its record says `stopped when the server restarted`.
+- Criterion 6: met. The test `stops the group of a process it kills, and records the kill` asserts the pid is alive before the kill, the group receives exactly one stop, and the record says stopped with reason `killed`.
+- Criterion 7: met. The test `stops the processes of the conversation that concludes, and no other` runs a real durable runtime with the conversations extension, concludes one of two conversations, and asserts the stop counts `[1, 0]`, reason `stopped when the conversation concluded`, and the other record still running.
+- Criterion 8: met. The test `lists the processes of one conversation only` asserts that each of two conversations lists only its own process id.
+- Criterion 9: met. The test `starts one process when a call is replayed` passes the same call id twice, gets the same record id, one start and one record. `server.ts` declares `replay: 'safe'` on the tool and passes `api.callId` to the runner.
+- Criterion 10: met. The test `fails an id it does not know` asserts that `status` of `p9` and `output` of `../etc` reject with `Unknown process: <id>`.
+- Criterion 11: met. The e2e test in `extensions/processes/test/e2e/process.test.ts` starts a real command through a real host: the result and `output.log` hold `hello from p1`, the `exit` file and the result hold exit code 3, and after the kill the pid is gone (ESRCH) and the `stop` file says `killed`. Commit d272f8fd records `pnpm test:e2e extensions/processes/`: 1 passed.
+- Criterion 12: unmet. `process-card-built-desktop-running.png` and `process-card-built-desktop-stopped.png` show the running, the done and the stopped card. `process-card-built-phone.png` at 390 px shows the running card and the done card only; no image shows the stopped card at phone width, while the approved `process-card-phone.png` shows all three.
+- Criterion 13: met. The web test `kills the process its record names` in `extensions/processes/test/web/process-card.test.ts` renders a running card, clicks the Kill button and asserts the call `{ extension: 'processes', name: 'kill' }` with `{ id: 'p1' }`.
+- Criterion 14: met. The test `lists a running process in a Processes group between the scheduled and the background work` in `extensions/tasks/test/` asserts the group order `scheduled, processes, background` and the row text from the command, and the test `gives the Tasks panel the command its row is named after` asserts that `describe` reads the command from a real task's input. The task notes record `pnpm test --run extensions/tasks/` passing.
+- Criterion 15: met. `tasks-panel-with-process.png` shows the Processes group on a running host with one row named after the command, its phase `wait` and the elapsed time `1m 22s`; `tasks-panel-without-process.png` shows the panel after the Kill button stopped the process, with no Processes group.
+- extensions/README.md: extra file. The Files list does not name it; commit d272f8fd adds `processes` to the renderer bullet of the extension index.
+- extensions/tasks/refs.ts: extra file. The Files list does not name it; the change adds the `command` field to `TaskFacts` that `extensions/tasks/kinds.ts` reads.
 
 ---
 <!-- COMMENTS:END -->
