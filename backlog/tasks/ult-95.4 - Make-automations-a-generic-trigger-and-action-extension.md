@@ -4,7 +4,7 @@ title: Make automations a generic trigger and action extension
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:44:06Z'
-updated_date: '2026-12-13T01:03:25Z'
+updated_date: '2026-12-13T01:14:34Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -306,4 +306,18 @@ These belong to the same approved change; the plan's list named their neighbours
 
 - The two dialog screenshots were retaken at 1440 × 1250 in the same session, so each state is whole: the Schedule + Run a command state with the condition `Rate limit · at most 6 fires per 1h`, and the Event + Wake a conversation state with `Condition: None` and the `Text` field visible. Both are under `backlog/assets/ult-95.4/` and linked above. The dialog's `At` and `Every` fields beside `Cron` remain the one difference from the mock, and the approved plan's divergence note records it.
 - `extensions/coding-workflow/README.md` said the coordinator also sends "extra automation escalation messages". That bullet now reads `- Side-chat notes.`. A search of `extensions/`, `shared/`, `docs/`, `test/`, `AGENTS.md` and `README.md` finds no `escalat` at all, no `channel destination`, no `automation.json`, no watcher, no `FIRE [` and no `automations.subscribed`.
+
+### Criterion 10, the user's decision on the schedule fields
+
+Asked on a card and answered by the user: **keep one field per argument**. The dialog keeps `Cron` + `Timezone`, `At`, `Every` and the trigger help line, as the screenshots show. The approved mock draws one cron input; that difference is now the user's decision, not a leftover.
+
+Reason: the fields show exactly what the record stores, and every extension's kind gets its fields drawn from its registration, so a provider needs no browser code. Matching the mock would put a parser between the dialog and the record for one built-in kind.
+
+### Criterion 13, the base revision with delete
+
+The base revision (`20d4c0fc2`) had no delete test with an active run, so I ran one against its own code from a clean export of that commit: a copy of its test file, with the pause case changed to `pause`, `resume` and then `delete` while the profile run holds.
+
+`npx vitest run extensions/automations/test/base-delete.test.ts -t "delete leaves an active profile run going"` at `20d4c0fc2`: 1 passed. It asserts the ledger is empty, the run is still waiting on its tool, its conversation exists, and releasing the tool lets the conversation answer.
+
+On this branch the same two controls are covered by "pauses and deletes without ending a conversation action that is still going".
 <!-- SECTION:NOTES:END -->
