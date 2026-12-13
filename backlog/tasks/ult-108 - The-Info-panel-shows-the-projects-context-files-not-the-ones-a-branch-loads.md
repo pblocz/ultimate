@@ -4,7 +4,7 @@ title: The Info panel shows the project's context files, not the ones a branch l
 status: In progress
 assignee: []
 created_date: '2026-12-13T12:38:24Z'
-updated_date: '2026-12-13T15:34:05Z'
+updated_date: '2026-12-13T15:39:00Z'
 labels: []
 dependencies: []
 type: bug
@@ -174,6 +174,28 @@ created: 2026-12-13T15:34:05Z
 ---
 
 Landing audit #25627 checked a9a243f: technical error, no verdict.
+
+---
+
+author: landing-audit
+created: 2026-12-13T15:39:00Z
+
+---
+
+Landing audit #26149 checked a9a243f: blocked.
+- Criterion 1: met. Commit a9a243f adds `extensions/prompt/test/actions.test.ts`. Its fixture is a temporary folder with a user file at `<home>/.ultimate/AGENTS.md`, a project root that is not a repository, and a checkout that holds `.git` and `AGENTS.md`. The case `answers the files of the conversation's own folder after the user's and the project's` asserts exactly the user file, the project file, then the checkout's file. The commit records `pnpm test` passing on the tip after the earlier failing run of that file.
+- Criterion 2: met. The case `answers only the user and project files for a conversation in the project root` asserts exact equality with the two files, in that order, for the conversation whose folder is the project root. The commit records the fast suite passing.
+- Criterion 3: met. `extensions/info/test/web/sections.test.ts` renders the section with a stubbed `useAction`: three paths in order, the count `>3<` in the header, the copy title `title="/repo/app/AGENTS.md\nclick to copy"`, `no AGENTS.md or CLAUDE.md` after an empty answer with no row before the answer arrives, and the error text after a failed answer.
+- Criterion 4: met. The same action test puts `.pi/skills/inspect/SKILL.md` in the checkout and asserts `[['inspect', 'project']]` for the conversation in the checkout. It asserts `[]` for the project's conversation.
+- Criterion 5: met. The same file writes `.pi/skills/broken/SKILL.md` with a name and no description, and asserts `[{ type: 'warning', message: 'description is required', path: '<checkout>/.pi/skills/broken/SKILL.md' }]` for the checkout's conversation. It asserts `[]` for the project's conversation.
+- Criterion 6: met. The same render test shows three skills in order with name, description and full path to copy, the count `>3<`, `extension · self · manual · overrides one`, `user · overrides 2`, `project` alone, `no skills` after an empty answer with no row before the answer arrives, and one line each for a warning in the warning colour and an error in the error colour.
+- Criterion 7: met. `extensions/info/test/web/skill-picker.test.ts` stubs the SDK: `useAction` answers two skills and `useSystem` answers an object without `skills`. The case `offers the shown conversation's skills, which the system information no longer carries` gets `['inspect', 'style']` from the picker, and `offers nothing until the answer arrives` gets `[]`.
+- Criterion 8: met. `test/system-info.test.ts` opens `extensionHarness` over a temporary project, with no server. It asserts the real event first (`info.project.root` and a non-empty `extensions` list), then asserts that `contextFiles`, `skills` and `skillDiagnostics` are all absent. The commit records the fast suite passing, and that folder is part of it.
+- Criterion 9: met. The diff names the shown conversation's folder for `.pi/skills` in `docs/settings.md` and `docs/extensions/server.md` (`cwd`'s `.pi/skills`), and for the instruction files in `docs/settings.md`, `extensions/info/README.md` and `extensions/prompt/README.md`, which also keep the user, extension and project sources. `docs/extensions/sdk.md` and `docs/testing.md` remove the stale claim that the system event carries skills and context files.
+- extensions/subagents/server.ts: extra file. The Files list names no file of `extensions/subagents/`. The change reads `.skills` from the new shape of `host.skills(cwd)`.
+- extensions/subagents/test/subagents.test.ts: extra file. Same folder, not named by the Files list. Its two fakes return the new `{ skills, diagnostics }` shape.
+- test/skills.test.ts: extra file. Not in the Files list. It imports `skillRows` from `extensions/prompt/server.ts`, because the mapping left `server/system.ts`.
+- test/system-info.test.ts: extra file. Not in the Files list. It is the new fast test that criterion 8 asks for.
 
 ---
 <!-- COMMENTS:END -->
