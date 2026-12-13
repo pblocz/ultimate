@@ -3,10 +3,10 @@ id: ULT-110
 title: >-
   The supercoordinator row says it waits on you for a card from another
   conversation
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-13T14:28:19Z'
-updated_date: '2026-12-13T18:32:07Z'
+updated_date: '2026-12-13T18:35:16Z'
 labels:
   - ui
   - sidebar
@@ -34,11 +34,11 @@ The intended result: the @ultimate row says `waits on you` only when @ultimate i
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Only @ultimate's own open question makes @ultimate's row `waits`; a card another conversation asked leaves it `working` while it works and `idle` when it does not. Check: one fast test in `extensions/messages/test/web/messages.test.ts` calls `conversationState` with `{id: 2, kind: 'primary', busy: true}` and a log holding two questions from conversations 5 and 6 to the user, and asserts `working`; with `runState: 'answered'` it asserts `idle`. Both assertions fail on the base revision, which returns `waits`.
-- [ ] #2 A branch keeps `waits on you` for its own open question, also while it works, and never for another conversation's card. Check: the assertions in `waits for a non-subagent question of its own, never for a subagent or an unrelated conversation` and `waits on the user over working while a branch has its own question open` pass unchanged before and after the change.
-- [ ] #3 The docs state the rule once: a conversation shows `waits on you` only for its own open question, and the Inbox row under @ultimate's carries the count. Check: `extensions/coding-workflow/README.md` (the @ultimate section and the state list), `extensions/inbox/README.md` (Sidebar), `extensions/questions/README.md` (Where open questions wait) and the `ConversationState` comment each say it, and none says that @ultimate waits for another conversation's card.
-- [ ] #4 In a running instance with a card open from a conversation that is not @ultimate, @ultimate's row is not amber and says `working` or `idle`, the asking conversation's row says `waits on you`, and the Inbox row under @ultimate's shows `Inbox · 1`. Check: a screenshot of the sidebar in that state.
-- [ ] #5 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 Only @ultimate's own open question makes @ultimate's row `waits`; a card another conversation asked leaves it `working` while it works and `idle` when it does not. Check: one fast test in `extensions/messages/test/web/messages.test.ts` calls `conversationState` with `{id: 2, kind: 'primary', busy: true}` and a log holding two questions from conversations 5 and 6 to the user, and asserts `working`; with `runState: 'answered'` it asserts `idle`. Both assertions fail on the base revision, which returns `waits`.
+- [x] #2 A branch keeps `waits on you` for its own open question, also while it works, and never for another conversation's card. Check: the assertions in `waits for a non-subagent question of its own, never for a subagent or an unrelated conversation` and `waits on the user over working while a branch has its own question open` pass unchanged before and after the change.
+- [x] #3 The docs state the rule once: a conversation shows `waits on you` only for its own open question, and the Inbox row under @ultimate's carries the count. Check: `extensions/coding-workflow/README.md` (the @ultimate section and the state list), `extensions/inbox/README.md` (Sidebar), `extensions/questions/README.md` (Where open questions wait) and the `ConversationState` comment each say it, and none says that @ultimate waits for another conversation's card.
+- [x] #4 In a running instance with a card open from a conversation that is not @ultimate, @ultimate's row is not amber and says `working` or `idle`, the asking conversation's row says `waits on you`, and the Inbox row under @ultimate's shows `Inbox · 1`. Check: a screenshot of the sidebar in that state.
+- [x] #5 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -276,3 +276,11 @@ Landing audit #188958 checked 3c25925: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as c952026debbe93d81f350d6056869c44befb4a60 on ulti-agent-main (#24069), 6 commits.
+
+The change makes `conversationState` return `waits` only for a conversation's own open question, for @ultimate as for any other non-subagent conversation. The standing-row rule moved into an exported `standingStateOf` with a new fast test file, which the task notes record as approved. A new fast test proves that another conversation's card leaves @ultimate `working` or `idle`, both assertions failing on the base revision; the two branch tests are unchanged and pass before and after; the three READMEs, the `useStates` comment and the `ConversationState` comment state the new rule; a sidebar screenshot from a faux-server e2e shows @ultimate `idle`, `Inbox · 1` under it and the asking chat's row `waits on you`; and a recorded review covers the merge base to the submitted tip and is approved. Limits: the `kind: 'primary'` variant now behaves like `other`, and the helper call in the sidebar tree is covered by the rule test and the screenshot, not by a render test.
+<!-- SECTION:FINAL_SUMMARY:END -->
