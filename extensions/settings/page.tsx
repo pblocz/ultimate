@@ -66,9 +66,7 @@ function Row({
             open && 'rotate-90',
           )}
         />
-        <span className="min-w-0 truncate text-sm font-medium text-foreground/90">
-          {section.title}
-        </span>
+        <span className="min-w-0 py-0.5 text-sm font-medium text-foreground/90">{section.title}</span>
         {section.summary && (
           <span className="ml-auto shrink-0 pl-2 font-mono text-[12px] text-muted-foreground/70">
             {section.summary}
