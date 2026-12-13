@@ -4,7 +4,7 @@ title: Consolidate configuration into one Settings page
 status: In progress
 assignee: []
 created_date: '2026-12-12T02:30:34Z'
-updated_date: '2026-12-13T16:06:51Z'
+updated_date: '2026-12-13T16:13:32Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -269,6 +269,41 @@ created: 2026-12-13T16:06:51Z
 ---
 
 Landing audit #27596 checked bda89c1: technical error, no verdict.
+
+---
+
+author: landing-audit
+created: 2026-12-13T16:13:32Z
+
+---
+
+Landing audit #27830 checked bda89c1: blocked.
+- Criterion 1: met. extensions/settings/test/web/facet.test.ts asserts the surface id 'settings', its title, the sort after Memory, and that Open settings shows it and writes no open row. The fast suite passed at commit 65218810.
+- Criterion 2: met. page.test.ts draws stub sections out of order as models, agents, extensions, secrets, with each title and summary, and shows only two lines when a section has no summary. The suite passed at 65218810.
+- Criterion 3: met. page.test.ts renders with models open and agents closed, replays the closed row's click, and renders again from the stored set; closing removes the row. The suite passed at 65218810.
+- Criterion 4: met. page.test.ts adds the closed section to the open set and leaves the set alone for an open one, the named row carries data-scroll, and needsScroll allows one scroll per request. The suite passed at 65218810.
+- Criterion 5: met. extensions/test/web/command.test.ts runs Extensions… with a stub context: showSurface receives 'settings' and the open set becomes ['extensions']. The suite passed at 65218810.
+- Criterion 6: met. models/test/web/commands.test.ts and subagents/test/web/command.test.ts each show 'settings' and open ['agents']. The suite passed at 65218810.
+- Criterion 7: met. models/test/web/picker.test.ts replays the family row: showSurface receives 'settings', the open set becomes ['agents'], and the picker closes. The suite passed at 65218810.
+- Criterion 8: met. onboarding/test/web/onboarding.test.ts, subagents/test/web/command.test.ts and extensions/test/web/command.test.ts each assert an empty panels list. The suite passed at 65218810.
+- Criterion 9: met. models/test/web/section.test.ts uses three stubbed providers, shows Anthropic with 'stored' and OpenCode Go with 'env', leaves out OpenAI, and reads '2 logins'. The suite passed at 65218810.
+- Criterion 10: met. The same test replays Manage, which opens the dialog on anthropic, then Log in to a provider, which opens it on none. The suite passed at 65218810.
+- Criterion 11: unmet. The notes' open findings and the divergence record the family-group assertion as not done: the test compares text positions only, so a definition drawn in the pinned group still passes.
+- Criterion 12: met. extensions/test/web/section.test.ts asserts the project decision with About this setup, the secrets line, the scope, the On and Available groups with source, layer and switch, and a core row's switch on and disabled, against stubbed system info. The suite passed at 65218810.
+- Criterion 13: met. The tests that existed moved: trust.test.ts and fixture.ts are byte-identical renames, and the status line test keeps its behavior assertions and renames the owner. New actions and system tests cover the moved actions, codemode probes extensions/decide, and the onboarding flow calls the extensions endpoints. The suite passed at 65218810.
+- Criterion 14: unmet. The notes' open findings and the divergence record the move menus, the family editor's control and the definition form as not replayed, and no source records a pass on the base revision for the controls that do have tests.
+- Criterion 15: unmet. extensions/mcp/test/web/details.test.ts renders the point through Provided with mcp's registered facet, not the Extensions section's open row, and the notes record the real-row test as not done.
+- Criterion 16: met. Commit 9cf2e8abc added six screenshots from a standalone server of this checkout: all closed, each section open and 390 px. The page draws a 768 px column, 12 px sides, 14 px rows, a 14 px medium title, a 12 px monospace summary, a hairline border and order 80 after Memory. The divergence records the user's acceptance of the wrapped title at 390 px and the 6 px body gap.
+- Criterion 17: met. docs/extensions/core-tier.md lists settings and extensions with their layer, why they are core and the moved extensions.extension-details point. docs/settings.md, README.md, AGENTS.md and the READMEs of onboarding, models, subagents, mcp, parallel, setup, tailscale, wire, workspaces and info name the Settings page and its sections, and no remaining tab reference sends a configuration task to a removed tab.
+- docs/extensions/server.md: extra file. The Files list names only docs/extensions/core-tier.md and docs/settings.md for docs/. This file changes 'onboarding' to 'the extensions extension'.
+- docs/subagents.md: extra file. The Files list does not name it. It changes 'the Agents panel' to the Settings page's Agents & model families section.
+- extensions/info/README.md: extra file. The Files list does not name extensions/info/. Its line that sent the reader to the Extensions tab now names the Settings section.
+- backlog/assets/ult-95.10/settings-page-all-closed.png: extra file. The Files list names no backlog/ path. It holds the all-closed screenshot that criterion 16 asks for.
+- backlog/assets/ult-95.10/settings-page-models-open.png: extra file. The Files list names no backlog/ path. It holds the Models & logins open screenshot that criterion 16 asks for.
+- backlog/assets/ult-95.10/settings-page-agents-open.png: extra file. The Files list names no backlog/ path. It holds the Agents & model families open screenshot that criterion 16 asks for.
+- backlog/assets/ult-95.10/settings-page-extensions-open.png: extra file. The Files list names no backlog/ path. It holds the Extensions open screenshot that criterion 16 asks for.
+- backlog/assets/ult-95.10/settings-page-phone-390.png: extra file. The Files list names no backlog/ path. It holds the 390 px screenshot that criterion 16 asks for.
+- backlog/assets/ult-95.10/settings-page-phone-extensions-open.png: extra file. The Files list names no backlog/ path. It holds the second 390 px screenshot from commit 9cf2e8abc.
 
 ---
 <!-- COMMENTS:END -->
