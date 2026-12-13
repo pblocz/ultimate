@@ -198,23 +198,28 @@ it('shows an open section and hides a closed one, following the durable open set
 it('opens a closed section a command asks for, and only scrolls to one that is open', () => {
   const shell = { showSurface: vi.fn<(id: string) => void>() }
   state.ui.set(OPEN_KEY, ['models'])
+  state.facets = [
+    facet('models', section('models', 'Models & logins', '3 logins', 'Models body')),
+    facet('subagents', section('agents', 'Agents & model families', '9 definitions', 'Agents body')),
+  ]
   openSettings(shell, 'agents')
   expect(shell.showSurface).toHaveBeenCalledWith('settings')
   // A closed row joins the open set; a request for an open one leaves it as it is.
   expect(openedBy(['models'], 'agents')).toEqual(['models', 'agents'])
   expect(openedBy(['models', 'agents'], 'models')).toEqual(['models', 'agents'])
-  expect(state.ui.get(OPEN_KEY)).toEqual(['models', 'agents'])
+  expect(state.ui.get('ext.settings.open')).toEqual(['models', 'agents'])
+  // The request reaches the page, which passes it to its own row: that row is the one it moved to.
+  expect(render()).toContain('data-scroll="1"')
+  const scrolled = () =>
+    state.records.filter((item) => typeof item.props['data-scroll'] === 'number')
+  expect(scrolled()).toHaveLength(1)
+  expect(textOf(scrolled()[0].props.children)).toContain('Agents & model families')
+  // A request for a row that is open already scrolls to it, and changes nothing in the open set.
   openSettings(shell, 'models')
   expect(state.ui.get('ext.settings.open')).toEqual(['models', 'agents'])
-  // Both requests reach the page, which passes the last one to its row: the row it moved to marks itself.
-  state.facets = [
-    facet('models', section('models', 'Models & logins', '3 logins', 'Models body')),
-    facet('subagents', section('agents', 'Agents & model families', '9 definitions', 'Agents body')),
-  ]
   expect(render()).toContain('data-scroll="2"')
-  const scrolled = state.records.filter((item) => typeof item.props['data-scroll'] === 'number')
-  expect(scrolled).toHaveLength(1)
-  expect(textOf(scrolled[0].props.children)).toContain('Models & logins')
+  expect(scrolled()).toHaveLength(1)
+  expect(textOf(scrolled()[0].props.children)).toContain('Models & logins')
   // It moves a row once per request, and not again for the same one.
   expect(needsScroll(undefined, undefined)).toBe(false)
   expect(needsScroll(2, undefined)).toBe(true)

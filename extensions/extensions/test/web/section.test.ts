@@ -11,7 +11,43 @@ const state = vi.hoisted(() => ({
   system: undefined as unknown,
   setup: undefined as unknown,
   described: undefined as unknown,
+  /** What the section asked of the shell, and the durable keys it read. */
+  surfaces: [] as string[],
+  emitted: [] as unknown[],
+  uiKeys: [] as string[],
+  /** The rows the durable state holds open. */
+  open: undefined as string[] | undefined,
+  /** The inputs the section asked other extensions' points for. */
+  points: [] as unknown[],
+  /** Every element the last render created, so a test can reach the control it clicks. */
+  records: [] as { type: unknown; props: Record<string, unknown> }[],
 }))
+vi.mock('react/jsx-runtime', async (original) => {
+  const real = await original<typeof import('react/jsx-runtime')>()
+  const jsx = real.jsx as unknown as (...args: unknown[]) => unknown
+  const jsxs = real.jsxs as unknown as (...args: unknown[]) => unknown
+  return {
+    ...real,
+    jsx: (type: unknown, props: unknown, key?: unknown) => {
+      record(type, props)
+      return jsx(type, props, key)
+    },
+    jsxs: (type: unknown, props: unknown, key?: unknown) => {
+      record(type, props)
+      return jsxs(type, props, key)
+    },
+  }
+})
+vi.mock('react/jsx-dev-runtime', async (original) => {
+  const real = await original<typeof import('react/jsx-dev-runtime')>()
+  return {
+    ...real,
+    jsxDEV: (type: unknown, props: unknown, key?: unknown, ...rest: unknown[]) => {
+      record(type, props)
+      return (real.jsxDEV as unknown as (...args: unknown[]) => unknown)(type, props, key, ...rest)
+    },
+  }
+})
 vi.mock('@/sdk/client.ts', () => ({
   api: { action: async () => ({ ok: true }) },
   reads: {},
@@ -27,9 +63,14 @@ vi.mock('@/sdk/hooks.ts', async (original) => ({
     refetch: async () => undefined,
   }),
   useEvent: () => undefined,
-  useExtensionUiState: (_key: string, initial: unknown) => [initial, () => undefined],
+  useCommands: () => [{ id: 'secrets.panel' }],
+  useExtensionUiState: (key: string, initial: unknown) => {
+    state.uiKeys.push(key)
+    return [state.open ?? initial, () => undefined]
+  },
   useExtensions: () => [],
   useSystem: () => state.system,
+  useUltimate: () => ({ showSurface: (id: string) => state.surfaces.push(id) }),
 }))
 vi.mock('@/sdk', async () => {
   const hooks = await import('@/sdk/hooks.ts')
@@ -40,21 +81,32 @@ vi.mock('@/sdk', async () => {
     defineWebExtension: (facet: unknown) => facet,
     elidePath: (path: string) => path,
     errorMessage: (error: unknown) => String(error),
-    events: { emit: () => undefined },
+    events: { emit: (name: string, data?: unknown) => state.emitted.push([name, data]) },
     provide: (point: { point: string }, use: unknown) => ({ point: point.point, use }),
     shortenPath: (path: string) => path,
-    Provided: () => null,
+    Provided: ({ children, input }: { children: (part: unknown) => unknown; input: string }) => {
+      state.points.push(input)
+      // What `mcp` provides: the servers under its own row.
+      return children(input === 'mcp' ? 'mcp server list' : undefined)
+    },
     useAction: hooks.useAction,
+    useCommands: hooks.useCommands,
     useEvent: () => undefined,
     useExtensionUiState: hooks.useExtensionUiState,
     useExtensions: hooks.useExtensions,
     useSystem: hooks.useSystem,
+    useUltimate: hooks.useUltimate,
   }
 })
 vi.mock('@ultimate/ext/secrets/ui.tsx', () => ({ ListAction: { name: 'list', extension: 'secrets' } }))
 
 const { ExtensionsSection } = await import('../../panel.tsx')
 const { useExtensionsSection } = await import('../../web.tsx')
+
+function record(type: unknown, props: unknown) {
+  if (props && typeof props === 'object')
+    state.records.push({ type, props: props as Record<string, unknown> })
+}
 const extension = (name: string, overrides: Record<string, unknown> = {}) => ({
   name,
   enabled: true,
@@ -141,5 +193,65 @@ it('reads how many are on in the section row, before and after system info', () 
     expect(renderToStaticMarkup(createElement(Summary))).toContain('none')
   } finally {
     state.system = system
+  }
+})
+
+it('keeps its open rows under a key of its own, not the page\'s', () => {
+  state.uiKeys.length = 0
+  renderToStaticMarkup(createElement(ExtensionsSection))
+  // The page keys its section rows under `open`; a section body is drawn in the page's context, so the section must
+  // not read that one: closing a detail row would close the whole section.
+  expect(state.uiKeys).toContain('openExtensions')
+  expect(state.uiKeys).not.toContain('open')
+})
+
+it('opens the Secrets panel on the surface that holds it', () => {
+  state.surfaces.length = 0
+  state.emitted.length = 0
+  state.records.length = 0
+  renderToStaticMarkup(createElement(ExtensionsSection))
+  const control = (children: unknown) =>
+    (Array.isArray(children) ? children : [children]).some(
+      (child) =>
+        child &&
+        typeof child === 'object' &&
+        String((child as { props?: { children?: unknown } }).props?.children).includes('Secrets'),
+    )
+  // The line is a button; its click asks for the Secrets panel, which only the Agent surface shows.
+  const node = state.records.find(
+    (item) => item.type === 'button' && control(item.props.children),
+  )
+  expect(node, 'no Secrets line').toBeDefined()
+  ;(node!.props.onClick as () => void)()
+  expect(state.surfaces).toEqual(['agent'])
+  expect(state.emitted).toEqual([['secrets:open', {}]])
+})
+
+it('ties each value to its own row', () => {
+  const markup = renderToStaticMarkup(createElement(ExtensionsSection))
+  // The state headings come before the rows they group.
+  expect(markup.indexOf('>On<')).toBeLessThan(markup.indexOf('activity'))
+  expect(markup.indexOf('>Available<')).toBeLessThan(markup.indexOf('cloud'))
+  // A row's switch names that row, and its layer sits in it.
+  expect(markup).toContain('aria-label="activity everywhere"')
+  const activity = markup.slice(markup.indexOf('>activity<'), markup.indexOf('>agent<'))
+  expect(activity).toContain('built-in')
+  expect(activity).toContain('default')
+})
+
+it('shows in an open row what that extension adds to it', () => {
+  state.open = ['mcp']
+  state.points.length = 0
+  const system = state.system as { extensions: unknown[] }
+  const before = system.extensions
+  system.extensions = [...before, extension('mcp')]
+  try {
+    const markup = renderToStaticMarkup(createElement(ExtensionsSection))
+    // The row asks the point for its own name, and renders what it gets back.
+    expect(state.points).toContain('mcp')
+    expect(markup).toContain('mcp server list')
+  } finally {
+    system.extensions = before
+    state.open = undefined
   }
 })

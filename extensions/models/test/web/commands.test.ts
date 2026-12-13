@@ -6,6 +6,9 @@ import { expect, it, vi } from 'vitest'
 const state = vi.hoisted(() => ({
   ui: new Map<string, unknown>(),
   surfaces: [] as string[],
+  /** What the thinking commands did: the dialog they opened, and what they recorded. */
+  dialogs: [] as string[],
+  configured: [] as unknown[],
 }))
 vi.mock('@/sdk/client.ts', () => ({
   uiState: {
@@ -14,13 +17,33 @@ vi.mock('@/sdk/client.ts', () => ({
   },
 }))
 vi.mock('@/sdk', () => ({
-  api: { action: async () => null, configure: async () => null },
+  api: {
+    action: async () => null,
+    configure: async (change: unknown, id: number) => {
+      state.configured.push(change, id)
+    },
+  },
   cn: (...names: unknown[]) => names.filter(Boolean).join(' '),
   definePoint: (point: string) => ({ point }),
   defineWebExtension: (facet: unknown) => facet,
   errorMessage: (error: unknown) => String(error),
-  getConversation: () => ({}),
-  getState: () => ({ models: undefined }),
+  getConversation: () => ({
+    loading: false,
+    agent: { model: { provider: 'faux', modelId: 'faux-1' }, thinkingLevel: 'medium' },
+  }),
+  getState: () => ({
+    models: {
+      models: [
+        {
+          provider: 'faux',
+          id: 'faux-1',
+          reasoning: true,
+          thinkingLevels: ['off', 'low', 'medium', 'high'],
+        },
+      ],
+    },
+  }),
+  open: (id: string) => state.dialogs.push(`open ${id}`),
   provide: (point: { point: string }, use: unknown) => ({ point: point.point, use }),
   Provided: () => null,
   useConversation: () => ({ id: 1 }),
@@ -29,7 +52,10 @@ vi.mock('@/sdk', () => ({
   useModels: () => undefined,
   useStore: () => undefined,
   useTranscript: () => [],
-  useUltimate: () => ({ showSurface: (id: string) => state.surfaces.push(id) }),
+  useUltimate: () => ({
+    showSurface: (id: string) => state.surfaces.push(id),
+    open: (id: string) => state.dialogs.push(`open ${id}`),
+  }),
 }))
 vi.mock('../../login.tsx', () => ({ LoginDialog: () => null }))
 vi.mock('../../picker.tsx', () => ({ ModelPicker: () => null }))
@@ -47,4 +73,17 @@ it('shows the Settings page with the Agents & model families section open', asyn
 
 it('adds the Models & logins section to the Settings page', () => {
   expect((facet.provides ?? []).map((provision) => provision.point)).toEqual(['settings.section'])
+})
+
+it('keeps the thinking menu where it was: its dialog, and the level it records', async () => {
+  const command = (title: string) => (facet.commands ?? []).find((item) => item.title === title)!
+  state.dialogs.length = 0
+  await command('Set the thinking level').run({
+    conversationId: 7,
+    open: (id: string) => state.dialogs.push(`open ${id}`),
+  } as never)
+  expect(state.dialogs).toEqual(['open models.thinking.7'])
+  // Shift+Tab cycles the model's levels and records the next one on the conversation.
+  await command('Cycle the thinking level').run({ conversationId: 7 } as never)
+  expect(state.configured).toEqual([{ thinkingLevel: 'high' }, 7])
 })

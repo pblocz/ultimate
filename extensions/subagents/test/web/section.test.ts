@@ -11,7 +11,69 @@ import type { Section } from '@ultimate/ext/settings/ui.tsx'
 const state = vi.hoisted(() => ({
   families: undefined as unknown,
   definitions: undefined as unknown,
+  /** What the section's controls did: the definition a row opened, and the moves it recorded. */
+  opened: [] as string[],
+  moved: [] as [string, string][],
+  /** Every element the last render created. */
+  records: [] as { type: unknown; props: Record<string, unknown> }[],
 }))
+vi.mock('react/jsx-runtime', async (original) => {
+  const real = await original<typeof import('react/jsx-runtime')>()
+  const jsx = real.jsx as unknown as (...args: unknown[]) => unknown
+  const jsxs = real.jsxs as unknown as (...args: unknown[]) => unknown
+  return {
+    ...real,
+    jsx: (type: unknown, props: unknown, key?: unknown) => {
+      record(type, props)
+      return jsx(type, props, key)
+    },
+    jsxs: (type: unknown, props: unknown, key?: unknown) => {
+      record(type, props)
+      return jsxs(type, props, key)
+    },
+  }
+})
+vi.mock('react/jsx-dev-runtime', async (original) => {
+  const real = await original<typeof import('react/jsx-dev-runtime')>()
+  return {
+    ...real,
+    jsxDEV: (type: unknown, props: unknown, key?: unknown, ...rest: unknown[]) => {
+      record(type, props)
+      return (real.jsxDEV as unknown as (...args: unknown[]) => unknown)(type, props, key, ...rest)
+    },
+  }
+})
+// The move menu, which draws its list only while it is open.
+vi.mock('@/components/ui/dropdown-menu', async () => {
+  const { createContext, useContext, useState } = await import('react')
+  const Open = createContext<[boolean, (next: boolean) => void]>([false, () => {}])
+  return {
+    DropdownMenu: ({ children }: { children: unknown }) => {
+      const open = useState(false)
+      return h(Open.Provider, { value: open }, children as never)
+    },
+    DropdownMenuTrigger: ({ children }: { children: unknown }) => {
+      const [open, setOpen] = useContext(Open)
+      const trigger = children as { props: Record<string, unknown> }
+      const props = {
+        'aria-label': trigger.props['aria-label'],
+        onClick: () => setOpen(!open),
+        type: 'button',
+      }
+      // The list this draws is the menu itself: record the control so a test can open it.
+      record('button', { ...props, children: 'move' })
+      return h('button', props, 'move')
+    },
+    DropdownMenuContent: ({ children }: { children: unknown }) =>
+      useContext(Open)[0] ? (children as never) : null,
+    DropdownMenuItem: ({ children, onSelect }: { children: unknown; onSelect?: () => void }) => {
+      const props = { onClick: onSelect, type: 'button' }
+      record('button', { ...props, children })
+      return h('button', props, children as never)
+    },
+    DropdownMenuLabel: ({ children }: { children: unknown }) => children,
+  }
+})
 vi.mock('@/sdk/client.ts', () => ({ store: { notify: () => undefined } }))
 vi.mock('@/sdk', () => ({
   api: { action: async () => null },
@@ -27,16 +89,26 @@ vi.mock('@ultimate/ext/models/ui.tsx', () => ({
   AddFamily: () => h('button', { type: 'button' }, 'Family'),
   FamilyDot: () => null,
   FamilyPopover: ({ children }: { children: unknown }) => children,
-  moveFeature: async () => undefined,
+  moveFeature: async (_view: unknown, id: string, family: string) => {
+    state.moved.push([id, family])
+  },
   runsOn: (family: { model?: string }) => family.model,
   useFamilies: () => state.families,
 }))
 vi.mock('../../definitions.tsx', () => ({
   definitionDialog: 'subagents.definition',
-  moveDefinition: async () => '',
+  moveDefinition: async (name: string, family: string) => {
+    state.moved.push([name, family])
+    return ''
+  },
   parseError: (error: string) => error,
-  useOpenDefinition: () => () => undefined,
+  useOpenDefinition: () => (name: string) => state.opened.push(name),
 }))
+
+function record(type: unknown, props: unknown) {
+  if (props && typeof props === 'object')
+    state.records.push({ type, props: props as Record<string, unknown> })
+}
 
 const { AgentsOverview } = await import('../../overview.tsx')
 const { useAgentsSection } = await import('../../section.tsx')
@@ -121,4 +193,24 @@ it('reads its counts in the section row, before and after they load', () => {
   } finally {
     state.definitions = loaded
   }
+})
+
+function textOf(children: unknown): string {
+  if (typeof children === 'string') return children
+  if (typeof children === 'number') return String(children)
+  if (Array.isArray(children)) return children.map(textOf).join('')
+  const element = children as { props?: { children?: unknown } } | null | undefined
+  return element?.props ? textOf(element.props.children) : ''
+}
+
+it('opens the definition its row names', () => {
+  state.records.length = 0
+  state.opened.length = 0
+  renderToStaticMarkup(h(AgentsOverview))
+  const row = state.records.find(
+    (item) => typeof item.props.onClick === 'function' && textOf(item.props.children).includes('coordinator'),
+  )
+  expect(row, 'no coordinator row').toBeDefined()
+  ;(row!.props.onClick as () => void)()
+  expect(state.opened).toEqual(['coordinator'])
 })

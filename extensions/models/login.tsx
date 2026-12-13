@@ -412,6 +412,8 @@ function Chooser({
     )
     .toSorted(
       (a, b) =>
+        // The provider this dialog opened on comes first, ahead of the others its id also matches.
+        Number(b.provider.id === initialQuery) - Number(a.provider.id === initialQuery) ||
         Number(b.provider.status.configured) - Number(a.provider.status.configured) ||
         Number(b.type === 'oauth') - Number(a.type === 'oauth') ||
         a.name.localeCompare(b.name),

@@ -36,10 +36,11 @@ extension depending on an optional one. The core layers, lowest first, each depe
 4. subagents: child conversations and standing agents.
 5. messages: delivery, replies, and optional workflow points.
 6. extensions and agent. Extensions is the extension list and the project decision, and registers no tool: it is UI over
-   settings and project trust.
-7. onboarding and sidebar. Onboarding is the first run, and depends only on models and secrets. The sidebar is the
-   ordinary conversation list and the sidebar's points; `coding-workflow` adds the project tree, and `supercoordinator`
-   adds the title-bar shortcut.
+   settings and project trust. It imports `settings` (the section point) and `secrets` (the secret list and the panel it
+   opens).
+7. onboarding and sidebar. Onboarding is the first run: it depends only on models and subagents, and registers no tool.
+   The sidebar is the ordinary conversation list and the sidebar's points; `coding-workflow` adds the project tree, and
+   `supercoordinator` adds the title-bar shortcut.
 
 Where a lower extension needs something a higher one knows, it declares the contract and the higher one fills it:
 server extension points (`conversations.release` from conversations, `workspaces.branches`

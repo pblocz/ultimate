@@ -23,11 +23,13 @@ import {
   events,
   shortenPath,
   useAction,
+  useCommands,
   useEvent,
   useExtensionUiState,
   useExtensions,
   Provided,
   useSystem,
+  useUltimate,
 } from '@/sdk'
 import type { ExtensionInfo, SystemInfo } from '@/sdk'
 import { Heading, Line, Segmented, projectLists, sources, useDescribed } from './parts.tsx'
@@ -278,7 +280,18 @@ function ProjectSetup({ system }: { system: SystemInfo }) {
   )
 }
 
-const openSecrets = (name?: string) => events.emit('secrets:open', name ? { name } : {})
+/**
+ * Open the Secrets panel at a row. The panel is the Agent surface's right panel, so a click here shows it there:
+ * the Settings page has no panel region of its own.
+ */
+function useOpenSecrets() {
+  const ui = useUltimate()
+  const known = useCommands().some((command) => command.id === 'secrets.panel')
+  return (name?: string) => {
+    if (known) ui.showSurface('agent')
+    events.emit('secrets:open', name ? { name } : {})
+  }
+}
 
 /**
  * Every declared or stored secret, metadata only; re-read when one is saved or deleted and when an extension turns on
@@ -296,6 +309,7 @@ function useSecrets(system: SystemInfo | undefined) {
 
 /** One line to the full Secrets panel, with how many declared secrets are still missing. */
 function SecretsLine({ secrets }: { secrets: readonly Secret[] | undefined }) {
+  const openSecrets = useOpenSecrets()
   const missing = secrets?.filter(
     (secret) => !secret.set && !secret.via && secret.declaredBy.length > 0,
   ).length
@@ -328,6 +342,7 @@ function SecretsLine({ secrets }: { secrets: readonly Secret[] | undefined }) {
 
 /** The secrets an extension declares, set or missing, each opening the Secrets panel at its row. Never a value. */
 function RowSecrets({ secrets }: { secrets: readonly Secret[] }) {
+  const openSecrets = useOpenSecrets()
   if (secrets.length === 0) return null
   return (
     <ul className="mt-1 flex flex-col gap-0.5 pl-[18px]">
@@ -638,7 +653,9 @@ export function ExtensionsSection() {
   const { line, replaces } = useDescribed()
   const [chosen, setChosen] = useState<Scope>()
   // Names of the open rows, kept across reloads.
-  const [opened, setOpened] = useExtensionUiState<string[]>('open', [])
+  // The open rows are this section's own: a section body is drawn in the page's extension context, so the key must not
+  // be the page's own `open`.
+  const [opened, setOpened] = useExtensionUiState<string[]>('openExtensions', [])
   const [pending, setPending] = useState<Record<string, boolean>>({})
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [notes, setNotes] = useState<Record<string, string>>({})
