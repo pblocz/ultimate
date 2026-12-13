@@ -350,6 +350,8 @@ export default function prompt(host: ExtensionHost) {
         const guidance: Record<string, string> = {
           read: '- read: inspect files, with offset/limit for large files.',
           bash: '- bash: run commands, tests, builds, git, and searches (rg, find, ls). Long output is truncated; the full output is saved to a file you can read. To wait or poll (CI, deploys, a server or file appearing), use interruptible: true so a steering message ends it early; keep each sleep at 30 s or less per check, and never wait in the same call as a command that changes things.',
+          process:
+            '- process: a command that runs on after the call (a dev server, a build, a test suite, a deploy). Start it with run, then wait on it in one call: wait returns its state, its exit code and the tail of its output, where a bash sleep and a status poll cost a round each. A wait ends at 600 s by default, or at timeout, and the process keeps running, so wait again. status reads it, output reads more lines, kill stops its group; the conversation is also told when a watched process ends.',
           edit: '- edit: change existing files with precise replacements. Each edits[].oldText must match the file exactly and be unique; keep it small. Put several changes to one file into one call; edits are matched against the original file, so never overlap them. After "Could not find", read the region again before retrying; after "Found N occurrences", widen oldText with surrounding lines.',
           write: '- write: create new files or rewrite one completely.',
         }
