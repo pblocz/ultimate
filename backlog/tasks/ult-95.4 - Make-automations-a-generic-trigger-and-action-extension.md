@@ -1,10 +1,10 @@
 ---
 id: ULT-95.4
 title: Make automations a generic trigger and action extension
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-12T01:44:06Z'
-updated_date: '2026-12-12T22:48:27Z'
+updated_date: '2026-12-13T01:14:34Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -210,4 +210,114 @@ Refinement in progress, #147986. Draft fixes from the review of ULT-95.4:
 Amendments approved by the user on 2026-12-12 in #147986 (card 1925).
 
 Refinement review: The overdue schedule check is a regression, because it already fires once after restart. The event checks separately prove enabled-extension selection, filter matching, and rejection of an automation's own event. The visual check covers both forms and row summaries in the approved mock; the field-save test still proves the provider contract. The command stop check is separate from the regression for an active conversation. No design decision, file scope, dependency, milestone, or status changed.
+
+## Implementation, branch ultimate/2d418b-156910
+
+Commit `0aa212d25` in the source (`a5e65d4` in the parent repository).
+
+### Evidence per criterion
+
+1. `extensions/automations/test/automations.test.ts` "fires a schedule at its next time into each of two woken conversations, once each": nothing before the time, one `automations.fired` `{id, name, text}` in each of two conversations, one fire for a spent one-shot.
+2. Same file, "fires an overdue schedule once after a restart": the clock passes the due time, the harness reopens, one fire.
+3. Same file, "skips a fire its condition refuses and fires again after the window": the second fire is `skipped` with the reason `at most 1 fires per 5s`, the target gets no second input, and the fire after the window runs.
+4. `extensions/automations/test/e2e/command.test.ts` "runs a command to its exit code and keeps its output": exit code 3 in the run, the printed line in `output` and in `output.log`, `exit` holds 3.
+5. Same file, "keeps each fire of one command apart, including a slow first run": two run folders and two outcomes (exit 5 with `first`, exit 7 with `second`).
+6. `automations.test.ts` "starts one conversation per fire, labelled and titled with the automation": each run has its own conversation, label `automation`, title `Nightly check · <time>`, and the prompt entry.
+7. Same file, "fires through the trigger, the condition and the action an extension registers": a registered trigger fires, a registered condition is asked twice, a registered action records the fire.
+8. Same file, "refuses an unknown kind before it writes a record, and a duplicate kind on registration": `Unknown trigger: nope`, `Unknown condition: nope`, `Unknown action: nope`, no record, and `Trigger twice is already registered`.
+9. `test/web/automations-panel.test.ts` lists the kinds from the `kinds` reply, draws a test kind's field, saves the value, and asserts the built-in kinds use the same field renderer.
+10. Screenshots of the running worktree server against `backlog/assets/ult-95.4/form-mock.png`: the Schedule + Run a command state (cron, timezone, preview line, `Rate limit at most 6 fires per 1h`, Command, Secrets) and the Event + Wake a conversation state (event select, `target`/`main` filter, Wake `@ultimate`, Text). The row summaries match the mock: `Nightly PR check A1`, trigger · condition · action words, state line, fires with `Run now` and `…`.
+11. Same file, "never fires a record whose kind is not registered, and fires it once the kind registers": no fire, `words.trigger` is the bare kind, `missing` is `trigger later`, then it fires after the registration.
+12. `command.test.ts` "stops a running command on pause and on delete": the run is `failed` with the reason `stopped` and its process group is gone.
+13. `automations.test.ts` "pauses and deletes without ending a conversation action that is still going": the run stays `running` after both controls and its conversation stays.
+14. `command.test.ts` "settles a command a restart interrupted, and keeps one that finished": the live command is `failed` with `stopped when the server restarted`, no process is left, the finished command keeps its exit code 4 and output without a second start.
+15. `automations.test.ts` "offers only the events of enabled extensions": the `kinds` reply lists `tester.happened` and `tester.other` while that extension is enabled and nothing while it is disabled. The dialog's selector draws the options of the contract.
+16. Same file, "matches an event only when its filter agrees with the event data".
+17. Same file, "never lets an automation set itself off with an event of its own run": an event about the run's conversation does nothing, one about another conversation fires.
+18. Same file, "ignores a stored record of an older shape, and names it in one notice": only the new record fires, `list` shows only it, and one notice names `old`.
+19. Same file, "keeps firing without a condition, seven times in an hour and more": seven fires, still enabled, no skipped run.
+20. A search of `extensions/`, `shared/`, `docs/`, `test/`, `AGENTS.md` and `README.md` finds no `automations.escalated`, `automation.json`, `FIRE [`/`DONE`, watcher agent, `escalationNotice`, channel destination, context condition or `automations.subscribed`.
+21. `extensions/automations/README.md` holds the model, the provider contract and the command protocol; `docs/architecture/core-and-extensions.md` records why the engine owns firing and features contribute kinds.
+
+### Checks
+
+- `npx vp check`: formatting and no lint or type error (919 files).
+- `node scripts/deps.ts`: 56 extensions, 122 edges, no cycles.
+- `node scripts/pi-upstream.ts`: 36 couplings present and marked.
+- Fast suite: 1664 tests, 1656 passed; the 8 failures are 30 s timeouts under load, and each of those 8 files passes alone (59 tests).
+- e2e: `extensions/automations/test/e2e` (4), `test/e2e/agent-core.test.ts` (1), `default-destination` (4), `local-delivery` (2), `clear-conversation-routing` (1), `extension-resources` (1).
+- Mutation, partial: 1320 of 1797 mutants of the changed sources were tested (352 killed, 281 survived, 18 timeout, 669 no coverage). The five-minute budget was passed because the engine is new code, and Stryker's Vitest configuration cannot reach the command action, which only the e2e test exercises.
+
+### Divergences
+
+1. The tool's operation argument is `operation`, not `action`: `action` now names the record's third part.
+2. The dialog draws `At` and `Every` beside `Cron` (the mock draws one cron input); the three presets fill them. The trigger preview line matches the mock.
+3. `kinds` is a new action for the dialog, and `describe` takes `{trigger}`; the `events`, `log`, `abort`, `escalate`, `subscribe` and `unsubscribe` actions are gone.
+4. The command action's kind is `script` (the plan's list) and the dialog calls it "Run a command".
+5. A wake fire records no count of the conversations it woke; the row states the configured targets.
+6. `ultimate.automation-delivery` stays as the wake action's durable task, so its pause entry and task label stay. `delivery.ts` is deleted and the task lives in `providers/wake.ts`.
+7. Removing project manifests removed the `test/e2e/default-destination.test.ts` test about them; the file keeps its four other tests.
+8. One test seeds a record of the old shape with `schedule` and `prompt` fields, which criterion 18 requires.
+
+## Evidence the landing audit asked for
+
+### Criterion 2 and 13, the revision before the change
+
+The base source (`20d4c0fc2`, the commit this branch was cut from) checked both behaviours with its own record format, in `extensions/automations/test/automations.test.ts`. I ran those two tests from a clean export of that commit (`git archive 20d4c0fc2` into `/tmp/base-src`, with the shared `node_modules` linked):
+
+- `npx vitest run extensions/automations/test/automations.test.ts -t "catches up a missed fire"` at `20d4c0fc2`: 1 passed. It arms an `at` schedule, closes the host, moves the clock past the time, reopens, and asserts one run, then one more reopen and more time and still one run with `enabled: false`. That is the overdue-into-one-fire behaviour the new revision keeps.
+- `npx vitest run extensions/automations/test/automations.test.ts -t "pause keeps a running profile run alive"` at `20d4c0fc2`: 1 passed. It pauses while a profile run is going and asserts the run is still `running`. That is the conversation run the new revision still leaves alone.
+
+On this branch the same two behaviours are checked by "fires an overdue schedule once after a restart" and "pauses and deletes without ending a conversation action that is still going", both in `extensions/automations/test/automations.test.ts`.
+
+### Criterion 10, the comparison with the approved mock
+
+The dialog and the rows, from the worktree's own server at `/?conversation=27` (light theme, desktop width):
+
+![The dialog with a schedule, a rate limit and a command](assets/ult-95.4/dialog-schedule-command.png)
+
+Cron `0 9 * * 1-5` in `Europe/Vienna`, the preview `at 09:00 on weekdays (Europe/Vienna)` and `Next: Mon 14 Dec, 08:00 · in 1d 8h`, the condition `Rate limit · at most 6 fires per 1h` on one line, the action `Run a command` with its help, the `Command` textarea and the secrets field. It matches `form-mock.png`, whose left state is the same four groups.
+
+![The dialog with an event and a wake](assets/ult-95.4/dialog-event-wake.png)
+
+The event `workspaces.landed`, the filter `target` / `main`, the action `Wake a conversation`, the `Wake` input `@ultimate` and its help line `An @name follows the standing agent; #12 is one conversation. Comma to wake several.` It matches the mock's right state.
+
+![The two rows](assets/ult-95.4/rows.png)
+
+`Nightly PR check A1` with `at 09:00 on weekdays (Europe/Vienna) · at most 6 …`, `● scheduled · next in 1d 8h`, `0 fires`, `Run now` and `…`; `Landing notes A2` with `on workspaces.landed where target=main · wakes …`, `● watching · 0 fires today`. Same order and controls as the mock's two rows.
+
+Two differences, both recorded under Divergences: the dialog shows `At` and `Every` beside `Cron`, and the words line truncates in the narrow right panel.
+
+### Criterion 20, the channel destination sentence
+
+`docs/settings.md` still said "A `channel` destination is not supported yet." That sentence is removed; the paragraph now says only that an automation keeps its recipients when the default changes. A search of `extensions/`, `shared/`, `docs/`, `test/`, `AGENTS.md` and `README.md` now finds no `channel destination`, `automations.escalated`, `automation.json`, `FIRE [`, watcher agent, `escalationNotice`, context condition or `automations.subscribed`.
+
+### Files the plan's list did not name
+
+These belong to the same approved change; the plan's list named their neighbours:
+
+- `extensions/pause/server.ts`: the pause policy holds only phases that wait on other work. `ultimate.automation-run` became `ultimate.automation-conversation`, and the wake action's durable delivery keeps `ultimate.automation-delivery`, so its `deliver` phase must stay listed.
+- `extensions/side-chat/refs.ts`: the note's `change` field allowed `'subscribed to'`, which nothing produces now.
+- `extensions/tasks/kinds.ts`: the task labels live here, not in `extensions/tasks/server.ts`, which named only the facts reader.
+- `extensions/tasks/test/web/tasks-kinds.test.ts`: the label case for the new task kind.
+- `tsconfig.web.json`: the browser type program must list `extensions/automations/types.ts` and `schedule.ts` because `refs.ts` imports them.
+
+### Criterion 10 and 20, the audit's remaining findings
+
+- The two dialog screenshots were retaken at 1440 × 1250 in the same session, so each state is whole: the Schedule + Run a command state with the condition `Rate limit · at most 6 fires per 1h`, and the Event + Wake a conversation state with `Condition: None` and the `Text` field visible. Both are under `backlog/assets/ult-95.4/` and linked above. The dialog's `At` and `Every` fields beside `Cron` remain the one difference from the mock, and the approved plan's divergence note records it.
+- `extensions/coding-workflow/README.md` said the coordinator also sends "extra automation escalation messages". That bullet now reads `- Side-chat notes.`. A search of `extensions/`, `shared/`, `docs/`, `test/`, `AGENTS.md` and `README.md` finds no `escalat` at all, no `channel destination`, no `automation.json`, no watcher, no `FIRE [` and no `automations.subscribed`.
+
+### Criterion 10, the user's decision on the schedule fields
+
+Asked on a card and answered by the user: **keep one field per argument**. The dialog keeps `Cron` + `Timezone`, `At`, `Every` and the trigger help line, as the screenshots show. The approved mock draws one cron input; that difference is now the user's decision, not a leftover.
+
+Reason: the fields show exactly what the record stores, and every extension's kind gets its fields drawn from its registration, so a provider needs no browser code. Matching the mock would put a parser between the dialog and the record for one built-in kind.
+
+### Criterion 13, the base revision with delete
+
+The base revision (`20d4c0fc2`) had no delete test with an active run, so I ran one against its own code from a clean export of that commit: a copy of its test file, with the pause case changed to `pause`, `resume` and then `delete` while the profile run holds.
+
+`npx vitest run extensions/automations/test/base-delete.test.ts -t "delete leaves an active profile run going"` at `20d4c0fc2`: 1 passed. It asserts the ledger is empty, the run is still waiting on its tool, its conversation exists, and releasing the tool lets the conversation answer.
+
+On this branch the same two controls are covered by "pauses and deletes without ending a conversation action that is still going".
 <!-- SECTION:NOTES:END -->

@@ -77,6 +77,8 @@ it('shows one row per event of its kinds, newest first as given, with what happe
       { conversationId: 30 },
     ),
     event(6, 'lineage.branched', minutes(90), { id: 12, from: 1, at: 7, intent: 'Build it' }),
+    // A stored event of a kind no longer shown gets no row, though it sits in the feed.
+    event(4, 'lineage.rooted', minutes(60 * 30), { id: 1, intent: 'Project context' }),
   ]
   // An event of another kind gets no row.
   expect(rows(feed)).toEqual([
