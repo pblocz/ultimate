@@ -1,10 +1,10 @@
 ---
 id: ULT-21
 title: Run background work with process tools, not a watcher agent
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-05T23:52:42Z'
-updated_date: '2026-12-13T11:53:24Z'
+updated_date: '2026-12-13T12:09:16Z'
 labels:
   - automation
   - tools
