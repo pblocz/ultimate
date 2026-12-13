@@ -4,7 +4,7 @@ title: Start the Git merge-conflict agent as a branch with no starter
 status: In progress
 assignee: []
 created_date: '2026-12-13T17:37:24Z'
-updated_date: '2026-12-13T20:50:25Z'
+updated_date: '2026-12-13T21:14:46Z'
 labels:
   - git
   - coding-workflow
@@ -217,6 +217,15 @@ No source file changed after the review of ee8968c97: the rows above are ledger 
 Review follow-up, #194197, range ee8968c97..ab73a036f: APPROVED. Whole range b87677ef4..ab73a036f APPROVED. The range is formatting only (the lander's `pnpm check` found the three test files unformatted; `pnpm exec vp check --fix` wrapped lines and changed no assertion, fixture or behaviour). `pnpm check` passes at ab73a036f and the fast tests of both extensions pass (118).
 
 Submitted: tip ab73a036f of branch ultimate/2d418b-191604 (workspace c52ddf65), divergence: the approved plan is delivered with two recorded implementation choices (no pre-check of the worktree requirement, `mergeRepo` renamed `offerMerge`).
+
+Landing attempts and the full suite.
+
+- Submission of ab73a036f, attempt 1: `ulti-agent-main kept moving during 3 attempts` (the source branch advanced while the lander retried). A retry of the same tip followed.
+- Submission of ab73a036f, attempt 2: `pnpm test --maxWorkers 4 --hookTimeout 15000` timed out on five tests in `test/extension-enablement.test.ts` (4) and `test/ultimate.test.ts` (1), at 30042–30052 ms each; the run took 484 s for 268 files. Neither file is touched by this work, and both files pass alone at the tip (29 tests, 44 s).
+- The full fast suite at the tip, with the lander's own command `pnpm test --maxWorkers 4 --hookTimeout 15000`: 268 files, 1764 tests passed in 290 s. The five timeouts are load flakiness of that run, not a failure of this change.
+- `e41e5ceb7` opens one extension harness for the whole file in `extensions/coding-workflow/test/start.test.ts` instead of one for each test, which is the heaviest fixture this extension's fast suite has and matches the fast test policy (at most one per extension). No assertion changed; 118 tests pass in both extensions.
+
+The review of #194197 covered ee8968c97 and APPROVED the whole range to ab73a036f. e41e5ceb7 changes only the fixture of the new test file: it opens the same harness once for the file, and its assertions and their recorded runs are unchanged.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
