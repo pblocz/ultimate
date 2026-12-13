@@ -4,7 +4,7 @@ title: Remove the History page and the branch tally
 status: In progress
 assignee: []
 created_date: '2026-12-12T02:25:50Z'
-updated_date: '2026-12-13T01:19:11Z'
+updated_date: '2026-12-13T01:19:32Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -118,6 +118,20 @@ Conversation 1 keeps the project's memory and its landing notes, but no page rea
 - The `note` tool takes a conversation id only; `'root'` goes with the roots.
 - The memory bar's tooltip keeps the counts by kind, which the Memory row showed.
 - The `Unsummarized` point and its provider go, because no conversation is left unsummarized.
+
+**Files, amended after the scope change the user approved on 2026-12-13 in #156725 (answer card 1971).** Removing the tally forced the files below; the user approved every one of them.
+
+- `extensions/recall/server.ts`, `extensions/recall/types.ts`, `extensions/recall/test/recall.test.ts`, `extensions/recall/README.md`: the recalled entry lost its root, and `memoriesOf` takes no id.
+
+- `extensions/messages/addresses.ts`: it no longer calls `validateRecipient`, the point that went with the tally.
+
+- `extensions/sidebar/README.md`, `extensions/onboarding/README.md`, `extensions/workspaces/README.md`: prose that named a root.
+
+- `docs/extensions/events.md`, `docs/extensions/core-tier.md`, `docs/extensions/slots.md`, `docs/extensions/contracts.md`, `docs/settings.md`, `docs/subagents.md`: pages that described the removed documents, points and events.
+
+- `extensions/backlog/test/e2e/branch-task.test.ts`, `extensions/backlog/test/e2e/landing-audit.test.ts`, `extensions/supercoordinator/test/e2e/branch-starter.test.ts`, `extensions/workspaces/test/e2e/workspaces-integration.test.ts`: they seeded the deleted Roots document, and one passed 'root' to `leaveNote`.
+
+- `extensions/recall`, `extensions/messages`, `extensions/sidebar`, `extensions/supercoordinator`, `extensions/workspaces`, `extensions/backlog`, `extensions/onboarding`.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
