@@ -4,7 +4,7 @@ title: Start the Git merge-conflict agent as a branch with no starter
 status: In progress
 assignee: []
 created_date: '2026-12-13T17:37:24Z'
-updated_date: '2026-12-13T20:17:04Z'
+updated_date: '2026-12-13T20:19:19Z'
 labels:
   - git
   - coding-workflow
@@ -199,4 +199,18 @@ Review, #<reviewer>, range b87677ef4..075fb6c99: NEEDS CHANGES
 - [P2] the two `notifyAsk()` mutants were called equivalent; they are not. Fixed: "disables its controls from the click that starts to the answer it gives".
 - [P2] the ignored static mutants on changed lines were not named. Fixed: the commit message and the mutation note above name the covering tests.
 - [P3] the README's worktree sentence promised too much. Fixed: it now separates the refusal, which leaves no branch, from a checkout whose preparation fails on the branch.
+
+Evidence for the follow-up review, rows it asked for.
+
+- Criterion 7 on the base revision, per test: "keeps the ask open with the reason the check refuses with, switching no conversation" passed (the old `startBranch` already kept a refused `merge` in the ask), and "keeps the ask open with the reason the start refuses with, switching no conversation" failed with `expected undefined to be 'Worktree isolation is not available'`. The old dialog sent one call and switched from its answer, so it never reached the second call.
+- The three surviving mutants of `extensions/project-git/refs.ts:107` and `server.ts:42`, each run by hand with only `extensions/project-git/test/sync.test.ts`: `actionRef('', 'merge')` fails "registers the merge action the browser calls" (1 failed, 10 passed); `actionRef('project-git', '')` fails the same test (1 failed, 10 passed); the `merge` handler changed to `() => undefined` fails the five merge-offer tests (5 failed, 6 passed).
+- The two ignored static mutants of `extensions/project-git/web.tsx`: `let starting = false` (line 255) is asserted by "sends no second start when Start a branch is clicked again while the check is pending" (`expect(control.disabled).not.toBe(true)` before any click) and by "disables its controls from the click that starts to the answer it gives" (`[false, true, true, false]`); `const useStarting` (line 256) is the reader both of those tests use to see the disabled state, and "starts the branch the check offers, and opens it" renders the dialog through it.
+
+Review follow-up, #194197, range 075fb6c99..ee8968c97: NEEDS CHANGES (evidence only)
+- [P2] criterion 7 lacked per-test base evidence: recorded above.
+- [P2] the second `actionRef` identifier had no recorded failure: recorded above.
+- [P2] the commit did not name the tests of the two ignored static mutants: recorded above.
+- [P2] fixed in the range: the folder rule's known Git directory, criterion 3's first input and base pass, criterion 5's upstream-only change, criterion 6's distinct folders, the repeat click read before a new render, and the two `notifyAsk()` mutants killed by the subscription test. [P3] the README wording.
+
+No source file changed after the review of ee8968c97: the rows above are ledger notes and hand-run mutations.
 <!-- SECTION:NOTES:END -->
