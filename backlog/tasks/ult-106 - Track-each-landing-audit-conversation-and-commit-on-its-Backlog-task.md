@@ -4,7 +4,7 @@ title: Track each landing audit conversation and commit on its Backlog task
 status: In progress
 assignee: []
 created_date: '2026-12-13T02:24:32Z'
-updated_date: '2026-12-13T03:27:58Z'
+updated_date: '2026-12-13T04:17:52Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -199,4 +199,50 @@ Two independent reviews ran. Every finding has a result below.
 - **No change (a check that reads the persona proves instructions, not a model, both reviews):** a scripted answer proves what the fake model says, not what the auditor does. ULT-34.7 checked its persona the same way, and the criteria state that they read the definition.
 
 New scope the discussion did not name: the task-detail comment shape fix in `refs.ts`, `web.tsx` and `test/web/board.test.ts`, because the record must show in the board. It fixes the rendering for every task comment, not only the audit records.
+
+Implementation in #176525, commit 08d889701. Every acceptance criterion is proved by a fast test in `pnpm test extensions/backlog/` (95 passed) or by reading a document, and `pnpm check` passes.
+
+### Evidence by criterion
+
+1. test/audit.test.ts `records a passed audit`: the gate returns passed; the ledger gains one commit whose only change is the task file, subject `Ledger: record audit #41 of WORK-1`; the worktree is clean; the comment is authored `landing-audit`, starts `Landing audit #41 checked <tip 7>: passed.` and holds `- Criterion 1: met. ...` and `- Criterion 2: met. ...`; the file holds the same text. The same case asserts the audit input (task, ledger, worktree, target, tip, divergence), the kept verdict and that a clean pass leaves no finding and no notice.
+2. `records a blocked audit`: one comment, header `: blocked.`, the met line, the unmet line with its reason, and `- src/extra.ts: extra file. The Files list does not name it.` The answer lists criterion 2 first and accepts a met criterion without an override reason: the record follows the task's order and the gate ignores the list instead of failing.
+3. `records an accepted finding`: with an override reason that accepts criterion 2 and src/extra.ts, the header reads `: passed with findings.`, each line still reads `unmet`, and each holds both reasons (`Accepted: The override reason explains it.`). The kept verdict holds the accepted reason and met false.
+4. `records a technical error`: an answer without a JSON block rejects with `Task audit #41: The audit answer has no fenced JSON block` and a cause, and appends `Landing audit #41 checked <tip>: technical error, no verdict.` with no criterion line.
+5. `records an audit without an answer`: a NoAnswer appends the same header for audit #42, with no criterion line. The same case shows an aborted signal (deadline) and a host-close failure write nothing.
+6. `records nothing for a block by code`: task out of progress, archived task, missing task, two committed files with uncommitted changes: each blocks, the audit source is not called, the task holds no comment, HEAD does not move. A branch without a worktree is a technical error and writes nothing.
+7. `does not repeat a record`: a second gate instance with new sources appends no second comment, HEAD does not move.
+8. `records each submission`: two submissions of the same commit append `#41` and `#42` records.
+9. `leaves the ledger as it was`: a dirty task file gives the warning `could not record ... The task file has uncommitted changes.` and leaves the file, the index and HEAD as they were; a failing `pre-commit` hook leaves the file, `git diff --cached` and HEAD as they were. The verdict stays passed in both.
+10. `warns when the record fails`: with a failing `pre-commit` hook the gate still passes and the host notice names `WORK-1` and `#41`.
+11. test/web/board.test.ts `prints each comment of a task, in the shape the Backlog CLI returns`: two comments with body, author and createdAt print both bodies, and no `[object Object]`.
+12. test/audit.test.ts `gives the audit conversation read, bash and codemode`: the parsed frontmatter `tools` equals `['read','bash','codemode']`.
+13. `tells the audit to read the earlier records and when it may reuse a verdict`: the definition holds `Read the earlier records of the task before you check a criterion`, the reuse condition (`only when neither the commits since that audit's commit nor anything else that audit read changed what the criterion rests on`), `name the audit and the commit`, `say why you checked the criterion again`, and `When you cannot recover the earlier text or the commit, check the criterion again`.
+14. `keeps codemode to reads and forbids ultimate.action`: the definition holds `Use \`codemode\` for reads only` and `Do not call \`ultimate.action\``.
+15. `leaves unrelated changes alone`: an untracked `scratch.txt` in the branch worktree keeps its content and stays `?? scratch.txt` after the gate.
+16. extensions/workspaces/api.ts: the `LandingGateContext` doc comment states that a gate must not change the submitted branch's worktree or the lander's documents and that it may commit the target branch, which the lander reads after the gates. extensions/workspaces/README.md holds the same boundary in the gate section.
+17. extensions/backlog/README.md: the section `The record on the task` holds the record's shape, the technical-error case, the no-record cases, the duplicate rule, and when a later audit may reuse a verdict.
+18. extensions/backlog/skills/ledger/SKILL.md step 6 tells the branch to read the last record with `ultimate.action('backlog', 'task', 'ULT-1')` before it submits again.
+
+Regression on the gate itself: `pnpm test:e2e extensions/backlog/test/e2e/landing-audit.test.ts` passes all 12 cases with the record in place, including that the close after a landing commits only the task file.
+
+### Drift from the approved plan
+
+- The restore of a failed record commit lives in the record writer in `extensions/backlog/server.ts` (`recordAudit` and `restore`), not in `audit.ts` as the Files bullet says: the git state and the checkout are known there. The gate still decides the record, reports the warning and keeps the verdict.
+- The duplicate check reads the task's comments for `Landing audit #<audit> checked <commit>:` instead of adding state to the `backlog.audits` document. It is per submission and survives a host restart, with no new stored shape.
+- The verdict word follows the plan's Choices: `passed` when every criterion is met and no extra file, `passed with findings` only when a finding was accepted, `blocked` otherwise. A listed file that did not change therefore leaves the record at `passed` while the branch note says `passed with findings`.
+- `extensions/backlog/test/server.test.ts` only gains the CLI's comment shape in its fixture and stub sources for the older block-by-code gate case; the record writer is proved in `test/audit.test.ts` with the production writer, so no second copy of that case was added.
+- No file outside the plan's Files list changed. The e2e tests are unchanged.
+
+### Mutation run
+
+`pnpm test:mutation --mutate "extensions/backlog/audit.ts:270-345,extensions/backlog/audit.ts:385-475,extensions/backlog/server.ts:750-815" --testFiles extensions/backlog/test/audit.test.ts,extensions/backlog/test/server.test.ts`: 117 killed, 8 survived, 17 no coverage (covered score 93.6). Triage:
+- Killed: the record text, the verdict word, the accepted reasons, the technical records, the duplicate check, the block paths, the kept verdict and the findings.
+- Survived, static mutants `recordHeader`, `technicalRecordText` and `AUDIT_AUTHOR` (the runner reports module-level mutants as survived): verified by hand, `recordHeader` -> `{}` fails 7 cases, `technicalRecordText` -> `{}` fails 3, `AUDIT_AUTHOR` -> `''` fails 1. So they are killed.
+- Survived, equivalent: `readFile(file, 'utf8')` -> `''` in `recordAudit`, because `before` is only used by `restore`, which writes the same bytes back.
+- Survived, out of the diff: the `git` helper and its `maxBuffer` arithmetic, and `describe`, which this commit moved but did not change.
+- No coverage: `auditPrompt`, whose text is asserted by the e2e suite (the first input names the task, the ledger, the worktree, the target, the tip and the divergence); the fast suite cannot reach it without a harness.
+
+### Flake seen once, not caused by this change
+
+The first whole backlog e2e run failed in test/e2e/board-writes.test.ts (`expected 'Ledger' to be 'Ledger: add milestone Release 2'`), where the poll read the seed commit before the write committed. The file passes alone, twice. Later whole-set runs failed on timeouts with a load average of 11.6 on 8 cores. Neither touches the audit gate.
 <!-- SECTION:NOTES:END -->
