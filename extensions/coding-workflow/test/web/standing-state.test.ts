@@ -18,17 +18,17 @@ vi.mock('@/sdk', async () => ({
 }))
 
 /** @ultimate is conversation 1, and conversation 5 asked a card with the user. */
-const stateOf = standingStateOf({
-  ultimateId: 1,
-  runStates: {},
-  parked: new Set(),
-  log: {
+const stateOf = standingStateOf(
+  1,
+  {},
+  new Set(),
+  {
     messages: [
       { id: 1, from: 5, to: 'user', text: 'Question', at: 0, reply: true, state: 'delivered' },
     ],
     next: 2,
   },
-})
+)
 
 it("gives @ultimate's row its own state, never another conversation's card", () => {
   // The bug: @ultimate's row said `waits on you` for a card that conversation 5 asked.
@@ -43,11 +43,9 @@ it('idles a standing row that has no conversation yet, since it asked no card', 
 })
 
 it('reads the run state of the conversation it shows', () => {
-  const answered = standingStateOf({
-    ultimateId: 1,
-    runStates: { 5: { runState: 'error' } },
-    parked: new Set(),
-    log: { messages: [], next: 1 },
+  const answered = standingStateOf(1, { 5: { runState: 'error' } }, new Set(), {
+    messages: [],
+    next: 1,
   })
   expect(answered({ id: 1 }, false)).toBe('idle')
   expect(answered({ id: 5 }, false)).toBe('failed')

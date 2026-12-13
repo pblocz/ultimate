@@ -180,21 +180,15 @@ const none: ReadonlySet<number> = new Set()
 
 /**
  * A standing row's state: @ultimate is the primary conversation, and a row that has no conversation yet asked no card
- * with the user, so it idles.
+ * with the user, so it idles. `runStates` is each conversation's run state, as the overview keeps it.
  */
 export const standingStateOf =
-  ({
-    ultimateId,
-    runStates,
-    parked,
-    log,
-  }: {
-    ultimateId: number | undefined
-    /** Each conversation's run state, as the overview keeps it. */
-    runStates: ReturnType<typeof useOverview>
-    parked: ReadonlySet<number>
-    log: MessagesData
-  }) =>
+  (
+    ultimateId: number | undefined,
+    runStates: ReturnType<typeof useOverview>,
+    parked: ReadonlySet<number>,
+    log: MessagesData,
+  ) =>
   (conversation: { id: number } | undefined, busy: boolean): ConversationState => {
     if (!conversation) return 'idle'
     return conversationState(
@@ -332,7 +326,7 @@ function Tree({
     }
     await setConclude(id, conclude)
   }
-  const stateOf = standingStateOf({ ultimateId, runStates: overview, parked, log })
+  const stateOf = standingStateOf(ultimateId, overview, parked, log)
   /** A lander's mark and word: green while a submission of its lands. */
   const landerSection = (conversation: ConversationSummary) => {
     const busy = working.has(conversation.id)
