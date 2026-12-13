@@ -4,7 +4,7 @@ title: Shorten onboarding to Get ready
 status: To refine
 assignee: []
 created_date: '2026-12-12T01:58:53Z'
-updated_date: '2026-12-13T03:22:39Z'
+updated_date: '2026-12-13T03:26:18Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -62,4 +62,17 @@ Refinement in progress, #174980. Independent review of the draft (the `refinemen
 - **No change, Continue without a standing @ultimate:** the reviewer asked what Continue opens then. It leaves the view where it is and still records the run, which is a choice I made, and first-run completion does not depend on it.
 - **No change, the parent repository's `docs/agent-core.md`:** this branch works in the `src` submodule, so the parent checkout records that update after this lands. It is a non-goal.
 - **Fixed, the destination after ULT-95.10:** the Approach says the Extensions section of the Settings page is the surface named here if that task has landed first.
+
+Refinement in progress, #174980. Second review pass (the same `refinement-review` subagent, after the scope gained the three files) and each finding:
+
+- **Fixed, criterion 2:** the preview check now reads `~/.ultimate/onboarding.json` and compares each conversation's newest entry before and after Continue, because a conversation list cannot prove that no entry arrived.
+- **Fixed, criterion 6:** added a preview observation that changes the project decision and flips one switch and reads both after a reload. The server tests alone would pass with controls missing from the panel.
+- **Fixed, criterion 8:** the preview names onboarding and @ultimate active, because the old link also opens the panel when onboarding is off.
+- **Fixed, criterion 9:** the click now proves that @ultimate gains no entry, next to the known chip and README text.
+- **Fixed, criterion 10:** the check now also covers the Git card provider and the onboarding facet's `setup` tool renderer.
+- **Fixed, criterion 11:** the stored choice is rendered through the onboarding facet's registered renderer. The plain render of old start and walkthrough entries is no longer claimed, since the core transcript draws them, not our facets.
+- **Fixed, criterion 1:** it is now a check that Get ready did not change, and criterion 2 proves that no setup flow follows it.
+- **Fixed, criterion 15:** the search also covers the `setup` tool and the three skill names, and a reference to preserved history is not stale.
+- **Fixed, Files:** added `extensions/README.md` (names the coding onboarding), `extensions/messages/README.md` (compact mode lists the setup cards), and `extensions/side-chat/server.ts` with its README (the `setup` tool is in the tracked persistent actions).
+- **No change:** no remaining criterion was reported unobtainable, and criteria 3, 4, 7, 12, 13 and 14 were confirmed as written.
 <!-- SECTION:NOTES:END -->
