@@ -4,7 +4,7 @@ title: Run background work with process tools, not a watcher agent
 status: In progress
 assignee: []
 created_date: '2026-12-05T23:52:42Z'
-updated_date: '2026-12-13T12:09:16Z'
+updated_date: '2026-12-13T13:08:45Z'
 labels:
   - automation
   - tools
@@ -260,4 +260,29 @@ Refinement review (independent, on the first draft; the checks were re-checked a
 - Too much, the record's file names: fixed. The diagram drops them; the Approach keeps the durability requirement.
 
 Approved look: `assets/ult-21/process-card.png` and `assets/ult-21/process-card-phone.png`.
+
+Built and checked on branch ultimate/2d418b-180378 (src d272f8fd3, ledger dc564939f).
+
+**What exists:** `extensions/processes` holds the `process` tool (run, list, status, output, kill), one record folder per process under `~/.ultimate/processes/<project>/<id>/` (meta.json, output.log, pid, pid.start, exit, stop, ended), one durable task of kind `processes.run` per running process owned by its conversation, and the transcript card with the Kill button. `extensions/tasks` gains the Processes group between Scheduled and Background, and reads the row name from the task input.
+
+**Checks, all in the branch:**
+- `pnpm test --run extensions/processes/`: 15 passed in 0.25 s (13 tests over the runner and the actions with a fake launcher and a temporary home, 2 web tests).
+- `pnpm test:e2e extensions/processes/`: 1 passed. A real command prints a line and its shell writes exit 3; a real group is killed and leaves no process.
+- `pnpm test --run extensions/tasks/`: passed, including the new test that names the group order and the row.
+- `pnpm exec vp check --no-fmt extensions/processes extensions/tasks`: pass.
+- Failing run: with `markStopped` removed from `stop()`, 4 of 13 tests fail.
+- Mutation (`runner.ts`, `server.ts`, `web.tsx`, `kinds.ts`, `tasks/server.ts`): 31.3% total, 290 survived. The run covers whole files, so most survivors are pre-existing tasks code, record file names and error paths that no test asserts.
+
+**The look, next to the approved mock:**
+- [process-card-built-desktop-running.png](../assets/ult-21/process-card-built-desktop-running.png): a running card (state icon, id, elapsed time, Kill) and a done card (check, elapsed, exit 0).
+- [process-card-built-desktop-stopped.png](../assets/ult-21/process-card-built-desktop-stopped.png): a done card and a stopped card, `stopped` in warning and `killed` as the first muted line of the body.
+- [process-card-built-phone.png](../assets/ult-21/process-card-built-phone.png): the same at 390 px.
+- [tasks-panel-with-process.png](../assets/ult-21/tasks-panel-with-process.png): the Tasks panel with a Processes group, one row named after its command with its elapsed time.
+- [tasks-panel-without-process.png](../assets/ult-21/tasks-panel-without-process.png): after its Kill button stopped it, no Processes group, and the card says stopped.
+
+**Deviations from the mock:**
+- Durations use the app's `formatDuration`, so `36ms` and `1m 23s` where the mock wrote `8s` and `12s`.
+- A card folds once its process ended by itself, as the Bash card does; the mock shows it open. A stopped card stays open, so its reason is seen.
+- A call that is not `run` is named `kill p3` or `status p1` instead of its command, so two cards for one process are told apart.
+- The panel row's second line shows the task's phase (`wait`), as the panel shows it for other kinds.
 <!-- SECTION:NOTES:END -->
