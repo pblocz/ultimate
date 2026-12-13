@@ -4,7 +4,7 @@ title: Make automations a generic trigger and action extension
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:44:06Z'
-updated_date: '2026-12-13T01:14:34Z'
+updated_date: '2026-12-13T02:11:08Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -320,4 +320,14 @@ The base revision (`20d4c0fc2`) had no delete test with an active run, so I ran 
 `npx vitest run extensions/automations/test/base-delete.test.ts -t "delete leaves an active profile run going"` at `20d4c0fc2`: 1 passed. It asserts the ledger is empty, the run is still waiting on its tool, its conversation exists, and releasing the tool lets the conversation answer.
 
 On this branch the same two controls are covered by "pauses and deletes without ending a conversation action that is still going".
+
+### Criterion 10, the rows now read like the mock
+
+The audit's row finding was real, so the row changed rather than the note:
+
+- The words line wraps to at most two lines instead of truncating, so the action words are always visible: `at 09:00 on weekdays (Europe/Vienna) · at most 6 fires per 1h · runs a command` and `on workspaces.landed where target=main · wakes @ultimate`.
+- The expander counts the runs it opens, `1 run` or `0 runs`, as the mock's `4 runs` and `2 runs` do. Its tooltip keeps the lifetime fire count.
+- With a fire recorded, the row shows the mock's last line: `waits for the command · output kept`.
+
+`rows.png` was retaken from the worktree's own server with one command run recorded. Checks: `npx vitest run extensions/automations/test/web/automations-panel.test.ts` 9 passed, with the new assertion that the expander counts runs; `npx vp check` 1031 files formatted and no lint or type error.
 <!-- SECTION:NOTES:END -->
