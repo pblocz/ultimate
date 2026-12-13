@@ -4,7 +4,7 @@ title: Let an agent wait on a background process with one call
 status: To implement
 assignee: []
 created_date: '2026-12-13T17:42:15Z'
-updated_date: '2026-12-13T19:38:43Z'
+updated_date: '2026-12-13T19:39:13Z'
 labels:
   - tools
 milestone: m-4
@@ -154,4 +154,6 @@ Refinement in progress, #187262. Approved by the user on 2026-12-13 in #187262 (
 Refinement review, shown with the approved draft. The review was independent (the `refinement-review` subagent read the draft and the code). No criterion needs a landing. (1) The wake was proven by an entry in history only: fixed, criterion 8 also shows that an idle conversation starts a run, criterion 9 covers a kill from the card and its reason, and criterion 10 covers a process that ends inside its own `run` call and a concluded conversation, checked after its task stops. (2) A `wait` could pass while returning at once: fixed, criterion 1 checks that the call is pending before the group ends, and criterion 3 reads the host's default cap at 600 s and checks `timeout` as the override; no fake clock is needed because the cap is a value the test reads. (3) A mark already in place does not prove the cancel or the steer reaches a running wait: fixed, criteria 4 and 5 deliver each after the call starts, criterion 6 checks the marking with a running set, and criterion 7 replaces the preview click with a fast card test of the ×. (4) The lookup test does not prove the arrow works: fixed, criterion 13 adds a card test for the click and for the absent arrow, and criterion 14 adds the fold states, the live output and `still running`; the screenshots stay for the look only, in criterion 15. (5) The text checks asserted only a word: fixed, criterion 12 asserts that the `process` line recommends the wait, that the bash `interruptible` line stays unchanged, and that the codemode note points at the wait; criterion 16 adds the default and its override. (6) A steer that arrives with the end could turn a clean end into an interruption, and 600 s is a default, not a ceiling: fixed, criterion 2 makes the end win, and Decision 2 and criterion 3 say "by default" and "overrides". (7) The Approach and the Plan carried internal helper names and the order of the operations: fixed, the Approach names the reuse without helper names, the Plan no longer orders internals, and the last step names the check and the fast tests of the changed folders.
 
 The follow-up task for the shared cancel design is filed as ULT-116.
+
+Correction to the note above: the follow-up task for the shared cancel design is ULT-117, not ULT-116.
 <!-- SECTION:NOTES:END -->
