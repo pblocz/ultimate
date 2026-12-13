@@ -1,10 +1,10 @@
 ---
 id: ULT-114
 title: Start the Git merge-conflict agent as a branch with no starter
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-13T17:37:24Z'
-updated_date: '2026-12-13T21:58:12Z'
+updated_date: '2026-12-13T22:02:19Z'
 labels:
   - git
   - coding-workflow
@@ -27,17 +27,17 @@ The capability the user names is ULT-64.2: `startBranch` in `extensions/coding-w
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `startBranch` takes `isolated: true` and refuses when no worktree can be made: it rejects with `Worktree isolation is not available` and creates no conversation. Check: one fast test in `extensions/coding-workflow/test/` with no isolation provider: the call rejects with that text, and no new conversation exists.
-- [ ] #2 `startBranch` starts a branch of the project's root, with the given title and with the conversation that the `coding-workflow.branch-starter` point names as its starter. Check: one fast test in `extensions/coding-workflow/test/` over the extension harness: the new conversation holds a `lineage.branch` document that names the project root, its title is the given one, and its starter record names that conversation.
-- [ ] #3 A `startBranch` call without the new arguments behaves as today: it forks the named conversation or the project root, sends its text as the first input and returns the new id. Check: one fast test in `extensions/coding-workflow/test/` that runs the action with a starter and without one, written before the change and unchanged by it.
-- [ ] #4 `merge` checks the offered tips and returns the merge prompt, the title and the folder, and creates no conversation. Check: one fast test in `extensions/project-git/test/sync.test.ts` with a host that provides neither subagents nor workspaces: the values match the offer, the prompt holds the Git details, and no conversation is created.
-- [ ] #5 `merge` refuses a changed branch name, upstream or tips with `The Git refs changed. Run Sync again.` Check: one fast test in `extensions/project-git/test/sync.test.ts` with a changed name and unchanged tips, and with changed tips and unchanged names.
-- [ ] #6 The dialog's Start a branch sends the start only after the check resolves, with the merge prompt, the title, the folder and `isolated: true`, and no `starter`, and opens the branch it returns. Check: one fast web test in `extensions/project-git/test/web/chip.test.ts`: the check is held pending, no start is sent until it resolves, the start carries those values, and the returned id opens.
-- [ ] #7 A refusal from the check or from the start keeps the ask open with its reason and switches no conversation. Check: one fast web test with each refusal.
-- [ ] #8 A second click on Start a branch while a call is pending sends nothing. Check: one fast web test that clicks the dialog's own button twice while the first call is pending.
-- [ ] #9 The folder keeps the merge on the offered repository: the project root when it and the tracked folder share one Git directory, else the tracked folder. Check: one fast test in `extensions/project-git/test/sync.test.ts` with the same Git directory in both, and with different ones.
-- [ ] #10 The documents state the new start path. Check: read `extensions/project-git/README.md` section "Sync and merge" and `extensions/coding-workflow/README.md`; the first says the dialog starts a branch through the coding workflow's start with a worktree, the second lists `title` and `isolated`.
-- [ ] #11 The change passed a recorded code review. Check: the Review section in the task notes covers the tip to submit, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 `startBranch` takes `isolated: true` and refuses when no worktree can be made: it rejects with `Worktree isolation is not available` and creates no conversation. Check: one fast test in `extensions/coding-workflow/test/` with no isolation provider: the call rejects with that text, and no new conversation exists.
+- [x] #2 `startBranch` starts a branch of the project's root, with the given title and with the conversation that the `coding-workflow.branch-starter` point names as its starter. Check: one fast test in `extensions/coding-workflow/test/` over the extension harness: the new conversation holds a `lineage.branch` document that names the project root, its title is the given one, and its starter record names that conversation.
+- [x] #3 A `startBranch` call without the new arguments behaves as today: it forks the named conversation or the project root, sends its text as the first input and returns the new id. Check: one fast test in `extensions/coding-workflow/test/` that runs the action with a starter and without one, written before the change and unchanged by it.
+- [x] #4 `merge` checks the offered tips and returns the merge prompt, the title and the folder, and creates no conversation. Check: one fast test in `extensions/project-git/test/sync.test.ts` with a host that provides neither subagents nor workspaces: the values match the offer, the prompt holds the Git details, and no conversation is created.
+- [x] #5 `merge` refuses a changed branch name, upstream or tips with `The Git refs changed. Run Sync again.` Check: one fast test in `extensions/project-git/test/sync.test.ts` with a changed name and unchanged tips, and with changed tips and unchanged names.
+- [x] #6 The dialog's Start a branch sends the start only after the check resolves, with the merge prompt, the title, the folder and `isolated: true`, and no `starter`, and opens the branch it returns. Check: one fast web test in `extensions/project-git/test/web/chip.test.ts`: the check is held pending, no start is sent until it resolves, the start carries those values, and the returned id opens.
+- [x] #7 A refusal from the check or from the start keeps the ask open with its reason and switches no conversation. Check: one fast web test with each refusal.
+- [x] #8 A second click on Start a branch while a call is pending sends nothing. Check: one fast web test that clicks the dialog's own button twice while the first call is pending.
+- [x] #9 The folder keeps the merge on the offered repository: the project root when it and the tracked folder share one Git directory, else the tracked folder. Check: one fast test in `extensions/project-git/test/sync.test.ts` with the same Git directory in both, and with different ones.
+- [x] #10 The documents state the new start path. Check: read `extensions/project-git/README.md` section "Sync and merge" and `extensions/coding-workflow/README.md`; the first says the dialog starts a branch through the coding workflow's start with a worktree, the second lists `title` and `isolated`.
+- [x] #11 The change passed a recorded code review. Check: the Review section in the task notes covers the tip to submit, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -359,3 +359,11 @@ Landing audit #200985 checked e41e5ce: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as a9d17415c476745e659ca915c02ea3ac23f0b1a7 on ulti-agent-main (#24069), 5 commits.
+
+The Git dialog's Start a branch now starts a lineage branch through the coding workflow's startBranch action, with a worktree, the merge title and no starter, in place of the ownerless side chat. The merge action became a check that returns the prompt, the title and the folder, and the folder rule keeps the merge on the offered repository. Each acceptance criterion has fast tests at the tip, the earlier P0 to P2 review findings are recorded as fixed, and review #198837 approved the whole range to the submitted tip. The full fast suite has not yet passed under the lander: this tip passed the lander's own command locally (268 files, 1764 tests), while the earlier lander runs timed out on tests this branch does not touch.
+<!-- SECTION:FINAL_SUMMARY:END -->
