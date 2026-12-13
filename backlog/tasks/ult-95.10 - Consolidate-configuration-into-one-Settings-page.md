@@ -4,7 +4,7 @@ title: Consolidate configuration into one Settings page
 status: In progress
 assignee: []
 created_date: '2026-12-12T02:30:34Z'
-updated_date: '2026-12-13T16:52:46Z'
+updated_date: '2026-12-13T17:07:30Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -280,6 +280,14 @@ Review, #25389, ranges fbf4d9a..83eee20a3 and 5014e5942..182437f1f and 182437f1f
 - 97884c087: extensions/extensions/test/system.test.ts reads skills through projectSkills after the merge.
 - cdfd57d5: criterion 11's family slices, the pinned definition's slice, and the move-menu test.
 The branch tip is cdfd57d5, so the ranges in this record end at the tip.
+
+### Model picker login fix in worktree #18974
+
+Criterion 14, the picker’s login search: fixed in `134cc7ed4` (worktree tip `4dec4a2`). Only Settings Manage starts with an exact provider ID. The picker starts with its original substring search. The first edit after Manage uses that same search.
+
+`extensions/models/test/web/login.test.ts`: the picker regression test failed on `cdfd57d5` because `openai-codex` was absent. It passes with the fix. The test also checks that Manage opens on OpenAI alone and that the first edit shows both OpenAI providers. The 18 Models web tests, targeted format and type checks, and all 22 mutations of the changed lines passed. A scratch preview with test provider data showed both entry points and the first edit. The dialog displayed both matches at 390 px in light and dark themes. No browser console errors or failed requests.
+
+No change to the accepted layout differences or to the separate definition form, family editor and MCP test gaps. This fix did not land or change the acceptance criteria.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
