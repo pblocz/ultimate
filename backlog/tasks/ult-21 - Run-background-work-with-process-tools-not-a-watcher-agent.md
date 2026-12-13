@@ -4,7 +4,7 @@ title: Run background work with process tools, not a watcher agent
 status: To refine
 assignee: []
 created_date: '2026-12-05T23:52:42Z'
-updated_date: '2026-12-13T03:25:54Z'
+updated_date: '2026-12-13T03:27:36Z'
 labels:
   - automation
   - tools
@@ -92,4 +92,11 @@ Refinement in progress, #175901. Direction settled by the user: process tools on
 Why the other half is closed before the work starts: commit 2f00f9fa8 ("Make automations a generic trigger and action extension", ULT-95.4) removed extensions/automations/agents/watcher.md, the FIRE/DONE script protocol and the per-script conversation. A background command is now one record: `automation create {name, trigger, action: {kind: 'script', command}}`, then `automation run`, then `runs` for its output and exit code (extensions/automations/README.md, "A fire" and "Commands"). So the "pure script automation" direction the description allowed is delivered, and ULT-21 keeps the process-tool direction.
 
 What the task gains from that: the premise "the only route puts an agent in the loop" no longer holds. The remaining gap is a handle on work started from a conversation. Today bash runs to its end (600 s default tripwire), `nohup cmd &` survives the call with no state, output or kill, and a `script` record needs a trigger (extensions/automations/engine.ts:414, "trigger is required"), so a one-off command needs an invented trigger and adds a row to the Automations panel.
+
+Refinement in progress, #175901. Lifetime settled by the user: a process stops on host close, on restart, and when its conversation concludes (option a of the lifetime card).
+
+What that means, from the code it reuses:
+- Host close: stop every process this host started, the way previews do (`extensions/instance/server.ts:252`, `host.onClose`).
+- Restart: stop what a previous host left, from the run's `pid` file, and record the run failed with the reason `stopped when the server restarted`, as the automations command action does (`extensions/automations/providers/script.ts`, `RESTART_REASON`; `extensions/automations/runner.ts`, `stopRecorded` and `running`).
+- Conclusion: stop the processes of a concluded conversation through the `OnConclude` extension point (`extensions/conversations/api.ts:96`), which previews use. This keeps a landed branch from leaving a process in a worktree that its landing removes.
 <!-- SECTION:NOTES:END -->
