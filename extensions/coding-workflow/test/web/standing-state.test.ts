@@ -18,17 +18,12 @@ vi.mock('@/sdk', async () => ({
 }))
 
 /** @ultimate is conversation 1, and conversation 5 asked a card with the user. */
-const stateOf = standingStateOf(
-  1,
-  {},
-  new Set(),
-  {
-    messages: [
-      { id: 1, from: 5, to: 'user', text: 'Question', at: 0, reply: true, state: 'delivered' },
-    ],
-    next: 2,
-  },
-)
+const stateOf = standingStateOf(1, {}, new Set(), {
+  messages: [
+    { id: 1, from: 5, to: 'user', text: 'Question', at: 0, reply: true, state: 'delivered' },
+  ],
+  next: 2,
+})
 
 it("gives @ultimate's row its own state, never another conversation's card", () => {
   // The bug: @ultimate's row said `waits on you` for a card that conversation 5 asked.
