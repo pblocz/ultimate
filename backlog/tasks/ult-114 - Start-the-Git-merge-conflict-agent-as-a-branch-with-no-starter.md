@@ -4,7 +4,7 @@ title: Start the Git merge-conflict agent as a branch with no starter
 status: In progress
 assignee: []
 created_date: '2026-12-13T17:37:24Z'
-updated_date: '2026-12-13T21:14:46Z'
+updated_date: '2026-12-13T21:15:30Z'
 labels:
   - git
   - coding-workflow
@@ -288,6 +288,26 @@ Landing audit #197312 checked ab73a03: passed.
 - Criterion 9: met. Audit #195208 checked commit ab73a036f. `sync.test.ts` covers one Git directory in both folders with the project root as the folder, then different Git directories, a project root outside Git and neither folder answering, each keeping the tracked folder; `mergeFolder` in `sync.ts` compares both Git directories before it picks the project root. I re-read both at the tip.
 - Criterion 10: met. Audit #195208 checked commit ab73a036f, and I read both documents at the tip: `extensions/project-git/README.md` "Sync and merge" says the dialog starts a coordinator branch through the coding workflow's `startBranch` action in a worktree of that repository and names `startBranch {text, title, path, isolated: true}`, and `extensions/coding-workflow/README.md` lists `startBranch {text, starter?, path?, title?, isolated?, settings?}` and states what `title` and `isolated` mean. Neither README changed after that audit.
 - Criterion 11: met. Audit #195208 checked commit ab73a036f, and I read the Review sections again. They cover `b87677ef4..075fb6c99`, `075fb6c99..ee8968c97` and `ee8968c97..ab73a036f`, which ends at the submitted tip, and the last section approves the whole range. Each P0 to P2 finding has a result: the first review's seven P2 findings are marked fixed and confirmed in the follow-up's fixed list, the second round's three P2 findings are answered by the evidence rows the notes hold, and there is no `no change` or `user decision` row. I read the formatting commit's diff: it re-wraps lines in the three test files only.
+
+---
+
+author: landing-audit
+created: 2026-12-13T21:15:30Z
+
+---
+
+Landing audit #198588 checked e41e5ce: blocked.
+- Criterion 1: met. `extensions/coding-workflow/test/start.test.ts` "refuses a start that requires a worktree when no provider can make one, and starts no conversation" calls `startBranch {text, isolated: true}` with `workspaces` disabled, expects `Worktree isolation is not available`, and compares the conversation count before and after. The commit `e41e5ceb7` changed the file's fixture, so I read it again at the tip: its calls and assertions are the same, and the commit records the suite passing at the tip (118 tests).
+- Criterion 2: met. `start.test.ts` "names the branch with the title it is given and the starter the point names" opens the standing @ultimate conversation and reads `lineage.branch.from` as the project root, the metadata title as the given title and `Started.by` as the standing conversation. Commit `ee8968c97` records the base failure `expected 'Merge the upstream' to be 'repo · merge origin/main'`. `e41e5ceb7` changed only the fixture, so I read the test again at the tip.
+- Criterion 3: met. `start.test.ts` "forks the conversation the call names as its starter, and the project root without one" runs the action with a starter and without one and reads each branch document and each stored first input. Commit `ee8968c97` records that this test passed with the six source files from `b87677ef4`. `e41e5ceb7` changed the fixture it opens, not its calls or assertions, so I checked it again at the tip.
+- Criterion 4: met. Audit #197312 checked commit `ab73a036f`, and I compared the one commit since it: `e41e5ceb7` changes only `start.test.ts`. `extensions/project-git/test/sync.test.ts` "offers the merge prompt, its title and its folder, starting no conversation" runs on the fixture that provides neither `subagents` nor `workspaces`, reads the title, the folder and the Git details in the prompt, and asserts `createChild`, `create`, `submit` and `tx.doc` are uncalled.
+- Criterion 5: met. Audit #197312 checked commit `ab73a036f`; commits since it do not touch `sync.test.ts`. `sync.test.ts` "refuses a merge whose branch name or tips changed since the pull" rejects with `The Git refs changed. Run Sync again.` for a changed branch with the offered tips, a changed upstream with the offered branch and tips, and changed tips with the offered branch and upstream.
+- Criterion 6: met. Audit #197312 checked commit `ab73a036f`; commits since it do not touch `extensions/project-git/test/web/chip.test.ts`. Its test "starts the branch the check offers, and opens it" holds `merge` pending, reads one merge call and no start before it resolves, then reads the start's `{text, title, path, isolated: true}` with no `starter`, where the offer's folder `/work/alpha` differs from the ask's `/home/u/x`, and `switchConversation(42)`.
+- Criterion 7: met. Audit #197312 checked commit `ab73a036f`; `chip.test.ts` is unchanged since. Its tests "keeps the ask open with the reason the check refuses with, switching no conversation" and the matching start-refusal test read the returned failure, no switch, no surface change and the reason in the ask. The task notes hold the per-test base outcome, where the start-refusal test failed with `expected undefined to be 'Worktree isolation is not available'`.
+- Criterion 8: met. Audit #197312 checked commit `ab73a036f`; `chip.test.ts` is unchanged since. Its test "sends no second start when Start a branch is clicked again while the check is pending" clicks the dialog's own control twice through the recorded element and reads one merge call and no start while the check is pending, then one start and one switch.
+- Criterion 9: met. Audit #197312 checked commit `ab73a036f`; neither `sync.test.ts` nor `sync.ts` changed since. `sync.test.ts` covers one Git directory in both folders with the project root as the folder, then different Git directories, a project root outside Git and neither folder answering, each keeping the tracked folder; `mergeFolder` in `sync.ts` compares both Git directories before it picks the project root.
+- Criterion 10: met. Audit #197312 checked commit `ab73a036f`, and neither README changed since. At the tip, `extensions/project-git/README.md` "Sync and merge" says the dialog starts a coordinator branch through the coding workflow's `startBranch` action in a worktree of that repository and names `startBranch {text, title, path, isolated: true}`; `extensions/coding-workflow/README.md` lists `startBranch {text, starter?, path?, title?, isolated?, settings?}` and states what `title` and `isolated` mean.
+- Criterion 11: unmet. The Review sections of #194197 cover `b87677ef4..075fb6c99`, `075fb6c99..ee8968c97` and `ee8968c97..ab73a036f`. The commit `e41e5ceb7` follows the last reviewed tip and is not reviewed, so the ranges do not end at the submitted tip. The notes' statement that the commit changes only the fixture is the branch's own claim, not a user decision, and no override reason is given.
 
 ---
 <!-- COMMENTS:END -->
