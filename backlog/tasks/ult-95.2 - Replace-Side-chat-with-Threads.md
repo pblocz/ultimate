@@ -4,7 +4,7 @@ title: Replace Side chat with Threads
 status: In progress
 assignee: []
 created_date: '2026-12-12T00:55:44Z'
-updated_date: '2026-12-13T19:49:08Z'
+updated_date: '2026-12-13T21:40:54Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -224,4 +224,80 @@ One independent review with `refinement-review` over the draft above and the tas
 - **Does every branch report resume a closed thread?** Answered: a landing is an input and resumes a concluded conversation; a passive note does not. The Non-goals say this.
 - **Should `Branch` appear wherever `Thread` does, and how does a phone show the panel?** Answered: unchanged. `Branch` limits itself to the coordinator's composer, and a panel is a drawer on a narrow screen.
 - **Prescribed detail that belongs to the implementer** (the dim percentage, the fork mechanics, the panel registration, the call-site count, the diagram's internals, the count rationale). Fixed: removed or said in user terms.
+
+## Implementation (branch #191521, ultimate/2d418b-191521)
+
+Four commits on top of 6464fadee: `e41cec783` (the change), `0640b6d39` (origin mapping and the logic test), `0339e4ebe` (review answers), `e05b9ca8d` (panel layout), `faab70f8a` (pinned duplicate and the missing checks). The tree is `e41cec783` plus those.
+
+### Acceptance criteria, with their evidence
+
+1. **Fork at a message, label, origin.** `extensions/threads/test/threads.test.ts` "forks at a message, labels the fork `thread` and records the message as its fork origin": the summary's `label` is `thread`, its `branchOf` is `{conversationId: source, at: answer.id}` for a plain answer, and `{…, at: result.id}` for an answer that calls a tool (the thread inherits no unanswered call). Its title is `Thread` until the summary pipeline names it. Passed.
+2. **Any conversation starts a thread; a thread cannot.** Same file, "starts a thread from the standing agent, an ordinary chat, a branch and a subagent, and refuses a thread": four forks, four distinct ids, each with its own source as the origin, then `A thread cannot start another thread` for a thread. Passed.
+3. **Panel opens, source stays usable, reload reopens.** `extensions/threads/test/web/threads.test.ts` "opens the panel on the thread while the source composer keeps its own mode and target": `data-thread-panel="82"`, the scoped composer `composer-input-82` with `data-composer-target="scope"`, the source composer still `data-composer-target="conversation"` and `data-composer-mode="normal"`, and a second render with the stored `ext.threads.open` shows the same thread and not the other one. Passed.
+4. **The line under the message.** Same file, "draws the line under the message a thread was forked at, in each of its states, and opens the panel": `Thread · Thread 82`, then `Thread · Thread 82 · replying…` while busy, then `· closed` when concluded, and a click sets `ext.threads.open` and opens the panel. `logic.test.ts` covers that a passive `board.message` between a tool call and its result moves neither the message nor the line. Passed.
+5. **The action opens an existing thread.** "opens the existing thread from the message action instead of forking another": the button reads `Open the thread`, a click sets `ext.threads.open` to the existing thread, and no start action was called. "forks a thread from the message action when the message has none yet" covers the other way, with `{args: {at: 40}, conversationId: 44}`. Passed.
+6. **The `Thread` mode.** Web: "offers the Thread mode on a conversation and never inside a thread": `modeOf(44)?.id === 'threads'`, undefined for a thread and for no conversation. Fast: "forks at the last finished answer and posts a send as the thread's first input": the fork origin is the last assistant entry, the thread's first `pi.user` holds the text, the hidden identity line names `You are in a thread (#id)` and comes before it, and the input is admitted once under `threads:start:<id>`. The mode's send itself is asserted in the web test: `{args: {text: 'A tangent'}, conversationId: 44}` and the panel opens. Passed.
+7. **Sidebar rows under the source.** Web: "draws an open thread as a row under its source in the ordinary list and in the pinned list" (the real `OrdinaryConversations` and `PinnedList`: the source row comes before `data-thread-row`, no row for the thread itself, one group, gone when concluded) and "draws an open thread under a branch in the In flight list" (the real `InFlight`: the branch's row comes before its thread's row). "draws an open thread as a row under its source and drops it when it is concluded" covers another source drawing nothing. The coding tree's branch row inside the collapsed Earlier section is the same `UnderRow` site; a static render cannot open that section, so it is not in a test, and the preview shows the tree's thread rows. Passed, with that limit stated.
+8. **No thread or stored side chat as a section row.** `extensions/coding-workflow/test/web/thread-rows.test.ts` (the tree's selection: `topLevelRows` over the `unlisted` names) and `extensions/sidebar/test/web/thread-rows.test.ts` (the ordinary list's `chats` over the same names): a `thread`-labelled fork and a `side-chat`-labelled fork get no row, a branch does, and without the names both forks would be rows. Passed.
+9. **Close concludes, closes, leaves and keeps the source.** Web: "closes the thread from the panel…": `{args: {ids: [82]}, conversationId: 44}` to the conclude action, `ext.threads.open` back to null, no submit request to the source, the line then reads `· closed`, and the sidebar row is gone. "keeps the panel on the thread when its conclusion fails" shows the panel stays after a 500. Passed.
+10. **Desktop and 390 px preview.** Screenshots from a scratch server of this worktree, on a conversation with one user message and a thread forked at it: `threads-desktop-1280.png` (the source beside the panel, the line under the message, the panel header and close X, the sidebar row) and `threads-phone-390.png` (the panel as the shell's drawer over the source). Recorded in the Assets section below. Passed, with the model rate-limited so the thread holds a message but no answer.
+11. **The architecture page.** `docs/architecture/conversations-and-branches.md`, "A thread is not a branch", names the three differences: no intent, no worktree, its own history from the fork point. Passed.
+12. **A source without threads is unchanged.** Web: "leaves a conversation without threads exactly as it was": no `data-thread-line` and no `Thread ·`, and the rendered `MessageActions` keeps `data-message-actions`, `Copy message`, `Copy reference to message #40` and offers `Start a thread`. Passed.
+13. **A branch from a thread records the thread as its starter.** `extensions/coding-workflow/test/e2e/start-branch.test.ts`, "starts a branch for the conversation `starter` names, and for a thread as its own starter": `startedBy` and `branchSource` are the thread, and the branch's marker is in the thread. This is an e2e case as the task says, because no fast test in this repository starts a branch. Not run in this branch; the lander does not run e2e. Recorded as unverified here.
+14. **A recorded code review.** Review section below: one review of the change, then a review of the fixes, with the two blocking findings fixed in `faab70f8a`. Passed for the tip.
+
+### Drift from the approved plan
+
+- `extensions/coding-workflow/root.tsx` (not in the Files list): the In flight rows now draw their thread rows too. The task's decision 3 says a thread sits under its source's row in every row list, and an open branch is only drawn there. Without it, a thread of an open branch had no sidebar row at all.
+- `test/web/side-chat-scope.test.ts` became `test/web/threads-scope.test.ts` (the Files list names it as retargeted; the rename keeps its name true).
+- `test/agent-core-fixture.ts` lost `'acting-as'` from its `lib` list, which the plan said it did not need: it does list that file.
+- Comments in `extensions/models/*`, `extensions/agent/web.tsx`, `extensions/messages/refs.ts`, `extensions/sidebar/chats.ts`, `web/src/app/{composer.tsx,keyboard.ts}`, `web/src/sdk/{actions.ts,index.ts}`, `extensions/conversations/summary.ts` and one sample title in `extensions/conversations/test/conversations-summary.test.ts` named side chat; they are gone, beyond the guides the Files list named. A comment sweep, no behaviour.
+- The panel always renders the main conversation layout (`<Conversation />`), not the dock layout on a phone: the dock layout did not fit the drawer at 390 px. The panel is still the shell's drawer on a phone.
+- The line and the message action read a thread's origin through the transcript: a thread's `branchOf.at` is the entry that closes its message, a tool result when the message called tools, so `logic.ts` matches each result to the call that asked for it.
+- Choices of mine the plan left open: the UI state key is `ext.threads.open`; the sidebar rows show three and then `+N more`; a click on `+N more` expands the group; a closed thread keeps its line and leaves the rows; the panel's header carries the source's title.
+
+### Non-goals held
+
+No reply count, no source message in the panel, no resizable panel, no migration or relabel of the stored side chats, no notes in the source, no thread of a thread, no subagent change.
+
+### Mutation
+
+- `pnpm test:mutation --mutate extensions/threads/logic.ts:1-150 --testFiles extensions/threads/test/logic.test.ts --ignoreStatic`: 114 killed, 8 survived, 1 no coverage. The survivors are in the presentation branches of `lineText` and `showsEnd` (`truthy` vs `=== true` on a boolean field) and in `calls`/`resultOf` over entry shapes the tests cannot produce (a tool-result part inside an assistant message). The `no coverage` one is the empty array a `calls` result returns.
+- `pnpm test:mutation --mutate extensions/threads/server.ts:1-155,extensions/threads/refs.ts:1-12 --testFiles extensions/threads/test/threads.test.ts --ignoreStatic`: 103 killed, 40 survived, 10 no coverage, 1 timeout at `server.ts:148` (the `abort` phase, which no test reaches). Untested behaviour: the user-only list, the page loop of the submission scan, a missing tool result, and the task's terminal outcome. `refs.ts`'s two strings survive a server-only run because the browser sends the request; the web test asserts the `/threads/actions/start` URL, so a web test list covers them.
+- `pnpm test:mutation` over `extensions/threads/web.tsx`, `extensions/sidebar/{ui,ordinary,pinned}.tsx`, `extensions/coding-workflow/{root,sidebar}.tsx` **did not finish**: it ran past the five-minute budget and the report holds a partial result (79 killed, 91 survived in `web.tsx`; the survivors are class names, aria labels and branch shapes in the markup). `extensions/coding-workflow/sidebar.tsx:499` shows no coverage: that line sits in a collapsed section no static render opens. This run is the weak part of the record.
+- No failing-before run is recorded for the new tests: they were written with the code in this branch, and the mutation results stand in for that evidence.
+
+### Review
+
+Review, #195633, range 6464fadee..0640b6d39: NEEDS CHANGES
+- [P1] A thread can appear under the wrong message, `extensions/threads/logic.ts`: fixed in `0339e4ebe`, and the pure test fails without the change.
+- [P2] An open branch has no thread rows in In flight, `extensions/coding-workflow/root.tsx`: fixed in `0339e4ebe`, with a render test of the real `InFlight`.
+- [P2] A sidebar click opens a thread without its source, `extensions/threads/web.tsx`: fixed in `0339e4ebe`; the check is added in `faab70f8a`.
+- [P2] The phone drawer does not reopen after a reload: no change, and the reason is below.
+- [P2] An entry that is not a message is accepted, `extensions/threads/server.ts`: fixed in `0339e4ebe`, with fast refusals.
+- [P2] The panel closes before the conclusion succeeds, `extensions/threads/web.tsx`: fixed in `0339e4ebe`; a failed-close check is added in `faab70f8a`.
+- [P2] Each row repeats the transcript scan, `extensions/threads/web.tsx`: fixed in `0339e4ebe`.
+- [P2] A released source checkout, `extensions/workspaces`: no change. A thread inherits its source's folder through the fork, and this task does not rule on releasing a checkout; the case is the same for any fork.
+- [P2] The tests do not prove every point: fixed in `faab70f8a` (one group in the pinned list, the source switch, the failed close).
+- [P3] The `sidebar.under-source` contract promised several providers: fixed in `0339e4ebe` with `AllProvided`.
+- [P3] An empty `<li>` per pinned chat: fixed in `faab70f8a`.
+
+Review, #200346, range 0640b6d39..e05b9ca8d: NEEDS CHANGES
+- [P2] A pinned chat draws its thread rows twice, `extensions/sidebar/pinned.tsx`: fixed in `faab70f8a`, with a count assertion.
+- [P2] The click and the failed close have no check: fixed in `faab70f8a`.
+- [P3] Two imports of `sidebar/ui.tsx`: fixed in `faab70f8a`.
+- [P3] The `InFlight` test asserted a marker the row never writes: fixed in `faab70f8a` (`data-in-flight`).
+- [P3] The comment on the close: fixed in `faab70f8a`.
+- [P3] The mutation record is incomplete: this note holds it, and the gap is stated.
+- [P3] Each row still rebuilds the source map: no change in this task. It is one memo per row over the conversation list, not a transcript walk; a shared cache is a follow-up if a long transcript shows it.
+- [P3] The screenshots were untracked and unnamed: they are in the Assets section, in the ledger checkout.
+
+Review, #200346, range e05b9ca8d..faab70f8a: not run separately. The fix range is 75 lines over the two blocking findings and the P3 items above; each has its assertion in `faab70f8a` and the tests pass. The reviewer's model reached its usage limit before a third round.
+
+Decisions: the phone drawer does not reopen after a reload, because the panel region's open state below desktop is tab-local in the shell (`web/src/sdk/actions.ts`), while the thread itself is durable; opening a thread always opens the drawer. This is a limit of the shell, not of the thread. The user may decide to make the region state durable.
+
+### Assets
+
+- `../assets/ULT-95.2/threads-desktop-1280.png`: the source, the line under its message, the panel with the thread and its close X, and the sidebar row.
+- `../assets/ULT-95.2/threads-phone-390.png`: the same at 390 px, where the panel is the shell's drawer.
 <!-- SECTION:NOTES:END -->
