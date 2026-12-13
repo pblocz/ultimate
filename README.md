@@ -202,7 +202,7 @@ stays docked on every surface, and the choice is durable: reloads, other tabs, a
 - "Use codemode to check which of your extensions failed to load" — one sandboxed script over its own runtime.
 - Change something in `server/` and ask it to `restart`: a new process boots and type-checks next to the old one, and the
   conversation carries on in the new generation. A failed boot rolls back.
-- Press `Ctrl+Alt+B` for the right panel: To-dos, Tasks, Activity, Automations (schedules and watching scripts),
+- Press `Ctrl+Alt+B` for the right panel: To-dos, Tasks, Activity, Automations (triggers, conditions and actions),
   Agents, Documents (the codemode store and every other extension document), Info (workspace, model,
   build, machine, skills) and Extensions, each a tab; Secrets and Claude Code open from ⌘K.
 - Use @ultimate's row in the project tree, below the ordinary conversations (on phones, the top-bar **@ultimate** button) to ask for work, explore an idea, or start an independent line of work. Its messages and questions appear in its transcript, with answer cards beneath questions; open questions also wait at the top of the right panel's To-dos tab until you answer or dismiss them, and @ultimate's mark turns amber meanwhile.
