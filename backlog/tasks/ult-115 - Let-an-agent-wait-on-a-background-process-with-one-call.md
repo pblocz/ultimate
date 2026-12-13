@@ -4,7 +4,7 @@ title: Let an agent wait on a background process with one call
 status: In progress
 assignee: []
 created_date: '2026-12-13T17:42:15Z'
-updated_date: '2026-12-13T20:29:35Z'
+updated_date: '2026-12-13T22:56:15Z'
 labels:
   - tools
 milestone: m-4
@@ -156,4 +156,58 @@ Refinement review, shown with the approved draft. The review was independent (th
 The follow-up task for the shared cancel design is filed as ULT-116.
 
 Correction to the note above: the follow-up task for the shared cancel design is ULT-117, not ULT-116.
+
+Implementation started in #195389, branch ultimate/2d418b-195389, from cdf2c7b3. Tip after the review rounds: see the branch log; the last commit is the marker round.
+
+Decisions the user made after refinement, with their answers:
+1. A restart or a close that stops a process sends the end notice: the watching task resumes, reads the stopped record, and leaves the notice. Each restart therefore starts one run in every conversation that had a running process. User: Yes (message 2168).
+2. The end notice ends a running wait in that conversation, also one on another process, because the notice is a steering message. User: Yes (message 2168).
+3. The look of a wait card that got a notice or returned a failed process: the user saw a comparison of today's green check against markers, built from the card's own markup and the app's stylesheet (`backlog/assets/ult-115/wait-card-marks-compare.png`, `wait-card-marks.png`), and chose the markers (message 2173): `cancelled` and `interrupted` in the warning tone, `exit 0`/`exit 1`, `stopped`, and `still running` at the cap.
+
+Drift from the approved plan:
+- `waitFor`, `capOf` and `spent` are exported from `extensions/processes/server.ts` so the fast tests can call them with their own deps and read the cap as a value. The tool calls `waitFor`.
+- The waiting card publishes its record with `api.details` when it starts, so the card shows the command and grows its output while it blocks; the wait block is the only operation that lasts long enough to need it.
+- `capOf` holds the largest delay a timer honors (2 147 483 647 ms), so a very large `timeout` does not fire at once. This came from the review (P3-5).
+- `web.tsx` gained `findCall`, `Reveal`, `CardHeader`, `WaitMark` and `useLiveRecord` inside the same file; the tests live in `extensions/processes/test/web/process-card.test.ts`.
+- The end card draws a failed exit code in red, which matches the approved image; the run card keeps its muted `exit N` as before.
+
+Evidence, criteria 1 to 17:
+1. `processes.test.ts` "waits for the end of a process and gives its state, its code and its output": the call is pending after both watches listen, then the group ends with 3 and one line; `waitFor`. Passes.
+2. "returns the end of a process that ends as a steering message arrives": `finish(0)` then the steer; `details.state: done`, exit 0, no `waited`, no "Interrupted". Passes.
+3. "returns the record and the tail at its cap and leaves the process running" (waitCap 0, no stop, `waited: cap`, the still-running line), "takes the timeout in seconds instead of the cap" (`timeout: 0`), "blocks 600 s without a timeout" (`depsOf(host).waitCap` is 600 000), "reads its timeout in seconds..." (2 s -> 2000, negative, string, NaN, Infinity, the timer clamp). Passes.
+4. "ends a wait when the user cancels it, and leaves the process running": the cancel is delivered after the wait started; the exact notice; no stop. Passes.
+5. "ends a wait when a steering message arrives, and leaves the process running": same for the steer. Passes.
+6. "marks a cancelled wait and drops the marks of the calls that ended", "keeps the mark of a call that still runs", "refuses to cancel a call that does not run", "refuses a cancel that names no call", "cancels the wait the live document says runs, and only while it runs" (through the action with a fake harness and a live document). Passes.
+7. "cancels the wait its call names": the card's × sends `{ callId }` with the conversation. Passes.
+8. "tells the conversation when a process it watched ends, and starts its run": one `processes.ended` input (counted), with the record, the notice text, and a run that answers (`pi.assistant`). Passes.
+9. "tells the conversation when the user kills a process it watches": the notice carries reason `killed`. Passes.
+10. "sends nothing for a process that ended inside its own run call" (the tool creates no task) and "sends nothing when the conversation concludes while its process runs" (after its task stops, no `processes.ended`). Passes.
+11. "names the wait in what the model reads about the tool": the registered tool's description. Passes.
+12. `extensions/prompt/test/tools-section.test.ts` (the process line recommends the wait, the bash interruptible line unchanged) and "points the codemode note at the process wait for an agent that has it". Both fail on the base content of the two server files and pass after.
+13. "finds the call that started a process among the entries the page holds" (with a call, without, with no call id, with a note entry, with two calls in one answer) and "links a card back to the call that started its process" (the click emits the reveal with the call id), "shows no link when the started call is not among the entries". Passes.
+14. Card tests: the running wait (command, `wait p1`, the elapsed, the output, the icon, the caret, no cap mark, the tooltip, the live ×), "reads how a wait that got a notice ended", "reads the exit code of the process a wait returned" (red for 1), "reads stopped when the wait returned a process that was stopped", "reads still running on a wait that returned at its cap", the fold tests of the wait and of the three end cards, "keeps its own result when a status ask answered before the wait returned", "grows the output of a running wait from the status ask", "shows the wait it will run before the model has written its arguments", "shows no duration for an end whose record has no end time". Passes.
+15. Screenshots of a preview (a scratch server of this branch on its own home, driven in a browser) next to the approved images: `backlog/assets/ult-115/wait-desktop-dark.png`, `wait-phone-dark.png`, `cards-desktop-light.png`, `wait-phone-light.png`, `ended-failed-desktop-dark.png`, `ended-stopped-desktop-light.png`. The running wait, the cap, a failed end, a clean end and a stopped end match the approved cards at desktop and phone width in both themes. The run also proved the wake, the steer that ends a wait, and the kill notice end to end.
+16. `extensions/processes/README.md` lists `wait`, explains the cap and its override, the four ways a wait ends, the wake, the two cases with no notice, the restart note, the cross-wait note, the cancel and the cards.
+17. Reviews: see the Review sections below.
+
+Review, #200932, range cdf2c7b3..507eba07e: NEEDS CHANGES
+- [P2] Four changed files failed `vp fmt --check`, so `pnpm check` would fail: fixed in 480d79c4.
+- [P2] The mutation run left changed lines out and named survivors only in groups: fixed in 480d79c4 (all changed ranges, survivors by line in the commit message).
+- [P2] No test run was recorded for the tip: fixed in 480d79c4.
+- [P2] The pending point of criterion 1 could not fail: fixed in 480d79c4 (until on both watches, a settled flag).
+- [P3] A returned wait card could show a stale poll: fixed in 480d79c4 (`useLiveRecord`, merge only while blocked).
+- [P3] The wait card did not show how the wait ended: user decision 3 above.
+- [P3] The criterion 8 test did not count the input; the criterion 14 test did not assert the output: fixed in 480d79c4.
+- [P3] A `timeout` above the timer maximum fired at once: fixed in 480d79c4.
+- [P3] A wrong doc comment; no recorded failing run for the guidance tests: fixed in 480d79c4.
+- [P3] The cancel watch can leak when `watchSteer` throws: kept as `coding-tools` has it, for ULT-117.
+- Decisions the task did not approve: recorded above as decisions 1 and 2, with the user's answer.
+
+Review follow-up, #200932, range 507eba07e..480d79c44: NEEDS CHANGES
+- [P2] The 48 `web.tsx` survivors were not named, and three reachable ones had no test (the tooltip, the returned card with a poll, the icon state): fixed in bea723aa and 51d63fae (tests for the tooltip, the returned card, the icon as `<span>running</span>`, the poll `enabled` flag, the chevron labels, `no output`, the streaming state, the finder edges, the end card's duration, the red tone, the stopped mark, the live ×, the absent `endedAt`) and the survivors are named by line in the commit messages.
+- [P3] A stopped process in a wait had no mark: fixed in 51d63fae (`stopped`).
+- [P3] The exit tone was inconsistent: fixed in 51d63fae (the end card draws a failed exit red, as the approved image shows).
+- [P3] A caret assertion could not fail on a folded card: removed in 51d63fae.
+- [P3] The decisions were not in the task: recorded above.
+- [P3] The durable cancel test for the document callbacks: accepted as a gap; the cancel action's path is proven with a fake host, and a durable cancel needs a real tool call in flight.
 <!-- SECTION:NOTES:END -->
