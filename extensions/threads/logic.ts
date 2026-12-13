@@ -5,6 +5,12 @@
 import type { EntryRecord } from '@earendil-works/pi-durable'
 import type { ConversationSummary } from '@ultimate/shared/protocol.ts'
 
+/** The kinds of entry that are a message of a conversation: the ones a thread can start at. */
+const messages = new Set(['pi.user', 'pi.assistant', 'board.message'])
+
+/** Whether `entry` is a message, not a tool result or an internal record. */
+export const isMessageEntry = (entry: { kind: string }) => messages.has(entry.kind)
+
 /** The fields of a conversation summary a thread reads. */
 type Summary = Pick<
   ConversationSummary,
@@ -75,21 +81,43 @@ export function threadsBySource(
   return bySource
 }
 
-/** The kinds of entry that are a message of a conversation, the ones a thread can start at. */
-const messages = new Set(['pi.user', 'pi.assistant', 'board.message'])
-
-/** Whether `entry` is a message, not a tool result or an internal record. */
-export const isMessageEntry = (entry: Pick<EntryRecord, 'kind'>) => messages.has(entry.kind)
-
 const grouped = new WeakMap<
   readonly EntryRecord[],
   { threads: unknown; byMessage: Map<number, Thread[]> }
 >()
 
+/** The message entry each fork origin belongs to, by entry id. */
+function originsByMessage(entries: readonly EntryRecord[]): Map<number, number> {
+  const message = new Map<number, number>()
+  // The message entry of each tool call, so a result is matched to the call that asked for it, not to the entry before.
+  const owner = new Map<string, number>()
+  for (const entry of entries) {
+    if (isMessageEntry(entry)) message.set(entry.id, entry.id)
+    // An entry that calls tools is a message itself, so each call belongs to it.
+    for (const id of calls(entry)) owner.set(id, entry.id)
+    const result = resultOf(entry)
+    if (result === undefined) continue
+    const of = owner.get(result)
+    if (of !== undefined) message.set(entry.id, of)
+  }
+  return message
+}
+
+const calls = (entry: EntryRecord): string[] =>
+  (entry.model ?? []).flatMap((item) =>
+    item.role === 'assistant'
+      ? item.content.flatMap((part) => (part.type === 'toolCall' ? [part.id] : []))
+      : [],
+  )
+
+const resultOf = (entry: EntryRecord): string | undefined =>
+  entry.model?.find((item) => item.role === 'toolResult')?.toolCallId
+
 /**
  * The threads of one conversation by the message entry they fork after. A thread's fork origin is the entry that closes
- * its message, which is a tool result when the message called tools, so each origin is matched to the message before it.
- * Memoized on the transcript and the thread list, because every message row asks while it renders.
+ * its message, which is a tool result when the message called tools, so each origin is matched to the call that closes
+ * it, never to whichever message happened to come last. Memoized on the transcript and the thread list, because every
+ * message row asks while it renders.
  */
 export function threadsByMessage(
   entries: readonly EntryRecord[],
@@ -97,22 +125,14 @@ export function threadsByMessage(
 ): Map<number, Thread[]> {
   const cached = grouped.get(entries)
   if (cached && cached.threads === threads) return cached.byMessage
-  const forks = new Map<number, Thread[]>()
-  for (const thread of threads) {
-    const list = forks.get(thread.at)
-    if (list) list.push(thread)
-    else forks.set(thread.at, [thread])
-  }
+  const origins = originsByMessage(entries)
   const byMessage = new Map<number, Thread[]>()
-  let message: number | undefined
-  for (const entry of entries) {
-    if (isMessageEntry(entry)) message = entry.id
+  for (const thread of threads) {
+    const message = origins.get(thread.at)
     if (message === undefined) continue
-    for (const thread of forks.get(entry.id) ?? []) {
-      const list = byMessage.get(message)
-      if (list) list.push(thread)
-      else byMessage.set(message, [thread])
-    }
+    const list = byMessage.get(message)
+    if (list) list.push(thread)
+    else byMessage.set(message, [thread])
   }
   grouped.set(entries, { threads, byMessage })
   return byMessage

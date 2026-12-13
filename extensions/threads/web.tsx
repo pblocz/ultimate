@@ -14,6 +14,7 @@ import {
   provide,
   useConversations,
   useNow,
+  useStore,
   useTranscript,
   useUiState,
   useUltimate,
@@ -41,10 +42,14 @@ const openKey = 'ext.threads.open'
 
 const useOpenThread = () => useUiState<number | null>(openKey, null)
 
+/** One list for a source without threads, so its rows share the memoized scan instead of each making its own. */
+const noThreads: readonly Thread[] = []
+const noLines = new Map<number, Thread[]>()
+
 const fail = (error: unknown) => store.notify({ level: 'error', message: errorMessage(error) })
 
 /** The threads of conversation `source`, the newest first, closed ones included. */
-function useSourceThreads(source: number | undefined): Thread[] {
+function useSourceThreads(source: number | undefined): readonly Thread[] {
   const conversations = useConversations()
   const [concluded] = useUiState<number[]>('ext.conversations.concluded', [])
   const bySource = useMemo(
@@ -52,16 +57,22 @@ function useSourceThreads(source: number | undefined): Thread[] {
     [conversations, concluded],
   )
   return useMemo(
-    () => (source === undefined ? [] : (bySource.get(source) ?? [])),
+    () => (source === undefined ? noThreads : (bySource.get(source) ?? noThreads)),
     [bySource, source],
   )
 }
 
-/** Opens `id` in the right panel, from wherever a thread is reached. */
+/** Opens thread `id` in the right panel, beside its source, from wherever a thread is reached. */
 function useOpenIn() {
   const actions = useUltimate()
   const [, setOpen] = useOpenThread()
+  const conversations = useConversations()
+  const shown = useStore((state) => state.view?.conversation.id)
   return (id: number) => {
+    const source = conversations.find((item) => item.id === id)?.branchOf?.conversationId
+    // A thread opens beside its source: a row from the sidebar also brings the source in front.
+    if (source !== undefined && shown !== undefined && shown !== source)
+      actions.switchConversation(source)
     setOpen(id)
     actions.openPanel(panel)
   }
@@ -109,8 +120,11 @@ function ThreadAction({ entry }: { entry: EntryRecord }) {
 function useThreadsOfMessage(entry: EntryRecord): readonly Thread[] {
   const entries = useTranscript()
   const threads = useSourceThreads(entry.conversationId)
-  const byMessage = useMemo(() => threadsByMessage(entries, threads), [entries, threads])
-  return byMessage.get(entry.id) ?? []
+  const byMessage = useMemo(
+    () => (threads.length === 0 ? noLines : threadsByMessage(entries, threads)),
+    [entries, threads],
+  )
+  return byMessage.get(entry.id) ?? noThreads
 }
 
 /** The line under a message a thread was forked at: the only trace of a thread in its source. */
@@ -171,10 +185,12 @@ function ThreadPanel() {
     )
   const source = thread.branchOf?.conversationId
   const of = conversations.find((conversation) => conversation.id === source)
+  // The panel stays on the thread until its conclusion lands, so a failure leaves a way back to it.
   const close = () => {
-    api.action(ConcludeAction, { ids: [open] }).catch(fail)
-    setOpen(null)
-    actions.closePanel()
+    api.action(ConcludeAction, { ids: [open] }).then(() => {
+      setOpen(null)
+      actions.closePanel()
+    }, fail)
   }
   return (
     <div className="flex h-full min-h-0 flex-col" data-thread-panel={open}>

@@ -1,6 +1,6 @@
 /** The sidebar's points for other extensions' browser code. */
 import type { ReactNode } from 'react'
-import { definePoint, Provided } from '@/sdk'
+import { AllProvided, definePoint } from '@/sdk'
 
 export { useShell, useSidebarState } from './state.tsx'
 
@@ -24,8 +24,8 @@ export const Unlisted = definePoint<number | undefined, ReadonlySet<number>>('si
 /** The rows another extension nests under conversation `id`'s own row; nothing while none provides them. */
 export function UnderRow({ id }: { id: number }) {
   return (
-    <Provided input={id} point={UnderSource}>
-      {(rows) => rows}
-    </Provided>
+    <AllProvided input={id} point={UnderSource}>
+      {(rows) => rows.filter((value) => value !== null && value !== undefined)}
+    </AllProvided>
   )
 }

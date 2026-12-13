@@ -34,6 +34,20 @@ const entry = (id: number, kind: string, content: unknown = []): EntryRecord =>
     kind,
     model: [{ role: 'assistant', content }],
   }) as unknown as EntryRecord
+/** An assistant message that calls tools, and a result entry that closes one. */
+const call = (id: number, ...calls: string[]): EntryRecord =>
+  entry(
+    id,
+    'pi.assistant',
+    calls.map((toolCallId) => ({ type: 'toolCall', id: toolCallId, arguments: {} })),
+  )
+const result = (id: number, toolCallId: string): EntryRecord =>
+  ({
+    id,
+    conversationId: 1,
+    kind: 'pi.tool-result',
+    model: [{ role: 'toolResult', toolCallId, toolName: 'note', content: [] }],
+  }) as unknown as EntryRecord
 const thread = (id: number, at: number, extra: Partial<Thread> = {}): Thread => ({
   id,
   source: 3,
@@ -104,11 +118,11 @@ it('groups the threads under their source, the newest first, and says which are 
   ).toMatchObject({ title: 'Thread #86', working: true })
 })
 
-it('matches a thread to the message before its fork origin, and to nothing else', () => {
+it('matches a thread to the message that its fork origin closes, and to nothing else', () => {
   const entries = [
     entry(1, 'pi.user'),
-    entry(2, 'pi.assistant'),
-    entry(3, 'pi.tool-result'),
+    call(2, 't1'),
+    result(3, 't1'),
     entry(4, 'pi.user'),
     entry(5, 'pi.assistant'),
   ]
@@ -118,17 +132,30 @@ it('matches a thread to the message before its fork origin, and to nothing else'
   expect(byMessage.get(2)!.map((item) => item.id)).toEqual([82])
   expect(byMessage.get(5)!.map((item) => item.id)).toEqual([83])
 
+  // A passive message written between a call and its result moves neither: the result belongs to the call.
+  const interleaved = [
+    entry(1, 'pi.user'),
+    call(2, 't1'),
+    entry(3, 'board.message'),
+    result(4, 't1'),
+  ]
+  expect(
+    threadsByMessage(interleaved, [thread(84, 4)])
+      .get(2)!
+      .map((item) => item.id),
+  ).toEqual([84])
+
   // Two threads at one origin share the message, in the order of the list.
-  const twice = threadsByMessage(entries, [thread(84, 3), thread(85, 3)])
-  expect(twice.get(2)!.map((item) => item.id)).toEqual([84, 85])
-  // An origin that is no entry of the transcript, and an origin before any message, draw nothing.
-  expect(threadsByMessage(entries, [thread(86, 99)]).size).toBe(0)
-  expect(threadsByMessage([entry(3, 'pi.tool-result')], [thread(87, 3)]).size).toBe(0)
+  const twice = threadsByMessage(entries, [thread(85, 3), thread(86, 3)])
+  expect(twice.get(2)!.map((item) => item.id)).toEqual([85, 86])
+  // An origin that is no entry of the transcript, and a result whose call is not there, draw nothing.
+  expect(threadsByMessage(entries, [thread(87, 99)]).size).toBe(0)
+  expect(threadsByMessage([result(3, 'gone')], [thread(88, 3)]).size).toBe(0)
   // The same transcript and list are walked once: every message row asks while it renders.
   const first = threadsByMessage(entries, threads)
   expect(threadsByMessage(entries, threads)).toBe(first)
   // Another list of the same transcript is read again.
-  expect(threadsByMessage(entries, [thread(88, 5)])).not.toBe(first)
+  expect(threadsByMessage(entries, [thread(89, 5)])).not.toBe(first)
 })
 
 it('reads only the three message kinds as a message', () => {

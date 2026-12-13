@@ -104,6 +104,8 @@ describe('threads', () => {
     const thread = await f.open({ at: answer.id })
     expect(f.summary(thread)?.label).toBe('thread')
     expect(f.summary(thread)?.branchOf).toEqual({ conversationId: f.source, at: answer.id })
+    // Its title comes from the summary pipeline once it has an answer; until then it is a thread.
+    expect(f.summary(thread)?.title).toBe('Thread')
 
     // A message that calls tools forks after the results that close it, so the thread inherits none unanswered.
     await f.ask(
@@ -219,5 +221,31 @@ describe('threads', () => {
     expect(admitted).toMatchObject({ type: 'input', status: 'done' })
     // It inherits the source's history up to the fork point and starts its own from there.
     expect(own.some((entry) => entry.id === answer.id)).toBe(false)
+  })
+
+  it('refuses a start with nothing to fork at, and an entry that is not a message', async () => {
+    const f = await fixture()
+    // A conversation with no finished turn has nothing to fork at.
+    expect((await f.action({ text: 'A tangent' })).data.error).toMatch(/no finished turn/)
+
+    // A reset is no message: a thread of it would have no line and no action to lead back to it.
+    const reset = await f.server.harness.commit(
+      (tx) =>
+        tx.appendEntry(f.source, {
+          kind: 'pi.reset',
+          model: [{ role: 'user', content: '/reset', timestamp: Date.now() }],
+        }),
+      context,
+    )
+    expect((await f.action({ at: reset.id })).data.error).toMatch(/is not a message/)
+    expect((await f.action({ at: 'seven' })).data.error).toMatch(/at to be a message/)
+    // An entry of another conversation is no message of this one.
+    const elsewhere = (
+      await f.server.harness.commit(
+        (tx) => tx.createConversation({ ownership: { kind: 'ownerless' } }),
+        context,
+      )
+    ).id
+    expect((await f.action({ at: reset.id }, elsewhere)).data.error).toMatch(/is not a message/)
   })
 })

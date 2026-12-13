@@ -191,6 +191,7 @@ export function PinnedRow({
           </div>
         )}
       </div>
+      <UnderRow id={id} />
     </li>
   )
 }

@@ -70,6 +70,7 @@ import { MessageActions } from '@/app/message-actions.tsx'
 import { ConversationScope } from '@/sdk/conversation-scope.tsx'
 import { registry, store, uiState } from '@/sdk/client.ts'
 import { ComposerModes, MessageReference, provide } from '@/sdk/types.ts'
+import { InFlight } from '@ultimate/ext/coding-workflow/root.tsx'
 import { OrdinaryConversations } from '@ultimate/ext/sidebar/ordinary.tsx'
 import { PinnedList } from '@ultimate/ext/sidebar/pinned.tsx'
 import threads from '@ultimate/ext/threads/web.tsx'
@@ -413,6 +414,28 @@ it('draws an open thread as a row under its source in the ordinary list and in t
   uiState.set('ext.conversations.concluded', [thread])
   expect(renderToStaticMarkup(h(OrdinaryConversations))).not.toContain('data-thread-row')
   expect(renderToStaticMarkup(h(PinnedList, {}))).not.toContain('data-thread-row')
+})
+
+it('draws an open thread under a branch in the In flight list', () => {
+  const branch = 60
+  const parent = chat(source, { title: 'A chat' })
+  const row = chat(branch, {
+    label: 'coordinator',
+    title: 'A branch',
+    branchOf: { conversationId: source, at: 40 },
+  })
+  state([parent, row, threadOf(90, 41, { branchOf: { conversationId: branch, at: 40 } })])
+  const html = renderToStaticMarkup(
+    h(InFlight, {
+      flights: [{ conversation: row, working: true, parked: false }],
+      now: 1_000,
+      onConclude: () => {},
+    }),
+  )
+  expect(html).toContain('A branch')
+  // Its thread sits under the branch's own row, never as a row of its own.
+  expect(html.indexOf('A branch')).toBeLessThan(html.indexOf('data-thread-row="90"'))
+  expect(html).not.toContain(`data-conversation="90"`)
 })
 
 it('draws an open thread as a row under its source and drops it when it is concluded', async () => {

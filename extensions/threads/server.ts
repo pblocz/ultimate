@@ -9,6 +9,7 @@ import type { ConversationId, Cursor, EntryId, Tx } from '@earendil-works/pi-dur
 import { implementAction } from '@ultimate/lib/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { ConversationsApi } from '@ultimate/ext/conversations/api.ts'
+import { isMessageEntry } from './logic.ts'
 import { StartAction } from './refs.ts'
 
 export const userActions = ['start']
@@ -109,6 +110,8 @@ export const actions = {
       const entry = await tx.entry(answer)
       if (!entry || entry.conversationId !== source)
         throw new Error(`#${answer} is not a message of #${source}`)
+      // A thread forks at a message: a reset or an internal record has no line and no message action to lead back to it.
+      if (!isMessageEntry(entry)) throw new Error(`#${answer} is not a message of #${source}`)
       const closing = await closingEntry(tx, source, answer)
       const fork = await tx.forkConversation(source, closing, { ownership: { kind: 'ownerless' } })
       Object.assign(await tx.doc(host.metadata, fork.id), { title: 'Thread', label: 'thread' })
