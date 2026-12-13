@@ -4,7 +4,7 @@ title: Replace Side chat with Threads
 status: In progress
 assignee: []
 created_date: '2026-12-12T00:55:44Z'
-updated_date: '2026-12-13T21:40:54Z'
+updated_date: '2026-12-13T21:41:21Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -300,4 +300,20 @@ Decisions: the phone drawer does not reopen after a reload, because the panel re
 
 - `../assets/ULT-95.2/threads-desktop-1280.png`: the source, the line under its message, the panel with the thread and its close X, and the sidebar row.
 - `../assets/ULT-95.2/threads-phone-390.png`: the same at 390 px, where the panel is the shell's drawer.
+
+Correction to the Review section above: the second review is conversation #199023, not #200346.
+
+Review, #199023, range 0640b6d39..e05b9ca8d: NEEDS CHANGES
+- [P2] A pinned chat draws its thread rows twice, `extensions/sidebar/pinned.tsx`: fixed in `faab70f8a`, with a count assertion.
+- [P2] The click and the failed close have no check: fixed in `faab70f8a`.
+- [P3] Two imports of `sidebar/ui.tsx`: fixed in `faab70f8a`.
+- [P3] The `InFlight` test asserted a marker the row never writes: fixed in `faab70f8a` (`data-in-flight`).
+- [P3] The comment on the close: fixed in `faab70f8a`.
+- [P3] The mutation record is incomplete: the Mutation section above holds it, and the gap is stated.
+- [P3] Each row still rebuilds the source map: no change in this task. It is one memo per row over the conversation list, not a transcript walk; a shared cache is a follow-up if a long transcript shows it.
+- [P3] The screenshots were untracked and unnamed: they are in the Assets section, in the ledger checkout.
+
+Review, #199023, range e05b9ca8d..faab70f8a: not run. The reviewer's model reached its usage limit before a third round, and the fix range answers the two blocking findings and the P3 items above, each with its assertion in `faab70f8a`; `npx vp test extensions/threads/ extensions/sidebar/ extensions/coding-workflow/test/web/ test/web/` reports 113 files and 549 tests passed.
+
+A fresh `reviewer` may check `e05b9ca8d..faab70f8a` before this lands; the finding count is one duplicate render site and four small corrections.
 <!-- SECTION:NOTES:END -->
