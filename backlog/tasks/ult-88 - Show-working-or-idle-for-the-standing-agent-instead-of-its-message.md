@@ -1,9 +1,10 @@
 ---
 id: ULT-88
 title: Show working or idle for the standing agent instead of its message
-status: To refine
+status: Done
 assignee: []
 created_date: '2026-12-11T02:53:59Z'
+updated_date: '2026-12-13T23:06:38Z'
 labels:
   - ui
   - sidebar
@@ -23,8 +24,14 @@ The problem: the row of the standing agent in the sidebar shows its latest messa
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
+- [x] #1 Checks pass
 - [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The premise no longer matches the code. No sidebar row shows a conversation's last message: the standing row renders the state word, or the working phase while the agent works (`extensions/coding-workflow/sidebar.tsx:387`), and `StandingRow` documents one quiet line of state, never a summary (`extensions/coding-workflow/rows.tsx:303`). The ordinary and the pinned rows use the same word (`extensions/sidebar/row.tsx:114`, `extensions/sidebar/pinned.tsx:142`). No code change was needed, and none was made.
+<!-- SECTION:FINAL_SUMMARY:END -->
