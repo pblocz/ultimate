@@ -4,6 +4,7 @@ title: Decide the shared design of the tool-call cancel
 status: To refine
 assignee: []
 created_date: '2026-12-13T19:38:53Z'
+updated_date: '2026-12-13T19:38:59Z'
 labels:
   - tools
   - refactor
@@ -31,3 +32,9 @@ Open points for the refinement: whether a third waiting tool (the browser's `unt
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Filed from the refinement of ULT-115, which records the copy and its reason in its notes. The follow-up stays in the first status until its own refinement.
+<!-- SECTION:NOTES:END -->
