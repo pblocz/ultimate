@@ -4,7 +4,7 @@ title: The Info panel shows the project's context files, not the ones a branch l
 status: In progress
 assignee: []
 created_date: '2026-12-13T12:38:24Z'
-updated_date: '2026-12-13T15:39:00Z'
+updated_date: '2026-12-13T15:42:28Z'
 labels: []
 dependencies: []
 type: bug
@@ -196,6 +196,28 @@ Landing audit #26149 checked a9a243f: blocked.
 - extensions/subagents/test/subagents.test.ts: extra file. Same folder, not named by the Files list. Its two fakes return the new `{ skills, diagnostics }` shape.
 - test/skills.test.ts: extra file. Not in the Files list. It imports `skillRows` from `extensions/prompt/server.ts`, because the mapping left `server/system.ts`.
 - test/system-info.test.ts: extra file. Not in the Files list. It is the new fast test that criterion 8 asks for.
+
+---
+
+author: landing-audit
+created: 2026-12-13T15:42:28Z
+
+---
+
+Landing audit #26416 checked a9a243f: passed with findings.
+- Criterion 1: met. Audit #26149 checked commit a9a243f5 and no commit follows it. I re-read extensions/prompt/test/actions.test.ts at the tip: the fixture holds a user file, a project root that is not a repository, and a checkout with .git and AGENTS.md, and the case for conversation 3 asserts the user file, the project file, then the checkout's file, in that order.
+- Criterion 2: met. Audit #26149 checked commit a9a243f5 and no commit follows it. In the same file, the case for conversation 2 asserts equality with exactly the user file and the project file, in that order.
+- Criterion 3: met. Audit #26149 checked commit a9a243f5 and no commit follows it. extensions/info/test/web/sections.test.ts renders the section with a stubbed action and asserts three paths in order, the count, the copy title with the full path, `no AGENTS.md or CLAUDE.md` after an empty answer with no row before the answer, and the error text after a failure.
+- Criterion 4: met. Audit #26149 checked commit a9a243f5 and no commit follows it. actions.test.ts puts .pi/skills/inspect in the checkout, asserts `[['inspect', 'project']]` for the conversation in the checkout and an empty list for the project's conversation.
+- Criterion 5: met. Audit #26149 checked commit a9a243f5 and no commit follows it. actions.test.ts writes .pi/skills/broken/SKILL.md without a description and asserts one warning, `description is required`, with that path for the checkout's conversation, and no warning for the project's conversation.
+- Criterion 6: met. Audit #26149 checked commit a9a243f5 and no commit follows it. sections.test.ts asserts three skills in order with name, description and full path to copy, the header count, `extension · self · manual · overrides one`, `user · overrides 2`, `project` alone, `no skills` after an empty answer with no row before the answer, and one line per warning and per error.
+- Criterion 7: met. Audit #26149 checked commit a9a243f5 and no commit follows it. extensions/info/test/web/skill-picker.test.ts stubs useAction to answer two skills and useSystem to answer an object without skills, and the picker offers both names, then nothing before the answer arrives.
+- Criterion 8: met. Audit #26149 checked commit a9a243f5 and no commit follows it. test/system-info.test.ts opens extensionHarness over a temporary project with no server, asserts the real event first (project root and a non-empty extensions list), then asserts that contextFiles, skills and skillDiagnostics are absent.
+- Criterion 9: met. Audit #26149 checked commit a9a243f5 and no commit follows it. I re-read the diff: docs/settings.md and docs/extensions/server.md name the shown conversation's folder or `cwd` for the .pi/skills layer; docs/settings.md, extensions/info/README.md and extensions/prompt/README.md name that folder for the instruction files; the user, extension and project sources stay; docs/extensions/sdk.md and docs/testing.md remove the claim that the system event carries skills and context files.
+- extensions/subagents/server.ts: extra file. Not in the Files list. It reads `host.skills(cwd)`, whose return shape changed to `{ skills, diagnostics }`, so it must read `.skills`. Accepted: The override reason says the host's skills method must return the loader's diagnostics beside its skills, and the subagents action is the one other reader of that method. The diff shows only the `.skills` read, and no behaviour of that extension changes.
+- extensions/subagents/test/subagents.test.ts: extra file. Not in the Files list. Its two fake hosts returned the old array shape and must return the new shape. Accepted: The override reason says this test's fake hosts follow the same new shape. The diff shows the two fakes only.
+- test/skills.test.ts: extra file. Not in the Files list. It imported the loaded-skill mapping from `server/system.ts`, which moved to `extensions/prompt/server.ts` because an extension may not import `server/**` at runtime. Accepted: The override reason says the mapping moved to the extension that answers it because an extension may not import `server/` at runtime, and I confirmed that rule in `vite.config.ts`. The test imports the mapping from its new owner.
+- test/system-info.test.ts: extra file. Not in the Files list. It is the new fast test over the extension harness that criterion 8 requires, and no listed file fits that check. Accepted: The override reason says criterion 8 itself requires a fast test over the extension harness, the Files list names no test file for it, and no listed fast test file fits the check. Criterion 8 asks for exactly this check.
 
 ---
 <!-- COMMENTS:END -->
