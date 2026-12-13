@@ -4,7 +4,7 @@ title: The Info panel shows the project's context files, not the ones a branch l
 status: In progress
 assignee: []
 created_date: '2026-12-13T12:38:24Z'
-updated_date: '2026-12-13T15:51:10Z'
+updated_date: '2026-12-13T15:52:41Z'
 labels: []
 dependencies: []
 type: bug
@@ -234,6 +234,24 @@ created: 2026-12-13T15:51:10Z
 ---
 
 Landing audit #26871 checked 0df3a86: technical error, no verdict.
+
+---
+
+author: landing-audit
+created: 2026-12-13T15:52:41Z
+
+---
+
+Landing audit #27061 checked 0df3a86: passed.
+- Criterion 1: met. Commit 0df3a8663 changes extensions/prompt/test/actions.test.ts: the fixture holds a user file, a project root that is not a repository, and a checkout with .git and AGENTS.md, and the case for the checkout asserts the user file, the project file, then the checkout's file, in that order, through the relative helper `fixtureFiles`. The commit records a passing run of the fast suite with the lander's arrangement.
+- Criterion 2: met. In the same file at the tip, the case for the conversation in the project root asserts equality with exactly the user file and the project file, in that order. Commit 0df3a8663, which changed this file, records the fast suite passing.
+- Criterion 3: met. Audit #4 checked commit a9a243f and extensions/info/test/web/sections.test.ts did not change after it: three paths in order, the count in the header, the copy title with the full path, `no AGENTS.md or CLAUDE.md` after an empty answer, and the error text after a failure.
+- Criterion 4: met. Read at the tip in extensions/prompt/test/actions.test.ts: .pi/skills/inspect sits in the checkout, the conversation in the checkout answers `[['inspect', 'project']]`, and the project's conversation answers an empty list. The skill cases did not change in commit 0df3a8663.
+- Criterion 5: met. Read at the tip: .pi/skills/broken/SKILL.md has a name and no description, the checkout's conversation gets one warning with `description is required` and that path, and the project's conversation gets none. These cases did not change in commit 0df3a8663.
+- Criterion 6: met. Audit #4 checked commit a9a243f and extensions/info/test/web/sections.test.ts did not change after it: name, description and full path to copy, the header count, `extension · self · manual · overrides one`, `user · overrides 2`, `project` alone, `no skills` after an empty answer, and one line per warning and per error.
+- Criterion 7: met. Audit #4 checked commit a9a243f and extensions/info/test/web/skill-picker.test.ts did not change after it: useAction answers two skills, useSystem answers an object without skills, and the picker offers both names and nothing before the answer arrives. I read the stub of that file at the tip and it matches.
+- Criterion 8: met. Audit #4 checked commit a9a243f and test/system-info.test.ts did not change after it. It opens extensionHarness over a temporary project with no server, asserts the real event (project root, non-empty extensions list), then asserts that contextFiles, skills and skillDiagnostics are absent. I read it at the tip and it matches.
+- Criterion 9: met. Audit #4 checked commit a9a243f and the six documents did not change after it. I read the diff at the tip: docs/settings.md and docs/extensions/server.md name the shown conversation's folder or `cwd` for `.pi/skills`, docs/settings.md, extensions/info/README.md and extensions/prompt/README.md name that folder for the instruction files, the user, extension and project sources stay, and docs/extensions/sdk.md and docs/testing.md remove the claim that the system event carries skills and context files.
 
 ---
 <!-- COMMENTS:END -->
