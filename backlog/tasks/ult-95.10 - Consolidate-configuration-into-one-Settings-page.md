@@ -4,7 +4,7 @@ title: Consolidate configuration into one Settings page
 status: In progress
 assignee: []
 created_date: '2026-12-12T02:30:34Z'
-updated_date: '2026-12-13T16:42:49Z'
+updated_date: '2026-12-13T16:45:30Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -454,6 +454,42 @@ Landing audit #29308 checked 29642a2: blocked.
 - backlog/assets/ult-95.10/settings-page-phone-extensions-open.png: extra file. The Files list names no backlog/ path.
 - docs/extensions/server.md: extra file. The Files list names only docs/extensions/core-tier.md and docs/settings.md under docs/.
 - docs/subagents.md: extra file. The Files list does not name it.
+- extensions/info/README.md: extra file. The Files list does not name extensions/info/.
+
+---
+
+author: landing-audit
+created: 2026-12-13T16:45:30Z
+
+---
+
+Landing audit #29509 checked c758276: blocked.
+- Criterion 1: met. Audit #29308 checked 29642a2 and read extensions/settings/test/web/facet.test.ts: the id 'settings', the title, the sort after Memory, and the command showing it with no open row. cdfd57d5 does not touch extensions/settings/.
+- Criterion 2: met. Audit #29308 checked 29642a2. page.test.ts draws stub sections given out of order as models, agents, extensions and secrets, each with its title and summary. cdfd57d5 does not change that file.
+- Criterion 3: met. Audit #29308 checked 29642a2. page.test.ts renders one open section and one closed, replays the closed row's click, and renders again from the stored set. cdfd57d5 does not change that file.
+- Criterion 4: met. Audit #29308 checked 29642a2. page.test.ts and order.test.ts add only the closed section to the open set, mark the named row with the scroll request, and scroll once per request.
+- Criterion 5: met. Audit #29308 checked 29642a2. extensions/extensions/test/web/command.test.ts runs Extensions... with a stub context: showSurface receives 'settings', and the open set becomes ['extensions'].
+- Criterion 6: met. Audit #29308 checked 29642a2. extensions/models/test/web/commands.test.ts and extensions/subagents/test/web/command.test.ts each show 'settings' and open ['agents']. cdfd57d5 does not change the command test.
+- Criterion 7: met. Audit #29308 checked 29642a2. extensions/models/test/web/picker.test.ts replays the family row: 'settings' shows, 'agents' opens, and the picker closes.
+- Criterion 8: met. Audit #29308 checked 29642a2. onboarding/test/web/onboarding.test.ts, subagents/test/web/command.test.ts and extensions/test/web/command.test.ts each assert an empty panel list.
+- Criterion 9: met. Audit #29308 checked 29642a2. extensions/models/test/web/section.test.ts uses three stubbed providers: Anthropic with 'stored', OpenCode Go with 'env', OpenAI absent, and the row reads '2 logins' and '1 login'.
+- Criterion 10: met. Audit #29308 checked 29642a2. The same test replays Manage, which opens the dialog on anthropic, then Log in to a provider, which opens it on none.
+- Criterion 11: met. I checked this again because cdfd57d5 changes section.test.ts. It slices each family's rows between the family headings, asserts coordinator inside Default and not Review, asserts reviewer the other way, and puts a pinned definition after 'Own model' in no family's slice. The commit ran it: 11 tests pass.
+- Criterion 12: met. Audit #29308 checked 29642a2. extensions/extensions/test/web/section.test.ts asserts the decision with About this setup, the secrets line, the scope, the On and Available rows with source, layer and switch, and a core row's switch on and disabled.
+- Criterion 13: met. Audit #29308 checked 29642a2: the moved tests sit in extensions/extensions/test/ and extensions/codemode/ with their behaviour assertions, and they name extensions as the owner. cdfd57d5 moves no existing test.
+- Criterion 14: unmet. The definition form's submit is replayed by no fast test, and the branch's follow-up admits it is not done. No source records a pass on the base revision either.
+- Criterion 15: unmet. extensions/mcp/test/web/details.test.ts renders the point through Provided with mcp's registered facet, not the Extensions section's open row. The divergence and commit cdfd57d5 record the real-row test as not done.
+- Criterion 16: met. Audit #29308 checked 29642a2 and the six screenshots of commit 9cf2e8abc, and the user accepted the wrapped title and the 6 px gap. cdfd57d5 touches no screenshot and no settings file.
+- Criterion 17: met. Audit #29308 checked 29642a2: core-tier.md lists settings and extensions with their layer, why they are core and the moved point; the other named pages send no configuration task to a removed tab. cdfd57d5 changes no docs.
+- Criterion 18 (not in the task): unmet. The last reviewed range ends at 149cae39b, and 2c05114e1, 9c8c18c1a, 97884c087 and cdfd57d5 follow it. The P2 finding on criterion 15 has no result line in the review record.
+- backlog/assets/ult-95.10/settings-page-all-closed.png: extra file. The Files list names no backlog/ path.
+- backlog/assets/ult-95.10/settings-page-models-open.png: extra file. The Files list names no backlog/ path.
+- backlog/assets/ult-95.10/settings-page-agents-open.png: extra file. The Files list names no backlog/ path.
+- backlog/assets/ult-95.10/settings-page-extensions-open.png: extra file. The Files list names no backlog/ path.
+- backlog/assets/ult-95.10/settings-page-phone-390.png: extra file. The Files list names no backlog/ path.
+- backlog/assets/ult-95.10/settings-page-phone-extensions-open.png: extra file. The Files list names no backlog/ path.
+- docs/extensions/server.md: extra file. The Files list names only docs/extensions/core-tier.md and docs/settings.md under docs/.
+- docs/subagents.md: extra file. The Files list does not name this file.
 - extensions/info/README.md: extra file. The Files list does not name extensions/info/.
 
 ---
