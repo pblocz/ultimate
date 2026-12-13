@@ -4,7 +4,7 @@ title: Add a settings flag to enable the landing queue
 status: In progress
 assignee: []
 created_date: '2026-12-13T20:57:43Z'
-updated_date: '2026-12-13T21:35:06Z'
+updated_date: '2026-12-13T22:12:01Z'
 labels:
   - lander
   - workspaces
@@ -133,4 +133,56 @@ Refinement review, run by the `refinement-review` agent with the default model (
 - The milestone placement (minor). Fixed: recorded above.
 - Documents outside the extension (answered). No change: `docs/worktrees.md` describes no moved-target retry. The user then asked for `docs/settings.md` to carry the flag too, so that page is in the Files list with criterion 13.
 - Mutation note: the dispatch lines in the phase are reached only by the extra e2e case, so the mutation run may report them as no coverage. The commit message names that test.
+
+Implementation, branch ultimate/07e051-31971, commits fc14530a5, 3f4c17db1, 6fd01cebd (worktree /home/pabz/.ultimate/projects/ultimate-f09dc45e/worktrees/31971, base 0dfe09021).
+
+What changed, and where:
+- extensions/workspaces/lander.ts: `landerSettings` reads `lander.queue`, a boolean that defaults to true and is refused with `lander.queue must be true or false` otherwise. The landing decision and its Git work moved out of the `land` phase into the exported `landTarget` step (`LandInput`, `LandStep`); the report text moved into `landedText`, `movedLine` and `reportOf`. With the queue off, `movedTarget` merges the arrived commits into the checked merge in the lander's checkout and fast-forwards the target to that commit. The phase dispatches the step's result, logs the step `landing on the moved target` and builds the landed record. The `land` phase reads the lander checkout path each attempt, so a resumed attempt can merge in it.
+- extensions/workspaces/types.ts: `Landed.arrived`, the count of target commits a landing joined, left out when none arrived.
+- extensions/workspaces/README.md: `lander.queue` in step 5 with both cases, the settings line with all three keys, `arrived` in the landed record.
+- docs/settings.md: the flag in the lander example and a paragraph with its default and the off state.
+- extensions/workspaces/test/lander.test.ts (new): the landing step over temporary Git repositories.
+- extensions/workspaces/test/lander-watchdog.test.ts: the two `lander.queue` parse tests, next to the other `landerSettings` tests.
+- extensions/workspaces/test/e2e/workspaces-integration.test.ts: one integration case that lands with the queue off while a check runs and another writer commits on the target.
+
+Drift from the approved plan, and why:
+- The moved-target report line is `<target> moved during the checks: <n> commits arrived; no check ran again.` The plan's text was `<n> commits arrived on <target> during the checks; no check ran again.` Criterion 10 asks the report to say that the target moved, so the line says it.
+- The settings examples show `"queue": true`, the default, so a reader does not take the non-default as the recommended value. Criterion 12 and 13 still name the key, its default and the off state in the prose.
+- The landed record carries `arrived`, so a resumed landing reports the moved-target line too; the plan only named the record's `base`. The landing card gains no field.
+- Two fast tests and one `LandStep` result cover cases the plan did not name: a target that was rewritten under the checks starts the attempt again (otherwise the landing puts the removed commits back), a merge of the arrived commits that fails with no conflicting path reports its own failure, and a crash replay of an unrecorded landing (the merge commit, or another commit or merge on top of it).
+- The two parse tests live in test/lander-watchdog.test.ts, not in the new test file, so they can fail on their assertions on the base revision instead of failing at a missing export.
+
+Evidence, by criterion:
+1. `pnpm test extensions/workspaces/test/lander-watchdog.test.ts -t "turns the landing queue on unless the settings turn it off"`: on 0dfe09021 it fails with `expected undefined to be true`; on 6fd01cebd it passes (`landerSettings({}).queue` true, `{ lander: {} }` true, `{ queue: true }` true, `{ queue: false }` false).
+2. `-t "refuses a lander.queue that is not a boolean, naming it"`: on 0dfe09021 it fails with `expected [Function] to throw an error`; on 6fd01cebd it passes for `queue: "yes"` and `queue: 1` with a message naming `lander.queue`.
+3. `test/lander.test.ts > lands an unmoved target as today, with the queue on and with it off`: both settings values land at the checked merge, the target moves to it, and a second call reports the same landing.
+4. `> starts the attempt again on a moved target, with the queue on`: `{ result: 'again' }`, and the target stays at the arrived commit.
+5. `> lands on a moved target with the queue off, without a new attempt`: `landed` with `base` = the arrived tip and `arrived: 1`; the target moves to the landing, which holds both the arrived tip and the submitted tip; both files are in the checkout. The step runs once, so no check can run again.
+6. `> lands on a moved target with the queue off, without a new attempt`: the target branch moves to a commit whose history holds the arrived tip, and both `work.txt` and `arrived.txt` are in its tree and in the checkout. The merge commit's message is `Merge main into <tip>` with the `Ultimate-Conversation: 7` trailer.
+7. `> leaves the target where it was when an arrived commit conflicts with the submission`: `{ result: 'conflict', paths: ['base.txt'] }`, and `refs/heads/main` is not moved.
+8. `> starts the attempt again when the target moves again before the fast-forward, with the queue off`: a `post-merge` hook commits on the target during the landing's merge; the step reports `again`, the target is at the other writer's commit, and no submission file is left in the checkout.
+9. `> starts the attempt again when the submission changes a submodule, with the queue off` (`subs` non-empty) and `> starts the attempt again when an arrived commit moves a submodule pointer, with the queue off` (the added, changed and removed pointer forms): both `again`, target not moved.
+10. `> reports a landing on a moved target: it moved, how many commits arrived, and no check ran again`: the exact report text of a landing with `arrived: 3`, plus the three facts and the singular `1 commit arrived`.
+11. `> lists only the submission in a landing on a moved target`: `commits: ['<tip> change work.txt']` and `paths: ['work.txt']`, so the arrived commit is in neither.
+12. `extensions/workspaces/README.md` step 5 names both cases of the setting, the settings line names `checks`, `push` and `queue` and says `queue` is on unless it is `false`, and the landed-record line names `arrived`.
+13. `docs/settings.md` shows `"queue": true` in the lander example, and the paragraph after it gives the default and the off state.
+14. Review sections below.
+
+Checks:
+- `pnpm test extensions/workspaces/`: 8 files, 55 tests passed.
+- `pnpm test:e2e extensions/workspaces/test/e2e/workspaces-integration.test.ts`: 130 passed, 1 failed. The failure is `does not note the root about its own submission`, which also fails on 0dfe09021 with the same message, so it is not this change. The new case, `lands a target that moved during the checks without a new check, with the queue off`, passes.
+- `pnpm check`: passes (formatting, lint, types, the extension dependency graph and the Pi couplings).
+- Mutation: `pnpm test:mutation --mutate` the changed ranges of extensions/workspaces/lander.ts `--testFiles extensions/workspaces/test/lander.test.ts,extensions/workspaces/test/lander-watchdog.test.ts --ignoreStatic`: 157 killed, 5 survived, 111 no coverage, 0 errors. Survivors: the `^` anchor of `pointerChange`'s regex (every `git diff --raw` line satisfies it with or without the anchor); the two arguments of the best-effort `git merge --abort` after a conflict (its failure is swallowed on purpose and the next attempt resets the checkout); `inside(sub)` and the `'; '` separator of the put-back message, in the submodule fast-forward path the fast suite builds no submodule repository for, which the e2e submodule suite covers. No coverage: the same submodule fast-forward path, and the land phase's dispatch lines, which only the new e2e case reaches (the commit messages name it).
+
+Review, #33308, range 0dfe09021..fc14530a5: NEEDS CHANGES
+- [P2] A target that moved backwards or was rewritten gets landed, putting removed commits back, movedTarget, fixed in 3f4c17db1 (the attempt starts again unless the checks' base is still in the target's history; new test).
+- [P2] The crash replay wrote a `landed` record whose `base` equalled its `sha`, fixed in 3f4c17db1 (the replay reads the landed merge commit's parents and records the landing the stopped attempt would have; three new tests).
+- [P3] A merge that failed without a conflict was reported as a conflict with no paths, fixed in 6fd01cebd (its own `failed` result and report text).
+- [P3] The recorded failing run did not match the committed test file, fixed in 3f4c17db1 (the parse tests moved to test/lander-watchdog.test.ts; the base runs are recorded above).
+- [P3] The mutation reasons claimed that no test could observe the two submodule-path survivors, fixed in 3f4c17db1 (the reasons now name the e2e suite as their cover).
+- [P3] README step 5 said the setting decides the submodule cases, fixed in 3f4c17db1.
+Decisions: the conflict report keeps today's text `it conflicts with <target> in`, as the plan says; the settings examples show the default value. No user decision was needed.
+
+Review follow-up, #33308, range fc14530a5..3f4c17db1: APPROVED. Both P2 findings fixed; the earlier P3s fixed or recorded.
+Review follow-up, #33308, range 3f4c17db1..6fd01cebd: APPROVED. The two remaining P3 findings fixed, no new findings. The review now covers 0dfe09021..6fd01cebd.
 <!-- SECTION:NOTES:END -->
