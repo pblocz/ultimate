@@ -4,7 +4,7 @@ title: Shorten onboarding to Get ready
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:58:53Z'
-updated_date: '2026-12-13T03:28:35Z'
+updated_date: '2026-12-13T04:19:11Z'
 labels: []
 milestone: m-7
 dependencies:
@@ -211,4 +211,6 @@ Two passes of the `refinement-review` subagent. Each finding, its result, and th
 - Files outside the list keep stale instructions: fixed. `extensions/setup/server.ts`, `extensions/lineage/README.md`, `.ultimate/README.md`, `extensions/README.md`, `extensions/messages/README.md`, `extensions/side-chat/server.ts` and its README joined the Files list.
 - What Continue opens without a standing @ultimate: no change. It leaves the view where it is and still records the run; it is a choice in the plan.
 - The parent repository's `docs/agent-core.md`: no change. It is a non-goal; the parent checkout records it after this lands.
+
+probe
 <!-- SECTION:NOTES:END -->
