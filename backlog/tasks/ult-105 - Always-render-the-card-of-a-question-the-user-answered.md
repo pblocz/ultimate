@@ -4,7 +4,7 @@ title: Always render the card of a question the user answered
 status: To refine
 assignee: []
 created_date: '2026-12-12T23:50:35Z'
-updated_date: '2026-12-13T00:12:30Z'
+updated_date: '2026-12-13T00:24:30Z'
 labels:
   - ui
   - messages
@@ -68,4 +68,8 @@ Refinement in progress, #163590.
 **Cause (found in the code and the running app).** An answered message has two drawings: questions' answered card (`MessageAnswered`, `extensions/questions/card.tsx`) and messages' plain reply block (`AttachedAnswer`, `extensions/messages/cards.tsx`), which is meant to draw when the card draws nothing. The plain block can never draw. `Provided` (`web/src/app/boundary.tsx`) calls the provider and passes its result, a React element, to the caller. That element is never `undefined`, so `card ?? plainBlock` never takes the fallback. `MessageAnswered` returns `null` when the reply names no question, so the region is empty. Live proof: in #160789 the bodies of cards 1942, 1945, 1949 and 1951 (`data-ui="message-card-body"`) have no children, and the page has no `[data-answered-card]` element and no `[data-compact-answer]` element. The stored log holds the replies, for example message 1953 with the text `Yes.` and `re: 1951`. The design is documented and correct in `extensions/messages/README.md` ("keeps a plain reply that names no question"); the code does not meet it.
 
 **User decision: the fix also covers a message that asked no question.** The same mechanism hides the reply to a message without questions. The user chose to include it in ULT-105 rather than a follow-up task (answer to card, #163590).
+
+Refinement in progress, #163590.
+
+**User decision: the stored card says `skipped` for a question with no answer when the card was sent, and keeps `not answered` when the card was dismissed** (answer to card, #163590). Reason: the card then reads what the 3-second summary read while sending, and a dismissed card never had an answer sent.
 <!-- SECTION:NOTES:END -->
