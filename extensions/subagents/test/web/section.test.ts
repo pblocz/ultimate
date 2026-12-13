@@ -222,7 +222,9 @@ it('opens the definition its row names', () => {
   state.opened.length = 0
   renderToStaticMarkup(h(AgentsOverview))
   const row = state.records.find(
-    (item) => typeof item.props.onClick === 'function' && textOf(item.props.children).includes('coordinator'),
+    (item) =>
+      typeof item.props.onClick === 'function' &&
+      textOf(item.props.children).includes('coordinator'),
   )
   expect(row, 'no coordinator row').toBeDefined()
   ;(row!.props.onClick as () => void)()

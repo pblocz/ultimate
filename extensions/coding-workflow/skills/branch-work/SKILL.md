@@ -75,4 +75,18 @@ Before you finish, write the report: the result, verified checks or sources, and
 
 When the branch changes code and submits a worktree, follow `extensions/workspaces/README.md` and `docs/worktrees.md`. Do not mutate the user's checkout or push from the branch. A landing report includes what landed and any divergence.
 
+## When the landing gate blocks
+
+Before you submit, record the evidence, every change of plan, and every user decision where the gates read them, such as the task notes. Then a gate has what it needs, and no override is necessary.
+
+A gate that blocks a submit names each finding and its reason. Fix the causes. Do not work around the gate.
+
+1. Read every finding and the fix that the gate gives for it.
+2. Fix each cause with a commit or a notes edit.
+3. If a finding needs a decision that you cannot make, ask the user. Record the answer where the gate reads it, such as the task notes.
+4. Do not make a commit only to get a new tip.
+5. Do not start a gate's audit or check by hand to read its verdict.
+6. Submit the same tip again only when something that the gate reads changed, such as the task notes, or after a technical error or an error of the gate itself.
+7. Do not use `override` for a finding that a record can settle. Use it only for a block that cannot be fixed before the landing: record the user's decision first, then submit the same tip with `override` and name that recorded decision in the reason.
+
 If work finishes without a landing and `conclude` is offered, use it with `wake: true`.

@@ -708,6 +708,31 @@ describe('the landing audit definition', () => {
     expect(definition).toContain('Do not call `ultimate.action`')
   })
 
+  it('counts a user decision in the task notes as meeting a criterion, without an override', async () => {
+    const { definition } = await read()
+    expect(definition).toContain(
+      "A criterion is also met when the task notes record the user's decision to land without its evidence",
+    )
+    expect(definition).toContain('A decision that only the branch states, or only the override reason states, is not a user decision')
+    expect(definition).toContain(
+      "unless the task notes record the user's decision to land before it is proved",
+    )
+    expect(definition).toContain('Quote that note in the reason')
+    // Neither a user decision nor an override skips the review criterion, wherever it appears; one review finding can
+    // still be settled by a user decision.
+    expect(definition).toContain(
+      'This rule does not apply to the review criterion: the criterion that asks for a recorded code review, whether the task lists it or your instructions add it',
+    )
+    expect(definition).toContain('A `user decision:` line can still settle one finding of the review')
+    expect(definition).toContain('Do not accept an unmet review criterion')
+    // The example shows a criterion met by a recorded user decision, quoted, and no override that marks it.
+    expect(definition).toContain(
+      '"reason": "The task notes hold `user decision: land now, check the deployed host after the landing`."',
+    )
+    expect(definition).not.toContain('The branch explains it in an override reason')
+    expect(definition).not.toContain('The override reason says the check can run only after the landing')
+  })
+
   it('asks for the decision and its rule, and numbers an added criterion after the last one', async () => {
     const { definition } = await read()
     expect(definition).toContain('"decision": "block"')

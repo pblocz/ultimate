@@ -21,14 +21,7 @@ import { Kbd } from '@/components/ui/kbd'
 import { api, cn, errorMessage, useDialog, useUltimate } from '@/sdk'
 import { familyTitle } from '@ultimate/lib/families.ts'
 import { openSettings } from '@ultimate/ext/settings/ui.tsx'
-import {
-  FamilyDot,
-  familyOf,
-  modelIdOf,
-  runsOn,
-  thinkingOf,
-  useFamilies,
-} from './families.tsx'
+import { FamilyDot, familyOf, modelIdOf, runsOn, thinkingOf, useFamilies } from './families.tsx'
 import type { FamilyView } from './refs.ts'
 import {
   authLabel,

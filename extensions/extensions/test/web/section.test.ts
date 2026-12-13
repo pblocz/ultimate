@@ -98,7 +98,9 @@ vi.mock('@/sdk', async () => {
     useUltimate: hooks.useUltimate,
   }
 })
-vi.mock('@ultimate/ext/secrets/ui.tsx', () => ({ ListAction: { name: 'list', extension: 'secrets' } }))
+vi.mock('@ultimate/ext/secrets/ui.tsx', () => ({
+  ListAction: { name: 'list', extension: 'secrets' },
+}))
 
 const { ExtensionsSection } = await import('../../panel.tsx')
 const { useExtensionsSection } = await import('../../web.tsx')
@@ -141,8 +143,20 @@ state.setup = {
   adds: { agents: ['y'], skills: [], extensions: [], replaces: [], enable: [], disable: [] },
 }
 state.described = [
-  { name: 'activity', source: 'builtin', enabled: true, layer: 'default', readme: 'The activity tab.' },
-  { name: 'agent', source: 'builtin', enabled: true, layer: 'default', readme: 'The agent surface.' },
+  {
+    name: 'activity',
+    source: 'builtin',
+    enabled: true,
+    layer: 'default',
+    readme: 'The activity tab.',
+  },
+  {
+    name: 'agent',
+    source: 'builtin',
+    enabled: true,
+    layer: 'default',
+    readme: 'The agent surface.',
+  },
   { name: 'cloud', source: 'builtin', enabled: false, layer: 'default', readme: 'Backups.' },
 ]
 
@@ -181,7 +195,11 @@ it('groups every extension by state, with its source, its layer and its switch',
 it('reads how many are on in the section row, before and after system info', () => {
   function Summary() {
     const section = useExtensionsSection()
-    return createElement('span', null, `${section.id} ${section.title} ${section.summary ?? 'none'}`)
+    return createElement(
+      'span',
+      null,
+      `${section.id} ${section.title} ${section.summary ?? 'none'}`,
+    )
   }
   expect(renderToStaticMarkup(createElement(Summary))).toContain(
     'extensions Extensions 2 on · 1 available',
@@ -196,7 +214,7 @@ it('reads how many are on in the section row, before and after system info', () 
   }
 })
 
-it('keeps its open rows under a key of its own, not the page\'s', () => {
+it("keeps its open rows under a key of its own, not the page's", () => {
   state.uiKeys.length = 0
   renderToStaticMarkup(createElement(ExtensionsSection))
   // The page keys its section rows under `open`; a section body is drawn in the page's context, so the section must
@@ -218,9 +236,7 @@ it('opens the Secrets panel on the surface that holds it', () => {
         String((child as { props?: { children?: unknown } }).props?.children).includes('Secrets'),
     )
   // The line is a button; its click asks for the Secrets panel, which only the Agent surface shows.
-  const node = state.records.find(
-    (item) => item.type === 'button' && control(item.props.children),
-  )
+  const node = state.records.find((item) => item.type === 'button' && control(item.props.children))
   expect(node, 'no Secrets line').toBeDefined()
   ;(node!.props.onClick as () => void)()
   expect(state.surfaces).toEqual(['agent'])
@@ -230,7 +246,10 @@ it('opens the Secrets panel on the surface that holds it', () => {
 it('ties each value to its own row', () => {
   const markup = renderToStaticMarkup(createElement(ExtensionsSection))
   // Each row sits in the group its state names: an enabled one under On, a disabled one under Available.
-  const on = markup.slice(markup.indexOf('aria-label="On"'), markup.indexOf('aria-label="Available"'))
+  const on = markup.slice(
+    markup.indexOf('aria-label="On"'),
+    markup.indexOf('aria-label="Available"'),
+  )
   const available = markup.slice(markup.indexOf('aria-label="Available"'))
   expect(on).toContain('>activity<')
   expect(on).toContain('>agent<')

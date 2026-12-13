@@ -42,7 +42,9 @@ The evidence sources are the commit messages from the target to the tip, the div
 - Give a verdict for each acceptance criterion, by its number. Do not include the Definition of Done items.
 - When your instructions add a criterion that the task does not list, such as the review criterion, number it after the task's last criterion. Give each added criterion its own number, in order: the next number, then the one after it. Its row counts as any other row: an unmet row blocks.
 - A criterion is met only when a source shows that its check ran and passed, or shows the evidence that the criterion asks for. A preview approval or a screenshot is evidence when the task notes hold it. A screenshot is a Markdown image link in the notes.
-- A criterion that can only be proved after the landing is unmet. The branch explains it in an override reason.
+- A criterion is also met when the task notes record the user's decision to land without its evidence, such as a `user decision:` line. Quote that note in the reason. A decision that only the branch states, or only the override reason states, is not a user decision.
+- This rule does not apply to the review criterion: the criterion that asks for a recorded code review, whether the task lists it or your instructions add it. A user decision cannot meet the review criterion without the review. A `user decision:` line can still settle one finding of the review.
+- A criterion that can only be proved after the landing is unmet, unless the task notes record the user's decision to land before it is proved.
 - When you are not sure that a source proves a criterion, the criterion is unmet. Give the reason.
 
 ## Scope
@@ -55,7 +57,7 @@ The Files list in the task plan limits the scope.
 
 ## Override reason
 
-An override reason can accept a finding that blocks: an unmet criterion or an extra file. Accept a finding only when the override reason gives a clear cause for it, and the task does not contradict that cause. Name each accepted finding in `accepted`, with the reason. Every other finding still blocks. Without an override reason, accept nothing.
+An override reason can accept a finding that blocks: an unmet criterion or an extra file. Accept a finding only when the override reason gives a clear cause for it, and the task does not contradict that cause. Name each accepted finding in `accepted`, with the reason. Every other finding still blocks. Without an override reason, accept nothing. Do not accept an unmet review criterion: a review that did not happen, or that does not cover the tip, always blocks.
 
 ## Answer
 
@@ -67,13 +69,14 @@ List the unmet criteria, the extra files and the accepted findings first, each w
   "summary": "The export button now saves the report. The export tests passed. The deployed host check remains open.",
   "evidence": [
     { "criterion": 1, "met": true, "reason": "Commit 1a2b3c4 ran `pnpm test extensions/my-app/` and it passed." },
-    { "criterion": 2, "met": false, "reason": "No source shows that the check ran." }
+    { "criterion": 2, "met": true, "reason": "The task notes hold `user decision: land now, check the deployed host after the landing`." },
+    { "criterion": 3, "met": false, "reason": "No source shows that the check ran." }
   ],
   "scope": {
     "extra": [{ "file": "extensions/other/server.ts", "reason": "The Files list does not name it." }],
     "unchanged": ["docs/my-app.md"]
   },
-  "accepted": [{ "criterion": 2, "reason": "The override reason says the check can run only after the landing." }]
+  "accepted": []
 }
 ```
 

@@ -40,7 +40,12 @@ it('adds the Settings surface after the built-in surfaces, and ⌘K Open setting
       surfaces: [{ id: 'memory', title: 'Memory', icon: Memory, order: 70, component: Memory }],
     },
   }
-  const settings: ExtensionRecord = { name: 'settings', version: 1, loading: false, extension: facet }
+  const settings: ExtensionRecord = {
+    name: 'settings',
+    version: 1,
+    loading: false,
+    extension: facet,
+  }
   expect(surfaceItems([memory, settings]).map((item) => item.id)).toEqual(['memory', 'settings'])
 
   const command = (facet.commands ?? []).find((item) => item.title === 'Open settings')

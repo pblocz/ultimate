@@ -74,13 +74,10 @@ export function openSettings(actions: Pick<UltimateActions, 'showSurface'>, id?:
 
 /** The request the page handles: it re-renders when a command asks for a section. */
 export function useSectionRequest(): SectionRequest {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener)
-      return () => {
-        listeners.delete(listener)
-      }
-    },
-    sectionRequest,
-  )
+  return useSyncExternalStore((listener) => {
+    listeners.add(listener)
+    return () => {
+      listeners.delete(listener)
+    }
+  }, sectionRequest)
 }

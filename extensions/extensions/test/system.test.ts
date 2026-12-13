@@ -43,9 +43,11 @@ it('applies the choice to the running system: its setup, its skills and its own 
   const enabled = (name: string) =>
     server.extensions.info().find((entry) => entry.name === name)?.enabled
   const skill = () =>
-    projectSkills({ projectRoot, userHome: home }, projectRoot, server.extensions.info()).skills.some(
-      (entry) => entry.name === 'local-skill',
-    )
+    projectSkills(
+      { projectRoot, userHome: home },
+      projectRoot,
+      server.extensions.info(),
+    ).skills.some((entry) => entry.name === 'local-skill')
   try {
     // Undecided: the project's settings, skills and extension are not live.
     expect(server.system().project).toMatchObject({ config: true, decision: null, settings: {} })

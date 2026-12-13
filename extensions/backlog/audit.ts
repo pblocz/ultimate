@@ -242,6 +242,14 @@ export function parseAudit(answer: string, criteria: number[], override = false)
   }
 }
 
+/** How the branch fixes each kind of blocking finding: the block message prints it after the reason. */
+export const FIX = {
+  criterion:
+    'add the evidence that the criterion asks for, in a commit or the task notes. If it cannot be met before the landing, ask the user and record the decision in the task notes.',
+  file: 'if the file belongs to the change, ask the user to approve the scope change and record it in the task notes. If not, remove the change to the file.',
+  decision: "none in the branch; the audit's answer disagrees with itself. Submit again.",
+}
+
 /** The subject of the finding that a disagreement between the agent's decision and the code's gives. */
 export const DECISION_SUBJECT = 'Decision'
 
@@ -273,7 +281,7 @@ export function decide(verdict: AuditVerdict, overrideReason?: string) {
     if (why) {
       acceptedCriteria.set(row.criterion, why)
       passing.push({ ...finding, accepted: why })
-    } else blocking.push(finding)
+    } else blocking.push({ ...finding, fix: FIX.criterion })
   }
   for (const { file, reason } of verdict.scope.extra) {
     const finding = { subject: file, reason: `Not in the Files list: ${reason}` }
@@ -281,7 +289,7 @@ export function decide(verdict: AuditVerdict, overrideReason?: string) {
     if (why) {
       acceptedFiles.set(file, why)
       passing.push({ ...finding, accepted: why })
-    } else blocking.push(finding)
+    } else blocking.push({ ...finding, fix: FIX.file })
   }
   for (const file of verdict.scope.unchanged)
     passing.push({ subject: file, reason: 'In the Files list, but the submit does not change it.' })
@@ -290,7 +298,8 @@ export function decide(verdict: AuditVerdict, overrideReason?: string) {
     verdict.decision === computed
       ? undefined
       : `The audit decided ${verdict.decision}, but its findings give ${computed}.`
-  if (disagreement) blocking.push({ subject: DECISION_SUBJECT, reason: disagreement })
+  if (disagreement)
+    blocking.push({ subject: DECISION_SUBJECT, reason: disagreement, fix: FIX.decision })
   return {
     blocking,
     passing,
@@ -303,8 +312,8 @@ export function decide(verdict: AuditVerdict, overrideReason?: string) {
 export type Decided = ReturnType<typeof decide>
 
 /** One finding as a line of a block message or a note. */
-const line = ({ subject, reason, accepted }: AuditFinding) =>
-  `- ${subject}: ${reason}${accepted ? ` Accepted: ${accepted}` : ''}`
+const line = ({ subject, reason, accepted, fix }: AuditFinding) =>
+  `- ${subject}: ${reason}${accepted ? ` Accepted: ${accepted}` : ''}${fix ? ` Fix: ${fix}` : ''}`
 
 export function blockMessage(task: string, audit: number, blocking: AuditFinding[]) {
   return [

@@ -86,13 +86,8 @@ vi.mock('@/components/ui/command', () => ({
   CommandEmpty: () => null,
   CommandGroup: ({ children }: { children: unknown }) => children,
   CommandInput: () => null,
-  CommandItem: ({
-    children,
-    onSelect,
-  }: {
-    children: unknown
-    onSelect?: () => void
-  }) => h('button', { onClick: onSelect, type: 'button' }, children as ReactNode),
+  CommandItem: ({ children, onSelect }: { children: unknown; onSelect?: () => void }) =>
+    h('button', { onClick: onSelect, type: 'button' }, children as ReactNode),
   CommandList: ({ children }: { children: unknown }) => children,
 }))
 

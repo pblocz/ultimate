@@ -4,7 +4,7 @@ title: Replace Side chat with Threads
 status: To refine
 assignee: []
 created_date: '2026-12-12T00:55:44Z'
-updated_date: '2026-12-13T16:18:55Z'
+updated_date: '2026-12-13T16:59:11Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -51,4 +51,12 @@ Refinement in progress, #19959. **Sidebar row, decided by the user:** a thread i
 Refinement in progress, #19959. **Branch routing, decided by the user:** a thread owns the branches it starts, as upstream does. A branch started in a thread records the thread as its starter, so its reports reach the thread. Rejected: the source owning everything.
 
 **Guiding principle, stated by the user:** a thread is an ordinary conversation with a special UI; avoid special and magic behaviour as much as possible. Consequences I take from it: no identity rewrite (`lib/acting-as.ts` goes with side chat), no `root` document field, no walk up to the source when a thread is concluded. A report to a concluded thread resumes it, as any input resumes any concluded conversation. Upstream's `source`-based handover (`ownerIn`, `extensions/conversations/projection.ts:22-33`) is the behaviour this principle removes. A thread's own `Thread` document holds `{source, at}` only, for the sidebar rows and the line under the source message.
+
+Refinement in progress, #19959. **Source notes, decided by the user:** none. The line under the source message is the only trace of a thread in its source; no `threads.note` entries and no reactors on branch starts or landings. This replaces the "one-line notes" part of the earlier ending decision. Rejected: a line on close only, and all four notes.
+
+**Stored side chats, decided by the user:** leave them in storage. No migration and no label rewrite. After side chat goes, no UI reaches the 28 stored side chats; they stay readable with `ultimate.entries` and `ultimate.search`. Rejected: rewriting their label so they show as threads, and deleting them.
+
+**Storage of a thread, taken from the principle:** no document of its own. `forkConversation` already writes `branchOf: {conversationId, at}` on the fork (`extensions/conversations/test/conversations.test.ts:178`), and the conversations' concluded set already records a closed conversation. A thread is a conversation with `label: 'thread'`, its fork origin and an ordinary title, and it names itself to the sidebar's `Unlisted` point as side chat does today.
+
+Refinement in progress, #19959. **Composer mode, decided by the user:** this task includes the `Thread` composer mode. It reuses the core's `ComposerModes` point, where side chat's mode lives today (`useSideChatMode` in `extensions/side-chat/web.tsx:60-107`), and `ModeSwitch` (`web/src/app/composer.tsx:299-322`) draws it beside `Normal` and `Branch`. Its `send` forks the thread at the source's last finished answer and opens the panel. No core web change and no new slot. I first proposed the follow-up because I thought it needed a `composer.top` slot as upstream uses; the user corrected that the mode row already exists. Rejected: leaving the mode to a follow-up task.
 <!-- SECTION:NOTES:END -->

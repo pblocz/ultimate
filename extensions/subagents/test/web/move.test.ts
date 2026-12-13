@@ -85,7 +85,7 @@ it('saves the definition on the new family, with no model pin', async () => {
   expect(form).toContain('"family":"review"')
   expect(form).not.toContain('"model":"faux')
   // The pin is dropped: the saved form carries no model.
-  expect(form.includes('"model":null') || form.includes('"model":""') || !form.includes('"model"')).toBe(
-    true,
-  )
+  expect(
+    form.includes('"model":null') || form.includes('"model":""') || !form.includes('"model"'),
+  ).toBe(true)
 })

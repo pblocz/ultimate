@@ -80,9 +80,7 @@ export function AgentsOverview() {
           Each family heads the definitions and features that run on it.
         </p>
         {errors.length > 0 && (
-          <span className="shrink-0 font-mono text-[11px] text-error">
-            {errors.length} invalid
-          </span>
+          <span className="shrink-0 font-mono text-[11px] text-error">{errors.length} invalid</span>
         )}
         <AddFamily view={families} />
         <Button

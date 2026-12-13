@@ -13,7 +13,7 @@ import { exec } from '@ultimate/lib/exec.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { temp } from '@ultimate/test/helpers.ts'
 import { describe, expect, it, vi } from 'vitest'
-import { auditGate, blockMessage, decide, noteText, parseAudit } from '../audit.ts'
+import { auditGate, blockMessage, decide, FIX, noteText, parseAudit } from '../audit.ts'
 import backlogExtension, {
   actions,
   backlogTool,
@@ -1034,7 +1034,7 @@ describe('Backlog landing audit', () => {
       accepted: [],
     }
     expect(decide(verdict).blocking).toEqual([
-      { subject: 'Criterion 3 (not in the task)', reason: 'No review covers the tip.' },
+      { subject: 'Criterion 3 (not in the task)', reason: 'No review covers the tip.', fix: FIX.criterion },
     ])
   })
 
@@ -1044,10 +1044,10 @@ describe('Backlog landing audit', () => {
       parseAudit(block({ ...clean, decision: 'block', evidence: [...clean.evidence, review] }), [1, 2]),
     )
     expect(blocked.blocking).toEqual([
-      { subject: 'Criterion 3 (not in the task)', reason: 'No review covers the tip.' },
+      { subject: 'Criterion 3 (not in the task)', reason: 'No review covers the tip.', fix: FIX.criterion },
     ])
     expect(blockMessage('TASK-1', 41, blocked.blocking)).toContain(
-      '- Criterion 3 (not in the task): No review covers the tip.',
+      `- Criterion 3 (not in the task): No review covers the tip. Fix: ${FIX.criterion}`,
     )
     const accepted = {
       ...clean,
@@ -1069,6 +1069,7 @@ describe('Backlog landing audit', () => {
     const disagreement = (said: string, computed: string) => ({
       subject: 'Decision',
       reason: `The audit decided ${said}, but its findings give ${computed}.`,
+      fix: FIX.decision,
     })
     // The agent says block, and no finding blocks: the gate blocks on the disagreement alone.
     expect(decide(parseAudit(block({ ...clean, decision: 'block' }), [1, 2])).blocking).toEqual([
@@ -1080,15 +1081,18 @@ describe('Backlog landing audit', () => {
       evidence: [clean.evidence[0], { criterion: 2, met: false, reason: 'No source shows the check.' }],
     }
     expect(decide(parseAudit(block(unmet), [1, 2])).blocking).toEqual([
-      { subject: 'Criterion 2', reason: 'No source shows the check.' },
+      { subject: 'Criterion 2', reason: 'No source shows the check.', fix: FIX.criterion },
       disagreement('pass', 'block'),
     ])
     // Without an override reason, an `accepted` entry counts for nothing: an agent that passes on it disagrees.
     const stray = { ...unmet, accepted: [{ criterion: 2, reason: 'Fine.' }] }
     expect(decide(parseAudit(block(stray), [1, 2])).blocking).toEqual([
-      { subject: 'Criterion 2', reason: 'No source shows the check.' },
+      { subject: 'Criterion 2', reason: 'No source shows the check.', fix: FIX.criterion },
       disagreement('pass', 'block'),
     ])
+    expect(blockMessage('TASK-1', 41, decide(parseAudit(block(stray), [1, 2])).blocking)).toContain(
+      "- Decision: The audit decided pass, but its findings give block. Fix: none in the branch; the audit's answer disagrees with itself. Submit again.",
+    )
     // An override reason accepts findings, not a disagreement.
     expect(
       decide(parseAudit(block({ ...clean, decision: 'block' }), [1, 2], true), 'Land it anyway.')
@@ -1137,13 +1141,18 @@ describe('Backlog landing audit', () => {
     ])
     const message = blockMessage('TASK-1', 41, blocking)
     expect(message).toContain('Task audit #41 of TASK-1 blocked the submit')
-    expect(message).toContain('- Criterion 2: No source shows the check.')
-    expect(message).toContain('- src/extra.ts: Not in the Files list: The Files list does not name it.')
+    // Each blocking line ends with the fix for its kind of finding.
+    expect(message.split('\n').slice(1)).toEqual([
+      '- Criterion 2: No source shows the check. Fix: add the evidence that the criterion asks for, in a commit or the task notes. If it cannot be met before the landing, ask the user and record the decision in the task notes.',
+      '- src/extra.ts: Not in the Files list: The Files list does not name it. Fix: if the file belongs to the change, ask the user to approve the scope change and record it in the task notes. If not, remove the change to the file.',
+    ])
   })
 
   it('passes the findings the audit accepts for an override reason, with their reasons', () => {
     const { blocking, passing } = decide(parseAudit(block(findings), [1, 2], true), 'Approved.')
     expect(blocking).toEqual([])
+    // A finding that passes needs no fix, so the findings note and the landing cards show none.
+    expect(passing.filter((finding) => 'fix' in finding)).toEqual([])
     expect(passing.map((finding) => [finding.subject, finding.accepted])).toEqual([
       ['Criterion 2', 'The check runs after the landing.'],
       ['src/extra.ts', 'The task notes add it.'],
@@ -1152,6 +1161,10 @@ describe('Backlog landing audit', () => {
     const note = noteText({ task: 'TASK-1', audit: 41, findings: passing })
     expect(note).toContain('Task audit #41 of TASK-1 passed with findings')
     expect(note).toContain('Accepted: The check runs after the landing.')
+    // A line without a fix ends with its reason, or with the accepted reason.
+    expect(note.split('\n').at(-1)).toBe(
+      '- docs/export.md: In the Files list, but the submit does not change it.',
+    )
   })
 
   it('blocks by code a task that is missing, archived or not in progress, and passes without a link', async () => {

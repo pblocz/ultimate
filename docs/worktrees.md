@@ -20,7 +20,8 @@ Read worker reports and diffs; rerun checks only for missing or thin evidence, r
 workers, `server/` or `shared/` changes, or surprises in the diff, then land and call `workspace submit`.
 The lander is the final gate and the only way to main: code, no model. Before it merges, it runs the gates that
 extensions registered when the submit entered the queue. If a gate fails, it runs the remaining gates but does not merge.
-Retry with `override` only after a normal submit fails at the gates. Give a reason for each gate ID you name.
+If a gate fails, fix the cause and submit again first. Retry with `override` only after a normal submit fails at the
+gates, and only for a block that cannot be fixed before the landing. Give a reason for each gate ID you name.
 Each gate makes a new decision. The same tip gets at most three override attempts.
 
 If the gates pass, the lander merges and runs every configured check on the merged result. Here it runs `pnpm check`,

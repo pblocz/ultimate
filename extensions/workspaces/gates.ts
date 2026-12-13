@@ -144,6 +144,15 @@ export function recordGateFailure(record: GateRecordState, submission: string, f
 
 export const attemptsLeft = (record: GateRecordState, request: GateRequest) =>
   overrideAttempts - (record.attempts[tipKey(request)] ?? 0)
+
+/**
+ * The hint after a submit that the gates blocked, with `left` override attempts for its tip: the fix comes first, and
+ * the override only for a block that cannot be fixed before the landing.
+ */
+export const retryHint = (left: number) =>
+  left > 0
+    ? `Fix the cause of each block and submit again. Use \`override\` only for a block that cannot be fixed before the landing: give a reason for each failed gate ID you name. ${left} of ${overrideAttempts} override attempts left for this tip.`
+    : 'No override attempt is left for this tip; fix the cause and submit normally.'
 /**
  * Why an override submit may not go on from `record`, or undefined when it may: it needs a completed normal submit of
  * the same tip that failed at the gates, reasons only for the gates that failed it and are still registered, and an

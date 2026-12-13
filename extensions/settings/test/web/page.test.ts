@@ -92,7 +92,10 @@ function record(type: unknown, props: unknown) {
 
 const { SettingsPage, needsScroll } = await import('../../page.tsx')
 
-const body = (text: string): ComponentType => () => h('p', null, text)
+const body =
+  (text: string): ComponentType =>
+  () =>
+    h('p', null, text)
 const section = (id: string, title: string, summary?: string, text?: string): Section => ({
   id,
   title,
@@ -164,7 +167,10 @@ it('draws one row per supplied section in the scope order, each with its title a
 it('shows an open section and hides a closed one, following the durable open set', () => {
   state.facets = [
     facet('models', section('models', 'Models & logins', '3 logins', 'Models body')),
-    facet('subagents', section('agents', 'Agents & model families', '9 definitions', 'Agents body')),
+    facet(
+      'subagents',
+      section('agents', 'Agents & model families', '9 definitions', 'Agents body'),
+    ),
   ]
   state.ui.set(OPEN_KEY, ['models'])
   const first = render()
@@ -200,7 +206,10 @@ it('opens a closed section a command asks for, and only scrolls to one that is o
   state.ui.set(OPEN_KEY, ['models'])
   state.facets = [
     facet('models', section('models', 'Models & logins', '3 logins', 'Models body')),
-    facet('subagents', section('agents', 'Agents & model families', '9 definitions', 'Agents body')),
+    facet(
+      'subagents',
+      section('agents', 'Agents & model families', '9 definitions', 'Agents body'),
+    ),
   ]
   openSettings(shell, 'agents')
   expect(shell.showSurface).toHaveBeenCalledWith('settings')

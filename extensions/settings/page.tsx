@@ -18,9 +18,7 @@ export function inOrder(sections: readonly Section[]): Section[] {
     const index = SCOPE.indexOf(section.id)
     return index === -1 ? SCOPE.length : index
   }
-  return [...sections].toSorted(
-    (a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title),
-  )
+  return [...sections].toSorted((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title))
 }
 
 /** Whether a request still needs its row moved into view: the page has not scrolled to that request yet. */
@@ -74,7 +72,9 @@ function Row({
             open && 'rotate-90',
           )}
         />
-        <span className="min-w-0 py-0.5 text-sm font-medium text-foreground/90">{section.title}</span>
+        <span className="min-w-0 py-0.5 text-sm font-medium text-foreground/90">
+          {section.title}
+        </span>
         {section.summary && (
           <span className="ml-auto shrink-0 pl-2 font-mono text-[12px] text-muted-foreground/70">
             {section.summary}
