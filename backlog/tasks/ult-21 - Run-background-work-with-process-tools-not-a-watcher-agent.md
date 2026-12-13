@@ -4,7 +4,7 @@ title: Run background work with process tools, not a watcher agent
 status: To refine
 assignee: []
 created_date: '2026-12-05T23:52:42Z'
-updated_date: '2026-12-13T03:27:36Z'
+updated_date: '2026-12-13T11:21:24Z'
 labels:
   - automation
   - tools
@@ -99,4 +99,10 @@ What that means, from the code it reuses:
 - Host close: stop every process this host started, the way previews do (`extensions/instance/server.ts:252`, `host.onClose`).
 - Restart: stop what a previous host left, from the run's `pid` file, and record the run failed with the reason `stopped when the server restarted`, as the automations command action does (`extensions/automations/providers/script.ts`, `RESTART_REASON`; `extensions/automations/runner.ts`, `stopRecorded` and `running`).
 - Conclusion: stop the processes of a concluded conversation through the `OnConclude` extension point (`extensions/conversations/api.ts:96`), which previews use. This keeps a landed branch from leaving a process in a worktree that its landing removes.
+
+Refinement in progress, #175901. Card look settled by the user (option a): the mock at `/home/node/refine/ult-21/card.html` is the approved look of the `process` card.
+
+The card copies the Bash card's frame (`web/src/components/ai/tool.tsx`: `Tool`, `ToolHeader` with title, meta and a trailing action, `ToolContent`) and its terminal block: the tool name `process`, the command as the title, the meta `p1 · 12s` with the process id, the duration and the state word, a Kill icon button while the process runs, and for a stopped process the short state word in the meta with the reason in the first muted line of the body. Rendered at 1280 and 390 px: at phone width the long reason does not fit the header, so the header keeps the word and the body carries the reason. Approved from `/tmp/playwright-cli/c175901-card-desktop.png` and `c175901-card-phone.png`.
+
+Correction on my part: the user's earlier question about "the task site panel" asked about the Tasks panel in the right panel, not about this ledger task. That is a separate open point, asked next.
 <!-- SECTION:NOTES:END -->
