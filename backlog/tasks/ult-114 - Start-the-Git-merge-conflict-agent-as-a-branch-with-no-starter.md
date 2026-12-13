@@ -1,10 +1,10 @@
 ---
 id: ULT-114
 title: Start the Git merge-conflict agent as a branch with no starter
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-13T17:37:24Z'
-updated_date: '2026-12-13T19:12:31Z'
+updated_date: '2026-12-13T19:49:25Z'
 labels:
   - git
   - coding-workflow
