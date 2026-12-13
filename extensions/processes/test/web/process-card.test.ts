@@ -13,8 +13,7 @@ vi.mock('react/jsx-dev-runtime', async (original) => {
   const runtime = await original<typeof import('react/jsx-dev-runtime')>()
   const jsxDEV: typeof runtime.jsxDEV = (...args) => {
     const props = args[1] as Clickable
-    if (props['aria-label'] && props.onClick)
-      shell.clicks.set(props['aria-label'], props.onClick)
+    if (props['aria-label'] && props.onClick) shell.clicks.set(props['aria-label'], props.onClick)
     return runtime.jsxDEV(...args)
   }
   return { ...runtime, jsxDEV }
@@ -30,8 +29,12 @@ vi.mock('@/components/ai/tool', () => ({
   Tool: ({ children }: { children: ReactNode }) => createElement('div', null, children),
   ToolContent: ({ children }: { children: ReactNode }) => createElement('div', null, children),
   // The header's parts as the card passes them: name, title, meta and the action beside the toggle.
-  ToolHeader: (props: { name?: ReactNode; title?: ReactNode; meta?: ReactNode; action?: ReactNode }) =>
-    createElement('div', null, props.name, props.title, props.meta, props.action),
+  ToolHeader: (props: {
+    name?: ReactNode
+    title?: ReactNode
+    meta?: ReactNode
+    action?: ReactNode
+  }) => createElement('div', null, props.name, props.title, props.meta, props.action),
   ToolSection: ({ children }: { children: ReactNode }) => createElement('div', null, children),
 }))
 vi.mock('@/components/ai/ansi-output', () => ({
@@ -61,10 +64,7 @@ it('kills the process its record names', async () => {
   )
   expect(html).toContain('Kill this process')
   await shell.clicks.get('Kill this process')?.()
-  expect(shell.action).toHaveBeenCalledWith(
-    { extension: 'processes', name: 'kill' },
-    { id: 'p1' },
-  )
+  expect(shell.action).toHaveBeenCalledWith({ extension: 'processes', name: 'kill' }, { id: 'p1' })
 })
 
 it('shows no Kill button for a process that ended', () => {

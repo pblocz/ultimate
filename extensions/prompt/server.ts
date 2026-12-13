@@ -13,13 +13,17 @@ import {
 } from '@earendil-works/pi-durable'
 import type { ConversationId, PromptInput, Tx } from '@earendil-works/pi-durable'
 import type { Context } from '@earendil-works/chord/context'
+import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
+import type { projectSkills } from '@ultimate/server/skills.ts'
+import { implementAction } from '@ultimate/lib/actions.ts'
 import { skillBlock } from '@ultimate/lib/skills.ts'
 import { agentRoots, discoverAgents } from '@ultimate/lib/agents.ts'
 import { Profile } from '@ultimate/ext/subagents/api.ts'
 import { PersonaApplication } from '@ultimate/shared/persona-application.ts'
 import { BuildDetails } from './api.ts'
-import type { BuildNote, Landing } from './refs.ts'
+import type { BuildNote, Landing, SkillList } from './refs.ts'
+import { ContextFilesAction, SkillsAction } from './refs.ts'
 
 export const order = -100
 
@@ -105,6 +109,57 @@ export async function contextFiles(
   const project = loadProjectContextFiles({ cwd: host.projectRoot, agentDir })
   const loaded = new Set(project.map((file) => file.path))
   return [...project, ...own.filter((file) => !loaded.has(file.path))]
+}
+
+/**
+ * The loaded skills of one folder as the browser shows them: Pi's file paths rather than its `Skill` records, and its
+ * diagnostics as plain rows. A skill with `disable-model-invocation` is marked manual, as the system prompt leaves it
+ * out of the list an agent may load.
+ */
+export function skillRows({ skills, diagnostics }: ReturnType<typeof projectSkills>): SkillList {
+  return {
+    skills: skills.map((skill) => ({
+      name: skill.name,
+      description: skill.description,
+      path: skill.filePath,
+      scope: skill.scope,
+      ...(skill.extension && { extension: skill.extension }),
+      overrides: skill.overrides,
+      ...(skill.disableModelInvocation && { manual: true as const }),
+    })),
+    skillDiagnostics: diagnostics.map((diagnostic) => ({
+      type: diagnostic.type,
+      message: diagnostic.message,
+      ...(diagnostic.path && { path: diagnostic.path }),
+    })),
+  }
+}
+
+/** The folder the shown conversation works in: its own, else the project root as the prompt's sections fall back. */
+async function conversationFolder(host: ExtensionHost, conversationId?: number) {
+  const agent =
+    conversationId === undefined
+      ? undefined
+      : await host
+          .harness()
+          .snapshot(AgentDoc, conversationId as ConversationId, BACKGROUND_CONTEXT)
+  return agent?.cwd ?? host.projectRoot
+}
+
+/**
+ * What the shown conversation loads, for readers that show it rather than prompt with it: the Info panel's Context
+ * files and Skills sections and the ⌘K Run a skill picker. Both read the same folder and the same files as the
+ * `project_context` and `skills` sections, since the browser cannot read them.
+ */
+export const actions = {
+  contextFiles: implementAction(ContextFilesAction, async (_args, { host, conversationId }) =>
+    (await contextFiles(host, await conversationFolder(host, conversationId))).map(
+      (file) => file.path,
+    ),
+  ),
+  skills: implementAction(SkillsAction, async (_args, { host, conversationId }) =>
+    skillRows(host.skills(await conversationFolder(host, conversationId))),
+  ),
 }
 
 /** The clone's docs and bundled definitions, including definitions in enabled extensions. */
@@ -318,7 +373,7 @@ export default function prompt(host: ExtensionHost) {
           .join('\n\n'),
       ),
       section('skills', async (input, context) => {
-        const skills = host.skills(input.env?.cwd ?? input.agent.cwd ?? host.projectRoot)
+        const skills = host.skills(input.env?.cwd ?? input.agent.cwd ?? host.projectRoot).skills
         const allowed = await definitionSkills(host, input, context)
         // The persona's Skills field narrows the list and the bodies alike: an agent that is not shown a skill gets none
         // of its text.

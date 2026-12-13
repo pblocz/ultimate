@@ -942,6 +942,7 @@ describe('Backlog workflow statuses', () => {
 describe('Backlog landing audit', () => {
   const block = (data: unknown) => `Summary.\n\n\`\`\`json\n${JSON.stringify(data, null, 2)}\n\`\`\`\n`
   const clean = {
+    decision: 'pass',
     evidence: [
       { criterion: 1, met: true, reason: 'Commit a1 ran the test.' },
       { criterion: 2, met: true, reason: 'Commit a2 ran the test.' },
@@ -974,6 +975,127 @@ describe('Backlog landing audit', () => {
     expect(parseAudit(stray, [1, 2]).accepted).toEqual([])
   })
 
+  it('keeps a row for a criterion that the task does not list, and still requires each task criterion', () => {
+    // The ULT-108 case: the task lists criteria 1 and 2, and the audit adds the review criterion as 3.
+    const review = { criterion: 3, met: false, reason: 'No review covers the tip.' }
+    const added = { ...clean, decision: 'block', evidence: [...clean.evidence, review] }
+    expect(parseAudit(block(added), [1, 2])).toEqual({
+      ...added,
+      evidence: [...clean.evidence, { ...review, added: true }],
+    })
+    expect(() =>
+      parseAudit(block({ ...added, evidence: [clean.evidence[0], review] }), [1, 2]),
+    ).toThrow('no verdict for criteria 2')
+    for (const row of [
+      { criterion: 0, met: false, reason: 'Zero.' },
+      { criterion: 1.5, met: false, reason: 'A fraction.' },
+      { criterion: '3', met: false, reason: 'A text.' },
+    ])
+      expect(() =>
+        parseAudit(block({ ...added, evidence: [...clean.evidence, row] }), [1, 2]),
+      ).toThrow('must be a positive whole number')
+    expect(() =>
+      parseAudit(block({ ...added, evidence: [...clean.evidence, { criterion: 3, met: false }] }), [1, 2]),
+    ).toThrow('evidence[2].reason must be a nonblank string')
+    expect(() =>
+      parseAudit(block({ ...added, evidence: [...clean.evidence, { ...review, met: 'no' }] }), [1, 2]),
+    ).toThrow('evidence[2].met must be true or false')
+  })
+
+  it('ignores fields that the verdict does not use', () => {
+    const noisy = {
+      ...clean,
+      verdict: 'passed',
+      notes: ['context'],
+      evidence: clean.evidence.map((row) => ({ ...row, source: 'commit a1', confidence: 'high' })),
+      scope: { ...clean.scope, checked: 12 },
+    }
+    expect(parseAudit(block(noisy), [1, 2])).toEqual(clean)
+  })
+
+  it('requires the decision, pass or block', () => {
+    const { decision: _omitted, ...without } = clean
+    expect(() => parseAudit(block(without), [1, 2])).toThrow('decision must be one of pass, block')
+    expect(() => parseAudit(block({ ...clean, decision: 'passed' }), [1, 2])).toThrow(
+      'decision must be one of pass, block',
+    )
+    expect(parseAudit(block({ ...clean, decision: 'block' }), [1, 2]).decision).toBe('block')
+  })
+
+  it('names an added unmet row as not in the task when decide gets the verdict directly', () => {
+    // Without the parser: the base parser rejects the row before decide could see it.
+    const verdict = {
+      decision: 'block' as const,
+      evidence: [
+        ...clean.evidence,
+        { criterion: 3, met: false, reason: 'No review covers the tip.', added: true as const },
+      ],
+      scope: { extra: [], unchanged: [] },
+      accepted: [],
+    }
+    expect(decide(verdict).blocking).toEqual([
+      { subject: 'Criterion 3 (not in the task)', reason: 'No review covers the tip.' },
+    ])
+  })
+
+  it('blocks an unmet row that the task does not list, unless the override accepts it', () => {
+    const review = { criterion: 3, met: false, reason: 'No review covers the tip.' }
+    const blocked = decide(
+      parseAudit(block({ ...clean, decision: 'block', evidence: [...clean.evidence, review] }), [1, 2]),
+    )
+    expect(blocked.blocking).toEqual([
+      { subject: 'Criterion 3 (not in the task)', reason: 'No review covers the tip.' },
+    ])
+    expect(blockMessage('TASK-1', 41, blocked.blocking)).toContain(
+      '- Criterion 3 (not in the task): No review covers the tip.',
+    )
+    const accepted = {
+      ...clean,
+      evidence: [...clean.evidence, review],
+      accepted: [{ criterion: 3, reason: 'The user waived the review.' }],
+    }
+    const passed = decide(parseAudit(block(accepted), [1, 2], true), 'No review: the user waived it.')
+    expect(passed.blocking).toEqual([])
+    expect(passed.passing).toEqual([
+      {
+        subject: 'Criterion 3 (not in the task)',
+        reason: 'No review covers the tip.',
+        accepted: 'The user waived the review.',
+      },
+    ])
+  })
+
+  it('blocks when the decision of the audit and the decision of the code disagree, even with an override', () => {
+    const disagreement = (said: string, computed: string) => ({
+      subject: 'Decision',
+      reason: `The audit decided ${said}, but its findings give ${computed}.`,
+    })
+    // The agent says block, and no finding blocks: the gate blocks on the disagreement alone.
+    expect(decide(parseAudit(block({ ...clean, decision: 'block' }), [1, 2])).blocking).toEqual([
+      disagreement('block', 'pass'),
+    ])
+    // The agent says pass over an unmet criterion: the criterion and the disagreement both block.
+    const unmet = {
+      ...clean,
+      evidence: [clean.evidence[0], { criterion: 2, met: false, reason: 'No source shows the check.' }],
+    }
+    expect(decide(parseAudit(block(unmet), [1, 2])).blocking).toEqual([
+      { subject: 'Criterion 2', reason: 'No source shows the check.' },
+      disagreement('pass', 'block'),
+    ])
+    // Without an override reason, an `accepted` entry counts for nothing: an agent that passes on it disagrees.
+    const stray = { ...unmet, accepted: [{ criterion: 2, reason: 'Fine.' }] }
+    expect(decide(parseAudit(block(stray), [1, 2])).blocking).toEqual([
+      { subject: 'Criterion 2', reason: 'No source shows the check.' },
+      disagreement('pass', 'block'),
+    ])
+    // An override reason accepts findings, not a disagreement.
+    expect(
+      decide(parseAudit(block({ ...clean, decision: 'block' }), [1, 2], true), 'Land it anyway.')
+        .blocking,
+    ).toEqual([disagreement('block', 'pass')])
+  })
+
   it('keeps the closing summary when present without requiring it for the verdict', () => {
     const closingSummary = 'The export works. The tests passed.'
     expect(parseAudit(block({ ...clean, summary: ` ${closingSummary} ` }), [1, 2])).toEqual({
@@ -986,6 +1108,8 @@ describe('Backlog landing audit', () => {
   })
 
   const findings = {
+    // The decision with the override reason, which accepts both findings.
+    decision: 'pass',
     evidence: [
       { criterion: 1, met: true, reason: 'Commit a1 ran the test.' },
       { criterion: 2, met: false, reason: 'No source shows the check.' },
@@ -1001,7 +1125,7 @@ describe('Backlog landing audit', () => {
   }
 
   it('blocks unmet criteria and extra files, and names each with the audit conversation', () => {
-    const verdict = parseAudit(block(findings), [1, 2])
+    const verdict = parseAudit(block({ ...findings, decision: 'block' }), [1, 2])
     // Without an override reason, an accepted finding still blocks; a listed file that did not change never blocks.
     const { blocking, passing } = decide(verdict)
     expect(blocking.map((finding) => finding.subject)).toEqual(['Criterion 2', 'src/extra.ts'])

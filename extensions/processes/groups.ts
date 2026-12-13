@@ -35,8 +35,7 @@ export const groups: Launcher = {
       ended,
       stop: async () => {
         const { pid } = group.child
-        if (pid !== undefined)
-          await stopGroup(pid, { leader: group, pidFile: options.pidFile })
+        if (pid !== undefined) await stopGroup(pid, { leader: group, pidFile: options.pidFile })
       },
     }
   },

@@ -4,7 +4,7 @@ title: Replace Side chat with Threads
 status: To refine
 assignee: []
 created_date: '2026-12-12T00:55:44Z'
-updated_date: '2026-12-12T02:38:33Z'
+updated_date: '2026-12-13T16:18:55Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -39,4 +39,16 @@ Replace our Side chat UI with the upstream Threads design shown in the review. O
 
 - Our [Side chat](../../extensions/side-chat/README.md) already forks the standing conversation with its context. The live check found 28 stored side chats. This is a replacement of a used feature, not a cut for lack of use. Existing Side chat supports discard, summary back to the source, and attribution of branch starts. Upstream's thread instead keeps a link at the source message and routes later branch reports back to the source after the thread closes. Refinement needs to settle which behavior we keep and how older Side chats remain accessible.
 - Apply [Conversations and branches](../../docs/architecture/conversations-and-branches.md) and [Core and extensions](../../docs/architecture/core-and-extensions.md). Reuse conversation forking. Do not require Git, a worktree, or the coding coordinator to start a thread. Use our React UI, not upstream's Solid implementation. Check the existing Side chat improvements tasks for overlap. No existing task was closed or moved.
+
+Refinement in progress, #19959. **Ending, decided by the user:** a thread ends by closing it (the panel's X, or Conclude). The source gets one quiet line per event: a thread started, a branch of it started, a branch of it landed, a thread closed. No Discard and no summary card, so today's `sidechat.ending` task, the `effects` lock and the summary write path do not move to threads. Upstream does the same. Basis: the thread stays readable in the panel and the source keeps a line under the message, so a summary is no longer the only way back.
+
+**Scope change, stated by the user in the same answer:** a thread must be startable from any conversation (a branch, an ordinary chat), not only from the standing @ultimate. Today `open` refuses any conversation that is not `SubagentsApi.defaultConversation`, and the sidebar nests side chats only under @ultimate's row through the `sidebar.under-ultimate` point. The sidebar row and the action's guard therefore need a source-independent design. Investigation in progress.
+
+Refinement in progress, #19959. **Sidebar row, decided by the user:** a thread is nested under its source's own row, in the coding tree and in the ordinary chat list, as upstream's `UnderRow` point does. Our fork has only `sidebar.under-ultimate` (input: @ultimate's id), used by Inbox and side-chat, so the work adds a conversation-keyed point and asks it from both row lists: `extensions/sidebar/ui.tsx` for the point, `extensions/sidebar/ordinary.tsx` and `extensions/coding-workflow/sidebar.tsx` for the render sites. Rejected: one "Threads" section (`b`), and no sidebar row (`c`).
+
+**Upstream reference, read for this decision:** upstream's sidebar is 288 px by default and resizable (minimum 224 px); its right panel is 352 px by default and resizable (minimum 280 px), which matches our fixed 22rem. A thread row is 10.5 px monospace, indented 30 px, 28 px high, a two-speech-bubble icon, the title, the age, at most three rows then `+N more`; a closed thread leaves the list. The earlier screenshot in this task shows the thread panel and the line under the source message, and no thread row.
+
+Refinement in progress, #19959. **Branch routing, decided by the user:** a thread owns the branches it starts, as upstream does. A branch started in a thread records the thread as its starter, so its reports reach the thread. Rejected: the source owning everything.
+
+**Guiding principle, stated by the user:** a thread is an ordinary conversation with a special UI; avoid special and magic behaviour as much as possible. Consequences I take from it: no identity rewrite (`lib/acting-as.ts` goes with side chat), no `root` document field, no walk up to the source when a thread is concluded. A report to a concluded thread resumes it, as any input resumes any concluded conversation. Upstream's `source`-based handover (`ownerIn`, `extensions/conversations/projection.ts:22-33`) is the behaviour this principle removes. A thread's own `Thread` document holds `{source, at}` only, for the sidebar rows and the line under the source message.
 <!-- SECTION:NOTES:END -->

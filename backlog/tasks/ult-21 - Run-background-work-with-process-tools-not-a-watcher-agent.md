@@ -1,10 +1,10 @@
 ---
 id: ULT-21
 title: Run background work with process tools, not a watcher agent
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-05T23:52:42Z'
-updated_date: '2026-12-13T13:54:14Z'
+updated_date: '2026-12-13T13:54:15Z'
 labels:
   - automation
   - tools
@@ -41,21 +41,21 @@ Out of scope until decided: replacing the watcher for its repair behaviour, and 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `run` starts a command and returns while it runs, with the record's id, the pid and the state `running`. Check: one fast test with a fake launcher whose group stays alive: the result names the id, the pid and `running`, and the launcher received the command and the working folder.
-- [ ] #2 A command that ends at once reports its exit code and its output in the result of `run`. Check: one fast test with a fake launcher that settles at once with exit 3 and a line: the result is done, the code 3 and the line.
-- [ ] #3 `status` gives the state, the exit code and the tail of the output; `output` with `lines` gives exactly that many last lines; a stopped process gives its reason. Check: one fast test over a settled record with 300 numbered lines: `output {lines: 5}` returns the last five, `status` gives done with the code and the tail, and after a kill it gives the reason.
-- [ ] #4 Closing the host stops its processes and records each as failed with the reason for the stop. Check: one fast test: close the harness; the fake group received exactly one stop and the record says failed with the reason.
-- [ ] #5 A restart keeps the exit code and the output of a process that wrote them, and stops a process that was still running, recorded as failed with the reason `stopped when the server restarted`. Check: one fast test that opens over two records, one with its exit code and output written and one whose group is alive: the first keeps both, and the second's group is stopped with that reason.
-- [ ] #6 `kill` stops the group and records the process as failed with the reason `killed`. Check: one fast test: the fake group receives one stop and the record says failed with `killed`.
-- [ ] #7 Concluding a conversation stops the processes of that conversation only, recorded with the reason for the stop. Check: one fast test with two conversations, one process each: conclude one; its group is stopped with the reason and the other is not touched.
-- [ ] #8 `list` shows the processes of the calling conversation only. Check: one fast test: two conversations with one process each; each list holds only its own id.
-- [ ] #9 A replay of one `run` call runs the command once. Check: one fast test: the same call executed twice starts one process and leaves one record.
-- [ ] #10 An unknown id fails with `Unknown process: <id>`. Check: one fast test: `status` of an unknown id fails with that message.
-- [ ] #11 The real path works with a real process. Check: one e2e test in `extensions/processes/test/e2e/`: a real command prints a line, the record holds that line and its exit code, and a kill leaves nothing of its group alive.
-- [ ] #12 The card matches the approved look in its three states, at desktop and phone width. Check: screenshots next to `process-card.png`.
-- [ ] #13 The Kill button on a running card calls kill with that record's id. Check: one fast test in `extensions/processes/test/web/`.
-- [ ] #14 A `processes.run` task is a Processes row named after its command, in a group between Scheduled and Background. Check: one fast test in `extensions/tasks/test/`.
-- [ ] #15 While a process runs, the Tasks panel lists one row for it with its elapsed time, and the row goes when the process ends. Check: a preview screenshot of the panel with the row, then without it.
+- [x] #1 `run` starts a command and returns while it runs, with the record's id, the pid and the state `running`. Check: one fast test with a fake launcher whose group stays alive: the result names the id, the pid and `running`, and the launcher received the command and the working folder.
+- [x] #2 A command that ends at once reports its exit code and its output in the result of `run`. Check: one fast test with a fake launcher that settles at once with exit 3 and a line: the result is done, the code 3 and the line.
+- [x] #3 `status` gives the state, the exit code and the tail of the output; `output` with `lines` gives exactly that many last lines; a stopped process gives its reason. Check: one fast test over a settled record with 300 numbered lines: `output {lines: 5}` returns the last five, `status` gives done with the code and the tail, and after a kill it gives the reason.
+- [x] #4 Closing the host stops its processes and records each as failed with the reason for the stop. Check: one fast test: close the harness; the fake group received exactly one stop and the record says failed with the reason.
+- [x] #5 A restart keeps the exit code and the output of a process that wrote them, and stops a process that was still running, recorded as failed with the reason `stopped when the server restarted`. Check: one fast test that opens over two records, one with its exit code and output written and one whose group is alive: the first keeps both, and the second's group is stopped with that reason.
+- [x] #6 `kill` stops the group and records the process as failed with the reason `killed`. Check: one fast test: the fake group receives one stop and the record says failed with `killed`.
+- [x] #7 Concluding a conversation stops the processes of that conversation only, recorded with the reason for the stop. Check: one fast test with two conversations, one process each: conclude one; its group is stopped with the reason and the other is not touched.
+- [x] #8 `list` shows the processes of the calling conversation only. Check: one fast test: two conversations with one process each; each list holds only its own id.
+- [x] #9 A replay of one `run` call runs the command once. Check: one fast test: the same call executed twice starts one process and leaves one record.
+- [x] #10 An unknown id fails with `Unknown process: <id>`. Check: one fast test: `status` of an unknown id fails with that message.
+- [x] #11 The real path works with a real process. Check: one e2e test in `extensions/processes/test/e2e/`: a real command prints a line, the record holds that line and its exit code, and a kill leaves nothing of its group alive.
+- [x] #12 The card matches the approved look in its three states, at desktop and phone width. Check: screenshots next to `process-card.png`.
+- [x] #13 The Kill button on a running card calls kill with that record's id. Check: one fast test in `extensions/processes/test/web/`.
+- [x] #14 A `processes.run` task is a Processes row named after its command, in a group between Scheduled and Background. Check: one fast test in `extensions/tasks/test/`.
+- [x] #15 While a process runs, the Tasks panel lists one row for it with its elapsed time, and the row goes when the process ends. Check: a preview screenshot of the panel with the row, then without it.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -390,3 +390,11 @@ Landing audit #185267 checked 4db1cc4: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 1fe89869f14b2de90c8cd14816bb9aa364355f11 on main (#30170), 3 commits.
+
+The branch adds `extensions/processes`: one tool `process` with the operations `run`, `list`, `status`, `output` and `kill`, one durable record per process that keeps its output, pid and exit code, cleanup on host close, on restart and on a concluded conversation, the transcript card with its Kill button, and one durable `processes.run` task per running process. `extensions/tasks` gains the Processes group between Scheduled and Background and names each row after its command. The fast suite over `extensions/processes/` and `extensions/tasks/` records 20 passed on the submitted tip and `pnpm exec vp check` passes. The single e2e run that proves the real path was recorded at commit d272f8fd, before the merge of main; the merge changed no file of the extension. A review record is not among the 15 criteria of this task, so this audit covers evidence and scope only. Nothing has landed yet.
+<!-- SECTION:FINAL_SUMMARY:END -->

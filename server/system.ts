@@ -11,37 +11,13 @@ import {
   userInfo,
 } from 'node:os'
 import { relative, basename, join } from 'node:path'
-import { projectSkills } from './skills.ts'
 import { projectSetup, projectSettings } from './project-setup.ts'
-import { loadProjectContextFiles } from '@earendil-works/pi-coding-agent'
 import type { ExtensionInfo, SystemInfo } from '../shared/protocol.ts'
 import type { Watch } from './extensions.ts'
 import type { PreparedHost } from './harness.ts'
 import { watchRoots } from './watch-roots.ts'
 import type { SourceStatusApi } from '../shared/source-status.ts'
 
-/** The skills the Info tab lists, with their scope and overrides, and Pi's load diagnostics as text. */
-export function skillInfo({
-  skills,
-  diagnostics,
-}: ReturnType<typeof projectSkills>): Pick<SystemInfo, 'skills' | 'skillDiagnostics'> {
-  return {
-    skills: skills.map((skill) => ({
-      name: skill.name,
-      description: skill.description,
-      path: skill.filePath,
-      scope: skill.scope,
-      ...(skill.extension && { extension: skill.extension }),
-      overrides: skill.overrides,
-      ...(skill.disableModelInvocation && { manual: true as const }),
-    })),
-    skillDiagnostics: diagnostics.map((diagnostic) => ({
-      type: diagnostic.type,
-      message: diagnostic.message,
-      ...(diagnostic.path && { path: diagnostic.path }),
-    })),
-  }
-}
 async function bytes(path: string) {
   try {
     return (await stat(path)).size
@@ -149,11 +125,6 @@ export async function createSystem(
       web: web(),
       extensions: registry(),
       extensionDiagnostics: await registry.diagnostics(),
-      ...skillInfo(projectSkills(host, host.projectRoot, registry())),
-      contextFiles: loadProjectContextFiles({
-        cwd: host.projectRoot,
-        agentDir: join(host.userHome, '.ultimate'),
-      }).map((file) => file.path),
     }
     // Free memory and database sizes change all the time: new streams get them fresh, but alone they broadcast nothing,
     // since every tab re-renders whatever reads the system info on each broadcast.
@@ -192,15 +163,14 @@ export async function createSystem(
     )
   }
   // Do not watch the storage home. It changes with every conversation update, but the system feed does not need those changes.
+  // The skill folders are not watched either: a saved skill changes no system information, and the panel reads the
+  // prompt extension's answer when it mounts.
   const unwatch = watchRepo((watcher) => {
     watcher.add([
       host.ultimateRoot,
       join(host.projectRoot, '.ultimate'),
       join(host.userHome, '.ultimate/extensions'),
-      join(host.userHome, '.ultimate/skills'),
       secrets,
-      join(host.projectRoot, '.agents/skills'),
-      join(host.projectRoot, '.pi/skills'),
     ])
     const stopRoots = watchRoots([join(host.projectRoot, '.ultimate')], (root) => {
       watcher.add(root)

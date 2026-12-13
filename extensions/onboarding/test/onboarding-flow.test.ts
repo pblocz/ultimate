@@ -18,6 +18,7 @@ import { Memory } from '@ultimate/ext/lineage/memory.ts'
 import { Messages } from '@ultimate/ext/messages/api.ts'
 import { Family } from '@ultimate/ext/models/api.ts'
 import { context } from '@ultimate/server/harness.ts'
+import { projectSkills } from '@ultimate/server/skills.ts'
 import {
   facetsOf,
   fauxServer,
@@ -153,7 +154,13 @@ it('reads the project on the first input, writes one memory, and starts no setup
     })
     expect(enabled('x')).toBe(false)
     expect(enabled('automations')).toBe(true)
-    expect(server.system.current().skills.some((skill) => skill.name === 'local-skill')).toBe(false)
+    expect(
+      projectSkills(
+        { projectRoot: project, userHome: home },
+        project,
+        server.extensions.info(),
+      ).skills.some((skill) => skill.name === 'local-skill'),
+    ).toBe(false)
     expect(
       ((await section('extensions')) as { name: string }[]).find((entry) => entry.name === 'x'),
     ).toMatchObject({
@@ -210,7 +217,13 @@ it('reads the project on the first input, writes one memory, and starts no setup
     expect(enabled('x')).toBe(true)
     expect(enabled('automations')).toBe(false)
     expect((await web()).some((path) => path.endsWith('/x/web.tsx'))).toBe(true)
-    expect(server.system.current().skills.some((skill) => skill.name === 'local-skill')).toBe(true)
+    expect(
+      projectSkills(
+        { projectRoot: project, userHome: home },
+        project,
+        server.extensions.info(),
+      ).skills.some((skill) => skill.name === 'local-skill'),
+    ).toBe(true)
     expect(server.system.current().project).toMatchObject({
       decision: true,
       settings: { defaultSurface: 'workbench', custom: { keep: 1 } },

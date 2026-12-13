@@ -146,11 +146,18 @@ export class NoAnswer extends Error {
 
 /** The verdict the audit agent gives in its JSON block, as the parser accepts it. */
 export type AuditVerdict = {
-  evidence: { criterion: number; met: boolean; reason: string }[]
+  /** The agent's own decision, which must agree with the one that `decide` computes from the findings. */
+  decision: AuditDecision
+  /** One row for each task criterion, then the rows for criteria the task does not list, marked `added`. */
+  evidence: { criterion: number; met: boolean; reason: string; added?: true }[]
   scope: { extra: { file: string; reason: string }[]; unchanged: string[] }
   accepted: ({ criterion: number; reason: string } | { file: string; reason: string })[]
   summary?: string
 }
+
+/** The decisions an audit gives: `block` when a finding blocks, `pass` when every finding is met or accepted. */
+export const AUDIT_DECISIONS = ['pass', 'block'] as const
+export type AuditDecision = (typeof AUDIT_DECISIONS)[number]
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -165,9 +172,10 @@ const list = (value: unknown, field: string) => {
 
 /**
  * The verdict in the last fenced `json` block of `answer`. `criteria` are the numbers of the task's acceptance criteria:
- * the evidence gives each one exactly once. With an `override` reason, an accepted finding names an unmet criterion or
- * an extra file; without one, `accepted` is ignored, as the gate ignores it (decision 21). Throws with the reason when
- * the block is missing or does not match.
+ * the evidence gives each one exactly once. The parse is lenient beyond that: a row for another positive criterion
+ * number is kept and marked `added`, and fields that the verdict does not use are ignored. With an `override` reason, an
+ * accepted finding names an unmet criterion or an extra file; without one, `accepted` is ignored, as the gate ignores it
+ * (decision 21). Throws with the reason when the block is missing or does not match.
  */
 export function parseAudit(answer: string, criteria: number[], override = false): AuditVerdict {
   const blocks = [...answer.matchAll(/```json[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*```/g)]
@@ -185,16 +193,22 @@ export function parseAudit(answer: string, criteria: number[], override = false)
   const evidence = list(data.evidence, 'evidence').map((item, index) => {
     if (!isObject(item)) throw new Error(`evidence[${index}] must be an object`)
     const { criterion, met } = item
-    if (typeof criterion !== 'number' || !criteria.includes(criterion))
-      throw new Error(`evidence[${index}].criterion must be one of ${criteria.join(', ')}`)
+    if (typeof criterion !== 'number' || !Number.isInteger(criterion) || criterion < 1)
+      throw new Error(`evidence[${index}].criterion must be a positive whole number`)
     if (typeof met !== 'boolean') throw new Error(`evidence[${index}].met must be true or false`)
-    return { criterion, met, reason: text(item.reason, `evidence[${index}].reason`) }
+    const reason = text(item.reason, `evidence[${index}].reason`)
+    return criteria.includes(criterion)
+      ? { criterion, met, reason }
+      : { criterion, met, reason, added: true as const }
   })
   const given = evidence.map(({ criterion }) => criterion)
   const missing = criteria.filter((number) => !given.includes(number))
   if (missing.length) throw new Error(`The evidence has no verdict for criteria ${missing.join(', ')}`)
   if (new Set(given).size !== given.length)
     throw new Error('The evidence gives a criterion more than once')
+  const { decision } = data
+  if (!AUDIT_DECISIONS.includes(decision as AuditDecision))
+    throw new Error(`decision must be one of ${AUDIT_DECISIONS.join(', ')}`)
   const scope = data.scope
   if (!isObject(scope)) throw new Error('scope must be an object')
   const extra = list(scope.extra, 'scope.extra').map((item, index) => {
@@ -219,10 +233,28 @@ export function parseAudit(answer: string, criteria: number[], override = false)
   })
   // The closing summary is not a gate verdict. An absent or invalid summary never blocks a submit.
   const summary = typeof data.summary === 'string' ? data.summary.trim() : ''
-  return { evidence, scope: { extra, unchanged }, accepted, ...(summary ? { summary } : {}) }
+  return {
+    decision: decision as AuditDecision,
+    evidence,
+    scope: { extra, unchanged },
+    accepted,
+    ...(summary ? { summary } : {}),
+  }
 }
 
-/** The finding the verdict gives: blocking ones, and the ones that pass (accepted or never blocking). */
+/** The subject of the finding that a disagreement between the agent's decision and the code's gives. */
+export const DECISION_SUBJECT = 'Decision'
+
+/** The subject of a criterion row: a row for a criterion the task does not list says so. */
+const criterionSubject = ({ criterion, added }: AuditVerdict['evidence'][number]) =>
+  `Criterion ${criterion}${added ? ' (not in the task)' : ''}`
+
+/**
+ * The finding the verdict gives: blocking ones, and the ones that pass (accepted or never blocking). The code decides
+ * `block` when a finding blocks. When the agent decided otherwise, a `Decision` finding blocks as well, which no
+ * override can accept: the two decisions must agree. The accepted reasons, by criterion number and by file, and the
+ * disagreement are also returned by their kind, so the record never matches a finding by its display text.
+ */
 export function decide(verdict: AuditVerdict, overrideReason?: string) {
   // Only an override reason lets the agent accept a finding (decision 21): without one, every finding blocks.
   const accepted = overrideReason ? verdict.accepted : []
@@ -232,23 +264,43 @@ export function decide(verdict: AuditVerdict, overrideReason?: string) {
     accepted.find((item) => 'file' in item && item.file === path)?.reason
   const blocking: AuditFinding[] = []
   const passing: AuditFinding[] = []
-  for (const { criterion, met, reason } of verdict.evidence) {
-    if (met) continue
-    const finding = { subject: `Criterion ${criterion}`, reason }
-    const why = acceptedCriterion(criterion)
-    if (why) passing.push({ ...finding, accepted: why })
-    else blocking.push(finding)
+  const acceptedCriteria = new Map<number, string>()
+  const acceptedFiles = new Map<string, string>()
+  for (const row of verdict.evidence) {
+    if (row.met) continue
+    const finding = { subject: criterionSubject(row), reason: row.reason }
+    const why = acceptedCriterion(row.criterion)
+    if (why) {
+      acceptedCriteria.set(row.criterion, why)
+      passing.push({ ...finding, accepted: why })
+    } else blocking.push(finding)
   }
   for (const { file, reason } of verdict.scope.extra) {
     const finding = { subject: file, reason: `Not in the Files list: ${reason}` }
     const why = acceptedFile(file)
-    if (why) passing.push({ ...finding, accepted: why })
-    else blocking.push(finding)
+    if (why) {
+      acceptedFiles.set(file, why)
+      passing.push({ ...finding, accepted: why })
+    } else blocking.push(finding)
   }
   for (const file of verdict.scope.unchanged)
     passing.push({ subject: file, reason: 'In the Files list, but the submit does not change it.' })
-  return { blocking, passing }
+  const computed: AuditDecision = blocking.length ? 'block' : 'pass'
+  const disagreement =
+    verdict.decision === computed
+      ? undefined
+      : `The audit decided ${verdict.decision}, but its findings give ${computed}.`
+  if (disagreement) blocking.push({ subject: DECISION_SUBJECT, reason: disagreement })
+  return {
+    blocking,
+    passing,
+    acceptedCriteria,
+    acceptedFiles,
+    ...(disagreement ? { disagreement } : {}),
+  }
 }
+
+export type Decided = ReturnType<typeof decide>
 
 /** One finding as a line of a block message or a note. */
 const line = ({ subject, reason, accepted }: AuditFinding) =>
@@ -273,34 +325,44 @@ const recordHeader = (audit: number, commit: string) => `Landing audit #${audit}
 
 /**
  * The record of one audit: the audit conversation, the commit it checked and the verdict, then one line for each
- * acceptance criterion in its number order with the verdict and the reason it gave, then one line for each extra file. A
- * finding that the override reason accepted keeps both reasons: the audit's, and the one the override gave.
+ * acceptance criterion in its number order with the verdict and the reason it gave, then one line for each criterion
+ * the task does not list, then one line for each extra file, then the `Decision` line when the two decisions disagree.
+ * A finding that the override reason accepted keeps both reasons: the audit's, and the one the override gave.
  */
 export function auditRecordText(input: {
   audit: number
   commit: string
   verdict: AuditVerdict
-  blocking: AuditFinding[]
-  passing: AuditFinding[]
+  decided: Decided
 }) {
-  const accepted = (subject: string) =>
-    input.passing.find((finding) => finding.subject === subject)?.accepted
-  const word = input.blocking.length
+  const { blocking, acceptedCriteria, acceptedFiles, disagreement } = input.decided
+  const word = blocking.length
     ? 'blocked'
-    : input.passing.some(({ accepted: why }) => why)
+    : acceptedCriteria.size || acceptedFiles.size
       ? 'passed with findings'
       : 'passed'
-  const finding = (subject: string, verdict: string, reason: string) => {
-    const why = accepted(subject)
-    return `- ${subject}: ${verdict}. ${reason}${why ? ` Accepted: ${why}` : ''}`
-  }
-  const evidence = input.verdict.evidence.toSorted((left, right) => left.criterion - right.criterion)
+  const finding = (subject: string, verdict: string, reason: string, why?: string) =>
+    `- ${subject}: ${verdict}. ${reason}${why ? ` Accepted: ${why}` : ''}`
+  const byNumber = (rows: AuditVerdict['evidence']) =>
+    rows.toSorted((left, right) => left.criterion - right.criterion)
+  const evidence = [
+    ...byNumber(input.verdict.evidence.filter(({ added }) => !added)),
+    ...byNumber(input.verdict.evidence.filter(({ added }) => added)),
+  ]
   return [
     `${recordHeader(input.audit, input.commit)} ${word}.`,
-    ...evidence.map(({ criterion, met, reason }) =>
-      finding(`Criterion ${criterion}`, met ? 'met' : 'unmet', reason),
+    ...evidence.map((row) =>
+      finding(
+        criterionSubject(row),
+        row.met ? 'met' : 'unmet',
+        row.reason,
+        row.met ? undefined : acceptedCriteria.get(row.criterion),
+      ),
     ),
-    ...input.verdict.scope.extra.map(({ file, reason }) => finding(file, 'extra file', reason)),
+    ...input.verdict.scope.extra.map(({ file, reason }) =>
+      finding(file, 'extra file', reason, acceptedFiles.get(file)),
+    ),
+    ...(disagreement ? [`- ${DECISION_SUBJECT}: ${disagreement}`] : []),
   ].join('\n')
 }
 
@@ -450,18 +512,13 @@ export function auditGate(host: ExtensionHost, sources: AuditSources): LandingGa
       })
       throw new Error(`Task audit #${audit}: ${(error as Error).message}`, { cause: error })
     }
-    const { blocking, passing } = decide(verdict, gate.overrideReason)
+    const decided = decide(verdict, gate.overrideReason)
+    const { blocking, passing } = decided
     await record({
       task: task.id,
       audit,
       commit,
-      text: auditRecordText({
-        audit,
-        commit,
-        verdict,
-        blocking,
-        passing,
-      }),
+      text: auditRecordText({ audit, commit, verdict, decided }),
     })
     if (blocking.length) return blocked(blockMessage(task.id, audit, blocking))
     if (passing.length)

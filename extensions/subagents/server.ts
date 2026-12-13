@@ -500,7 +500,9 @@ export const actions = {
           ...new Map([...main.tools, ...main.deferred].map((tool) => [tool.name, tool])).values(),
         ].map((tool) => ({ name: tool.name, description: tool.description })),
       },
-      skills: host.skills(host.projectRoot).map(({ name, description }) => ({ name, description })),
+      skills: host
+        .skills(host.projectRoot)
+        .skills.map(({ name, description }) => ({ name, description })),
       scopes: {
         user: join(host.userHome, '.ultimate/agents'),
         project: join(host.projectRoot, '.ultimate/agents'),

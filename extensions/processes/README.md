@@ -6,13 +6,13 @@ Use it for a dev server, a build, a test suite or a deploy. `bash` runs a comman
 
 One tool, `process`, with an `operation`:
 
-| Operation | Arguments | Result |
-| --- | --- | --- |
-| `run` | `command`, optional `cwd` | The record: its id (`p1`), its pid, and the state `running`, or `done` with the exit code and the output when the command ended within a second |
-| `status` | `id` | The record with the last 200 lines of its output: the state, the exit code or the reason it stopped |
-| `output` | `id`, optional `lines` | The last `lines` lines, 200 without it |
-| `list` | nothing | The processes this conversation started, newest first |
-| `kill` | `id` | The record, stopped: its group is signalled and its reason is `killed` |
+| Operation | Arguments                 | Result                                                                                                                                          |
+| --------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run`     | `command`, optional `cwd` | The record: its id (`p1`), its pid, and the state `running`, or `done` with the exit code and the output when the command ended within a second |
+| `status`  | `id`                      | The record with the last 200 lines of its output: the state, the exit code or the reason it stopped                                             |
+| `output`  | `id`, optional `lines`    | The last `lines` lines, 200 without it                                                                                                          |
+| `list`    | nothing                   | The processes this conversation started, newest first                                                                                           |
+| `kill`    | `id`                      | The record, stopped: its group is signalled and its reason is `killed`                                                                          |
 
 `run` waits until the command ends or one second passes, so a command that fails at once reports its exit code instead of looking started. The command starts in the conversation's working folder, or in `cwd` from it, with the same environment as `bash`: the host's, without the Vite server's `NODE_ENV=development`. An unknown id fails with `Unknown process: <id>`.
 

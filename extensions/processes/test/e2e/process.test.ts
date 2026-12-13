@@ -14,7 +14,6 @@ const said = (content: unknown) =>
       ? content.flatMap((part) => (part?.type === 'text' ? [part.text as string] : [])).join('')
       : ''
 
-
 it('runs a real command, keeps its output and its exit code, and leaves nothing of a killed group', async () => {
   const directory = await temp('ultimate-processes-')
   const home = join(directory, 'home')

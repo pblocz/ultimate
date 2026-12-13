@@ -40,6 +40,7 @@ When you cannot recover the earlier text or the commit, check the criterion agai
 The evidence sources are the commit messages from the target to the tip, the divergence, the override reason, the task notes and the earlier audits that still hold. Compare the work with the task as written, notes included.
 
 - Give a verdict for each acceptance criterion, by its number. Do not include the Definition of Done items.
+- When your instructions add a criterion that the task does not list, such as the review criterion, number it after the task's last criterion. Give each added criterion its own number, in order: the next number, then the one after it. Its row counts as any other row: an unmet row blocks.
 - A criterion is met only when a source shows that its check ran and passed, or shows the evidence that the criterion asks for. A preview approval or a screenshot is evidence when the task notes hold it. A screenshot is a Markdown image link in the notes.
 - A criterion that can only be proved after the landing is unmet. The branch explains it in an override reason.
 - When you are not sure that a source proves a criterion, the criterion is unmet. Give the reason.
@@ -62,6 +63,7 @@ List the unmet criteria, the extra files and the accepted findings first, each w
 
 ```json
 {
+  "decision": "block",
   "summary": "The export button now saves the report. The export tests passed. The deployed host check remains open.",
   "evidence": [
     { "criterion": 1, "met": true, "reason": "Commit 1a2b3c4 ran `pnpm test extensions/my-app/` and it passed." },
@@ -75,7 +77,9 @@ List the unmet criteria, the extra files and the accepted findings first, each w
 }
 ```
 
+- `decision` is `"block"` when an unmet criterion or an extra file is not in `accepted`, and `"pass"` when every finding is met or accepted. An entry in `accepted` counts only when the input gives an override reason: without one, the gate ignores `accepted`, so any unmet criterion or extra file gives `"block"`. The gate computes the same decision from your rows. When the two disagree, the gate blocks the submit, and no override can accept that.
 - `summary` is the closing summary for the ledger task. Write a few sentences about what the work changed and what the evidence proved. Mention any limits that remain. Do not claim a landing or push: they have not happened yet.
-- `evidence` has one entry for each acceptance criterion: `criterion` is its number, `met` is `true` or `false`, and `reason` is a nonblank text.
+- `evidence` has one entry for each acceptance criterion: `criterion` is its number, `met` is `true` or `false`, and `reason` is a nonblank text. It also has one entry for each criterion that your instructions add.
+- The gate ignores fields that this shape does not name.
 - `scope.extra` lists each changed file outside the Files list, with `file` and `reason`. `scope.unchanged` lists each listed file that did not change. Use empty arrays when there is none.
 - `accepted` lists each accepted finding: `{ "criterion": <number>, "reason": <text> }` for an unmet criterion, or `{ "file": <path>, "reason": <text> }` for an extra file. Use an empty array when there is none.

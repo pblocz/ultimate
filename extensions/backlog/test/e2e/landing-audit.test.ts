@@ -95,6 +95,15 @@ const verdict = (data: {
     '```json',
     JSON.stringify(
       {
+        // The agent's decision agrees with the findings: block while an unmet criterion or an extra file is not accepted.
+        decision: [
+          ...(data.unmet ?? []).map((criterion) => ({ criterion })),
+          ...(data.extra ?? []).map((file) => ({ file })),
+        ].every((finding) =>
+          (data.accepted ?? []).some((item) => JSON.stringify(item) === JSON.stringify(finding)),
+        )
+          ? 'pass'
+          : 'block',
         ...(data.omitSummary ? {} : { summary: CLOSING_SUMMARY }),
         evidence: [1, 2].map((criterion) =>
           data.unmet?.includes(criterion)

@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import { ProjectTrustStore } from '@earendil-works/pi-coding-agent'
 import { afterEach, expect, it } from 'vitest'
 import { expandSkillCommand, projectSkills } from '../server/skills.ts'
-import { skillInfo } from '../server/system.ts'
+import { skillRows } from '@ultimate/ext/prompt/server.ts'
 import { removeTemp, temp } from './helpers.ts'
 
 let home: string
@@ -59,7 +59,7 @@ const extensions = (host: { ultimateRoot: string }, enabled = true) => [
 
 it('loads every scope, lets later scopes override and keeps Pi diagnostics', async () => {
   const host = await setup()
-  const untrusted = skillInfo(projectSkills(host, host.projectRoot, extensions(host)))
+  const untrusted = skillRows(projectSkills(host, host.projectRoot, extensions(host)))
   // The project's .agents and .ultimate skills wait for the project to be trusted.
   expect(untrusted.skills.map((s) => [s.name, s.scope, s.description])).toEqual([
     ['ship', 'user', 'User ship'],
@@ -70,7 +70,7 @@ it('loads every scope, lets later scopes override and keeps Pi diagnostics', asy
   expect(untrusted.skillDiagnostics).toEqual([])
 
   new ProjectTrustStore(join(host.userHome, '.ultimate')).set(host.projectRoot, true)
-  const trusted = skillInfo(projectSkills(host, host.projectRoot, extensions(host)))
+  const trusted = skillRows(projectSkills(host, host.projectRoot, extensions(host)))
   expect(trusted.skills.find((s) => s.name === 'team')).toMatchObject({
     scope: 'project',
     manual: true,
@@ -116,7 +116,7 @@ it('marks a skill always in its own file, and the winning skill decides', async 
     'name: pinned\ndescription: Project pinned\nalways: false',
   )
   const loaded = projectSkills(host, host.projectRoot, extensions(host))
-  const info = skillInfo(loaded)
+  const info = skillRows(loaded)
   const byName = Object.fromEntries(info.skills.map((entry) => [entry.name, entry]))
   const bodies = Object.fromEntries(loaded.skills.map((entry) => [entry.name, entry.alwaysBody]))
   expect(bodies.style).toBe('Write plainly.')
@@ -229,7 +229,7 @@ it('loads enabled extensions in order below user and workspace skills, and nothi
     { name: 'off', path: folder('off'), enabled: false, source: 'builtin' as const },
   ]
   new ProjectTrustStore(join(host.userHome, '.ultimate')).set(host.projectRoot, true)
-  const { skills } = skillInfo(projectSkills(host, host.projectRoot, owners))
+  const { skills } = skillRows(projectSkills(host, host.projectRoot, owners))
   const byName = Object.fromEntries(skills.map((s) => [s.name, s]))
   expect(Object.keys(byName).toSorted()).toEqual(['alpha-only', 'shared', 'ship', 'team'])
   // The later extension wins a name, and Info names the hidden file.
@@ -247,10 +247,10 @@ it('loads enabled extensions in order below user and workspace skills, and nothi
   })
   expect(byName.team).not.toHaveProperty('extension')
   // Without enabled extensions, the same host lists only its user and workspace skills.
-  const none = skillInfo(projectSkills(host, host.projectRoot, [])).skills.map((s) => s.name)
+  const none = skillRows(projectSkills(host, host.projectRoot, [])).skills.map((s) => s.name)
   expect(none.toSorted()).toEqual(['ship', 'team'])
   expect(
-    skillInfo(projectSkills(host, host.projectRoot, extensions(host, false))).skills.find(
+    skillRows(projectSkills(host, host.projectRoot, extensions(host, false))).skills.find(
       (s) => s.name === 'ship',
     ),
   ).toMatchObject({ scope: 'user', overrides: [] })
