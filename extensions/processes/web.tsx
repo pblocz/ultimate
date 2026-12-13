@@ -61,6 +61,7 @@ function useRecord(call: ToolCallView) {
 
 function Process({ call }: { call: ToolCallView }) {
   const { id, record } = useRecord(call)
+  const operation = text(call.args.operation)
   const running = record.state === 'running'
   const now = useNow(1000, running)
   const spent =
@@ -97,7 +98,12 @@ function Process({ call }: { call: ToolCallView }) {
         }
         name="process"
         state={state}
-        title={record.command ?? text(call.args.command)}
+        // A run is named after its command; any other call names what it does to which process.
+        title={
+          operation === 'run' || operation === ''
+            ? (record.command ?? text(call.args.command))
+            : `${operation} ${id ?? ''}`.trim()
+        }
       />
       <ToolContent>
         {record.state === 'stopped' && record.reason && (
@@ -118,13 +124,16 @@ function Process({ call }: { call: ToolCallView }) {
   )
 }
 
-/** A process call as a step line: the tool and its command. */
+/** A process call as a step line: the tool and what it works on. */
 function ProcessLine({ call }: { call: ToolCallView }) {
   const details = detailsOf(call)
+  const operation = text(call.args.operation)
   return (
     <>
       <span className="text-foreground/80">process</span>{' '}
-      {details.command ?? text(call.args.command)}
+      {operation === 'run' || operation === ''
+        ? (details.command ?? text(call.args.command))
+        : `${operation} ${details.id ?? ''}`.trim()}
     </>
   )
 }

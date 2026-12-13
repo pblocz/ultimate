@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { ConversationId, TaskGraphNode, TaskId } from '@earendil-works/pi-durable'
-import { meaning } from '../../kinds.ts'
+import { groups, meaning } from '../../kinds.ts'
 
 const task = (kind: string, state: TaskGraphNode['state'], extra: Partial<TaskGraphNode> = {}) =>
   ({
@@ -78,5 +78,19 @@ it('groups by meaning, whoever owns the task, and keeps an unknown kind under it
   ).toEqual({
     group: 'background',
     text: 'my-ext.thing',
+  })
+})
+
+it('lists a running process in a Processes group between the scheduled and the background work', () => {
+  const order = groups.map((group) => group.id)
+  expect(order.slice(order.indexOf('scheduled'), order.indexOf('scheduled') + 3)).toEqual([
+    'scheduled',
+    'processes',
+    'background',
+  ])
+  // The row is named after its command, so a long one and a short one are told apart at a glance.
+  expect(meaning(task('processes.run', { status: 'running', phase: 'wait' }), { command: 'pnpm dev' })).toEqual({
+    group: 'processes',
+    text: 'pnpm dev',
   })
 })

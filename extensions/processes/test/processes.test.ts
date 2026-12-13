@@ -1,4 +1,4 @@
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fauxProvider } from '@earendil-works/pi-ai/providers/faux'
 import { expect, it } from 'vitest'
@@ -12,10 +12,7 @@ import conversations from '@ultimate/ext/conversations/server.ts'
 import { ProcessLaunchers } from '../api.ts'
 import type { Launch, Launcher, Running } from '../api.ts'
 import {
-  CLOSED_REASON,
-  CONCLUDED_REASON,
   KILLED_REASON,
-  RESTART_REASON,
   linesOf,
   list,
   read,
@@ -24,6 +21,7 @@ import {
   stop,
 } from '../runner.ts'
 import processes, { actions, depsOf, runTask } from '../server.ts'
+import { actions as taskActions } from '@ultimate/ext/tasks/server.ts'
 
 /** A process group a test drives: it prints what the test says, and ends when the test says so. */
 type Group = {
@@ -135,6 +133,10 @@ it('gives the exit code and the output of a command that ends at once', async ()
   const record = await start(deps, { command: 'pnpm build', cwd: home, conversationId: 5 })
   expect(record).toMatchObject({ id: 'p1', state: 'done', exitCode: 3 })
   expect(await linesOf(deps, 'p1', 5)).toBe('built in 2s')
+  // What the record keeps for a later read: the output, the code the shell wrote, and when it ended.
+  expect(await readdir(join(deps.root, 'p1'))).toEqual(
+    expect.arrayContaining(['meta.json', 'output.log', 'exit', 'ended']),
+  )
 })
 
 it('gives the last lines of a long output, and as many as asked for', async () => {
@@ -171,7 +173,7 @@ it('gives the reason a stopped process stopped', async () => {
   await stop(deps, 'p1', KILLED_REASON)
   expect(await action('status', { id: 'p1' })).toMatchObject({
     state: 'stopped',
-    reason: KILLED_REASON,
+    reason: 'killed',
   })
 })
 
@@ -181,8 +183,14 @@ it('stops every group it holds when the host closes, and records why', async () 
   await start(deps, { command: 'two', cwd: home, conversationId: 5 })
   await close()
   expect(groups.started.map((group) => group.stops)).toEqual([1, 1])
-  expect(await read(deps, 'p1')).toMatchObject({ state: 'stopped', reason: CLOSED_REASON })
-  expect(await read(deps, 'p2')).toMatchObject({ state: 'stopped', reason: CLOSED_REASON })
+  expect(await read(deps, 'p1')).toMatchObject({
+    state: 'stopped',
+    reason: 'stopped when the server closed',
+  })
+  expect(await read(deps, 'p2')).toMatchObject({
+    state: 'stopped',
+    reason: 'stopped when the server closed',
+  })
 })
 
 it('keeps what a finished process wrote, and stops one a restart finds', async () => {
@@ -196,7 +204,7 @@ it('keeps what a finished process wrote, and stops one a restart finds', async (
   const restarted = { ...deps, live: new Map<string, never>() }
   expect(await settle(restarted, running.id)).toMatchObject({
     state: 'stopped',
-    reason: RESTART_REASON,
+    reason: 'stopped when the server restarted',
   })
   expect(groups.stopped).toEqual([running.pid])
   expect(await read(restarted, finished.id)).toMatchObject({ state: 'done', exitCode: 0 })
@@ -209,7 +217,7 @@ it('stops the group of a process it kills, and records the kill', async () => {
   expect(groups.alive.has(record.pid!)).toBe(true)
   expect(await stop(deps, record.id, KILLED_REASON)).toMatchObject({
     state: 'stopped',
-    reason: KILLED_REASON,
+    reason: 'killed',
   })
   expect(groups.stopped).toEqual([record.pid])
 })
@@ -331,9 +339,34 @@ it('stops the processes of the conversation that concludes, and no other', async
     expect(groups.started.map((group) => group.stops)).toEqual([1, 0])
     expect(await read(deps, first.id)).toMatchObject({
       state: 'stopped',
-      reason: CONCLUDED_REASON,
+      reason: 'stopped when the conversation concluded',
     })
     expect(await read(deps, second.id)).toMatchObject({ state: 'running' })
+  } finally {
+    await close()
+  }
+})
+
+it('gives the Tasks panel the command its row is named after', async () => {
+  const { opened, root, host, deps, close } = await durable()
+  try {
+    const [conversation] = await opened.harness.commit(async (tx) => {
+      const one = await tx.createConversation({ ownership: { kind: 'ownerless' } })
+      return [one.id]
+    }, context)
+    const record = await start(deps, { command: 'pnpm dev', cwd: root, conversationId: conversation })
+    const id = await opened.harness.commit(
+      (tx) =>
+        tx.createTask(
+          runTask(host),
+          { id: record.id, command: record.command },
+          { conversationId: conversation, ownership: { kind: 'conversation' }, background: true },
+        ),
+      context,
+    )
+    // What the panel asks the tasks extension, which reads the task's input and never the record.
+    const facts = await taskActions.describe({ ids: [id] }, { host } as unknown as ActionContext)
+    expect(facts[String(id)]).toEqual({ command: 'pnpm dev' })
   } finally {
     await close()
   }
