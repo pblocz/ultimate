@@ -1022,6 +1022,22 @@ describe('Backlog landing audit', () => {
     expect(parseAudit(block({ ...clean, decision: 'block' }), [1, 2]).decision).toBe('block')
   })
 
+  it('names an added unmet row as not in the task when decide gets the verdict directly', () => {
+    // Without the parser: the base parser rejects the row before decide could see it.
+    const verdict = {
+      decision: 'block' as const,
+      evidence: [
+        ...clean.evidence,
+        { criterion: 3, met: false, reason: 'No review covers the tip.', added: true as const },
+      ],
+      scope: { extra: [], unchanged: [] },
+      accepted: [],
+    }
+    expect(decide(verdict).blocking).toEqual([
+      { subject: 'Criterion 3 (not in the task)', reason: 'No review covers the tip.' },
+    ])
+  })
+
   it('blocks an unmet row that the task does not list, unless the override accepts it', () => {
     const review = { criterion: 3, met: false, reason: 'No review covers the tip.' }
     const blocked = decide(
