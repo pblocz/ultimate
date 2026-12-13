@@ -4,7 +4,7 @@ title: Consolidate configuration into one Settings page
 status: In progress
 assignee: []
 created_date: '2026-12-12T02:30:34Z'
-updated_date: '2026-12-13T16:40:17Z'
+updated_date: '2026-12-13T16:42:49Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -249,6 +249,22 @@ Fourth range ..149cae39b makes the login search ordinary after its first edit.
 - Criterion 14: replay the move menus, the family editor and the definition form, with passes recorded on both revisions. Not done.
 - Criterion 16: the page wraps the Agents title at 390 px and its bodies start 6 px below the row, where the mock shows one line and 20 px. Needs the user's decision.
 - The login search's first edit has no fast test: the state does not survive two server renders.
+
+### Follow-up after audit #29308 (commit cdfd57d5)
+
+Criterion 11 is now met: `extensions/subagents/test/web/section.test.ts` slices each family's section between the family headings and asserts it holds its own definition and not the other family's ("coordinator" in Default's slice and not Review's, "reviewer" the other way), and a definition that pins its own model is asserted to sit in no family's slice, after the pinned heading. A definition drawn under the wrong family now fails.
+
+Criterion 14, move menus: `extensions/subagents/test/web/move.test.ts` replays the agent move and asserts the saved definition carries the chosen family with no model pin. The feature move is `extensions/models/test/web/family-editing.test.ts`. Still not replayed: the family editor's popover save (it goes through the same `save` helper the feature move covers) and the definition form's own submit.
+
+Criterion 15 stays open with its reason: the mcp test now imports `@ultimate/ext/extensions/panel.tsx` and renders the section, but under the mocks for the shell hooks the section renders an empty tree, so the test asserts nothing and was reverted; the point-through-`Provided` test remains. Needs a working mock set for `ExtensionsSection` inside the mcp suite.
+
+### Review record
+Review, #25389, ranges fbf4d9a..83eee20a3 and 5014e5942..182437f1f and 182437f1f..652188102 and 652188102..149cae39b. Fixed in 182437f1f: the section's open-row key, the Secrets links, the scroll test's request order, the row-tied assertions, the core-tier layer record. Fixed in 652188102: Manage's exact provider, the group-scoped assertions, the thinking/move/family checks. Fixed in 149cae39b: the login search is ordinary after its first edit. After the last reviewed tip: 2c05114e1 (the reviewer's P3: one blank line), 9c8c18c1a and 97884c087 (the main merge and its `projectSkills` fix), cdfd57d5 (criterion 11 and the move menu).
+
+### Scope additions, for the Files list
+- `backlog/assets/ult-95.10/`: the six screenshots criterion 16 asks to sit next to the mock.
+- `docs/extensions/server.md`, `docs/subagents.md`, `extensions/info/README.md`, `extensions/setup/README.md`, `extensions/tailscale/README.md`, `extensions/wire/README.md`, `extensions/workspaces/README.md`: each held a line that sent the reader to a tab this task removes (criterion 17).
+- `extensions/codemode/test/codemode.test.ts`, `test/ordinary-web-fixture.ts`, `test/e2e/*`: the moved action owner.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
