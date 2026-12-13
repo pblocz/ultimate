@@ -1,174 +1,63 @@
-import { BlocksIcon, CheckIcon } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import {
-  api,
-  attention,
-  Card,
-  defineWebExtension,
-  errorMessage,
-  Provided,
-  useAction,
-  useConversation,
-  useDialog,
-  useDocOf,
-  useSystem,
-  useTranscript,
-  useUltimate,
-} from '@/sdk'
-import type { EntryRecord, ToolCallView } from '@/sdk'
-import { FirstRun, ProjectCard, Recommended } from './pages.tsx'
+import { BlocksIcon } from 'lucide-react'
+import { useState } from 'react'
+import { defineWebExtension, useAction, useDialog, useSystem, useUltimate } from '@/sdk'
+import type { EntryRecord } from '@/sdk'
+import { talkToCoordinator } from '@ultimate/ext/subagents/ui.tsx'
+import { FirstRun } from './pages.tsx'
 import { ExtensionsPanel } from './panel.tsx'
-import { firstRunDialog, gitDialog, projectDialog } from './parts.tsx'
-import { SetupCard, SetupWorkflow } from './points.tsx'
-import { ChooseAction, StartsDoc, StatusAction } from './refs.ts'
-import { SetupLink } from './setup-link.tsx'
+import { firstRunDialog } from './parts.tsx'
+import { StatusAction } from './refs.ts'
 
+/**
+ * Get ready, the status line's reminder about an undecided project, and the Extensions panel. Nothing here starts an
+ * agent: the first input in @ultimate is the user's own.
+ */
 function Onboarding() {
-  return (
-    <Provided input={null} point={SetupWorkflow}>
-      {(workflow) => <Setup workflow={workflow} />}
-    </Provided>
-  )
-}
-
-/** Get ready, and the setup entry points: they ask the coding workflow's primary agent, when one provides help. */
-function Setup({
-  workflow,
-}: {
-  workflow:
-    | { start: () => Promise<number>; help: (card: 'project' | 'git') => Promise<number> }
-    | undefined
-}) {
   const status = useAction(StatusAction)
   const ui = useUltimate()
   const [finished, setFinished] = useState(false)
-  // The panel and start-page entry points ask @ultimate when the coding workflow is on; else the panel decides.
-  const [projectOpen, setProjectOpen] = useDialog(projectDialog)
-  const [gitOpen, setGitOpen] = useDialog(gitDialog)
+  // ⌘K Get ready… opens the first run again, whatever the recorded state.
   const [again, setAgain] = useDialog(firstRunDialog)
-  const [error, setError] = useState<string>()
-  useEffect(() => {
-    if (!projectOpen && !gitOpen) return
-    setProjectOpen(false)
-    setGitOpen(false)
-    if (!workflow) {
-      if (projectOpen) ui.openPanel('extensions')
-      return
-    }
-    void workflow
-      .help(projectOpen ? 'project' : 'git')
-      .then((id) => {
-        ui.switchConversation(id)
-        ui.showSurface('agent')
-      })
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [projectOpen, gitOpen, setProjectOpen, setGitOpen, ui, workflow])
   return (
-    <>
-      <FirstRun
-        open={again || (!navigator.webdriver && status.data?.firstRun === true && !finished)}
-        onClosed={() => ui.focusComposer()}
-        onDone={async (skipped) => {
-          // Without the coding workflow, Get ready only applies the settings: no agent starts.
-          if (!skipped && workflow) {
-            ui.switchConversation(await workflow.start())
-            ui.showSurface('agent')
-          }
-          setFinished(true)
-          setAgain(false)
-        }}
-      />
-      {error && (
-        <div className="fixed right-4 bottom-12" role="alert">
-          <button
-            className="cursor-pointer rounded border border-error/40 bg-card p-3 text-left text-xs text-error"
-            onClick={() => setError(undefined)}
-            title="Dismiss"
-            type="button"
-          >
-            {error}
-          </button>
-        </div>
-      )}
-    </>
+    <FirstRun
+      // A test drive of the page sets `navigator.webdriver`; a person on a preview does not.
+      open={again || (!navigator.webdriver && status.data?.firstRun === true && !finished)}
+      onClosed={() => ui.focusComposer()}
+      onDone={async () => {
+        setFinished(true)
+        setAgain(false)
+        // Continue opens @ultimate empty, focused: what it reads first is the user's own first input.
+        await talkToCoordinator(ui).catch(() => {
+          // No standing @ultimate, as with the supercoordinator off: the view stays where it is. The first run is
+          // recorded either way.
+        })
+      }}
+    />
   )
 }
 
-/** Dismissing Start here quiets the setup reminders too; ⌘K Get ready… and the Extensions panel still reach them. */
-const useDismissed = () => useDocOf(1, StartsDoc)?.dismissed === true
-const useOff = () => useAction(StatusAction).data?.off === true
+/** The project's own `.ultimate/` is there, and nobody decided yet: the Extensions panel holds the choice. */
 function Undecided() {
   const project = useSystem()?.project
-  const dismissed = useDismissed()
-  // With onboarding off nothing else asks, so an undecided `.ultimate/` keeps its reminder.
-  const off = useOff()
-  return (off || !dismissed) && project?.config && project.decision === null ? (
-    <SetupLink card="project" off={off}>
-      project setup
-    </SetupLink>
-  ) : null
-}
-type Choice = { card: string; summary: string; toolCallId: string }
-function SetupCall({ call }: { call: ToolCallView }) {
-  const transcript = useTranscript()
-  const conversationId = useConversation((conversation) => conversation.id)
-  const status = useAction(StatusAction)
-  const card = typeof call.args.card === 'string' ? call.args.card : ''
-  const entry = transcript.find(
-    (candidate) =>
-      candidate.kind === 'onboarding.choice' && (candidate.data as Choice).toolCallId === call.id,
-  )
-  const settled = (entry?.data as Choice | undefined)?.summary
-  const done = async (payload: {
-    extensions?: Record<string, boolean>
-    local?: boolean
-    initialize?: boolean
-  }) => {
-    await api.action(ChooseAction, { card, ...payload, toolCallId: call.id }, { conversationId })
-  }
-  if (!['extensions', 'project', 'git'].includes(card)) return null
-  const title =
-    card === 'extensions'
-      ? 'Recommended extensions'
-      : card === 'project'
-        ? "Use this project's setup?"
-        : 'Set up Git for this folder?'
+  const ui = useUltimate()
+  if (!project?.config || project.decision !== null) return null
   return (
-    <Card
-      attention={!settled && call.status !== 'error'}
-      className="overflow-hidden"
-      data-setup-card={card}
+    <button
+      className="-mx-1 flex items-center gap-1.5 rounded-sm px-1 transition-colors hover:bg-accent hover:text-foreground"
+      onClick={() => ui.openPanel('extensions')}
+      title="Decide on this project's setup."
+      type="button"
     >
-      <header className="border-b border-border px-4 py-2.5 font-mono text-xs text-muted-foreground">
-        {title}
-      </header>
-      {call.status === 'error' ? (
-        <p className="p-4 text-xs text-error">
-          {call.diagnostics.find((item) => item.severity === 'error')?.message ?? call.output}
-        </p>
-      ) : settled ? (
-        <p className="flex items-start gap-2 p-4 text-sm">
-          <CheckIcon className="size-4 shrink-0 text-brand" />
-          <span>Chosen: {settled}</span>
-        </p>
-      ) : call.status !== 'done' ? (
-        <p className="p-4 text-xs text-muted-foreground">
-          {call.status === 'interrupted'
-            ? 'Setup was interrupted. Ask @ultimate to show this card again.'
-            : 'Checking…'}
-        </p>
-      ) : card === 'extensions' ? (
-        <Recommended status={status.data} onDone={done} />
-      ) : card === 'project' ? (
-        <ProjectCard adds={status.data?.adds} onDone={done} />
-      ) : (
-        <Provided input={{ card, done }} point={SetupCard}>
-          {(drawn) => drawn}
-        </Provided>
-      )}
-    </Card>
+      project setup
+    </button>
   )
 }
+
+type Choice = { card: string; summary: string; toolCallId: string }
+/**
+ * `onboarding.choice`: the answer to a setup card. The cards went with the coding onboarding; what was chosen stays a
+ * plain record of the transcript, with no control.
+ */
 function ChoiceCard({ entry }: { entry: EntryRecord }) {
   const data = entry.data as Choice
   return (
@@ -180,7 +69,6 @@ function ChoiceCard({ entry }: { entry: EntryRecord }) {
 }
 
 export default defineWebExtension({
-  tools: { setup: attention(SetupCall) },
   entries: {
     'onboarding.choice': ChoiceCard,
   },

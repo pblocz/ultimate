@@ -1,5 +1,4 @@
 import { expect, it } from 'vitest'
-import { onboarded } from '../../extensions/onboarding/onboarded.ts'
 import { landing } from '../../extensions/sidebar/chats.ts'
 import type { ConversationSummary } from '../../shared/protocol.ts'
 
@@ -33,10 +32,4 @@ it('stays on the empty new-chat screen without ordinary conversations', () => {
       { id: 7, label: 'agent', busy: false },
     ]),
   ).toBeUndefined()
-})
-
-it('treats a root that carries memories as onboarded', () => {
-  expect(onboarded(undefined, { memories: { 'about-daniel': {} } })).toBe(true)
-  expect(onboarded(undefined, { memories: {} })).toBe(false)
-  expect(onboarded(42, null)).toBe(true)
 })

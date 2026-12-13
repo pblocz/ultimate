@@ -93,8 +93,7 @@ gives the setup, checks and push of a repository other than the project's. A fol
 when it is not the project root: `in a worktree of src`, `in the shared folder src: <reason>`.
 
 This extension does not need `workspaces`: a shared branch has no `workspace` tool, no submit step and no landing, and
-finishes with `conclude`. Without it, `setupGit` fails with `Enable workspaces to set up Git`, and
-`workspaces.branches`' `submitting` answers `false`.
+finishes with `conclude`. Without it, `workspaces.branches`' `submitting` answers `false`.
 
 ## Branch settings
 
@@ -133,9 +132,6 @@ Owned children get the principles but not the top-level checkout advice, as befo
 The existing `coding_workflow` section still follows the `branch` tool.
 
 The standing agent and the coding roles use `branch-work`, `coding-execution`, `coding-review`, and `ui-preview-round` on demand.
-The standing agent uses `how-ultimate-works` on `onboarding.start` and `walkthrough.start`.
-It uses `integrate-ultimate` and `adopt-ultimate-setup` for project setup when needed.
-Ordinary chat does not run the coding tour.
 They live under `skills/` here. Disabling the extension removes them from later discovery.
 User and trusted project skills can override them by name.
 
@@ -158,18 +154,6 @@ The stored `board.started` document stays in `messages/api.ts`, so old records k
 
 The web app runs without this extension and the coding modules. `test/e2e/ordinary-web.test.ts` proves it in Chromium:
 it serves the real web shell from a copy without `workspaces`, `lineage`, `coding-workflow` and `supercoordinator`.
-
-## Coding onboarding
-
-The generic `onboarding` extension keeps the Get ready dialog, the Extensions panel, project trust and the `setup` tool.
-This extension provides the coding parts through `onboarding.workflow` (`OnboardingWorkflow`, `onboarding/api.ts`;
-`onboarding.ts` here): starting onboarding with `@ultimate`, the walkthrough, help for the project and Git cards, the
-Git isolation reason and `setupGit`. The `onboarding` actions `start`, `walkthrough`, `help`, and `choose` for the Git
-card keep their names and user-only checks; without this extension they fail before they change state.
-
-In the browser (`onboarding.tsx`) it provides the Start here card above `@ultimate`'s composer, the Git setup card
-(`SetupCard`), the start and help calls (`SetupWorkflow`), the **set up git** status-line reminder (`NoGit`), the
-walkthrough command and the `onboarding.start` entry card. These keep their stored state and entry kinds.
 
 ## Web UI
 

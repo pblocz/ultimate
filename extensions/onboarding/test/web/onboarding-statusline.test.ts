@@ -3,65 +3,49 @@ import type { ComponentType } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 
-const state = vi.hoisted(() => ({ dismissed: false, off: false }))
+const state = vi.hoisted(() => ({
+  project: { config: true, decision: null } as { config: boolean; decision: boolean | null },
+}))
 vi.mock('@/sdk', () => ({
   api: {},
   attention: (renderer: unknown) => renderer,
   Card: () => null,
   defineWebExtension: (facet: unknown) => facet,
   errorMessage: String,
-  // One answer for isolation and onboarding status alike.
-  useAction: () => ({
-    data: { reason: 'Not a Git repository', off: state.off },
-    refetch: async () => undefined,
-  }),
+  useAction: () => ({ data: { firstRun: false, off: false }, refetch: async () => undefined }),
   useConversation: () => false,
   useDialog: () => [false, () => {}],
-  useDocOf: () => ({ roots: {}, dismissed: state.dismissed }),
+  // A dismissal record of the removed Start here card: it no longer hides the reminder.
+  useDocOf: () => ({ roots: {}, dismissed: true }),
   useEvent: () => {},
-  useExtensions: () => [{ name: 'workspaces' }],
-  useSystem: () => ({ project: { config: true, decision: null } }),
+  useExtensions: () => [],
+  useSystem: () => ({ project: state.project }),
   useTranscript: () => [],
-  useUltimate: () => ({}),
-  // No coding workflow help in this render: the links fall back to the Extensions panel.
+  useUltimate: () => ({ openPanel: () => undefined }),
   Provided: ({ children }: { children: (value: undefined) => unknown }) => children(undefined),
   definePoint: (point: string) => ({ point }),
   provide: () => ({}),
 }))
-vi.mock('../../pages.tsx', () => ({}))
+vi.mock('../../pages.tsx', () => ({ FirstRun: () => null }))
 vi.mock('../../panel.tsx', () => ({ ExtensionsPanel: () => null }))
-vi.mock('@ultimate/ext/workspaces/ui.tsx', () => ({ IsolationAction: {} }))
-vi.mock('@ultimate/ext/lineage/ui.tsx', () => ({ MemoryDoc: {}, useRoots: () => undefined }))
-vi.mock('@ultimate/ext/subagents/ui.tsx', () => ({ StandingDoc: {} }))
-vi.mock('@/components/ui/button', () => ({ Button: () => null }))
-vi.mock('@/components/ui/tooltip', () => ({
-  Tooltip: ({ children }: { children: unknown }) => children,
-  TooltipTrigger: ({ children }: { children: unknown }) => children,
-  TooltipContent: () => null,
-}))
+vi.mock('@ultimate/ext/subagents/ui.tsx', () => ({ talkToCoordinator: async () => undefined }))
 
-async function statusLine(dismissed: boolean, off = false) {
-  state.dismissed = dismissed
-  state.off = off
-  // The Git link moved to the coding workflow; it still renders before onboarding's project setup link.
-  const { NoGit } = await import('@ultimate/ext/coding-workflow/onboarding.tsx')
+async function statusLine(project: { config: boolean; decision: boolean | null }) {
+  state.project = project
   const facet = (await import('../../web.tsx')).default as unknown as {
     slots: { 'statusline.right': { component: ComponentType }[] }
   }
-  return [NoGit, ...facet.slots['statusline.right'].map(({ component }) => component)]
-    .map((component) => renderToStaticMarkup(createElement(component)))
+  return facet.slots['statusline.right']
+    .map(({ component }) => renderToStaticMarkup(createElement(component)))
     .join('')
 }
 
-it('drops project setup and set up git from the status line once Start here is dismissed', async () => {
-  expect(await statusLine(false)).toMatch(/set up git.*project setup/)
-  expect(await statusLine(true)).toBe('')
-})
-
-it('keeps only the undecided project setup reminder with onboarding off', async () => {
-  for (const dismissed of [false, true]) {
-    const line = await statusLine(dismissed, true)
-    expect(line).toContain('project setup')
-    expect(line).not.toContain('set up git')
-  }
+it('keeps the undecided project reminder until the project is decided', async () => {
+  // A project with its own `.ultimate/` and no decision, with an old dismissal record in the store.
+  expect(await statusLine({ config: true, decision: null })).toContain('project setup')
+  // Decided either way: the Extensions panel no longer needs the reminder.
+  expect(await statusLine({ config: true, decision: true })).toBe('')
+  expect(await statusLine({ config: true, decision: false })).toBe('')
+  // No `.ultimate/` of its own: nothing to decide.
+  expect(await statusLine({ config: false, decision: null })).toBe('')
 })

@@ -1,30 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
-import {
-  BotIcon,
-  SparklesIcon,
-  ReplaceIcon,
-  CheckIcon,
-  CircleIcon,
-  ChevronRightIcon,
-  LoaderCircleIcon,
-} from 'lucide-react'
+import { CheckIcon, CircleIcon } from 'lucide-react'
 import {
   api,
-  cn,
   errorMessage,
   useCommands,
   useConversation,
   useModels,
-  useSystem,
   useStore,
   useUltimate,
 } from '@/sdk'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { MessageResponse } from '@/components/ai/message'
 import {
   refreshFamilies,
   runsOn,
@@ -34,12 +21,8 @@ import {
 } from '@ultimate/ext/models/ui.tsx'
 import { DEFAULT_FAMILY, RECOMMENDED_MODELS } from '@ultimate/lib/families.ts'
 import { FirstRunDoneAction } from './refs.ts'
-import type { OnboardingStatus as Status } from './refs.ts'
 
-import { extensionOptions, offered } from './choices.tsx'
-import { Line, useDescribed } from './parts.tsx'
-
-/** Only the prerequisites remain modal. Setup choices belong in the conversation. */
+/** Only the prerequisites remain modal: a login and a model, which no conversation starts without. */
 export function FirstRun({
   open,
   onDone,
@@ -232,203 +215,5 @@ function RunCommand({
     <Button size="sm" variant="outline" ref={focus} onClick={() => ui.runCommand(id)}>
       {label}
     </Button>
-  )
-}
-
-export function Recommended({
-  status,
-  onDone,
-}: {
-  status?: Status
-  onDone: (choice: { extensions: Record<string, boolean> }) => Promise<void>
-}) {
-  const [changed, setChanged] = useState<Record<string, boolean>>({})
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string>()
-  const { line } = useDescribed()
-  const options = extensionOptions(status?.user ?? { enable: [], disable: [] }, changed)
-  // Everything else that runs already: one quiet line, read-only; the Extensions panel changes them.
-  const on = (useSystem()?.extensions ?? [])
-    .filter((info) => info.enabled && !offered.some((entry) => entry.name === info.name))
-    .toSorted((a, b) => a.name.localeCompare(b.name))
-  const checked = Object.fromEntries(options.map(({ name, checked: value }) => [name, value]))
-  const check = (name: string, enabled: boolean) => {
-    const next = { ...checked, [name]: enabled }
-    for (const entry of offered) {
-      if (enabled && entry.name === name && entry.needs) next[entry.needs] = true
-      if (!enabled && entry.needs === name) next[entry.name] = false
-    }
-    setChanged(next)
-  }
-  const apply = async () => {
-    if (busy || !status) return
-    setBusy(true)
-    try {
-      const extensions = { ...checked }
-      for (const entry of offered)
-        if (entry.needs && checked[entry.name]) extensions[entry.needs] = true
-      await onDone({ extensions })
-    } catch (failure) {
-      setError(errorMessage(failure))
-      setBusy(false)
-    }
-  }
-  return (
-    <div className="space-y-4 p-4">
-      <p className="text-sm text-foreground/85">
-        Everything you need is on already. These extras are optional: tick any you want, or just
-        continue. You can change them any time under ⌘K → Extensions.
-      </p>
-      <ul className="divide-y divide-border/70 rounded-md border border-border/70">
-        {options.map((entry) => (
-          <li key={entry.name}>
-            <label className="flex cursor-pointer items-start gap-3 px-3 py-2.5 hover:bg-accent/40">
-              <Checkbox
-                className="mt-0.5"
-                disabled={busy || !status}
-                checked={entry.checked}
-                onCheckedChange={(value) => check(entry.name, value === true)}
-              />
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <Line className="text-sm" text={line(entry.name) || entry.name} />
-                <span className="font-mono text-[11px] text-muted-foreground/70">
-                  {entry.name}
-                  {entry.needs && ` · turns on ${entry.needs} too`}
-                </span>
-              </span>
-            </label>
-          </li>
-        ))}
-      </ul>
-      {on.length > 0 && (
-        <Collapsible>
-          <CollapsibleTrigger className="group flex cursor-pointer items-center gap-1.5 rounded-sm text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-            <ChevronRightIcon className="size-3.5 transition-transform group-data-[state=open]:rotate-90" />
-            {on.length} more are on already
-          </CollapsibleTrigger>
-          <CollapsibleContent>
-            <ul className="mt-2 space-y-1 pl-5">
-              {on.map((info) => (
-                <li className="flex min-w-0 items-baseline gap-3 text-xs" key={info.name}>
-                  <span className="w-24 shrink-0 truncate font-mono text-muted-foreground">
-                    {info.name}
-                  </span>
-                  <Line
-                    className="min-w-0 truncate text-muted-foreground/80"
-                    text={line(info.name, info.source)}
-                  />
-                </li>
-              ))}
-            </ul>
-          </CollapsibleContent>
-        </Collapsible>
-      )}
-      {error && <p className="text-xs text-error">{error}</p>}
-      <div className="flex justify-end">
-        <Button disabled={busy || !status} size="sm" onClick={() => void apply()}>
-          {busy && <LoaderCircleIcon className="animate-spin" />}Continue
-        </Button>
-      </div>
-    </div>
-  )
-}
-
-function SetupContents({ adds }: { adds?: Status['adds'] }) {
-  const system = useSystem()
-  const chips = adds
-    ? [
-        ...adds.replaces.map((name) => ({ name, kind: 'replaces', Icon: ReplaceIcon })),
-        ...adds.extensions.map((name) => ({ name, kind: 'extensions', Icon: undefined })),
-        ...adds.enable
-          .filter((name) => !adds.extensions.includes(name) && !adds.replaces.includes(name))
-          .map((name) => ({ name, kind: 'enable', Icon: undefined })),
-        ...adds.disable.map((name) => ({ name, kind: 'disable', Icon: undefined })),
-        ...adds.agents.map((name) => ({ name, kind: 'agent', Icon: BotIcon })),
-        ...adds.skills.map((name) => ({ name, kind: 'skill', Icon: SparklesIcon })),
-      ]
-    : []
-  return (
-    <>
-      <ul aria-label="What it brings" className="flex flex-wrap gap-1.5">
-        {chips.map(({ name, kind, Icon }) => (
-          <li
-            key={`${kind}:${name}`}
-            title={
-              kind === 'enable'
-                ? 'A built-in it turns on'
-                : kind === 'disable'
-                  ? 'A built-in it turns off'
-                  : kind
-            }
-            className={cn(
-              'inline-flex items-center gap-1 rounded-sm border border-border/80 px-1.5 py-0.5 font-mono text-[11px] text-foreground/80',
-              kind === 'replaces' && 'border-warning/40 bg-warning/8 text-warning',
-              kind === 'extensions' && 'border-brand/30 text-brand',
-              kind === 'disable' && 'text-muted-foreground line-through',
-            )}
-          >
-            {Icon && <Icon className="size-3 shrink-0" />}
-            {name}
-            {kind === 'replaces' && (
-              <span className="font-sans text-[10.5px]">replaces built-in</span>
-            )}
-          </li>
-        ))}
-        {adds && chips.length === 0 && (
-          <li className="rounded-sm border border-border/80 px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
-            settings only
-          </li>
-        )}
-      </ul>
-      {system?.project.readme && (
-        <Collapsible>
-          <CollapsibleTrigger className="flex items-center gap-1 text-xs text-brand">
-            <ChevronRightIcon className="size-3" />
-            What's in it
-          </CollapsibleTrigger>
-          <CollapsibleContent>
-            <MessageResponse className="mt-2 rounded border border-border p-3 text-sm">
-              {system.project.readme}
-            </MessageResponse>
-          </CollapsibleContent>
-        </Collapsible>
-      )}
-    </>
-  )
-}
-
-export function ProjectCard({
-  adds,
-  onDone,
-}: {
-  adds?: Status['adds']
-  onDone: (choice: { local: boolean }) => Promise<void>
-}) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string>()
-  const decide = async (local: boolean) => {
-    if (busy) return
-    setBusy(true)
-    try {
-      await onDone({ local })
-    } catch (failure) {
-      setError(errorMessage(failure))
-      setBusy(false)
-    }
-  }
-  return (
-    <div className="space-y-4 p-4">
-      <p className="text-xs text-muted-foreground">Runs its extensions on this machine.</p>
-      <SetupContents adds={adds} />
-      {error && <p className="text-xs text-error">{error}</p>}
-      <div className="flex justify-end gap-2">
-        <Button disabled={busy} size="sm" variant="outline" onClick={() => void decide(false)}>
-          Keep global
-        </Button>
-        <Button disabled={busy} size="sm" onClick={() => void decide(true)}>
-          Use it
-        </Button>
-      </div>
-    </div>
   )
 }

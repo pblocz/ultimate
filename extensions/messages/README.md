@@ -216,6 +216,6 @@ state, and the words a row's state line uses.
   messages renders either in place of its own text. A message that asked no question gets messages' own plain reply:
   the settled heading and the words the user sent. It is also the fallback when no extension provides the card.
 - **Compact mode** (@ultimate's conversation): tool calls and thinking fold into “worked · N steps” rows, while
-  messages, branch starts, workspace outcomes, setup cards and answers stay. Its messages to you are bubbles in its
+  messages, branch starts, workspace outcomes and answers stay. Its messages to you are bubbles in its
   accent with the answer card beneath; one sent from codemode is a bubble too, under a quiet “sent with codemode” line.
   Final answers stay visible, even in a turn that also reads an agent message.

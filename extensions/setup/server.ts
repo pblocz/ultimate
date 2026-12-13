@@ -247,7 +247,7 @@ async function landerArea(host: CheckHost): Promise<SetupIssue | undefined> {
     area: 'Lander checks',
     status: 'info',
     summary: 'none: landings merge without running tests',
-    impact: 'Ask @ultimate to set them up (the integrate-ultimate skill).',
+    impact: 'Ask @ultimate to set them up.',
   }
 }
 
@@ -278,7 +278,7 @@ async function worktreeArea(host: CheckHost): Promise<SetupIssue | undefined> {
     status: 'warn',
     summary: `none, though the project has ${manifests.join(', ')}`,
     impact:
-      'New worktrees start without dependencies, .env or a database. Ask @ultimate to set it up (the integrate-ultimate skill).',
+      'New worktrees start without dependencies, .env or a database. Ask @ultimate to set it up.',
   }
 }
 

@@ -2,58 +2,23 @@ import { existsSync } from 'node:fs'
 import { readFile, readdir } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { loadSkillsFromDir, parseFrontmatter } from '@earendil-works/pi-coding-agent'
-import {
-  defineDoc,
-  defineEntry,
-  defineExtension,
-  defineTool,
-  ROOT_CONVERSATION_ID,
-} from '@earendil-works/pi-durable'
-import { obj } from '@earendil-works/pi-schema'
-import { strEnum } from '@ultimate/lib/schema.ts'
-import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
-import type { ConversationId } from '@earendil-works/pi-durable'
+import { defineExtension } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { writeJson } from '@ultimate/lib/json-file.ts'
 import { readSettings, userSettingsPath } from '@ultimate/lib/settings.ts'
-import type { JsonObject } from '@earendil-works/pi-durable'
 import type { ExtensionAction } from '@ultimate/server/actions.ts'
-import { OnboardingWorkflow, Starts } from './api.ts'
 import { implementAction } from '@ultimate/lib/actions.ts'
 import { contractOutline } from '@ultimate/lib/api-files.ts'
 import {
   AdoptProjectSetupAction,
-  ChooseAction,
   DecideAction,
   DetailsAction,
-  DismissAction,
   ExtensionsAction,
   FirstRunDoneAction,
-  HelpAction,
   SetExtensionAction,
-  StartAction,
   StatusAction,
-  WalkthroughAction,
 } from './refs.ts'
 
-const ChoiceRequests = defineDoc<{ payloads: Record<string, JsonObject> }>({
-  kind: 'onboarding.choice-requests',
-  checkpointWhen: () => false,
-  version: 1,
-  scope: 'conversation',
-  history: 'latest',
-  fork: 'initial',
-  initial: () => ({ payloads: {} }),
-})
-export const docs = [Starts]
-
-/** The coding onboarding, or a clear failure before anything changes when the coding workflow is off. */
-function workflow(host: ExtensionHost) {
-  const provided = host.want(OnboardingWorkflow)
-  if (!provided)
-    throw new Error('Coding onboarding is not available: enable the coding-workflow extension')
-  return provided
-}
 /** Names of the project's own agents and skills, read but never loaded, so an undecided project can show them. */
 async function adds(projectRoot: string) {
   const directory = join(projectRoot, '.ultimate/agents')
@@ -106,148 +71,18 @@ async function declared(path: string) {
 
 const marker = (userHome: string) => join(userHome, '.ultimate/onboarding.json')
 
-export const userActions = [
-  'start',
-  'dismiss',
-  'walkthrough',
-  'help',
-  'choose',
-  'decide',
-  'setExtension',
-  'adoptProjectSetup',
-  'applyFirstRun',
-  'firstRunDone',
-]
+/** The choices only the user makes; an agent's call to one of them is refused (server/extensions.ts). */
+export const userActions = ['decide', 'setExtension', 'adoptProjectSetup', 'firstRunDone']
 
 export const actions: Record<string, ExtensionAction> = {
-  // The coding workflow runs these; without it they fail before they change state.
-  help: implementAction(HelpAction, async (args, { host }) => {
-    const card = args && typeof args === 'object' && !Array.isArray(args) ? args.card : undefined
-    if (card !== 'project' && card !== 'git') throw new Error('Expected project or git card')
-    return workflow(host).help(card)
-  }),
-  start: implementAction(StartAction, async (args, { host, conversationId }) => {
-    const input = args as { root?: number; instructions?: string } | null
-    if (
-      input !== null &&
-      (typeof input !== 'object' ||
-        Array.isArray(input) ||
-        (input.root !== undefined && (!Number.isSafeInteger(input.root) || input.root < 1)) ||
-        (input.instructions !== undefined && typeof input.instructions !== 'string'))
-    )
-      throw new Error('Expected root id and optional instructions')
-    return workflow(host).start(
-      { ...input, firstRun: !existsSync(marker(host.userHome)) },
-      conversationId,
-    )
-  }),
-  dismiss: implementAction(DismissAction, async (_args, { host }) => {
-    await host.harness().commit(async (tx) => {
-      ;(await tx.doc(Starts, ROOT_CONVERSATION_ID)).dismissed = true
-    }, context)
-    return { dismissed: true }
-  }),
-  walkthrough: implementAction(WalkthroughAction, async (_args, { host }) =>
-    workflow(host).walkthrough(),
-  ),
-  choose: implementAction(ChooseAction, async (args, actionContext) => {
-    const { host, conversationId } = actionContext
-    if (conversationId === undefined) throw new Error('A conversation is required')
-    if (
-      !args ||
-      typeof args !== 'object' ||
-      Array.isArray(args) ||
-      typeof args.toolCallId !== 'string' ||
-      !args.toolCallId.trim()
-    )
-      throw new Error('Expected card and toolCallId')
-    const { card, toolCallId } = args
-    let payload: JsonObject
-    let summary: string
-    if (card === 'extensions') {
-      const choices = args.extensions
-      if (
-        !choices ||
-        typeof choices !== 'object' ||
-        Array.isArray(choices) ||
-        Object.entries(choices).some(
-          ([name, enabled]) => !name.trim() || typeof enabled !== 'boolean',
-        )
-      )
-        throw new Error('Expected extensions as names to booleans')
-      const extensions = Object.fromEntries(
-        Object.entries(choices).toSorted(([a], [b]) => a.localeCompare(b)),
-      )
-      payload = { card, extensions }
-      const namesFor = (enabled: boolean) =>
-        Object.keys(extensions)
-          .filter((name) => extensions[name] === enabled)
-          .join(', ') || 'none'
-      summary = `enabled ${namesFor(true)}; disabled ${namesFor(false)}`
-    } else if (card === 'project' && typeof args.local === 'boolean') {
-      payload = { card, local: args.local }
-      summary = args.local ? 'Using project setup' : 'Keeping global setup'
-    } else if (card === 'git' && typeof args.initialize === 'boolean') {
-      workflow(host)
-      payload = { card, initialize: args.initialize }
-      summary = args.initialize
-        ? 'Git is ready'
-        : 'Let @ultimate set up Git: write a project-appropriate .gitignore and make the first commit without secrets, dependencies, build output or generated files. Do not add a remote or push.'
-    } else throw new Error('Expected extensions, project with local, or git with initialize')
-    // Keep competing tabs serialized through settings reloads, including the gap before submit.
-    const queue = host.resource('onboarding.choose', () => ({ tail: Promise.resolve() }))
-    const operation = queue.tail.then(async () => {
-      const harness = host.harness()
-      const id = conversationId as ConversationId
-      const requestId = `onboarding-choice:${toolCallId}`
-      const existing = await harness.commit((tx) => tx.submissionByRequest(id, requestId), context)
-      if (existing) {
-        const saved = (await harness.snapshot(ChoiceRequests, id, context))?.payloads[toolCallId]
-        if (JSON.stringify(saved) !== JSON.stringify(payload))
-          throw new Error('This setup card already has a different choice')
-      }
-      const conversation = await harness.conversation(id, context)
-      if (!conversation) throw new Error('Conversation not found')
-      if (!existing) {
-        if (card === 'extensions')
-          await actions.applyFirstRun({ extensions: payload.extensions! }, actionContext)
-        else if (card === 'project') await actions.decide({ local: payload.local! }, actionContext)
-        else if (payload.initialize) await workflow(host).setupGit()
-        // Persist the payload before admission: queued submissions have no transcript entry yet.
-        await harness.commit(async (tx) => {
-          ;(await tx.doc(ChoiceRequests, id)).payloads[toolCallId] = payload
-        }, context)
-      }
-      await conversation.submit(
-        {
-          type: 'input',
-          content: `Setup choice (${card}): ${summary}`,
-          entry: { kind: ChoiceEntry.kind, data: { card, summary, toolCallId } },
-          requestId,
-          whenBusy: 'followUp',
-        },
-        context,
-      )
-      return { sent: true }
-    })
-    queue.tail = operation.then(
-      () => {},
-      () => {
-        // This caller receives its failure; the next choice must still be able to retry.
-      },
-    )
-    return operation
-  }),
   status: implementAction(StatusAction, async (_args, { host }) => {
     const folders = await host.projectExtensions()
-    // `"onboarding": false` in the user's settings: an experienced machine skips the first run and Start here.
+    // `"onboarding": false` in the user's settings: an experienced machine skips the first run.
     const off = (await readSettings(userSettingsPath(host.userHome))).onboarding === false
     return {
       firstRun: !off && !existsSync(marker(host.userHome)),
       off,
       project: await host.projectSetup(),
-      // The user's own lists, for the first run's checkboxes.
-      user: await declared(userSettingsPath(host.userHome)),
       adds: {
         ...(await adds(host.projectRoot)),
         extensions: folders.filter((entry) => !entry.replaces).map((entry) => entry.name),
@@ -259,33 +94,6 @@ export const actions: Record<string, ExtensionAction> = {
     await writeJson(marker(host.userHome), { firstRunDone: true })
     return { firstRun: false }
   }),
-  /**
-   * The first run's choices in one step: checked names join the user's `extensions.enable` (and leave `disable`),
-   * unchecked names join `disable`; `local`, when given, is the project decision. Records the first run, then applies
-   * it all with one reload.
-   */
-  applyFirstRun: async (args, { host }) => {
-    const choices =
-      args && typeof args === 'object' && !Array.isArray(args) ? args.extensions : undefined
-    if (
-      !choices ||
-      typeof choices !== 'object' ||
-      Array.isArray(choices) ||
-      Object.entries(choices).some(
-        ([name, enabled]) => !name.trim() || typeof enabled !== 'boolean',
-      ) ||
-      ((args as JsonObject).local !== undefined && typeof (args as JsonObject).local !== 'boolean')
-    )
-      throw new Error(
-        'Expected extensions as non-empty names to booleans, and local as a boolean if given',
-      )
-    const { local } = args as { local?: boolean }
-    await host.setEnabled(choices as Record<string, boolean>, 'user')
-    await writeJson(marker(host.userHome), { firstRunDone: true })
-    if (local === undefined) await host.reloadExtensions()
-    else await host.setProjectDecision(local)
-    return { firstRun: false }
-  },
   decide: implementAction(DecideAction, async (args, { host }) => {
     if (!args || typeof args !== 'object' || Array.isArray(args) || typeof args.local !== 'boolean')
       throw new Error('local must be a boolean')
@@ -378,44 +186,7 @@ export const actions: Record<string, ExtensionAction> = {
   }),
 }
 
-export const ChoiceEntry = defineEntry<{ card: string; summary: string; toolCallId: string }>(
-  'onboarding.choice',
-)
-
-export default function onboarding(host: ExtensionHost) {
-  return defineExtension({
-    name: 'onboarding',
-    tools: [
-      defineTool({
-        name: 'setup',
-        deferred: true,
-        description:
-          'Show an inline setup card for the user to choose. Wait for the onboarding.choice input; only the user can apply choices.',
-        parameters: obj({
-          card: strEnum(['extensions', 'project', 'git']),
-        }),
-        // Read-only inspection: repeating a card changes no state.
-        replay: 'safe',
-        async execute({ card }) {
-          const project = await host.projectSetup()
-          if (card === 'project' && (!project.config || project.decision !== null))
-            throw new Error(
-              !project.config
-                ? 'This project has no .ultimate/ setup'
-                : 'Project setup is already decided',
-            )
-          const reason = card === 'git' ? await workflow(host).gitReason() : undefined
-          if (card === 'git' && reason === undefined)
-            throw new Error('This folder is already isolatable')
-          const text =
-            card === 'git'
-              ? reason!
-              : card === 'project'
-                ? `Project has a .ultimate/ setup; undecided. ${JSON.stringify(await adds(host.projectRoot))}`
-                : 'Choose recommended extensions. Settings apply only when the user continues.'
-          return { output: [{ type: 'text', text }] }
-        },
-      }),
-    ],
-  })
+/** The first run, project trust and the Extensions panel: no tool, and nothing that starts an agent. */
+export default function onboarding(_host: ExtensionHost) {
+  return defineExtension({ name: 'onboarding' })
 }

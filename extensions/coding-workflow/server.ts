@@ -6,7 +6,6 @@ import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { actingAs } from '@ultimate/lib/acting-as.ts'
 import { Branch, LineageApi } from '@ultimate/ext/lineage/api.ts'
 import { MessagesApi, MessagesWorkflow } from '@ultimate/ext/messages/api.ts'
-import { OnboardingWorkflow } from '@ultimate/ext/onboarding/api.ts'
 import { SubagentsApi } from '@ultimate/ext/subagents/api.ts'
 import { Branches, WorkspacesApi } from '@ultimate/ext/workspaces/api.ts'
 import { BranchSettings } from './api.ts'
@@ -15,7 +14,6 @@ import { settingsService } from './settings.ts'
 import { concludeTool } from './conclude.ts'
 import { conductSections } from './conduct.ts'
 import { starterOf } from './addresses.ts'
-import { onboardingWorkflow } from './onboarding.ts'
 import { posted } from './posted.ts'
 import { route, working } from './route.ts'
 
@@ -50,9 +48,8 @@ export default function codingWorkflow(host: ExtensionHost) {
   })
   const coordinatorOf = (ctx: Context, tx?: Tx) => host.need(SubagentsApi).coordinator(ctx, tx)
   host.need(LineageApi)
-  // Optional: a branch's submit step and Git setup come from workspaces.
+  // Optional: a branch's submit step comes from workspaces.
   host.want(WorkspacesApi)
-  host.implement(OnboardingWorkflow, onboardingWorkflow(host))
   host.implement(BranchSettings, settingsService(host))
   host.implement(Branches, {
     starter: (id, ctx) => starterOf(host, id, ctx),

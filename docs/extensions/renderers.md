@@ -168,8 +168,8 @@ narrow side region). Render `core` to preserve the existing composer, optionally
 discovery order: each receives the previous rendering as `core`, behind its own extension boundary with that rendering
 as fallback. These renderers can use `useTranscript()` for the shown conversation's current entries.
 `workspaces` uses this to replace the composer of a lander's conversation, which is its landing log, with one line
-saying what it is. `coding-workflow` uses it to show its Start here card above @ultimate's composer while onboarding
-has not run.
+saying what it is. `side-chat` uses it to cover @ultimate's composer while a side chat is in front, and to offer the way
+back to it.
 To let the user send elsewhere, provide the SDK's `ComposerModes` point: return a `ComposerMode` (`id`, `label`,
 `placeholder`, `hint`, `send`, and optionally `icon`, `order`, `aside`, `files`, `ownModel`, `blocked`) for the
 composers where it applies, else undefined. The core shows a Normal / mode switch above the editor and cycles it with a

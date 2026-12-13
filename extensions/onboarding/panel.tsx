@@ -1,16 +1,20 @@
 import {
+  BotIcon,
   ChevronRightIcon,
   CircleAlertIcon,
   CopyPlusIcon,
   KeyRoundIcon,
   LoaderCircleIcon,
   ReplaceIcon,
+  SparklesIcon,
   TriangleAlertIcon,
 } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode, Ref } from 'react'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Switch } from '@/components/ui/switch'
+import { MessageResponse } from '@/components/ai/message'
 import {
   api,
   cn,
@@ -24,20 +28,18 @@ import {
   useExtensions,
   Provided,
   useSystem,
-  useUltimate,
 } from '@/sdk'
 import type { ExtensionInfo, SystemInfo } from '@/sdk'
-import {
-  Heading,
-  Line,
-  Segmented,
-  projectDialog,
-  projectLists,
-  sources,
-  useDescribed,
-} from './parts.tsx'
+import { Heading, Line, Segmented, projectLists, sources, useDescribed } from './parts.tsx'
 import { ExtensionDetails } from './points.tsx'
-import { AdoptProjectSetupAction, DecideAction, DetailsAction, SetExtensionAction } from './refs.ts'
+import {
+  AdoptProjectSetupAction,
+  DecideAction,
+  DetailsAction,
+  SetExtensionAction,
+  StatusAction,
+} from './refs.ts'
+import type { OnboardingStatus } from './refs.ts'
 import { switchScope } from './choices.tsx'
 import { ListAction } from '@ultimate/ext/secrets/ui.tsx'
 import type { Secret } from '@ultimate/ext/secrets/refs.ts'
@@ -87,10 +89,77 @@ function Diagnostics({ messages }: { messages: readonly string[] }) {
   )
 }
 
+/**
+ * What the project's `.ultimate/` holds, as the panel's About this setup shows it in place: its chips, then its README.
+ */
+function ProjectContents({ adds }: { adds?: OnboardingStatus['adds'] }) {
+  const system = useSystem()
+  const chips = adds
+    ? [
+        ...adds.replaces.map((name) => ({ name, kind: 'replaces', Icon: ReplaceIcon })),
+        ...adds.extensions.map((name) => ({ name, kind: 'extensions', Icon: undefined })),
+        ...adds.enable
+          .filter((name) => !adds.extensions.includes(name) && !adds.replaces.includes(name))
+          .map((name) => ({ name, kind: 'enable', Icon: undefined })),
+        ...adds.disable.map((name) => ({ name, kind: 'disable', Icon: undefined })),
+        ...adds.agents.map((name) => ({ name, kind: 'agent', Icon: BotIcon })),
+        ...adds.skills.map((name) => ({ name, kind: 'skill', Icon: SparklesIcon })),
+      ]
+    : []
+  return (
+    <>
+      <ul aria-label="What it brings" className="flex flex-wrap gap-1.5">
+        {chips.map(({ name, kind, Icon }) => (
+          <li
+            key={`${kind}:${name}`}
+            title={
+              kind === 'enable'
+                ? 'A built-in it turns on'
+                : kind === 'disable'
+                  ? 'A built-in it turns off'
+                  : kind
+            }
+            className={cn(
+              'inline-flex items-center gap-1 rounded-sm border border-border/80 px-1.5 py-0.5 font-mono text-[11px] text-foreground/80',
+              kind === 'replaces' && 'border-warning/40 bg-warning/8 text-warning',
+              kind === 'extensions' && 'border-brand/30 text-brand',
+              kind === 'disable' && 'text-muted-foreground line-through',
+            )}
+          >
+            {Icon && <Icon className="size-3 shrink-0" />}
+            {name}
+            {kind === 'replaces' && (
+              <span className="font-sans text-[10.5px]">replaces built-in</span>
+            )}
+          </li>
+        ))}
+        {adds && chips.length === 0 && (
+          <li className="rounded-sm border border-border/80 px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+            settings only
+          </li>
+        )}
+      </ul>
+      {system?.project.readme && (
+        <Collapsible>
+          <CollapsibleTrigger className="flex cursor-pointer items-center gap-1 text-xs text-brand">
+            <ChevronRightIcon className="size-3 transition-transform group-data-[state=open]:rotate-90" />
+            What's in it
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <MessageResponse className="mt-2 rounded border border-border p-3 text-sm">
+              {system.project.readme}
+            </MessageResponse>
+          </CollapsibleContent>
+        </Collapsible>
+      )}
+    </>
+  )
+}
+
 /** The project's setup: the remembered choice, a way to change it, and taking its setup everywhere. */
 function ProjectSetup({ system }: { system: SystemInfo }) {
   const { project } = system
-  const ui = useUltimate()
+  const adds = useAction(StatusAction).data?.adds
   const [busy, setBusy] = useState<'local' | 'global' | 'adopt'>()
   const [error, setError] = useState<string>()
   const [adopted, setAdopted] = useState(false)
@@ -120,21 +189,24 @@ function ProjectSetup({ system }: { system: SystemInfo }) {
   return (
     <section className="border-b border-border/60 px-3 pt-3 pb-3.5">
       <Heading meta={<span className="font-mono">{project.name}</span>}>Project</Heading>
-      <p className="mt-2 text-[12px] leading-snug text-muted-foreground">
-        {state}
+      <Collapsible>
+        <p className="mt-2 text-[12px] leading-snug text-muted-foreground">
+          {state}
+          {project.config && (
+            <>
+              {' '}
+              <CollapsibleTrigger className="cursor-pointer text-brand outline-none hover:underline focus-visible:underline">
+                About this setup
+              </CollapsibleTrigger>
+            </>
+          )}
+        </p>
         {project.config && (
-          <>
-            {' '}
-            <button
-              className="text-brand outline-none hover:underline focus-visible:underline"
-              onClick={() => ui.open(projectDialog)}
-              type="button"
-            >
-              About this setup
-            </button>
-          </>
+          <CollapsibleContent className="mt-2 flex flex-col gap-2">
+            <ProjectContents adds={adds} />
+          </CollapsibleContent>
         )}
-      </p>
+      </Collapsible>
       <Segmented
         className="mt-2.5 flex w-full"
         label="Setup for this folder"
