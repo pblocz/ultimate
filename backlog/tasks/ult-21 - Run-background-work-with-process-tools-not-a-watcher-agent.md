@@ -4,7 +4,7 @@ title: Run background work with process tools, not a watcher agent
 status: In progress
 assignee: []
 created_date: '2026-12-05T23:52:42Z'
-updated_date: '2026-12-13T13:08:45Z'
+updated_date: '2026-12-13T13:23:28Z'
 labels:
   - automation
   - tools
@@ -286,3 +286,16 @@ Built and checked on branch ultimate/2d418b-180378 (src d272f8fd3, ledger dc5649
 - A call that is not `run` is named `kill p3` or `status p1` instead of its command, so two cards for one process are told apart.
 - The panel row's second line shows the task's phase (`wait`), as the panel shows it for other kinds.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-13T13:23:28Z
+
+---
+
+Landing audit #183695 checked 4ce7912: technical error, no verdict.
+
+---
+<!-- COMMENTS:END -->
