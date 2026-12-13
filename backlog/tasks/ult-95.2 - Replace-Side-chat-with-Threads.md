@@ -4,7 +4,7 @@ title: Replace Side chat with Threads
 status: In progress
 assignee: []
 created_date: '2026-12-12T00:55:44Z'
-updated_date: '2026-12-13T21:46:47Z'
+updated_date: '2026-12-13T21:49:59Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -334,3 +334,48 @@ Review, #200056, range faab70f8a..2e2b9982b: not run. The range is 20 lines of t
 
 The tree is `2e2b9982b`.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-13T21:49:59Z
+
+---
+
+Landing audit #200322 checked 2e2b998: blocked.
+- Criterion 1: met. `extensions/threads/test/threads.test.ts` "forks at a message, labels the fork `thread` and records the message as its fork origin" asserts `label` is `thread` and `branchOf` is `{conversationId: source, at: answer.id}`, and `{…, at: result.id}` when the answer calls a tool.
+- Criterion 2: met. Same file, "starts a thread from the standing agent, an ordinary chat, a branch and a subagent, and refuses a thread": four forks from four sources with distinct ids, each `branchOf` its own source, then the refusal with `/thread cannot start another thread/`.
+- Criterion 3: met. `extensions/threads/test/web/threads.test.ts` "opens the panel on the thread while the source composer keeps its own mode and target": `data-thread-panel`, the scoped composer with `data-composer-target="scope"`, the source composer with `data-composer-target="conversation"` and `data-composer-mode="normal"`, and a second render with the stored `ext.threads.open` opens the same thread.
+- Criterion 4: met. Same file, "draws the line under the message a thread was forked at, in each of its states, and opens the panel": `Thread · Thread 82`, then the same with `· replying…` while busy, then `· closed` when concluded, and a click sets `ext.threads.open` to the thread.
+- Criterion 5: met. Same file, "opens the existing thread from the message action instead of forking another": `Open the thread`, a click sets `ext.threads.open` to the existing thread, and `actionsFor('/threads/actions/start')` is empty.
+- Criterion 6: met. Web "offers the Thread mode on a conversation and never inside a thread": `modeOf(source)?.id` is `threads`, undefined for a thread and for no conversation, and its send posts `{args: {text: 'A tangent'}, conversationId: source}` and opens the panel. Fast "forks at the last finished answer and posts a send as the thread's first input" asserts the fork point and the stored first `pi.user`.
+- Criterion 7: unmet. The ordinary list, the pinned list and the In flight row are proven by the real components. The coding tree's branch row at `extensions/coding-workflow/sidebar.tsx:499` is rendered by no test, and the desktop screenshot shows no thread under a branch row, so the tree half of the criterion has no evidence.
+- Criterion 8: met. `extensions/coding-workflow/test/web/thread-rows.test.ts` over `topLevelRows` and `extensions/sidebar/test/web/thread-rows.test.ts` over `chats`, both with the real `unlistedIds`, give a `thread` fork and a `side-chat` fork no row, leave a branch as a row, and show that without the names both forks would be rows.
+- Criterion 9: met. `extensions/threads/test/web/threads.test.ts` "closes the thread from the panel…": one conclude request `{args: {ids: [thread]}, conversationId: source}`, `ext.threads.open` back to null, no source submit request, the line then reads `· closed`, and no `data-thread-row`. "keeps the panel on the thread when its conclusion fails" adds one conclude request and the panel still on the thread.
+- Criterion 10: unmet. `threads-desktop-1280.png` and `threads-phone-390.png` exist in `backlog/assets/ULT-95.2/` and show the claimed states, but the notes hold them as backticked paths in an Assets list, not as Markdown image links next to the upstream screenshot, which criterion 10 asks for.
+- Criterion 11: met. `docs/architecture/conversations-and-branches.md` adds "A thread is not a branch" with no intent, no worktree and its own history from the fork point.
+- Criterion 12: met. `extensions/threads/test/web/threads.test.ts` "leaves a conversation without threads exactly as it was": no `data-thread-line` and no `Thread ·`, and the rendered `MessageActions` keeps `data-message-actions`, `Copy message` and `Copy reference to message #40`.
+- Criterion 13: unmet. The case exists in `extensions/coding-workflow/test/e2e/start-branch.test.ts` and asserts `startedBy` and `branchSource` are the thread, but the task notes record it as not run and unverified, and the lander does not run e2e. No source shows it passes, and no `user decision:` line covers it.
+- Criterion 14: unmet. The reviewed ranges end at `faab70f8a`, the tip is `2e2b9982b`, and the notes record that the review of `faab70f8a..2e2b9982b` was not run. The divergence repeats the gap. A review that does not cover the tip always blocks.
+- extensions/coding-workflow/root.tsx: extra file. A behaviour change: the In flight rows now draw `UnderRow`. The divergence names it, but the notes hold no approved scope change and the input gives no override reason.
+- extensions/coding-workflow/test/web/thread-rows.test.ts: extra file. A new test that criterion 8 requires. The Files list names only `extensions/coding-workflow/sidebar.tsx`, so the list is incomplete.
+- test/agent-core-fixture.ts: extra file. The fixture's `lib` list no longer holds `acting-as`. The divergence names it; the Files list does not.
+- extensions/agent/web.tsx: extra file. A doc comment that named side chat. The divergence names the comment sweep; the Files list does not.
+- extensions/messages/refs.ts: extra file. A doc comment that named side chat. The divergence names it; the Files list does not.
+- extensions/sidebar/chats.ts: extra file. A file comment that named side chat. The divergence names it; the Files list does not.
+- extensions/models/state.tsx: extra file. Two comments that named side chat. The divergence names `extensions/models/*`; the Files list does not.
+- extensions/models/web.tsx: extra file. A comment that named side chat. The divergence names `extensions/models/*`; the Files list does not.
+- web/src/app/composer.tsx: extra file. Three comments that named side chat. The divergence names `web/src/app/*`; the Files list does not.
+- web/src/app/keyboard.ts: extra file. A comment that named side chat. The divergence names `web/src/app/*`; the Files list does not.
+- web/src/sdk/actions.ts: extra file. A comment that named side chat. The divergence names `web/src/sdk/*`; the Files list does not.
+- web/src/sdk/index.ts: extra file. A comment that named side chat. The divergence names `web/src/sdk/*`; the Files list does not.
+- web/src/sdk/types.ts: extra file. Two comments that named side chat. The divergence names `web/src/sdk/*`; the Files list does not.
+- extensions/conversations/test/conversations-summary.test.ts: extra file. A sample title changed from `Side chat` to `Landing log`. The divergence names it; the Files list does not.
+- extensions/coding-workflow/listed.ts: extra file. A file comment that named side chat. Neither the Files list nor the divergence names it.
+- extensions/coding-workflow/refs.ts: extra file. A doc comment that named side chat. Neither the Files list nor the divergence names it.
+- extensions/coding-workflow/test/web/branchmode.test.ts: extra file. The sample mode id changed from `side-chat` to `threads`. Neither the Files list nor the divergence names it.
+- test/web/keyboard.test.ts: extra file. A comment that named side chat. Neither the Files list nor the divergence names it.
+
+---
+<!-- COMMENTS:END -->
