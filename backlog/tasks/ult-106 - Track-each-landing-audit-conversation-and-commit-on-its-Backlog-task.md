@@ -1,10 +1,10 @@
 ---
 id: ULT-106
 title: Track each landing audit conversation and commit on its Backlog task
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-13T02:24:32Z'
-updated_date: '2026-12-13T04:17:52Z'
+updated_date: '2026-12-13T04:33:56Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -20,24 +20,24 @@ Record the conversation ID and the commit checked for each landing audit on its 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 An audit that passes appends one committed comment to the task, authored `landing-audit`, that starts `Landing audit #<audit> checked <short commit>: passed.`, then one line for each acceptance criterion with its verdict and its reason. Check: the case `records a passed audit` in `test/audit.test.ts`; when the gate returns, the ledger holds one new commit whose only change is the task file, the worktree is clean, and the file holds that header and each criterion's own line.
-- [ ] #2 A blocked audit appends one comment that starts `Landing audit #<audit> checked <short commit>: blocked.` and holds each criterion's verdict and reason, met and unmet, and each extra file with its reason. Check: the case `records a blocked audit`, with an answer that meets one criterion, leaves another unmet and names one extra file: one comment, that header, the met line, the unmet line with its reason, and the extra file with its reason.
-- [ ] #3 A record whose findings all pass says `passed with findings` and keeps both reasons of each accepted finding: the audit's reason and the accepted reason. Check: the case `records an accepted finding`, with an override reason and an answer that accepts one criterion and one extra file: that header, each line still reads unmet, and each line holds both reasons.
-- [ ] #4 An answer with no valid JSON block appends one comment that starts `Landing audit #<audit> checked <short commit>: technical error, no verdict.`, with no criterion line. Check: the case `records a technical error`.
-- [ ] #5 An audit that ends without an answer appends the same technical-error record. Check: the case `records an audit without an answer`.
-- [ ] #6 A gate that blocks before an audit runs writes no record and starts no audit. Check: the case `records nothing for a block by code`, on the task out of progress, the archived task, the missing task and the committed file with uncommitted changes: the gate blocks, the audit effect is not called, the task holds no comment, and the ledger's HEAD does not move.
-- [ ] #7 A second gate run for the same submission appends no second record, also with a new gate instance and new sources. Check: the case `does not repeat a record`.
-- [ ] #8 A new submission of the same commit appends its own record, with its own audit ID. Check: the case `records each submission`.
-- [ ] #9 A record the ledger cannot commit leaves the ledger as it was and does not change the verdict. Check: the case `leaves the ledger as it was`, once with uncommitted changes in the task file and once with a `pre-commit` hook that fails: the gate result is unchanged, and the file, the index and HEAD match their state before the gate.
-- [ ] #10 A failed record write reports a host warning that names the task and the audit. Check: the case `warns when the record fails`.
-- [ ] #11 The board's task detail prints each comment's body as text. Check: a case in `test/web/board.test.ts` with two comments in the CLI's shape prints both bodies and no `[object Object]`.
-- [ ] #12 The `landing-audit` definition lists exactly the tools `read`, `bash` and `codemode`. Check: a case in `test/audit.test.ts` reads the definition file's frontmatter and compares the list.
-- [ ] #13 The persona's earlier-audit section states the reuse condition, names the audit and the commit, says why a criterion was checked again, and says to check again when the earlier text or the commit cannot be recovered. Check: a case in `test/audit.test.ts` reads the definition and finds each of those statements.
-- [ ] #14 The persona's read-only rule keeps codemode to reads and forbids `ultimate.action`. Check: a case in `test/audit.test.ts` reads the definition and finds both statements.
-- [ ] #15 A file of the branch worktree that the submit does not commit keeps its content and stays uncommitted after the gate. Check: the case `leaves unrelated changes alone`.
-- [ ] #16 The Workspaces gate contract states that a gate may commit the target branch and must not change the submitted worktree or the lander's documents. Check: read `extensions/workspaces/api.ts`; the `LandingGateContext` doc comment holds both statements.
-- [ ] #17 The extension README explains the record and when a later audit may reuse a verdict. Check: read `extensions/backlog/README.md`; it holds that text.
-- [ ] #18 Step 6 of the ledger skill tells the branch to read the last record before it submits again. Check: read `extensions/backlog/skills/ledger/SKILL.md`; step 6 holds that instruction.
+- [x] #1 An audit that passes appends one committed comment to the task, authored `landing-audit`, that starts `Landing audit #<audit> checked <short commit>: passed.`, then one line for each acceptance criterion with its verdict and its reason. Check: the case `records a passed audit` in `test/audit.test.ts`; when the gate returns, the ledger holds one new commit whose only change is the task file, the worktree is clean, and the file holds that header and each criterion's own line.
+- [x] #2 A blocked audit appends one comment that starts `Landing audit #<audit> checked <short commit>: blocked.` and holds each criterion's verdict and reason, met and unmet, and each extra file with its reason. Check: the case `records a blocked audit`, with an answer that meets one criterion, leaves another unmet and names one extra file: one comment, that header, the met line, the unmet line with its reason, and the extra file with its reason.
+- [x] #3 A record whose findings all pass says `passed with findings` and keeps both reasons of each accepted finding: the audit's reason and the accepted reason. Check: the case `records an accepted finding`, with an override reason and an answer that accepts one criterion and one extra file: that header, each line still reads unmet, and each line holds both reasons.
+- [x] #4 An answer with no valid JSON block appends one comment that starts `Landing audit #<audit> checked <short commit>: technical error, no verdict.`, with no criterion line. Check: the case `records a technical error`.
+- [x] #5 An audit that ends without an answer appends the same technical-error record. Check: the case `records an audit without an answer`.
+- [x] #6 A gate that blocks before an audit runs writes no record and starts no audit. Check: the case `records nothing for a block by code`, on the task out of progress, the archived task, the missing task and the committed file with uncommitted changes: the gate blocks, the audit effect is not called, the task holds no comment, and the ledger's HEAD does not move.
+- [x] #7 A second gate run for the same submission appends no second record, also with a new gate instance and new sources. Check: the case `does not repeat a record`.
+- [x] #8 A new submission of the same commit appends its own record, with its own audit ID. Check: the case `records each submission`.
+- [x] #9 A record the ledger cannot commit leaves the ledger as it was and does not change the verdict. Check: the case `leaves the ledger as it was`, once with uncommitted changes in the task file and once with a `pre-commit` hook that fails: the gate result is unchanged, and the file, the index and HEAD match their state before the gate.
+- [x] #10 A failed record write reports a host warning that names the task and the audit. Check: the case `warns when the record fails`.
+- [x] #11 The board's task detail prints each comment's body as text. Check: a case in `test/web/board.test.ts` with two comments in the CLI's shape prints both bodies and no `[object Object]`.
+- [x] #12 The `landing-audit` definition lists exactly the tools `read`, `bash` and `codemode`. Check: a case in `test/audit.test.ts` reads the definition file's frontmatter and compares the list.
+- [x] #13 The persona's earlier-audit section states the reuse condition, names the audit and the commit, says why a criterion was checked again, and says to check again when the earlier text or the commit cannot be recovered. Check: a case in `test/audit.test.ts` reads the definition and finds each of those statements.
+- [x] #14 The persona's read-only rule keeps codemode to reads and forbids `ultimate.action`. Check: a case in `test/audit.test.ts` reads the definition and finds both statements.
+- [x] #15 A file of the branch worktree that the submit does not commit keeps its content and stays uncommitted after the gate. Check: the case `leaves unrelated changes alone`.
+- [x] #16 The Workspaces gate contract states that a gate may commit the target branch and must not change the submitted worktree or the lander's documents. Check: read `extensions/workspaces/api.ts`; the `LandingGateContext` doc comment holds both statements.
+- [x] #17 The extension README explains the record and when a later audit may reuse a verdict. Check: read `extensions/backlog/README.md`; it holds that text.
+- [x] #18 Step 6 of the ledger skill tells the branch to read the last record before it submits again. Check: read `extensions/backlog/skills/ledger/SKILL.md`; step 6 holds that instruction.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -246,3 +246,11 @@ Regression on the gate itself: `pnpm test:e2e extensions/backlog/test/e2e/landin
 
 The first whole backlog e2e run failed in test/e2e/board-writes.test.ts (`expected 'Ledger' to be 'Ledger: add milestone Release 2'`), where the poll read the seed commit before the write committed. The file passes alone, twice. Later whole-set runs failed on timeouts with a load average of 11.6 on 8 cores. Neither touches the audit gate.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 81de3a1e852869f8b74026c54ecfb770065cab85 on ulti-agent-main (#24069), 2 commits.
+
+The landing gate `backlog.audit` now appends one committed comment to the audited task, authored `landing-audit`: the audit conversation, the short commit and the verdict, then one line for each acceptance criterion with its verdict and reason, then one line for each extra file. A rejected answer and an audit that ended without an answer write a `technical error, no verdict` record. A block by code writes nothing, a second run for the same submission appends no second record, and a record the ledger cannot commit restores the task file and its index entry, warns, and keeps the verdict. The `landing-audit` definition gains `codemode` for reads only and a section on reusing an earlier verdict; the task detail prints each comment's body; and the Workspaces gate contract states what a gate may write. The commit message reports `pnpm test extensions/backlog/` with 95 passed, `pnpm check` passing, and 12 passed in the backlog e2e audit file; the ledger notes hold the same evidence by criterion. No landing or push has happened yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
