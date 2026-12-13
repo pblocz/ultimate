@@ -4,7 +4,7 @@ title: Keep server notices and failed runs in Inbox
 status: To refine
 assignee: []
 created_date: '2026-12-12T01:53:35Z'
-updated_date: '2026-12-13T21:16:45Z'
+updated_date: '2026-12-13T21:26:13Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -51,4 +51,10 @@ Make Inbox the place to find and dismiss server notices and failed runs, in addi
 ## Refinement in progress, #20066, the toast stays
 
 - **User decision: a server notice keeps its toast for now.** The notice is recorded as an event and also stays a browser toast; the user can remove the toast later. So `server/main.ts` keeps `events.emit('notice', …)` and the facet's `notice(message)` call, and adds the recording. Not a change to `extensions/notices`.
+
+## Refinement in progress, #20066, the look is approved
+
+- **User decision: keep the approved look.** Five panels in `/home/pabz/refine/ult-95.5/inbox-mock.png` (built from `mock.html` with the app's own stylesheet and classes): desktop with a notice selected; desktop with a failed run selected; the phone list; a phone item; the questions-only view. Rows keep today's shape, the reading pane gets **Dismiss**, and a failed run also gets **Open in branch #id**.
+- **Approved as part of the look:** a visible `All · N` and `Questions · N` control in the list header (my choice: the palette command alone would leave no clear way back), and `⇧D` to dismiss the selected item.
+- **Finding from the code:** the fork's web points take one provider, not several (`web/src/sdk/types.ts` `Point`, rendered by `Provided`: the last facet in discovery order wins). Upstream's `InboxItems` gathers every provider. `inbox.items` follows our SDK, so one extension provides the rows at a time.
 <!-- SECTION:NOTES:END -->
