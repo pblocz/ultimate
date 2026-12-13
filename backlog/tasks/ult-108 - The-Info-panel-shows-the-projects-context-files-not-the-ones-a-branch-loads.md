@@ -4,7 +4,7 @@ title: The Info panel shows the project's context files, not the ones a branch l
 status: In progress
 assignee: []
 created_date: '2026-12-13T12:38:24Z'
-updated_date: '2026-12-13T15:24:03Z'
+updated_date: '2026-12-13T15:34:05Z'
 labels: []
 dependencies: []
 type: bug
@@ -165,6 +165,15 @@ created: 2026-12-13T15:24:03Z
 ---
 
 Landing audit #24920 checked a9a243f: technical error, no verdict.
+
+---
+
+author: landing-audit
+created: 2026-12-13T15:34:05Z
+
+---
+
+Landing audit #25627 checked a9a243f: technical error, no verdict.
 
 ---
 <!-- COMMENTS:END -->
