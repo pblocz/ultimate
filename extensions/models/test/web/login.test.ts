@@ -133,4 +133,3 @@ it('lists configured logins first, then a subscription before an API key', () =>
   // The trailing 'not configured' is the row's open hint, not a provider id.
   expect(rows().filter((id) => id !== 'not configured')).toEqual(['c', 'a', 'b'])
 })
-
