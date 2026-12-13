@@ -50,7 +50,15 @@ const detail = {
   definitionOfDone: [{ index: 1, text: 'Checks pass', checked: false }],
   implementationPlan: null,
   implementationNotes: 'Read only.',
-  comments: ['Check at phone width.'],
+  // One object per comment, with its body, author and time: this is the shape the Backlog CLI returns.
+  comments: [
+    {
+      index: 1,
+      body: 'Check at phone width.',
+      author: 'a person',
+      createdAt: '2026-01-01T00:00:00Z',
+    },
+  ],
   finalSummary: null,
   dependencies: ['WORK-1.1'],
   subtasks: [],
@@ -1027,6 +1035,10 @@ describe('Backlog landing audit', () => {
       root: '/ledger',
       task: { ...detail, id: 'TASK-1', status: 'In progress', archived: false, ...fields },
     })
+    /** An effect that a block by code must never reach: the gate would throw its own error. */
+    const noEffect = () => {
+      throw new Error('The gate ran an effect that a block by code must not reach')
+    }
     const run = (
       link: { id: string; kind: string } | undefined,
       found: ReturnType<typeof task> | undefined,
@@ -1036,6 +1048,12 @@ describe('Backlog landing audit', () => {
         link: async () => link,
         task: async () => found,
         workflow: async () => DEFAULT_WORKFLOW,
+        // A block by code ends before any of these runs.
+        workspace: noEffect,
+        audit: noEffect,
+        record: noEffect,
+        findings: noEffect,
+        keep: noEffect,
       })({
         submissionId: 's1',
         conversationId: 5,

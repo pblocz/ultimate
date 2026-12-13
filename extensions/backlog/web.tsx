@@ -918,7 +918,7 @@ function DetailView({
           </DetailSection>
           <DetailSection title="Comments">
             {task.comments.length ? (
-              <DetailText text={task.comments.join('\n\n')} />
+              <DetailText text={task.comments.map(({ body }) => body).join('\n\n')} />
             ) : (
               <p className="text-[12px] text-muted-foreground">No comments yet.</p>
             )}

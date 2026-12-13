@@ -16,13 +16,25 @@ export type TaskSummary = {
 
 export type ChecklistItem = { index: number; text: string; checked: boolean }
 
+/** One comment of a task, as the Backlog CLI returns it: the record of a landing audit is one of these. */
+export type TaskComment = {
+  /** The comment's place in the task's comment list, counting from 1. */
+  index: number
+  /** The comment's text, as it was written. */
+  body: string
+  /** Who wrote it, such as `landing-audit`. */
+  author: string
+  /** When it was written, in ISO 8601. */
+  createdAt: string
+}
+
 export type TaskDetail = TaskSummary & {
   description: string | null
   acceptanceCriteria: ChecklistItem[]
   definitionOfDone: ChecklistItem[]
   implementationPlan: string | null
   implementationNotes: string | null
-  comments: string[]
+  comments: TaskComment[]
   finalSummary: string | null
   dependencies: string[]
   subtasks: string[]

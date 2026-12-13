@@ -2,6 +2,9 @@
  * The landing audit: the gate `backlog.audit` that decides each submit of an implementation branch against its ledger
  * task. Code checks the task status and the branch worktree; a read-only agent from the `landing-audit` definition then
  * checks the evidence of each acceptance criterion and the scope of each changed file, and ends with a JSON block.
+ *
+ * Each audit appends one record to its task's comments, so a later audit of the task reads the verdicts and the reasons
+ * an earlier audit gave.
  */
 import { BACKGROUND_CONTEXT, withAbortSignal } from '@earendil-works/chord/context'
 import type { Context } from '@earendil-works/chord/context'
@@ -14,7 +17,6 @@ import {
 import type { ConversationId } from '@earendil-works/pi-durable'
 import { LineageApi } from '@ultimate/ext/lineage/api.ts'
 import { SubagentsApi } from '@ultimate/ext/subagents/api.ts'
-import { WorkspacesApi } from '@ultimate/ext/workspaces/api.ts'
 import type { LandingGate, LandingGateContext } from '@ultimate/ext/workspaces/api.ts'
 import { discoverAgents, hostDefault } from '@ultimate/lib/agents.ts'
 import { exec } from '@ultimate/lib/exec.ts'
@@ -88,6 +90,58 @@ export type AuditSources = {
     signal: AbortSignal,
   ): Promise<{ root: string; task: TaskDetail & { archived: boolean } } | undefined>
   workflow(): Promise<Workflow>
+  /** The path of the branch worktree of conversation `id`; undefined without one. */
+  workspace(id: ConversationId, ctx: Context): Promise<string | undefined>
+  /** Run the audit of this submission: its conversation, and the answer the parser reads. Throws `NoAnswer` without one. */
+  audit(
+    input: AuditRun,
+    ctx: Context,
+    signal: AbortSignal,
+  ): Promise<{ audit: ConversationId; answer: string }>
+  /** Append the audit's record to its task and commit it. Throws when the ledger does not take it. */
+  record(input: AuditRecord, signal: AbortSignal): Promise<void>
+  /** Keep the findings of a pass for the landing cards of this submission, and note them in the branch. */
+  findings(report: AuditReport, gate: LandingGateContext, ctx: Context): Promise<void>
+  /** Keep the closing verdict of a pass, for the landing that closes the task. */
+  keep(verdict: ClosingAudit, gate: LandingGateContext, ctx: Context): Promise<void>
+}
+
+/** What one run of the audit conversation of a submission works from. */
+export type AuditRun = {
+  /** The branch that submits, and the submission it makes. */
+  conversationId: number
+  submissionId: string
+  /** The task the audit reads, the ledger folder that holds it and the branch worktree. */
+  task: string
+  ledger: string
+  worktree: string
+  target: string
+  tip: string
+  divergence: string
+  overrideReason?: string
+}
+
+/** The record of one audit, as the gate asks for it to be written. */
+export type AuditRecord = {
+  /** The task that takes the comment. */
+  task: string
+  /** The audit conversation, which the record names. */
+  audit: number
+  /** The commit the audit checked, shortened as the lander shortens one. */
+  commit: string
+  /** The comment: its first line is the header, then one line for each criterion or each extra file. */
+  text: string
+}
+
+/** The audit ended without an answer: the gate records a technical error for it. */
+export class NoAnswer extends Error {
+  /** The audit conversation that ended without an answer. */
+  readonly audit: ConversationId
+
+  constructor(audit: ConversationId) {
+    super(`Task audit #${audit} ended without an answer.`)
+    this.audit = audit
+  }
 }
 
 /** The verdict the audit agent gives in its JSON block, as the parser accepts it. */
@@ -214,6 +268,46 @@ export function noteText({ audit, task, findings }: AuditReport) {
   ].join('\n')
 }
 
+/** The first line a record starts with, up to its verdict word: a later gate run reads it to see it is recorded. */
+const recordHeader = (audit: number, commit: string) => `Landing audit #${audit} checked ${commit}:`
+
+/**
+ * The record of one audit: the audit conversation, the commit it checked and the verdict, then one line for each
+ * acceptance criterion in its number order with the verdict and the reason it gave, then one line for each extra file. A
+ * finding that the override reason accepted keeps both reasons: the audit's, and the one the override gave.
+ */
+export function auditRecordText(input: {
+  audit: number
+  commit: string
+  verdict: AuditVerdict
+  blocking: AuditFinding[]
+  passing: AuditFinding[]
+}) {
+  const accepted = (subject: string) =>
+    input.passing.find((finding) => finding.subject === subject)?.accepted
+  const word = input.blocking.length
+    ? 'blocked'
+    : input.passing.some(({ accepted: why }) => why)
+      ? 'passed with findings'
+      : 'passed'
+  const finding = (subject: string, verdict: string, reason: string) => {
+    const why = accepted(subject)
+    return `- ${subject}: ${verdict}. ${reason}${why ? ` Accepted: ${why}` : ''}`
+  }
+  const evidence = input.verdict.evidence.toSorted((left, right) => left.criterion - right.criterion)
+  return [
+    `${recordHeader(input.audit, input.commit)} ${word}.`,
+    ...evidence.map(({ criterion, met, reason }) =>
+      finding(`Criterion ${criterion}`, met ? 'met' : 'unmet', reason),
+    ),
+    ...input.verdict.scope.extra.map(({ file, reason }) => finding(file, 'extra file', reason)),
+  ].join('\n')
+}
+
+/** The record of an audit that gave no verdict: an answer the parser rejected, or an audit that never answered. */
+export const technicalRecordText = (audit: number, commit: string) =>
+  `${recordHeader(audit, commit)} technical error, no verdict.`
+
 /** The first input of the audit conversation: the facts it audits, given as data. */
 export function auditPrompt(input: {
   task: string
@@ -288,35 +382,58 @@ export function auditGate(host: ExtensionHost, sources: AuditSources): LandingGa
     const { inProgress } = await sources.workflow()
     if (task.status !== inProgress)
       return blocked(`Task ${task.id} has status ${task.status}. The audit needs ${inProgress}.`)
-    const workspace = await host.need(WorkspacesApi).get(gate.conversationId as ConversationId, ctx)
-    if (!workspace) throw new Error(`Branch #${gate.conversationId} has no worktree to audit.`)
-    const dirty = await uncommittedChanges(workspace.path, gate.target, gate.tip, gate.signal)
+    const worktree = await sources.workspace(gate.conversationId as ConversationId, ctx)
+    if (!worktree) throw new Error(`Branch #${gate.conversationId} has no worktree to audit.`)
+    const dirty = await uncommittedChanges(worktree, gate.target, gate.tip, gate.signal)
     if (dirty.length)
       return blocked(
         `The branch worktree has uncommitted changes in files that the submit commits: ${dirty.join(', ')}. Commit or revert them, then submit again.`,
       )
-    const audit = await startAudit(host, gate, task.id, workspace.path, ctx)
-    let answer: string
+    const commit = gate.tip.slice(0, 7)
+    // A record that the task already holds is this submission's: a gate run after a restart appends no second one.
+    const recorded = (audit: number) =>
+      task.comments.some(({ body }) => body.startsWith(recordHeader(audit, commit)))
+    const record = async (input: AuditRecord) => {
+      if (recorded(input.audit)) return
+      try {
+        await sources.record(input, gate.signal)
+      } catch (error) {
+        // The record is a record: a ledger that cannot take it does not change the verdict.
+        host.notice(
+          `Backlog: could not record landing audit #${input.audit} of ${input.task} in the ledger: ${(error as Error).message}`,
+        )
+      }
+    }
+    let run: { audit: ConversationId; answer: string }
     try {
-      answer = await auditAnswer(
-        host,
-        audit,
-        auditPrompt({
+      run = await sources.audit(
+        {
+          conversationId: gate.conversationId,
+          submissionId: gate.submissionId,
           task: task.id,
           ledger: root,
-          worktree: workspace.path,
+          worktree,
           target: gate.target,
           tip: gate.tip,
           divergence: gate.divergence,
-          overrideReason: gate.overrideReason,
-        }),
-        `backlog.audit:${gate.submissionId}`,
+          ...(gate.overrideReason === undefined ? {} : { overrideReason: gate.overrideReason }),
+        },
         ctx,
+        gate.signal,
       )
     } catch (error) {
-      if (gate.signal.aborted) await stop(host, audit)
+      // An audit that never answered is a technical error to record. A deadline, a lander cancel and a host close write
+      // nothing: the runner reports the deadline, and a host close keeps the audit for the gate run after the restart.
+      if (!gate.signal.aborted && error instanceof NoAnswer)
+        await record({
+          task: task.id,
+          audit: error.audit,
+          commit,
+          text: technicalRecordText(error.audit, commit),
+        })
       throw error
     }
+    const { audit, answer } = run
     let verdict: AuditVerdict
     try {
       verdict = parseAudit(
@@ -325,28 +442,66 @@ export function auditGate(host: ExtensionHost, sources: AuditSources): LandingGa
         gate.overrideReason !== undefined,
       )
     } catch (error) {
+      await record({
+        task: task.id,
+        audit,
+        commit,
+        text: technicalRecordText(audit, commit),
+      })
       throw new Error(`Task audit #${audit}: ${(error as Error).message}`, { cause: error })
     }
     const { blocking, passing } = decide(verdict, gate.overrideReason)
+    await record({
+      task: task.id,
+      audit,
+      commit,
+      text: auditRecordText({
+        audit,
+        commit,
+        verdict,
+        blocking,
+        passing,
+      }),
+    })
     if (blocking.length) return blocked(blockMessage(task.id, audit, blocking))
     if (passing.length)
-      await keepFindings(host, gate, { task: task.id, audit, findings: passing }, ctx)
-    await host.harness().commit(async (tx) => {
-      const audits = await tx.doc(ClosingAudits, gate.conversationId as ConversationId)
-      audits[gate.submissionId] = {
-        task: task.id,
-        ledger: root,
-        ...(verdict.summary ? { summary: verdict.summary } : {}),
-        criteria: task.acceptanceCriteria.map((criterion) => {
-          const { index } = criterion
-          const met = verdict.evidence.some((entry) => entry.criterion === index && entry.met)
-          const accepted = verdict.accepted.find((entry) => 'criterion' in entry && entry.criterion === index)?.reason
-          return { index, text: criterion.text, met, ...(accepted ? { accepted } : {}) }
-        }),
-      }
-    }, ctx)
+      await sources.findings({ task: task.id, audit, findings: passing }, gate, ctx)
+    const kept: ClosingAudit = {
+      task: task.id,
+      ledger: root,
+      ...(verdict.summary ? { summary: verdict.summary } : {}),
+      criteria: task.acceptanceCriteria.map((criterion) => {
+        const { index } = criterion
+        const met = verdict.evidence.some((entry) => entry.criterion === index && entry.met)
+        const accepted = verdict.accepted.find((entry) => 'criterion' in entry && entry.criterion === index)?.reason
+        return { index, text: criterion.text, met, ...(accepted ? { accepted } : {}) }
+      }),
+    }
+    await sources.keep(kept, gate, ctx)
     if (!verdict.summary) host.notice(`Backlog: task audit #${audit} of ${task.id} has no closing summary.`)
     return { result: 'passed' }
+  }
+}
+
+/** The audit conversation of a submission, run from `host`: start it, submit the prompt, and return its answer. */
+export function auditRun(host: ExtensionHost) {
+  return async (input: AuditRun, ctx: Context, signal: AbortSignal) => {
+    const audit = await startAudit(host, input, ctx)
+    try {
+      const answer = await auditAnswer(
+        host,
+        audit,
+        auditPrompt(input),
+        `backlog.audit:${input.submissionId}`,
+        ctx,
+      )
+      return { audit, answer }
+    } catch (error) {
+      // At the gate's deadline or a lander cancel the audit stops. At a host close the harness is closed already, so the
+      // stop fails and the audit stays for the gate run after the restart.
+      if (signal.aborted) await stop(host, audit)
+      throw error
+    }
   }
 }
 
@@ -358,16 +513,10 @@ export function auditGate(host: ExtensionHost, sources: AuditSources): LandingGa
  * The branch owns the audit through a task, so the sidebar draws the audit as one line under the branch's In flight row
  * and a click opens its transcript. The gate's commit is bound to the lander, so the anchor names the branch itself.
  */
-async function startAudit(
-  host: ExtensionHost,
-  gate: LandingGateContext,
-  task: string,
-  worktree: string,
-  ctx: Context,
-) {
+async function startAudit(host: ExtensionHost, input: AuditRun, ctx: Context) {
   const harness = host.harness()
   const known = (await harness.snapshot(AuditRecords, ROOT_CONVERSATION_ID, ctx))?.[
-    gate.submissionId
+    input.submissionId
   ]
   if (known) return known.conversation
   const subagents = host.want(SubagentsApi)
@@ -382,10 +531,10 @@ async function startAudit(
   const parentAgent = { ...(await root.agent(ctx)), ...(await hostDefault(host)) }
   return harness.commit(async (tx) => {
     const records = await tx.doc(AuditRecords, ROOT_CONVERSATION_ID)
-    const recorded = records[gate.submissionId]
+    const recorded = records[input.submissionId]
     if (recorded) return recorded.conversation
     const owner = await tx.createTask(AuditAnchor, null, {
-      conversationId: gate.conversationId as ConversationId,
+      conversationId: input.conversationId as ConversationId,
       ownership: { kind: 'conversation' },
     })
     const { id } = await subagents.createChild(tx, {
@@ -395,15 +544,15 @@ async function startAudit(
       modelRuntime: host.modelRuntime,
       metadata: host.metadata,
       label: AUDIT_AGENT,
-      title: `${task} · audit of #${gate.conversationId}`,
-      cwd: worktree,
+      title: `${input.task} · audit of #${input.conversationId}`,
+      cwd: input.worktree,
     })
-    records[gate.submissionId] = { conversation: id }
+    records[input.submissionId] = { conversation: id }
     return id
   }, ctx)
 }
 
-/** Submit `prompt` to the audit once (`requestId`), wait for its answer and return its text; throws without one. */
+/** Submit `prompt` to the audit once (`requestId`), wait for its answer and return its text; throws `NoAnswer` without one. */
 async function auditAnswer(
   host: ExtensionHost,
   audit: ConversationId,
@@ -417,15 +566,14 @@ async function auditAnswer(
   const result = await (
     await conversation.submit({ type: 'input', content: prompt, requestId }, ctx)
   ).wait(ctx)
-  if (result.status !== 'done' || result.type !== 'input')
-    throw new Error(`Task audit #${audit} ended without an answer.`)
+  if (result.status !== 'done' || result.type !== 'input') throw new NoAnswer(audit)
   const entry = await harness.commit((tx) => tx.entry(AssistantEntry, result.answer), ctx)
   const message = entry?.model?.[0]
   const answer =
     message?.role === 'assistant'
       ? message.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('')
       : ''
-  if (!answer.trim()) throw new Error(`Task audit #${audit} ended without an answer.`)
+  if (!answer.trim()) throw new NoAnswer(audit)
   return answer
 }
 
@@ -446,10 +594,10 @@ async function stop(host: ExtensionHost, audit: ConversationId) {
  * A pass with findings: keep the report for the landing cards of this submission, and leave the same note in the
  * branch (decisions 11 and 22).
  */
-async function keepFindings(
+export async function keepFindings(
   host: ExtensionHost,
-  gate: LandingGateContext,
   found: AuditReport,
+  gate: LandingGateContext,
   ctx: Context,
 ) {
   await host.harness().commit(async (tx) => {
@@ -460,4 +608,17 @@ async function keepFindings(
     from: found.audit,
     requestId: `backlog.audit-note:${gate.submissionId}`,
   })
+}
+
+/** Keep the closing verdict of a pass until the landing closes the task. */
+export async function keepVerdict(
+  host: ExtensionHost,
+  verdict: ClosingAudit,
+  gate: LandingGateContext,
+  ctx: Context,
+) {
+  await host.harness().commit(async (tx) => {
+    const audits = await tx.doc(ClosingAudits, gate.conversationId as ConversationId)
+    audits[gate.submissionId] = verdict
+  }, ctx)
 }
