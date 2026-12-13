@@ -4,7 +4,7 @@ title: Keep server notices and failed runs in Inbox
 status: To refine
 assignee: []
 created_date: '2026-12-12T01:53:35Z'
-updated_date: '2026-12-13T21:14:30Z'
+updated_date: '2026-12-13T21:16:45Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -47,4 +47,8 @@ Make Inbox the place to find and dismiss server notices and failed runs, in addi
 - **User decision: the provided items point is in scope.** The Inbox declares a web point (`inbox.items`, upstream's `InboxItems`) that another extension provides its own rows on: `{key, at, conversation?, tag, title, gist?, pane}`. No extension provides it in this fork yet, so the branch adds the point and proves it with a test provider.
 - **User decision: a questions-only view is in scope.** A command palette command opens the Inbox showing only the question rows. A card link was named as the reason a questions view helps.
 - **User decision, left out:** the app icon badge (no `setAppBadge` in the fork; a browser capability of its own) and card links in transcripts (no card-link code here; transcript work in `web/` or `messages`). Named as follow-up ideas, not gaps.
+
+## Refinement in progress, #20066, the toast stays
+
+- **User decision: a server notice keeps its toast for now.** The notice is recorded as an event and also stays a browser toast; the user can remove the toast later. So `server/main.ts` keeps `events.emit('notice', …)` and the facet's `notice(message)` call, and adds the recording. Not a change to `extensions/notices`.
 <!-- SECTION:NOTES:END -->
