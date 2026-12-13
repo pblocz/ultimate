@@ -247,11 +247,6 @@ function CloudStatus() {
       : state.lastBackup
         ? `backed up ${since(state.lastBackup.at)}`
         : 'no backup yet'
-  // The first chapter's backups are the project's; later chapters name theirs, as the dream cards do.
-  const label =
-    state.chapter && state.chapter.number > 1
-      ? `Chapter ${state.chapter.number} · ${state.chapter.name} · ${status}`
-      : status
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -270,7 +265,7 @@ function CloudStatus() {
           ) : (
             <CloudIcon className="size-3" />
           )}
-          {label}
+          {status}
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 p-0 font-mono" side="top">

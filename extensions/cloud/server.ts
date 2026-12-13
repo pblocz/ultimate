@@ -12,7 +12,7 @@ import { CloudApi } from './api.ts'
 import { PauseApi } from '@ultimate/ext/pause/api.ts'
 import { SecretsApi } from '@ultimate/ext/secrets/api.ts'
 import { TailscaleApi } from '@ultimate/ext/tailscale/api.ts'
-import { backUp, chapterKey, classify, Conflict, readBackup } from './backup.ts'
+import { backUp, classify, Conflict, readBackup } from './backup.ts'
 import { join, joinState, saveCloud } from './join.ts'
 import { BackupAction, BackupEvent, JoinAction, JoinStateAction, StateAction } from './refs.ts'
 import type { CloudState } from './types.ts'
@@ -46,14 +46,7 @@ async function setup(host: ExtensionHost) {
   if (config.satellite) return { status: 'satellite' as const, config }
   const identity = await projectIdentity(host.projectRoot)
   if (!identity) return { status: 'local' as const, config }
-  const { chapter } = host
-  return {
-    status: 'on' as const,
-    config,
-    key: chapterKey(identity.key, chapter.name, chapter.number === 1),
-    chapter: { name: chapter.name, number: chapter.number },
-    dir: chapter.dir,
-  }
+  return { status: 'on' as const, config, key: identity.key, dir: host.home }
 }
 
 /** Commit one event on its own, right after the change it records; a failure only reports. */
@@ -95,7 +88,6 @@ async function upload(
   ready: {
     config: { url: string; token: string; machine: string }
     key: string
-    chapter: { name: string; number: number }
     dir: string
   },
   force: boolean,
@@ -111,7 +103,6 @@ async function upload(
       ...ready.config,
       secret,
       key: ready.key,
-      chapter: ready.chapter,
       dir: ready.dir,
       projectRoot: host.projectRoot,
       force,
@@ -164,7 +155,6 @@ export const actions = {
     return {
       status: 'on',
       name,
-      chapter: { name: host.chapter.name, number: host.chapter.number },
       machine: ready.config.machine,
       ...(saved ? { lastBackup: saved.last } : {}),
       ...(running.backup ? { backup: { ...running.backup } } : {}),

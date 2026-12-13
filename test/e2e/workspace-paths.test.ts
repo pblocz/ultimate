@@ -106,44 +106,28 @@ const legacyCases = [
   { name: 'relative state', relative: true },
 ]
 for (const scenario of legacyCases) {
-  it.each(['state.sqlite', 'chapters.json', 'pending-chapter.json'])(
-    `refuses ${scenario.name} with existing %s at the old path before any state write`,
-    async (marker) => {
-      const f = await fixture()
-      const old = scenario.relative
-        ? join(f.workspace, 'state')
-        : projectHome(f.workspace, f.osHome)
-      const selected = scenario.relative
-        ? join(f.launch, 'state')
-        : projectHome(f.workspace, f.userHome)
-      await mkdir(old, { recursive: true })
-      const path = join(old, marker)
-      if (marker === 'state.sqlite') {
-        const db = new DatabaseSync(path)
-        db.exec("CREATE TABLE preserved (value TEXT); INSERT INTO preserved VALUES ('old state')")
-        db.close()
-      } else {
-        await writeFile(
-          path,
-          JSON.stringify(
-            marker === 'chapters.json'
-              ? { active: 'the-beginning', chapters: [{ name: 'the-beginning' }] }
-              : { to: 'the-beginning' },
-          ),
-        )
-      }
-      const before = await readFile(path)
-      const running = f.start(scenario.relative ? 'state' : undefined)
-      await running.settled()
-      expect(running.child.exitCode).toBe(1)
-      expect(running.output()).toContain(old)
-      expect(running.output()).toContain(selected)
-      expect(running.output()).toContain('ULTIMATE_HOME')
-      expect(await readFile(path)).toEqual(before)
-      expect(existsSync(selected)).toBe(false)
-      expect(existsSync(join(old, 'ultimate.lock.db'))).toBe(false)
-    },
-  )
+  it(`refuses ${scenario.name} with existing state at the old path before any state write`, async () => {
+    const f = await fixture()
+    const old = scenario.relative ? join(f.workspace, 'state') : projectHome(f.workspace, f.osHome)
+    const selected = scenario.relative
+      ? join(f.launch, 'state')
+      : projectHome(f.workspace, f.userHome)
+    await mkdir(old, { recursive: true })
+    const path = join(old, 'state.sqlite')
+    const db = new DatabaseSync(path)
+    db.exec("CREATE TABLE preserved (value TEXT); INSERT INTO preserved VALUES ('old state')")
+    db.close()
+    const before = await readFile(path)
+    const running = f.start(scenario.relative ? 'state' : undefined)
+    await running.settled()
+    expect(running.child.exitCode).toBe(1)
+    expect(running.output()).toContain(old)
+    expect(running.output()).toContain(selected)
+    expect(running.output()).toContain('ULTIMATE_HOME')
+    expect(await readFile(path)).toEqual(before)
+    expect(existsSync(selected)).toBe(false)
+    expect(existsSync(join(old, 'ultimate.lock.db'))).toBe(false)
+  })
 }
 
 it.each(['reset', 'restore'])(
@@ -153,7 +137,7 @@ it.each(['reset', 'restore'])(
     const old = projectHome(f.workspace, f.osHome)
     const selected = projectHome(f.workspace, f.userHome)
     await mkdir(old, { recursive: true })
-    const marker = join(old, 'chapters.json')
+    const marker = join(old, 'state.sqlite')
     await writeFile(marker, 'Preserve old state.\n')
     const args = script === 'reset' ? [f.workspace] : ['--dir', f.workspace]
     const result = await run(
@@ -217,7 +201,7 @@ it('uses an explicit absolute state path even when a different legacy home exist
   const f = await fixture()
   const old = projectHome(f.workspace, f.osHome)
   await mkdir(old, { recursive: true })
-  const marker = join(old, 'chapters.json')
+  const marker = join(old, 'state.sqlite')
   await writeFile(marker, 'Existing legacy state, not selected.\n')
   const state = join(f.launch, 'selected')
   const running = f.start(state)

@@ -20,13 +20,13 @@ vi.mock('../backup.ts', async (original) => ({
   backUp: vi.fn<typeof backUp>(),
 }))
 
-it('publishes optional status and non-forced backup services for the active chapter', async () => {
+it('publishes optional status and non-forced backup services for the project', async () => {
   const resources = new Map<string, unknown>()
   const services = apis()
   const host = {
     ...services,
     projectRoot: '/project',
-    chapter: { name: 'fresh-roots', number: 2, dir: '/home/chapters/fresh-roots' },
+    home: '/home',
     resource: (key: string, create: () => unknown) => {
       if (!resources.has(key)) resources.set(key, create())
       return resources.get(key)
@@ -60,8 +60,8 @@ it('publishes optional status and non-forced backup services for the active chap
     expect(backUp).toHaveBeenCalledWith(
       expect.objectContaining({
         force: false,
-        key: 'github.com/user/project@fresh-roots',
-        dir: '/home/chapters/fresh-roots',
+        key: 'github.com/user/project',
+        dir: '/home',
         projectRoot: '/project',
       }),
     )
@@ -69,14 +69,14 @@ it('publishes optional status and non-forced backup services for the active chap
     vi.unstubAllEnvs()
   }
 
-  // A restart between the Worker registering a backup and this home recording it: the register still names it, so a
-  // chapter's first backup is not taken twice.
+  // A restart between the Worker registering a backup and this home recording it: the register still names it, so the
+  // first backup is not taken twice.
   const register = vi.fn<typeof fetch>(async () =>
     Response.json({
       projects: [
         {
           hash: 'h',
-          key: 'github.com/user/project@fresh-roots',
+          key: 'github.com/user/project',
           name: 'project',
           latest: { ...done, parent: null },
         },

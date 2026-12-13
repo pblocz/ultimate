@@ -122,7 +122,6 @@ const foundation = {
     'agents',
     'ago',
     'api-files',
-    'chapters',
     'cloud',
     'commits',
     'context-usage',

@@ -1,6 +1,5 @@
 import type { EntryRecord } from '@earendil-works/pi-durable'
 import { expect, it } from 'vitest'
-import { setAsideIds } from '@/app/compact.ts'
 import {
   breakdownAt,
   diffAt,
@@ -252,21 +251,6 @@ it('carries only the newest summary after consecutive compactions', () => {
   const breakdown = breakdownAt([kept, older, newer, own], 3)
   expect(breakdown.injected?.label).toBe('inherited history · 2 messages')
   expect(breakdown.injected?.content).not.toContain('old summary')
-})
-
-it('replays without patches a go-back set aside: change, go back, change again shows a diff', () => {
-  const baseline = system({ a: 'one' })
-  const point = user('try it')
-  const first = system({ a: 'two' })
-  const back = entry('lineage.rewound', { data: { setAside: point.id } })
-  const again = system({ a: 'two' })
-  const entries = [baseline, point, first, back, again]
-  const aside = setAsideIds(entries)
-  expect(aside.has(first.id)).toBe(true)
-  expect(diffAt(entries, 4).sections).toEqual([])
-  expect(
-    diffAt(entries, 4, aside).sections.map((section) => [section.key, section.change]),
-  ).toEqual([['a', 'changed']])
 })
 
 it('finds where a fork’s own entries start', () => {

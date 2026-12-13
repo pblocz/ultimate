@@ -39,7 +39,7 @@ import { actingAs } from '@ultimate/lib/acting-as.ts'
 import type { ActionInput } from '@ultimate/lib/actions.ts'
 import type { ActionContext } from '@ultimate/server/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
-import { SubmissionLanded, WorkspacesApi } from '@ultimate/ext/workspaces/api.ts'
+import { SubmissionLanded } from '@ultimate/ext/workspaces/api.ts'
 import type { LandedData } from '@ultimate/ext/workspaces/api.ts'
 import { Branch, Branched, LineageApi, Rooted, Roots } from './api.ts'
 import { ConversationsApi, Trees } from '@ultimate/ext/conversations/api.ts'
@@ -60,15 +60,11 @@ import {
   memorizeTask,
   memoryText,
 } from './memory.ts'
-import { catchup, Seen, seedSeen, watchSeen } from './catchup.ts'
-import { rewindActions, rewindTask } from './rewind.ts'
-import type { Tree } from './catchup.ts'
 import type { RootEvent } from './types.ts'
 import { compareUrl } from '@ultimate/lib/compare.ts'
 import { hasLogin, hostDefault } from '@ultimate/lib/agents.ts'
 import { admitCompaction } from '@ultimate/lib/compaction.ts'
 import { githubRepo } from 'ultimate-project-git-support/github'
-import { git } from 'ultimate-project-git-support/run'
 
 export type BranchImage = { data: string; mimeType: string }
 
@@ -104,9 +100,9 @@ export const Tally = defineDoc<TallyState>({
   initial: () => ({ abstracts: {}, tokens: 0 }),
 })
 
-export const docs = [Roots, Branch, Tally, Seen, Memory]
-/** Going back sets a conversation's path aside, and forgetting drops a memory: only the user decides those. */
-export const userActions = ['rewind', 'forget', 'compact', 'openEditor']
+export const docs = [Roots, Branch, Tally, Memory]
+/** Forgetting drops a memory: only the user decides that. */
+export const userActions = ['forget', 'compact', 'openEditor']
 
 /** Starts `editor` on `folder`, detached, once it has spawned; rejects when it is not on PATH. */
 const launch = (editor: string, folder: string) =>
@@ -301,30 +297,6 @@ export async function abstract(tx: Tx, id: number, input: AbstractInput) {
         },
   )
   tally.abstracts[String(id)] = { anchor: anchor ?? entry.id, ...state }
-}
-
-/**
- * The last tally entry a fork of `from` at `at` has in its context: the newest root entry it inherits, or the position
- * the newest catch-up it inherits advanced to. Undefined when it inherits neither.
- */
-async function inheritedTally(tx: Tx, from: ConversationId, at: EntryId, root: ConversationId) {
-  let cursor: Cursor | undefined
-  do {
-    const page = await tx.scanEntries({ conversationId: from, maxEntryId: at }, 100, cursor)
-    for (const entry of page.items) {
-      if (entry.conversationId === root) return entry.id as number
-      const data = entry.data as
-        | { source?: string; tally?: number; lineage?: { brief?: { tally?: number | null } } }
-        | undefined
-      // A memory brief stands in for the tally up to the tip it covers.
-      if (entry.kind === 'pi.reset' && data?.lineage?.brief)
-        return data.lineage.brief.tally ?? undefined
-      if (entry.kind === 'lineage.note' && data?.source === 'main' && data.tally !== undefined)
-        return data.tally
-    }
-    cursor = page.next
-  } while (cursor)
-  return undefined
 }
 
 /** Whether a task of `kind` is live in conversation `id`. */
@@ -726,14 +698,6 @@ export const BranchReceipts = defineDoc<{ branches: Record<string, number> }>({
   initial: () => ({ branches: {} }),
 })
 
-/** The tip of the checkout a new branch starts in: `cwd`'s repository, else the project's. */
-function head(host: ExtensionHost, cwd = host.projectRoot) {
-  return git(cwd, 'rev-parse', 'HEAD').catch(
-    // A folder without a Git HEAD can start conversations without a commit baseline.
-    () => undefined,
-  )
-}
-
 /** `text` on one line of at most `max` characters, whitespace collapsed. */
 function oneLine(text: string, max: number) {
   const flat = text.replace(/\s+/g, ' ').trim()
@@ -764,7 +728,6 @@ function branchedText(branch: number, from: number, at: number, intent: string, 
 export async function startBranch(host: ExtensionHost, input: BranchInput, ctx: Context) {
   if (!input.prompt.trim()) throw new Error('A branch needs a prompt')
   const from = input.from as ConversationId
-  const main = await head(host, input.cwd)
   const roots = await rootsOf(host, ctx)
   // A first branch needs a stored entry to fork from. An empty root becomes a tally at that entry: its history builds
   // up from branches and landings, while branches start from its memory.
@@ -775,17 +738,16 @@ export async function startBranch(host: ExtensionHost, input: BranchInput, ctx: 
       const entry = await tx.appendEntry(from, { kind: 'pi.reset', head: 'self' })
       if (roots.includes(from)) (await tx.doc(Tally, from)).since = entry.id
     }, ctx)
-  const id = await host.harness().commit((tx) => forkBranch(host, tx, input, main, roots), ctx)
+  const id = await host.harness().commit((tx) => forkBranch(host, tx, input, roots), ctx)
   host.harness().resume()
   return { id }
 }
 
-/** `startBranch` inside the caller's transaction, before its first table write; `main` is the checkout's tip. */
+/** `startBranch` inside the caller's transaction, before its first table write. */
 async function forkBranch(
   host: ExtensionHost,
   tx: Tx,
   input: BranchInput,
-  main: string | undefined,
   roots: readonly number[],
 ) {
   const receipts = input.receipt ? await tx.doc(BranchReceipts, input.receipt.taskId) : undefined
@@ -809,11 +771,6 @@ async function forkBranch(
   // A branch of a root with memories starts from their brief instead of the tally; a fork of another branch keeps that
   // branch's context.
   const brief = root !== undefined && root === from ? await memoryBrief(tx, root) : undefined
-  const tally = brief
-    ? brief.tip
-    : root === undefined
-      ? undefined
-      : await inheritedTally(tx, from, at, root)
   let caller: string | undefined
   if (input.by !== undefined) {
     const index = await tx.doc(Standing, ROOT_CONVERSATION_ID)
@@ -837,9 +794,6 @@ async function forkBranch(
   const agent = await tx.doc(AgentDoc, fork.id)
   delete agent.tools
   delete agent.modelTools
-  if (main) await seedSeen(tx, fork.id, main, Date.now())
-  // The branch knows its tally as far as its context reaches; its own prompt node, appended below, is no news to it.
-  if (tally !== undefined) (await tx.doc(Seen, fork.id)).tally = tally
   ;(await tx.doc(Branch, fork.id)).branch = {
     from,
     at,
@@ -852,8 +806,8 @@ async function forkBranch(
     await tx.appendEntry(fork.id, {
       kind: 'pi.reset',
       head: 'self',
-      // The tally tip the brief covers: a fork of this branch inherits it, not the root entry this branch forked at.
-      data: { lineage: { brief: { tally: brief.tip ?? null } } },
+      // The marker names what the reset injects: the project memory a branch starts from.
+      data: { lineage: { brief: {} } },
       model: [{ role: 'user', content: brief.text, timestamp: Date.now() }],
     })
   // Until the summary names it, a branch is called by the title its starter gave, else its intent, not by the first
@@ -1167,7 +1121,6 @@ export function compareLinks(
 }
 
 export const actions = {
-  ...rewindActions,
   /** The roots, and with `{ id }` that conversation's tree root and its branch state when it is a branch. */
   async info(args: JsonValue, { host }: ActionContext) {
     const roots = await rootsOf(host, context)
@@ -1270,14 +1223,6 @@ export const actions = {
   }),
 }
 
-/** The tally `id` catches up on: its tree root's, once that root is a tally. */
-async function treeOf(tx: Tx, id: ConversationId): Promise<Tree | undefined> {
-  const root = await tallyRoot(tx, id, (await tx.doc(Roots, ROOT_CONVERSATION_ID)).roots)
-  if (root === undefined) return undefined
-  const { since, abstracts } = await tx.doc(Tally, root)
-  return since === undefined ? undefined : { root, since, abstracts }
-}
-
 /** A tally runs no turns: an input placed in one is refused with its transaction. */
 async function refuseTally(tx: Tx, id: ConversationId) {
   if (!(await tx.doc(Roots, ROOT_CONVERSATION_ID)).roots.includes(id)) return
@@ -1315,8 +1260,6 @@ export default function lineageExtension(host: ExtensionHost) {
     if (root === undefined) return undefined
     return host.harness().commit((tx) => memoryBrief(tx, root), ctx)
   }
-  // Optional: a branch's catch-up reads its worktree record when workspaces provides one.
-  host.want(WorkspacesApi)
   host.implement(LineageApi, {
     branch: (input, ctx) => startBranch(host, input, ctx),
     rootOf: (id, ctx) => rootOf(host, id, ctx),
@@ -1411,17 +1354,16 @@ export default function lineageExtension(host: ExtensionHost) {
     },
     { from: 'now' },
   )
-  watchSeen(host, context)
   watchTally(host, context)
   return defineExtension({
     name: 'lineage',
-    tasks: [Notify, Prompt, LandingNote, Woken, Memorize, rewindTask(host)],
+    tasks: [Notify, Prompt, LandingNote, Woken, Memorize],
     sections: [section('lineage', (input, ctx) => lineageSection(host, input.conversationId, ctx))],
     hooks: [
       hook(GenerationTask, {
-        beforeInput: async (input, api, ctx) => {
+        beforeInput: async (_input, api) => {
           await refuseTally(api.tx, api.conversationId)
-          return catchup(host, input, api, ctx, treeOf)
+          return undefined
         },
       }),
       hook(CompactionTask, {

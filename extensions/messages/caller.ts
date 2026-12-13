@@ -1,6 +1,6 @@
 import type { EntryRecord } from '@earendil-works/pi-durable'
 
-/** The stored response that made tool call `call`: going back from a message it sent returns there. */
+/** The stored response that made tool call `call`. */
 export const callerOf = (entries: readonly EntryRecord[], call: string) =>
   entries.findLast((entry) => {
     const message = entry.model?.[0]

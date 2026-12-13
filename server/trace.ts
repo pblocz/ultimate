@@ -123,7 +123,7 @@ export function summary(value: unknown) {
 }
 
 /** The call trace of one home: open while the harness is, a no-op recorder otherwise. */
-export function callTrace(file: string | (() => string), retention = { rows: 200_000, days: 7 }) {
+export function callTrace(file: string, retention = { rows: 200_000, days: 7 }) {
   let database: DatabaseSync | undefined
   let insert: ReturnType<DatabaseSync['prepare']> | undefined
   let buffer: unknown[][] = []
@@ -325,13 +325,13 @@ export function callTrace(file: string | (() => string), retention = { rows: 200
     keep: (context: EventContext | undefined) => unmark(context?.parentCall),
     /** How many running calls are marked as skippable polls; 0 whenever no call runs. */
     marked: () => marked.size,
-    /** Open the trace file (the active chapter's) and apply retention, then hourly; a failure leaves tracing off. */
+    /** Open the trace file and apply retention, then hourly; a failure leaves tracing off. */
     open() {
       if (database) return
       written.clear()
       polls.clear()
       try {
-        database = new DatabaseSync(typeof file === 'string' ? file : file())
+        database = new DatabaseSync(file)
         // Commits need not fsync: a crash may lose the newest trace rows, never corrupt the file.
         database.exec(`PRAGMA journal_mode = WAL;
 PRAGMA synchronous = NORMAL;

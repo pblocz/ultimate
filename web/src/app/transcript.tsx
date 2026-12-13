@@ -58,16 +58,14 @@ import { textOf, UserView } from './user-turn.tsx'
 import {
   anchorSelector,
   compactRows,
-  groupAside,
   groupBetween,
   isOpenIn,
   openIn,
   partKey,
   partsOf,
   runOf,
-  setAsideIds,
 } from './compact.ts'
-import type { AsideGroup, BetweenGroup, CompactPart, WorkRun } from './compact.ts'
+import type { BetweenGroup, CompactPart, WorkRun } from './compact.ts'
 import { foldKey, readFold, writeFold } from './fold.tsx'
 import { useHistory } from './history.ts'
 import { readerLeft } from './follow.ts'
@@ -374,21 +372,15 @@ function TranscriptEntries() {
   const rows: (CompactPart | WorkRun)[] = compact
     ? compactRows(visible, keeps)
     : visible.map((entry) => ({ entry }))
-  // What a go-back set aside folds into one quiet row; the rows themselves render as usual inside it.
-  const aside = useMemo(() => setAsideIds(entries), [entries])
-  const grouped = groupAside(rows, aside)
   // What lies between two rows of what the reader follows folds into one line that opens it.
   const follows = thread?.test
   const threaded = follows
     ? groupBetween(
-        grouped,
-        (row) =>
-          !('work' in row || 'aside' in row) &&
-          follows({ entry: row.entry, calls: shownCalls(row) }),
+        rows,
+        (row) => !('work' in row) && follows({ entry: row.entry, calls: shownCalls(row) }),
       )
-    : grouped.map((row) => row)
+    : rows.map((row) => row)
   const [shownBetween, setShownBetween] = useState(0)
-  const [shownAside, setShownAside] = useState<ReadonlySet<number>>(new Set())
   // Folded runs the reader or a reveal opened, by the keys of all their parts: a run that gains earlier entries from a
   // page, or later ones live, stays open.
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
@@ -462,23 +454,15 @@ function TranscriptEntries() {
       // Inside the window's range: a fill still reading it brings it.
       if (filling) return
     }
-    // Open its stretch between thread rows, set-aside group and folded run first; the next commit scrolls.
+    // Open its stretch between thread rows and folded run first; the next commit scrolls.
     const between = threaded.find(
-      (row): row is BetweenGroup<(typeof grouped)[number]> =>
+      (row): row is BetweenGroup<CompactPart | WorkRun> =>
         'between' in row &&
         row.between.some((inner) => itemParts(inner).some((part) => part.entry.id === revealed)),
     )
     if (between && !readBetween(id, between)) {
       writeBetween(id, between, true)
       setShownBetween((count) => count + 1)
-      return
-    }
-    const group = grouped.find(
-      (row): row is AsideGroup => 'aside' in row && !!runOf(row.aside, revealed),
-    )
-    const first = group && asideKey(group)
-    if (first !== undefined && !shownAside.has(first)) {
-      setShownAside((keys) => new Set(keys).add(first))
       return
     }
     const run = compact && runOf(rows, revealed)
@@ -506,7 +490,7 @@ function TranscriptEntries() {
   })
   useLayoutEffect(
     () => revealStep(),
-    [reveal, loading, pending, error, history, opened, filling, shownAside, shownBetween],
+    [reveal, loading, pending, error, history, opened, filling, shownBetween],
   )
   const render = (row: CompactPart | WorkRun, last: boolean, faded = ''): ReactNode =>
     'work' in row ? (
@@ -579,12 +563,12 @@ function TranscriptEntries() {
       {!loading && visible.length > 0 && cursor === undefined && <Slot name="transcript.start" />}
       {threaded.map((item, index) => {
         const last = index === threaded.length - 1
-        if (!('between' in item)) return renderItem(item, last)
+        if (!('between' in item)) return render(item, last)
         const key = `between:${partKey(itemParts(item.between[0])[0])}`
         // The stretch the agent works in now stays in view while it works.
         const shown = (busy && last) || readBetween(id, item)
         const faded = item.between.map((inner, inside) =>
-          renderItem(inner, last && inside === item.between.length - 1, recedeRow),
+          render(inner, last && inside === item.between.length - 1, recedeRow),
         )
         return (
           <Fragment key={key}>
@@ -613,73 +597,28 @@ function TranscriptEntries() {
       )}
     </TranscriptContext>
   )
-  function renderItem(
-    item: CompactPart | WorkRun | AsideGroup,
-    last: boolean,
-    faded = '',
-  ): ReactNode {
-    if (!('aside' in item)) return render(item, last, faded)
-    const key = asideKey(item)
-    const shown = shownAside.has(key)
-    return (
-      <Collapsible
-        className={cn('group/aside', faded)}
-        data-set-aside={item.steps}
-        key={`aside:${key}`}
-        onOpenChange={(value) =>
-          setShownAside((keys) => {
-            const next = new Set(keys)
-            if (value) next.add(key)
-            else next.delete(key)
-            return next
-          })
-        }
-        open={shown}
-      >
-        <CollapsibleTrigger
-          className="flex cursor-pointer items-center gap-1.5 font-mono text-[11px] text-muted-foreground/70 hover:text-muted-foreground"
-          data-ui="transcript-meta"
-        >
-          {item.steps} step{item.steps === 1 ? '' : 's'} set aside · {shown ? 'hide' : 'show'}
-          <ChevronRightIcon className="size-3 transition-transform group-data-[state=open]/aside:rotate-90" />
-        </CollapsibleTrigger>
-        <CollapsibleContent
-          className="mt-3 flex flex-col gap-3 border-l border-dashed border-border/70 pl-3 opacity-70"
-          data-ui="transcript-steps"
-        >
-          {item.aside.map((inner) => render(inner, false))}
-        </CollapsibleContent>
-      </Collapsible>
-    )
-  }
 }
 
 /** Opened rows between thread rows stay faded and tighter, back to full on hover or focus. */
 const recedeRow =
   '-mt-1.5 opacity-45 transition-opacity duration-200 hover:opacity-100 focus-within:opacity-100'
 
-/** All parts of a top-level row, set-aside groups included. */
-const itemParts = (item: CompactPart | WorkRun | AsideGroup) =>
-  'aside' in item ? item.aside.flatMap(partsOf) : partsOf(item)
+/** All parts of a top-level row. */
+const itemParts = (item: CompactPart | WorkRun) => partsOf(item)
 
 /**
  * Whether the reader opened a stretch: kept in this browser per conversation, under its first and its last part, so it
  * stays open when a page brings earlier rows into it or live rows join it.
  */
-const betweenKeys = (
-  id: number | undefined,
-  group: BetweenGroup<CompactPart | WorkRun | AsideGroup>,
-) => {
+const betweenKeys = (id: number | undefined, group: BetweenGroup<CompactPart | WorkRun>) => {
   const parts = group.between.flatMap(itemParts)
   return [parts[0], parts.at(-1)!].map((part) => foldKey(id, `between:${partKey(part)}`))
 }
-const readBetween = (
-  id: number | undefined,
-  group: BetweenGroup<CompactPart | WorkRun | AsideGroup>,
-) => betweenKeys(id, group).some(readFold)
+const readBetween = (id: number | undefined, group: BetweenGroup<CompactPart | WorkRun>) =>
+  betweenKeys(id, group).some(readFold)
 const writeBetween = (
   id: number | undefined,
-  group: BetweenGroup<CompactPart | WorkRun | AsideGroup>,
+  group: BetweenGroup<CompactPart | WorkRun>,
   open: boolean,
 ) => {
   for (const key of betweenKeys(id, group)) writeFold(key, open)
@@ -700,7 +639,7 @@ function BetweenLine({
   working,
   summary: Summary,
 }: {
-  group: BetweenGroup<CompactPart | WorkRun | AsideGroup>
+  group: BetweenGroup<CompactPart | WorkRun>
   open: boolean
   onOpen: () => void
   working: boolean
@@ -713,12 +652,11 @@ function BetweenLine({
     | undefined
 }) {
   // Rows outside runs of work, which count as steps instead.
-  const rows = group.between
-    .flatMap((row) => ('aside' in row ? row.aside : [row]))
-    .flatMap((row) => ('work' in row ? [] : [{ entry: row.entry, calls: shownCalls(row) }]))
+  const rows = group.between.flatMap((row) =>
+    'work' in row ? [] : [{ entry: row.entry, calls: shownCalls(row) }],
+  )
   const steps = group.between.reduce((sum, row) => sum + ('work' in row ? row.steps : 0), 0)
   const entries = group.between
-    .flatMap((row) => ('aside' in row ? row.aside : [row]))
     .flatMap((row) => ('work' in row ? row.work : [row]))
     .map((part) => part.entry)
   const fallback = <>{rows.length} updates</>
@@ -750,9 +688,6 @@ function BetweenLine({
     </button>
   )
 }
-
-/** A set-aside group is known by its first entry, so it stays open while later rows join it. */
-const asideKey = (group: AsideGroup) => partsOf(group.aside[0])[0].entry.id
 
 /** The tool calls a row shows: all of its entry's, or those of its blocks. */
 function shownCalls({ entry, blocks }: CompactPart): ToolCall[] {

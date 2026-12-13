@@ -37,5 +37,3 @@ For branch work, prefer a clear brief, verification, and a report. Read `branch-
 When asked to review or clean up project memory, read the Memory review section of `extensions/lineage/README.md` in the installed application if project memory and a file reader are available.
 
 For question cards or replies, read `message-decisions` when listed. On a Dream request, `dream.requested`, or `dream.ready`, consult `extensions/dream/DREAM.md` if Dream is available. On `watchdog.failure`, consult `extensions/watchdog/README.md`. For application changes or a landing that needs a restart, read `maintain-ultimate` when listed.
-
-**Chapter switch:** When a Dream chapter is ready, leave the switch to the user.

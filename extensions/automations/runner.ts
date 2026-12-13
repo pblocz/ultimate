@@ -7,7 +7,6 @@ import { createWriteStream } from 'node:fs'
 import { join } from 'node:path'
 import { basename } from 'node:path'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
-import { FIRST_CHAPTER } from '@ultimate/lib/chapters.ts'
 import { groupAlive, spawnGroup, stopGroup } from '@ultimate/lib/process-group.ts'
 import type { Group } from '@ultimate/lib/process-group.ts'
 import { readStore, validateName } from '@ultimate/lib/secrets.ts'
@@ -18,23 +17,15 @@ type Live = { automation: string; run: string; group: Group; pidFile: string; st
 export const liveOf = (host: Pick<ExtensionHost, 'resource'>) =>
   host.resource('automations.processes', () => new Map<string, Live>())
 
-/** `~/.ultimate/automations/<project>`: ids restart in each chapter, so a later chapter keeps its own folders. */
-export const automationsRoot = (host: Pick<ExtensionHost, 'userHome' | 'home' | 'chapter'>) =>
-  join(
-    host.userHome,
-    '.ultimate/automations',
-    host.chapter.name === FIRST_CHAPTER
-      ? basename(host.home)
-      : `${basename(host.home)}@${host.chapter.name}`,
-  )
+/** `~/.ultimate/automations/<project>`: one home keeps one set of folders. */
+export const automationsRoot = (host: Pick<ExtensionHost, 'userHome' | 'home'>) =>
+  join(host.userHome, '.ultimate/automations', basename(host.home))
 /** The automation's own folder: where its command starts, and where its state and runs live. */
-export const automationFolder = (
-  host: Pick<ExtensionHost, 'userHome' | 'home' | 'chapter'>,
-  id: string,
-) => join(automationsRoot(host), id)
+export const automationFolder = (host: Pick<ExtensionHost, 'userHome' | 'home'>, id: string) =>
+  join(automationsRoot(host), id)
 /** One fire's folder: its output, its exit code and its pid. */
 export const runFolder = (
-  host: Pick<ExtensionHost, 'userHome' | 'home' | 'chapter'>,
+  host: Pick<ExtensionHost, 'userHome' | 'home'>,
   id: string,
   runId: string,
 ) => join(automationFolder(host, id), 'runs', runId)
@@ -61,7 +52,7 @@ async function text(path: string) {
  * written its exit code. The exit file is written by the process itself, so it outlives a crash of this server.
  */
 export async function outcomeOf(
-  host: Pick<ExtensionHost, 'userHome' | 'home' | 'chapter'>,
+  host: Pick<ExtensionHost, 'userHome' | 'home'>,
   automationId: string,
   runId: string,
 ): Promise<RunPatch | undefined> {
@@ -79,7 +70,7 @@ export async function outcomeOf(
 
 /** The pid a run's pid file names, or undefined when there is none. */
 export async function pidOf(
-  host: Pick<ExtensionHost, 'userHome' | 'home' | 'chapter'>,
+  host: Pick<ExtensionHost, 'userHome' | 'home'>,
   automationId: string,
   runId: string,
 ) {
