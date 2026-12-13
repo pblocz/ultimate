@@ -3,10 +3,10 @@ id: ULT-111
 title: >-
   Landing audit: an explicit decision that must agree with the decision in code,
   and a lenient parser
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-13T16:04:41Z'
-updated_date: '2026-12-13T16:22:17Z'
+updated_date: '2026-12-13T16:22:44Z'
 labels: []
 dependencies: []
 ordinal: 137000
@@ -34,15 +34,15 @@ Open for refinement: what the gate does when the two decisions disagree, and whe
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 An answer with an evidence row for a criterion that the task does not list parses, and keeps that row. Check: a fast test parses rows 1, 2 and 10 for task criteria 1 and 2; before the change it throws `must be one of 1, 2`.
-- [ ] #2 An answer that misses a task criterion, repeats a criterion, or gives a row without a positive integer number, a boolean `met` or a nonblank reason is still a technical error. Check: the existing parser test and new cases for a row numbered 0 and a row without a reason.
-- [ ] #3 Unknown fields at the top level and inside a row do not change the parse. Check: a fast test adds such fields and gets the same verdict.
-- [ ] #4 The `decision` field is required and is `pass` or `block`. Check: a fast test gets a parse error for a missing decision and for `"passed"`.
-- [ ] #5 An extra unmet row blocks and the block message names it as `Criterion 10 (not in the task)`; with an override reason and an `accepted` entry for it, it passes as an accepted finding. Check: fast tests of `decide` and `blockMessage`.
-- [ ] #6 When the agent's decision and the decision in code disagree, the gate blocks with a `Decision` finding that names both, in both directions, and an override cannot accept it. Check: fast tests of `decide` with `pass` over a blocking finding, `block` over no finding, and an override reason.
-- [ ] #7 The ledger record lists each extra row after the task criteria and the `Decision` line when the decisions disagree, and the kept closing verdict holds only the task's criteria. Check: a gate test in `audit.test.ts` reads the comment lines and the kept verdict.
-- [ ] #8 The `landing-audit` instructions require `decision` with its rule and tell the agent to number an added criterion after the task's last one; the backlog README describes the decision, the extra rows and the disagreement. Check: the definition test asserts the new text; inspect the README section The landing audit.
-- [ ] #9 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 An answer with an evidence row for a criterion that the task does not list parses, and keeps that row. Check: a fast test parses rows 1, 2 and 10 for task criteria 1 and 2; before the change it throws `must be one of 1, 2`.
+- [x] #2 An answer that misses a task criterion, repeats a criterion, or gives a row without a positive integer number, a boolean `met` or a nonblank reason is still a technical error. Check: the existing parser test and new cases for a row numbered 0 and a row without a reason.
+- [x] #3 Unknown fields at the top level and inside a row do not change the parse. Check: a fast test adds such fields and gets the same verdict.
+- [x] #4 The `decision` field is required and is `pass` or `block`. Check: a fast test gets a parse error for a missing decision and for `"passed"`.
+- [x] #5 An extra unmet row blocks and the block message names it as `Criterion 10 (not in the task)`; with an override reason and an `accepted` entry for it, it passes as an accepted finding. Check: fast tests of `decide` and `blockMessage`.
+- [x] #6 When the agent's decision and the decision in code disagree, the gate blocks with a `Decision` finding that names both, in both directions, and an override cannot accept it. Check: fast tests of `decide` with `pass` over a blocking finding, `block` over no finding, and an override reason.
+- [x] #7 The ledger record lists each extra row after the task criteria and the `Decision` line when the decisions disagree, and the kept closing verdict holds only the task's criteria. Check: a gate test in `audit.test.ts` reads the comment lines and the kept verdict.
+- [x] #8 The `landing-audit` instructions require `decision` with its rule and tell the agent to number an added criterion after the task's last one; the backlog README describes the decision, the extra rows and the disagreement. Check: the definition test asserts the new text; inspect the README section The landing audit.
+- [x] #9 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -104,3 +104,15 @@ Review follow-up, #28233, range 9cb62caba..3ae63ce88: APPROVED. No open findings
 
 Landing: by hand, at the user's request, as a fast-forward of `ulti-agent-main` to 3ae63ce88 (plus the ledger commits on `ulti-agent-main` since the branch point, by rebase), because the broken audit gate blocks landings.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed by hand at the user's request: `ulti-agent-main` fast-forwarded to 9ce15e7b9 (3 commits: 7b7df283b, bb31863ac, 9ce15e7b9) and pushed to origin; the host reloaded `extensions/backlog` without errors. No landing audit ran, because the gate under repair is the audit itself.
+
+The landing audit's JSON now carries the agent's `decision` (`pass` or `block`). The gate computes its own decision from the findings, and a disagreement blocks as a `Decision` finding that no override can accept. The parser requires one row for each task criterion and keeps a row for any other positive criterion number; an unmet such row blocks as `Criterion <n> (not in the task)` and an override can accept it. Unknown fields are ignored. The ledger record lists added rows and the disagreement, and matches lines by finding kind. The closing verdict keeps only the task's criteria. The agent instructions and the backlog README describe the decision, the no-override rule for `accepted`, and the numbering of added criteria.
+
+Evidence: new fast tests in server.test.ts and audit.test.ts fail on the base audit.ts and pass on the tip; `pnpm test --run` 250 files, 1693 tests; the landing-audit e2e file, 12 tests; `pnpm exec vp check` pass; mutation on the changed lines 77 killed, 1 equivalent survivor, 2 ignored static mutants with named assertions. Review #28233 approved after two follow-up rounds.
+
+Limit: the overlay in `~/.ultimate/agents/landing-audit.md` is unchanged; the base instructions now tell the agent how to number the review criterion it adds.
+<!-- SECTION:FINAL_SUMMARY:END -->
