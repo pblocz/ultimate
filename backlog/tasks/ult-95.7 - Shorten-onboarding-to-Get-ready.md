@@ -4,7 +4,7 @@ title: Shorten onboarding to Get ready
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:58:53Z'
-updated_date: '2026-12-13T11:13:19Z'
+updated_date: '2026-12-13T11:16:16Z'
 labels: []
 milestone: m-7
 dependencies:
@@ -134,6 +134,8 @@ If ULT-95.10 Consolidate configuration into one Settings page has landed first, 
 - A stored `onboarding.choice` entry keeps its plain renderer; stored start and walkthrough entries render as ordinary records. No migration.
 - The setup card's extension choices go: the Extensions surface is the only place to turn on a default-off extension, and the docs say so.
 - `applyFirstRun` goes with those checkboxes: the retired `choose` action was its only caller.
+
+**Files added with the user's approval (#176671, message 2018, answer 1a):** `extensions/side-chat/test/side-chat.test.ts` loses `setup` from the list of tools that lock a side chat's Discard button, because the `setup` tool is removed; `test/web/landing.test.ts` loses its test of `onboarded()`, the helper this task deletes. Both changes follow from the approved removal and add no behaviour.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -244,6 +246,8 @@ Checks: `pnpm check` passes (format, lint, types, `node scripts/deps.ts` with `o
 - `extensions/coding-workflow/test/web/onboarding-removed.test.ts` mocks `@/sdk`, `@/sdk/client` and `@/sdk/reads`, because the real client reads `location` outside a browser.
 
 Mutation, commit 8970e2ead: `pnpm test:mutation --mutate extensions/onboarding/server.ts --testFiles extensions/onboarding/test/onboarding.test.ts`, incremental on, 4m46s: 177 killed, 71 survived, 4 no coverage, 0 timeout, 0 error, score 70.24%. Every survivor sits in code this branch kept unchanged (agent and skill discovery in `adds()`, `declared()`, the extension README sentence and the message string literals of `extensions()` and `details()`). Five survivors are reported on the changed `userActions` line with `coveredBy: []` although all nine tests ran; setting `userActions` to `[]` by hand fails the test that asserts it, so the runner records no coverage for that module-level constant. Nothing else in the branch changes a source file outside markdown.
+
+The landing audit of submission 176671-8970e2e-mxlqsmd6 (audit #179355) blocked on those two files. The user approved adding both to the Files list (#176671, message 2018, answer 1a), and the plan records them.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
