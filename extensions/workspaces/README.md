@@ -92,7 +92,9 @@ on creation; setup commands run again before the model can use tools.
 Failed setup keeps its output tail and never force-removes dirty output. The conversation's next tool call retries it (checkout and setup again), so fixing the cause, such as a PATH without `pnpm`, takes effect in the same conversation; until it succeeds every tool call is blocked with the setup's error.
 
 Info's Workspace section (`Workspaces` in `ui.tsx`) shows the lander queue, the shown conversation's checkout and
-statistics over every checkout, read-only: landing goes through agents. Concluding a conversation can release its clean, landed checkout.
+statistics over every checkout, read-only: landing goes through agents. Its state line reads `this checkout · landing…`
+and the queue's step in `text-success` while a submission lands; a queued submission keeps the brand colour.
+Concluding a conversation can release its clean, landed checkout.
 `isolation` says why the project cannot be isolated, if it cannot; `info {id}` reads the record and current tips; `create {cwd?, title?}` returns a new conversation ID.
 `github` returns `https://github.com/<owner>/<repo>` of the project's `origin`, or null off GitHub; landing cards and
 the sidebar's Landed rows link commit ranges with it.
@@ -163,8 +165,8 @@ labelled `lander`, its cwd the lander checkout. The project's checkout has one f
 (idempotently, the same record submit uses); another source gets its own on its first submit. It has no workspace and
 is no main, so `workspace submit` refuses it. The task is its conversation's foreground work, so the Agents
 tab shows it working while it lands. The sidebar pins every lander
-conversation above the others, never concluded, with its state (`idle`, `working` or a pulsing `landing`), its queue and
-the age of its latest landing, and the landings it made folding under its row. It logs
+conversation above the others, never concluded, with its state (`idle`, `working` or a pulsing green `landing`), its
+queue and the age of its latest landing, and the landings it made folding under its row. It logs
 every submission as `ultimate.lander` entries, which carry no model message, so no model run in that conversation
 sees them: `queued`, `started`, each gate and its result, each step, each check with `passed`, `failed` or `flaky`, and the outcome (`landed`
 with `sha`, `commits`, `paths`, `flaky`, `pushed`, or `failed` with `reason` and the `output` tail). Each line is
@@ -175,7 +177,8 @@ entry leaves the queue and its steps, outcome, tip and target move into `results
 
 The submitter follows the lander in its own transcript, from that document. The `workspace submit` card shows
 `submit · <tip> → <target>` and a status chip (`queued #2`, the current step with a spinner, `Landed <sha> · pushed`,
-`Not landed`); below it an "N steps" toggle, open while queued or landing and closed once finished, lists the step
+`Not landed`); the chip is `text-success` while the submission lands, and `queued #N` and the outcome keep their own
+colours. Below it an "N steps" toggle, open while queued or landing and closed once finished, lists the step
 rows and ends in a quiet "full log in #<lander>" link. The lander's report message renders as an outcome card with
 a success, warning (landed, push failed) or error accent and the same collapsed steps, and the landing's clock time
 at the right end of its landed line (see the shared card below). Nobody has to open the lander

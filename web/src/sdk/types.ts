@@ -257,6 +257,16 @@ export const ParkedRuns = definePoint<null, ReadonlySet<number>>('ultimate.parke
 /** The number of questions that wait on the user, for the phone's Views button. */
 export const WaitingQuestions = definePoint<null, number>('ultimate.waitingQuestions')
 /**
+ * How the phone's Views button marks a landing: `landing` while one lands, `landed` for one that landed since the user
+ * last opened the phone's sidebar, and undefined for no mark.
+ */
+/**
+ * How the phone's Views button marks a landing: `landing` while one lands, `landed` for one that landed since the user
+ * last opened the phone's sidebar, and undefined for no mark.
+ */
+export type LandingMarkState = 'landing' | 'landed'
+export const LandingMark = definePoint<null, LandingMarkState | undefined>('ultimate.landingMark')
+/**
  * When a run's task first ran, in epoch ms, by its task ID (the `tasks` extension provides it), for the working
  * indicator's clock. Undefined while unknown or while nothing provides it.
  */

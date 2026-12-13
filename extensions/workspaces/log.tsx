@@ -456,7 +456,7 @@ export function LanderLogEntry({ entry }: { entry: EntryRecord }) {
   )
 }
 
-type Submission = {
+export type Submission = {
   conversationId?: number
   subject?: ConversationSubject
   tip: string
@@ -492,17 +492,17 @@ const parse = (output: string) => {
   }
 }
 
-/** The submission's state as a short chip: queued, the current step, or how it ended. */
-function StatusChip({ state }: { state: Submission }) {
+/** The submission's state as a short chip: queued, the current step (green while it lands), or how it ended. */
+export function StatusChip({ state }: { state: Submission }) {
   const chip = 'flex min-w-0 items-center gap-1 truncate'
   if (!state.outcome) {
     if (state.landing)
       return (
-        <span className={cn(chip, 'text-brand')}>
+        <span className={cn(chip, 'text-success')}>
           <LoaderCircleIcon className="size-3 shrink-0 animate-spin" />
           <span className="truncate">{state.step ?? 'landing'}</span>
           {state.steps.at(-1) && (
-            <span className="shrink-0 text-brand/70 tabular-nums">
+            <span className="shrink-0 text-success/70 tabular-nums">
               <Elapsed since={state.steps.at(-1)!.at} />
             </span>
           )}

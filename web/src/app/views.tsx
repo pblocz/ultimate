@@ -13,7 +13,8 @@ import {
 import { actions, layout, regionOpen } from '../sdk/actions.ts'
 import { useExtensions, useStore, useSystem } from '../sdk/hooks.ts'
 import { slotItems, surfaceItems } from '../sdk/registry.ts'
-import { WaitingQuestions } from '../sdk/types.ts'
+import { LandingMark, WaitingQuestions } from '../sdk/types.ts'
+import type { LandingMarkState } from '../sdk/types.ts'
 import { Provided } from './boundary.tsx'
 import { blocked, decide, settle, speed } from './swipe.ts'
 import type { Sample } from './swipe.ts'
@@ -85,7 +86,21 @@ function useViewsSwipe(content: RefObject<HTMLDivElement | null>, show: () => vo
   }, [])
 }
 
-function ViewsTrigger({ waiting = 0 }: { waiting?: number }) {
+/** The landing mark on the Views button: a green corner dot that blinks while a submission lands, else stays fixed. */
+export function ViewsMark({ mark }: { mark?: LandingMarkState }) {
+  if (!mark) return null
+  return (
+    <span
+      className={cn(
+        'absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-success ring-[1.5px] ring-sidebar',
+        mark === 'landing' && 'animate-pulse-dot',
+      )}
+      data-landing-mark={mark}
+    />
+  )
+}
+
+function ViewsTrigger({ waiting = 0, mark }: { waiting?: number; mark?: LandingMarkState }) {
   const description = useId()
   return (
     <>
@@ -99,6 +114,7 @@ function ViewsTrigger({ waiting = 0 }: { waiting?: number }) {
         >
           <span className="relative inline-flex" aria-hidden>
             <LayoutGridIcon className="size-4" />
+            <ViewsMark mark={mark} />
             {waiting > 0 && (
               <span className="absolute -right-0.5 -bottom-0.5 size-1.5 rounded-full bg-amber-400 ring-[1.5px] ring-sidebar" />
             )}
@@ -127,7 +143,11 @@ export function Views({ content }: { content: RefObject<HTMLDivElement | null> }
   return (
     <DropdownMenu modal={false} onOpenChange={setOpen} open={open}>
       <Provided input={null} point={WaitingQuestions}>
-        {(waiting) => <ViewsTrigger waiting={waiting} />}
+        {(waiting) => (
+          <Provided input={null} point={LandingMark}>
+            {(mark) => <ViewsTrigger waiting={waiting} mark={mark} />}
+          </Provided>
+        )}
       </Provided>
       <DropdownMenuContent align="start" className="w-52" side="top" sideOffset={6}>
         <DropdownMenuLabel className="flex items-baseline gap-1.5 px-2 pt-2 pb-1">

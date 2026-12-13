@@ -1,9 +1,10 @@
 /** The coding project tree, branch rows, and coding onboarding. */
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
-import { ComposerModes, defineWebExtension, provide } from '@/sdk'
+import { ComposerModes, defineWebExtension, LandingMark, provide } from '@/sdk'
 import { ModelTargetPoint } from '@ultimate/ext/models/ui.tsx'
 import { Unlisted } from '@ultimate/ext/sidebar/ui.tsx'
 import { BranchFolderPicker, useBranchMode, useBranchTarget } from './branchmode.tsx'
+import { useLandingMark } from './landing-mark.tsx'
 import {
   NoGit,
   onboardingCommands,
@@ -28,6 +29,7 @@ export default defineWebExtension({
   provides: [
     ...onboardingProvides,
     provide(ComposerModes, useBranchMode),
+    provide(LandingMark, useLandingMark),
     provide(ModelTargetPoint, useBranchTarget),
     provide(Unlisted, () => keeperRows),
   ],

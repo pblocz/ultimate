@@ -181,7 +181,7 @@ walkthrough command and the `onboarding.start` entry card. These keep their stor
 - Through `messages`: the Lander's name (`AgentName`).
 
 The tree below is this extension's `sidebar.tsx` and the files it uses (`rows.tsx`, `root.tsx`, `landed.tsx`,
-`lander.tsx`, `landings.ts`, `listed.ts`, `section.tsx`, `work.ts`, `ultimate.tsx`). The coordinator's
+`lander.tsx`, `landings.ts`, `landing-mark.tsx`, `listed.ts`, `section.tsx`, `work.ts`, `ultimate.tsx`). The coordinator's
 row appears only while `supercoordinator` provides the role. Rows under
 `@ultimate`'s come from the sidebar's `sidebar.under-ultimate` point. This extension provides conversation 1, the
 project's keeper, through `sidebar.unlisted`, so no list shows it. The conversations that `sidebar.unlisted` names
@@ -191,9 +191,10 @@ project's keeper, through `sidebar.unlisted`, so no list shows it. The conversat
 
 Every standing agent's row leads with its mark (conversations' `AgentMark`): a small tinted tile with a glyph — a brand
 `U` for @ultimate (the title bar's wordmark, or its definition `title`'s first letter), a green merge for the lander,
-its definition's `icon` and `tint` for any other resident, else a bot — with a presence dot in its corner (pulsing while it works or lands, amber while it
-waits on you). Then its display name (its definition's `title`, else the ULTIMATE wordmark for @ultimate, `Lander`, or
-the name capitalised) with `@name` small and muted. The same mark sits in the title bar's button and before standing senders in chat bubbles.
+its definition's `icon` and `tint` for any other resident, else a bot — with a presence dot in its corner (pulsing
+brand while it works, pulsing green while it lands, amber while it waits on you). Then its display name (its
+definition's `title`, else the ULTIMATE wordmark for @ultimate, `Lander`, or the name capitalised) with `@name` small
+and muted. The same mark sits in the title bar's button and before standing senders in chat bubbles.
 
 The **project** heads the tree as one bar: a colour swatch from the folder name, the folder name, the path from home
 on hover (or `<project> #<worktree>`), and a brain with the project memory count that opens lineage's **Memory**
@@ -213,12 +214,18 @@ conversations that the `Standing` document points to, by ID. The `agent` label a
 hidden and show no summary or feature. A lander has its own two-line row (`lander.tsx`): its mark, `Lander` and the
 folder it serves in mono (`/repo/src` for the submodule's lander, nothing for the project's own), then the age of its
 latest landing and its menu; below, its state (`landing`, `working` or `idle`), `queue N` while submissions wait, and at
-the right the toggle of what it landed. Other agents show `working` or `idle` and the age. Their menu only
-compacts the context; they are never renamed, cleared or concluded.
+the right the toggle of what it landed. While one of its submissions lands, its word is `landing` in `text-success` and
+its mark's dot pulses in the same green; otherwise it keeps the state's colour. Other agents show `working` or `idle`
+and the age. Their menu only compacts the context; they are never renamed, cleared or concluded.
 
 `supercoordinator` adds the desktop title bar's ULTIMATE wordmark (`titlebar.brand`), which opens @ultimate.
 The sidebar has the @ultimate row and the Inbox row. The @ultimate row turns amber when questions wait, and the Inbox row shows the count.
-On a phone, the **Views** button also shows the dot and count when questions wait. To open @ultimate on a phone, use its row in the sidebar.
+On a phone, the **Views** button also shows the dot and count when questions wait, and a green `bg-success` dot at the
+top-right of its grid icon for a landing: it pulses (`animate-pulse-dot`) while a submission lands, and stays fixed for
+a landing since the user last opened the phone's sidebar. Opening that sidebar counts every landing as seen and clears
+the fixed dot; a landing that arrives after it closes brings the dot back. The mark comes from the `ultimate.landingMark`
+point, which this extension provides from the lander queue and the landings the workspaces index keeps (`landing-mark.tsx`).
+To open @ultimate on a phone, use its row in the sidebar.
 See [Surfaces](../../docs/extensions/surfaces.md) for the phone menu and swipe.
 
 Every section of the sidebar folds the same way (`Section`, `section.tsx`): a quiet mono heading with a chevron and
