@@ -1,10 +1,10 @@
 ---
 id: ULT-95.2
 title: Replace Side chat with Threads
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-12T00:55:44Z'
-updated_date: '2026-12-13T22:35:30Z'
+updated_date: '2026-12-13T22:38:44Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -21,20 +21,20 @@ Replace our Side chat UI with the upstream Threads design shown in the review. O
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The `Thread` action on a message forks a conversation at that message (and the tool results that close it), labels it `thread`, and records the source and that message as the fork origin. Check: one fast test in `extensions/threads/` over the harness asserts the new conversation's label and its recorded fork origin.
-- [ ] #2 Any conversation can start a thread, and a thread cannot: the action forks from the standing agent, a branch, a subagent and an ordinary chat, and refuses a thread's own conversation. Check: one fast test over the harness with those four sources and the refusal.
-- [ ] #3 Starting a thread opens the panel on it, the source stays usable, and the panel reopens the same thread after a reload. Check: one web test in `extensions/threads/test/web/` asserts the panel's conversation, the source composer's selected mode and its submit target, and that a re-render with the stored state reopens the same thread.
-- [ ] #4 The line under the source message appears once a thread was forked at that message, opens the panel on it when clicked, reads `replying…` while the thread works and `· closed` after it is concluded. Check: one web test renders a source message with a thread in each of those states and asserts the line's text and the panel it opens.
-- [ ] #5 The message action on a message that already has a thread opens that thread instead of forking another. Check: one web test asserts the action's panel conversation is the existing thread and that no start action was called.
-- [ ] #6 The `Thread` mode is offered on a conversation's composer and not inside a thread; its send forks a thread at the source's last finished answer, posts the text as the thread's first message, and opens the panel. Check: one web test asserts the mode's presence and its absence inside a thread, and one fast test asserts the fork point and the stored input of a send.
-- [ ] #7 The sidebar shows an open thread as a row under its source's row, in the ordinary chat list, in the pinned list and under a branch row in the coding tree; a concluded thread leaves those lists. Check: one web test renders the lists with the thread open and then concluded, and asserts its row appears only under its source's row and disappears when concluded.
-- [ ] #8 No thread is drawn as a branch row, in the In flight section, or in the Earlier and Concluded sections, and a stored side chat is drawn nowhere. Check: one web test in `extensions/coding-workflow/test/web/` and one in `extensions/sidebar/test/web/` render a `thread`-labelled fork and a `side-chat`-labelled fork of a listed conversation, each of which would otherwise appear in a section, and assert no row for either.
-- [ ] #9 The panel's close X concludes the thread, the panel closes, its sidebar row leaves, its line reads `· closed`, and the source gains no entry. Check: one web test asserts the conclude call, the closed line, the absent row and an unchanged source entry count.
-- [ ] #10 The source stays visible beside the thread on a desktop and the panel is the existing drawer on a phone. Check: a preview at desktop width and at 390 px, with a screenshot next to the approved upstream screenshot in this task.
-- [ ] #11 `docs/architecture/conversations-and-branches.md` explains that a thread is a conversation forked at an entry, not a coding branch: no intent, no worktree, its own history from the fork point. Check: the section names those three differences.
-- [ ] #12 A source with no threads renders its messages as today: no line, no panel, and the message actions still show the time, the copy button and the reference. Check: one web regression test in `extensions/threads/test/web/` renders such a source and asserts both the absence of the line and the existing actions.
-- [ ] #13 A branch started from a thread records the thread as its starter, so its reports reach the thread. Check: one case added to `extensions/coding-workflow/test/e2e/start-branch.test.ts`, an e2e test because no fast test in this repository starts a branch.
-- [ ] #14 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 The `Thread` action on a message forks a conversation at that message (and the tool results that close it), labels it `thread`, and records the source and that message as the fork origin. Check: one fast test in `extensions/threads/` over the harness asserts the new conversation's label and its recorded fork origin.
+- [x] #2 Any conversation can start a thread, and a thread cannot: the action forks from the standing agent, a branch, a subagent and an ordinary chat, and refuses a thread's own conversation. Check: one fast test over the harness with those four sources and the refusal.
+- [x] #3 Starting a thread opens the panel on it, the source stays usable, and the panel reopens the same thread after a reload. Check: one web test in `extensions/threads/test/web/` asserts the panel's conversation, the source composer's selected mode and its submit target, and that a re-render with the stored state reopens the same thread.
+- [x] #4 The line under the source message appears once a thread was forked at that message, opens the panel on it when clicked, reads `replying…` while the thread works and `· closed` after it is concluded. Check: one web test renders a source message with a thread in each of those states and asserts the line's text and the panel it opens.
+- [x] #5 The message action on a message that already has a thread opens that thread instead of forking another. Check: one web test asserts the action's panel conversation is the existing thread and that no start action was called.
+- [x] #6 The `Thread` mode is offered on a conversation's composer and not inside a thread; its send forks a thread at the source's last finished answer, posts the text as the thread's first message, and opens the panel. Check: one web test asserts the mode's presence and its absence inside a thread, and one fast test asserts the fork point and the stored input of a send.
+- [x] #7 The sidebar shows an open thread as a row under its source's row, in the ordinary chat list, in the pinned list and under a branch row in the coding tree; a concluded thread leaves those lists. Check: one web test renders the lists with the thread open and then concluded, and asserts its row appears only under its source's row and disappears when concluded.
+- [x] #8 No thread is drawn as a branch row, in the In flight section, or in the Earlier and Concluded sections, and a stored side chat is drawn nowhere. Check: one web test in `extensions/coding-workflow/test/web/` and one in `extensions/sidebar/test/web/` render a `thread`-labelled fork and a `side-chat`-labelled fork of a listed conversation, each of which would otherwise appear in a section, and assert no row for either.
+- [x] #9 The panel's close X concludes the thread, the panel closes, its sidebar row leaves, its line reads `· closed`, and the source gains no entry. Check: one web test asserts the conclude call, the closed line, the absent row and an unchanged source entry count.
+- [x] #10 The source stays visible beside the thread on a desktop and the panel is the existing drawer on a phone. Check: a preview at desktop width and at 390 px, with a screenshot next to the approved upstream screenshot in this task.
+- [x] #11 `docs/architecture/conversations-and-branches.md` explains that a thread is a conversation forked at an entry, not a coding branch: no intent, no worktree, its own history from the fork point. Check: the section names those three differences.
+- [x] #12 A source with no threads renders its messages as today: no line, no panel, and the message actions still show the time, the copy button and the reference. Check: one web regression test in `extensions/threads/test/web/` renders such a source and asserts both the absence of the line and the existing actions.
+- [x] #13 A branch started from a thread records the thread as its starter, so its reports reach the thread. Check: one case added to `extensions/coding-workflow/test/e2e/start-branch.test.ts`, an e2e test because no fast test in this repository starts a branch.
+- [x] #14 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -470,3 +470,11 @@ Landing audit #201948 checked 8b49efc: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as e3c0757bd8844f32e1ba9070cba2d1e932c2aacd on ulti-agent-main (#24069), 9 commits.
+
+The branch replaces Side chat with threads: a thread is a conversation forked at a message, labelled `thread`, shown in the right panel beside its source, with a line under the message, a message action, a `Thread` composer mode and a row under its source in the sidebar. Side chat, its `acting-as` mapping and its callers are removed, and the stored side chats stay unlisted. The fast web tests and the fast server tests prove criteria 1 to 10 except the tree row, and criterion 12; the user accepted the shared `UnderRow` site and the preview as the evidence for criterion 7's coding tree row, and the two screenshots are in the notes as image links. The e2e case for criterion 13 passed after the merge with 1 passed and 12 skipped. Criterion 14 is met: the merge commit `8b49efc47` was reviewed and approved, and every P0 to P2 finding of the earlier rounds has a result. Limits: the mutation run over `threads/web.tsx` and the sidebar files did not finish and its partial survivors are recorded; the three P3 notes of the merge review stay open. Two record defects do not block: the notes name reviewer conversations #200170, #200171 and #200173, which do not exist, while the reviews live in #200478, #200733 and #201765; and the approved scope list names `test/web/branchmode.test.ts`, while the changed file is `extensions/coding-workflow/test/web/branchmode.test.ts`.
+<!-- SECTION:FINAL_SUMMARY:END -->
