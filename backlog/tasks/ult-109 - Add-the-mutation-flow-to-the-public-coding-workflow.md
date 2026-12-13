@@ -4,6 +4,7 @@ title: Add the mutation flow to the public coding workflow
 status: To refine
 assignee: []
 created_date: '2026-12-13T13:32:21Z'
+updated_date: '2026-12-13T13:32:36Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -36,3 +37,9 @@ What differs in the public repository today:
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+The overlay flow is in parent repository commit 8e731ab0 (`data/shared/skills/coding-execution` and `coding-review`). The `docs/testing.md` flow is in commit 45fb78075 of this repository.
+<!-- SECTION:NOTES:END -->
