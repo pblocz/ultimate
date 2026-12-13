@@ -4,7 +4,7 @@ title: Start the Git merge-conflict agent as a branch with no starter
 status: In progress
 assignee: []
 created_date: '2026-12-13T17:37:24Z'
-updated_date: '2026-12-13T20:22:15Z'
+updated_date: '2026-12-13T20:24:23Z'
 labels:
   - git
   - coding-workflow
@@ -213,6 +213,10 @@ Review follow-up, #194197, range 075fb6c99..ee8968c97: NEEDS CHANGES (evidence o
 - [P2] fixed in the range: the folder rule's known Git directory, criterion 3's first input and base pass, criterion 5's upstream-only change, criterion 6's distinct folders, the repeat click read before a new render, and the two `notifyAsk()` mutants killed by the subscription test. [P3] the README wording.
 
 No source file changed after the review of ee8968c97: the rows above are ledger notes and hand-run mutations.
+
+Review follow-up, #194197, range ee8968c97..ab73a036f: APPROVED. Whole range b87677ef4..ab73a036f APPROVED. The range is formatting only (the lander's `pnpm check` found the three test files unformatted; `pnpm exec vp check --fix` wrapped lines and changed no assertion, fixture or behaviour). `pnpm check` passes at ab73a036f and the fast tests of both extensions pass (118).
+
+Submitted: tip ab73a036f of branch ultimate/2d418b-191604 (workspace c52ddf65), divergence: the approved plan is delivered with two recorded implementation choices (no pre-check of the worktree requirement, `mergeRepo` renamed `offerMerge`).
 <!-- SECTION:NOTES:END -->
 
 ## Comments
