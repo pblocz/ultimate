@@ -353,36 +353,37 @@ function AttachedAnswer({ answer, question }: { answer: Message; question: Messa
         from your message
       </button>
     )
-  // The questions extension draws the answered card from the same pair; a reply that names no question keeps a line.
+  // The questions extension draws the answered card from the same pair. A message that asked no question has none to
+  // draw: its reply shows here, as it does when no extension provides the card.
+  const asked = (question.questions?.length ?? 0) > 0
+  const plain = (
+    <div className="border-t border-border/60 px-3 py-2.5" data-compact-answer={answer.id}>
+      <div className="flex items-center gap-2 font-mono text-[11px] text-muted-foreground">
+        <CornerDownRightIcon className={cn('size-3.5 shrink-0', accent.name)} />
+        <span className={cn('font-semibold', accent.name)}>{settled}</span>
+        {source}
+        <time
+          className="ml-auto shrink-0"
+          dateTime={new Date(answer.at).toISOString()}
+          title={new Date(answer.at).toLocaleString()}
+        >
+          {formatAgo(answer.at, now)}
+        </time>
+      </div>
+      {(!dismissed || via) && (
+        <UserText
+          className="mt-1.5 rounded-md border border-border/70 bg-secondary/60 px-3 py-2 text-[13px] leading-relaxed"
+          text={answer.text}
+        />
+      )}
+    </div>
+  )
   return (
     <Provided
       input={{ question, answer, settled, ...(source === undefined ? {} : { source }) }}
       point={MessageAnswered}
     >
-      {(card) =>
-        card ?? (
-          <div className="border-t border-border/60 px-3 py-2.5" data-compact-answer={answer.id}>
-            <div className="flex items-center gap-2 font-mono text-[11px] text-muted-foreground">
-              <CornerDownRightIcon className={cn('size-3.5 shrink-0', accent.name)} />
-              <span className={cn('font-semibold', accent.name)}>{settled}</span>
-              {source}
-              <time
-                className="ml-auto shrink-0"
-                dateTime={new Date(answer.at).toISOString()}
-                title={new Date(answer.at).toLocaleString()}
-              >
-                {formatAgo(answer.at, now)}
-              </time>
-            </div>
-            {(!dismissed || via) && (
-              <UserText
-                className="mt-1.5 rounded-md border border-border/70 bg-secondary/60 px-3 py-2 text-[13px] leading-relaxed"
-                text={answer.text}
-              />
-            )}
-          </div>
-        )
-      }
+      {(card) => (asked ? (card ?? plain) : plain)}
     </Provided>
   )
 }

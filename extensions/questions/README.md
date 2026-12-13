@@ -68,10 +68,15 @@ card, on another control or in the panel, whose cards take no global keys.
 
 Once the user answers or dismisses, messages draws the answered card through its `MessageAnswered` point, in place of
 the reply text: the heading reads `You answered` (or `@ultimate answered for you`, `You dismissed it`) with when, and
-the questions stay with the chosen option under each and the note. A question folds to one line with its answer, or
-opens on a click; a one-question card starts open. The card reads the message and its reply, so it draws the same
-after a reload and after a call that was stopped. A reply typed without the card's numbering keeps its plain text
-block.
+the questions stay with the chosen option under each and the reply's words. A question folds to one line with its
+answer, or opens on a click; a one-question card opens on its answer, and a dismissed card stays folded. The card
+reads the message and its reply, so it draws the same after a reload and after a call that was stopped.
+
+**The answered card always draws.** The reply never removes the card. A question the reply leaves out reads `skipped`
+once the card was sent, and `not answered` on a card that was dismissed. A reply that names no question at all, such
+as a note sent on its own or text typed in the transcript, keeps every question `skipped` and shows its words on the
+`note` row. A message that asked no question has no card here; messages draws its plain reply below it (see
+[Messages](../messages/README.md)).
 
 ## Where open questions wait
 
