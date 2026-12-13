@@ -207,7 +207,7 @@ async function fixture(
       react: () => {},
       eventLog: { recent: async () => [], reactors: async () => [] },
       projects: async () => [],
-      skills: () => [],
+      skills: () => ({ skills: [], diagnostics: [] }),
       extensions: () => [],
       invoke: async () => {
         throw new Error('Not used')
@@ -1856,7 +1856,7 @@ describe('subagents', () => {
       host: {
         ...prepared,
         harness: () => opened.harness,
-        skills: () => [],
+        skills: () => ({ skills: [], diagnostics: [] }),
         agentFolders: () => [],
       },
     } as unknown as ActionContext

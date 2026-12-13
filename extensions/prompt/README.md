@@ -26,6 +26,12 @@ files after the project's. A standalone profile's "Instructions changed" check h
 This includes forks and owned children, whose persona instruction snapshots do not refresh. The shared user file
 can supply reduced STE rules without a file reader. The full `asd-ste100` skill loads only on demand.
 
+The `contextFiles` and `skills` actions answer the same files and skills for one folder, without prompting: the folder
+the shown conversation works in, else the project root. The Info panel's Context files and Skills sections and the
+⌘K → Run a skill picker read them, since the browser cannot read files. `skillRows` in `server.ts` maps a loaded skill
+to the row the browser lists, with Pi's warnings, and `ui.tsx` is the contract other browser code imports. Nothing else
+reports skills or instruction files: the `system` event carries neither.
+
 Use `test/prompt.test.ts` and `test/profile-prompt.test.ts` to check composition in disposable fixtures.
 Use `test/server-reload.test.ts` to check build-note placement. These checks do not measure model behavior.
 

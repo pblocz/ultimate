@@ -1,14 +1,11 @@
 import { InfoIcon, RotateCwIcon } from 'lucide-react'
-import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   cn,
   defineWebExtension,
-  elidePath,
   formatBytes,
   formatTime,
   formatTokens,
-  shortenPath,
   useConversation,
   useModels,
   useNow,
@@ -18,8 +15,9 @@ import {
 import type { SystemInfo, Usage } from '@/sdk'
 import { Row, Rows } from '@/components/ui/rows'
 import { useWorkspacesMeta, Workspaces as WorkspaceRows } from '@ultimate/ext/workspaces/ui.tsx'
-import { Copy, ErrorText, Meter, Section } from './ui.tsx'
+import { Copy, ErrorText, Meter, Section, usePath } from './ui.tsx'
 import { SkillPicker, skillDialog } from './skill-picker.tsx'
+import { ContextFiles, Skills } from './resources.tsx'
 
 const pad = (value: number) => String(value).padStart(2, '0')
 
@@ -36,12 +34,6 @@ function uptime(ms: number) {
   if (h) return `${h}h ${pad(m)}m ${pad(s)}s`
   if (m) return `${m}m ${pad(s)}s`
   return `${s}s`
-}
-
-/** `~/…` paths, elided in the middle to fit the panel. */
-function usePath(system: SystemInfo) {
-  return (path: string, max = 34) =>
-    elidePath(shortenPath(path, { home: system.machine.home }), max)
 }
 
 function Machine({ system }: { system: SystemInfo }) {
@@ -345,105 +337,12 @@ function Bucket({ name, bucket }: { name: string; bucket: Usage }) {
   )
 }
 
-function Described({
-  name,
-  description,
-  path,
-  tags,
-}: {
-  name: string
-  description: string
-  path: string
-  tags?: ReactNode
-}) {
-  return (
-    <div className="min-w-0 font-mono text-[11px]">
-      <div className="flex min-w-0 items-center gap-1.5">
-        <Copy className="text-foreground/90" value={path}>
-          {name}
-        </Copy>
-        {tags}
-      </div>
-      {description && (
-        <p className="line-clamp-2 font-sans text-[11.5px] leading-snug text-muted-foreground">
-          {description}
-        </p>
-      )}
-    </div>
-  )
-}
-
-function Skills({ system }: { system: SystemInfo }) {
-  return (
-    <Section id="skills" meta={system.skills.length} title="Skills">
-      <div className="flex flex-col gap-1.5">
-        {system.skills.map((skill) => (
-          <Described
-            description={skill.description}
-            key={skill.path}
-            name={skill.name}
-            path={skill.path}
-            tags={
-              <span className="truncate text-muted-foreground/60">
-                {skill.scope}
-                {skill.extension && ` · ${skill.extension}`}
-                {skill.manual && ' · manual'}
-                {skill.overrides.length > 0 &&
-                  ` · overrides ${skill.overrides.length === 1 ? 'one' : skill.overrides.length}`}
-              </span>
-            }
-          />
-        ))}
-        {system.skills.length === 0 && <Empty>no skills</Empty>}
-        {system.skillDiagnostics.map((diagnostic) => (
-          <div
-            className={`font-mono text-[11px] leading-snug ${diagnostic.type === 'error' ? 'text-destructive' : 'text-amber-600 dark:text-amber-400'}`}
-            key={`${diagnostic.path ?? ''}:${diagnostic.message}`}
-            title={diagnostic.path}
-          >
-            {diagnostic.path && (
-              <span className="text-foreground/70">{shortSkill(diagnostic.path)} </span>
-            )}
-            {diagnostic.message}
-          </div>
-        ))}
-      </div>
-    </Section>
-  )
-}
-
-function ContextFiles({ system }: { system: SystemInfo }) {
-  const path = usePath(system)
-  return (
-    <Section id="context" meta={system.contextFiles.length} title="Context files">
-      <div className="flex flex-col gap-0.5 font-mono text-[11.5px] text-foreground/85">
-        {system.contextFiles.map((file) => (
-          <Copy key={file} value={file}>
-            {path(file, 52)}
-          </Copy>
-        ))}
-        {system.contextFiles.length === 0 && <Empty>no AGENTS.md or CLAUDE.md</Empty>}
-      </div>
-    </Section>
-  )
-}
-
 function Workspaces() {
   return (
     <Section id="workspaces" meta={useWorkspacesMeta()} title="Workspace">
       <WorkspaceRows />
     </Section>
   )
-}
-
-/** `…/name/SKILL.md` as `name`, any other file by its name. */
-function shortSkill(path: string) {
-  const parts = path.split('/')
-  return parts.at(-1) === 'SKILL.md' ? (parts.at(-2) ?? path) : (parts.at(-1) ?? path)
-}
-
-function Empty({ children }: { children: ReactNode }) {
-  return <div className="font-mono text-[11px] text-muted-foreground/60">{children}</div>
 }
 
 function InfoPanel() {
@@ -460,7 +359,7 @@ function InfoPanel() {
       <Machine system={system} />
       <Process system={system} />
       <Persistence system={system} />
-      <Skills system={system} />
+      <Skills />
       <ContextFiles system={system} />
     </div>
   )

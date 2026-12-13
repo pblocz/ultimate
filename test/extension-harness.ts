@@ -24,8 +24,8 @@ import { StartedEvent } from '../shared/events.ts'
 
 /**
  * Open the real durable runtime, extension services and system info without a Vite server or a web bundle. `system()`
- * is the server's own `createSystem` over this project and home, so its project setup, skills, extension diagnostics
- * and access origins match a real server for the same files. `watchSources: true` adds Vite and its watcher, for the
+ * is the server's own `createSystem` over this project and home, so its project setup, extension diagnostics and access
+ * origins match a real server for the same files. `watchSources: true` adds Vite and its watcher, for the
  * files whose subject is a source reload.
  */
 export async function extensionHarness(

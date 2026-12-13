@@ -98,7 +98,10 @@ export const actions = {
     const submission = (await opened.harness.submission(submitted.data.submissionId, context))!
     await submission.wait(context)
   }
-  const listedSkill = () => opened.system.current().skills.find((s) => s.name === 'resource-probe')
+  const listedSkill = async () =>
+    ((await action('prompt', 'skills')).data.result as { skills: { name: string }[] }).skills.find(
+      (s) => s.name === 'resource-probe',
+    )
   const listed = async () => {
     const response = await action('automations', 'list')
     expect(response.status).toBe(200)
@@ -109,7 +112,7 @@ export const actions = {
   expect(server.extensions.info().find((e) => e.name === 'resource-probe')).toMatchObject({
     enabled: false,
   })
-  expect(listedSkill()).toBeUndefined()
+  expect(await listedSkill()).toBeUndefined()
   const untrusted = await newChat()
   await ask(untrusted, 'Before trust')
   const neutral = systems.at(-1)!
@@ -126,8 +129,8 @@ export const actions = {
   expect(await listed()).toEqual([])
 
   expect((await action('onboarding', 'decide', { local: true })).status).toBe(200)
-  await until(() => listedSkill()?.extension === 'resource-probe')
-  expect(listedSkill()).toMatchObject({
+  await until(async () => (await listedSkill()) !== undefined)
+  expect(await listedSkill()).toMatchObject({
     scope: 'extension',
     extension: 'resource-probe',
     description: 'Resource probe summary',
@@ -156,7 +159,7 @@ export const actions = {
       })
     ).status,
   ).toBe(200)
-  await until(() => listedSkill() === undefined)
+  await until(async () => (await listedSkill()) === undefined)
   const disabled = await newChat()
   await ask(disabled, '/skill:resource-probe')
   expect(systems.at(-1)).not.toContain('resource_probe')
@@ -187,7 +190,7 @@ export const actions = {
       })
     ).status,
   ).toBe(200)
-  await until(() => listedSkill() !== undefined)
+  await until(async () => (await listedSkill()) !== undefined)
   const reactivated = await newChat()
   await ask(reactivated, 'After reactivation')
   expect(systems.at(-1)).toContain('<name>resource-probe</name>')
@@ -195,7 +198,7 @@ export const actions = {
 
   await rm(folder, { recursive: true })
   await until(() => !server.extensions.info().some((e) => e.name === 'resource-probe'))
-  await until(() => listedSkill() === undefined)
+  await until(async () => (await listedSkill()) === undefined)
   const removed = await newChat()
   await ask(removed, '/skill:resource-probe')
   expect(systems.at(-1)).not.toContain('resource_probe')

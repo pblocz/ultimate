@@ -252,19 +252,23 @@ it('discovers user/project agents and skills with provenance and hot config chan
   await until(
     () => !!server.extensions.info().find((entry) => entry.name === 'subagents')?.server?.loadedAt,
   )
-  // The subagents extension rereads definitions on every call; skills come with system info.
+  // Both extensions reread the files on every call: definitions through subagents, skills through prompt.
   const agent = async () =>
     (
       await post(server.url, '/api/extensions/subagents/actions/definitions')
     ).data.result.definitions.find((entry: { name: string }) => entry.name === 'scout')
-  const skill = () =>
-    server.system.current().skills.find((entry) => entry.name === 'ult25-inspect')!
+  const skill = async () =>
+    (
+      (await post(server.url, '/api/extensions/prompt/actions/skills')).data.result as {
+        skills: { name: string; description: string; path: string }[]
+      }
+    ).skills.find((entry) => entry.name === 'ult25-inspect')
   expect(await agent()).toMatchObject({
     source: 'project',
     description: 'Project scout',
     path: join(project, 'agents/scout.md'),
   })
-  expect(skill()).toMatchObject({
+  expect(await skill()).toMatchObject({
     description: 'Project skill',
     path: join(project, 'skills/ult25-inspect/SKILL.md'),
   })
@@ -276,8 +280,7 @@ it('discovers user/project agents and skills with provenance and hot config chan
   await rm(join(project, 'agents/scout.md'))
   await rm(join(project, 'skills/ult25-inspect'), { recursive: true })
   expect(await agent()).toMatchObject({ source: 'user', description: 'User scout' })
-  await server.system.changed()
-  await until(() => skill().description === 'User skill')
+  await until(async () => (await skill())?.description === 'User skill')
 })
 
 it("discovers an enabled extension's skills live and lets project skills override them by name", async () => {
@@ -293,8 +296,12 @@ it("discovers an enabled extension's skills live and lets project skills overrid
     port: 0,
   })
   servers.push(server)
-  const skill = () =>
-    server.system.current().skills.find((entry) => entry.name === 'ult108-built-in')
+  const skill = async () =>
+    (
+      (await post(server.url, '/api/extensions/prompt/actions/skills')).data.result as {
+        skills: { name: string; description: string; path: string }[]
+      }
+    ).skills.find((entry) => entry.name === 'ult108-built-in')
   // Built-in skills belong to an extension; `self` is enabled by default.
   const builtIn = join(ultimateRoot, 'extensions/self/skills/ult108-built-in')
   await mkdir(builtIn, { recursive: true })
@@ -302,24 +309,25 @@ it("discovers an enabled extension's skills live and lets project skills overrid
     join(builtIn, 'SKILL.md'),
     '---\nname: ult108-built-in\ndescription: Extension skill\n---\nInspect.',
   )
-  await server.system.changed()
-  await until(() => skill()?.description === 'Extension skill')
-  expect(skill()?.path).toBe(join(builtIn, 'SKILL.md'))
+  await until(async () => (await skill())?.description === 'Extension skill')
+  expect((await skill())?.path).toBe(join(builtIn, 'SKILL.md'))
   const project = join(projectRoot, '.ultimate/skills/ult108-built-in')
   await mkdir(project, { recursive: true })
   await writeFile(
     join(project, 'SKILL.md'),
     '---\nname: ult108-built-in\ndescription: Project override\n---\nInspect.',
   )
-  await server.system.changed()
-  await until(() => skill()?.description === 'Project override')
-  expect(skill()?.path).toBe(join(project, 'SKILL.md'))
-  expect(
-    server.system.current().skills.filter((entry) => entry.name === 'ult108-built-in'),
-  ).toHaveLength(1)
+  await until(async () => (await skill())?.description === 'Project override')
+  expect((await skill())?.path).toBe(join(project, 'SKILL.md'))
+  const listed = async () =>
+    (await post(server.url, '/api/extensions/prompt/actions/skills')).data.result as {
+      skills: { name: string }[]
+    }
+  expect((await listed()).skills.filter((entry) => entry.name === 'ult108-built-in')).toHaveLength(
+    1,
+  )
   await rm(project, { recursive: true })
-  await server.system.changed()
-  await until(() => skill()?.description === 'Extension skill')
+  await until(async () => (await skill())?.description === 'Extension skill')
 })
 
 it('exec times out, caps output and defaults to the project without a shell', async () => {
