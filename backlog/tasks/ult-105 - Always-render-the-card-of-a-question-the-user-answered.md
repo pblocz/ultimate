@@ -1,10 +1,10 @@
 ---
 id: ULT-105
 title: Always render the card of a question the user answered
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-12T23:50:35Z'
-updated_date: '2026-12-13T00:48:19Z'
+updated_date: '2026-12-13T02:59:00Z'
 labels:
   - ui
   - messages
@@ -27,14 +27,14 @@ The card should always render. It should show what has been asked and what has b
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A card answered with a note alone keeps its card: the heading `You answered`, each question by its number, `skipped` under a question with no answer, and the note row with the words. Check: one e2e test that fills the note field, sends with no pick, passes the undo window, and asserts that heading, that question by its number, `skipped` and the words, and the same after a reload.
-- [ ] #2 A reply that names no question, typed in the transcript for a card, draws the card with its words and each question `skipped`. Check: one e2e test that answers a card with text and asserts the exact words under it and `skipped`.
-- [ ] #3 One question answered and one left open in the same card: the answer under its own question, `skipped` under the other. Check: one e2e test on the two-question card that answers only the first.
-- [ ] #4 A card you dismissed reads `not answered` for each question and shows no note row; a card @ultimate dismissed for you keeps its reason. Check: the existing dismissal case, extended to assert `not answered` and the absence of the note row.
-- [ ] #5 A card answered with a pick and a note is unchanged: the chosen option under its own question, the note row below. Check: the existing e2e case "keeps the questions with the chosen option and the note, after a reload too" passes, extended to assert where each text sits.
-- [ ] #6 A message that asked no question shows its reply text below it, with the settled heading. Check: one e2e test in `extensions/messages/test/e2e/` that answers a message without questions, with the questions extension enabled, and asserts the heading and the exact reply under the message.
-- [ ] #7 The note-only answered card matches the live state for its words: `1 question`, no progress dot filled, `skipped`, `note Yes.`, and no note field, button or countdown bar. Check: a phone-width screenshot next to `backlog/assets/ULT-105/2-sending-with-undo.webp`, which shows those words.
-- [ ] #8 The docs state the rules. Check: `extensions/questions/README.md` says the answered card always draws its questions and the reply; `extensions/messages/README.md` and `points.tsx` say the plain block draws for a message that asked no question.
+- [x] #1 A card answered with a note alone keeps its card: the heading `You answered`, each question by its number, `skipped` under a question with no answer, and the note row with the words. Check: one e2e test that fills the note field, sends with no pick, passes the undo window, and asserts that heading, that question by its number, `skipped` and the words, and the same after a reload.
+- [x] #2 A reply that names no question, typed in the transcript for a card, draws the card with its words and each question `skipped`. Check: one e2e test that answers a card with text and asserts the exact words under it and `skipped`.
+- [x] #3 One question answered and one left open in the same card: the answer under its own question, `skipped` under the other. Check: one e2e test on the two-question card that answers only the first.
+- [x] #4 A card you dismissed reads `not answered` for each question and shows no note row; a card @ultimate dismissed for you keeps its reason. Check: the existing dismissal case, extended to assert `not answered` and the absence of the note row.
+- [x] #5 A card answered with a pick and a note is unchanged: the chosen option under its own question, the note row below. Check: the existing e2e case "keeps the questions with the chosen option and the note, after a reload too" passes, extended to assert where each text sits.
+- [x] #6 A message that asked no question shows its reply text below it, with the settled heading. Check: one e2e test in `extensions/messages/test/e2e/` that answers a message without questions, with the questions extension enabled, and asserts the heading and the exact reply under the message.
+- [x] #7 The note-only answered card matches the live state for its words: `1 question`, no progress dot filled, `skipped`, `note Yes.`, and no note field, button or countdown bar. Check: a phone-width screenshot next to `backlog/assets/ULT-105/2-sending-with-undo.webp`, which shows those words.
+- [x] #8 The docs state the rules. Check: `extensions/questions/README.md` says the answered card always draws its questions and the reply; `extensions/messages/README.md` and `points.tsx` say the plain block draws for a message that asked no question.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -177,3 +177,11 @@ The `refinement-review` subagent read the draft as its implementer. Fifteen find
 - Criteria 1–3 named a test count and a direct action call: **Fixed**, they name the test kind and what it proves.
 - Docs criterion: **No change**, it already names both files and the rule each states.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 3d7132d69842707ac4bf8894d7e3312da159337a on ulti-agent-main (#24069), 4 commits.
+
+The answered card now always draws for a message that asked a question. `MessageAnswered` no longer returns null when the reply names no question: each question the reply leaves out reads `skipped` on a sent card and `not answered` on a dismissed one, and a reply that names no question keeps its words on the note row. The legacy guard went, so 14 stored replies that wrote the question's own text now show those words as the note. The messages extension draws its own plain reply for a message that asked no question, and keeps it as the fallback when no extension provides the card; `points.tsx` and both READMEs state the rules. Evidence: two e2e files, 9 tests, pass, plus `pnpm test extensions/questions/ extensions/messages/` at 160 tests and `pnpm check`; the failing run before the change is recorded in the main commit. All eight acceptance criteria are proved, including the phone screenshot of the note-only card at 390 px and the extended dismissal case that reads `not answered` and keeps @ultimate's reason. Limits: the mutation check did not run, because the changed sources are browser cards whose tests are e2e and the Stryker config runs the fast Vitest config. No landing or push has happened yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
