@@ -4,7 +4,7 @@ title: Make automations a generic trigger and action extension
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:44:06Z'
-updated_date: '2026-12-13T00:52:44Z'
+updated_date: '2026-12-13T00:56:49Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -258,4 +258,47 @@ Commit `0aa212d25` in the source (`a5e65d4` in the parent repository).
 6. `ultimate.automation-delivery` stays as the wake action's durable task, so its pause entry and task label stay. `delivery.ts` is deleted and the task lives in `providers/wake.ts`.
 7. Removing project manifests removed the `test/e2e/default-destination.test.ts` test about them; the file keeps its four other tests.
 8. One test seeds a record of the old shape with `schedule` and `prompt` fields, which criterion 18 requires.
+
+## Evidence the landing audit asked for
+
+### Criterion 2 and 13, the revision before the change
+
+The base source (`20d4c0fc2`, the commit this branch was cut from) checked both behaviours with its own record format, in `extensions/automations/test/automations.test.ts`. I ran those two tests from a clean export of that commit (`git archive 20d4c0fc2` into `/tmp/base-src`, with the shared `node_modules` linked):
+
+- `npx vitest run extensions/automations/test/automations.test.ts -t "catches up a missed fire"` at `20d4c0fc2`: 1 passed. It arms an `at` schedule, closes the host, moves the clock past the time, reopens, and asserts one run, then one more reopen and more time and still one run with `enabled: false`. That is the overdue-into-one-fire behaviour the new revision keeps.
+- `npx vitest run extensions/automations/test/automations.test.ts -t "pause keeps a running profile run alive"` at `20d4c0fc2`: 1 passed. It pauses while a profile run is going and asserts the run is still `running`. That is the conversation run the new revision still leaves alone.
+
+On this branch the same two behaviours are checked by "fires an overdue schedule once after a restart" and "pauses and deletes without ending a conversation action that is still going", both in `extensions/automations/test/automations.test.ts`.
+
+### Criterion 10, the comparison with the approved mock
+
+The dialog and the rows, from the worktree's own server at `/?conversation=27` (light theme, desktop width):
+
+![The dialog with a schedule, a rate limit and a command](assets/ult-95.4/dialog-schedule-command.png)
+
+Cron `0 9 * * 1-5` in `Europe/Vienna`, the preview `at 09:00 on weekdays (Europe/Vienna)` and `Next: Mon 14 Dec, 08:00 · in 1d 8h`, the condition `Rate limit · at most 6 fires per 1h` on one line, the action `Run a command` with its help, the `Command` textarea and the secrets field. It matches `form-mock.png`, whose left state is the same four groups.
+
+![The dialog with an event and a wake](assets/ult-95.4/dialog-event-wake.png)
+
+The event `workspaces.landed`, the filter `target` / `main`, the action `Wake a conversation`, the `Wake` input `@ultimate` and its help line `An @name follows the standing agent; #12 is one conversation. Comma to wake several.` It matches the mock's right state.
+
+![The two rows](assets/ult-95.4/rows.png)
+
+`Nightly PR check A1` with `at 09:00 on weekdays (Europe/Vienna) · at most 6 …`, `● scheduled · next in 1d 8h`, `0 fires`, `Run now` and `…`; `Landing notes A2` with `on workspaces.landed where target=main · wakes …`, `● watching · 0 fires today`. Same order and controls as the mock's two rows.
+
+Two differences, both recorded under Divergences: the dialog shows `At` and `Every` beside `Cron`, and the words line truncates in the narrow right panel.
+
+### Criterion 20, the channel destination sentence
+
+`docs/settings.md` still said "A `channel` destination is not supported yet." That sentence is removed; the paragraph now says only that an automation keeps its recipients when the default changes. A search of `extensions/`, `shared/`, `docs/`, `test/`, `AGENTS.md` and `README.md` now finds no `channel destination`, `automations.escalated`, `automation.json`, `FIRE [`, watcher agent, `escalationNotice`, context condition or `automations.subscribed`.
+
+### Files the plan's list did not name
+
+These belong to the same approved change; the plan's list named their neighbours:
+
+- `extensions/pause/server.ts`: the pause policy holds only phases that wait on other work. `ultimate.automation-run` became `ultimate.automation-conversation`, and the wake action's durable delivery keeps `ultimate.automation-delivery`, so its `deliver` phase must stay listed.
+- `extensions/side-chat/refs.ts`: the note's `change` field allowed `'subscribed to'`, which nothing produces now.
+- `extensions/tasks/kinds.ts`: the task labels live here, not in `extensions/tasks/server.ts`, which named only the facts reader.
+- `extensions/tasks/test/web/tasks-kinds.test.ts`: the label case for the new task kind.
+- `tsconfig.web.json`: the browser type program must list `extensions/automations/types.ts` and `schedule.ts` because `refs.ts` imports them.
 <!-- SECTION:NOTES:END -->
