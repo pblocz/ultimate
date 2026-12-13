@@ -328,7 +328,10 @@ function AutomationRow({
               {automation.id}
             </span>
           </div>
-          <p className="truncate pl-4 text-[11px] text-muted-foreground" title={words}>
+          <p
+            className="line-clamp-2 pl-4 text-[11px] leading-4 text-muted-foreground"
+            title={words}
+          >
             {words}
           </p>
         </div>
@@ -355,13 +358,17 @@ function AutomationRow({
           className="h-6 shrink-0 gap-1 px-1.5 font-mono text-[11px] text-muted-foreground hover:text-foreground"
           onClick={() => onExpand(!expanded)}
           size="xs"
-          title={`Show the last ${automation.runs.length} runs`}
+          title={
+            automation.fires
+              ? `${automation.fires} ${automation.fires === 1 ? 'fire' : 'fires'} so far; show the last ${automation.runs.length} runs`
+              : `Show the last ${automation.runs.length} runs`
+          }
           variant="ghost"
         >
           <ChevronRightIcon
             className={cn('size-3 transition-transform', expanded && 'rotate-90')}
           />
-          {automation.fires} {automation.fires === 1 ? 'fire' : 'fires'}
+          {automation.runs.length} {automation.runs.length === 1 ? 'run' : 'runs'}
           {working && <BusyDot />}
         </Button>
         {last && (

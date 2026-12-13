@@ -201,6 +201,8 @@ it('lists rows worst first with provider words and run state', () => {
   expect(html).toContain('data-look="failed"')
   expect(html).toContain('exit 3 · 2m ago')
   expect(html).toContain('waits for the command')
+  // The expander counts the runs it opens, as the approved mock's rows do.
+  expect(html).toContain('1 run')
 })
 
 it('keeps the row for an unregistered kind without a Run now button', () => {
