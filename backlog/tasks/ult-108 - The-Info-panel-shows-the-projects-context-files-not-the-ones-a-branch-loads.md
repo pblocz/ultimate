@@ -4,7 +4,7 @@ title: The Info panel shows the project's context files, not the ones a branch l
 status: In progress
 assignee: []
 created_date: '2026-12-13T12:38:24Z'
-updated_date: '2026-12-13T14:19:12Z'
+updated_date: '2026-12-13T15:24:03Z'
 labels: []
 dependencies: []
 type: bug
@@ -155,3 +155,16 @@ Refinement review (independent, on the first draft; every finding resolved):
 - A helper move to `lib/`. Fixed: withdrawn; the mapping stays in `server/system.ts` and the host answers the panel's shape, because the architecture page reserves `lib/` for helpers that no feature owns.
 - A prescribed new file for the sections and a prescribed dialog stub in criterion 7. Fixed: both are the implementer's choice.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-13T15:24:03Z
+
+---
+
+Landing audit #24920 checked a9a243f: technical error, no verdict.
+
+---
+<!-- COMMENTS:END -->
