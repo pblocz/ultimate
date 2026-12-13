@@ -1,0 +1,157 @@
+---
+id: ULT-108
+title: The Info panel shows the project's context files, not the ones a branch loads
+status: To implement
+assignee: []
+created_date: '2026-12-13T12:38:24Z'
+updated_date: '2026-12-13T13:14:18Z'
+labels: []
+dependencies: []
+type: bug
+ordinal: 134000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+The user looked at the Info panel of a branch. Its "Context files" section listed two files, `~/.ultimate/AGENTS.md` and `/workspace/AGENTS.md`. The branch's model also reads the `AGENTS.md` at the root of its worktree, and the panel does not show it. The user asked to raise a bug for the Info panel.
+
+Found in conversation #180100 on 2026-12-13:
+- The panel's list comes from `server/system.ts` (lines 153 to 156): `loadProjectContextFiles({ cwd: host.projectRoot, ... })`, which is the same for every conversation of the project.
+- The system prompt's `project_context` section comes from `contextFiles(host, cwd)` in `extensions/prompt/server.ts` (lines 96 to 110 and 312 to 313), which uses the conversation's own working directory and adds the worktree's `AGENTS.md`.
+- The stored system prompts of branches #175901 and #180959 hold three `project_instructions` paths; the third is `worktrees/<id>/AGENTS.md`.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A conversation that works in a folder of its own lists that folder's `AGENTS.md` after the user's file and the project's. Check: one fast test of the `contextFiles` action over a temporary fixture (a project root that is not a repository, a checkout folder with its own `.git` and `AGENTS.md`, a user file): the action for the conversation in the checkout answers the user file, the project file, then the checkout's, in that order.
+- [ ] #2 A conversation that works in the project root answers the two files the panel shows today. Check: the same fast test file: the action for the project's conversation answers exactly the user file and the project file, in that order. This pins the rows that must not change; the rule for a checkout of the project's own repository is untouched.
+- [ ] #3 The Context files section shows the action's files in order, their count in its header, each row's copy title with the full path, `no AGENTS.md or CLAUDE.md` after an empty answer, and the error text after a failure. Check: one fast render test of the section with a stubbed action, one case per state.
+- [ ] #4 A conversation's skills include the skills in its own folder's `.pi/skills`. Check: one fast test of the skills action over a temporary fixture with a skill in the checkout's `.pi/skills`: the action for the conversation in the checkout names that skill, and the action for the project's conversation does not.
+- [ ] #5 A skill file in the conversation's folder that Pi rejects appears in that conversation's warnings. Check: one fast test of the same action with a `.pi/skills` file that has no description: its warnings name that file with `description is required`, and the project's conversation has none of them.
+- [ ] #6 The Skills section shows the action's skills with their name, scope, owner, override count and manual mark, its count in the header, `no skills` after an empty answer, and one line per warning. Check: one fast render test of the section with a stubbed action.
+- [ ] #7 The ⌘K Run a skill picker offers the shown conversation's skills. Check: one fast render test with a stubbed SDK, whose skills action answers two skills and whose system information holds none: the picker offers both names.
+- [ ] #8 The system event carries no project-wide context files or skills. Check: one fast test over the extension harness, which reports the real system information without a server: the system information has none of `contextFiles`, `skills` or `skillDiagnostics`.
+- [ ] #9 The documents name the shown conversation's folder for the instruction files and the `.pi/skills` layer, while the user, extension and project sources stay. Check: the diff of `extensions/info/README.md`, `extensions/prompt/README.md`, `docs/extensions/server.md`, `docs/extensions/sdk.md`, `docs/settings.md` and `docs/testing.md` reads that way.
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 Checks pass
+- [ ] #2 Docs updated
+- [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
+<!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+The Info panel shows one list of context files and one list of skills for the whole project. Every conversation shows the same two lists, and a branch that works in its own checkout reads different files.
+
+On this installation the panel shows two context files for a branch: `~/.ultimate/AGENTS.md` and `/workspace/AGENTS.md`. The branch's own prompt reads a third, its checkout's `AGENTS.md`: the prompt's own `contextFiles` function for `…/worktrees/182148` returns `~/.ultimate/AGENTS.md`, `/workspace/AGENTS.md`, then `…/worktrees/182148/AGENTS.md`.
+
+The Skills section and the ⌘K → Run a skill picker have the same cause: they list the skills of `/workspace`, so a skill in the shown conversation's own folder `.pi/skills` never appears.
+
+**Why:** the user looked at a branch's Info panel and could not see the instructions that branch loads. Success: both sections, and the picker, describe the shown conversation.
+
+### Outcome
+
+The Info panel's Context files and Skills sections, and the ⌘K Run a skill picker, list what the shown conversation loads.
+
+### Approach
+
+All three readers ask the server about the shown conversation's folder, because the browser cannot read files. The prompt extension owns both rules today: its `project_context` and `skills` sections read that folder and those files. So the prompt extension answers with two new actions, one for the context files and one for the skills. Each takes no argument: it reads the shown conversation's folder from the conversation record, falls back to the project root, and answers that folder's list.
+
+The project-wide copies in the system event (`contextFiles`, `skills`, `skillDiagnostics`) go away, so one rule serves the prompt, the panel and the picker.
+
+The sections keep their rows, elision, copy buttons and collapse state. Only the source of the data changes. For a branch, today and after:
+
+```
+today                              after
+Context files                  2   Context files                  3
+~/.ultimate/AGENTS.md              ~/.ultimate/AGENTS.md
+/workspace/AGENTS.md               /workspace/AGENTS.md
+                                   ~/.ultimate/projects/…/182148/AGENTS.md
+```
+
+### Scope
+
+**Size:** one branch, `extensions/prompt`, `extensions/info`, and the core plumbing that carries their data.
+
+**Non-goals:**
+- Do not change the sections' look, row markup, order, collapse state, elision or copy title. Only the rows' values change.
+- Do not change which files or skills a conversation loads. The panel and the picker report the rule that exists.
+- Do not read `AGENTS.md` or `.pi/skills` in the browser, and add no panel, surface or section.
+- Do not refresh the sections while the panel stays open when a file changes. Today the system event does; the sections re-ask when the panel remounts, when the window regains focus, and after a server restart.
+
+**Files:**
+- `extensions/prompt/`: the two actions, their browser contract, README and tests.
+- `extensions/info/`: the two sections, the ⌘K skill picker, README and tests.
+- `server/extensions.ts`: the host answers a folder's skills as the browser lists them, with Pi's warnings.
+- `server/system.ts`: drops the project-wide context files and skills.
+- `shared/protocol.ts`: the skill row types leave `SystemInfo`, whose three fields go.
+- `extensions/onboarding/test/onboarding.test.ts`, `extensions/onboarding/test/onboarding-flow.test.ts`: they read the project's skills through the system event today.
+- `test/extension-harness.ts`, `docs/testing.md`: they name the system event as a source of skills.
+- `test/e2e/extension-resources.test.ts`, `test/e2e/project-actions.test.ts`: the same, as integration checks.
+- `docs/extensions/server.md`, `docs/extensions/sdk.md`, `docs/settings.md`: the source of each list.
+
+### Decisions
+
+1. The Skills section of the Info panel has the same defect as its Context files section: fix both in this task. [user]
+2. The ⌘K Run a skill picker follows the shown conversation too: the command it writes runs with that conversation's skills, so it must offer them. [user]
+
+### Choices I made
+
+- Both actions take no arguments and resolve the shown conversation's folder on the server: the browser cannot read files, and one source for the folder keeps the panel, the picker and the prompt together.
+- The project-wide `contextFiles`, `skills` and `skillDiagnostics` leave the system event: with two sources the next reader picks the wrong one, and nothing else reads them.
+- The panel lists every skill that the folder loads, manual ones and those a persona hides included, as it does today: the panel describes the folder, not one agent.
+- The mapping from a loaded skill to the panel's row stays in `server/system.ts`; no helper moves to `lib/`, which the architecture page reserves for helpers that no feature owns.
+- The switch of conversation needs no new code: a read outside a conversation scope follows the shown conversation, which `test/web/conversation-scope.test.ts` covers.
+
+### Plan
+
+1. Tests first for criteria 1, 2, 4 and 5: they fail with no action. Then criteria 3, 6, 7 and 8.
+2. Prompt: the two action refs, their browser contract file, the two handlers, README.
+3. Core: the host's skill capability, the dropped fields in `shared/protocol.ts` and `server/system.ts`, and the readers that follow (the onboarding tests, the harness comment, the e2e reads).
+4. Info: the two sections and the picker on the actions, README.
+5. Docs: the six pages.
+6. `pnpm test:mutation` on the changed source files with their tests; fix or explain each survivor.
+7. Checks for the changed files: `pnpm exec vp check` on them, `pnpm test` on the new and changed test files, `pnpm deps` for the new `info → prompt` edge.
+
+**Post-landing check:** open the Info panel of a branch in the landed app. Context files lists the checkout's `AGENTS.md` as an extra row, Skills and ⌘K Run a skill list what that branch loads, and no other section moved.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #182148. Decision (user): the Skills section of the Info panel has the same defect as its Context files section; fix both in this task. Reason: one fix for the whole panel, chosen over a follow-up task. Findings from the code and this installation: `server/system.ts` builds both lists once from the project root; the prompt's `contextFiles` for the branch worktree #182148 adds `worktrees/182148/AGENTS.md` (measured with the function itself, no code change); `host.skills(cwd)` already takes a folder but returns no diagnostics; `skillInfo` in `server/system.ts` maps a loaded skill to the panel's row.
+
+Refinement in progress, #182148. Decision (user): the ⌘K Run a skill picker follows the shown conversation too; it does not stay project-wide. Reason: the command it writes runs with the shown conversation's skills, so the picker must offer those. Consequence: the project-wide skills list leaves the system event for all three readers. Review findings and their results are being recorded as they are resolved.
+
+Refinement in progress, #182148. Refinement review, findings on the criteria, each resolved in the draft. Fixed: criterion 1 now names a project root that is not a repository and a checkout of its own repository, so the third file appears; the replace rule for a checkout of the project's own repository (README and e2e context-files test) is unchanged and out of this criterion. Fixed: criterion 2 no longer claims a both-sides regression; it pins the two rows that the panel shows today. Fixed: criterion 3 names the copy title, the empty message after an empty answer and the error text, so the row markup is checked and the empty state cannot flash while loading. Fixed: criterion 5 also asserts that the project's conversation gets none of the checkout's warnings. Fixed: criterion 6 names each part of a skill row, the header count, the empty message and one line per warning. Fixed: criterion 8 was a type check plus a diff read; it is now a fast test over `extensionHarness()`, which reports the real system information without a server, and asserts that the three keys are absent. Fixed: criterion 9 said the documents name the conversation's folder as the source, but the user, extension and project sources stay; the wording now names only the instruction files and the `.pi/skills` layer. No change: the switch of conversation is not re-tested in the sections (a section render test sees no store); it is `useAction`'s existing conversation scoping, covered by `test/web/conversation-scope.test.ts`, and the plan names it.
+
+Refinement in progress, #182148. Refinement review, findings on scope and detail, each resolved. Fixed (Files): the branch may also change `extensions/onboarding/test/onboarding.test.ts`, `extensions/onboarding/test/onboarding-flow.test.ts`, `test/extension-harness.ts`, `docs/testing.md` and the two e2e files, because they read or describe the project's skills through the system event. Fixed (owner): the loaded-skill mapping stays in `server/system.ts` and the host answers a folder's skills in the panel's shape, so no helper moves to `lib/`, which the architecture page reserves for helpers that no feature owns. Fixed (detail): the draft no longer prescribes a new file for the sections; where they live is the implementer's choice. Fixed (check): criterion 7 renders the picker with a stubbed SDK whose skills action answers and whose system information holds none, and asserts the names it offers; the draft no longer dictates a dialog stub or an action-ref assertion. Choice (not a user question): the panel lists every skill the folder loads, manual ones and those a persona hides included, as today; the panel describes the folder, not one agent. Choice and non-goal: no live refresh while the panel stays open when a file changes; the sections re-ask on remount, on window focus and after a restart.
+
+Approved by the user on 2026-12-13 in #182148.
+Rejected: fix only the Context files section and file the Skills section as a follow-up task: the user chose one fix for the whole panel.
+Rejected: keep the ⌘K Run a skill picker on the project-wide skills list: the user chose the shown conversation's skills, so the project-wide list leaves the system event.
+Milestone: none approved; the card proposed m-1 "Decoupling coding and Git workflows" and the user did not decide it.
+
+Refinement review (independent, on the first draft; every finding resolved):
+- Criterion 1 assumed every checkout adds a third file. Fixed: the fixture is a project root that is not a repository, so the project's file stays; the replace rule for a checkout of the project's own repository is unchanged and outside this criterion (`extensions/prompt/README.md`, `extensions/prompt/test/e2e/context-files.test.ts`).
+- Criterion 2 claimed a both-sides regression that a new action cannot have. Fixed: it pins the two rows that must not change.
+- The row markup, elision, copy title and empty states had no check. Fixed: criterion 3 names the copy title, the empty message after an empty answer, and the error text.
+- Criterion 5 could pass while both conversations got the checkout's warning. Fixed: it also asserts the project's conversation has none.
+- Criterion 6 named no assertions. Fixed: it names each part of a skill row, the header count, the empty message and one line per warning.
+- Criterion 8 checked a type and a diff, not the emitted event. Fixed: a fast test over `extensionHarness()`, which reports the real system information without a server, asserts that the three keys are absent.
+- Criterion 9 said the folder replaces every other source. Fixed: it names the instruction files and the `.pi/skills` layer only, while the user, extension and project sources stay (`server/skills.ts`).
+- The sections' reaction to a conversation switch was unproven. No change: that is `useAction`'s existing conversation scoping, covered by `test/web/conversation-scope.test.ts`; a section render test sees no store.
+- All skills or only model-available ones. Choice: every skill the folder loads, manual ones included, as today.
+- Should the picker change at all. User decision: yes, it follows the shown conversation.
+- Live refresh of an open panel. Choice and non-goal: no refresh on a file change; remount, window focus and a restart re-ask.
+- Files the change also reaches. Fixed: the onboarding tests, `test/extension-harness.ts`, `docs/testing.md` and the two e2e files are in the Files list.
+- A helper move to `lib/`. Fixed: withdrawn; the mapping stays in `server/system.ts` and the host answers the panel's shape, because the architecture page reserves `lib/` for helpers that no feature owns.
+- A prescribed new file for the sections and a prescribed dialog stub in criterion 7. Fixed: both are the implementer's choice.
+<!-- SECTION:NOTES:END -->

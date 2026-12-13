@@ -4,7 +4,7 @@ title: Consolidate configuration into one Settings page
 status: To refine
 assignee: []
 created_date: '2026-12-12T02:30:34Z'
-updated_date: '2026-12-12T02:39:05Z'
+updated_date: '2026-12-13T13:41:03Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -38,4 +38,16 @@ Add one full-screen Settings surface that collects configuration now reached thr
 - Apply [Core and extensions](../../docs/architecture/core-and-extensions.md): the page owns layout only. Each extension keeps its own configuration behavior and supplies a section through one interface. The host and the page do not import an extension. Keep the extension switches reachable, since the Extensions section is how a disabled extension is turned back on.
 
 Scope decision in conversation #124345: the first version has three sections, Models & logins, Agents & model families, and Extensions. Project memory stays out and keeps its own surface. With these three, the page replaces the Extensions panel and the model and family dialogs. Secrets and Claude Code are not decided yet; they keep their current entry points.
+
+Refinement in progress, #180959.
+
+Decision 1 (user): this task creates the extension that owns the extension list, the switches and the project trust decision, and builds the Extensions section in it. Name: `extensions`, in `extensions/extensions/`, because the other extensions name their feature explicitly (the user's words: "Call it extensions for clarity as the other that name the feature explicitly"). It is core tier, because it is the only way to turn an extension back on and it holds the project decision. `onboarding` keeps Get ready, its `status` and `firstRunDone` actions and the `"onboarding": false` setting. The work moves out of `onboarding` into `extensions`: the panel, the actions `extensions`, `details`, `decide`, `setExtension` and `adoptProjectSetup`, the status line's project-setup reminder, and the `onboarding.extension-details` web point that `mcp` fills. ULT-107 keeps only the part that takes `onboarding` out of the core tier. Rejected: writing the Extensions section inside `onboarding` and letting ULT-107 move it after this task, because that writes the section twice.
+
+Refinement in progress, #180959.
+
+Decision 2 (user): the Models & logins section shows the provider logins only: each provider with a login, how it is configured, a Manage action, and a Log in to a provider button; the closed row reads the login count. The default model stays on the `default` family in the Agents & model families section. Rejected: logins plus the default model, because the same value would be editable in two sections; logins plus a model catalogue, because the composer's model button already picks a model for a conversation and no upstream section holds a catalogue.
+
+Refinement in progress, #180959.
+
+Decision 3 (user): the look is approved from the mock `settings-page-mock.png` (kept in `/home/node/refine/ULT-95.10/` until approval). One centred column at most 768 px wide; one row per section with a chevron that turns 90° when open, the title at 14 px medium and its summary in monospace 12 px, muted, at the right; 14 px above and below each row and 12 px at the sides; a hairline border between rows; the first row has a top border. An open section shows its body 20 px below its row. Settings sits last in the surface row, so the existing `mod+1…9` keys stay.
 <!-- SECTION:NOTES:END -->

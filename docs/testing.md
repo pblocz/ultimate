@@ -1,5 +1,29 @@
 # Testing
 
+## Principles
+
+1. Prove each behavior with a fast test at the smallest boundary that can prove it.
+2. Keep the fast suite fast and deterministic: no real-time waits, no spawned processes, at most one full server
+   start per extension.
+3. Prove that each test can fail: run it before the change and keep the failing output.
+4. Use an end-to-end (e2e) test only for what no fast test can prove, and in addition to the fast tests of the same
+   logic.
+
+## Two suites
+
+| Suite | Command | Files | Its job |
+|---|---|---|---|
+| Fast | `pnpm test` | `test/**/*.test.ts`, `extensions/*/test/**/*.test.ts`, without the e2e folders | Proves each behavior. The mutation check (`pnpm test:mutation`) runs only this suite. |
+| End-to-end (e2e) | `pnpm test:e2e` | `test/e2e/`, `extensions/*/test/e2e/` | Proves that the parts work together: a real restart, isolation between servers, a real supervisor or a real external process. |
+
+The project's lander settings decide which suites run at landing. The mutation check cannot see an e2e test, so
+the mutants of code that only an e2e test reaches report `no coverage`.
+
+When a behavior involves a process, a timer or another service, split the logic from the real resource. Pass the
+process launcher, the clock or the service in as a parameter. A fast test gives a fake one and proves the logic.
+One e2e test can then prove that the real resource works, if the task needs that proof. The `test/e2e` folder holds
+the real path, not the logic.
+
 ## Fast tests
 
 Test the behavior at the smallest boundary that can prove the result. Call the function or action directly when
@@ -7,8 +31,13 @@ possible. Use temporary files for file behavior, a small test harness for state,
 
 Do not start a full Ultimate server by default. `fauxServer()` starts a real server in the test process. The model
 responses are scripted, but the server startup is real. Use at most one full server start per extension's fast
-suite. Keep that start for the critical path that needs real runtime behavior. Use `test/e2e/` for tests that must
-prove a restart or isolation between servers. Use a browser only when browser behavior is part of the check.
+suite. Keep that start for the critical path that needs real runtime behavior. Use a browser only when browser
+behavior is part of the check.
+
+Test a card, a row or a panel without a browser. Render the component with `renderToStaticMarkup` from
+`react-dom/server` in a fast test under `extensions/<name>/test/web/`, and assert the text or the attributes that
+the user sees. `extensions/backlog/test/web/card-marks.test.ts` is an example. Keep a browser for layout, focus,
+gestures and the look, and prove the look with a screenshot that the task names.
 
 `extensionHarness()` in `test/extension-harness.ts` opens the durable runtime and the real extension manager in the
 test process, without a Vite server or a web bundle. It reports the server's own system info, built by
@@ -46,21 +75,46 @@ in `catch`, an assertion that only checks that a value exists, and a test whose 
 Prove that a test can fail. Run it before the change that makes it pass, and keep the failing output. A test that
 already passed proves nothing about a bug fix. A new behavior fails because the behavior is missing.
 
-Before you submit a branch that changes source, mutate the change: run the mutation check on the source files the
-branch touched, with incremental mode on. Fix each surviving mutant, or state in the commit message why it is
-equivalent and cannot die. The budget is five minutes. Skip the check when the branch changes no source file.
+Behavior that must not change needs a regression test that passes after the change. If the same test also runs
+unchanged on the revision before the change, record that passing run too. A new test for behavior that the base
+revision cannot run, for example because the interface changed, needs only the run after the change.
 
-The command names both the sources and their tests:
+Before you submit a branch that changes source, mutate the change: run the mutation check on the lines the branch
+changed, not on whole files, with incremental mode on. Fix each surviving mutant on a changed line, or state in the
+commit message why it is equivalent and cannot die. The budget is five minutes. Skip the check when the branch changes
+no source file.
+
+The command names the changed line ranges, their tests, and `--ignoreStatic`:
 
 ```bash
-pnpm test:mutation --mutate <changed source files> --testFiles <their test files>
+pnpm test:mutation --mutate <changed line ranges> --testFiles <their test files> --ignoreStatic
 ```
+
+A range is `file:start-end`, and several ranges are separated by commas. This command prints the ranges of a branch,
+without test files:
+
+```bash
+git diff -U0 <base> <tip> -- '*.ts' '*.tsx' ':!**/test/**' ':!test/**' | awk '/^\+\+\+ b\//{f=substr($0,7)} /^@@/{split($3,a,","); s=substr(a[1],2); n=(a[2]==""?1:a[2]); if(n>0) printf "%s%s:%d-%d", (c++?",":""), f, s, s+n-1} END{print ""}'
+```
+
+A whole file holds code the branch did not change, so its survivors hide the result for the change, and the run is
+slow: one whole-file run took 4 min 46 s with 71 survivors in unchanged code, and the same change as ranges took 9 s.
+If a large new file passes the budget, run one file at a time; incremental mode keeps the finished results.
+
+`--ignoreStatic` is required with this runner. A static mutant changes code that runs only when the module loads, such
+as a module-level constant or a `const f = () => ...` definition. Vitest does not load the module again for each
+mutant, so a static mutant survives with no covering test even when it breaks the code. With the flag, the report
+shows it as `Ignored`. For each ignored static mutant on a changed line, name in the commit message the test that
+asserts that value.
 
 The test list is required. The Vitest config includes every fast test, and the test list is what keeps a run small.
 `stryker.config.mjs` sets `vitest.related: false` because many tests reach the code through a fixture or the
 extension harness instead of importing it; such a test takes a few seconds per mutant, so keep the targets to the
 files the branch changed. A mutation run does not see a changed dependency, environment variable or snapshot:
-delete `reports/stryker-incremental.json` when one of those changed, so only the current targets run again.
+when one of those changed, add `--force` to the command, so the current targets run again from no recorded result.
+
+The mutation check runs only the fast suite. If a changed source file shows `no coverage` everywhere and only an e2e
+test reaches it, the branch is missing its fast test. Write that test; do not skip the mutation check.
 
 Record three results in the commit message: the failing run, the passing run, and the mutation summary. A branch
 with no failing run has no evidence that its test checks the change.
