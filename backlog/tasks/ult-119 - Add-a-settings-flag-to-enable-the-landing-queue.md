@@ -1,10 +1,10 @@
 ---
 id: ULT-119
 title: Add a settings flag to enable the landing queue
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-13T20:57:43Z'
-updated_date: '2026-12-13T22:13:04Z'
+updated_date: '2026-12-13T22:14:08Z'
 labels:
   - lander
   - workspaces
@@ -23,20 +23,20 @@ The problem this follows from: a lander loops when another writer commits on the
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `lander.queue` reads as on when the settings do not name it, and as off when it is `false`. Check: one fast test of the settings parse of `lander`, with no `queue` key and with `queue: false`.
-- [ ] #2 `lander.queue` that is not a boolean is refused, and the message names `lander.queue`. Check: one fast test of the settings parse: `queue: "yes"` throws a message that names `lander.queue`.
-- [ ] #3 A target that did not move during the checks lands as today, with the queue on and with the queue off. Check: one fast test of the landing step with an unmoved target, for both settings values.
-- [ ] #4 With the queue on, a target that moved during the checks starts the attempt again, and nothing lands. Check: one fast test of the landing step with the queue on and a moved target.
-- [ ] #5 With the queue off, a moved target lands without a new attempt, so no check runs again. Check: one fast test of the landing step with the queue off and a moved target: the result is a landing, and no attempt repeats.
-- [ ] #6 With the queue off, the landed commit is a fast-forward of the moved target that holds the moved tip and the submitted work. Check: one fast test over real Git repositories: a checked merge and a target that moved; the target branch moves to a commit whose history holds the moved tip, and both files are in its tree.
-- [ ] #7 With the queue off, a commit that arrived and conflicts with the submission leaves the target where it was and names the conflicting path. Check: one fast test over real Git repositories: the result names the conflicting path, and the target branch did not move.
-- [ ] #8 With the queue off, a target that moves again before the fast-forward lands starts the attempt again, and nothing lands. Check: one fast test over real Git repositories: a target tip that is not the branch head makes the step report a new attempt, and the branch did not move.
-- [ ] #9 With the queue off, a submission that changes a submodule, or a moved target that moves a submodule pointer, starts the attempt again and lands nothing. Check: one fast test of the landing step with each of the two cases.
-- [ ] #10 The report of a landing on a moved target says that the target moved, how many commits arrived, and that no check ran again. Check: one fast test that builds the report of such a landing and asserts those three facts.
-- [ ] #11 The landing of a moved target lists the submission's commits and not the arrived ones in its commit range and paths. Check: one fast test over real Git repositories: the landed result's commits and paths hold only the submission's work.
-- [ ] #12 `extensions/workspaces/README.md` names `lander.queue`, its default and what the off state does; its step 5 names the queue-on case and the queue-off case; its settings line covers all three keys. Check: read the lander section of that README for those sentences.
-- [ ] #13 `docs/settings.md` names `lander.queue`, its default and what the off state does, in its lander example. Check: read the settings page for the flag, its default and its off state.
-- [ ] #14 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 `lander.queue` reads as on when the settings do not name it, and as off when it is `false`. Check: one fast test of the settings parse of `lander`, with no `queue` key and with `queue: false`.
+- [x] #2 `lander.queue` that is not a boolean is refused, and the message names `lander.queue`. Check: one fast test of the settings parse: `queue: "yes"` throws a message that names `lander.queue`.
+- [x] #3 A target that did not move during the checks lands as today, with the queue on and with the queue off. Check: one fast test of the landing step with an unmoved target, for both settings values.
+- [x] #4 With the queue on, a target that moved during the checks starts the attempt again, and nothing lands. Check: one fast test of the landing step with the queue on and a moved target.
+- [x] #5 With the queue off, a moved target lands without a new attempt, so no check runs again. Check: one fast test of the landing step with the queue off and a moved target: the result is a landing, and no attempt repeats.
+- [x] #6 With the queue off, the landed commit is a fast-forward of the moved target that holds the moved tip and the submitted work. Check: one fast test over real Git repositories: a checked merge and a target that moved; the target branch moves to a commit whose history holds the moved tip, and both files are in its tree.
+- [x] #7 With the queue off, a commit that arrived and conflicts with the submission leaves the target where it was and names the conflicting path. Check: one fast test over real Git repositories: the result names the conflicting path, and the target branch did not move.
+- [x] #8 With the queue off, a target that moves again before the fast-forward lands starts the attempt again, and nothing lands. Check: one fast test over real Git repositories: a target tip that is not the branch head makes the step report a new attempt, and the branch did not move.
+- [x] #9 With the queue off, a submission that changes a submodule, or a moved target that moves a submodule pointer, starts the attempt again and lands nothing. Check: one fast test of the landing step with each of the two cases.
+- [x] #10 The report of a landing on a moved target says that the target moved, how many commits arrived, and that no check ran again. Check: one fast test that builds the report of such a landing and asserts those three facts.
+- [x] #11 The landing of a moved target lists the submission's commits and not the arrived ones in its commit range and paths. Check: one fast test over real Git repositories: the landed result's commits and paths hold only the submission's work.
+- [x] #12 `extensions/workspaces/README.md` names `lander.queue`, its default and what the off state does; its step 5 names the queue-on case and the queue-off case; its settings line covers all three keys. Check: read the lander section of that README for those sentences.
+- [x] #13 `docs/settings.md` names `lander.queue`, its default and what the off state does, in its lander example. Check: read the settings page for the flag, its default and its off state.
+- [x] #14 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -213,3 +213,11 @@ Landing audit #33737 checked 6fd01ce: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 3a7df8e8f2892b97542b834c4d3d16d423c00daa on ulti-agent-main (#23144), 4 commits.
+
+ULT-119 adds `lander.queue`, on by default, that decides what a target which moved during the checks costs. With the queue on nothing changes. With it off the lander merges the arrived commits into the checked merge and lands it, so no check runs again. The landing decision and its report text moved into exported steps, which fast tests reach over temporary Git repositories. Fast tests prove the settings parse, both settings values on an unmoved and a moved target, the conflict case, the submodule cases, a second move before the fast-forward, the report text, and that the landed range and paths hold only the submission. The README and `docs/settings.md` document the flag, its default and its off state. The recorded review covers the submitted tip and both P2 findings are fixed. Limit: one e2e test, `does not note the root about its own submission`, fails, and the divergence records that it fails the same way on the base commit `0dfe09021`. No landing or push has happened yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
