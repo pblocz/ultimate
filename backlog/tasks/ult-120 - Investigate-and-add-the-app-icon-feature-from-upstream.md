@@ -4,7 +4,7 @@ title: Investigate and add the app icon feature from upstream
 status: To refine
 assignee: []
 created_date: '2026-12-13T22:37:52Z'
-updated_date: '2026-12-13T23:03:32Z'
+updated_date: '2026-12-13T23:12:41Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -36,4 +36,6 @@ The task is to read how the upstream source does its app icon, then add it here.
 Refinement in progress, #34502. Scope decision, user: ULT-120 adds both upstream app-icon features, not only the badge. From the investigation: upstream commit `2cdc8b6e4` "Inbox: show the waiting count as the installed app's icon badge" calls `navigator.setAppBadge(count)` from a small `extensions/inbox` overlay, clears it at zero and waits until the messages have loaded; upstream commit `b1012b4fb` "a project's own installed-app name, icon and port from .ultimate/settings.json" adds `app.name`, `app.icon` and `port`. Neither commit is in this fork's history: the fork split from upstream at `cba8151e2`. The fork already ships the installable app (`web/public/manifest.webmanifest`, three PNG icons and `sw.js`), and it serves the web files from `extensions/web/bundle.ts`, whose facet `extensions/web/server.ts` can read `host.projectSettings()`, so the name and icon fit inside the `web` extension without a core edit.
 
 Refinement in progress, #34502. Scope decision, user: the `port` key stays out of ULT-120. The user asked whether a fixed port already exists here, and it does: `--port N`, `ULTIMATE_PORT=N` and `local.sh --port N` all fix it, and `extensions/web/server.ts` scans upward only when no port was requested (`scan` in `server/main.ts`). Upstream's `port` key only moves the same pin into the project's `.ultimate/settings.json`, so it is a follow-up idea, not part of the icon work.
+
+Refinement in progress, #34502. Settings decision, user: a project's installed-app name and icon come from the project's `.ultimate/settings.json` keys `app.name` and `app.icon`, as upstream does, and no section is added to the Settings page. Rejected: a section in the Settings page that writes the same keys, because it needs an upload path for the icon and a section to design, and the keys stay documented in `docs/settings.md`. Established from the code for the draft: the `overlay` web slot is rendered by `web/src/app/App.tsx` on every surface, and `useDocOf` in `web/src/sdk/hooks.ts` returns `undefined` until the document arrives, so the badge can leave the icon alone until then; `extensions/web/server.ts` (facet) can read `host.projectSettings()` and `host.projectRoot`, so the manifest and page identity fits in that extension without a core edit.
 <!-- SECTION:NOTES:END -->
