@@ -28,6 +28,10 @@ with the supercoordinator off, the view stays where it is and the run is recorde
 `onboarding.json`. Escape or the close button records completion without changing settings, and closing returns the focus
 to the composer. An automated browser (`navigator.webdriver`) does not get this dialog.
 
+The setup cards of the old coding onboarding are gone (ULT-95.7), but stored `onboarding.choice` entries still exist
+in old transcripts. `web.tsx` still renders them by their kind, as a plain record with no control. Keep that renderer:
+do not remove it, and do not bring back the setup cards to render old entries.
+
 ## Turning it off
 
 The extension is core tier, so `extensions.disable` ignores it. A machine whose user knows Ultimate sets

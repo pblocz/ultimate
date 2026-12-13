@@ -35,6 +35,18 @@ Current exceptions, removed by [ULT-116](../../backlog/tasks/ult-116%20-%20Give-
 - `supercoordinator` imports `BranchStarter` from `coding-workflow` (ULT-116.3).
 - `watchdog` reads the lander queue and the `workspaces.branches` point (ULT-116.4).
 
+### Inside one flow
+
+The same rule applies between a generic extension and a feature that uses it, also inside one flow. The generic extension declares an extension point and does not know the feature. For example, the `workspaces` lander runs the landing gates that other extensions register, and `backlog` registers its audit as one gate. The lander and its landing card do not know Backlog, so another feature can add a gate in the same way ([ULT-34.6](../../backlog/tasks/ult-34.6%20-%20Add-landing-gates-and-a-submit-override-to-the-lander.md)).
+
+Couple two optional extensions only when a contract needs it. Put a new feature in the extension that already owns its data. The Git history view went into `project-git`, which owns the tracked repositories, because a new extension would need a second contract for the same repositories ([ULT-63](../../backlog/tasks/ult-63%20-%20Add-a-git-history-view-to-the-side-panel.md)).
+
+### The core holds no Git and asks for no permission
+
+The host (`server/`, `shared/`, `lib/` and `web/`) holds no Git and no coding control. Its one Git call clones an extension package. Git support lives in extensions, such as `project-git`. An ordinary conversation therefore works in a folder without Git, and the coding flow stays a choice ([ULT-28](../../backlog/tasks/ult-28%20-%20Show-the-Git-state-of-a-checkout-in-a-status-line-chip.md)).
+
+A core service applies its own rules. It does not ask an optional extension to allow or refuse an action. Before ULT-64.1, `messages` asked `coding-workflow` (`canMessageUser`) whether a conversation could message the user, so the rule changed when `coding-workflow` was off. Now `messages` holds one rule: every conversation except a subagent can message the user ([ULT-64.1](../../backlog/tasks/ult-64.1%20-%20Let-every-conversation-except-a-subagent-message-the-user.md)). An optional extension can add to a core service through an extension point, but the decision stays in the core.
+
 ## One record of work
 
 Backlog is the only record of work. A task in the Backlog ledger holds the approved scope, the plan of the work and its evidence. A branch links to its task with the `task` setting, and the landing gate compares the branch against that task. The fork keeps no second ledger: work recorded in two places goes out of step, and no reader can tell which copy is current. A feature that tracks work therefore adds a view or a policy over the Backlog service, and never a second store of the same work.
@@ -58,6 +70,8 @@ A second store would cost its own id coordination, its own backup chain and its 
 Use `lib/` for general utilities and stateless helpers that implement core behavior. A helper in `lib/` must not import an extension. If a helper implements behavior that an extension owns, keep it in that extension, even when other extensions use it.
 
 To find the owner, ask which feature's requirements would cause the helper to change. A core-tier extension still owns its feature behavior. Share a helper through the owner's [extension contract](../extensions/contracts.md) when another extension needs it. If a lower layer needs an optional contribution, use an extension point instead of an import from that extension.
+
+The same rule applies to text. A sentence that describes how a tool behaves belongs to the extension that owns the tool, so the sentence stays true when a consumer extension is off. A consumer's instructions keep only its own rules. For example, the sentence about how `ask_user` waits moved from the instructions of `coding-workflow` to the protocol text of `messages` ([ULT-64.1](../../backlog/tasks/ult-64.1%20-%20Let-every-conversation-except-a-subagent-message-the-user.md)). When a tool gets a new mode, change the text in the owning extension, and check each consumer text that assumed the old behavior.
 
 - [ULT-28: Show Git status in a status-line chip](../../backlog/tasks/ult-28%20-%20Show-the-Git-state-of-a-checkout-in-a-status-line-chip.md). The task rejected a Git helper in `lib/` and kept the chip in `project-git`. Other extensions can use the shared Git helpers from the [Git support package](../../extensions/project-git/README.md), which lives with `project-git`.
 - [ULT-82: Render Markdown in the `ask_user` card](../../backlog/tasks/ult-82%20-%20Render-Markdown-in-the-ask_user-card-instead-of-raw-text.md). This is an example of how to apply the rule. Keep the reply parser and the one-line question format in `messages`, which owns the question and reply format. Keep card rendering in `questions`. Let `questions` supply the answered card through a point that `messages` declares, so `messages` does not import `questions`.

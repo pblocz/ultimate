@@ -50,6 +50,19 @@ Use `sourceCopy()` only when a smaller fixture cannot prove the result. If tests
 one copy only if the tests do not modify it. Give each test separate settings and storage. If a test must change
 the source tree, give it a separate copy.
 
+## Lint rules for tests
+
+Two rules in `lint/ultimate.ts` enforce the principles above.
+
+- `ultimate/no-test-timeout` refuses each test timeout: a number or a `timeout` option on `it`, `test` or
+  `describe`, and `testTimeout` in `vi.setConfig`. The rule has no exemption, and user approval cannot add one. Do
+  not fix a slow test with a timeout or a skip. Make the test smaller, or move it to e2e if no fast test can prove
+  it, and keep every assertion.
+- `ultimate/no-real-wait-in-fast-tests` refuses a real wait or a real process in a fast test, for example a
+  `child_process` or `execa` import, or a `setTimeout`. If a fast test or helper needs the real process, put a
+  `fast-test-reason:` comment before it that says why. The rule then accepts it. Do not remove the check or move the
+  call to make the rule pass.
+
 ## Targeted checks
 
 Check the files you changed, not the whole repository. The whole-repository run belongs to the lander.
@@ -57,6 +70,8 @@ Check the files you changed, not the whole repository. The whole-repository run 
 - `pnpm exec vp lint <paths>` is the cheapest check for a file you edited. One file takes about 5 seconds.
 - `pnpm exec vp check --no-fmt <paths>` adds the type check. One file takes 4 to 9 seconds; one extension
   folder takes about 20; the whole repository takes about 38.
+- Do not use a bare `tsc --noEmit` as type-check evidence. It fails on the type declarations of Pi's packages, not
+  on our code. Use `vp check` or `pnpm check`.
 - `pnpm test --run <paths>` runs the tests under the paths. Name the test file, not the extension folder,
   unless the change reaches the folder.
 - `pnpm exec vp check web/src/...` adds the format check, but only for a path under `web/`. `vite.config.ts`
