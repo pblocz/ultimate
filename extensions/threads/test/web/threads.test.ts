@@ -486,9 +486,10 @@ it('keeps the panel on the thread when its conclusion fails', async () => {
   renderToStaticMarkup(h(Capture, { at: 'data-thread-close', of: () => Panel({}) }))
   click()
   await settle()
-  // The thread stays open and in front: a failed close leaves a way back to it.
+  // The close was asked for, and the thread stays open and in front: a failed close leaves a way back.
+  expect(actionsFor('/conversations/actions/conclude')).toHaveLength(1)
   expect(uiState.get('ext.threads.open')).toBe(thread)
-  expect(uiState.get('shell.panel')).not.toBe(null)
+  expect(renderToStaticMarkup(h(Panel))).toContain(`data-thread-panel="${thread}"`)
 })
 
 it('brings the thread’s source in front from its sidebar row', async () => {
@@ -496,7 +497,6 @@ it('brings the thread’s source in front from its sidebar row', async () => {
   state([chat(source), threadOf(thread, 40), chat(other, { title: 'Another chat' })])
   // The page shows another conversation: a thread opens beside its own source, never beside that one.
   root().send('view', view(other))
-  uiState.set('ext.conversations.pinned', [source])
   renderToStaticMarkup(
     h(Capture, { at: 'data-thread-row', of: () => rows.use(source as never) as ReactNode }),
   )
