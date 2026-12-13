@@ -682,7 +682,9 @@ export function ExtensionsSection() {
     if (settled) follow.current = undefined
   })
   if (!system)
-    return <div className="px-3 py-1 font-mono text-[11.5px] text-muted-foreground">connecting…</div>
+    return (
+      <div className="px-3 py-1 font-mono text-[11.5px] text-muted-foreground">connecting…</div>
+    )
   const local = system.project.decision === true
   const scope: Scope = switchScope(local, chosen)
   const file =
@@ -756,7 +758,10 @@ export function ExtensionsSection() {
           value={scope}
         />
       </div>
-      <p className="mt-1 truncate px-3 font-mono text-[10.5px] text-muted-foreground/70" title={file}>
+      <p
+        className="mt-1 truncate px-3 font-mono text-[10.5px] text-muted-foreground/70"
+        title={file}
+      >
         saved in {file}
       </p>
       {groups.map(([title, extensions]) => (
