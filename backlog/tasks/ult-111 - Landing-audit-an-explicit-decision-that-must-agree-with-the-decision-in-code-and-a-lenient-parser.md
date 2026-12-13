@@ -3,10 +3,10 @@ id: ULT-111
 title: >-
   Landing audit: an explicit decision that must agree with the decision in code,
   and a lenient parser
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-13T16:04:41Z'
-updated_date: '2026-12-13T16:06:37Z'
+updated_date: '2026-12-13T16:09:39Z'
 labels: []
 dependencies: []
 ordinal: 137000
@@ -32,6 +32,19 @@ Direction from the user:
 Open for refinement: what the gate does when the two decisions disagree, and whether an extra unmet row blocks.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 An answer with an evidence row for a criterion that the task does not list parses, and keeps that row. Check: a fast test parses rows 1, 2 and 10 for task criteria 1 and 2; before the change it throws `must be one of 1, 2`.
+- [ ] #2 An answer that misses a task criterion, repeats a criterion, or gives a row without a positive integer number, a boolean `met` or a nonblank reason is still a technical error. Check: the existing parser test and new cases for a row numbered 0 and a row without a reason.
+- [ ] #3 Unknown fields at the top level and inside a row do not change the parse. Check: a fast test adds such fields and gets the same verdict.
+- [ ] #4 The `decision` field is required and is `pass` or `block`. Check: a fast test gets a parse error for a missing decision and for `"passed"`.
+- [ ] #5 An extra unmet row blocks and the block message names it as `Criterion 10 (not in the task)`; with an override reason and an `accepted` entry for it, it passes as an accepted finding. Check: fast tests of `decide` and `blockMessage`.
+- [ ] #6 When the agent's decision and the decision in code disagree, the gate blocks with a `Decision` finding that names both, in both directions, and an override cannot accept it. Check: fast tests of `decide` with `pass` over a blocking finding, `block` over no finding, and an override reason.
+- [ ] #7 The ledger record lists each extra row after the task criteria and the `Decision` line when the decisions disagree, and the kept closing verdict holds only the task's criteria. Check: a gate test in `audit.test.ts` reads the comment lines and the kept verdict.
+- [ ] #8 The `landing-audit` instructions require `decision` with its rule and tell the agent to number an added criterion after the task's last one; the backlog README describes the decision, the extra rows and the disagreement. Check: the definition test asserts the new text; inspect the README section The landing audit.
+- [ ] #9 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -40,10 +53,41 @@ Open for refinement: what the gate does when the two decisions disagree, and whe
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Current code: `parseAudit` in `audit.ts` rejects an evidence row whose criterion the task does not list, so the whole answer becomes "technical error, no verdict". The agent's JSON has no decision; `decide` and `auditRecordText` compute it from the rows only.
+
+Change:
+1. `parseAudit` keeps an evidence row for any positive integer criterion. It still requires exactly one row for each task criterion, a boolean `met` and a nonblank `reason` on every row, and no duplicate number. Unknown fields stay ignored. `accepted` may name an unmet extra row.
+2. The JSON gets a required `decision`: `"pass"` or `"block"`. A missing or other value is a technical error, as a missing field is today.
+3. `decide` treats an extra unmet row as a finding, like an unmet task criterion: it blocks unless the override accepted it. Its subject is `Criterion <n> (not in the task)`.
+4. `decide` computes the decision in code (block when a finding blocks). When the agent's decision differs, it adds the blocking finding `Decision` that names both. An override cannot accept it.
+5. `auditRecordText` lists the extra rows after the task criteria, and the `Decision` line when the two disagree. The closing verdict (`ClosingAudit`) keeps only the task's criteria.
+6. The `landing-audit` agent: the Answer section adds `decision` and its rule, and says that a criterion its instructions add (such as the review criterion) takes the next number after the task's last criterion.
+7. The backlog README describes the decision, the extra rows and the disagreement.
+
+Unchanged: the gate's code checks before the audit, the override flow for task criteria and files, the record header and its words, the closing of a task, the user overlay files outside `src/`.
+
+Files:
+- `extensions/backlog/audit.ts`
+- `extensions/backlog/agents/landing-audit.md`
+- `extensions/backlog/README.md`
+- `extensions/backlog/test/server.test.ts`
+- `extensions/backlog/test/audit.test.ts`
+- `extensions/backlog/test/e2e/landing-audit.test.ts` (its stub answer needs the decision)
+
+Checks: `pnpm test` on the three test files, `pnpm exec vp check` on the changed files.
+
+Landing: the user asked for a manual landing (fast-forward into `ulti-agent-main`), because the broken gate blocks other landings. Extensions reload live; no restart.
+<!-- SECTION:PLAN:END -->
+
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 Decisions (user, before refinement):
 1. When the agent's explicit decision and the decision in code disagree, the gate blocks.
 2. An extra unmet row (a criterion number that the task does not list) blocks.
+
+Refinement: done by the standing agent at the user's request ("add the details for the refinement yourself, and move it to ready and implement yourself in a worktree"). Choices made in refinement: the decision values are `pass` and `block`; an override can accept an extra unmet row (as it accepts an unmet task criterion) but cannot accept a disagreement, because the override reason is about findings and a disagreement is an error in the answer. No independent refinement review: one module, and the behaviour is settled in this conversation.
 <!-- SECTION:NOTES:END -->
