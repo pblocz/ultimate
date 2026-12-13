@@ -4,7 +4,7 @@ title: Start the Git merge-conflict agent as a branch with no starter
 status: In progress
 assignee: []
 created_date: '2026-12-13T17:37:24Z'
-updated_date: '2026-12-13T19:49:25Z'
+updated_date: '2026-12-13T20:17:04Z'
 labels:
   - git
   - coding-workflow
@@ -163,4 +163,40 @@ Refinement review: three reviews ran with `openai-codex/gpt-6.2-sol`, one for ea
 - The project root could replace the wrong repository: answered by the code, and it changed the folder rule, because this project tracks the parent `/repo` while the project opens in the submodule `/repo/src`. Fixed in criterion 9 and the Approach, which compare the Git directory.
 - A tracked folder that is a linked worktree of a listed repository: settled as a stated limit in the choices, because the start accepts only a folder inside the project or a listed folder.
 - Removed as too much: the internal requirement call, the exact fixtures and the test counts.
+
+Evidence, tip 1 (075fb6c99) and the review of it (#191604).
+
+Tests, one per criterion. All fast tests; no spawned process, no real wait.
+
+- 1: `extensions/coding-workflow/test/start.test.ts` "refuses a start that requires a worktree when no provider can make one, and starts no conversation" — `startBranch {text, isolated: true}` over the extension harness with `workspaces` disabled rejects with `Worktree isolation is not available`, and `scanConversations` has the same count after it. Base: resolved `{ id: 27 }`.
+- 2: same file, "names the branch with the title it is given and the starter the point names" — reads `lineage.branch.from` = conversation 1, `Metadata.title` = the given title, `Started.by` = @ultimate's conversation (opened with `subagents.standing`, so `supercoordinator`'s `coding-workflow.branch-starter` point names it). Base: the title was the prompt's first line (`expected 'Merge the upstream' to be 'repo · merge origin/main'`).
+- 3: same file, "forks the conversation the call names as its starter, and the project root without one" — the branch documents name the given starter and conversation 1, and each branch's stored user input is the call's text. This test passed before the change too: it passed in the first failing run of this file, and again with the source files checked out from b87677ef4 (that file: 1 passed, 3 failed — only the new-behaviour tests failed).
+- 4: `extensions/project-git/test/sync.test.ts` "offers the merge prompt, its title and its folder, starting no conversation" — a host that provides neither `subagents` nor `workspaces`; the values match the offer, the prompt holds the refs and Git's message, and the spies of `createChild`, `create`, `submit` and `tx.doc` are uncalled. Base: threw `Enable subagents and workspaces to start a merge`.
+- 5: same file, "refuses a merge whose branch name or tips changed since the pull" — a changed branch with the offered tips, a changed upstream with the offered branch and tips, and changed tips with the offered branch and upstream each reject with `The Git refs changed. Run Sync again.` Base: rejected earlier with the provider message.
+- 6: `extensions/project-git/test/web/chip.test.ts` "starts the branch the check offers, and opens it" — the check is held pending, no start is sent until it resolves, then the start carries the offer's `prompt`, `title` and `folder` (the folder `/work/alpha` differs from the ask's `/home/u/x`) with `isolated: true` and no `starter`, and the returned id is opened. Base: one call, switched from it.
+- 7: same file, "keeps the ask open with the reason the check refuses with, switching no conversation" and "…the start refuses with…" — no conversation switch, no surface change, and the reason is in the ask. Base: the second failed (`expected undefined to be 'Worktree isolation is not available'`).
+- 8: same file, "sends no second start when Start a branch is clicked again while the check is pending" — clicks the dialog's own button twice through the recorded element, reads one `merge` call and no start before the check resolves, then one start and one `switchConversation(42)`. Base: the old dialog sent one call per click.
+- 9: `sync.test.ts`, "offers a merge in the project root when the tracked folder is its repository", "…in the tracked folder when it is another repository", "…when the project root is outside Git", "…when neither folder answers a Git directory" — one Git directory in both folders picks the project root; different, missing and both-missing keep the tracked folder.
+- 10: `extensions/project-git/README.md` "Sync and merge" says the dialog starts a branch through the coding workflow's `startBranch` with a worktree, and names `startBranch {text, title, path, isolated: true}`; `extensions/coding-workflow/README.md` "Branches without a starter" lists `title` and `isolated` with what each means.
+- 11: Review, below.
+
+Failing run on the base revision, the three test files with the six source files checked out from b87677ef4: 14 failed, 26 passed. Passing run after the change: `pnpm test --run extensions/project-git/ extensions/coding-workflow/` — 18 files, 118 tests passed.
+
+Checks: `pnpm exec vp check --no-fmt extensions/coding-workflow extensions/project-git` passed; `node scripts/deps.ts` — 58 extensions, 124 edges, no cycles (`project-git → coding-workflow` is the new edge, the same `ui.tsx` import the Backlog uses).
+
+Mutation: `pnpm test:mutation --mutate <changed line ranges> --testFiles extensions/coding-workflow/test/start.test.ts,extensions/project-git/test/sync.test.ts,extensions/project-git/test/web/chip.test.ts --ignoreStatic --force` — 50 killed, 3 survived, 0 no coverage, 0 errors. The three survivors are module-level initializers, which the runner loads once and reports Survived with one test run: `extensions/project-git/refs.ts:107` (the two `actionRef` id literals) and `extensions/project-git/server.ts:42` (the `merge` handler). Run by hand, each change fails the covering test: the extension-id change fails "registers the merge action the browser calls"; the handler change fails the five merge-offer tests in `sync.test.ts`. Earlier survivors were removed with the code (the redundant pre-check in `start.ts`, the `useState` pending flag), and the two `notifyAsk()` survivors are now killed by "disables its controls from the click that starts to the answer it gives", which subscribes as a browser does and reads the states false, true, true, false.
+
+Drift from the approved plan:
+- The pre-check of the worktree requirement before the fork was not added to `start.ts`: the persona point throws in the forking transaction, which rolls back, so no branch is left, and the test proves it. The plan did not ask for a pre-check.
+- `mergeRepo` is renamed `offerMerge`, because it starts nothing now.
+
+Review, #<reviewer>, range b87677ef4..075fb6c99: NEEDS CHANGES
+- [P2] sync.ts folder rule: both Git directory reads could fail and select the project root. Fixed: the guard is back, and "offers a merge in the tracked folder when neither folder answers a Git directory" covers it.
+- [P2] criterion 3 did not prove the first input for the named starter, and no base run was recorded. Fixed: both branches' stored user inputs are read, and the base run is recorded above.
+- [P2] criterion 6 could not tell the offer's folder from the ask's. Fixed: the offer's folder is now `/work/alpha` against the ask's `/home/u/x`.
+- [P2] criteria 7 to 9 had no recorded base failures, the repeat click was read only after it resolved, and criterion 5 had no upstream-only change. Fixed: the base run above, the call counts right after the second click, and the upstream case.
+- [P2] the two `actionRef` id mutants were called equivalent; they are not. Fixed: "registers the merge action the browser calls" asserts `{ extension: 'project-git', name: 'merge' }` and the registered key.
+- [P2] the two `notifyAsk()` mutants were called equivalent; they are not. Fixed: "disables its controls from the click that starts to the answer it gives".
+- [P2] the ignored static mutants on changed lines were not named. Fixed: the commit message and the mutation note above name the covering tests.
+- [P3] the README's worktree sentence promised too much. Fixed: it now separates the refusal, which leaves no branch, from a checkout whose preparation fails on the branch.
 <!-- SECTION:NOTES:END -->
