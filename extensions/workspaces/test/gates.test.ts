@@ -5,10 +5,22 @@ import {
   overrideRefusal,
   recordGateFailure,
   recordSubmission,
+  retryHint,
   runGate,
 } from '../gates.ts'
 
 afterEach(() => vi.useRealTimers())
+
+it('names the fix before the override in the hint after a block, with the attempts left', () => {
+  const hint = retryHint(2)
+  expect(hint).toBe(
+    'Fix the cause of each block and submit again. Use `override` only for a block that cannot be fixed before the landing: give a reason for each failed gate ID you name. 2 of 3 override attempts left for this tip.',
+  )
+  expect(hint.indexOf('Fix the cause')).toBeLessThan(hint.indexOf('`override`'))
+  expect(retryHint(0)).toBe(
+    'No override attempt is left for this tip; fix the cause and submit normally.',
+  )
+})
 
 const input = {
   submissionId: '7-ab12cd3',

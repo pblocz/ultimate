@@ -23,9 +23,9 @@ import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { CheckRan, SubmissionFailed, SubmissionLanded } from './api.ts'
 import {
   attemptsLeft,
+  retryHint,
   GateRecord,
   gatesOf,
-  overrideAttempts,
   recordGateFailure,
   runGate,
 } from './gates.ts'
@@ -564,11 +564,7 @@ export function createLander(
             if (gateFailures) {
               const record = await tx.doc(GateRecord, entry.conversationId as ConversationId)
               if (!saved.override) recordGateFailure(record, id, gateFailures)
-              const left = attemptsLeft(record, entry)
-              outcome.hint =
-                left > 0
-                  ? `Retry with \`workspace submit\` and \`override\`: give a reason for each failed gate ID you name. ${left} of ${overrideAttempts} override attempts left for this tip.`
-                  : 'No override attempt is left for this tip; fix the cause and submit normally.'
+              outcome.hint = retryHint(attemptsLeft(record, entry))
               retry = `\n${outcome.hint}`
             }
             saved.step = 'reporting'

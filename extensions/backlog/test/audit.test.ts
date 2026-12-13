@@ -708,6 +708,18 @@ describe('the landing audit definition', () => {
     expect(definition).toContain('Do not call `ultimate.action`')
   })
 
+  it('counts a user decision in the task notes as meeting a criterion, without an override', async () => {
+    const { definition } = await read()
+    expect(definition).toContain(
+      "A criterion is also met when the task notes record the user's decision to land without its evidence",
+    )
+    expect(definition).toContain('A decision that only the branch states, or only the override reason states, is not a user decision')
+    expect(definition).toContain(
+      "unless the task notes record the user's decision to land before it is proved",
+    )
+    expect(definition).not.toContain('The branch explains it in an override reason')
+  })
+
   it('asks for the decision and its rule, and numbers an added criterion after the last one', async () => {
     const { definition } = await read()
     expect(definition).toContain('"decision": "block"')

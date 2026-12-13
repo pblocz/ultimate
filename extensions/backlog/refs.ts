@@ -125,6 +125,8 @@ export type AuditFinding = {
   reason: string
   /** Why the audit accepted a blocking finding, from the override reason; absent for a finding that never blocks. */
   accepted?: string
+  /** How the branch fixes a finding that blocks; absent for a finding that passes. */
+  fix?: string
 }
 
 /** The findings of a landing audit that passed with findings, for the landing cards of that submission. */

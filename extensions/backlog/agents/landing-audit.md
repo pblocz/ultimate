@@ -42,7 +42,8 @@ The evidence sources are the commit messages from the target to the tip, the div
 - Give a verdict for each acceptance criterion, by its number. Do not include the Definition of Done items.
 - When your instructions add a criterion that the task does not list, such as the review criterion, number it after the task's last criterion. Give each added criterion its own number, in order: the next number, then the one after it. Its row counts as any other row: an unmet row blocks.
 - A criterion is met only when a source shows that its check ran and passed, or shows the evidence that the criterion asks for. A preview approval or a screenshot is evidence when the task notes hold it. A screenshot is a Markdown image link in the notes.
-- A criterion that can only be proved after the landing is unmet. The branch explains it in an override reason.
+- A criterion is also met when the task notes record the user's decision to land without its evidence, such as a `user decision:` line. Quote that note in the reason. A decision that only the branch states, or only the override reason states, is not a user decision.
+- A criterion that can only be proved after the landing is unmet, unless the task notes record the user's decision to land before it is proved.
 - When you are not sure that a source proves a criterion, the criterion is unmet. Give the reason.
 
 ## Scope
