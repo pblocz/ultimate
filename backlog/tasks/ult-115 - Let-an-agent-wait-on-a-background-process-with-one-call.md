@@ -4,7 +4,7 @@ title: Let an agent wait on a background process with one call
 status: In progress
 assignee: []
 created_date: '2026-12-13T17:42:15Z'
-updated_date: '2026-12-13T22:59:13Z'
+updated_date: '2026-12-13T23:00:56Z'
 labels:
   - tools
 milestone: m-4
@@ -229,3 +229,33 @@ Review follow-up, #200932, range 51d63fae..35c3372b: APPROVED for the whole rang
 
 Review, #200932, range cdf2c7b3..507eba07e: NEEDS CHANGES - the first round, whose findings are listed above with the branch evidence in the first notes entry.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-13T23:00:56Z
+
+---
+
+Landing audit #202858 checked 35c3372: passed.
+- Criterion 1: met. `extensions/processes/test/processes.test.ts` "waits for the end of a process and gives its state, its code and its output" holds the call pending after both watches listen, then ends the group with 3 and one line, and asserts `done`, exit code 3 and `built in 2s`.
+- Criterion 2: met. "returns the end of a process that ends as a steering message arrives" ends the group with 0 and then delivers the steer, and asserts `state: done`, exit 0, no `waited` and no `Interrupted` in the output.
+- Criterion 3: met. "returns the record and the tail at its cap and leaves the process running" asserts `waited: cap`, the `still running` line and no stop; "takes the timeout in seconds instead of the cap" covers `timeout: 0`; "blocks 600 s without a timeout" asserts `depsOf(host).waitCap` is 600 000, the shape the approved notes give for reading the cap as a value.
+- Criterion 4: met. "ends a wait when the user cancels it, and leaves the process running" delivers the cancel after the call starts, asserts the notice `[Cancelled by the user after Ns; p1 keeps running.]` and asserts the group was not stopped.
+- Criterion 5: met. "ends a wait when a steering message arrives, and leaves the process running" delivers the steer after `inbox.listening()`, asserts the interruption notice and no stop.
+- Criterion 6: met. "marks a cancelled wait and drops the marks of the calls that ended" and "keeps the mark of a call that still runs" pass a running set, and "refuses to cancel a call that does not run" asserts the message `That process wait is not running`.
+- Criterion 7: met. "cancels the wait its call names" clicks the card's × and asserts the action call `{ extension: 'processes', name: 'cancel' }` with `{ callId: 'call-wait' }` and the conversation.
+- Criterion 8: met. "tells the conversation when a process it watched ends, and starts its run" counts one `processes.ended` entry, asserts the record and the notice text, and waits for the `pi.assistant` entry of the run it starts.
+- Criterion 9: met. "tells the conversation when the user kills a process it watches" calls the `kill` action and asserts the `processes.ended` record with `reason: killed`.
+- Criterion 10: met. "sends nothing for a process that ended inside its own run call" asserts no task was created and no entry; "sends nothing when the conversation concludes while its process runs" asserts no entry after the `processes.run` task is gone.
+- Criterion 11: met. "names the wait in what the model reads about the tool" reads the registered tool's description and asserts `wait blocks until the process ends` and the sentence about the sleep and the status poll.
+- Criterion 12: met. `extensions/prompt/test/tools-section.test.ts` renders the tools section for an agent with `process` and `bash` and asserts the `process` line recommends the wait and the bash `interruptible` line is unchanged; `extensions/codemode/test/codemode.test.ts` "points the codemode note at the process wait for an agent that has it" renders the section and asserts the wait sentence.
+- Criterion 13: met. "finds the call that started a process among the entries the page holds" covers the call present, absent, no call id, a note entry and two calls in one answer; "links a card back to the call that started its process" clicks and asserts `ultimate:reveal-entry` with the entry id and the call id; "shows no link when the started call is not among the entries" asserts the absent arrow.
+- Criterion 14: met. Card tests assert the running wait with its command, `wait p1`, the elapsed time, the output and the live ×; the end card's `<span>done</span>`, `<span>error</span>` and `<span>interrupted</span>` with `Show the output` when folded and `Hide the output` when open for a failed or stopped end; and `still running` on the cap card.
+- Criterion 15: met. The notes name six preview screenshots in `backlog/assets/ult-115/`, and I opened `wait-desktop-dark.png`, `cards-desktop-light.png`, `wait-phone-dark.png` and `wait-phone-light.png`: they show this branch's worktree and the running wait, the arrow, the ×, the cap `still running` and a failed end, in the look of `process-cards.png` and `process-cards-phone.png`. The notes give the paths rather than image links.
+- Criterion 16: met. `extensions/processes/README.md` lists `wait` in the operations table, and explains the 600 s cap and `timeout`, the four ways a wait ends, the wake, the two cases with no notice, the restart notice, the cancel, and the wait and end cards.
+- Criterion 17: met. The notes hold `Review follow-up, #200932, range 51d63fae..35c3372b: APPROVED for the whole range cdf2c7b3..35c3372b`, which ends at the submitted tip. Each P0 to P2 finding of the four rounds carries `fixed in` a commit inside the range, and each P3 either a fix or a stated reason.
+
+---
+<!-- COMMENTS:END -->
