@@ -2,8 +2,9 @@ import { createElement } from 'react'
 import type { ComponentType, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, expect, it, vi } from 'vitest'
+import { StartBranchAction } from '@ultimate/ext/coding-workflow/ui.tsx'
 import { MergeAction, SyncAction } from '../../refs.ts'
-import type { RepoReading, UpstreamState } from '../../refs.ts'
+import type { MergeOffer, RepoReading, UpstreamState } from '../../refs.ts'
 import web, {
   AskDialog,
   Details,
@@ -23,13 +24,53 @@ const shell = vi.hoisted(() => ({
   openPanel: vi.fn<(id?: string) => void>(),
   showSurface: vi.fn<(id: string) => void>(),
   switchConversation: vi.fn<(id: number) => void>(),
+  /** The subscribe the dialog gave React last, so a test can let the store re-render it as a browser does. */
+  subscribe: undefined as ((listener: () => void) => () => void) | undefined,
+  /** Every element the last render created, in order, so a test can click the control it names. */
+  records: [] as { type: unknown; props: Record<string, unknown> }[],
 }))
 
 vi.mock('react', async (original) => ({
   ...(await original<typeof import('react')>()),
-  // Server rendering has no store to subscribe to: read each external store's current value.
-  useSyncExternalStore: (_subscribe: unknown, get: () => unknown) => get(),
+  // Server rendering has no store to subscribe to: read each external store's current value, and keep its subscribe.
+  useSyncExternalStore: (subscribe: (listener: () => void) => () => void, get: () => unknown) => {
+    shell.subscribe = subscribe
+    return get()
+  },
 }))
+
+// Record each element as it is created, through the real runtime: a rendered string has no element to click.
+vi.mock('react/jsx-runtime', async (original) => {
+  const real = await original<typeof import('react/jsx-runtime')>()
+  const record = (type: unknown, props: unknown) => {
+    if (props && typeof props === 'object')
+      shell.records.push({ type, props: props as Record<string, unknown> })
+  }
+  type Element = Parameters<typeof real.jsx>[0]
+  type Props = Parameters<typeof real.jsx>[1]
+  return {
+    ...real,
+    jsx: (type: Element, props: Props, key?: string) => {
+      record(type, props)
+      return real.jsx(type, props, key)
+    },
+    jsxs: (type: Element, props: Props, key?: string) => {
+      record(type, props)
+      return real.jsxs(type, props, key)
+    },
+  }
+})
+vi.mock('react/jsx-dev-runtime', async (original) => {
+  const real = await original<typeof import('react/jsx-dev-runtime')>()
+  return {
+    ...real,
+    jsxDEV: (type: unknown, props: unknown, key?: unknown, ...rest: unknown[]) => {
+      if (props && typeof props === 'object')
+        shell.records.push({ type, props: props as Record<string, unknown> })
+      return (real.jsxDEV as unknown as (...args: unknown[]) => unknown)(type, props, key, ...rest)
+    },
+  }
+})
 
 vi.mock('@/sdk', async () => ({
   api: { action: shell.action },
@@ -373,25 +414,131 @@ it('syncs one repository, and asks when the pull does not fast-forward', async (
   expect(askDialog()).toContain('Not possible to fast-forward')
 })
 
-it('starts a branch on merge, and opens the conversation it answers', async () => {
+/** A request whose answer the test gives when it chooses, so a call stays pending until then. */
+function deferred<T>() {
+  let resolve: (value: T) => void = () => {}
+  const promise = new Promise<T>((done) => {
+    resolve = done
+  })
+  return { promise, resolve: (value: T) => resolve(value) }
+}
+
+/** The merge of the failed pull: what the check answers, and the branch the start answers. */
+const offer: MergeOffer = {
+  prompt: 'Fetch and merge the upstream into this worktree branch.\nFolder: "/work/alpha"',
+  title: 'alpha · merge origin/main',
+  // The folder the check found, which is not the one the ask was opened on: only the check knows it.
+  folder: '/work/alpha',
+}
+
+/** The arguments of each call the handlers made, by action name. */
+const calls = (name: string) =>
+  shell.action.mock.calls.filter(([ref]) => ref.name === name).map(([, args]) => args)
+
+/** The dialog's own Start a branch, as a click reaches it: its props, and the click it holds. */
+function startControl() {
+  // The dialog's Button and the button element it renders both carry the marker: the click is the dialog's own.
+  const found = shell.records.filter(
+    (item) => typeof item.type !== 'string' && item.props['data-git-ask-start'] !== undefined,
+  )
+  expect(found, 'no single control that starts a branch').toHaveLength(1)
+  return found[0].props as { onClick: () => void; disabled?: boolean }
+}
+
+it('starts the branch the check offers, and opens it', async () => {
+  const check = deferred<MergeOffer>()
+  shell.action.mockReturnValueOnce(check.promise)
   shell.action.mockResolvedValueOnce({ id: 42 })
   openAsk(ask)
-  const failure = await startBranch(ask, shell)
-  expect(shell.action).toHaveBeenCalledWith(MergeAction, { path: '/home/u/x' })
+
+  const started = startBranch(ask, shell)
+  // The start waits for the check: nothing is sent while it is pending.
+  await Promise.resolve()
+  expect(calls(MergeAction.name)).toEqual([{ path: '/home/u/x' }])
+  expect(calls(StartBranchAction.name)).toEqual([])
+
+  check.resolve(offer)
+  await started
+  expect(calls(StartBranchAction.name)).toEqual([
+    { text: offer.prompt, title: offer.title, path: offer.folder, isolated: true },
+  ])
+  expect(calls(StartBranchAction.name)[0]).not.toHaveProperty('starter')
   expect(shell.switchConversation).toHaveBeenCalledWith(42)
   expect(shell.showSurface).toHaveBeenCalledWith('agent')
-  expect(failure).toBeUndefined()
   expect(askDialog()).toBe('')
 })
 
-it('keeps the ask open with the reason when merge rejects, and opens no conversation', async () => {
-  shell.action.mockRejectedValueOnce(new Error('project-git: subagents is not enabled'))
+it('keeps the ask open with the reason the check refuses with, switching no conversation', async () => {
+  shell.action.mockRejectedValueOnce(new Error('The Git refs changed. Run Sync again.'))
   openAsk(ask)
   const failure = await startBranch(ask, shell)
-  expect(failure).toBe('project-git: subagents is not enabled')
+  expect(failure).toBe('The Git refs changed. Run Sync again.')
+  expect(calls(StartBranchAction.name)).toEqual([])
+  expect(shell.switchConversation).not.toHaveBeenCalled()
+  expect(shell.showSurface).not.toHaveBeenCalled()
+  expect(askDialog()).toContain('The Git refs changed. Run Sync again.')
+})
+
+it('keeps the ask open with the reason the start refuses with, switching no conversation', async () => {
+  shell.action.mockResolvedValueOnce(offer)
+  shell.action.mockRejectedValueOnce(new Error('Worktree isolation is not available'))
+  openAsk(ask)
+  const failure = await startBranch(ask, shell)
+  expect(failure).toBe('Worktree isolation is not available')
   expect(shell.switchConversation).not.toHaveBeenCalled()
   expect(shell.showSurface).not.toHaveBeenCalled()
   const html = askDialog()
-  expect(html).toContain('subagents is not enabled')
+  expect(html).toContain('Worktree isolation is not available')
   expect(html).toContain('Start a branch')
+})
+
+it('sends no second start when Start a branch is clicked again while the check is pending', async () => {
+  const check = deferred<MergeOffer>()
+  shell.action.mockReturnValueOnce(check.promise)
+  shell.action.mockResolvedValueOnce({ id: 42 })
+  openAsk(ask)
+  shell.records.length = 0
+  askDialog()
+  const control = startControl()
+  expect(control.disabled).not.toBe(true)
+  // The button is not re-rendered between the two clicks: only the start's own guard can tell them apart.
+  control.onClick()
+  control.onClick()
+  // Nothing more is sent while the check runs.
+  expect(calls(MergeAction.name)).toHaveLength(1)
+  expect(calls(StartBranchAction.name)).toHaveLength(0)
+  // The dialog renders both controls disabled while the start runs.
+  shell.records.length = 0
+  askDialog()
+  expect(startControl().disabled).toBe(true)
+  check.resolve(offer)
+  await Promise.resolve()
+  await Promise.resolve()
+  expect(calls(MergeAction.name)).toHaveLength(1)
+  expect(calls(StartBranchAction.name)).toHaveLength(1)
+  expect(shell.switchConversation).toHaveBeenCalledExactlyOnceWith(42)
+})
+
+it('disables its controls from the click that starts to the answer it gives', async () => {
+  shell.action.mockResolvedValueOnce(offer)
+  shell.action.mockRejectedValueOnce(new Error('Worktree isolation is not available'))
+  openAsk(ask)
+  // A browser draws the dialog again on each store change: this records what it draws, in order.
+  const states: boolean[] = []
+  const draw = () => {
+    shell.records.length = 0
+    askDialog()
+    states.push(startControl().disabled === true)
+  }
+  draw()
+  const click = startControl().onClick
+  const stop = shell.subscribe!(() => draw())
+  try {
+    click()
+    // The check answers, then the start refuses: both notify, and the last one re-enables the controls.
+    for (let turn = 0; turn < 8; turn++) await Promise.resolve()
+  } finally {
+    stop()
+  }
+  expect(states).toEqual([false, true, true, false])
 })

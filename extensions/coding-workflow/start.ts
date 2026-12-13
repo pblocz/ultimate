@@ -82,6 +82,12 @@ export const actions = {
     const path = given.path
     if (path != null && (typeof path !== 'string' || !path))
       throw new Error('Expected path to be a folder')
+    const title = given.title ?? undefined
+    if (title !== undefined && (typeof title !== 'string' || !title))
+      throw new Error('Expected title to be a name')
+    const isolated = given.isolated ?? undefined
+    if (isolated !== undefined && typeof isolated !== 'boolean')
+      throw new Error('Expected isolated to be true or false')
     const starter = await starterFor(host, given.starter)
     // A branch the user starts forks the conversation it names as its starter, else the project's keeper.
     const from = starter ?? ROOT_CONVERSATION_ID
@@ -89,6 +95,7 @@ export const actions = {
     const { model, thinkingLevel } = resolved.change
     // A folder that is missing or not allowed fails here, before the fork, with the `branch` tool's text.
     const { cwd } = await branchFolder(host, path ?? undefined)
+    const requirement = branchRequirement(isolated, resolved.coordinator)
     const asked = givenSettings(settings as Settings | undefined)
     const parsed = asked && (await parseSettings(host, asked, context))
     // The forking commit makes it a coordinator, gives it its isolation through the persona point, and schedules its
@@ -98,12 +105,13 @@ export const actions = {
         from,
         prompt: text,
         cwd,
+        ...(title ? { title } : {}),
         ...(model ? { model } : {}),
         ...(thinkingLevel ? { thinkingLevel } : {}),
         setup: async (tx, forked) => {
           const by = starter ?? (await host.want(BranchStarter)?.starter(tx))
           await configureCoordinator(host, tx, forked, resolved, by, {
-            requirement: branchRequirement(undefined, resolved.coordinator),
+            requirement,
             cwd,
             ctx: context,
           })

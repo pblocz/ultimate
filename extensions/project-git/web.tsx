@@ -22,6 +22,7 @@ import type { UltimateActions } from '@/sdk'
 import { chipLabel, repoTally, short } from './label.tsx'
 import { GitPanel } from './panel.tsx'
 import type { PanelState } from './panel.tsx'
+import { StartBranchAction } from '@ultimate/ext/coding-workflow/ui.tsx'
 import { FetchAction, MergeAction, StateAction, SyncAction } from './refs.ts'
 import type { RepoReading, UpstreamState } from './refs.ts'
 
@@ -250,6 +251,10 @@ export function openAsk(next: Ask) {
   notifyAsk()
 }
 
+/** A start that is running: a second click on the dialog sends nothing until it answers. */
+let starting = false
+const useStarting = () => useSyncExternalStore(subscribeAsk, () => starting)
+
 /** `Not now`, the close button and Escape: the ask closes and calls nothing. */
 export function dismissAsk() {
   ask = undefined
@@ -298,15 +303,26 @@ export async function syncAll(
 }
 
 /**
- * `Start a branch`: `merge` starts an agent on a worktree of that repository, and its conversation opens. A refusal
- * stays in the ask, as its reason.
+ * `Start a branch`: `merge` checks the failed pull and offers its prompt, title and folder, then the coding workflow's
+ * start begins that branch in a worktree of that repository, and it opens. A refusal at either call stays in the ask, as
+ * its reason, and switches nothing.
  */
 export async function startBranch(
   opened: Ask,
   actions: Pick<UltimateActions, 'showSurface' | 'switchConversation'>,
 ): Promise<string | undefined> {
+  // A click during a start sends nothing more, and the button's own disabling is only as fresh as the last render.
+  if (starting) return undefined
+  starting = true
+  notifyAsk()
   try {
-    const { id } = await api.action(MergeAction, { path: opened.path })
+    const offer = await api.action(MergeAction, { path: opened.path })
+    const { id } = await api.action(StartBranchAction, {
+      text: offer.prompt,
+      title: offer.title,
+      path: offer.folder,
+      isolated: true,
+    })
     dismissAsk()
     actions.switchConversation(id)
     actions.showSurface('agent')
@@ -315,6 +331,9 @@ export async function startBranch(
     askFailure = errorMessage(error)
     notifyAsk()
     return askFailure
+  } finally {
+    starting = false
+    notifyAsk()
   }
 }
 
@@ -322,14 +341,8 @@ export async function startBranch(
 export function AskDialog() {
   const opened = useAsk()
   const failure = useAskFailure()
+  const running = useStarting()
   const actions = useUltimate()
-  const [starting, setStarting] = useState(false)
-  const start = async () => {
-    if (!opened) return
-    setStarting(true)
-    await startBranch(opened, actions)
-    setStarting(false)
-  }
   return (
     <Dialog
       onOpenChange={(open) => {
@@ -363,13 +376,13 @@ export function AskDialog() {
                 </p>
               )}
               <div className="flex items-center justify-end gap-2">
-                <Button disabled={starting} onClick={dismissAsk} size="sm" variant="ghost">
+                <Button disabled={running} onClick={dismissAsk} size="sm" variant="ghost">
                   Not now
                 </Button>
                 <Button
                   data-git-ask-start
-                  disabled={starting}
-                  onClick={() => void start()}
+                  disabled={running}
+                  onClick={() => opened && void startBranch(opened, actions)}
                   size="sm"
                 >
                   Start a branch
