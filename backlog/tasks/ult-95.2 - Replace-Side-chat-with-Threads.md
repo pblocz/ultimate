@@ -1,10 +1,10 @@
 ---
 id: ULT-95.2
 title: Replace Side chat with Threads
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-12T00:55:44Z'
-updated_date: '2026-12-13T17:27:08Z'
+updated_date: '2026-12-13T19:49:08Z'
 labels: []
 milestone: m-7
 dependencies: []
