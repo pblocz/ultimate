@@ -4,7 +4,7 @@ title: Add a settings flag to enable the landing queue
 status: In progress
 assignee: []
 created_date: '2026-12-13T20:57:43Z'
-updated_date: '2026-12-13T22:12:01Z'
+updated_date: '2026-12-13T22:13:04Z'
 labels:
   - lander
   - workspaces
@@ -186,3 +186,30 @@ Decisions: the conflict report keeps today's text `it conflicts with <target> in
 Review follow-up, #33308, range fc14530a5..3f4c17db1: APPROVED. Both P2 findings fixed; the earlier P3s fixed or recorded.
 Review follow-up, #33308, range 3f4c17db1..6fd01cebd: APPROVED. The two remaining P3 findings fixed, no new findings. The review now covers 0dfe09021..6fd01cebd.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-13T22:13:03Z
+
+---
+
+Landing audit #33737 checked 6fd01ce: passed.
+- Criterion 1: met. The test `turns the landing queue on unless the settings turn it off` in extensions/workspaces/test/lander-watchdog.test.ts asserts `landerSettings({}).queue` true, `{ lander: {} }` true and `{ queue: false }` false. Commit fc14530a5 and 6fd01cebd record `pnpm test extensions/workspaces/`: 8 files, 55 tests passed. The task notes record the base commit failing with `expected undefined to be true`.
+- Criterion 2: met. The test `refuses a lander.queue that is not a boolean, naming it` asserts a throw naming `lander.queue` for `'yes'` and `1`, in the recorded passing run of `pnpm test extensions/workspaces/`. The task notes record the base commit failing with `expected [Function] to throw an error`.
+- Criterion 3: met. The test `lands an unmoved target as today, with the queue on and with it off` calls the step with `queue` true and false. Both land at the checked merge and move the target to it, and a second call reports the same landing.
+- Criterion 4: met. The test `starts the attempt again on a moved target, with the queue on` gets `{ result: 'again' }` and the target stays at the arrived commit.
+- Criterion 5: met. The test `lands on a moved target with the queue off, without a new attempt` gets `landed` with `base` the arrived tip and `arrived: 1` from one step call, so the result is a landing and no attempt repeats.
+- Criterion 6: met. The same test asserts the target branch is at the landed `sha`, that `merge-base --is-ancestor` holds for both the arrived tip and the submitted tip, and that `work.txt` and `arrived.txt` read from that commit hold their content, over real Git repositories in temporary folders.
+- Criterion 7: met. The test `leaves the target where it was when an arrived commit conflicts with the submission` gets `{ result: 'conflict', paths: ['base.txt'] }` and asserts `refs/heads/main` is still the arrived commit.
+- Criterion 8: met. The test `starts the attempt again when the target moves again before the fast-forward, with the queue off` uses a `post-merge` hook that commits on the target during the merge. The step reports `again`, the target is at the other writer's commit, and no submitted file is in the checkout.
+- Criterion 9: met. Two tests cover the cases: `starts the attempt again when the submission changes a submodule` with a non-empty `subs`, and `starts the attempt again when an arrived commit moves a submodule pointer` with the added, changed and removed pointer forms. Both get `again` and the target is not moved.
+- Criterion 10: met. The test `reports a landing on a moved target: it moved, how many commits arrived, and no check ran again` asserts the whole report text with `main moved during the checks: 3 commits arrived; no check ran again.`, and the singular `1 commit arrived`. The line lives in `movedLine` in extensions/workspaces/lander.ts.
+- Criterion 11: met. The test `lists only the submission in a landing on a moved target` asserts `commits: ['<tip> change work.txt']` and `paths: ['work.txt']` on a landing with an arrived commit, so the arrived commit is in neither.
+- Criterion 12: met. extensions/workspaces/README.md step 5 names the queue on case and the queue off case, the settings line shows `checks`, `push` and `queue` and says `queue` is on unless it is `false`, and the landed-record line names `arrived`.
+- Criterion 13: met. docs/settings.md shows `"queue": true` in the lander example, and the paragraph after it gives the default and the off state, including that a conflicting commit leaves the target where it was.
+- Criterion 14: met. The Review sections in the task notes start `Review, #33308, range 0dfe09021..fc14530a5` and two follow-ups end at 3f4c17db1 and the submitted tip 6fd01cebd, so the ranges cover the tip. Both P2 findings have `fixed in 3f4c17db1`, a commit in the range. Each P3 finding is fixed or recorded.
+
+---
+<!-- COMMENTS:END -->
