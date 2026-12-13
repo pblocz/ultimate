@@ -1,10 +1,10 @@
 ---
 id: ULT-105
 title: Always render the card of a question the user answered
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-12T23:50:35Z'
-updated_date: '2026-12-13T00:47:09Z'
+updated_date: '2026-12-13T00:48:19Z'
 labels:
   - ui
   - messages
