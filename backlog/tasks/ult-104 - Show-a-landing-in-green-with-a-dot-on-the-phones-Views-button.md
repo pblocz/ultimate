@@ -1,10 +1,10 @@
 ---
 id: ULT-104
 title: Show a landing in green, with a dot on the phone's Views button
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-12T23:20:50Z'
-updated_date: '2026-12-13T02:33:16Z'
+updated_date: '2026-12-13T02:47:09Z'
 labels:
   - ui
 milestone: m-6
@@ -30,14 +30,14 @@ Acceptance criteria come in refinement.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 While the lander queue holds a submission in the `landing` state, the mark is `landing`; else, when the newest landing of the index's outcomes is later than the seen time, the mark is `landed`; else there is no mark. Check: one test that builds the three cases from a queue entry, the index's outcomes and the seen time, and asserts the three marks.
-- [ ] #2 While the phone's drawer is open, a landing counts as seen, and a landing that arrives after it closes brings the fixed mark back. Check: one test of the seen time and the mark with the drawer closed, open, and closed again after a second landing.
-- [ ] #3 The mark is a green dot at the top-right corner of the Views grid icon, in `bg-success`: it has `animate-pulse-dot` in the `landing` state, none in the `landed` state, and nothing renders with no mark. Check: a static render of the mark in the three states asserts those classes and the empty case.
-- [ ] #4 The phone's bottom bar shows that green dot above the amber dot, beside the question count, in the landed state. Check: a 390 px screenshot of the bottom bar, compared with `backlog/assets/ult-104/landing-look.png`.
-- [ ] #5 For a lander whose submission lands, the sidebar row says `landing` in `text-success` and its avatar dot pulses in the same green; an idle lander keeps today's colours. Check: one test: the presence and word the sidebar computes for that lander, rendered in its row, gives `text-success` and the pulsing green dot, and an idle lander renders as today.
-- [ ] #6 The submit card's chip shows the landing step, with its elapsed time, in the success green; `queued #N` and `Landed …` keep today's colours. Check: a static render of the chip in the three states.
-- [ ] #7 The Info panel shows `this checkout · landing…` and the lander queue's current step in the success green; a queued item keeps today's colour. Check: a static render of those two lines for a landing submission and a queued one.
-- [ ] #8 The coding workflow README states the lander row's green landing and the phone's Views mark, with when it clears; the workspaces README states the green landing chip and checkout lines. Check: read those two sections.
+- [x] #1 While the lander queue holds a submission in the `landing` state, the mark is `landing`; else, when the newest landing of the index's outcomes is later than the seen time, the mark is `landed`; else there is no mark. Check: one test that builds the three cases from a queue entry, the index's outcomes and the seen time, and asserts the three marks.
+- [x] #2 While the phone's drawer is open, a landing counts as seen, and a landing that arrives after it closes brings the fixed mark back. Check: one test of the seen time and the mark with the drawer closed, open, and closed again after a second landing.
+- [x] #3 The mark is a green dot at the top-right corner of the Views grid icon, in `bg-success`: it has `animate-pulse-dot` in the `landing` state, none in the `landed` state, and nothing renders with no mark. Check: a static render of the mark in the three states asserts those classes and the empty case.
+- [x] #4 The phone's bottom bar shows that green dot above the amber dot, beside the question count, in the landed state. Check: a 390 px screenshot of the bottom bar, compared with `backlog/assets/ult-104/landing-look.png`.
+- [x] #5 For a lander whose submission lands, the sidebar row says `landing` in `text-success` and its avatar dot pulses in the same green; an idle lander keeps today's colours. Check: one test: the presence and word the sidebar computes for that lander, rendered in its row, gives `text-success` and the pulsing green dot, and an idle lander renders as today.
+- [x] #6 The submit card's chip shows the landing step, with its elapsed time, in the success green; `queued #N` and `Landed …` keep today's colours. Check: a static render of the chip in the three states.
+- [x] #7 The Info panel shows `this checkout · landing…` and the lander queue's current step in the success green; a queued item keeps today's colour. Check: a static render of those two lines for a landing submission and a queued one.
+- [x] #8 The coding workflow README states the lander row's green landing and the phone's Views mark, with when it clears; the workspaces README states the green landing chip and checkout lines. Check: read those two sections.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -197,3 +197,11 @@ Branch evidence for criterion 4, #166565: the built result, not the mock. A thro
 
 The throwaway test was deleted after the run; the run took 32 s.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 315f03d059c2cacb2fb6315affefc4615432c5d8 on ulti-agent-main (#24069), 4 commits.
+
+Landings now read green in the app. The phone's Views button carries a green dot from the new `ultimate.landingMark` point: it pulses while a submission lands and stays fixed for a landing since the user last opened the phone's sidebar, which counts every landing as seen. The lander's sidebar row says `landing` in `text-success` with a pulsing green presence dot, and the submit card's chip, the Info panel's `this checkout · landing…` line and the lander queue step use the success green. Both READMEs state the new colours and the clear rule. The tests for the mark's three states, the drawn dot's classes, the seen time with the drawer closed and open, the lander row, the chip and the Info lines are in the branch, and the commits report `pnpm check` and the targeted test runs passing. Criterion 4's evidence is the branch note with the 390 px built screenshot, taken by a throwaway faux-server e2e that was deleted after the run, so that check cannot be repeated from the branch.
+<!-- SECTION:FINAL_SUMMARY:END -->
