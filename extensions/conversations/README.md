@@ -1,9 +1,9 @@
 What each conversation is about: titles, summaries, features and reply summaries, the overview the sidebar reads,
-and concluding and resuming conversations. Several branches run at once as separate agents; lineage roots keep their shared context without running turns.
+and concluding and resuming conversations. Several branches run at once as separate agents; a branch forks its source conversation and starts from its own prompt.
 A summary model (GPT-6 Luna by default) automatically gives top-level conversations concise titles and sidebar summaries, and describes each final reply without
 changing the main agent. A conversation turns these automatic triggers (intent, spawn, steer and completed reply) off with
 `setAutomaticSummaries(tx, id, false)` on the service: it then schedules no summary task, a task admitted before settles
-without writing, and its title stays as set, with no automatic summary, feature, activity, reply summary or abstract.
+without writing, and its title stays as set, with no automatic summary, feature, activity or reply summary.
 Explicit `askSummaryModel` calls are unaffected. Standing agents and landers are off (their `@name` titles stay fixed), side
 chats are off (only Summarize & inject asks the model), and a definition with `summaries: false` turns off the
 conversations it configures (see the [subagents README](../subagents/README.md)).
@@ -55,7 +55,7 @@ Actions are callable from the browser with `api.action` or by agents with
 `await ultimate.action('conversations', 'conclude', {ids: [N]})` in codemode. The browser never rewrites the concluded
 list. No state-key migration runs automatically.
 
-- `conclude {ids:number[]}`: validates top-level conversations (unknown ids, subagents, listed roots and standing agents
+- `conclude {ids:number[]}`: validates top-level conversations (unknown ids, subagents and standing agents
   throw, refusing the whole call; a standing agent is one marked by the service's `setStanding`, which subagents calls
   for residents and workspaces for landers, never by its label or title), deduplicates and
   adds them to `ext.conversations.concluded` in one transaction. The optional conclusion listener can close records in
@@ -115,14 +115,12 @@ The [summary model](#summary-model) describes each completed reply in one `activ
 in a background task. It judges nothing: whether a conversation waits, is done or failed comes from committed records
 (messages’ `conversationState`).
 Top-level conversations also get a title and summary with every completed exchange, in the same request.
-For a top-level non-root conversation in a lineage tree, that same request produces an abstract after every completed
-exchange. It uses the original branch intent, previous abstract and transcript:
-Ask, Diverged (agreements, approach/library or scope changes, or none), State (including named commits), Areas and Open
-questions, capped at 1200 characters. Acceptance calls `abstract` of the `conversations.trees` extension point, which lineage provides, in the same transaction as the
-reply summary, with `at` pointing to the answer entry, and saves the text in summary state. A newer abstract updates
-the open one in place until a landing freezes it (see the lineage README); the root never reorders. Roots, owned
-conversations such as subagents, and conversations outside trees such as landers produce no abstract. Neither do
-stale answers, failed or interrupted exchanges, or missing lineage or summary models. Exchange and intent detection use own entries, so inherited inputs and answers
+A branch's summary reads the intent the branch started from: lineage's `lineage.branch` document on that conversation,
+read by document kind (`branchIntent`), so conversations holds without lineage. A reply summary and a steer refresh
+read that intent. Every request that refreshes a title and a summary also asks for the 1–3 word `feature` label; a
+reply assessment of a conversation without a summary asks for the activity alone. A conversation that is no branch has
+no intent.
+Exchange and intent detection use own entries, so inherited inputs and answers
 do not count as the branch's work.
 A summary delayed by newer work is included with the next current reply. Tools and partial replies do not trigger reply summaries.
 Successful subagent creation additionally schedules a parent title/summary refresh in the creation transaction,
@@ -156,7 +154,7 @@ task. A task that finds no available model before it chose one settles quietly t
 ## Summary model
 
 `summaryModel` in `~/.ultimate/settings.json` or the project's `.ultimate/settings.json` (project wins, and only once
-the project is chosen) names the model for titles, summaries, reply summaries and tree abstracts as
+the project is chosen) names the model for titles, summaries, reply summaries and features as
 `provider/id[:thinking]`, an exact provider and model id with an optional Pi thinking level, clamped to what the model
 supports (medium when omitted). Unset, it is `DEFAULT_SUMMARY_MODEL`: GPT-6 Luna with medium thinking through the
 current OpenAI provider (including Sign in with ChatGPT). `summary-model.ts` reads it when a request is considered and again when a
@@ -183,10 +181,9 @@ thinking level is stripped, so model ids may contain colons (`x-ai/grok-4.3:batc
 It provides the `conversations` service: `subject(id)` returns a conversation's current title, summary and feature,
 which workspaces snapshots for each submission. `concluded(caller)` returns a `Promise<Set<ConversationId>>`
 from the server-owned concluded list, used by workspaces to release checkouts on open.
-`generatedTitle(tx, id, title)` marks a new branch's or root's intent title as generated, so its summary may replace
-it; lineage calls it from its `named` reactor. This extension declares two extension points in `api.ts`:
-`conversations.trees` (`rootOf`, `branchOf`, `abstract`; lineage provides it) and `conversations.release`
-(workspaces provides it), so it depends on neither.
+`generatedTitle(tx, id, title)` marks a new branch's intent title as generated, so its summary may replace
+it; lineage calls it from its `named` reactor. It also declares the points `conversations.release` (workspaces
+provides it) and `conversations.previews`, so it depends on neither lineage nor workspaces.
 
 ## How status and summaries flow
 
@@ -227,10 +224,10 @@ input submission (done/unanswered) · pi.live · pi.inbox · pi.reset ───�
 
 ## Shared sidebar index
 
-`ultimate.conversation-overview` keeps sidebar rows in the root conversation document.
+`ultimate.conversation-overview` keeps sidebar rows in the document of conversation 1.
 Each row's `runState` is `working`, `queued`, `answered`, `error` or `idle`, with the input and answer ids of the
 exchange, the summary and activity. Answered means a reply arrived.
-One root-document stream serves all rows. Titles, timestamps, child links and agent labels come from the core
+One stream of conversation 1's document serves all rows. Titles, timestamps, child links and agent labels come from the core
 conversation list.
 A commit only selects which rows to derive again: any committed submission, `pi.user`, `pi.reset` or `pi.compaction`
 entry, `pi.live.run` or `pi.inbox` change, or `Summaries` change. Derivation reads the records themselves, so a row

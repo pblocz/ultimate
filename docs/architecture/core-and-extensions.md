@@ -25,6 +25,14 @@ The same separation applies to channels. A channel owns how it receives and deli
 
 Backlog is the only record of work. A task in the Backlog ledger holds the approved scope, the plan of the work and its evidence. A branch links to its task with the `task` setting, and the landing gate compares the branch against that task. The fork keeps no second ledger: work recorded in two places goes out of step, and no reader can tell which copy is current. A feature that tracks work therefore adds a view or a policy over the Backlog service, and never a second store of the same work.
 
+## A feature contributes a kind, the engine fires it
+
+Automations shows the rule the other sections describe, at the scale of one feature. The engine owns what must be durable: the record, the timer that survives a restart, the fire, the run, the tool and the panel. Everything specific to one way of firing or one way of acting is a registered kind: a trigger, a condition or an action, each with its own arguments, its words, its dialog fields and its server code. The six kinds that ship are the first providers of those contracts, so another extension uses the same path they do. A new trigger therefore needs no change in the engine, and no policy for a feature lives there.
+
+The alternative, one extension that knows every trigger shape and every action, was the state before ULT-95.4: 6,172 lines, with the policy of several features inside the engine, none of which could be switched off. A feature that wants such a behaviour now supplies it as a kind, or as its own extension.
+
+The same test applies here as everywhere else: ask which feature's requirements would make the engine change. If the answer is one feature, that feature owns the code and registers it.
+
 ## One state database per project home
 
 A project home keeps one SQLite store, `<home>/state.sqlite`, with the call trace in `<home>/trace.sqlite` beside it. This fork does not switch between several histories in one home, so it has no selector, no second store and no coordination of record ids between stores. A conversation id names one conversation for the life of the home, and history, pending work and the cloud backup chain stay in the same files. A home that never switched histories has no extra file and nothing moves.
@@ -39,6 +47,7 @@ To find the owner, ask which feature's requirements would cause the helper to ch
 
 - [ULT-28: Show Git status in a status-line chip](../../backlog/tasks/ult-28%20-%20Show-the-Git-state-of-a-checkout-in-a-status-line-chip.md). The task rejected a Git helper in `lib/` and kept the chip in `project-git`. Other extensions can use the shared Git helpers from the [Git support package](../../extensions/project-git/README.md), which lives with `project-git`.
 - [ULT-82: Render Markdown in the `ask_user` card](../../backlog/tasks/ult-82%20-%20Render-Markdown-in-the-ask_user-card-instead-of-raw-text.md). This is an example of how to apply the rule. Keep the reply parser and the one-line question format in `messages`, which owns the question and reply format. Keep card rendering in `questions`. Let `questions` supply the answered card through a point that `messages` declares, so `messages` does not import `questions`.
+- [ULT-95.4: Make automations a generic trigger and action extension](../../backlog/tasks/ult-95.4%20-%20Make-automations-a-generic-trigger-and-action-extension.md). The engine keeps the durable parts and every feature behaviour arrives as a registered kind. Another extension adds a trigger, a condition or an action through the automations service, and the dialog draws it from the same registration.
 
 ## Related guides
 

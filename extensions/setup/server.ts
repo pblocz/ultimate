@@ -1,16 +1,5 @@
-import {
-  defineDoc,
-  defineExtension,
-  GenerationTask,
-  hook,
-  ROOT_CONVERSATION_ID,
-} from '@earendil-works/pi-durable'
-import type {
-  ConversationDocToken,
-  ConversationId,
-  JsonObject,
-  Tx,
-} from '@earendil-works/pi-durable'
+import { defineDoc, defineExtension, GenerationTask, hook } from '@earendil-works/pi-durable'
+import type { ConversationId, JsonObject, Tx } from '@earendil-works/pi-durable'
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -22,7 +11,6 @@ import { readSettings, userSettingsPath } from '@ultimate/lib/settings.ts'
 import { readSecret, secretMetadata } from '@ultimate/lib/secrets.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { ConversationsApi } from '@ultimate/ext/conversations/api.ts'
-import type { MemoryDoc, RootsDoc, TallyDoc } from '@ultimate/ext/lineage/refs.ts'
 import { SubagentsApi } from '@ultimate/ext/subagents/api.ts'
 import { TailscaleApi } from '@ultimate/ext/tailscale/api.ts'
 import { CheckAction } from './refs.ts'
@@ -294,52 +282,6 @@ async function worktreeArea(host: CheckHost): Promise<SetupIssue | undefined> {
   }
 }
 
-/** Reads a conversation document; inside a transaction it must read through `tx`, or it waits on its own line. */
-type ReadDoc = (
-  doc: ConversationDocToken<JsonObject>,
-  id: ConversationId,
-) => Promise<Readonly<JsonObject> | undefined>
-
-const snapshots =
-  (host: Pick<CheckHost, 'harness'>): ReadDoc =>
-  (doc, id) =>
-    host.harness().snapshot(doc, id, BACKGROUND_CONTEXT)
-
-/**
- * Listed roots that have branched but have no memory: their branches start from the whole tally instead of a memory
- * brief. A root that never branched (a fresh project, where onboarding writes the first memories) has nothing to warn
- * about yet.
- */
-async function memoryArea(host: CheckHost, read: ReadDoc): Promise<SetupIssue | undefined> {
-  const rootsDoc = host.doc('lineage.roots')
-  const memoryDoc = host.doc('lineage.memory')
-  const tallyDoc = host.doc('lineage.tally')
-  if (!rootsDoc || !memoryDoc || !tallyDoc) return undefined
-  const listed = (await read(rootsDoc, ROOT_CONVERSATION_ID)) as
-    | (typeof RootsDoc)['value']
-    | undefined
-  const empty: number[] = []
-  for (const root of listed?.roots ?? []) {
-    const tally = (await read(tallyDoc, root as ConversationId)) as
-      | (typeof TallyDoc)['value']
-      | undefined
-    if (tally?.since === undefined) continue
-    const doc = (await read(memoryDoc, root as ConversationId)) as
-      | (typeof MemoryDoc)['value']
-      | undefined
-    if (!Object.keys(doc?.memories ?? {}).length) empty.push(root)
-  }
-  if (!empty.length) return undefined
-  return {
-    area: 'Project memory',
-    status: 'warn',
-    summary: `none in root ${empty.map((root) => `#${root}`).join(', ')}`,
-    // No fix button: no command opens @ultimate with a request, so the row says what to ask.
-    impact:
-      "New branches start from the full project context (large, slow, costly). Ask @ultimate to review the project's memory.",
-  }
-}
-
 async function familiesArea(host: CheckHost): Promise<SetupIssue[]> {
   const { errors } = await readFamilyLayers(
     host.userHome,
@@ -356,10 +298,7 @@ async function familiesArea(host: CheckHost): Promise<SetupIssue[]> {
 }
 
 /** Every area, warnings first, then information, then what is set up; a failing area is skipped, not fatal. */
-export async function check(
-  host: CheckHost,
-  read: ReadDoc = snapshots(host),
-): Promise<SetupIssue[]> {
+export async function check(host: CheckHost): Promise<SetupIssue[]> {
   const areas = await Promise.all(
     (
       [
@@ -373,15 +312,13 @@ export async function check(
         tailscaleArea,
         landerArea,
         worktreeArea,
-        memoryArea,
       ] as ((
         host: CheckHost,
-        read: ReadDoc,
       ) => SetupIssue | SetupIssue[] | undefined | Promise<SetupIssue | SetupIssue[] | undefined>)[]
     ).map((area) =>
       // Started inside the promise, so an area that throws synchronously is caught like one that rejects.
       Promise.resolve()
-        .then(() => area(host, read))
+        .then(() => area(host))
         .catch((error: unknown): SetupIssue => ({
           area: 'Setup check',
           status: 'info',
@@ -442,9 +379,9 @@ export async function noteFor(
 export default function setup(host: ExtensionHost) {
   // The check reads files and the model runtime: cached briefly so a burst of inputs reads once.
   const cache = host.resource('setup.check', () => ({ at: 0, issues: [] as SetupIssue[] }))
-  const current = async (tx: Tx) => {
+  const current = async () => {
     if (Date.now() - cache.at > 30_000) {
-      cache.issues = await check(host, (doc, id) => tx.doc(doc, id))
+      cache.issues = await check(host)
       cache.at = Date.now()
     }
     return cache.issues
@@ -460,7 +397,7 @@ export default function setup(host: ExtensionHost) {
           const role = await host.want(SubagentsApi)?.coordinator(BACKGROUND_CONTEXT, tx)
           if (role?.id !== conversationId) return undefined
           // A check that fails here only skips the note; the status line still shows the setup.
-          return noteFor(tx, conversationId, await current(tx).catch(() => undefined), Date.now())
+          return noteFor(tx, conversationId, await current().catch(() => undefined), Date.now())
         },
       }),
     ],

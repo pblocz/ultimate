@@ -4,7 +4,6 @@ import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { ConversationId, Tx } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { Standing, Subagents, SubagentsApi } from '@ultimate/ext/subagents/api.ts'
-import { MessagesWorkflow } from './api.ts'
 import type { Remote } from './refs.ts'
 /** The conversation that started `id` as a subagent, which is the only one it may message. */
 export async function parentIn(tx: Tx, id: number) {
@@ -44,7 +43,6 @@ export async function resolve(
   await host.harness().commit(async (tx) => {
     if (!(await tx.conversation(id as ConversationId)))
       throw new Error(`Unknown conversation #${id}`)
-    await host.want(MessagesWorkflow)?.validateRecipient(tx, id as ConversationId)
   }, ctx)
   return id
 }

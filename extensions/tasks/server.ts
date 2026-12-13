@@ -54,10 +54,8 @@ async function facts(host: ExtensionHost, tx: Tx, kind: string, input: Input): P
       const a = await host.want(AutomationsApi)?.read(tx, input?.id as string)
       return a ? { automation: a.name } : {}
     }
-    case 'ultimate.automation-run':
-      return { automation: (input!.automation as { name: string }).name }
-    case 'ultimate.automation-delivery':
-      return { automation: (input!.sub as { name: string }).name }
+    case 'ultimate.automation-conversation':
+      return { automation: input?.name as string }
     // Which submission it lands changes as it works the queue; the panel reads that from the live queue.
     case 'workspaces.lander':
       return { source: input?.source as string }

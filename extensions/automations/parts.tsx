@@ -2,215 +2,131 @@ import {
   CalendarClockIcon,
   CheckIcon,
   LoaderCircleIcon,
-  MinusCircleIcon,
-  RadarIcon,
   SkipForwardIcon,
   XIcon,
   ZapIcon,
 } from 'lucide-react'
 import { useEffect, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
-import { api, cn, formatDuration, formatTime, useUltimate } from '@/sdk'
+import { api, cn, formatTime, useUltimate } from '@/sdk'
 import { ListAction } from './refs.ts'
-import type { Automation, AutomationListItem, Run, Schedule } from './refs.ts'
+import type { Automation, AutomationListItem, Run, Words } from './refs.ts'
 
-/** A one-shot schedule whose time has passed: resuming it would fire at once, so its switch stays off. */
+/** A one-time schedule whose time has passed cannot resume without a new time. */
 export const spent = (automation: Automation, now: number) =>
-  automation.schedule?.kind === 'at' && Date.parse(automation.schedule.time) <= now
+  automation.trigger.kind === 'schedule' &&
+  typeof automation.trigger.at === 'string' &&
+  Date.parse(automation.trigger.at) <= now
 
-/** `in 3s`, `in 12m`, `in 3h 12m`, `in 2d 4h`, then a short date. */
+/** `in 3s`, `in 12m`, `in 3h 12m`, or `in 2d 4h`. */
 export function until(at: number, now: number) {
-  const seconds = Math.max(0, Math.round((at - now) / 1000))
-  if (seconds < 1) return 'now'
-  if (seconds < 60) return `in ${seconds}s`
-  const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return `in ${minutes}m`
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `in ${hours}h${minutes % 60 ? ` ${minutes % 60}m` : ''}`
-  const days = Math.floor(hours / 24)
-  if (days < 7) return `in ${days}d${hours % 24 ? ` ${hours % 24}h` : ''}`
-  return `on ${new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+  return at <= now ? 'now' : `in ${since(now, at)}`
 }
 
-/** `now`, `12s ago`, `5m ago`, `3h ago`, `2d ago`, then a short date. */
-export function ago(at: number, now: number) {
-  const seconds = Math.max(0, Math.round((now - at) / 1000))
-  if (seconds < 2) return 'now'
-  if (seconds < 60) return `${seconds}s ago`
-  const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return `${minutes}m ago`
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours}h ago`
-  const days = Math.floor(hours / 24)
-  if (days < 7) return `${days}d ago`
-  return new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+/** A short relative time for a previous fire. */
+function ago(at: number, now: number) {
+  return now - at < 2000 ? 'now' : `${since(at, now)} ago`
 }
 
-/** A clock time, with the date when it is not today: `09:00:03`, `Oct 6, 09:00`. */
+/** A clock time, with the date when it is not today: `09:00:03`, `Mon 6 Oct, 09:00`. */
 export function clock(at: number, now: number) {
   const date = new Date(at)
   return date.toDateString() === new Date(now).toDateString()
     ? formatTime(date, true)
-    : date.toLocaleString(undefined, {
-        weekday: 'short',
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        hourCycle: 'h23',
-      })
+    : shortDate(at)
 }
 
-/** The backend's words for a schedule; a one-shot reads as a local time rather than its ISO instant. */
-export const words = (schedule: Schedule, description: string, now: number) =>
-  schedule.kind === 'at' ? `Once, ${clock(Date.parse(schedule.time), now)}` : description
+export const shortDate = (at: number) =>
+  new Date(at).toLocaleString('en-GB', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  })
 
 export const full = (at: number) =>
   new Date(at).toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'long' })
 
+export const wordsLine = (words: Words) =>
+  [words.trigger, words.condition, words.action].filter(Boolean).join(' · ')
+
 const statuses = {
-  running: [LoaderCircleIcon, 'animate-spin text-brand', 'running'],
+  running: [LoaderCircleIcon, 'animate-spin text-brand', 'working'],
   done: [CheckIcon, 'text-success', 'done'],
   failed: [XIcon, 'text-error', 'failed'],
-  aborted: [MinusCircleIcon, 'text-warning', 'stopped'],
   skipped: [SkipForwardIcon, 'text-muted-foreground', 'skipped'],
 } as const
 
-export const statusLabel = (status: Run['status']) => statuses[status][2]
+export const statusLabel = (outcome: Run['outcome']) => statuses[outcome][2]
 
-export function RunIcon({ status, className }: { status: Run['status']; className?: string }) {
-  const [Icon, tone, label] = statuses[status]
-  return <Icon aria-label={label} className={cn('size-3 shrink-0', tone, className)} />
+export function RunIcon({ outcome }: { outcome: Run['outcome'] }) {
+  const [Icon, tone, label] = statuses[outcome]
+  return <Icon aria-label={label} className={cn('size-3 shrink-0', tone)} />
 }
 
-export function BusyDot({ className }: { className?: string }) {
-  return (
-    <span className={cn('size-1.5 shrink-0 animate-pulse-dot rounded-full bg-brand', className)} />
-  )
+export function BusyDot() {
+  return <span className="size-1.5 shrink-0 animate-pulse-dot rounded-full bg-brand" />
 }
 
-export function Tag({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <span
-      className={cn(
-        'shrink-0 rounded-sm border border-border/80 px-1 font-mono text-[10px] leading-4 text-muted-foreground',
-        className,
-      )}
-    >
-      {children}
-    </span>
-  )
-}
-
-/**
- * What an automation is doing, in one word, whatever its trigger: a script's lifecycle, a prompt run working or failed,
- * or a schedule armed, paused or spent. Red and yellow need attention; green is armed; purple works; grey rests.
- */
-export type Look =
-  | 'failed'
-  | 'investigating'
-  | 'writing'
-  | 'working'
-  | 'watching'
-  | 'scheduled'
-  | 'armed'
-  | 'waiting'
-  | 'paused'
-  | 'done'
-export const looks: Record<
-  Look,
-  { dot: string; text: string; word: string; rank: number; busy?: boolean }
-> = {
+/** Red needs attention. Purple works. Green is armed. Grey rests. */
+export type Look = 'failed' | 'working' | 'skipped' | 'scheduled' | 'watching' | 'paused' | 'done'
+export const looks: Record<Look, { dot: string; text: string; word: string; rank: number }> = {
   failed: { dot: 'bg-error', text: 'text-error', word: 'failed', rank: 0 },
-  investigating: {
-    dot: 'bg-warning',
-    text: 'text-warning',
-    word: 'investigating',
-    rank: 1,
-    busy: true,
-  },
-  writing: { dot: 'bg-brand', text: 'text-brand', word: 'writing', rank: 2, busy: true },
-  working: { dot: 'bg-brand', text: 'text-brand', word: 'working', rank: 2, busy: true },
-  watching: { dot: 'bg-success', text: 'text-success', word: 'watching', rank: 3 },
+  working: { dot: 'bg-brand', text: 'text-brand', word: 'working', rank: 1 },
+  skipped: { dot: 'bg-warning', text: 'text-warning', word: 'skipped', rank: 2 },
   scheduled: { dot: 'bg-success', text: 'text-success', word: 'scheduled', rank: 3 },
-  armed: { dot: 'bg-success', text: 'text-success', word: 'armed', rank: 3 },
-  waiting: { dot: 'bg-success', text: 'text-success', word: 'waiting', rank: 3 },
-  paused: { dot: 'bg-muted-foreground/50', text: 'text-muted-foreground', word: 'paused', rank: 4 },
-  done: { dot: 'bg-muted-foreground/50', text: 'text-muted-foreground', word: 'done', rank: 5 },
+  watching: { dot: 'bg-success', text: 'text-success', word: 'watching', rank: 4 },
+  paused: { dot: 'bg-muted-foreground/50', text: 'text-muted-foreground', word: 'paused', rank: 5 },
+  done: { dot: 'bg-muted-foreground/50', text: 'text-muted-foreground', word: 'done', rank: 6 },
 }
 
-export function lookOf(automation: Automation, now: number): Look {
-  const state = automation.script?.state
-  if (state === 'failed' || state === 'investigating' || state === 'writing') return state
-  const last = automation.runs.at(-1)?.status
-  if (last === 'running') return 'working'
-  // A failed run of a paused automation was already dealt with by pausing it; a fired one-shot script is disabled by
-  // its fire, not by anyone, so its failed run still needs attention.
-  if (last === 'failed' && (automation.enabled || state === 'done')) return 'failed'
-  if (state === 'running') return 'watching'
-  if (state === 'done') return 'done'
-  if (automation.enabled) {
-    if (automation.condition) return automation.condition.armed ? 'armed' : 'waiting'
-    if (automation.event) return 'watching'
-    return 'scheduled'
-  }
-  return spent(automation, now) ? 'done' : 'paused'
+export const running = (automation: Automation) =>
+  automation.runs.findLast((run) => run.outcome === 'running')
+
+export function lookOf(automation: AutomationListItem, now: number): Look {
+  if (automation.missing) return 'failed'
+  const last = automation.runs.at(-1)
+  if (last?.outcome === 'failed' && (automation.enabled || last.reason !== 'stopped'))
+    return 'failed'
+  if (running(automation)) return 'working'
+  if (!automation.enabled) return spent(automation, now) ? 'done' : 'paused'
+  if (last?.outcome === 'skipped') return 'skipped'
+  if (automation.nextAt !== undefined) return 'scheduled'
+  return 'watching'
 }
 
-export const attention = (look: Look) => look === 'failed' || look === 'investigating'
-/** Enabled, working or needing attention: what the sidebar and the chip count. */
-export const active = (automation: Automation, now: number) =>
-  looks[lookOf(automation, now)].rank <= 3
+export const attention = (look: Look) => look === 'failed'
+/** What the sidebar and the chip count. */
+export const active = (automation: AutomationListItem, now: number) =>
+  looks[lookOf(automation, now)].rank < looks.paused.rank
 
 /** Worst first, then newest. */
-export const worstFirst = <T extends Automation>(list: readonly T[], now: number) =>
+export const worstFirst = (list: readonly AutomationListItem[], now: number) =>
   list.toSorted(
     (a, b) => looks[lookOf(a, now)].rank - looks[lookOf(b, now)].rank || b.createdAt - a.createdAt,
   )
 
-export function Dot({ look, className }: { look: Look; className?: string }) {
-  const { dot, word, busy } = looks[look]
+export function Dot({ look }: { look: Look }) {
   return (
     <span
-      aria-label={word}
+      aria-hidden
       className={cn(
         'inline-block size-1.5 shrink-0 rounded-full',
-        dot,
-        busy && 'animate-pulse-dot',
-        className,
+        looks[look].dot,
+        look === 'working' && 'animate-pulse-dot',
       )}
       data-status={
-        busy ? 'working' : look === 'failed' || look === 'paused' || look === 'done' ? look : 'idle'
+        look === 'skipped' || look === 'scheduled' || look === 'watching' ? 'idle' : look
       }
-      role="img"
     />
   )
 }
 
-/** A clock for schedules, radar for scripts, bolt for Ultimate events and context. */
-export function KindIcon({
-  automation,
-  className,
-}: {
-  automation: Automation
-  className?: string
-}) {
-  const kind = automation.event
-    ? 'event'
-    : automation.condition
-      ? 'context'
-      : automation.script
-        ? 'script'
-        : 'schedule'
-  const Icon =
-    automation.event || automation.condition
-      ? ZapIcon
-      : automation.script
-        ? RadarIcon
-        : CalendarClockIcon
-  return (
-    <Icon aria-label={kind} className={cn('size-3 shrink-0 text-muted-foreground/70', className)} />
-  )
+export function KindIcon({ clock: isClock, className }: { clock?: boolean; className?: string }) {
+  const Icon = isClock ? CalendarClockIcon : ZapIcon
+  return <Icon className={cn('size-3 shrink-0 text-muted-foreground/70', className)} />
 }
 
 /** `12s`, `5m`, `3h 12m`, `2d 4h`: how long since `at`, in whole units. */
@@ -225,76 +141,60 @@ export function since(at: number, now: number) {
   return `${days}d${hours % 24 ? ` ${hours % 24}h` : ''}`
 }
 
-const fired = (automation: Automation, now: number) =>
-  automation.fires > 0
-    ? `fired ${automation.fires}${automation.lastFireAt ? ` · ${ago(automation.lastFireAt, now)}` : ''}`
-    : undefined
-
-/** The one line under a name: what it is doing right now and what it did last. */
-export function stateLine(automation: Automation, now: number): string {
-  const look = lookOf(automation, now)
-  const script = automation.script
-  const last = automation.runs.at(-1)
-  if (automation.condition && !attention(look) && look !== 'working') {
-    const condition = automation.condition
-    return condition.armed
-      ? condition.value === undefined
-        ? 'context not seen yet'
-        : `${Math.round(condition.value)}% now`
-      : condition.above <= 10
-        ? `won't re-arm${automation.lastFireAt ? ` · fired ${clock(automation.lastFireAt, now)}` : ''}`
-        : `${automation.lastFireAt ? `fired ${clock(automation.lastFireAt, now)} · ` : ''}re-arms below ${condition.above - 10}%`
-  }
-  if (automation.event && !attention(look) && look !== 'working')
-    return automation.fires
-      ? `fired ${automation.fires} ${automation.fires === 1 ? 'time' : 'times'}${automation.lastFireAt ? ` · last ${clock(automation.lastFireAt, now)}` : ''}`
-      : 'never fired'
-  const parts: (string | false | undefined)[] = []
-  if (look === 'failed')
-    parts.push(
-      script?.state === 'failed'
-        ? (script.error ?? 'the script failed')
-        : `last run failed ${last ? ago(last.finishedAt ?? last.firedAt, now) : ''}`,
-    )
-  else if (look === 'investigating') parts.push('the watcher is repairing the script')
-  else if (look === 'writing') parts.push('the watcher is writing the script')
-  else if (look === 'working')
-    parts.push(`run working · ${formatDuration(Math.max(0, now - last!.firedAt))}`)
-  else if (look === 'watching') {
-    if (script?.startedAt) parts.push(`up ${since(script.startedAt, now)}`)
-    parts.push(fired(automation, now) ?? 'not fired yet')
-  } else if (look === 'scheduled') {
-    parts.push(
-      automation.nextAt !== undefined ? `next ${until(automation.nextAt, now)}` : 'scheduling…',
-    )
-    if (last) parts.push(`${statusLabel(last.status)} ${ago(last.finishedAt ?? last.firedAt, now)}`)
-  } else {
-    // The state word already stands before this line: add only what happened.
-    if (script) parts.push(fired(automation, now) ?? 'never fired')
-    else if (last)
-      parts.push(`last ${statusLabel(last.status)} ${ago(last.finishedAt ?? last.firedAt, now)}`)
-  }
-  return parts.filter(Boolean).join(' · ')
+export function runDetail(run: Run) {
+  if (run.exitCode !== undefined)
+    return run.exitCode === null ? (run.reason ?? 'no exit code') : `exit ${run.exitCode}`
+  return run.reason
 }
 
-/** Browser-safe wording for the two domain triggers. */
-export function triggerWords(automation: Automation) {
-  if (automation.event) {
-    const filters = Object.entries(automation.event.where ?? {}).map(
-      ([key, value]) => `${key}=${value}`,
-    )
-    return `on ${automation.event.name}${filters.length ? ` where ${filters.join(', ')}` : ''}`
+/** One detail after the state word. */
+export function stateLine(automation: AutomationListItem, now: number): string {
+  if (automation.missing) return `Kind not registered: ${automation.missing}`
+  const last = automation.runs.at(-1)
+  switch (lookOf(automation, now)) {
+    case 'failed':
+      return last
+        ? [runDetail(last), ago(last.finishedAt ?? last.firedAt, now)].filter(Boolean).join(' · ')
+        : ''
+    case 'working':
+      return since(running(automation)!.firedAt, now)
+    case 'skipped':
+      return last?.reason ?? ''
+    case 'scheduled':
+      return `next ${until(automation.nextAt!, now)}`
+    case 'watching': {
+      const start = new Date(now).setHours(0, 0, 0, 0)
+      const fires = automation.runs.filter(
+        (run) => run.outcome !== 'skipped' && run.firedAt >= start,
+      ).length
+      return `${fires} ${fires === 1 ? 'fire' : 'fires'} today`
+    }
+    default:
+      return ''
   }
-  if (automation.condition)
-    return `when ${automation.condition.of} context ≥ ${automation.condition.above}%`
-  return ''
+}
+
+/** The last action result, when the run reports enough to describe it. */
+export function lastFire(automation: AutomationListItem) {
+  const last = automation.runs.findLast((run) => run.outcome !== 'skipped')
+  if (!last) return undefined
+  if (
+    automation.action.kind === 'script' &&
+    (last.exitCode !== undefined || last.outcome === 'running')
+  )
+    return `waits for the command${last.output ? ' · output kept' : ''}`
+  if (last.conversationId !== undefined) return 'starts a conversation'
+  if (last.reason) return last.reason
+  if (automation.action.kind === 'wake' && last.output) {
+    if (Array.isArray(automation.action.to) && automation.action.to.length === 1)
+      return 'wakes 1 conversation'
+    return 'wakes conversations'
+  }
+  return last.outcome === 'done' ? automation.words.action : undefined
 }
 
 type Polled = { data?: AutomationListItem[]; error?: unknown }
-/**
- * One list poll for the whole page: the chip, the sidebar, the panel and the cards share it, and it runs at the fastest
- * rate any of them asks for.
- */
+/** One list poll for the page, at the fastest rate any of its readers asks for. */
 const poll = {
   state: {} as Polled,
   listeners: new Set<() => void>(),
@@ -336,17 +236,21 @@ export function useAutomations(ms: number | false): Polled {
     const key = Symbol()
     poll.rates.set(key, ms === false ? Infinity : ms)
     reschedule()
-    // oxlint-disable-next-line typescript/no-floating-promises -- refreshAutomations catches failures and publishes them in poll.state.error.
+    // oxlint-disable-next-line typescript/no-floating-promises -- refreshAutomations publishes failures in poll.state.error.
     void refreshAutomations()
     return () => {
       poll.rates.delete(key)
       reschedule()
     }
   }, [ms])
-  return useSyncExternalStore(listen, () => poll.state)
+  return useSyncExternalStore(
+    listen,
+    () => poll.state,
+    () => poll.state,
+  )
 }
 
-/** Opens the Automations panel, on the Agent surface: other surfaces, such as System, have no panels. */
+/** Opens the Automations panel on the Agent surface. */
 export function openAutomationsPanel(shell: {
   showSurface: (id: string) => void
   openPanel: (id?: string) => void
@@ -355,29 +259,18 @@ export function openAutomationsPanel(shell: {
   shell.openPanel('automations')
 }
 
-/**
- * Opens automation `id`: a script's watcher conversation in the middle and the panel beside it, which then shows its
- * script; a schedule opens the panel on the list. An id the list does not know yet (a card for one just created) is
- * looked up first.
- */
 export function useOpenAutomation() {
-  const { switchConversation, ...shell } = useUltimate()
-  const watcher = (id: string) =>
-    poll.state.data?.find((automation) => automation.id === id)?.script?.conversationId
-  const show = (id: string) => {
-    const to = watcher(id)
-    if (to !== undefined) switchConversation(to)
-    // After the switch, which closes an overlaid panel on a phone.
-    openAutomationsPanel(shell)
-  }
+  const shell = useUltimate()
   return (id: string) => {
-    if (poll.state.data?.some((automation) => automation.id === id)) return show(id)
-    // oxlint-disable-next-line typescript/no-floating-promises -- refreshAutomations catches failures and publishes them in poll.state.error.
-    void refreshAutomations().then(() => show(id))
+    if (!poll.state.data?.some((automation) => automation.id === id)) {
+      // oxlint-disable-next-line typescript/no-floating-promises -- refreshAutomations publishes failures in poll.state.error.
+      void refreshAutomations()
+    }
+    openAutomationsPanel(shell)
   }
 }
 
-/** A small section heading with a meta value on the right, as in the Agents and Extensions panels. */
+/** A small section heading with a meta value on the right. */
 export function Heading({
   children,
   meta,

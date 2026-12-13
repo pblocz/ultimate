@@ -141,10 +141,8 @@ export function opensContext(entries: readonly EntryRecord[], index: number, own
 
 const injectedLabel = (entry: EntryRecord) => {
   if (entry.kind === 'pi.compaction') return 'compaction summary'
-  const lineage = (entry.data as { lineage?: { brief?: unknown; tally?: unknown } } | undefined)
-    ?.lineage
+  const lineage = (entry.data as { lineage?: { brief?: unknown } } | undefined)?.lineage
   if (lineage?.brief) return 'memory brief'
-  if (lineage?.tally) return 'tally'
   return 'handoff'
 }
 

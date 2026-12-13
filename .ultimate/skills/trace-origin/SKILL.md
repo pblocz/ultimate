@@ -20,10 +20,12 @@ its `source` (`#conversation/entry`) is the starting point.
 ## 2. From the conversation to its intent
 
 The conversation is in the project's stored history: in codemode, read it with `ultimate.entries(id)`.
-`ultimate.search('"branch":<id>', {kinds: ['lineage.branched'], full: true})` finds its
-`lineage.branched` event, stored in the root: `data.at` (the
-entry in the starter that started it), `data.intent` (the prompt's opening), and its text names the starter
-(`#<id> started by #<starter> … from #<root>/<at>`).
+`ultimate.search('"branch":<id>', {kinds: ['lineage.branched'], full: true})` finds the
+`lineage.branched` entry that lineage leaves in the conversation the branch forked: `data.at` (the
+entry in the source conversation where the fork starts), and `data.intent` (the branch's intent line: the title the
+starter gave, else the prompt's opening). The entry is display only, its model never sees it, and it does not name
+the starter: the source conversation is the starter when `coding-workflow` started the branch. The branch's prompt is
+in the branch itself, as its first input.
 
 ## 3. From the intent to the decision
 

@@ -1,6 +1,7 @@
 /** Test scenarios only. Work, receipts, and history remain in the native SQLite store. */
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
 import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
+import type { JsonValue } from '@earendil-works/chord/json'
 import type { TaskId } from '@earendil-works/pi-durable'
 import type { Automation } from '../extensions/automations/types.ts'
 import { context } from '../server/harness.ts'
@@ -12,7 +13,10 @@ export type PendingAgentCore = {
   parent: number
   recipient: number
   child: number
+  /** The record whose run answers: a conversation action, so its run records the answer as its output. */
   automation: string
+  /** The record that tells the parent the schedule fired: a wake action, whose fire leaves one `automations.fired` input. */
+  notify: string
   scheduler: number
 }
 const textOf = (content: unknown) =>
@@ -91,12 +95,8 @@ async function answered(f: Fixture, id: number, text: string) {
       (await f.channel.conversations.submission(id, receipt.submissionId)).status === 'answered',
   )
 }
-const invoke = (
-  f: Fixture,
-  action: string,
-  args: { [key: string]: string | number[] },
-  caller?: number,
-) => f.extensions.invoke('automations', action, args, new AbortController().signal, caller)
+const invoke = (f: Fixture, action: string, args: JsonValue, caller?: number) =>
+  f.extensions.invoke('automations', action, args, new AbortController().signal, caller)
 async function automation(f: Fixture, id: string) {
   return ((await invoke(f, 'list', {})) as Automation[]).find((record) => record.id === id)!
 }
@@ -113,14 +113,24 @@ export async function pendingAgentCore(f: Fixture): Promise<PendingAgentCore> {
   })
   await answered(f, parent.id, `START_PENDING_MESSAGE #${recipient.id}`)
   await until(async () => (await f.channel.conversations.get(recipient.id)).summary.busy)
+  // One action per record: the conversation run that answers, and the wake that tells the parent it fired.
   const scheduled = (await invoke(
     f,
     'create',
     {
       name: 'Pending ordinary schedule',
-      schedule: 'every 1d',
-      prompt: 'SCHEDULE_RECOVERY',
-      subscribers: [parent.id],
+      trigger: { kind: 'schedule', every: '1d' },
+      action: { kind: 'conversation', prompt: 'SCHEDULE_RECOVERY' },
+    },
+    parent.id,
+  )) as Automation
+  const notified = (await invoke(
+    f,
+    'create',
+    {
+      name: 'Pending ordinary wake',
+      trigger: { kind: 'schedule', every: '1d' },
+      action: { kind: 'wake', to: [parent.id] },
     },
     parent.id,
   )) as Automation
@@ -131,6 +141,7 @@ export async function pendingAgentCore(f: Fixture): Promise<PendingAgentCore> {
     recipient: recipient.id,
     child,
     automation: scheduled.id,
+    notify: notified.id,
     scheduler: scheduled.scheduler,
   }
 }
@@ -147,8 +158,9 @@ export async function recoveredAgentCore(f: Fixture, ids: PendingAgentCore) {
   })
   await invoke(f, 'run', { id: ids.automation }, ids.parent)
   await until(async () =>
-    (await automation(f, ids.automation)).runs.some((run) => run.status === 'done'),
+    (await automation(f, ids.automation)).runs.some((run) => run.outcome === 'done'),
   )
+  await invoke(f, 'run', { id: ids.notify }, ids.parent)
   await until(async () =>
     (
       await f.channel.conversations.history(ids.parent, { direction: 'older', limit: 100 })
@@ -191,7 +203,8 @@ export async function recoveredAgentCore(f: Fixture, ids: PendingAgentCore) {
     childRecovered: text.includes('CHILD_RECOVERED'),
     messageRecovered: text.includes('MESSAGE_RECOVERED'),
     scheduleRuns: record.runs.length,
-    scheduleAnswer: record.runs[0]?.answer,
+    // A conversation action records its fire's answer as the run's output.
+    scheduleAnswer: record.runs[0]?.output,
     schedulerRecovered:
       scheduler?.kind === 'ultimate.automation-scheduler' && scheduler.state.status !== 'terminal',
     diagnostics: await f.extensions.info.diagnostics(),

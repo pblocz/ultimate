@@ -4,11 +4,11 @@ Recall brings a project memory back to @ultimate when a message calls for it, de
 
 ## When it runs
 
-Before the first request after a new input to @ultimate, from the user (`pi.user`) or a branch (`board.message`), and only once @ultimate's context is at least 20% full (`conversations.context`). One classify `choice` asks which memory of @ultimate's root the message specifically calls for, with `none` as an option. Up to three memories at probability ≥ 0.25 are recalled; a memory recalled within the last 30% of the context window is skipped. Provider errors and the 3-second timeout leave the run unchanged.
+Before the first request after a new input to @ultimate, from the user (`pi.user`) or a branch (`board.message`), and only once @ultimate's context is at least 20% full (`conversations.context`). One classify `choice` asks which memory of the project the message specifically calls for, with `none` as an option. Up to three memories at probability ≥ 0.25 are recalled; a memory recalled within the last 30% of the context window is skipped. Provider errors and the 3-second timeout leave the run unchanged. The project memory is kept in conversation 1, and every conversation of the project reads that one memory.
 
 ## What it writes
 
-A `recall.memories` entry right after the input: one user-role message with the recalled memories in full, and `{ input, root, memories: [{ slug, line, confidence }] }` as data. The entry lands after the running request's cutoff, so the hook also appends the same message to that request; later requests read it from storage at the same position, which keeps the cached prompt prefix. The system prompt never changes. `recall.state` on @ultimate's conversation keeps the input being checked (`pending`), the last input checked (`last`) and the context tokens at which each memory was last recalled (`injected`).
+A `recall.memories` entry right after the input: one user-role message with the recalled memories in full, and `{ input, memories: [{ slug, line, confidence }] }` as data. The entry lands after the running request's cutoff, so the hook also appends the same message to that request; later requests read it from storage at the same position, which keeps the cached prompt prefix. The system prompt never changes. `recall.state` on @ultimate's conversation keeps the input being checked (`pending`), the last input checked (`last`) and the context tokens at which each memory was last recalled (`injected`).
 
 ## What the user sees
 

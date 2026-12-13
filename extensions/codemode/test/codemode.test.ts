@@ -379,18 +379,19 @@ it('applies each automation call in one script to its own arguments', async () =
   servers.push(server)
   const result = await run(
     server,
-    `const created = await tools.automation({action:'create', name:'Probe', schedule:'every 1d'});
+    `const created = await tools.automation({operation:'create', name:'Probe', trigger:{kind:'schedule', every:'1d'}, action:{kind:'wake', to:['@ultimate']}});
      const id = created.split(' ')[0];
-     await tools.automation({action:'subscribe', id, to:'@ultimate'});
-     await tools.automation({action:'unsubscribe', id, to:'#${server.root.id}'});
+     await tools.automation({operation:'update', id, name:'Probe renamed'});
+     await tools.automation({operation:'update', id, action:{kind:'wake', to:['#${server.root.id}']}});
      const [stored] = await ultimate.action('automations', 'list');
-     return { line: await tools.automation({action:'list'}), subscribers: stored.subscribers };`,
+     return { line: await tools.automation({operation:'list'}), name: stored.name, wake: stored.action.to };`,
   )
   expect(result.data.details.value).toEqual({
     line: expect.stringMatching(
-      /^A1 Probe — Every 1 day(?: — next: [^\n]+)? — enabled → @ultimate$/,
+      /^A1 Probe renamed — every 1 day · wakes #\d+(?: · next [^\n]+)? — enabled · 0 fires$/,
     ),
-    subscribers: ['@ultimate'],
+    name: 'Probe renamed',
+    wake: [`#${server.root.id}`],
   })
 })
 

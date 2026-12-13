@@ -43,7 +43,7 @@ own GitHub repository. A landing in a submodule of the project's repository land
 `<folder> is now ahead of the project's pointer; commit the pointer in the project.` While the project's lander moves a
 submodule's branch, it holds that submodule repository's write turn too, so the two landers take turns.
 
-Each conversation has one record in the root `ultimate.workspaces` document.
+Each conversation has one record in the `ultimate.workspaces` document on conversation 1.
 Its path is `<home>/worktrees/<conversationId>`; its branch includes the home hash and conversation ID.
 Where checkouts live and how they are made can be configured in the project's settings, for repositories whose
 tooling owns worktrees: company-internal monorepo tooling that must create and register each tree, a Git setup that
@@ -97,7 +97,7 @@ and the queue's step in `text-success` while a submission lands; a queued submis
 Concluding a conversation can release its clean, landed checkout.
 `isolation` says why the project cannot be isolated, if it cannot; `info {id}` reads the record and current tips; `create {cwd?, title?}` returns a new conversation ID.
 `github` returns `https://github.com/<owner>/<repo>` of the project's `origin`, or null off GitHub; landing cards and
-the root row link commit ranges with it.
+the sidebar's Landed rows link commit ranges with it.
 The service's `land(id)` fast-forwards a worker's source (its owner's checkout) to the worker's clean tip, for
 `subagent land`; it refuses moved or diverged targets and never rebases or pushes. A top-level submodule the worker
 moved is fast-forwarded first, in the owner's submodule (clean, on a branch, the worker's commits fetched into its
@@ -156,7 +156,7 @@ full log in `ultimate.lander` entries and refuses every input.
 
 `workspace submit` requires a non-empty `divergence` string: how the delivered result differs from the original
 request (new agreements, different approach or library, changed scope), or "None" when it matches. It queues a
-top-level main's clean tip in the root document's `queue`. The card shows its position and lander conversation while the tool waits for the result. The submission saves `divergence` and `at`, the submitter's latest visible entry at submit
+top-level main's clean tip in the `queue` of conversation 1's document. The card shows its position and lander conversation while the tool waits for the result. The submission saves `divergence` and `at`, the submitter's latest visible entry at submit
 time, as a breadcrumb. One `workspaces.lander` task per source checkout (`landers`) processes that source's entries
 in order.
 
@@ -190,15 +190,13 @@ eight paths, `pushed` and `landedAt` (when the lander recorded the landing, in m
 `workspaces.landing-failed` (`SubmissionFailed`): submission,
 submitter, target and `reason`; it `fails` `workspaces.landed`, so a browser `until` on a landing ends with it. Each check run, a rerun included, emits `workspaces.check`
 (`CheckRan`): submission, command, `passed`, `failed`, `flaky` or `timeout` (a watchdog stopped it) and its `ms`, in the
-commit that logs its result. Lineage reacts to it with a landing note in the submitter's tree
-root, exactly once, unless the submitter is that root or has none; the lander itself calls no lineage service. Its
+commit that logs its result. Lineage reacts to it with a landing note in conversation 1, exactly once, unless the
+submitter is conversation 1 itself; the lander itself calls no lineage service. Its
 data includes `divergence`, `at` and `landedAt` alongside `from`, `sha`, `target`,
 `commits` and `paths`; model text cites `#<from>/<at>` and always includes `Diverged: …`, even for "None". The
-submit-time summary stays in the data and on the card but not in the model text: it is often stale, and the tally's
-abstract of the submitter tells its story. In a tally, the note freezes that abstract: it carries it as `abstract`
-with a `State at landing` block in its text, and the card shows it collapsed (see the lineage README).
-The shared landing card in the root and submitter shows a quiet Diverged line and the breadcrumb.
-Failed submissions leave no root note; notes never wake the root.
+submit-time summary stays in the data and on the card but not in the model text, because it is often stale.
+The shared landing card in conversation 1 and in the submitter shows a quiet Diverged line and the breadcrumb.
+Failed submissions leave no note in conversation 1; a note never wakes its reader.
 
 ### Landing gates and overrides
 
@@ -231,7 +229,7 @@ finished.
 
 In `web.tsx`, use `provide` with `LandingCardAdditions` from `@ultimate/ext/workspaces/ui.tsx`. The provider receives
 `{ from, outcome?, sourceEntry?, sha? }`. `from` is the submitter ID. The Workspaces report and lander log supply the
-full `LanderOutcome`. The root landing note does not supply an outcome. The card renders additions below its built-in
+full `LanderOutcome`. The landing note in conversation 1 does not supply an outcome. The card renders additions below its built-in
 details, in discovery order. Return `null` when there is nothing to add. This does not add a row or space.
 
 ```tsx
@@ -249,9 +247,9 @@ export default defineWebExtension({
 
 What lands is named once, at submit: the queue entry keeps the submitter's `subject` (title, summary and feature)
 from the `conversations` service's `subject(id)`, so a later retitle does not rename it. The result, the lander log's
-first lines and outcome, and the root note carry that snapshot. `landing.tsx` renders it the same everywhere: the
+first lines and outcome, and the note in conversation 1 carry that snapshot. `landing.tsx` renders it the same everywhere: the
 `LandingCard` (feature tag, title, summary, then the outcome) is the lander log's outcome, the submitter's report and
-the root's landing note; its one-line `Subject` heads each submission in the lander log and the submit card, and the
+the note in conversation 1; its one-line `Subject` heads each submission in the lander log and the submit card, and the
 lander's sidebar row shows the feature it lands or landed last. The report and the note show the landing's time at the
 right end of the landed line, `18:07`, with the full date and time in its tooltip, from the outcome's `landedAt` and
 the note's data; a landing recorded before the lander kept its time shows none. The lander's log shows the same time
@@ -300,7 +298,7 @@ with seconds, and its step rows keep their own times.
    - A landing concludes the submitter, including an isolated chat with no starter, in the same commit as the signal to the waiting call. The call shows the
      result and ends the turn. Without a waiting call, the lander leaves a passive card in the submitter instead.
      The lander stops the submitter's other work and releases its clean checkout after the waiting turn ends.
-     The starter, if any, wakes with the landing card. Roots and standing agents stay open. A later input resumes
+     The starter, if any, wakes with the landing card. Standing agents stay open. A later input resumes
      a concluded conversation, including an input queued while the call waited.
 
 Settings (`.ultimate/settings.json`): `"lander": { "checks": ["pnpm check", [{ "command": "pnpm test", "timeout": 180 }, "pnpm test:e2e"]], "push": "origin" }`;

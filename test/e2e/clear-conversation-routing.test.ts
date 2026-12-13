@@ -126,14 +126,14 @@ it('keeps admitted work on the old ID and routes future named deliveries to the 
       const sent = await action('clear-probe.send', { to, text })
       expect([sent.status, sent.data.error]).toEqual([200, undefined])
     }
-    for (const [name, subscribers] of [
-      ['Named delivery', ['@research']],
-      ['Fixed delivery', [old]],
+    for (const [name, to] of [
+      ['Named delivery', '@research'],
+      ['Fixed delivery', `#${old}`],
     ] as const) {
       const created = await action('automations.create', {
         name,
-        subscribers,
-        schedule: 'every 1d',
+        trigger: { kind: 'schedule', every: '1d' },
+        action: { kind: 'wake', to: [to] },
       })
       expect([created.status, created.data.error]).toEqual([200, undefined])
       const run = await action('automations.run', { id: created.data.result.id })

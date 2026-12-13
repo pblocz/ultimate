@@ -29,8 +29,9 @@ wait on any other name fails at once. `{ fails: '<event>' }` marks an event that
 Each distinct `host.notice` message of a facet is also recorded as an `ultimate.notice` event while storage is open.
 Keep events few and small: they are history.
 
-The events today: `lineage.branched` and `lineage.rooted` (lineage has conversations mark the intent title as
-generated), `workspaces.landed` (lineage notes the submitter's tree root), `models.login-changed` (limits clears
+The events today: `lineage.branched` (a branch started: lineage has conversations mark the intent title as
+generated), `lineage.noted` (a landing note reached conversation 1, `{ submission }`), `workspaces.landed` (lineage
+leaves a landing note in conversation 1), `models.login-changed` (limits clears
 the provider's record), and `coding-workflow.branch-question-asked` and `coding-workflow.branch-question-resolved`
 (`supercoordinator` writes passive notes; IDs and an outcome, never the text; tokens in `shared/branch-questions.ts`),
 and `coding-workflow.branch-started` (a branch started with settings: its id and the parsed settings, in the forking

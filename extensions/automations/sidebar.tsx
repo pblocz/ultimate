@@ -10,29 +10,26 @@ import {
   lookOf,
   looks,
   openAutomationsPanel,
-  since,
   stateLine,
-  until,
   useAutomations,
   useOpenAutomation,
   worstFirst,
 } from './parts.tsx'
-import type { Automation } from './refs.ts'
+import type { AutomationListItem } from './refs.ts'
 
 const FIRST = 5
 
 /** A few words for a row, fewer than the panel's line since the sidebar is narrow. */
-function short(automation: Automation, now: number) {
+function short(automation: AutomationListItem, now: number) {
   const look = lookOf(automation, now)
-  const last = automation.runs.at(-1)
-  if (look === 'working' && last) return `working ${since(last.firedAt, now)}`
+  if (look === 'working') return `working ${stateLine(automation, now)}`
   if (look === 'watching') return automation.fires > 0 ? `fired ${automation.fires}` : 'watching'
-  if (look === 'scheduled' && automation.nextAt !== undefined) return until(automation.nextAt, now)
+  if (look === 'scheduled') return stateLine(automation, now).replace(/^next /, '')
   return looks[look].word
 }
 
 /**
- * The Agent sidebar's Automations section: enabled or busy automations of both kinds, worst first; hidden while none is.
+ * The Agent sidebar lists active automations, worst first. It is hidden when none are active.
  * The heading folds it; its count opens the panel with every automation, paused ones included, and turns red while one
  * needs attention.
  */
@@ -95,32 +92,26 @@ export function AutomationsSection() {
   )
 }
 
-function Row({ automation, now }: { automation: Automation; now: number }) {
-  const shell = useUltimate()
+function Row({ automation, now }: { automation: AutomationListItem; now: number }) {
   const openAutomation = useOpenAutomation()
   const look = lookOf(automation, now)
-  const last = automation.runs.at(-1)
-  // A run that is going or just failed is what the user wants to see; a script opens beside its watcher.
-  const run =
-    last && (last.status === 'running' || look === 'failed') ? last.conversationId : undefined
+  const detail = stateLine(automation, now)
   return (
     <button
       className="group/row mx-2 flex h-7 min-w-0 cursor-pointer items-center gap-2 rounded-md pr-2 pl-2.5 text-left outline-none hover:bg-sidebar-accent/50 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset"
       data-sidebar-automation={automation.id}
-      onClick={() => {
-        if (automation.script) return openAutomation(automation.id)
-        if (run === undefined) return openAutomationsPanel(shell)
-        shell.showSurface('agent')
-        shell.switchConversation(run)
-      }}
-      title={`${automation.id} · ${automation.name}\n${looks[look].word} · ${stateLine(automation, now)}`}
+      onClick={() => openAutomation(automation.id)}
+      title={`${automation.id} · ${automation.name}\n${looks[look].word}${detail ? ` · ${detail}` : ''}`}
       type="button"
     >
       <Dot look={look} />
       <span className="min-w-0 flex-1 truncate text-[12.5px] text-foreground/85">
         {automation.name}
       </span>
-      <KindIcon automation={automation} className="size-2.5 text-muted-foreground/50" />
+      <KindIcon
+        className="size-2.5 text-muted-foreground/50"
+        clock={automation.nextAt !== undefined || automation.trigger.kind === 'schedule'}
+      />
       <span
         className={cn(
           'shrink-0 font-mono text-[10px] tabular-nums',

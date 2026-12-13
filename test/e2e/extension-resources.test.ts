@@ -54,7 +54,7 @@ export default function resourceProbe() {
 export const actions = {
   install: async ({ to }, { host }) => host.need(AutomationsApi).create({
     name: 'Resource probe automation', key: 'resource-probe',
-    schedule: { kind: 'at', time: '2099-01-01T00:00:00Z' }, subscribers: [to],
+    trigger: { kind: 'schedule', at: '2099-01-01T00:00:00Z' }, action: { kind: 'wake', to: [to] },
   }),
 }
 `,

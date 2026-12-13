@@ -6,7 +6,6 @@ import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { CommitPublication, ConversationId, EntryRecord } from '@earendil-works/pi-durable'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { onCommit } from '@ultimate/lib/commits.ts'
-import { Tally } from '../server.ts'
 import { Branch, Branched } from '../api.ts'
 import { Summaries } from '@ultimate/ext/conversations/summary.ts'
 import { context } from '@ultimate/server/harness.ts'
@@ -16,12 +15,11 @@ import {
   branchProbe,
   fauxServer,
   post,
-  seedTally,
+  seedHead,
   sourceCopy,
   temp,
-  until,
 } from '@ultimate/test/helpers.ts'
-import { image, said, section, settled, tallyTokens, textOf } from './lineage-fixture.ts'
+import { image, said, section, settled, textOf } from './lineage-fixture.ts'
 
 /**
  * The one full server of the lineage fast suite: the branch goes through the browser route and its action, the
@@ -62,7 +60,7 @@ async function fixture() {
 
 /** A branch through the browser route, as the `branch` tool starts it. */
 async function branchFromHttp(server: Server, args: Record<string, unknown>) {
-  if (args.from === 1) await seedTally(server.harness)
+  if (args.from === 1) await seedHead(server.harness)
   const { status, data } = await post(server, '/api/extensions/branch-probe/actions/branch', {
     args,
   })
@@ -102,24 +100,22 @@ it('branches from a tally: the root gets the prompt node, the branch starts from
     'Add notes between conversations',
   )
 
-  // The empty root became a tally at the reset its first branch forked from.
-  const tally = await server.root.context(context)
-  const [reset, node] = tally.entries
+  // The empty conversation got one entry to fork from, and keeps one display-only marker of the branch.
+  const keeper = await server.root.context(context)
+  const [reset, marker] = keeper.entries
   expect(reset.kind).toBe('pi.reset')
-  expect((await server.harness.snapshot(Tally, server.root.id, context))?.since).toBe(reset.id)
-  expect(node.kind).toBe('lineage.branched')
-  expect(node.data).toEqual({
+  expect(marker.kind).toBe('lineage.branched')
+  expect(marker.model).toBeUndefined()
+  expect(marker.data).toEqual({
     branch: first,
     at: reset.id,
     intent: 'Add notes between conversations',
   })
-  expect(said(tally.messages)).toEqual([
-    ['user', `#${first} started from #1/${reset.id}: Add notes between conversations`],
-  ])
-  // The first branch reads its prompt once, as its own input, with no brief.
+  expect(said(keeper.messages)).toEqual([])
+  // The first branch reads its prompt once, as its own input.
   const view = await (await server.harness.conversation(first, context))!.context(context)
   expect(view.entries.map((entry) => entry.kind)).not.toContain('lineage.branched')
-  expect(view.entries.filter((entry) => entry.kind === 'pi.reset')).toEqual([reset])
+  expect(view.entries.filter((entry) => entry.kind === 'pi.reset')).toHaveLength(1)
   expect(said(view.messages)).toEqual([
     ['user', `You are conversation #${first}.`],
     ['user', 'Add notes between conversations'],
@@ -131,7 +127,7 @@ it('branches from a tally: the root gets the prompt node, the branch starts from
     intent: 'Add notes between conversations',
   })
 
-  // The next branch starts from the tally's tip: its first request is the tally, then its prompt with the image.
+  // The next branch starts at the keeper's tip plus its own prompt with the image.
   const later = await branchFromHttp(server, {
     from: 1,
     prompt: 'Look at this',
@@ -143,7 +139,6 @@ it('branches from a tally: the root gets the prompt node, the branch starts from
       textOf(messages.findLast((message) => message.role === 'user')?.content) === 'Look at this',
   )!
   expect(said(request)).toEqual([
-    ['user', `#${first} started from #1/${reset.id}: Add notes between conversations`],
     ['user', `You are conversation #${later}.`],
     ['user', 'Look at this'],
   ])
@@ -153,18 +148,11 @@ it('branches from a tally: the root gets the prompt node, the branch starts from
   )
   expect(nodes.map((entry) => entry.data)).toEqual([
     { branch: first, at: reset.id, intent: 'Add notes between conversations' },
-    { branch: later, at: node.id, intent: 'Look at this', images: 1 },
+    { branch: later, at: marker.id, intent: 'Look at this', images: 1 },
   ])
-  expect(textOf(nodes[1].model?.[0]?.content)).toBe(
-    `#${later} started from #1/${node.id}: Look at this`,
-  )
-  // Images are counted on the node for display, never copied into the tally or its model text.
+  // Each marker is display-only, and images are counted on it, never copied into it.
+  expect(nodes.every((node) => node.model === undefined)).toBe(true)
   expect(JSON.stringify(nodes[1])).not.toContain(image.data)
-  await until(
-    async () =>
-      (await server.harness.snapshot(Tally, server.root.id, context))?.tokens ===
-      (await tallyTokens(server, server.root.id)),
-  )
 
   // History pages from the branch back into the entries it inherited.
   const history = (await (
@@ -174,24 +162,17 @@ it('branches from a tally: the root gets the prompt node, the branch starts from
   ).json()) as HistoryResponse
   expect(
     history.entries.some(
-      (entry: EntryRecord) => entry.conversationId === ROOT_CONVERSATION_ID && entry.id === node.id,
+      (entry: EntryRecord) =>
+        entry.conversationId === ROOT_CONVERSATION_ID && entry.id === marker.id,
     ),
   ).toBe(true)
 
-  // A tally gets no prompt section, since it never requests; a branch learns where its context starts.
-  expect(await section(server, ROOT_CONVERSATION_ID)).toBeUndefined()
+  // A branch learns where its context starts and that the memory is a tool away.
   expect(await section(server, first)).toContain(
-    `Branched from #1 at entry ${reset.id} for: Add notes between conversations\nRoot: #1.\nYour context starts with the tally of your tree`,
+    `Branched from #1 at entry ${reset.id} for: Add notes between conversations\nYour project's memory is kept in #1`,
   )
-  expect(
-    (await post(server, '/api/extensions/lineage/actions/info', { args: { id: first } })).data
-      .result,
-  ).toMatchObject({
-    roots: [1],
-    root: 1,
-    branch: { from: 1, intent: 'Add notes between conversations' },
-  })
-  // The browser route refuses to run a turn in a tally.
-  const refused = await post(server, '/api/conversations/1/submit', { text: 'Run here' })
-  expect(refused.status).not.toBe(200)
+  expect(await section(server, ROOT_CONVERSATION_ID)).not.toContain('Branched from')
+  // The browser route runs a turn in conversation 1: it is an ordinary conversation.
+  const accepted = await post(server, '/api/conversations/1/submit', { text: 'Run here' })
+  expect([200, 202]).toContain(accepted.status)
 })

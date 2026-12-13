@@ -358,7 +358,7 @@ export const actions = {
 
 /** Calls that could affect the world; marking first deliberately also locks Discard after failures. */
 export function tracksEffect(name: string, args: Record<string, unknown>) {
-  if (name === 'automation') return !['list', 'runs', 'log'].includes(String(args.action))
+  if (name === 'automation') return !['list', 'runs'].includes(String(args.operation))
   return [
     'branch',
     'agent_message',
@@ -385,7 +385,6 @@ export function sideReminder(side: number, main: number, at: Date) {
 export default function sideChat(host: ExtensionHost) {
   // Match facts by name so Side chat can load without the Automations folder.
   const created = defineEvent<{ id: string; caller?: number }>('automations.created')
-  const subscribed = defineEvent<{ id: string; caller?: number }>('automations.subscribed')
   const note = defineTask<
     SideChatAutomation & { to: number; event: number },
     { phase: 'submit' },
@@ -422,12 +421,12 @@ export default function sideChat(host: ExtensionHost) {
     abort: (_task, runtime, ctx) =>
       runtime.commit(() => ({ status: 'terminal', outcome: { status: 'aborted' } }), ctx),
   })
-  host.react('automation-notes', [created, subscribed], async (tx, event) => {
+  host.react('automation-notes', [created], async (tx, event) => {
     const { id, caller } = event.data
     if (caller === undefined || !(await tx.conversation(caller as ConversationId))) return
     const { of } = await tx.doc(Side, caller as ConversationId)
     if (of === undefined || !(await tx.conversation(of as ConversationId))) return
-    const change: SideChatAutomation['change'] = created.is(event) ? 'created' : 'subscribed to'
+    const change: SideChatAutomation['change'] = 'created'
     // The task commits with the cursor. It can open the target handle outside this transaction.
     await tx.createTask(
       note,

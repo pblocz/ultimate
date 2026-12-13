@@ -170,6 +170,7 @@ it('loads only the retained services and neutral definitions, without coding mod
     .flatMap((extension) => extension.tasks?.map((task) => task.definition.name) ?? [])
   expect(taskKinds).toContain('board.delivery')
   expect(taskKinds).toContain('ultimate.automation-delivery')
+  expect(taskKinds).toContain('ultimate.automation-conversation')
   expect(taskKinds).not.toContain('board.route')
   expect(taskKinds).not.toContain('board.notice')
   const chat = await channel.conversations.create({ title: 'Neutral chat' })
@@ -279,33 +280,28 @@ it('runs schedules and event notifications without a supervisor or fixed coordin
     f.extensions.invoke('automations', action, args, new AbortController().signal, left.id)
   const scheduled = (await invoke('create', {
     name: 'Ordinary schedule',
-    schedule: 'every 1d',
-    subscribers: [left.id],
+    trigger: { kind: 'schedule', every: '1d' },
+    action: { kind: 'wake', to: [`#${left.id}`] },
   })) as Automation
   const event = (await invoke('create', {
-    name: 'Escalation event',
-    event: { name: 'automations.escalated', where: { id: scheduled.id } },
-    subscribers: [right.id],
+    name: 'Event wake',
+    trigger: { kind: 'event', name: 'lineage.branched' },
+    action: { kind: 'wake', to: [`#${right.id}`] },
   })) as Automation
   await invoke('pause', { id: scheduled.id })
   await invoke('resume', { id: scheduled.id })
-  for (let i = 0; i < 7; i++) await invoke('run', { id: scheduled.id })
+  for (let i = 0; i < 3; i++) await invoke('run', { id: scheduled.id })
   await until(async () =>
     (await history(channel, left.id)).some(
-      (item) => item.type === 'other' && item.kind === 'automations.escalated',
-    ),
-  )
-  await until(async () =>
-    (await history(channel, right.id)).some(
       (item) => item.type === 'other' && item.kind === 'automations.fired',
     ),
   )
   const records = (await invoke('list', {})) as Automation[]
   expect(records.find((record) => record.id === scheduled.id)).toMatchObject({
-    fires: 6,
-    enabled: false,
+    fires: 3,
+    enabled: true,
   })
-  expect(records.find((record) => record.id === event.id)).toMatchObject({ fires: 1 })
+  expect(records.find((record) => record.id === event.id)).toMatchObject({ fires: 0 })
   expect(f.extensions.catalogue().missing).toEqual([])
   await expect(f.extensions.info.diagnostics()).resolves.toEqual([])
 })

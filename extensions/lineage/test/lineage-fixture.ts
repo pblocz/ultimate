@@ -7,12 +7,12 @@ import { estimateMessageTokens } from '@earendil-works/pi-ai/utils/estimate'
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
 import type { JsonValue } from '@earendil-works/chord/json'
 import { defineTask, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
-import type { ConversationId } from '@earendil-works/pi-durable'
+import type { ConversationDocToken, ConversationId, JsonObject } from '@earendil-works/pi-durable'
 import { afterAll } from 'vitest'
 import type { OpenHost, PreparedHost } from '@ultimate/server/harness.ts'
 import type { ConversationSummary } from '@ultimate/shared/protocol.ts'
 import { extensionHarness } from '@ultimate/test/extension-harness.ts'
-import { seedTally, temp } from '@ultimate/test/helpers.ts'
+import { seedHead, temp } from '@ultimate/test/helpers.ts'
 
 /**
  * The lineage tests run on the shared extension harness: the real extension manager loads every built-in extension and
@@ -28,6 +28,8 @@ export type FixtureHost = {
   home: string
   /** The conversation list the real backend serves extensions. */
   conversations: () => ConversationSummary[]
+  /** Find a loaded document by kind, as an extension's `host.doc(kind)` does. */
+  doc: (kind: string) => ConversationDocToken<JsonObject> | undefined
 }
 export type Hosted = {
   harness: OpenHost['harness']
@@ -55,11 +57,35 @@ export type FixtureOptions = {
 
 /**
  * The project extension that starts a branch through the lineage service, which the harness does not expose: the
- * `branch` tool needs it and no action starts a branch. The harness trusts the project, so it loads enabled; the
- * project sits outside the checkout, so the lineage contract comes in by its absolute path.
+ * `branch` tool needs it and no action starts a branch. It also defines the two documents lineage used to keep, so a
+ * test can give a project an old tally and check that nothing writes it any more. The harness trusts the project, so it
+ * loads enabled; the project sits outside the checkout, so the lineage contract comes in by its absolute path.
  */
 const branchProbe = `import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
+import { defineDoc } from '@earendil-works/pi-durable'
 import { LineageApi } from ${JSON.stringify(resolve('extensions/lineage/api.ts'))}
+
+export const Roots = defineDoc({
+  kind: 'lineage.roots',
+  checkpointWhen: () => false,
+  version: 1,
+  scope: 'conversation',
+  history: 'latest',
+  fork: 'initial',
+  initial: () => ({ roots: [1] }),
+})
+
+export const Tally = defineDoc({
+  kind: 'lineage.tally',
+  checkpointWhen: () => false,
+  version: 1,
+  scope: 'conversation',
+  history: 'latest',
+  fork: 'initial',
+  initial: () => ({ abstracts: {}, tokens: 0 }),
+})
+
+export const docs = [Roots, Tally]
 
 export const actions = {
   branch: (input, { host }) => host.need(LineageApi).branch(input, BACKGROUND_CONTEXT),
@@ -108,6 +134,7 @@ export async function fixture(options: FixtureOptions = {}) {
       userHome: home,
       home,
       conversations: () => opened.conversations(),
+      doc: opened.extensions.doc,
     },
     async call(name: string, action: string, args: unknown = {}) {
       try {
@@ -147,14 +174,17 @@ export function section(server: Server | Hosted, id: ConversationId) {
 const defaultSettings = { summaryModel: 'unavailable/test' }
 
 /**
- * A fixture whose provider answers lineage summaries with LINEAGE SUMMARY (or waits on `gate.condense`) and everything
- * else with the last user text echoed; `requests` keeps every conversation request's messages, `condensed` every
- * summary prompt.
+ * A fixture whose provider answers lineage summaries with LINEAGE SUMMARY (or waits on `gate.condense`), memory
+ * distillation with an empty batch, one-shot summaries with a fixed summary, and everything else with the last user
+ * text echoed; `requests` keeps every conversation request's messages, `condensed` every compaction prompt,
+ * `distilled` every distillation input and `summaries` every summary request.
  */
 export async function echoFixture(options: Omit<FixtureOptions, 'route'> = {}) {
   const state = {
     requests: [] as Message[][],
     condensed: [] as string[],
+    distilled: [] as string[],
+    summaries: [] as { system: string; input: string }[],
     gate: {} as { condense?: Promise<void> },
   }
   const route = (faux: FauxProviderHandle): FauxResponseFactory => {
@@ -165,6 +195,21 @@ export async function echoFixture(options: Omit<FixtureOptions, 'route'> = {}) {
         state.condensed.push(textOf(first.content))
         await state.gate.condense
         return fauxAssistantMessage(`LINEAGE SUMMARY of ${textOf(first.content).slice(0, 40)}`)
+      }
+      if (textOf(system.content).startsWith('You keep a software project')) {
+        state.distilled.push(textOf(first.content))
+        return fauxAssistantMessage('{"ops":[]}')
+      }
+      if (/"(activity|title)"/.test(textOf(system.content))) {
+        state.summaries.push({ system: textOf(system.content), input: textOf(first.content) })
+        return fauxAssistantMessage(
+          JSON.stringify({
+            activity: 'Worked on the sidebar.',
+            title: 'Polish the sidebar',
+            summary: 'It polishes the sidebar.',
+            feature: 'Sidebar',
+          }),
+        )
       }
       state.requests.push([...transcript.messages])
       const final = transcript.messages.at(-1)!
@@ -230,7 +275,7 @@ export async function notifyFixture(options: Omit<FixtureOptions, 'route'> = {})
 /** Start a branch from `args.from`, as the `branch` tool does. */
 export async function branchFrom(server: Server, args: Record<string, unknown>) {
   // An empty first conversation is a root that read nothing yet; one with history stays an ordinary root.
-  if (args.from === 1) await seedTally(server.harness)
+  if (args.from === 1) await seedHead(server.harness)
   const { result, error } = await server.call('lineage-probe', 'branch', args)
   if (error) throw new Error(error)
   return (result as { id: ConversationId }).id

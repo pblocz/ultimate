@@ -13,12 +13,12 @@ import type { ConversationId } from '@earendil-works/pi-durable'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import { context } from '@ultimate/server/harness.ts'
 import { Metadata } from '@ultimate/server/metadata.ts'
-import { Branch, Roots } from '@ultimate/ext/lineage/api.ts'
+import { Branch } from '@ultimate/ext/lineage/api.ts'
 import { Started } from '@ultimate/ext/messages/api.ts'
 import { Side } from '@ultimate/ext/side-chat/server.ts'
 import { Standing, Subagents } from '@ultimate/ext/subagents/api.ts'
 import { Workspaces } from '@ultimate/ext/workspaces/workspaces.ts'
-import { fauxServer, post, seedTally, sourceCopy, temp, until } from '@ultimate/test/helpers.ts'
+import { fauxServer, post, seedHead, sourceCopy, temp, until } from '@ultimate/test/helpers.ts'
 
 let ultimateRoot: string
 beforeAll(async () => {
@@ -78,10 +78,7 @@ async function fixture({
   }
   server.host.faux!.setResponses([route])
   // The project's one tree, which branches fork from.
-  await seedTally(server.harness)
-  await server.harness.commit(async (tx) => {
-    ;(await tx.doc(Roots, ROOT_CONVERSATION_ID)).roots = [ROOT_CONVERSATION_ID]
-  }, context)
+  await seedHead(server.harness)
   const opened = standing
     ? await post(server, '/api/extensions/subagents/actions/standing', {
         args: { name: 'ultimate' },
@@ -109,18 +106,23 @@ async function fixture({
 const startedBy = (f: Awaited<ReturnType<typeof fixture>>, id: number) =>
   f.server.harness.snapshot(Started, id as ConversationId, context).then((started) => started?.by)
 
-/** The line the root's model reads about branch `id`. */
-const tallyLine = (f: Awaited<ReturnType<typeof fixture>>, id: number) =>
+/** The display-only marker of branch `id`, in conversation `where`. */
+const markerIn = (f: Awaited<ReturnType<typeof fixture>>, where: number, id: number) =>
   f.server.harness.commit(async (tx) => {
     const entries = (
-      await tx.scanEntries({ conversationId: ROOT_CONVERSATION_ID, order: 'ascending' }, 1000)
+      await tx.scanEntries({ conversationId: where as ConversationId, order: 'ascending' }, 1000)
     ).items
-    const entry = entries.find(
+    return entries.find(
       (item) =>
         item.kind === 'lineage.branched' && (item.data as { branch?: number }).branch === id,
     )
-    return textOf(entry?.model?.[0]?.content)
   }, context)
+
+/** The conversation branch `id` forked. */
+const branchSource = (f: Awaited<ReturnType<typeof fixture>>, id: number) =>
+  f.server.harness
+    .snapshot(Branch, id as ConversationId, context)
+    .then((state) => state?.branch?.from)
 
 /** The number of stored conversations. */
 const conversationCount = async (f: Awaited<ReturnType<typeof fixture>>) =>
@@ -238,7 +240,8 @@ it('starts a branch for the conversation `starter` names, and for the main conve
   expect(started.data.error).toBeUndefined()
   const id = started.data.result.id as number
   expect(await startedBy(f, id)).toBe(other)
-  expect(await tallyLine(f, id)).toContain(`started by #${other} from`)
+  expect(await branchSource(f, id)).toBe(other)
+  expect(await markerIn(f, other, id)).toBeDefined()
 
   const fromSide = await f.action('startBranch', { text: 'For a side chat', starter: side })
   expect(fromSide.data.error).toBeUndefined()
@@ -300,9 +303,10 @@ it('links a branch started without `starter` to @ultimate, whichever conversatio
   expect(f.server.conversations().find((conversation) => conversation.id === id)?.branchOf).toEqual(
     expect.objectContaining({ conversationId: ROOT_CONVERSATION_ID }),
   )
-  // The tally names only a starter the call gave.
-  expect(await tallyLine(f, id)).not.toContain('started by')
-  expect(await tallyLine(f, caller)).toContain(`started by #${f.main} (@ultimate) from`)
+  // Each branch leaves its marker in the conversation it forked.
+  expect(await branchSource(f, id)).toBe(ROOT_CONVERSATION_ID)
+  expect(await markerIn(f, ROOT_CONVERSATION_ID, id)).toBeDefined()
+  expect(await markerIn(f, f.main, caller)).toBeDefined()
 
   // The defaults do not read the call's conversation either.
   const own = await f.action('branchDefaults', {})
@@ -334,7 +338,7 @@ it.each([
     expect(started.data.error).toBeUndefined()
     const id = started.data.result.id as number
     expect(await startedBy(f, id)).toBeUndefined()
-    expect(await tallyLine(f, id)).not.toContain('started by')
+    expect(await markerIn(f, ROOT_CONVERSATION_ID, id)).toBeDefined()
     await (await f.server.harness.conversation(id as ConversationId, context))!.waitForIdle(context)
     expect(await f.users(id)).toEqual(['On its own'])
     expect(await conversationCount(f)).toBe(before + 1)

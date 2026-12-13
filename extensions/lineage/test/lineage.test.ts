@@ -1,71 +1,37 @@
 import { LiveDoc, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
+import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
 import type { ConversationId } from '@earendil-works/pi-durable'
 import { expect, it } from 'vitest'
-import { compareLinks, leaveNote, rootOf, Tally } from '../server.ts'
-import { Branch, Branched, Roots } from '../api.ts'
+import { compareLinks, leaveNote } from '../server.ts'
+import { applyMemoryOps } from '../memory.ts'
+import { Branch, Branched } from '../api.ts'
+import { SubmissionLanded } from '@ultimate/ext/workspaces/api.ts'
 import { Summaries } from '@ultimate/ext/conversations/summary.ts'
 import { Compacted } from '@ultimate/ext/conversations/refs.ts'
 import { Started as AgentStarted } from '@ultimate/ext/subagents/api.ts'
-import { defineExtension } from '@earendil-works/pi-durable'
+import { defineExtension, defineTask } from '@earendil-works/pi-durable'
 import { context } from '@ultimate/server/harness.ts'
 import { Metadata } from '@ultimate/server/metadata.ts'
 import { emit, EventLog } from '@ultimate/server/events.ts'
-import { eventHost, seedTally, until } from '@ultimate/test/helpers.ts'
+import { eventHost, seedHead, until } from '@ultimate/test/helpers.ts'
 import {
-  anchor,
   branchFrom,
   echoFixture,
   said,
-  second,
   section,
   servers,
   settled,
-  tallyTokens,
   textOf,
 } from './lineage-fixture.ts'
 import type { Server } from './lineage-fixture.ts'
 
-it.concurrent('unlists a root that never became a tally, never a tally or the last root', async () => {
-  const { server } = await echoFixture()
-  const create = async () =>
-    (await server.harness.createConversation({ ownership: { kind: 'ownerless' } }, context)).id
-  const [plain, tally, last] = [await create(), await create(), await create()]
-  await server.harness.commit(async (tx) => {
-    ;(await tx.doc(Roots, ROOT_CONVERSATION_ID)).roots.push(plain, tally)
-    await tx.appendEntry(plain, {
-      kind: 'pi.user',
-      model: [{ role: 'user', content: 'An old chat', timestamp: 1 }],
-    })
-  }, context)
-  await seedTally(server.harness, tally)
-  await branchFrom(server, { from: tally, prompt: 'Work on it' })
-  const stale = await branchFrom(server, { from: plain, prompt: 'Stale work' })
-  const unlist = async (id: number) => await server.call('lineage', 'unlist', { id })
-
-  expect((await unlist(tally)).error).toBe(
-    `#${tally} is a tally; only a root that never became one can be unlisted`,
-  )
-  expect((await unlist(plain)).result).toEqual({ roots: [1, tally] })
-  expect((await unlist(plain)).error).toBe(`#${plain} is not a listed root`)
-  // Its branch now belongs to no tree.
-  expect(await rootOf({ harness: () => server.harness }, stale, context)).toBeUndefined()
-
-  await server.harness.commit(async (tx) => {
-    ;(await tx.doc(Roots, ROOT_CONVERSATION_ID)).roots = [last]
-  }, context)
-  expect((await unlist(last)).error).toBe(`#${last} is the last root`)
-})
-
-it.concurrent("lists a root's newest landings, notes, branches and compactions, and compacts only a tally", async () => {
+it.concurrent("lists the project's newest landings, notes and branches, and compacts a conversation", async () => {
   const { server } = await echoFixture()
   const call = (name: string, args: unknown) => server.call('lineage', name, args)
   const plain = (
     await server.harness.createConversation({ ownership: { kind: 'ownerless' } }, context)
   ).id
-  expect((await call('recent', { id: plain })).error).toBe(`#${plain} is not a listed root`)
-  expect((await call('compact', { id: 1 })).error).toBe('#1 is not a tally')
-
-  await seedTally(server.harness)
+  await seedHead(server.harness)
   // Enough older context that a compaction has something to summarize besides the recent entries it keeps.
   await server.harness.commit(async (tx) => {
     for (let n = 0; n < 12; n++)
@@ -77,19 +43,19 @@ it.concurrent("lists a root's newest landings, notes, branches and compactions, 
   const branch = await branchFrom(server, { from: 1, prompt: 'Polish the sidebar' })
   await settled(server, branch)
   await leaveNote({ harness: () => server.harness }, 1, 'Keep it quiet.', { from: branch })
-  await leaveNote({ harness: () => server.harness }, 'root', 'Landed abc1234', {
+  await leaveNote({ harness: () => server.harness }, 1, 'Landed abc1234', {
     from: branch,
     source: 'lander',
     data: {
       sha: 'abc1234def',
       base: '0123456789',
       feature: 'Sidebar',
-      title: 'Root row',
+      title: 'Project bar',
       // The lander conversation that landed it: its own row lists what it landed.
       lander: plain,
       commits: [
         { sha: 'abc1234', subject: 'Merge def5678 from #2 into main' },
-        { sha: 'def5678', subject: 'feat(lineage): give the root its own row' },
+        { sha: 'def5678', subject: 'feat(lineage): give the project its own bar' },
       ],
       more: 3,
     },
@@ -100,30 +66,28 @@ it.concurrent("lists a root's newest landings, notes, branches and compactions, 
     base: '0123456789',
     commits: 5,
     feature: 'Sidebar',
-    title: 'Root row',
+    title: 'Project bar',
     from: branch,
     lander: plain,
   }
   // The fixture's project has no GitHub origin: landings carry no compare link.
-  const recent = (await call('recent', { id: 1 })).result as { type: string; compare?: string }[]
+  const recent = (await call('recent', {})).result as { type: string; compare?: string }[]
   expect(recent).toMatchObject([
     landing,
     { type: 'note', from: branch, text: 'Keep it quiet.' },
     { type: 'branched', branch, intent: 'Polish the sidebar' },
   ])
   expect(recent[0].compare).toBeUndefined()
-  expect((await call('recent', { id: 1, limit: 1 })).result).toHaveLength(1)
-  expect((await call('recent', { id: 1, types: ['landed'] })).result).toMatchObject([landing])
-  expect((await call('recent', { id: 1, types: 'landed' })).error).toBe(
+  expect((await call('recent', { limit: 1 })).result).toHaveLength(1)
+  expect((await call('recent', { types: ['landed'] })).result).toMatchObject([landing])
+  expect((await call('recent', { types: 'landed' })).error).toBe(
     'types must be a list of event types',
   )
 
-  const { taskId } = (await call('compact', { id: 1 })).result as { taskId: number }
-  expect(typeof taskId).toBe('number')
+  await server.root.compact(undefined, context)
   await until(
     async () =>
-      ((await call('recent', { id: 1, limit: 1 })).result as { type: string }[])[0]?.type ===
-      'compacted',
+      ((await call('recent', { limit: 1 })).result as { type: string }[])[0]?.type === 'compacted',
   )
 
   // The branch started as an agent, and the compaction was announced once, after Pi's commit.
@@ -137,14 +101,14 @@ it.concurrent("lists a root's newest landings, notes, branches and compactions, 
       model: 'faux/faux-1',
     },
   ])
-  // Long fixture paths can push the branch over its own automatic compaction threshold; count only this root's.
-  const rootCompactions = async () =>
+  // Long fixture paths can push the branch over its own automatic compaction threshold; count only conversation 1's.
+  const compacted = async () =>
     (await log.recent({ events: [Compacted] })).filter(({ data }) => data.conversation === 1)
-  await until(async () => (await rootCompactions()).length === 1)
-  const [compacted] = await rootCompactions()
-  expect(compacted.data).toEqual({ conversation: 1, entry: expect.any(Number), reason: 'manual' })
+  await until(async () => (await compacted()).length === 1)
+  const [first] = await compacted()
+  expect(first.data).toEqual({ conversation: 1, entry: expect.any(Number), reason: 'manual' })
   await server.harness.waitForIdle(context)
-  expect(await rootCompactions()).toHaveLength(1)
+  expect(await compacted()).toHaveLength(1)
 })
 
 const landed = (entry: number, sha: string, base?: string) =>
@@ -201,18 +165,19 @@ it.concurrent('a late branched reaction leaves the title a branch chose since', 
   expect((await server.harness.snapshot(Metadata, id, context))?.title).toBe('Renamed sidebar')
 })
 
-it.concurrent('keeps a long prompt out of the tally: one intent line, the prompt in the branch', async () => {
+it.concurrent('keeps the whole prompt in the branch and one intent line in its marker', async () => {
   const { server, requests } = await echoFixture()
   const prompt =
     `Rework the sidebar\n\n${'Every detail of the plan goes here. '.repeat(200)}`.trim()
   const id = await branchFrom(server, { from: 1, prompt })
   await settled(server, id)
-  const node = (await server.root.context(context)).entries.findLast(
+  const marker = (await server.root.context(context)).entries.findLast(
     (entry) => entry.kind === 'lineage.branched',
   )!
-  const { at, intent } = node.data as { at: number; intent: string }
+  const { intent } = marker.data as { intent: string }
   expect(intent).toBe(`${prompt.replace(/\s+/g, ' ').slice(0, 79)}…`)
-  expect(textOf(node.model?.[0]?.content)).toBe(`#${id} started from #1/${at}: ${intent}`)
+  // The marker is for the reader: its model never sees it.
+  expect(marker.model).toBeUndefined()
   // The whole prompt is the branch's own first input, and its branch doc keeps it.
   const asked = requests.map((messages) =>
     textOf(messages.findLast((message) => message.role === 'user')?.content),
@@ -221,19 +186,18 @@ it.concurrent('keeps a long prompt out of the tally: one intent line, the prompt
   expect((await server.harness.snapshot(Branch, id, context))?.branch?.intent).toBe(prompt)
 })
 
-it.concurrent('a given title names the branch and its tally line until a summary renames it', async () => {
+it.concurrent('a given title names the branch and its marker until a summary renames it', async () => {
   const { server } = await echoFixture()
   const prompt =
     `Size: small, clear change.\n\n${'Every detail of the plan goes here. '.repeat(20)}`.trim()
   const id = await branchFrom(server, { from: 1, prompt, title: '  Branch\n titles  ' })
   await settled(server, id)
-  // The title, on one line, names the branch and its tally node; the prompt stays the branch's intent.
-  const node = (await server.root.context(context)).entries.findLast(
+  // The title, on one line, names the branch and its marker; the prompt stays the branch's intent.
+  const marker = (await server.root.context(context)).entries.findLast(
     (entry) => entry.kind === 'lineage.branched',
   )!
-  const { at } = node.data as { at: number }
-  expect(node.data).toEqual({ branch: id, at, intent: 'Branch titles' })
-  expect(textOf(node.model?.[0]?.content)).toBe(`#${id} started from #1/${at}: Branch titles`)
+  const { at } = marker.data as { at: number }
+  expect(marker.data).toEqual({ branch: id, at, intent: 'Branch titles' })
   expect((await server.harness.snapshot(Branch, id, context))?.branch?.intent).toBe(prompt)
   expect((await server.harness.snapshot(Metadata, id, context))?.title).toBe('Branch titles')
   // The given title counts as generated, which is what lets the summary replace it later (summary.ts).
@@ -246,7 +210,7 @@ it.concurrent('a given title names the branch and its tally line until a summary
   expect((await server.harness.snapshot(Metadata, long, context))?.title).toBe(`${'x'.repeat(59)}…`)
 })
 
-it.concurrent('writes the prompt node of a branch of a branch into the tree root and marks its source', async () => {
+it.concurrent('marks only the source of a branch of a branch, whose context starts at its prompt', async () => {
   const { server, requests } = await echoFixture()
   const first = await branchFrom(server, { from: 1, prompt: 'First line' })
   await settled(server, first)
@@ -256,63 +220,53 @@ it.concurrent('writes the prompt node of a branch of a branch into the tree root
   const nested = await branchFrom(server, { from: first, prompt: 'Go deeper' })
   await settled(server, nested)
 
-  const root = await server.root.context(context)
-  const node = root.entries.at(-1)!
-  expect(node.data).toEqual({ branch: nested, at: answer.id, intent: 'Go deeper', from: first })
-  expect(textOf(node.model?.[0]?.content)).toBe(
-    `#${nested} started from #${first}/${answer.id}: Go deeper`,
-  )
-  // The source keeps a display-only marker; its model never sees it.
+  // The source keeps one display-only marker; conversation 1 keeps only its own branch's marker.
   const source = await (await server.harness.conversation(first, context))!.context(context)
   const marker = source.entries.at(-1)!
   expect(marker.kind).toBe('lineage.branched')
   expect(marker.model).toBeUndefined()
   expect(marker.data).toEqual({ branch: nested, at: answer.id, intent: 'Go deeper' })
-  // The nested branch reads its source as it was at the fork (which forked before its own node), then its prompt once.
+  expect(
+    (await server.root.context(context)).entries.flatMap((entry) =>
+      entry.kind === 'lineage.branched' && entry.model === undefined
+        ? [(entry.data as { branch: number }).branch]
+        : [],
+    ),
+  ).toEqual([first])
+  // The nested branch starts from its own prompt: nothing it forked reaches its model.
   const request = requests.find(
     (messages) =>
       textOf(messages.findLast((message) => message.role === 'user')?.content) === 'Go deeper',
   )!
   expect(said(request).map(([, text]) => text)).toEqual([
-    `You are conversation #${first}.`,
-    'First line',
-    'echo First line',
     `You are conversation #${nested}.`,
     'Go deeper',
   ])
-  expect(await section(server, nested)).toContain(
-    `Branched from #${first} at entry ${answer.id} for: Go deeper\nRoot: #1.`,
-  )
 })
 
-it.concurrent('refuses inputs in a tally and keeps notes as writes', async () => {
+it.concurrent('runs turns in conversation 1 and keeps notes as writes', async () => {
   const { server } = await echoFixture()
   const first = await branchFrom(server, { from: 1, prompt: 'Start' })
   await settled(server, first)
-  await expect(server.root.submit({ type: 'input', content: 'Run here' }, context)).rejects.toThrow(
-    '#1 is a tally and runs no turns; ask @ultimate to start a branch',
-  )
+  // Conversation 1 is an ordinary conversation now: it accepts input and starts a run there.
+  const input = await server.root.submit({ type: 'input', content: 'Run here' }, context)
+  expect(input.id).toBeGreaterThan(0)
+  await server.harness.waitForIdle(context)
+  const view = await server.root.context(context)
+  const own = view.entries.filter((entry) => entry.conversationId === ROOT_CONVERSATION_ID)
+  expect(own.at(-1)!.model?.[0]).toMatchObject({ role: 'assistant' })
+  // A note is a write, placed without a run of its own.
   const note = server.host.registry.snapshot().extension('lineage')!.tools![0]
   await note.execute(
-    { to: 'root', text: 'Landed something.' },
+    { to: 1, text: 'Landed something.' },
     { conversationId: first } as Parameters<typeof note.execute>[1],
     context,
   )
-  const view = await server.root.context(context)
-  expect(view.entries.map((entry) => entry.kind)).toEqual([
-    'pi.reset',
-    'lineage.branched',
-    'lineage.note',
-  ])
+  const after = await server.root.context(context)
+  expect(after.entries.at(-1)!.kind).toBe('lineage.note')
   expect(
     (await server.harness.snapshot(LiveDoc, ROOT_CONVERSATION_ID, context))?.run,
   ).toBeUndefined()
-  // The note changed the tally's context, so its count follows.
-  await until(
-    async () =>
-      (await server.harness.snapshot(Tally, server.root.id, context))?.tokens ===
-      (await tallyTokens(server, server.root.id)),
-  )
 })
 
 it.concurrent('delivers a branch’s prompt once when the process stops before it is submitted', async () => {
@@ -338,7 +292,7 @@ it.concurrent('delivers a branch’s prompt once when the process stops before i
     (await (await server.harness.conversation(id, context))!.context(context)).entries.filter(
       (entry) => entry.conversationId === id,
     ),
-  ).toEqual([])
+  ).toMatchObject([{ kind: 'pi.reset' }])
   await server.close()
   servers.splice(servers.indexOf(server), 1)
 
@@ -365,10 +319,7 @@ it.concurrent('defaults a branch to its source’s configuration', async () => {
     { ownership: { kind: 'ownerless' }, agent: { model, thinkingLevel: 'high' } },
     context,
   )
-  await server.harness.commit(async (tx) => {
-    ;(await tx.doc(Roots, ROOT_CONVERSATION_ID)).roots.push(other.id)
-  }, context)
-  await seedTally(server.harness, other.id)
+  await seedHead(server.harness, other.id)
   // Without a choice, the branch keeps its source's configuration while its model has a login here.
   const agentOf = async (id: ConversationId) =>
     (await server.harness.conversation(id, context))!.agent(context)
@@ -377,79 +328,194 @@ it.concurrent('defaults a branch to its source’s configuration', async () => {
   await settled(server, followed)
 })
 
-it.concurrent('resolves the root per tree for notes, the prompt and compaction', async () => {
+it.concurrent('starts a branch from its prompt alone, with the memory read by tool', async () => {
+  const { server, requests } = await echoFixture()
+  // A project with a memory: a branch used to start from a brief of it.
+  await server.harness.commit(
+    (tx) =>
+      applyMemoryOps(tx, [
+        { op: 'add', slug: 'pnpm-only', kind: 'decision', line: 'Use pnpm', body: 'Never npm.' },
+      ]),
+    context,
+  )
+  const id = await branchFrom(server, { from: 1, prompt: 'Read the memory' })
+  await settled(server, id)
+  const request = requests.find(
+    (messages) =>
+      textOf(messages.findLast((message) => message.role === 'user')?.content) ===
+      'Read the memory',
+  )!
+  // Its context is its prompt and its instructions: no inherited entry, no memory brief.
+  expect(said(request).map(([role]) => role)).toEqual(['user', 'user'])
+  expect(said(request)[0][1]).toBe(`You are conversation #${id}.`)
+  expect(JSON.stringify(request)).not.toContain('project_memory')
+  // The prompt section names the source, points at `memory`, and holds no tally text.
+  const prompt = (await section(server, id))!
+  expect(prompt).toContain('Branched from #1 at entry')
+  expect(prompt).toContain('`memory {read: slug}`')
+  expect(prompt).not.toContain('tally')
+  expect(prompt).not.toContain('abstract')
+})
+
+it.concurrent('does not inherit an old tally into a branch of a project without memories', async () => {
+  const { server, requests } = await echoFixture()
+  const tallyDoc = server.host.doc('lineage.tally')
+  expect(tallyDoc).toBeDefined()
+  // The old tally, populated as the project had it: a branch node and an abstract it would have inherited.
+  await server.harness.commit(async (tx) => {
+    const tally = await tx.doc(tallyDoc!, ROOT_CONVERSATION_ID)
+    Object.assign(tally, {
+      abstracts: { 7: { anchor: 1, at: 1, text: 'Ask: old work' } },
+      since: 1,
+    })
+    await tx.appendEntry(ROOT_CONVERSATION_ID, {
+      kind: 'lineage.branched',
+      data: { branch: 7, at: 1, intent: 'Old work' },
+      model: [{ role: 'user', content: '#7 started from #1/1: Old work', timestamp: 1 }],
+    })
+  }, context)
+  const id = await branchFrom(server, { from: 1, prompt: 'Fresh work' })
+  await settled(server, id)
+  const request = requests.find(
+    (messages) =>
+      textOf(messages.findLast((message) => message.role === 'user')?.content) === 'Fresh work',
+  )!
+  expect(JSON.stringify(request)).not.toContain('Old work')
+  expect(JSON.stringify(request)).not.toContain('project_memory')
+  expect(said(request).map(([, text]) => text)).toEqual([
+    `You are conversation #${id}.`,
+    'Fresh work',
+  ])
+})
+
+it.concurrent('writes neither lineage.roots nor lineage.tally when a branch starts or lands', async () => {
   const { server } = await echoFixture()
-  server.host.registry.install(defineExtension({ name: 'lineage-test', tasks: [anchor] }))
-  const fork = async (from: ConversationId) => {
-    const conversation = (await server.harness.conversation(from, context))!
-    const at = await server.harness.commit(
-      async (tx) => (await tx.appendEntry(from, { kind: 'test.point', data: {} })).id,
+  const rootsDoc = server.host.doc('lineage.roots')!
+  const tallyDoc = server.host.doc('lineage.tally')!
+  const read = async () => {
+    const { entries } = await server.root.context(context)
+    return server.harness.commit(
+      async (tx) => ({
+        roots: JSON.stringify(await tx.doc(rootsDoc, ROOT_CONVERSATION_ID)),
+        tally: JSON.stringify(await tx.doc(tallyDoc, ROOT_CONVERSATION_ID)),
+        entries: entries.map((entry) => entry.id),
+      }),
       context,
     )
-    return (await conversation.fork(at, { ownership: { kind: 'ownerless' } }, context)).id
   }
-  const other = await second(server)
-  await server.harness.commit(async (tx) => {
-    ;(await tx.doc(Roots, ROOT_CONVERSATION_ID)).roots.push(other.id)
-  }, context)
-  const first = await fork(ROOT_CONVERSATION_ID)
-  const branch = await fork(other.id)
-  const nested = await fork(branch)
-  const subagent = await server.harness.commit(async (tx) => {
-    const owner = await tx.createTask(anchor, null, {
-      ownership: { kind: 'conversation' },
-      conversationId: nested,
-      background: true,
-    })
-    return (await tx.createConversation({ ownership: { kind: 'task', taskId: owner } })).id
-  }, context)
-  const outside = (
+  const before = await read()
+  const branch = await branchFrom(server, { from: 1, prompt: 'Land me' })
+  await settled(server, branch)
+  await until(async () => (await server.root.context(context)).entries.length > 0)
+  const started = await read()
+  expect(started.roots).toBe(before.roots)
+  expect(started.tally).toBe(before.tally)
+  // A landing writes neither document either: its note arrives in conversation 1.
+  await server.harness.commit(
+    (tx) =>
+      emit(tx, SubmissionLanded, {
+        submission: 'scope-probe',
+        conversationId: branch,
+        at: 3,
+        sha: 'abcdef0123',
+        base: '0123456789',
+        target: 'main',
+        lander: 2,
+        divergence: 'None',
+        title: 'Land me',
+        commits: [{ sha: 'abcdef0', subject: 'feat: land me' }],
+        commitCount: 1,
+        paths: ['landed.txt'],
+      }),
+    context,
+  )
+  await until(async () =>
+    (await server.root.context(context)).entries.some((entry) => entry.kind === 'lineage.note'),
+  )
+  const afterLanding = await read()
+  expect(afterLanding.roots).toBe(before.roots)
+  expect(afterLanding.tally).toBe(before.tally)
+})
+
+it.concurrent('forks a branch tool call before the message that made it and marks only its source', async () => {
+  const { server } = await echoFixture()
+  // The source's newest entry is the assistant message whose tool call starts the branch.
+  const source = (
     await server.harness.createConversation({ ownership: { kind: 'ownerless' } }, context)
   ).id
-
-  const note = server.host.registry.snapshot().extension('lineage')!.tools![0]
-  const send = (from: ConversationId) =>
-    note.execute(
-      { to: 'root', text: `from ${from}` },
-      { conversationId: from } as Parameters<typeof note.execute>[1],
-      context,
-    )
-  for (const from of [first, branch, nested, subagent]) await send(from)
-  const notes = async (id: ConversationId) =>
-    (await (await server.harness.conversation(id, context))!.context(context)).entries
-      .filter((entry) => entry.kind === 'lineage.note')
-      .map((entry) => (entry.data as { text: string }).text)
-  expect(await notes(ROOT_CONVERSATION_ID)).toEqual([`from ${first}`])
-  expect(await notes(other.id)).toEqual([`from ${branch}`, `from ${nested}`, `from ${subagent}`])
-  await expect(send(outside)).rejects.toThrow(`#${outside} has no root`)
-
-  expect(await section(server, nested)).toBe(
-    `Root: #${other.id}.\nZoom out when you need to: read any conversation, a root or a sibling, with codemode \`ultimate.entries(id)\` and \`ultimate.search(text)\`. Leave a \`note\` for a conversation your work affects.`,
-  )
-  expect(await section(server, outside)).not.toContain('Root:')
-  expect(await section(server, subagent)).toBeUndefined()
-  expect((await server.call('lineage', 'info', { id: subagent })).result).toEqual({
-    roots: [1, other.id],
-    root: other.id,
-  })
-  expect((await server.call('lineage', 'info', { id: outside })).result).toEqual({
-    roots: [1, other.id],
-  })
-
-  // The branch root compacts with the root focus, its branch with the branch focus.
-  for (const id of [other.id, branch])
-    await server.harness.commit(async (tx) => {
-      for (let n = 0; n < 8; n++)
-        await tx.appendEntry(id, {
-          kind: 'pi.user',
-          model: [{ role: 'user', content: `Part ${n} ${'word '.repeat(4000)}`, timestamp: n }],
+  const before = await server.harness.commit(async (tx) => {
+    await tx.appendEntry(source, {
+      kind: 'pi.user',
+      model: [{ role: 'user', content: 'Start a branch', timestamp: 1 }],
+    })
+    return (await tx.appendEntry(source, { kind: 'test.point', data: {} })).id
+  }, context)
+  const message = await server.harness.commit(
+    async (tx) =>
+      (
+        await tx.appendEntry(source, {
+          kind: 'pi.assistant',
+          model: [fauxAssistantMessage([fauxToolCall('branch', {})])],
         })
-    }, context)
-  const compacted = async (id: ConversationId) => {
-    const conversation = (await server.harness.conversation(id, context))!
-    await server.harness.waitForTask(await conversation.compact(undefined, context), context)
-    return textOf((await conversation.context(context)).entries[0].model?.[0]?.content)
-  }
-  expect(await compacted(other.id)).toContain('LINEAGE SUMMARY of This is the tally')
-  expect(await compacted(branch)).toContain('LINEAGE SUMMARY of This is a branch')
+      ).id,
+    context,
+  )
+  const tool = server.host.registry
+    .snapshot()
+    .extension('coding-workflow')!
+    .tools!.find((candidate) => candidate.name === 'branch')!
+  // A live task of its own, as the run that called the tool has: the tool records its receipts under it.
+  const holding = Promise.withResolvers<void>()
+  const hold = defineTask<null, { phase: 'wait' }, null>({
+    name: 'lineage-test.hold',
+    version: 1,
+    initial: () => ({ phase: 'wait' }),
+    phases: {
+      wait: async (_task, runtime, caller) => {
+        await holding.promise
+        return runtime.commit(
+          () => ({ status: 'terminal', outcome: { status: 'completed', result: null } }),
+          caller,
+        )
+      },
+    },
+    abort: (_task, runtime, caller) =>
+      runtime.commit(() => ({ status: 'terminal', outcome: { status: 'aborted' } }), caller),
+  })
+  server.host.registry.install(defineExtension({ name: 'lineage-test', tasks: [hold] }))
+  const task = await server.harness.commit(
+    (tx) =>
+      tx.createTask(hold, null, {
+        conversationId: source,
+        ownership: { kind: 'conversation' },
+        background: true,
+      }),
+    context,
+  )
+  const memos = new Map<string, unknown>()
+  const api = {
+    conversationId: source,
+    taskId: task,
+    callId: 'call-1',
+    memo: async (key: string, value?: unknown, ctx?: unknown) =>
+      ctx === undefined ? memos.get(key) : (memos.set(key, value), value),
+    commit: (change: Parameters<typeof server.harness.commit>[0]) =>
+      server.harness.commit(change, context),
+  } as unknown as Parameters<typeof tool.execute>[1]
+  const result = await tool.execute({ prompt: 'Work it', isolated: false }, api, context)
+  holding.resolve()
+  const id = Number(/#(\d+)/.exec(textOf(result.output))![1]) as ConversationId
+  expect(id).toBeGreaterThan(0)
+  const view = await (await server.harness.conversation(id, context))!.context(context)
+  // The branch stores nothing of the message that called the tool, and starts at the entry before it.
+  expect(view.entries.some((entry) => entry.id === message)).toBe(false)
+  expect(view.entries.some((entry) => entry.kind === 'pi.assistant')).toBe(false)
+  expect(view.entries.at(-1)).toMatchObject({ kind: 'pi.reset' })
+  // Only the source conversation gets the display-only marker.
+  const marker = (
+    await (await server.harness.conversation(source, context))!.context(context)
+  ).entries.at(-1)!
+  expect(marker.kind).toBe('lineage.branched')
+  expect(marker.model).toBeUndefined()
+  expect((marker.data as { at: number }).at).toBe(before)
 })

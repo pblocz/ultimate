@@ -68,7 +68,8 @@ function serial<T>(host: Pick<ExtensionHost, 'resource'>, work: () => Promise<T>
 const PASSIVE: Record<string, string[]> = {
   'ultimate.subagent-reporter': ['deliver', 'retry'],
   'ultimate.automation-scheduler': ['sleep'],
-  'ultimate.automation-run': ['deliver'],
+  'ultimate.automation-conversation': ['deliver'],
+  'ultimate.automation-delivery': ['deliver'],
   'conversations.release-after-turn': ['wait'],
   'board.delivery': ['deliver', 'open', 'reply'],
   'supercoordinator.branch-input': ['submit'],

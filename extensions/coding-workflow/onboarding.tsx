@@ -26,7 +26,8 @@ import {
   useTranscript,
 } from '@/sdk'
 import type { CommandContribution, EntryRecord, EntryRenderer, Provision } from '@/sdk'
-import { MemoryDoc, useRoots } from '@ultimate/ext/lineage/ui.tsx'
+import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
+import { MemoryDoc } from '@ultimate/ext/lineage/ui.tsx'
 import {
   DismissAction,
   firstRunDialog,
@@ -202,9 +203,9 @@ export function StartComposer({ core, dock }: { core: ReactNode; dock?: boolean 
 }
 
 function StartHere({ dock }: { dock?: boolean }) {
-  const root = useRoots()?.[0]
+  const root = ROOT_CONVERSATION_ID
   const starts = useDocOf(1, StartsDoc)
-  const memories = useDocOf(root ?? 1, MemoryDoc)
+  const memories = useDocOf(ROOT_CONVERSATION_ID, MemoryDoc)
   const project = useSystem()?.project.name
   const status = useAction(StatusAction).data
   // @ultimate's model, as Get ready checks it: without a login and an available model, setup opens Get ready first.
@@ -216,7 +217,7 @@ function StartHere({ dock }: { dock?: boolean }) {
   const [, openGetReady] = useDialog(firstRunDialog)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string>()
-  if (root === undefined || starts === undefined || memories === undefined || !status) return null
+  if (starts === undefined || memories === undefined || !status) return null
   if (status.off || starts?.dismissed || onboarded(starts?.roots[String(root)], memories))
     return null
   const run = async (action: () => Promise<unknown>) => {

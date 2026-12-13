@@ -1,6 +1,8 @@
 /** The coding project tree, branch rows, and coding onboarding. */
+import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import { ComposerModes, defineWebExtension, LandingMark, provide } from '@/sdk'
 import { ModelTargetPoint } from '@ultimate/ext/models/ui.tsx'
+import { Unlisted } from '@ultimate/ext/sidebar/ui.tsx'
 import { BranchFolderPicker, useBranchMode, useBranchTarget } from './branchmode.tsx'
 import { useLandingMark } from './landing-mark.tsx'
 import {
@@ -11,6 +13,9 @@ import {
   StartComposer,
 } from './onboarding.tsx'
 import { Conversations, Seen } from './sidebar.tsx'
+
+/** The project's keeper conversation, which no sidebar list shows: the project bar stands for it. */
+const keeperRows = new Set([ROOT_CONVERSATION_ID])
 
 export default defineWebExtension({
   composer: StartComposer,
@@ -26,6 +31,7 @@ export default defineWebExtension({
     provide(ComposerModes, useBranchMode),
     provide(LandingMark, useLandingMark),
     provide(ModelTargetPoint, useBranchTarget),
+    provide(Unlisted, () => keeperRows),
   ],
   commands: onboardingCommands,
 })

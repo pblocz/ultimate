@@ -5,18 +5,10 @@ import { fauxAssistantMessage, fauxProvider } from '@earendil-works/pi-ai/provid
 import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { ConversationId } from '@earendil-works/pi-durable'
-import { Roots } from '@ultimate/ext/lineage/api.ts'
 import { Started } from '@ultimate/ext/messages/api.ts'
 import { Standing } from '@ultimate/ext/subagents/api.ts'
 import { context } from '@ultimate/server/harness.ts'
-import {
-  fauxServer,
-  post,
-  removeTemp,
-  seedTally,
-  sourceCopy,
-  temp,
-} from '@ultimate/test/helpers.ts'
+import { fauxServer, post, removeTemp, seedHead, sourceCopy, temp } from '@ultimate/test/helpers.ts'
 
 const servers: Awaited<ReturnType<typeof fauxServer>>[] = []
 const homes: string[] = []
@@ -53,10 +45,7 @@ it('links a branch started with no starter to the bound @ultimate conversation, 
     return fauxAssistantMessage('Answered')
   }
   server.host.faux!.setResponses([route])
-  await seedTally(server.harness)
-  await server.harness.commit(async (tx) => {
-    ;(await tx.doc(Roots, ROOT_CONVERSATION_ID)).roots = [ROOT_CONVERSATION_ID]
-  }, context)
+  await seedHead(server.harness)
   const start = async (text: string) => {
     const started = await post(server, '/api/extensions/coding-workflow/actions/startBranch', {
       args: { text },

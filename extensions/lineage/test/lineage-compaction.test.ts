@@ -2,9 +2,8 @@ import { expect, it } from 'vitest'
 import type { SimpleStreamOptions } from '@earendil-works/pi-ai'
 import { fauxAssistantMessage } from '@earendil-works/pi-ai/providers/faux'
 import { ProviderDoc, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
-import type { TaskId } from '@earendil-works/pi-durable'
 import { context } from '@ultimate/server/harness.ts'
-import { seedTally } from '@ultimate/test/helpers.ts'
+import { seedHead } from '@ultimate/test/helpers.ts'
 import { fixture } from './lineage-fixture.ts'
 
 /**
@@ -16,7 +15,7 @@ it('carries the conversation session on the pre-compaction summary', async () =>
   const { server } = await fixture()
   try {
     const id = ROOT_CONVERSATION_ID
-    await seedTally(server.harness)
+    await seedHead(server.harness)
     const session = (await server.harness.snapshot(ProviderDoc, id, context))!.sessionId
     await server.harness.commit(async (tx) => {
       for (let n = 0; n < 8; n++)
@@ -29,12 +28,11 @@ it('carries the conversation session on the pre-compaction summary', async () =>
     server.host.faux!.setResponses([
       async (_transcript, options) => {
         asked.push(options)
-        return fauxAssistantMessage('Pre-compaction summary of the tally.')
+        return fauxAssistantMessage('Pre-compaction summary of the project.')
       },
     ])
     const before = server.host.faux!.state.callCount
-    const compact = await server.call('lineage', 'compact', { id })
-    const { taskId } = compact.result as { taskId: TaskId }
+    const taskId = await server.root.compact(undefined, context)
     expect((await server.harness.waitForTask(taskId, context)).state.outcome.status).toBe(
       'completed',
     )
@@ -46,7 +44,7 @@ it('carries the conversation session on the pre-compaction summary', async () =>
     expect(asked[0]?.cacheRetention).toBe('none')
     // The request that carried the session is the one whose answer the compaction placed.
     expect(JSON.stringify((await server.root.context(context)).messages)).toContain(
-      'Pre-compaction summary of the tally.',
+      'Pre-compaction summary of the project.',
     )
   } finally {
     await server.close()

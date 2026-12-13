@@ -1,14 +1,14 @@
-import type { RootEvent } from '@ultimate/ext/lineage/types.ts'
+import type { ProjectEvent } from '@ultimate/ext/lineage/types.ts'
 
-/** A landing note of root `root`. */
-export type Landing = Extract<RootEvent, { type: 'landed' }> & { root: number }
+/** A landing note of the project's keeper conversation. */
+export type Landing = Extract<ProjectEvent, { type: 'landed' }>
 
 /** Landings of one feature (or one untagged title), newest first. */
 export type LandingGroup = { label: string; feature?: string; landings: Landing[] }
 
 /**
  * The landings lander `lander` made, newest first. A landing whose note recorded no lander belongs to no lander's list:
- * it stays in the root's notes, which History and the landing cards show.
+ * the note card of conversation 1 still shows it.
  */
 export function landingsOf(landings: readonly Landing[], lander: number): Landing[] {
   return landings.filter((landing) => landing.lander === lander)

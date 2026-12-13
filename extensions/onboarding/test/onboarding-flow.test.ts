@@ -18,7 +18,6 @@ import { expect, it } from 'vitest'
 import { Memory } from '@ultimate/ext/lineage/memory.ts'
 import { Messages } from '@ultimate/ext/messages/api.ts'
 import { Family } from '@ultimate/ext/models/api.ts'
-import { Tally } from '@ultimate/ext/lineage/server.ts'
 import { Starts } from '../api.ts'
 import { context } from '@ultimate/server/harness.ts'
 import {
@@ -71,7 +70,6 @@ function onboarding(project: string): FauxResponseFactory {
         : call('read', { path: join(project, 'README.md') })
     if (last.role === 'toolResult' && last.toolName === 'read')
       return call('remember', {
-        root: 1,
         ops: [
           {
             op: 'add',
@@ -95,7 +93,7 @@ function onboarding(project: string): FauxResponseFactory {
       last.role === 'user' &&
       since.some((message) => message.role === 'toolResult' && message.toolName === 'remember')
     )
-      return call('branch', { root: 1, prompt: said, isolated: false })
+      return call('branch', { prompt: said, isolated: false })
     return fauxAssistantMessage('Waiting.')
   }
 }
@@ -283,21 +281,15 @@ it('onboards a fresh project once: its facts, the setup choices, the README, the
         (message) => message.from === id && message.text === 'Explore a first feature',
       )
     await until(async () => (await branchMessage())?.state === 'delivered')
-    // The first branch makes the root a tally and starts from the memory brief.
-    const task = (await branchMessage())!
-    expect(task.reply).toBe(false)
-    const branch = task.to as ConversationId
-    expect(
-      (await server.harness.snapshot(Tally, ROOT_CONVERSATION_ID, context))?.since,
-    ).toBeDefined()
+    // The branch started from its own prompt: no memory brief reaches its model any more.
+    const branch = (await branchMessage())!.to as ConversationId
     const branchConversation = (await server.harness.conversation(branch, context))!
-    const brief = (await branchConversation.context(context)).messages.find(
+    const asked = (await branchConversation.context(context)).messages.filter(
       (message) => message.role === 'user',
     )
-    expect(JSON.stringify(brief)).toContain('<project_memory root=\\"#1\\">')
-    expect(JSON.stringify(brief)).toContain('user-instructions')
+    expect(JSON.stringify(asked)).toContain('Explore a first feature')
+    expect(JSON.stringify(asked)).not.toContain('project_memory')
     await branchConversation.waitForIdle(context)
-
     expect(await tools()).not.toContain('setup')
     await mkdir(join(home, '.ultimate/agents'), { recursive: true })
     await writeFile(
@@ -359,7 +351,7 @@ it("starts the first branch on Get ready's model and thinking level, not on the 
     faux.appendResponses([answer])
     const last = transcript.messages.findLast((message) => message.role !== 'system')!
     return last.role === 'user' && text(last.content) === 'Build it'
-      ? call('branch', { root: 1, prompt: 'Build it', isolated: false })
+      ? call('branch', { prompt: 'Build it', isolated: false })
       : fauxAssistantMessage('Done.')
   }
   try {

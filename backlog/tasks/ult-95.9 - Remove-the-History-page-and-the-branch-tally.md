@@ -4,7 +4,7 @@ title: Remove the History page and the branch tally
 status: In progress
 assignee: []
 created_date: '2026-12-12T02:25:50Z'
-updated_date: '2026-12-12T22:52:18Z'
+updated_date: '2026-12-13T01:19:32Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -118,6 +118,20 @@ Conversation 1 keeps the project's memory and its landing notes, but no page rea
 - The `note` tool takes a conversation id only; `'root'` goes with the roots.
 - The memory bar's tooltip keeps the counts by kind, which the Memory row showed.
 - The `Unsummarized` point and its provider go, because no conversation is left unsummarized.
+
+**Files, amended after the scope change the user approved on 2026-12-13 in #156725 (answer card 1971).** Removing the tally forced the files below; the user approved every one of them.
+
+- `extensions/recall/server.ts`, `extensions/recall/types.ts`, `extensions/recall/test/recall.test.ts`, `extensions/recall/README.md`: the recalled entry lost its root, and `memoriesOf` takes no id.
+
+- `extensions/messages/addresses.ts`: it no longer calls `validateRecipient`, the point that went with the tally.
+
+- `extensions/sidebar/README.md`, `extensions/onboarding/README.md`, `extensions/workspaces/README.md`: prose that named a root.
+
+- `docs/extensions/events.md`, `docs/extensions/core-tier.md`, `docs/extensions/slots.md`, `docs/extensions/contracts.md`, `docs/settings.md`, `docs/subagents.md`: pages that described the removed documents, points and events.
+
+- `extensions/backlog/test/e2e/branch-task.test.ts`, `extensions/backlog/test/e2e/landing-audit.test.ts`, `extensions/supercoordinator/test/e2e/branch-starter.test.ts`, `extensions/workspaces/test/e2e/workspaces-integration.test.ts`: they seeded the deleted Roots document, and one passed 'root' to `leaveNote`.
+
+- `extensions/recall`, `extensions/messages`, `extensions/sidebar`, `extensions/supercoordinator`, `extensions/workspaces`, `extensions/backlog`, `extensions/onboarding`.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -151,4 +165,22 @@ Refinement in progress, #147986. Draft fixes from the review of ULT-95.9:
 Amendments approved by the user on 2026-12-12 in #147986 (card 1925).
 
 Refinement review: The task description now matches the approved prompt-only start. The first model request covers the old fallback when a project has no memories. The summary check exercises real lineage and observes both the request and any new abstract entry. The tally check exercises the former write path and looks for new writes; the old history check is separate. The UI checks separate appearance from message submission and the Memory click. The memory schema check is separate from the regression for memory in conversation 1. The user approved adding `docs/extensions/renderers.md` only for the obsolete History banner example. No design decision, dependency, milestone, or status changed.
+
+Scope change approved by the user on 2026-12-13 in #156725 (answer card 1971).
+
+Removing the tally forced files that the plan's Files list does not name. The user approved every one of them, and approved the evidence recorded for criteria 3, 4, 17 and 18:
+
+- `extensions/recall/`: `server.ts`, `types.ts`, `test/recall.test.ts` and `README.md`. The recalled entry lost its `root`, and `memoriesOf` takes no id.
+- `extensions/messages/addresses.ts`: it no longer calls `validateRecipient`, the point that went with the tally.
+- `extensions/sidebar/README.md`, `extensions/onboarding/README.md`, `extensions/workspaces/README.md`: prose that named a root.
+- `docs/extensions/events.md`, `docs/extensions/core-tier.md`, `docs/extensions/slots.md`, `docs/extensions/contracts.md`, `docs/settings.md`, `docs/subagents.md`: pages that described the removed documents, points and events.
+- `extensions/backlog/test/e2e/branch-task.test.ts`, `extensions/backlog/test/e2e/landing-audit.test.ts`, `extensions/supercoordinator/test/e2e/branch-starter.test.ts`, `extensions/workspaces/test/e2e/workspaces-integration.test.ts`: they seeded the deleted `Roots` document, and one passed `'root'` to `leaveNote`.
+
+Criterion 3 is proved by the mechanism and the browser check: `extensions/coding-workflow/web.tsx` provides conversation 1 through the sidebar's `sidebar.unlisted` point, and `topLevelRows` filters that set before the In flight, Earlier and Concluded lists are built. The browser check of the checkout's own server shows no row for #1.
+
+Criterion 4 is a regression that the code shows: `openBranches` in `extensions/coding-workflow/sidebar.tsx` filters every listed top-level branch by `inFlight` and `stillOpen` and never reads its source, so hiding the source cannot remove the branch from In flight.
+
+Criterion 17: no commit deletes an entry. Read with `ultimate.entries(1)` after the change, entries 166587, 166539, 163612 and 159799 are still there.
+
+Criterion 18: `activityEvents` in `extensions/activity/feed.tsx` no longer contains `Rooted`, so a stored `lineage.rooted` event matches no token and builds no row.
 <!-- SECTION:NOTES:END -->

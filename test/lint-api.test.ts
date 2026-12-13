@@ -243,12 +243,12 @@ it("allows browser code another extension's ui.tsx at runtime and its api.ts or 
   const source = `import { ConversationRef, OverviewDoc } from '../conversations/ui.tsx'
 import type { WorkspaceService } from '../workspaces/api.ts'
 import type { MessagesData } from '../messages/refs.ts'
-import type { Plan } from '../automations/form.tsx'
+import type { AutomationForm } from '../automations/form.tsx'
 import { LogDoc } from './refs.ts'
 import { useWorkspaces } from '../workspaces/data.tsx'
 import { WorkspacesApi } from '../workspaces/api.ts'
 import { MessagesDoc } from '../messages/refs.ts'
-export { TaskChip } from '../automations/chip.tsx'`
+export { Chip } from '../automations/chip.tsx'`
   expect(lint('api-only-imports', 'extensions/echo/web.tsx', source)).toEqual([
     browserMessage('workspaces/data.tsx'),
     browserMessage('workspaces/api.ts'),
@@ -265,8 +265,8 @@ it('keeps a core-tier extension to core-tier imports, runtime and type alike, an
   const source = `import { LineageApi } from '../lineage/api.ts'
 import type { MessagesData } from '../messages/refs.ts'
 import { usePhase } from '../phase/ui.tsx'
-import type { TaskLink } from '../automations/refs.ts'
-export { TaskChip } from '../automations/chip.tsx'
+import type { Automation } from '../automations/refs.ts'
+export { Chip } from '../automations/chip.tsx'
 import { git } from '../../lib/git.ts'
 const later = () => import('../questions/web.tsx')`
   expect(lint('core-tier-deps', 'extensions/conversations/rows.tsx', source)).toEqual([
@@ -292,7 +292,7 @@ const later = () => import('@ultimate/ext/questions/server.ts')`
     'echo imports questions/server.ts at runtime; reach questions through its api.ts (a service, document or event token), import types with `import type`, or move a pure helper to lib/.',
   ])
   const core = `import { LineageApi } from '@ultimate/ext/lineage/api.ts'
-import type { TaskLink } from '@ultimate/ext/automations/refs.ts'`
+import type { Automation } from '@ultimate/ext/automations/refs.ts'`
   expect(lint('core-tier-deps', 'extensions/conversations/rows.tsx', core)).toEqual([
     coreMessage('lineage'),
     coreMessage('automations'),

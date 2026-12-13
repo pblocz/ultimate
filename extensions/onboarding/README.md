@@ -16,7 +16,7 @@ logged out. Continue saves the pre-selection, or a model picked in the dialog, a
 thinking high (the models extension's `setDefault`), so new conversations start on it; a
 configured default is only replaced by a pick made in the dialog. ⌘K **Get ready…** opens it
 again whatever the recorded state, e.g. on a preview (which has its own copy of `onboarding.json`); its
-Continue starts onboarding once per root, as above. Continue waits for both, then records `firstRunDone`. When a `SetupWorkflow` provider is present, it also starts
+Continue starts onboarding once per keeper conversation, as above. Continue waits for both, then records `firstRunDone`. When a `SetupWorkflow` provider is present, it also starts
 onboarding with @ultimate through `onDone`;
 there is no second page. Escape or the close button records completion without changing settings. Closing returns
 focus to the composer. An automated browser (`navigator.webdriver`) does not get this dialog.
@@ -38,25 +38,25 @@ names and user-only checks and call `onboarding.workflow`. Without a provider th
 available: enable the coding-workflow extension" before they change state, and Get ready only applies its settings.
 
 Continue on Get ready, or **Set up with @ultimate** on the Start here card, calls the user-only action
-`start { root?, instructions? }` and opens @ultimate's standing conversation. An omitted root resolves to the shown
-conversation's tree, or conversation 1. The optional focus is passed verbatim as instructions. The action submits a
-quiet `onboarding.start` input with `{ root, instructions?, facts }`: project name/path, first-run state, undecided
-project setup, Git isolation reason (if any), root id and emptiness. Model text names the event, lists those facts
-and preserves the instructions. Request id `onboarding:<root>` ensures one input per root; repeated calls return
-`{ id }` without sending again: the root conversation's `onboarding.starts` document maps roots to that standing id.
+`start { root?, instructions? }` and opens @ultimate's standing conversation. The state is keyed on conversation 1,
+the project's keeper, and `root` defaults to it. The optional focus is passed verbatim as instructions. The action
+submits a quiet `onboarding.start` input with `{ root, instructions?, facts }`: project name/path, first-run state,
+undecided project setup, Git isolation reason (if any), keeper id and whether it is empty. Model text names the event,
+lists those facts and preserves the instructions. Request id `onboarding:<root>` ensures one input per keeper
+conversation; repeated calls return `{ id }` without sending again: the `onboarding.starts` document on conversation 1
+maps that keeper to its standing conversation.
 A start whose run failed before answering (`no_model`, or a `model_error` such as an expired login) has not begun:
 while @ultimate is idle, its newest run failed that way and nothing since the start was answered (a message typed
 meanwhile may have failed too), a repeated call continues it instead, checked and admitted in one commit, so two calls
 start one run. Once @ultimate answered anything after the start, onboarding is under way and a call sends nothing.
 
 Start here is a card above @ultimate's composer (`coding-workflow/onboarding.tsx`, through the SDK's `composer` renderer) until
-onboarding has run for the project's root: `onboarding.starts` names the root, or the root carries memories (set up long
-ago; `onboarded.ts`). Its one button, **Set up with @ultimate**, calls `start { root }`,
-like Get ready's Continue; once that records the root, the card is gone for good. While @ultimate's model has no
+onboarding has run for the project: `onboarding.starts` names conversation 1, or conversation 1 carries memories (set up
+long ago; `onboarded.ts`). Its one button, **Set up with @ultimate**, calls `start` for conversation 1,
+like Get ready's Continue; once that records the run, the card is gone for good. While @ultimate's model has no
 login or is unavailable, the button opens Get ready instead, whose Continue then starts setup. Its × calls the user-only
 `dismiss`, which sets `dismissed` on `onboarding.starts` and hides the card for the project on every device; ⌘K
-**Get ready…** still starts setup. The History page (the root) takes
-no input.
+**Get ready…** still starts setup. Conversation 1 has no surface of its own: the sidebar's project bar stands for it.
 
 @ultimate greets and first walks the user through how Ultimate works with the `how-ultimate-works` skill
 (`extensions/coding-workflow/skills/how-ultimate-works/SKILL.md`): five short beats, each a message with one question card and a Skip the rest
@@ -67,9 +67,9 @@ The input carries @ultimate's model and context window so the walkthrough can re
 `walkthrough.start` input to @ultimate, every time, and opens its conversation.
 
 Then @ultimate shows only applicable setup cards one at a time and waits for each choice, then reads the project
-with the user able to steer. It writes the root's first memories with `remember` (the user's instructions verbatim among them), suggests at most three useful
+with the user able to steer. It writes the project's first memories to conversation 1 with `remember` (the user's instructions verbatim among them), suggests at most three useful
 project-specific agents, extensions or settings, and builds only what the user chooses. The first feature becomes a
-coordinator through `branch`. Roots stay read-only while @ultimate handles setup.
+coordinator through `branch`. Conversation 1 holds the memory, and @ultimate does the work in its own conversation.
 
 ## Setup cards
 
@@ -134,7 +134,7 @@ contributions, secrets, prompt sections and hooks, and its folder. Empty groups 
 This default-on built-in exports browser actions. Settings choices and completion actions are user-only: agents
 cannot apply them through codemode `ultimate.action`.
 
-- `start { root?, instructions? }`: starts the flow above once per root, returning `{ id }`; user-only.
+- `start { root?, instructions? }`: starts the flow above once per keeper conversation, keyed on conversation 1, returning `{ id }`; user-only.
 - `walkthrough`: has @ultimate run the walkthrough again, without setup, returning `{ id }`; user-only.
 - `help { card: 'project' | 'git' }`: asks @ultimate for setup help through a direct input, returning `{ id }`; user-only.
 - `status`: first-run state; project configuration, decision and README; the user's enable/disable lists; and `adds`,

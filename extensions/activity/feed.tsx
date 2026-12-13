@@ -1,20 +1,12 @@
-import {
-  CircleXIcon,
-  CloudIcon,
-  GitForkIcon,
-  GitMergeIcon,
-  ScrollTextIcon,
-  TriangleAlertIcon,
-} from 'lucide-react'
+import { CircleXIcon, CloudIcon, GitForkIcon, GitMergeIcon, TriangleAlertIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn, events, formatAgo, useUltimate } from '@/sdk'
 import type { EventData, EventRecord } from '@/sdk'
 import { compareUrl } from '@ultimate/lib/compare.ts'
 import { defineEvent, NoticeEvent } from '@ultimate/shared/events.ts'
 import type { BackupEvent as BackupToken } from '@ultimate/ext/cloud/refs.ts'
-import type { Escalated as EscalatedToken } from '@ultimate/ext/automations/refs.ts'
 import { ConversationRef, FeatureTag } from '@ultimate/ext/conversations/ui.tsx'
-import { Branched, Rooted } from '@ultimate/ext/lineage/ui.tsx'
+import { Branched } from '@ultimate/ext/lineage/ui.tsx'
 import {
   CheckRan,
   CommitCount,
@@ -24,26 +16,17 @@ import {
 
 // Optional extensions' events, by name: their browser contracts are not imported, so Activity loads without them.
 const Backup = defineEvent<EventData<typeof BackupToken>>('cloud.backup')
-const Escalated = defineEvent<EventData<typeof EscalatedToken>>('automations.escalated')
 
 /** The events the feed shows, each with its own row. */
-export const activityEvents = [
-  SubmissionLanded,
-  Branched,
-  Rooted,
-  NoticeEvent,
-  CheckRan,
-  Backup,
-  Escalated,
-] as const
+export const activityEvents = [SubmissionLanded, Branched, NoticeEvent, CheckRan, Backup] as const
 export type ActivityEvent = EventRecord<EventData<(typeof activityEvents)[number]>>
 
 /** The feed's kind filters, each the events it keeps. */
 export const filters = {
   all: activityEvents,
   landed: [SubmissionLanded],
-  branches: [Branched, Rooted],
-  problems: [NoticeEvent, CheckRan, Backup, Escalated],
+  branches: [Branched],
+  problems: [NoticeEvent, CheckRan, Backup],
 } as const
 export type Filter = keyof typeof filters
 
@@ -67,7 +50,6 @@ export function tone(event: EventRecord): 'error' | 'warning' | 'quiet' | undefi
       : event.data.phase === 'started'
         ? 'quiet'
         : undefined
-  if (Escalated.is(event)) return 'error'
   return undefined
 }
 
@@ -213,26 +195,6 @@ function Branch({ event, now }: Props<typeof Branched>) {
   )
 }
 
-function Root({ event, now }: Props<typeof Rooted>) {
-  const { id, intent } = event.data
-  return (
-    <Row
-      event={event}
-      icon={<ScrollTextIcon className={cn(iconClass, 'text-brand')} />}
-      now={now}
-      target={{ conversation: id }}
-      title={`New root: ${intent}`}
-    >
-      <span className="shrink-0">new root</span>
-      <ConversationRef
-        className="font-sans text-[12px] text-foreground/85"
-        id={id}
-        title={intent}
-      />
-    </Row>
-  )
-}
-
 function Notice({ event, now }: Props<typeof NoticeEvent>) {
   const { extension, message, level } = event.data
   const warning = level === 'warning'
@@ -307,31 +269,12 @@ function CloudBackup({ event, now }: Props<typeof Backup>) {
   )
 }
 
-function Escalation({ event, now }: Props<typeof Escalated>) {
-  const { id, reason } = event.data
-  return (
-    <Row
-      event={event}
-      icon={<CircleXIcon className={cn(iconClass, 'text-error')} />}
-      now={now}
-      title={`Automation ${id} escalated: ${reason}`}
-    >
-      <span className="line-clamp-2 min-w-0 font-sans text-[12px] break-words text-foreground/80">
-        <span className="mr-1.5 font-mono text-[10.5px] text-error">{id} escalated</span>
-        {reason}
-      </span>
-    </Row>
-  )
-}
-
 function Activity({ event, now }: { event: ActivityEvent; now: number }) {
   if (SubmissionLanded.is(event)) return <Landing event={event} now={now} />
   if (Branched.is(event)) return <Branch event={event} now={now} />
-  if (Rooted.is(event)) return <Root event={event} now={now} />
   if (NoticeEvent.is(event)) return <Notice event={event} now={now} />
   if (CheckRan.is(event)) return <Check event={event} now={now} />
   if (Backup.is(event)) return <CloudBackup event={event} now={now} />
-  if (Escalated.is(event)) return <Escalation event={event} now={now} />
   return null
 }
 

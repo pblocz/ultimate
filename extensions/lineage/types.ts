@@ -1,6 +1,6 @@
-/** One thing that happened in a root, newest first from the `recent` action, as its sidebar row lists it. */
-export type RootEvent = {
-  /** The root's entry it happened at. */
+/** One thing that happened in the project, newest first from the `recent` action, as its sidebar row lists it. */
+export type ProjectEvent = {
+  /** The entry of conversation 1 it happened at. */
   entry: number
   at?: number
 } & (
@@ -25,5 +25,4 @@ export type RootEvent = {
   | { type: 'note'; from?: number; text: string }
   | { type: 'branched'; branch: number; intent: string }
   | { type: 'compacted' }
-  | { type: 'started' }
 )

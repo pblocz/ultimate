@@ -1,7 +1,7 @@
 ---
 id: ULT-104
 title: Show a landing in green, with a dot on the phone's Views button
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-12T23:20:50Z'
 updated_date: '2026-12-13T02:33:16Z'

@@ -1,10 +1,18 @@
-import type { Schedule } from './types.ts'
-export type { Schedule } from './types.ts'
+/** Schedule arithmetic: the three schedule shapes, cron matching, and the words for a schedule. */
+import type { KindArgs } from './types.ts'
 
-function duration(text: string) {
-  const match = /^(\d+(?:\.\d+)?)\s*(s|m|h|d)$/.exec(text)
+export type Schedule =
+  | { kind: 'cron'; expr: string; tz: string }
+  | { kind: 'at'; time: string }
+  | { kind: 'every'; ms: number }
+
+/** `30m`, `2h`, `1d`, `45s`: an interval or a delay. */
+export function duration(text: string) {
+  const match = /^(\d+(?:\.\d+)?)\s*(s|m|h|d)$/.exec(text.trim())
   if (!match) throw new Error('Use a duration such as 30m, 2h, or 1d')
-  return Number(match[1]) * { s: 1000, m: 60000, h: 3600000, d: 86400000 }[match[2]]!
+  const unit = match[2]
+  const ms = unit === 's' ? 1000 : unit === 'm' ? 60_000 : unit === 'h' ? 3_600_000 : 86_400_000
+  return Number(match[1]) * ms
 }
 
 function field(text: string, min: number, max: number) {
@@ -31,16 +39,21 @@ function cron(expr: string, tz: string) {
   if (parts.length !== 5) throw new Error('Cron requires five fields')
   const fields = parts.map((part, i) => field(part, [0, 0, 1, 1, 0][i], [59, 23, 31, 12, 7][i]))
   if (fields[4].has(7)) fields[4].add(0)
-  const formatter = new Intl.DateTimeFormat('en-US', {
-    timeZone: tz,
-    minute: 'numeric',
-    hour: 'numeric',
-    day: 'numeric',
-    month: 'numeric',
-    weekday: 'short',
-    year: 'numeric',
-    hourCycle: 'h23',
-  })
+  let formatter: Intl.DateTimeFormat
+  try {
+    formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz,
+      minute: 'numeric',
+      hour: 'numeric',
+      day: 'numeric',
+      month: 'numeric',
+      weekday: 'short',
+      year: 'numeric',
+      hourCycle: 'h23',
+    })
+  } catch {
+    throw new Error(`Unknown timezone: ${tz}`)
+  }
   const local = (time: number) => {
     const p = Object.fromEntries(
       formatter.formatToParts(time).map((part) => [part.type, part.value]),
@@ -66,34 +79,36 @@ function cron(expr: string, tz: string) {
   return { local, fields }
 }
 
-export function parseSchedule(input: string | Schedule, now = Date.now()): Schedule {
-  let schedule: Schedule
-  if (typeof input !== 'string') schedule = { ...input }
-  else if (input.startsWith('in '))
-    schedule = { kind: 'at', time: new Date(now + duration(input.slice(3).trim())).toISOString() }
-  else if (input.startsWith('every '))
-    schedule = { kind: 'every', ms: duration(input.slice(6).trim()) }
-  else if (input.startsWith('cron ')) {
-    const match = /^cron\s+"([^"]+)"(?:\s+(\S+))?$/.exec(input)
-    if (!match) throw new Error('Use cron "0 9 * * 1-5" Europe/Vienna')
-    schedule = {
-      kind: 'cron',
-      expr: match[1],
-      tz: match[2] ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
-    }
-  } else schedule = { kind: 'at', time: input.replace(/^at\s+/, '') }
-  if (schedule.kind === 'every') {
-    if (!Number.isFinite(schedule.ms) || schedule.ms < 1000)
-      throw new Error('Intervals must be at least 1s')
-  } else if (schedule.kind === 'at') {
-    if (!/^\d{4}-\d\d-\d\dT/.test(schedule.time) || !Number.isFinite(Date.parse(schedule.time)))
-      throw new Error('Use an ISO time')
-    schedule.time = new Date(schedule.time).toISOString()
-  } else {
-    schedule.tz ||= Intl.DateTimeFormat().resolvedOptions().timeZone
-    cron(schedule.expr, schedule.tz)
+/**
+ * The schedule the arguments name: exactly one of `cron` (with `tz`), `at` (an ISO time or `in 30m`) or `every` (an
+ * interval such as `15m`).
+ */
+export function scheduleOf(args: KindArgs, now = Date.now()): Schedule {
+  const given = (['cron', 'at', 'every'] as const).filter((key) => args[key] !== undefined)
+  if (given.length !== 1) throw new Error('Use exactly one of cron, at or every')
+  if (args.cron !== undefined) {
+    if (typeof args.cron !== 'string' || !args.cron.trim()) throw new Error('Cron is empty')
+    const tz =
+      typeof args.tz === 'string' && args.tz
+        ? args.tz
+        : Intl.DateTimeFormat().resolvedOptions().timeZone
+    cron(args.cron, tz)
+    return { kind: 'cron', expr: args.cron.trim(), tz }
   }
-  return schedule
+  if (args.at !== undefined) {
+    if (typeof args.at !== 'string' || !args.at.trim()) throw new Error('At is empty')
+    const text = args.at.trim()
+    const time = text.startsWith('in ')
+      ? new Date(now + duration(text.slice(3))).toISOString()
+      : text
+    if (!/^\d{4}-\d\d-\d\dT/.test(time) || !Number.isFinite(Date.parse(time)))
+      throw new Error('Use an ISO time such as 2026-12-01T09:00:00Z, or in 30m')
+    return { kind: 'at', time: new Date(time).toISOString() }
+  }
+  const every = args.every
+  const ms = typeof every === 'number' ? every : typeof every === 'string' ? duration(every) : NaN
+  if (!Number.isFinite(ms) || ms < 1000) throw new Error('Intervals must be at least 1s')
+  return { kind: 'every', ms }
 }
 
 /**
@@ -126,15 +141,15 @@ export function nextAt(schedule: Schedule, after: number, previous = after): num
 }
 
 export function describeSchedule(schedule: Schedule): string {
-  if (schedule.kind === 'at') return `Once at ${schedule.time}`
+  if (schedule.kind === 'at') return `once at ${schedule.time}`
   if (schedule.kind === 'cron') {
     const [minute, hour, day, month, weekday] = schedule.expr.trim().split(/\s+/)
     const clock =
       /^\d+$/.test(minute) && /^\d+$/.test(hour)
-        ? `At ${hour.padStart(2, '0')}:${minute.padStart(2, '0')}`
+        ? `at ${hour.padStart(2, '0')}:${minute.padStart(2, '0')}`
         : minute === '*' && hour === '*'
-          ? 'Every minute'
-          : `At minutes ${minute} of hours ${hour}`
+          ? 'every minute'
+          : `at minutes ${minute} of hours ${hour}`
     const days =
       weekday === '1-5'
         ? ' on weekdays'
@@ -153,9 +168,26 @@ export function describeSchedule(schedule: Schedule): string {
   ] as const)
     if (schedule.ms % ms === 0) {
       const n = schedule.ms / ms
-      return `Every ${n} ${unit}${n === 1 ? '' : 's'}`
+      return `every ${n} ${unit}${n === 1 ? '' : 's'}`
     }
-  return `Every ${schedule.ms / 1000} seconds`
+  return `every ${schedule.ms / 1000} seconds`
+}
+
+/** A duration as people say it: `90m`, `2h`, `1d`, `45s`. */
+export function durationWords(ms: number) {
+  if (ms >= 86_400_000) {
+    const days = ms / 86_400_000
+    return Number.isInteger(days) ? `${days}d` : `${Math.round(ms / 3_600_000)}h`
+  }
+  if (ms >= 3_600_000) {
+    const hours = ms / 3_600_000
+    return Number.isInteger(hours) ? `${hours}h` : `${Math.round(ms / 60_000)}m`
+  }
+  if (ms >= 60_000) {
+    const minutes = ms / 60_000
+    return Number.isInteger(minutes) ? `${minutes}m` : `${Math.round(ms / 1000)}s`
+  }
+  return `${Math.round(ms / 1000)}s`
 }
 
 export function describeNext(at: number, now: number): string {

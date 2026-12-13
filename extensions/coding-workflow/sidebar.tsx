@@ -1,4 +1,4 @@
-import { BrainIcon, ChevronRightIcon, FolderIcon } from 'lucide-react'
+import { BrainIcon, ChevronRightIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
@@ -9,11 +9,10 @@ import {
   cn,
   errorMessage,
   formatAgo,
-  formatTokens,
   ParkedRuns,
-  ProjectTitle,
   AllProvided,
   Provided,
+  shortenPath,
   Slot,
   useConversationSummary,
   useDocOf,
@@ -44,113 +43,80 @@ import {
   waitingOnUser,
 } from '@ultimate/ext/messages/ui.tsx'
 import type { ConversationState } from '@ultimate/ext/messages/ui.tsx'
-import { InFlight, inFlight, MemoryRow, stillOpen, useMemorySummary } from './root.tsx'
+import { InFlight, inFlight, stillOpen } from './root.tsx'
 import type { Flight } from './root.tsx'
 import { Landed, useLandings } from './landed.tsx'
 import { landingOf, landerPresence } from './lander.tsx'
 import { landingsOf } from './landings.ts'
-import { MEMORY_SURFACE, useOpenMemory, useRoots } from '@ultimate/ext/lineage/ui.tsx'
+import { MemoryDoc, MEMORY_SURFACE, useOpenMemory } from '@ultimate/ext/lineage/ui.tsx'
 import { StandingDoc, talkToCoordinator, useCoordinator } from '@ultimate/ext/subagents/ui.tsx'
 import type { KeptWork } from '@ultimate/ext/conversations/types.ts'
 import { StandingPhase } from './ultimate.tsx'
 import { UnderUltimate, Unlisted, useShell, useSidebarState } from '@ultimate/ext/sidebar/ui.tsx'
+import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import { topLevelRows } from './listed.ts'
 
 /**
- * The project: its path from home (or `<project> #<worktree>`) heading its root's Memory row. Clicking the path opens
- * the root's History, the project's read-only tally; its chevron folds the Memory row away (folded by default, kept in
- * `ext.conversations.projectOpen`), and folded, a quiet brain count on the path row still opens Memory.
+ * The project: one bar with its swatch, its folder name and path from home, and a brain with the project memory count
+ * that opens Memory. The project's conversations sit below it.
  */
-function Project({
-  root,
-  shown,
-  children,
-}: {
-  root?: number
-  shown: boolean
-  children?: ReactNode
-}) {
+function Project() {
   const system = useSystem()
-  const actions = useShell()
-  const [open, setOpen] = useSidebarState('projectOpen', false)
+  const openMemory = useOpenMemory()
+  const shown = useShell().surface === MEMORY_SURFACE
+  const memories = useDocOf(ROOT_CONVERSATION_ID, MemoryDoc)?.memories ?? {}
+  const root = system?.project.root
   return (
-    <div aria-label="Project" className="mb-1 border-b border-border/70 pb-1" role="group">
-      {root === undefined ? (
-        <div
-          className="flex h-10 shrink-0 items-center gap-2 px-4 text-[13px] font-medium text-foreground/90"
-          title={system?.project.root}
+    <div
+      aria-label="Project"
+      className="mx-2 mt-1 mb-1 flex min-w-0 items-center gap-2.5 border-b border-border/70 pb-2"
+      role="group"
+    >
+      <span
+        aria-hidden
+        className="h-8 w-[3px] shrink-0 rounded-full"
+        data-project-swatch
+        style={{ backgroundColor: projectSwatch(system?.project.name ?? '') }}
+      />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-[13px] leading-5 font-semibold text-foreground">
+          {system?.project.name}
+        </span>
+        <span
+          className="truncate font-mono text-[10px] leading-4 text-muted-foreground"
+          title={root}
         >
-          <FolderIcon className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="truncate">
-            <ProjectTitle />
-          </span>
-        </div>
-      ) : (
-        <div
-          className={cn(
-            'group/project mx-2 mt-1 flex h-8 min-w-0 items-center rounded-md text-[13px] font-medium text-foreground/90 has-[[data-root-context]:hover]:bg-sidebar-accent/50',
-            shown && 'bg-sidebar-accent has-[[data-root-context]:hover]:bg-sidebar-accent',
-          )}
-        >
-          <button
-            aria-expanded={open}
-            aria-label={open ? 'Hide the project memory' : 'Show the project memory'}
-            className="flex h-full w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground/70 outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset"
-            data-project-toggle
-            onClick={() => setOpen(!open)}
-            title={open ? 'Hide Memory' : 'Show Memory'}
-            type="button"
-          >
-            <ChevronRightIcon
-              className={cn('size-3.5 transition-transform', open && 'rotate-90')}
-            />
-          </button>
-          <button
-            aria-current={shown ? 'true' : undefined}
-            className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md pr-2 text-left outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset"
-            data-root-context={root}
-            onClick={() => actions.switchConversation(root)}
-            title={`${system?.project.root} · open the project's History: every branch, abstract and landing`}
-            type="button"
-          >
-            <FolderIcon className="size-3.5 shrink-0 text-muted-foreground" />
-            <span className="truncate">
-              <ProjectTitle />
-            </span>
-            <span className="ml-auto shrink-0 font-mono text-[10px] font-normal text-muted-foreground/50 group-hover/project:text-muted-foreground">
-              History #{root}
-            </span>
-          </button>
-          {!open && <MemoryHint root={root} />}
-        </div>
-      )}
-      {(open || root === undefined) && children}
+          {root && shortenPath(root, { home: system?.machine.home })}
+        </span>
+      </span>
+      <button
+        aria-current={shown ? 'page' : undefined}
+        aria-label={`Open the project memory, ${Object.keys(memories).length} memories`}
+        className={cn(
+          'flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 font-mono text-[10px] text-muted-foreground outline-none hover:bg-sidebar-accent/50 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring',
+          shown &&
+            'bg-sidebar-accent text-foreground hover:bg-sidebar-accent hover:text-foreground',
+        )}
+        data-project-memory={ROOT_CONVERSATION_ID}
+        onClick={() => openMemory()}
+        title="What every branch reads: the project's memory"
+        type="button"
+      >
+        <BrainIcon className="size-3.5" />
+        {Object.keys(memories).length}
+      </button>
     </div>
   )
 }
 
-/** The folded project block's trace of its memory: a brain and the count, opening the Memory surface. */
-function MemoryHint({ root }: { root: number }) {
-  const openMemory = useOpenMemory()
-  const shown = useShell().surface === MEMORY_SURFACE
-  const { total, tokens, counts } = useMemorySummary(root)
-  return (
-    <button
-      aria-current={shown ? 'page' : undefined}
-      aria-label="Open the project memory"
-      className={cn(
-        'mr-0.5 flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 font-mono text-[10px] font-normal text-muted-foreground/50 outline-none hover:bg-sidebar-accent/50 hover:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring',
-        shown && 'bg-sidebar-accent text-foreground hover:bg-sidebar-accent hover:text-foreground',
-      )}
-      data-memory-hint={root}
-      onClick={() => openMemory()}
-      title={`Memory · ${counts}${tokens === undefined ? '' : ` · ${formatTokens(tokens)} tokens every new branch starts from`}`}
-      type="button"
-    >
-      <BrainIcon className="size-3" />
-      {total > 0 && total}
-    </button>
-  )
+/**
+ * A project's swatch colour: one hue from its folder name, from the cool half of the wheel so it never competes with the
+ * status colours, and the same on every visit.
+ */
+function projectSwatch(name: string) {
+  let hash = 0
+  for (const character of name) hash = (hash * 31 + (character.codePointAt(0) ?? 0)) % 360
+  return `hsl(${190 + (hash % 90)} 55% 58%)`
 }
 
 /** The shown conversation, also while its snapshot is still on the way. */
@@ -251,12 +217,11 @@ function Tree({
   const [seen] = useSidebarState<Record<string, number>>('seen', {})
   const shownTop = topOf(shownId, conversations)
   const hiddenIds = hiddenConversationIds(conversations, concludedIds)
-  const roots = new Set(useRoots())
   const standingIds = useDocOf(1, StandingDoc)
   const standing = standingIds === undefined ? undefined : new Set(Object.values(standingIds ?? {}))
   const isPinned = (conversation: ConversationSummary) => pinned(conversation, standing)
   const summary =
-    shownTop && !isPinned(shownTop) && !roots.has(shownTop.id) && !hiddenIds.has(shownTop.id)
+    shownTop && !isPinned(shownTop) && !hiddenIds.has(shownTop.id)
       ? overview[shownTop.id]
       : undefined
   const [expanded, setExpanded] = useSidebarState<number[]>('expanded', [])
@@ -278,20 +243,15 @@ function Tree({
     .toSorted(byInput)
   const branchesBySource = new Map<number, ConversationSummary[]>()
   for (const conversation of topLevel.toSorted(byInput)) {
-    if (roots.has(conversation.id) || !conversation.branchOf) continue
+    if (!conversation.branchOf) continue
     const source = conversation.branchOf.conversationId
     branchesBySource.set(source, [...(branchesBySource.get(source) ?? []), conversation])
   }
-  const rootRows = listed.filter((conversation) => roots.has(conversation.id)).toSorted(byInput)
-  const landings = useLandings(rootRows.map((root) => root.id))
-  /** The listed branches below `id`, at any depth. */
-  const branchesBelow = (id: number): ConversationSummary[] =>
-    (branchesBySource.get(id) ?? [])
-      .filter((branch) => !hiddenIds.has(branch.id))
-      .flatMap((branch) => [branch, ...branchesBelow(branch.id)])
-  // Every branch of a tree is in flight until it landed after its latest input; landed ones wait in Earlier.
-  const openBranches = rootRows
-    .flatMap((root) => branchesBelow(root.id))
+  // Every landing, of every branch and of every chat, lands on the project: conversation 1 lists them all.
+  const landings = useLandings()
+  // Every branch is in flight until it landed after its latest input; landed ones wait in Earlier.
+  const openBranches = listed
+    .filter((conversation) => conversation.branchOf !== undefined)
     .filter(
       (branch) =>
         inFlight(branch, workspaceIndex) &&
@@ -299,10 +259,7 @@ function Tree({
     )
     .toSorted(byInput)
   const rest = listed.filter(
-    (conversation) =>
-      !roots.has(conversation.id) &&
-      !isPinned(conversation) &&
-      !openBranches.includes(conversation),
+    (conversation) => !isPinned(conversation) && !openBranches.includes(conversation),
   )
   // The rest, with branches nested under their source when it is there too.
   const earlier = rest.filter(
@@ -437,14 +394,6 @@ function Tree({
   }
   const row = (conversation: ConversationSummary, shown = conversation.id === shownTop?.id) => {
     if (isPinned(conversation)) return standingRow(conversation)
-    if (roots.has(conversation.id))
-      return (
-        <MemoryRow
-          conversation={conversation}
-          key={conversation.id}
-          working={working.get(conversation.id)}
-        />
-      )
     const recorded = seen[conversation.id]
     const derived = conversationState(
       {
@@ -494,16 +443,12 @@ function Tree({
     childrenByParent.set(parent, children)
   }
   const tree = (conversation: ConversationSummary, nested = false, concluded = false) => {
-    // A listed root runs no turns, so anything it owns predates its tally: leftovers stay readable by link and search.
-    const children = roots.has(conversation.id) ? [] : (childrenByParent.get(conversation.id) ?? [])
+    const children = childrenByParent.get(conversation.id) ?? []
     const open = expanded.includes(conversation.id)
-    // Open branches are listed in In flight and a root's Memory row lists none: the rest nest under their source.
-    const ownBranches =
-      roots.has(conversation.id) && !concluded
-        ? []
-        : (branchesBySource.get(conversation.id) ?? []).filter(
-            (branch) => hiddenIds.has(branch.id) === concluded && !openBranches.includes(branch),
-          )
+    // Open branches are listed in In flight: the rest nest under their source.
+    const ownBranches = (branchesBySource.get(conversation.id) ?? []).filter(
+      (branch) => hiddenIds.has(branch.id) === concluded && !openBranches.includes(branch),
+    )
     const subagents = children.length > 0 && (
       <Collapsible
         open={open}
@@ -632,12 +577,7 @@ function Tree({
           </div>
         </DialogContent>
       </Dialog>
-      <Project
-        root={rootRows[0]?.id}
-        shown={rootRows[0] !== undefined && rootRows[0].id === shownTop?.id}
-      >
-        {rootRows.map((root) => tree(root))}
-      </Project>
+      <Project />
       <nav aria-label="Conversations" className="flex flex-col gap-px">
         <div className="mb-1 border-b border-border/60 pb-1">
           {coordinator && (ultimate ? tree(ultimate) : standingRow(undefined))}
@@ -724,7 +664,6 @@ function Tree({
                 hidden
                   .filter(
                     (conversation) =>
-                      roots.has(conversation.id) ||
                       !hidden.some((source) => source.id === conversation.branchOf?.conversationId),
                   )
                   .map((conversation) => tree(conversation, false, true))}
