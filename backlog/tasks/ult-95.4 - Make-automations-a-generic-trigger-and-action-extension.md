@@ -4,7 +4,7 @@ title: Make automations a generic trigger and action extension
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:44:06Z'
-updated_date: '2026-12-13T00:56:49Z'
+updated_date: '2026-12-13T01:03:25Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -301,4 +301,9 @@ These belong to the same approved change; the plan's list named their neighbours
 - `extensions/tasks/kinds.ts`: the task labels live here, not in `extensions/tasks/server.ts`, which named only the facts reader.
 - `extensions/tasks/test/web/tasks-kinds.test.ts`: the label case for the new task kind.
 - `tsconfig.web.json`: the browser type program must list `extensions/automations/types.ts` and `schedule.ts` because `refs.ts` imports them.
+
+### Criterion 10 and 20, the audit's remaining findings
+
+- The two dialog screenshots were retaken at 1440 × 1250 in the same session, so each state is whole: the Schedule + Run a command state with the condition `Rate limit · at most 6 fires per 1h`, and the Event + Wake a conversation state with `Condition: None` and the `Text` field visible. Both are under `backlog/assets/ult-95.4/` and linked above. The dialog's `At` and `Every` fields beside `Cron` remain the one difference from the mock, and the approved plan's divergence note records it.
+- `extensions/coding-workflow/README.md` said the coordinator also sends "extra automation escalation messages". That bullet now reads `- Side-chat notes.`. A search of `extensions/`, `shared/`, `docs/`, `test/`, `AGENTS.md` and `README.md` finds no `escalat` at all, no `channel destination`, no `automation.json`, no watcher, no `FIRE [` and no `automations.subscribed`.
 <!-- SECTION:NOTES:END -->
