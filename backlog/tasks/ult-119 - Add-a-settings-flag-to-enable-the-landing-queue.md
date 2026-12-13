@@ -4,6 +4,7 @@ title: Add a settings flag to enable the landing queue
 status: To refine
 assignee: []
 created_date: '2026-12-13T20:57:43Z'
+updated_date: '2026-12-13T20:58:05Z'
 labels:
   - lander
   - workspaces
@@ -27,3 +28,9 @@ The problem this follows from: a lander loops when another writer commits on the
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Open question for refinement, and the user's answer when it comes: the request names two reference behaviors and one flag, but does not say which state of the flag gives which behavior. Either the flag on (the default) keeps the strict behavior that the lander has today, the GitHub merge queue model, and the flag off gives the GitHub default merge; or the flag on introduces the merge queue and the flag off is the GitHub default merge. The answer changes what gets built, so refinement must ask it before writing acceptance criteria.
+<!-- SECTION:NOTES:END -->
