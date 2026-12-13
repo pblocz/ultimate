@@ -252,9 +252,19 @@ it('fails the submission when the merge of the arrived commits fails without a c
   await writeFile(hook, '#!/bin/sh\necho refused by the hook >&2\nexit 1\n')
   await chmod(hook, 0o755)
   const result = await land(repo, facts, { queue: false })
-  expect(result).toMatchObject({ result: 'refused', path: '', sha: facts.integrated })
-  if (result.result !== 'refused') return
+  expect(result.result).toBe('failed')
+  if (result.result !== 'failed') return
   expect(result.reason).toContain('refused by the hook')
+})
+
+it('starts the attempt again when a commit landed on an unrecorded unmoved landing', async () => {
+  const repo = await repository()
+  const facts = await attempt(repo)
+  expect((await land(repo, facts, { queue: false })).result).toBe('landed')
+  // Another writer commits on the landed commit before the lander records it: the replay finds no arrived tip.
+  const later = await arrived(repo.source, 'later.txt')
+  expect(await land(repo, facts, { queue: false })).toEqual({ result: 'again' })
+  expect(await git(repo.source, 'rev-parse', 'main')).toBe(later)
 })
 
 it('leaves the target where it was when an arrived commit conflicts with the submission', async () => {

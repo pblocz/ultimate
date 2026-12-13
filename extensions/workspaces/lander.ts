@@ -407,6 +407,8 @@ export type LandStep =
   | { result: 'again' }
   /** The checkout of `path` ('' for the target) refused the fast-forward to `sha`; nothing landed. */
   | { result: 'refused'; path: string; sha: string; reason: string }
+  /** The merge of the arrived commits failed in the lander's checkout, with no conflicting path to name. */
+  | { result: 'failed'; reason: string }
   /** A commit that arrived conflicts with the submission in `paths`; the target is where it was. */
   | { result: 'conflict'; paths: string[] }
 
@@ -456,8 +458,7 @@ async function movedTarget(input: LandInput, current: string): Promise<LandStep>
     const conflicts = lines(await git(path, 'diff', '--name-only', '--diff-filter=U'))
     // The next attempt starts from a reset, cleaned checkout, so a failed abort cannot leak into it.
     await git(path, 'merge', '--abort').catch(() => undefined)
-    if (!conflicts.length)
-      return { result: 'refused', path: '', sha: integrated, reason: failure(error) }
+    if (!conflicts.length) return { result: 'failed', reason: failure(error) }
     return { result: 'conflict', paths: conflicts }
   }
   const sha = await git(path, 'rev-parse', 'HEAD')
@@ -1367,6 +1368,8 @@ export function createLander(
               landing.paths.join('\n'),
               `Merge ${target} into your workspace, resolve, verify and submit again.`,
             )
+          if (landing.result === 'failed')
+            return fail(`the merge of the commits that arrived on ${target} failed`, landing.reason)
           if (landing.result === 'refused')
             return fail(
               `the checkout of ${landing.path ? `submodule ${landing.path}` : target} refused the fast-forward to ${landing.sha.slice(0, 7)}`,
