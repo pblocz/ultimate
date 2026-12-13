@@ -4,7 +4,7 @@ title: Shorten onboarding to Get ready
 status: To refine
 assignee: []
 created_date: '2026-12-12T01:58:53Z'
-updated_date: '2026-12-12T02:38:53Z'
+updated_date: '2026-12-13T03:03:22Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -35,4 +35,8 @@ Keep Get ready for provider login and model selection. Keep project trust and ex
 - Conversation #124345: the user chose to remove the walkthrough and setup cards, not keep the walkthrough as a manual command. Keep Get ready, project trust, and extension controls. Splash removal is in ULT-95.1, Remove unused extensions.
 - Upstream: [Get ready only commit](https://github.com/HazAT/ultimate/commit/7ae0be64b), [step 9 of the v2 plan](https://github.com/HazAT/ultimate/blob/48cbf49d9/docs/distilled.md), and [final onboarding README](https://github.com/HazAT/ultimate/blob/5e8abb3d2/extensions/onboarding/README.md). Upstream keeps provider login and model selection. It removes Start here, the survey, coding walkthrough, and setup cards.
 - Our [Onboarding](../../extensions/onboarding/README.md) owns generic setup and project trust. [Coding workflow](../../extensions/coding-workflow/README.md#coding-onboarding) already supplies the walkthrough and cards through an extension point. Remove unused coding onboarding paths without moving them into core or changing ordinary Git and worktree features. Apply [Core and extensions](../../docs/architecture/core-and-extensions.md).
+
+Refinement in progress, #174980.
+
+Decision 1 (user): after the removal, @ultimate reads the project on the user's first input in a project, as upstream step 9 does. One paragraph in `extensions/supercoordinator/agents/ultimate.md`: read `README.md`, `AGENTS.md` and the repository, write one `project-overview` memory, and offer `.ultimate/settings.json` only when the user wants it. Reason: the tour wrote the project's first memories, and the project bar shows that memory count; the reading must not need a turn the user did not ask for. Rejected: pure removal with nothing reading the project, because a new project then starts with an empty memory and nothing learns the project.
 <!-- SECTION:NOTES:END -->
