@@ -6,7 +6,7 @@ title: >-
 status: In progress
 assignee: []
 created_date: '2026-12-13T14:28:19Z'
-updated_date: '2026-12-13T18:30:20Z'
+updated_date: '2026-12-13T18:32:07Z'
 labels:
   - ui
   - sidebar
@@ -259,6 +259,20 @@ Landing audit #188825 checked c54088a: passed.
 - Criterion 3: met. Audit #188671 checked commit c54088a. At the tip, `extensions/coding-workflow/README.md`, `extensions/inbox/README.md`, `extensions/questions/README.md` and the `ConversationState` comment each state the own-question rule, and a search of extensions/, docs/ and web/ leaves no statement that @ultimate waits for another conversation's card. Those files are unchanged since that audit: `git diff --name-only` against the tip names the same three READMEs and `extensions/messages/data.tsx`.
 - Criterion 4: met. The note `Criterion 4 evidence, the sidebar with a chat's card open` now holds the Markdown image link `../assets/ult-110/sidebar-card-from-a-chat.png`, which resolves to the ledger file committed as 699c5a2c7, and I read that image: @ultimate's row is `idle` in grey, the amber `Inbox · 1` row sits under it, and the chat's row reads `ask me / waits on you / now`. The divergence states that no `instance` extension is offered here, so the check used the faux-server e2e fallback that the task's Verification notes name.
 - Criterion 5: met. Audit #188671 checked commit c54088a, which is the tip. Review #187918 records the ranges 66b3c3a32..b6cde5f6a, b6cde5f6a..44116124c and 44116124c..c54088af9, so the coverage ends at the submitted tip, and its final round at c54088af9 is APPROVED with no blocking finding. Each P2 finding has a result: the mutation targets in the first two rounds, criterion 2's base pass, criterion 4's screenshot, the two files outside the list, and the scope record are each marked fixed, and the P3 count wording is fixed in 44116124c. The review sections are unchanged since that audit.
+
+---
+
+author: landing-audit
+created: 2026-12-13T18:32:07Z
+
+---
+
+Landing audit #188958 checked 3c25925: passed.
+- Criterion 1: met. Audit #188825 checked commit c54088af9. Commit 3c259252f only re-wraps a call in the new test file, so `extensions/messages/data.tsx` and `extensions/messages/test/web/messages.test.ts` are unchanged since that audit. I read them at the tip: the test `waits only on its own open question, never for another conversation's card` calls `conversationState({...primary, busy: true})` with `{id: 2, kind: 'primary'}` and questions from conversations 5 and 6, asserts `working`, then asserts `idle` with `runState: 'answered'`, and commit b6cde5f6a records both failing on base 66b3c3a32 with `waits`, and `pnpm test extensions/messages/` passing 146 tests.
+- Criterion 2: met. Audit #188825 checked commit c54088af9, and nothing since it changes the test file's two branch tests. I read the diff against ulti-agent-main: it changes only the replaced primary test and one `stateWord` line, so `waits for a non-subagent question of its own, never for a subagent or an unrelated conversation` and `waits on the user over working while a branch has its own question open` are unchanged, and commit b6cde5f6a records both passing on base 66b3c3a32 and in the 146-test run on the tip.
+- Criterion 3: met. Audit #188825 checked commit c54088af9, and the docs are unchanged since it. I read them at the tip: `extensions/coding-workflow/README.md` (the @ultimate section and the state list), `extensions/inbox/README.md` (the Sidebar bullet), `extensions/questions/README.md` (Where open questions wait) and the `ConversationState` comment in `extensions/messages/data.tsx` each state the own-question rule, and a search of extensions/, docs/ and web/ leaves no statement that @ultimate waits for another conversation's card.
+- Criterion 4: met. Audit #188825 checked commit c54088af9, and the notes section that holds the evidence and the image are unchanged since it: the only later notes addition is the final review follow-up section after them. The notes hold the Markdown image link `../assets/ult-110/sidebar-card-from-a-chat.png`, which resolves to the ledger file committed as 699c5a2c7. I read the image: @ultimate's row is `idle` in grey, the amber `Inbox · 1` row sits under it, and the asking chat's row reads `ask me / waits on you / now`. The divergence records that no `instance` extension is offered here, so the check used the faux-server e2e fallback of the task's Verification notes.
+- Criterion 5: met. Checked again because the notes gained a Review section after audit #188825. The sections are 66b3c3a32..b6cde5f6a, b6cde5f6a..44116124c, 44116124c..c54088af9 and c54088af9..3c259252f, so the coverage ends at the submitted tip 3c259252f, and 66b3c3a32 is the merge base with ulti-agent-main. Each P0 to P2 finding has a result: the mutation evidence, criterion 2's base pass, criterion 4's screenshot, the files outside the list and the scope record are fixed, and the Inbox count wording is fixed in 44116124c. The final round at c54088af9 is APPROVED, and the follow-up at 3c259252f is APPROVED with no finding.
 
 ---
 <!-- COMMENTS:END -->
