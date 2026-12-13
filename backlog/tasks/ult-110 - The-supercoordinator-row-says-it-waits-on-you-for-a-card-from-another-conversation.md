@@ -6,7 +6,7 @@ title: >-
 status: In progress
 assignee: []
 created_date: '2026-12-13T14:28:19Z'
-updated_date: '2026-12-13T18:25:38Z'
+updated_date: '2026-12-13T18:28:08Z'
 labels:
   - ui
   - sidebar
@@ -216,3 +216,21 @@ Earlier findings: the reviewer confirmed the five survivors at `sidebar.tsx:197`
 
 Total review coverage 66b3c3a32..c54088af9. The reviewer confirmed as fixed: the mutation evidence (corrected targets, no coverage claimed for the helper call at `sidebar.tsx:329`, the five survivors equivalent), criterion 2's base pass, criterion 4's screenshot, the scope record, and the Inbox count wording. Blocking findings: none. Non-blocking findings: none.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-13T18:28:08Z
+
+---
+
+Landing audit #188671 checked c54088a: blocked.
+- Criterion 1: met. Test `waits only on its own open question, never for another conversation's card` (messages.test.ts:385) calls `conversationState` with `{id: 2, kind: 'primary', busy: true}` and two questions from conversations 5 and 6 to the user, and asserts `working`; with `runState: 'answered'` it asserts `idle`. Commit b6cde5f6a records both failing on base 66b3c3a32 with `waits`, and `pnpm test extensions/messages/` passing with 146 tests.
+- Criterion 2: met. The two named tests at messages.test.ts:405 and :415 are unchanged in the diff, and commit b6cde5f6a records both passing on base 66b3c3a32 and in the 146-passed run on the tip.
+- Criterion 3: met. At the tip, extensions/coding-workflow/README.md (the @ultimate section and the state list), extensions/inbox/README.md (the Sidebar bullet), extensions/questions/README.md (Where open questions wait) and the `ConversationState` comment each state the own-question rule; a search of extensions/, docs/ and web/ leaves no statement that @ultimate waits for another conversation's card.
+- Criterion 4: unmet. The notes name `backlog/assets/ult-110/sidebar-card-from-a-chat.png` in inline code and its ledger commit 699c5a2c7. I read the file and it shows @ultimate's row `idle` grey, `Inbox · 1`, and the chat's row `waits on you` amber. The notes hold no Markdown image link for it, which a screenshot needs to be evidence in the notes.
+- Criterion 5: met. Review #187918 covers 66b3c3a32..b6cde5f6a, b6cde5f6a..44116124c and 44116124c..c54088af9, so the ranges end at the submitted tip. Each P0 to P2 finding has a result and the P3 is fixed in 44116124c. The final review at c54088af9 is APPROVED with no blocking finding.
+
+---
+<!-- COMMENTS:END -->
