@@ -4,7 +4,7 @@ title: Consolidate configuration into one Settings page
 status: In progress
 assignee: []
 created_date: '2026-12-12T02:30:34Z'
-updated_date: '2026-12-13T16:16:45Z'
+updated_date: '2026-12-13T16:18:31Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -313,6 +313,15 @@ created: 2026-12-13T16:16:45Z
 ---
 
 Landing audit #28170 checked bda89c1: technical error, no verdict.
+
+---
+
+author: landing-audit
+created: 2026-12-13T16:18:31Z
+
+---
+
+Landing audit #28408 checked bda89c1: technical error, no verdict.
 
 ---
 <!-- COMMENTS:END -->
