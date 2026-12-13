@@ -150,8 +150,8 @@ export const SummaryExchanges = defineApi<{ record(read: () => SummaryExchange):
   'conversations.summary-exchanges',
 )
 /**
- * How full a conversation's context is, on that conversation: the one measure the status line and automations' context
- * triggers read. The conversations extension keeps it; a fork starts empty until its first answer.
+ * How full a conversation's context is, on that conversation: the one measure the status line and other extensions
+ * read. The conversations extension keeps it; a fork starts empty until its first answer.
  */
 export const ContextUsageDoc = defineDoc<ContextUsage>({
   kind: ContextDoc.kind,

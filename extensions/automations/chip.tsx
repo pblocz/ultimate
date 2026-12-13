@@ -26,13 +26,13 @@ export function Chip() {
   const [first] = list
   if (!first) return null
   const worst = lookOf(first, now)
-  const counts = [...new Set(list.map((automation) => lookOf(automation, now)))].map(
-    (look) =>
-      `${list.filter((automation) => lookOf(automation, now) === look).length} ${looks[look].word}`,
+  const states = list.map((automation) => lookOf(automation, now))
+  const counts = [...new Set(states)].map(
+    (look) => `${states.filter((state) => state === look).length} ${looks[look].word}`,
   )
   return (
     <button
-      aria-label={`${list.length} automations: ${counts.join(', ')}`}
+      aria-label={`${list.length} ${list.length === 1 ? 'automation' : 'automations'}: ${counts.join(', ')}`}
       className={cn(
         '-mx-1 flex cursor-pointer items-center gap-1.5 rounded-sm px-1 transition-colors hover:bg-accent hover:text-foreground',
         attention(worst) && looks[worst].text,

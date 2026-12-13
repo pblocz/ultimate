@@ -50,7 +50,6 @@ const chores: Record<string, string> = {
   'watchdog.failure': 'Reporting a failed run of',
   'side-chat.start': 'Opening a side chat',
   'side-chat.end': 'Closing a side chat',
-  'ultimate.automation-delivery': 'Delivering automation',
 }
 
 /**
@@ -110,7 +109,7 @@ export function meaning(
         detail: sleeping === undefined ? 'automation · firing' : 'automation',
         until: sleeping,
       }
-    case 'ultimate.automation-run':
+    case 'ultimate.automation-conversation':
       return { group: 'running', text: `Automation · ${facts?.automation ?? 'run'}` }
     case 'watchdog.failure':
       if (phase === 'wait')
@@ -124,14 +123,10 @@ export function meaning(
       break
   }
   const chore = chores[task.kind]
-  const label =
-    task.kind === 'ultimate.automation-delivery' && facts?.automation
-      ? `${chore} · ${facts.automation}`
-      : chore
   // A chore without a conversation in its input works on its owner's; the root's work is the project's own.
   const who =
     facts?.conversation ?? (task.conversationId === ROOT ? undefined : task.conversationId)
-  return label
-    ? { group: 'background', text: label, who }
+  return chore
+    ? { group: 'background', text: chore, who }
     : { group: 'background', text: task.kind }
 }

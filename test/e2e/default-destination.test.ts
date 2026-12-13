@@ -1,6 +1,4 @@
 import { createECDH, randomBytes } from 'node:crypto'
-import { mkdir, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import { fauxAssistantMessage } from '@earendil-works/pi-ai/providers/faux'
 import type { ConversationId } from '@earendil-works/pi-durable'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -42,18 +40,6 @@ it('watchdog reports an ownerless failure to the configured resident', async () 
         error: expect.stringContaining('invalid model configuration'),
       }),
     ])
-})
-
-it('automations discovers a project script with the configured resident as its recipient', async () => {
-  const path = join(f.projectRoot, '.ultimate/automations/sample')
-  await mkdir(path, { recursive: true })
-  const manifest = { name: 'Sample', ask: 'Watch sample' }
-  await writeFile(join(path, 'automation.json'), JSON.stringify(manifest))
-  const listed = await f.action('automations.list')
-  expect(listed.status).toBe(200)
-  expect(listed.data.result).toEqual([
-    expect.objectContaining({ id: 'sample', enabled: false, subscribers: ['@neutral'] }),
-  ])
 })
 
 it('pause leaves a passive limit card for the configured resident', async () => {

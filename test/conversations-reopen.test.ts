@@ -113,8 +113,8 @@ it('a message, and one sent by an automation run, resume a concluded recipient',
       post(f.server, `/api/extensions/automations/actions/${name}`, { args })
     const created = await action('create', {
       name: 'relay',
-      prompt: `message #${target} one-way`,
-      schedule: 'in 1h',
+      trigger: { kind: 'schedule', at: 'in 1h' },
+      action: { kind: 'conversation', prompt: `message #${target} one-way` },
     })
     expect(created).toMatchObject({ status: 200, data: { result: { id: 'A1' } } })
     expect((await action('run', { id: 'A1' })).status).toBe(200)

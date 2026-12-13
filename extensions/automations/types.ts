@@ -1,153 +1,189 @@
-import type { ModelThinkingLevel } from '@earendil-works/pi-ai'
-import type { TaskId, ConversationId } from '@earendil-works/pi-durable'
-import type { Destination, DestinationAddress } from '@ultimate/ext/subagents/refs.ts'
+import type { JsonValue } from '@earendil-works/chord/json'
+import type { Context } from '@earendil-works/chord/context'
+import type { ConversationId, TaskId, Tx } from '@earendil-works/pi-durable'
+import type { EventRecord } from '@ultimate/shared/events.ts'
 
-export type { Destination } from '@ultimate/ext/subagents/refs.ts'
+/** The arguments of a trigger, a condition or an action: flat fields beside its `kind`. */
+export type KindArgs = Record<string, JsonValue>
+/** A kind and its arguments, as the record stores it and the tool takes it. */
+export type Spec = KindArgs & { kind: string }
 
-export type TriggerEvent = { name: string; description: string; fields: Record<string, string> }
-/** The labels automations gives the conversations it creates: a prompt run's, and a script's watcher. */
-export const RunLabel = 'automation'
-export const WatcherLabel = 'watcher'
-
-export type Schedule =
-  | { kind: 'cron'; expr: string; tz: string }
-  | { kind: 'at'; time: string }
-  | { kind: 'every'; ms: number }
+/** One fire of an automation. */
 export type Run = {
   id: string
   firedAt: number
-  conversationId?: ConversationId
-  status: 'running' | 'done' | 'failed' | 'aborted' | 'skipped'
   finishedAt?: number
-  answer?: string
+  outcome: 'running' | 'done' | 'failed' | 'skipped'
+  /** Why the fire was skipped or failed, or what its action reported. */
+  reason?: string
+  /** The last lines of the work's output: a command's output, or a conversation run's answer. */
+  output?: string
+  /** A command's exit code; null when a signal ended it. */
+  exitCode?: number | null
+  /** The conversation this fire started, when its action starts one. */
+  conversationId?: ConversationId
 }
-/** A conversation an automation wakes: `#id` as a number, or a standing agent's `@name`, resolved at each delivery. */
-export type Subscriber = DestinationAddress
-export type SubscriptionMode = 'notification' | 'result'
+
+/** One durable automation: a trigger, an optional condition and an action, then the fires it made. */
 export type Automation = {
   id: string
-  scope?: 'project'
-  /** The caller's idempotency key: a create with a key that exists returns that automation instead. */
-  key?: string
   name: string
   enabled: boolean
   createdAt: number
   updatedAt: number
-  schedule?: Schedule
-  event?: { name: string; where?: Record<string, string | number | boolean>; sinceEvent: number }
-  condition?: {
-    metric: 'context'
-    of: string
-    above: number
-    cooldownMs: number
-    armed: boolean
-    value?: number
-    /** Fire only once the user gave `of` no input for this long (ms): a pause, checked every minute. */
-    idleFor?: number
-    /** The user's latest input to `of` (ms), kept while `idleFor` is set; the pause counts from creation before one. */
-    inputAt?: number
-    /** When the condition itself last fired: the cooldown counts from it, not from a manual run. */
-    firedAt?: number
-  }
-  recentFires?: number[]
-  script?: {
-    ask: string
-    once: boolean
-    secrets?: string[]
-    /** A project script's committed `to`: the subscriber its manifest names. */
-    to?: Subscriber
-    conversationId: number
-    state: 'writing' | 'running' | 'investigating' | 'failed' | 'stopped' | 'done'
-    /** Unplanned exits in a row; the third escalates. A FIRE or an hour of running resets it. */
-    failures?: number
-    pid?: number
-    startedAt?: number
-    exitedAt?: number
-    exitCode?: number
-    lastOutputAt?: number
-    error?: string
-  }
-  prompt?: string
-  agent?: string
-  model?: { provider: string; modelId: string }
-  thinking?: ModelThinkingLevel
-  subscribers: Subscriber[]
-  /** Subscribers that receive prompt results instead of fire notifications. */
-  resultSubscribers?: Subscriber[]
-  nextAt?: number
-  scheduler?: TaskId
-  runs: Run[]
+  /** The caller's idempotency key: a create with a key that exists returns that automation instead. */
+  key?: string
+  trigger: Spec
+  condition?: Spec
+  action: Spec
+  /** The newest event id when the trigger armed: an event before it never fires this automation. */
+  sinceEvent?: number
   fires: number
   lastFireAt?: number
+  nextAt?: number
+  /** The task that waits for `nextAt`. */
+  scheduler?: TaskId
+  /** The last 50 fires, oldest first. */
+  runs: Run[]
 }
-export type AutomationListItem = Automation & { alive: boolean }
+/** A record with the words its providers give it for the row, and the kind that is not registered, if any. */
+export type AutomationListItem = Automation & { words: Words; missing?: string }
+/** How an automation reads in one line: its trigger, its condition and its action, in words. */
+export type Words = { trigger: string; condition?: string; action: string }
+
+/**
+ * One field the dialog draws for a kind. A provider names its arguments here, and the dialog renders the controls from
+ * this list, so a provider from another extension needs no browser code.
+ */
+export type Field = {
+  name: string
+  label: string
+  control: 'text' | 'number' | 'textarea' | 'select' | 'list' | 'where'
+  /** `select`: the values to choose. */
+  options?: { value: string; label: string }[]
+  /** `select`: a list the engine fills, today the events that enabled extensions declare. */
+  source?: 'events'
+  placeholder?: string
+  /** One line under the control. */
+  help?: string
+  /** The control shares its row with the field before it, as in `at most 6 fires per 1h`. */
+  inline?: boolean
+  required?: boolean
+}
+/** A registered kind as the dialog lists it: its words and the fields to fill. */
+export type KindSummary = {
+  kind: string
+  label: string
+  help: string
+  fields: Field[]
+  presets?: { label: string; args: KindArgs }[]
+  /** A trigger that fires on a time: the dialog previews its next fires. */
+  hasNext?: boolean
+}
+/** Every registered kind, by group. */
+export type KindsSummary = {
+  triggers: KindSummary[]
+  conditions: KindSummary[]
+  actions: KindSummary[]
+}
+
+/** What a trigger waits on and when it fires. The engine owns the record, the run and the timer. */
+export type TriggerProvider = {
+  /** How the dialog and the selector name it. */
+  label: string
+  /** One line of help for the dialog. */
+  help: string
+  /** The fields the dialog draws for it. */
+  fields: Field[]
+  /** Suggestions the dialog offers above the fields; a click fills these arguments. */
+  presets?: { label: string; args: KindArgs }[]
+  /** Check arguments from the tool or the dialog, and return what is stored; throw a readable message. */
+  check(args: KindArgs): KindArgs
+  /** The row's words, such as `every weekday at 09:00`. */
+  describe(args: KindArgs): string
+  /**
+   * The next fire after `after` and `previous`, or undefined when it has no further fire. A trigger without `next`
+   * waits for a source and is never armed on a clock.
+   */
+  next?(args: KindArgs, after: number, previous?: number): number | undefined
+  /** Whether `event` is this trigger's fire. A provider of `matches` has its `sinceEvent` set when it arms. */
+  matches?(args: KindArgs, event: EventRecord): boolean
+  /** Checks that need no transaction, such as an event name an enabled extension declares; throw to refuse. */
+  verify?(args: KindArgs): Promise<void>
+}
+
+/** What decides whether a fire runs its action. */
+export type ConditionProvider = {
+  label: string
+  help: string
+  fields: Field[]
+  check(args: KindArgs): KindArgs
+  describe(args: KindArgs): string
+  /** Checks that need no transaction; throw to refuse. */
+  verify?(args: KindArgs): Promise<void>
+  /** The reason this fire is skipped; undefined runs it. */
+  refuse?(context: { args: KindArgs; automation: Automation; now: number }): string | undefined
+}
+
+/** What a fire does. */
+export type ActionProvider = {
+  label: string
+  help: string
+  fields: Field[]
+  check(args: KindArgs): KindArgs
+  describe(args: KindArgs): string
+  /** Checks that need no transaction, such as a conversation that exists; throw to refuse. */
+  verify?(args: KindArgs): Promise<void>
+  /** Do one fire's work. A patch settles the run now; `settle` settles it when the work ends later. */
+  fire(context: FireContext): Promise<RunPatch | undefined>
+  /** Stop a run still going; pause and delete call it. Absent leaves the work alone. */
+  stop?(context: Work): Promise<void>
+  /** Settle a run that a restart interrupted; called once at open. */
+  recover?(context: Work): Promise<RunPatch | undefined>
+}
+
+/** A provider's view of one run: the arguments of its kind, the record and the run. */
+export type Work = { args: KindArgs; automation: Automation; run: Run }
+
+/** What a finished or interrupted run records. */
+export type RunPatch = Partial<
+  Pick<Run, 'outcome' | 'reason' | 'output' | 'exitCode' | 'conversationId'>
+>
+
+/** One fire, as its action sees it. */
+export type FireContext = Work & {
+  tx: Tx
+  /** The context of the work that fires: a tool call, a task or a reactor. */
+  ctx: Context
+  /** The text of the fire: an event's summary, or empty. */
+  text: string
+  /** Settle the run when its work ends later; it commits on its own. */
+  settle: (patch: RunPatch) => Promise<void>
+  /** Run an outside effect once the fire commits; nothing runs when it rolls back. */
+  after: (work: () => Promise<void>) => void
+}
+
+/** What the tool and the service take to create an automation; `condition: null` removes one on update. */
 export type CreateArgs = {
   name: string
-  schedule?: string | Schedule
-  ask?: string
-  event?: { name: string; where?: Record<string, string | number | boolean> }
-  condition?: {
-    metric: 'context'
-    of: string
-    above: number
-    cooldownMs?: number
-    /** 0 removes it. */
-    idleFor?: number
-  }
-  once?: boolean
-  secrets?: string[]
-  prompt?: string
-  agent?: string
-  model?: { provider: string; modelId: string }
-  thinking?: ModelThinkingLevel
-  subscribers?: Subscriber[]
-  /** An alternative to subscribers or the project `to` field. Conversation destinations normalize to subscribers. */
-  destination?: Destination
-  scope?: 'user' | 'project'
-  slug?: string
-  /** A project's legacy named recipient. Without one, an optional coding default or the request conversation applies. */
-  to?: string
+  trigger: Spec
+  condition?: Spec | null
+  action: Spec
   key?: string
 }
-export type Args = Partial<CreateArgs> & {
-  action: string
-  id?: string
-  runId?: string
-  mode?: SubscriptionMode
-  to?: string
-  lines?: number
-  reason?: string
+/** One tool call: the operation, and the fields the operation takes. */
+export type Args = Partial<CreateArgs> & { operation: string; id?: string }
+/** A stored argument as text: a string as it is, a number or boolean as its JSON form, else ''. */
+export function text(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+  return ''
 }
-export type Manifest = {
-  name: string
-  ask: string
-  once: boolean
-  secrets?: string[]
-  to?: string
-  destination?: Destination
-}
-/** A standing agent's name as a subscriber or target: `@ultimate`. */
+/** A standing agent's name as a wake target: `@ultimate`. */
 export const STANDING = /^@[a-zA-Z0-9_-]+$/
-/** How many unplanned script exits in a row escalate instead of waking the watcher again. */
-export const FAILURE_LIMIT = 3
-export type Effect = { id: string; action: string; previousPid?: number }
-export const isSlug = (id: string) => /^[a-z][a-z0-9-]{0,62}$/.test(id) && !(id in Object.prototype)
-export const isId = (id: string) => /^A[1-9]\d*$/.test(id) || isSlug(id)
-
-/** Only stdout has a protocol; stderr never fires an automation. */
-export function fireText(line: string, stdout: boolean): string | undefined {
-  return stdout && /^FIRE(?:\s|$)/.test(line) ? line.slice(4).trim() : undefined
-}
-/** DONE takes effect only when the script exits 0. */
-export function doneText(line: string, stdout: boolean): string | undefined {
-  return stdout && /^DONE(?:\s|$)/.test(line) ? line.slice(4).trim() : undefined
-}
-/** Keep both bounds even for a single very long output line. */
-export function trimLog(text: string): string {
-  const lines = text.split('\n').slice(-2001).join('\n')
-  const bytes = Buffer.from(lines)
-  return bytes.length > 256 * 1024 ? bytes.subarray(-256 * 1024).toString('utf8') : lines
-}
-
-/** The task kind of an automation's prompt run, which owns the run's conversation. */
-export const RUN_TASK = 'ultimate.automation-run'
+/** A conversation as a wake target: `#12` or `12`. */
+export const CONVERSATION = /^#?[1-9]\d*$/
+/** The label of the conversations an automation starts. */
+export const RunLabel = 'automation'
+/** How many fires one automation keeps. */
+export const KEPT_RUNS = 50

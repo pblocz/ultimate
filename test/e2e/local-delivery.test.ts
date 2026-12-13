@@ -129,11 +129,11 @@ it('keeps each answer in its conversation and delivers automation triggers with 
   await until(async () => !!(await f.server().harness.snapshot(LiveDoc, other, context))?.run)
   expect(JSON.stringify(await f.answers(other))).not.toContain('question for twelve')
 
-  // Both subscribers get the trigger: the idle one starts a turn, the busy one queues a follow-up.
+  // Both targets get the trigger: the idle one starts a turn, the busy one queues a follow-up.
   const both = (await f.automations('create', {
     name: 'Both',
-    schedule: 'every 1d',
-    subscribers: [twelve, other],
+    trigger: { kind: 'schedule', every: '1d' },
+    action: { kind: 'wake', to: [twelve, other] },
   })) as Automation
   await f.automations('run', { id: both.id })
   await until(async () => (await f.inputs(twelve, 'automations.fired')).length === 1)
@@ -152,13 +152,12 @@ it('keeps each answer in its conversation and delivers automation triggers with 
     text: '',
   })
 
-  // A prompt-only run answers in its own conversation; no subscriber gets a copy.
+  // A conversation run answers in its own conversation; no other conversation gets a copy of it.
   const solo = (await f.automations('create', {
     name: 'Solo',
-    schedule: 'every 1d',
-    prompt: 'Say solo',
+    trigger: { kind: 'schedule', every: '1d' },
+    action: { kind: 'conversation', prompt: 'Say solo' },
   })) as Automation
-  expect(solo.subscribers).toEqual([])
   await f.automations('run', { id: solo.id })
   const run = async () =>
     ((await f.automations('list', null)) as Automation[]).find((a) => a.id === solo.id)?.runs[0]
@@ -170,6 +169,8 @@ it('keeps each answer in its conversation and delivers automation triggers with 
   for (const id of [twelve, other]) {
     expect(JSON.stringify(await f.entries(id))).not.toContain('Say solo')
     expect(await f.answers(id)).toHaveLength(2)
+    // One fire each from the wake above, and none from the run that answered on its own.
+    expect(await f.inputs(id, 'automations.fired')).toHaveLength(1)
   }
   expect(listeners()).toBe(f.before)
 })

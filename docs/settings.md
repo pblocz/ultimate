@@ -71,7 +71,7 @@ agent in a preview (`instance start`) runs on, fast tier included; see `extensio
 }
 ```
 
-Use the name of an existing resident definition, a conversation ID such as `12`, or `"#12"`. This setting does not select a model or change a conversation's persona. Without the setting, `coding-workflow` supplies its coordinator when enabled. An invalid setting reports a notice without falling back to another recipient. A `channel` destination is not supported yet. Existing automation recipients do not move when the default changes.
+Use the name of an existing resident definition, a conversation ID such as `12`, or `"#12"`. This setting does not select a model or change a conversation's persona. Without the setting, `coding-workflow` supplies its coordinator when enabled. An invalid setting reports a notice without falling back to another recipient. An automation that already has its recipients keeps them when the default changes.
 
 Compaction thresholds come from Pi's settings (`~/.pi/agent/settings.json`, then `<project>/.pi/settings.json`,
 key `compaction`: `enabled`, `reserveTokens`, `keepRecentTokens`) over Pi Durable's defaults (reserve 16k, keep 20k,

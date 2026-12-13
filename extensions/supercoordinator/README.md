@@ -10,8 +10,6 @@ This optional extension supplies the standing coordinator. Its default standing 
 - The `supercoordinator.binding` document, which keeps the last bound conversation ID.
 - The passive branch question notes: a reactor and the `board.notice` task (`questions.ts`, `notice.ts`).
 - The `coding-workflow.branch-starter` provider, which links a branch started without a starter to @ultimate.
-- The extra automation escalation alert: the `automation-alerts` reactor and the
-  `supercoordinator.automation-alert` task (`escalations.ts`).
 - The desktop wordmark, **Talk to @ultimate** (`subagents.ultimate`, `mod+0`), and **Debug with @ultimate** (`ErrorReport`).
 - The count of questions for the **Views** button on a phone.
 
@@ -44,15 +42,6 @@ one: the branch then has no starter. Disabled, it links nothing. The branch's ta
 
 When the user types directly in a branch, its starter gets a passive note: “The user wrote in #id.” Inputs that
 share a run share one note. It goes to the recorded starter, not necessarily to @ultimate, and starts no turn.
-
-## Automation escalation alerts
-
-The reactor matches `automations.escalated` by name, so this extension loads without the Automations folder. For each
-new event it creates one task in the reactor transaction. The task resolves the active role through
-`SubagentsApi.coordinator`. If the role has no bound conversation, the task opens it on demand. The task pins the
-recipient, then submits `escalationNotice` from `shared/automation-escalation.ts`. A subscriber with the same
-conversation uses the same request ID, so it gets one input. If the role has moved or the conversation is gone, the
-task writes nothing. A fresh reactor starts after the newest event and does not open a conversation at startup.
 
 ## Disable, removal, and re-enable
 

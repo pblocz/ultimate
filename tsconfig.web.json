@@ -32,6 +32,8 @@
     "shared/events.ts",
     "shared/extension-api.ts",
     "extensions/*/refs.ts",
+    "extensions/automations/types.ts",
+    "extensions/automations/schedule.ts",
     "extensions/messages/caller.ts",
     "extensions/messages/plain.ts",
     "extensions/workspaces/project-label.ts",

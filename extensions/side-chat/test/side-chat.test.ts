@@ -49,12 +49,7 @@ async function fixture(disable: string[] = []) {
   const home = await temp('ultimate-sidechat-')
   const settings = join(home, 'project/.ultimate/settings.json')
   await mkdir(join(home, 'project/.ultimate'), { recursive: true })
-  await mkdir(join(home, '.ultimate/agents'), { recursive: true })
-  // A watcher that inherits faux and only answers: creation must not launch a real script.
-  await writeFile(
-    join(home, '.ultimate/agents/watcher.md'),
-    '---\nname: watcher\ndescription: Test automation writer\ntools: [read]\n---\nAnswer without writing or starting any script.\n',
-  )
+  await mkdir(join(home, '.ultimate'), { recursive: true })
   await writeFile(settings, JSON.stringify({ summaryModel: 'unavailable/test' }))
   await writeFile(
     join(home, '.ultimate/settings.json'),
@@ -303,24 +298,13 @@ describe('side chats', () => {
       expect(tracksEffect(name, {})).toBe(true)
     for (const name of ['bash', 'codemode', 'read', 'memory'])
       expect(tracksEffect(name, {})).toBe(false)
-    for (const action of ['list', 'runs', 'log'])
-      expect(tracksEffect('automation', { action })).toBe(false)
-    for (const action of [
-      'create',
-      'subscribe',
-      'unsubscribe',
-      'update',
-      'pause',
-      'resume',
-      'run',
-      'abort',
-      'delete',
-      'escalate',
-    ])
-      expect(tracksEffect('automation', { action })).toBe(true)
+    for (const operation of ['list', 'runs'])
+      expect(tracksEffect('automation', { operation })).toBe(false)
+    for (const operation of ['create', 'update', 'pause', 'resume', 'run', 'delete'])
+      expect(tracksEffect('automation', { operation })).toBe(true)
     const f = await fixture()
     const side = await f.open()
-    await f.call(side, 'automation', { action: 'list' })
+    await f.call(side, 'automation', { operation: 'list' })
     expect((await f.server.harness.snapshot(Side, side, context))!.effects).toBe(false)
     // A side chat writes into main's workspace as main.
     await f.call(side, 'write', { path: 'from-the-side.txt', content: 'from the side' })
@@ -669,82 +653,34 @@ describe('side chats', () => {
     },
   )
 
-  it('subscribes main by default and records the provenance without spawning a script', async () => {
-    const f = await fixture()
-    const side = await f.open()
-    // Subscribe to an existing stopped record: no script or subprocess is needed to test ownership.
-    await f.server.harness.commit(async (tx) => {
-      const state = await tx.doc(Automations)
-      state.next = 2
-      state.automations.A1 = {
-        id: 'A1',
-        name: 'test',
-        script: { ask: 'test', once: true, secrets: [], conversationId: f.main, state: 'stopped' },
-        subscribers: [],
-        runs: [],
-        fires: 0,
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
-        enabled: false,
-      }
-    }, context)
-    await f.call(side, 'automation', { action: 'subscribe', id: 'A1' })
-    const automations = await f.server.harness.snapshot(Automations, context)
-    expect(automations!.automations.A1.subscribers).toEqual([f.main])
-    await f.call(side, 'automation', { action: 'create', name: 'Test', ask: 'test creation only' })
-    // The dummy watcher only answers, so it now escalates rather than leaving a script stuck in writing.
-    await until(
-      async () =>
-        (await f.server.harness.snapshot(Automations, context))!.automations.A2.script!.state ===
-        'failed',
-    )
-    const created = (await f.server.harness.snapshot(Automations, context))!.automations.A2
-    expect(created.subscribers).toEqual([f.main])
-    expect(created.script!.error).toContain('The watcher stopped while the script was writing')
-    expect(created.script!.pid).toBeUndefined()
-    const notes = async () =>
-      (await entries(f.server, f.main)).filter((entry) => entry.kind === 'sidechat.automation')
-    await until(async () => (await notes()).length === 2)
-    expect((await notes()).map((entry) => entry.data)).toEqual([
-      { side, change: 'subscribed to', id: 'A1' },
-      { side, change: 'created', id: 'A2' },
-    ])
-  })
-
-  it('notes committed changes without Coding or Lineage and does not start a turn', async () => {
+  it('notes a created automation without Coding or Lineage and does not start a turn', async () => {
     const f = await fixture(['coding-workflow', 'lineage', 'recall'])
     const side = await f.open()
     const runs = async () =>
       (await entries(f.server, f.main)).filter((entry) => entry.kind === 'pi.assistant').length
     const before = await runs()
     const create = {
-      action: 'create',
+      operation: 'create',
       name: 'Periodic task',
-      schedule: 'every 1d',
-      prompt: 'Check the state',
+      trigger: { kind: 'schedule', every: '1h' },
+      action: { kind: 'conversation', prompt: 'Check the state' },
       key: 'side-job',
     }
     await f.call(side, 'automation', create)
     const ledger = (await f.server.harness.snapshot(Automations, context))!
     const { id } = Object.values(ledger.automations).find((item) => item.key === create.key)!
-    await f.call(side, 'automation', { action: 'subscribe', id })
-    await f.call(side, 'automation', { action: 'subscribe', id, mode: 'result' })
-    await f.call(side, 'automation', { action: 'subscribe', id, mode: 'result' })
-    await f.call(side, 'automation', create)
-    await f.call(side, 'automation', { action: 'subscribe', id: 'A999' })
     const notes = async () =>
       (await entries(f.server, f.main)).filter((entry) => entry.kind === 'sidechat.automation')
-    await until(async () => (await notes()).length >= 3)
-    expect((await notes()).map((entry) => entry.data)).toEqual([
-      { side, id, change: 'created' },
-      { side, id, change: 'subscribed to' },
-      { side, id, change: 'subscribed to' },
-    ])
+    await until(async () => (await notes()).length === 1)
+    expect((await notes()).map((entry) => entry.data)).toEqual([{ side, id, change: 'created' }])
     expect(await runs()).toBe(before)
+    // A keyed create that returns the stored record changes nothing, so it writes no second note.
+    await f.call(side, 'automation', create)
+    expect(await notes()).toHaveLength(1)
+    expect(await runs()).toBe(before)
+    // Main's own create is not a side chat's change.
     await f.call(f.main, 'automation', { ...create, key: 'main-job' })
-    expect(await notes()).toHaveLength(3)
-    const result = (await f.server.harness.snapshot(Automations, context))!.automations[id]
-    expect(result.resultSubscribers).toEqual([f.main])
+    expect(await notes()).toHaveLength(1)
   })
 
   it('discards without writing main, concludes, refuses repeated end and later input, and refuses inject without summaryModel', async () => {

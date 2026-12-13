@@ -10,7 +10,7 @@ export type SideChat = {
 export type SideChatIndex = {
   sides: { id: number; at: number; openedAt: number; ended?: 'discarded' | 'injected' }[]
 }
-export type SideChatAutomation = { side: number; id: string; change: 'created' | 'subscribed to' }
+export type SideChatAutomation = { side: number; id: string; change: 'created' }
 
 export type SideChatSummary = {
   side: number

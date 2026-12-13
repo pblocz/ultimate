@@ -12,7 +12,6 @@ import type { EventData, EventRecord } from '@/sdk'
 import { compareUrl } from '@ultimate/lib/compare.ts'
 import { defineEvent, NoticeEvent } from '@ultimate/shared/events.ts'
 import type { BackupEvent as BackupToken } from '@ultimate/ext/cloud/refs.ts'
-import type { Escalated as EscalatedToken } from '@ultimate/ext/automations/refs.ts'
 import { ConversationRef, FeatureTag } from '@ultimate/ext/conversations/ui.tsx'
 import { Branched, Rooted } from '@ultimate/ext/lineage/ui.tsx'
 import {
@@ -24,7 +23,6 @@ import {
 
 // Optional extensions' events, by name: their browser contracts are not imported, so Activity loads without them.
 const Backup = defineEvent<EventData<typeof BackupToken>>('cloud.backup')
-const Escalated = defineEvent<EventData<typeof EscalatedToken>>('automations.escalated')
 
 /** The events the feed shows, each with its own row. */
 export const activityEvents = [
@@ -34,7 +32,6 @@ export const activityEvents = [
   NoticeEvent,
   CheckRan,
   Backup,
-  Escalated,
 ] as const
 export type ActivityEvent = EventRecord<EventData<(typeof activityEvents)[number]>>
 
@@ -43,7 +40,7 @@ export const filters = {
   all: activityEvents,
   landed: [SubmissionLanded],
   branches: [Branched, Rooted],
-  problems: [NoticeEvent, CheckRan, Backup, Escalated],
+  problems: [NoticeEvent, CheckRan, Backup],
 } as const
 export type Filter = keyof typeof filters
 
@@ -67,7 +64,6 @@ export function tone(event: EventRecord): 'error' | 'warning' | 'quiet' | undefi
       : event.data.phase === 'started'
         ? 'quiet'
         : undefined
-  if (Escalated.is(event)) return 'error'
   return undefined
 }
 
@@ -307,23 +303,6 @@ function CloudBackup({ event, now }: Props<typeof Backup>) {
   )
 }
 
-function Escalation({ event, now }: Props<typeof Escalated>) {
-  const { id, reason } = event.data
-  return (
-    <Row
-      event={event}
-      icon={<CircleXIcon className={cn(iconClass, 'text-error')} />}
-      now={now}
-      title={`Automation ${id} escalated: ${reason}`}
-    >
-      <span className="line-clamp-2 min-w-0 font-sans text-[12px] break-words text-foreground/80">
-        <span className="mr-1.5 font-mono text-[10.5px] text-error">{id} escalated</span>
-        {reason}
-      </span>
-    </Row>
-  )
-}
-
 function Activity({ event, now }: { event: ActivityEvent; now: number }) {
   if (SubmissionLanded.is(event)) return <Landing event={event} now={now} />
   if (Branched.is(event)) return <Branch event={event} now={now} />
@@ -331,7 +310,6 @@ function Activity({ event, now }: { event: ActivityEvent; now: number }) {
   if (NoticeEvent.is(event)) return <Notice event={event} now={now} />
   if (CheckRan.is(event)) return <Check event={event} now={now} />
   if (Backup.is(event)) return <CloudBackup event={event} now={now} />
-  if (Escalated.is(event)) return <Escalation event={event} now={now} />
   return null
 }
 

@@ -14,7 +14,7 @@ messages, and schedules continue to work when this extension is absent.
 - The optional `coding-workflow.branch-starter` point (`BranchStarter` in `api.ts`), which names the starter of a branch
   that `startBranch` starts without one ([Branches without a starter](#branches-without-a-starter)).
 - Permission for the coordinator to settle questions for the user. It reads the role through `SubagentsApi.coordinator`.
-- Side-chat notes, and extra automation escalation messages when a coordinator is active.
+- Side-chat notes.
 - The bundled `coordinator`, `worker`, `designer`, and `reviewer` definitions in `agents/`.
 - The Branch composer mode (`branchmode.tsx`): in the standing coordinator's own composer, the core's mode switch offers
   Branch after Normal and Side chat. `branchFolders` lists the project root and the existing folders from `folders`.
