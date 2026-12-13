@@ -299,7 +299,7 @@ export default defineWebExtension({
       title: 'Cycle the thinking level',
       keys: 'shift+tab',
       whileTyping: true,
-      // Shift+Tab in a side chat's composer cycles the side chat's level, not main's.
+      // Shift+Tab in a thread's composer cycles the thread's level, not its source's.
       run: async (context) => {
         const { agent, loading } = getConversation(context.conversationId)
         if (loading) return undefined

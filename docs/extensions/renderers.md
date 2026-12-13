@@ -168,16 +168,15 @@ narrow side region). Render `core` to preserve the existing composer, optionally
 discovery order: each receives the previous rendering as `core`, behind its own extension boundary with that rendering
 as fallback. These renderers can use `useTranscript()` for the shown conversation's current entries.
 `workspaces` uses this to replace the composer of a lander's conversation, which is its landing log, with one line
-saying what it is. `side-chat` uses it to cover @ultimate's composer while a side chat is in front, and to offer the way
-back to it.
+saying what it is.
 To let the user send elsewhere, provide the SDK's `ComposerModes` point: return a `ComposerMode` (`id`, `label`,
 `placeholder`, `hint`, `send`, and optionally `icon`, `order`, `aside`, `files`, `ownModel`, `blocked`) for the
 composers where it applies, else undefined. The core shows a Normal / mode switch above the editor and cycles it with a
 bare Tab in the editor; while a mode is chosen, Enter and the send button call its `send(text)` with the same draft,
 error and sending states, and a success clears the draft and returns to Normal. A chosen mode no provider offers any
 more blocks Send until the user chooses again; it never falls back to Normal. Inline images never go along; uploaded
-files go as their paths only with `files`. `useComposerMode(conversation)` reads the chosen mode's id (side-chat's
-`side-chat` and coding-workflow's `coding-workflow.branch` use this). A renderer can still wrap `core` in
+files go as their paths only with `files`. `useComposerMode(conversation)` reads the chosen mode's id (coding-workflow's
+`coding-workflow.branch` uses this). A renderer can still wrap `core` in
 `<ComposerRedirect to={{ placeholder, send }}>` to redirect unconditionally; the mode switch hides while it does. Only
 the shown conversation's composer takes typing shortcuts (Escape, Shift+Tab); a scoped one does not.
 `switchConversation(id, { replace: true })` takes the current history entry instead of adding one, as a redirect does.

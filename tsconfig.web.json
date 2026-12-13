@@ -66,7 +66,7 @@
     "extensions/onboarding/onboarded.ts",
     "extensions/tasks/kinds.ts",
     "extensions/coding-workflow/listed.ts",
-    "extensions/side-chat/logic.ts",
+    "extensions/threads/logic.ts",
     "extensions/system/feed.ts",
     "extensions/system/layout.ts",
     "extensions/workspaces/types.ts",

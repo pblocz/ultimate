@@ -111,7 +111,7 @@ it('respects typing, dialogs, sequences, timeout, composition and listener teard
   composer.id = 'composer-input'
   expect(send('Tab', composer, { shiftKey: true })).toBe(true)
   expect(runCommand).toHaveBeenLastCalledWith('thinking', { conversationId: 1 })
-  // Escape in a side chat's composer, or on any focused button of its pane, stops the side chat, never main.
+  // Escape in a scoped composer, or on any focused button of its pane, stops that conversation, never the shown one.
   const side = new Textarea()
   side.composer = true
   side.scope = 17

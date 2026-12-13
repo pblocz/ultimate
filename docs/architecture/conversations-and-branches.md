@@ -32,6 +32,24 @@ conversation 1 as the place of the project memory.
 Conversation 1 holds the project documents: the project memory, the notes of every landing, and the sidebar's index.
 The sidebar reads its landings through lineage's `recent` action, and lineage's Memory surface shows the memory.
 
+## A thread is not a branch
+
+A thread is also a conversation forked at an entry of another conversation, but it differs from a coding branch in three
+ways:
+
+- **No intent.** A branch carries an intent, and its start writes a `lineage.branch` document and one display-only
+  `lineage.branched` marker in the source. A thread starts no branch: it records only its fork origin and the metadata
+  label `thread`, and the source keeps one line under the message that it came from.
+- **No worktree.** A branch asks for isolation and can run in its own checkout of files. A thread never asks for one. It
+  runs where its source runs, and it holds no coding workflow state.
+- **Its own history from the fork point.** A branch resets after the fork, so its model context holds only its
+  instructions and its own prompt. A thread keeps the history up to its fork point as its starting context, then writes
+  its own history from there. Both keep the inherited entries readable in storage and hidden in their transcripts.
+
+The `threads` extension owns a thread. It forks with `forkConversation`, labels the fork `thread`, and shows it in the
+right panel beside its source. A branch started inside a thread records the thread as its starter, so its reports reach
+the thread. See [Threads](../../extensions/threads/README.md).
+
 ## Why the boundaries matter
 
 **A branch can run in a shared folder.** `lineage` does not create a checkout. During the fork, `coding-workflow` asks for isolation through the persona application extension point. This lets a branch run without Git or without `workspaces`. If the caller explicitly requires a worktree and Ultimate cannot supply one, the start fails instead of silently using shared files.
@@ -58,6 +76,7 @@ Examples:
 
 - [Core and extensions](core-and-extensions.md): where the optional coding extensions fit.
 - [Lineage](../../extensions/lineage/README.md#concepts): how a branch forks its source, the project memory, and the notes between conversations.
+- [Threads](../../extensions/threads/README.md): how a conversation forked at a message is shown beside its source.
 - [Branch start and isolation](../../extensions/coding-workflow/README.md#where-a-branch-runs): how branch options select a working folder and an isolation mode.
 - [Worktrees](../worktrees.md): how to work in an isolated checkout and submit changes.
 - [Landing gates](../../extensions/workspaces/README.md#landing-gates-and-overrides): how checks can block a merge.

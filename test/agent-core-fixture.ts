@@ -117,7 +117,6 @@ const foundation = {
     'source-status',
   ],
   lib: [
-    'acting-as',
     'actions',
     'agents',
     'ago',

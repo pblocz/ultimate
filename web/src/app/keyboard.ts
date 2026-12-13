@@ -17,7 +17,7 @@ function editable(target: EventTarget | null) {
  * palette) and, for a second, waits for the next key. Plain keys never fire while typing, except as the second key of a
  * sequence typed into the still-empty palette, or in the composer for a command marked `whileTyping` (such as Escape or
  * Shift+Tab); those do not fire in a dialog, where the keys close it and move focus. A key pressed inside a
- * `ConversationScope`, such as a side chat, runs with the scope's conversation as `context.conversationId`.
+ * `ConversationScope`, such as a thread in the right panel, runs with the scope's conversation as `context.conversationId`.
  */
 export function useShortcuts() {
   useEffect(() => {

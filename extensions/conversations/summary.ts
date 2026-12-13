@@ -505,7 +505,7 @@ async function branchIntent(
 /**
  * Turn conversation `id`'s automatic summaries on or off inside `tx`: off, no trigger schedules a summary task and
  * one already running settles without writing, so the title stays as set. Explicit `askSummaryModel` calls are
- * unaffected. Standing agents, landers and side chats are off; a definition with `summaries: false` turns its
+ * unaffected. Standing agents and landers are off; a definition with `summaries: false` turns its
  * conversations off.
  */
 export async function setAutomaticSummaries(tx: Tx, id: ConversationId, enabled: boolean) {

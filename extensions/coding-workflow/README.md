@@ -14,10 +14,9 @@ messages, and schedules continue to work when this extension is absent.
 - The optional `coding-workflow.branch-starter` point (`BranchStarter` in `api.ts`), which names the starter of a branch
   that `startBranch` starts without one ([Branches without a starter](#branches-without-a-starter)).
 - Permission for the coordinator to settle questions for the user. It reads the role through `SubagentsApi.coordinator`.
-- Side-chat notes.
 - The bundled `coordinator`, `worker`, `designer`, and `reviewer` definitions in `agents/`.
 - The Branch composer mode (`branchmode.tsx`): in the standing coordinator's own composer, the core's mode switch offers
-  Branch after Normal and Side chat. `branchFolders` lists the project root and the existing folders from `folders`.
+  Branch after Normal and Thread. `branchFolders` lists the project root and the existing folders from `folders`.
   If another folder is available, the toolbar shows a drop-down with Project root selected by default.
   If the list fails, the drop-down shows the error and Send uses the project root.
   Enter calls the user-only `startBranch {text, starter, path?, family?, thinkingLevel?, settings?}` (`start.ts`) with
@@ -55,11 +54,11 @@ it the stale card. Its prompt keeps the lines that name nobody: the user decides
 in the branch, and `conclude` ends it. Only the quiet wake and the lines that name the starter need one.
 
 `startBranch {text, starter?, path?, title?, isolated?, settings?}` takes `starter`, a conversation ID. It can name a
-top-level conversation; a side chat routes to its main conversation, as the `branch` tool does. A missing conversation
-and a subagent are refused with an error, before the fork. `title` names the branch until its summary renames it, as the
-`branch` tool's `title` does. `isolated` is the `branch` tool's `isolated`: `true` requires a worktree, `false` keeps the
-branch in the shared folder, and without it the coordinator definition decides. A start without either argument behaves as
-before.
+top-level conversation or a thread, and the branch records it as its starter, as the `branch` tool records its caller.
+A missing conversation and a subagent are refused with an error, before the fork. `title` names the branch until its
+summary renames it, as the `branch` tool's `title` does. `isolated` is the `branch` tool's `isolated`: `true` requires a
+worktree, `false` keeps the branch in the shared folder, and without it the coordinator definition decides. A start
+without either argument behaves as before.
 
 Without `starter`, the branch forks conversation 1, and the optional
 `coding-workflow.branch-starter` point (`BranchStarter`) names its starter in the forking commit, in lineage's `setup`:
@@ -84,8 +83,7 @@ the shared folder with the note `Shared folder: <reason>`. The tool result says 
 (`Branch #12 started in a worktree; …`, or `in the shared folder: Isolation needs a Git repository`), and its card shows
 the same. An explicit `worktree` never falls back: without a provider it fails with `Worktree isolation is not available`
 before anything is written, and in a folder that cannot be isolated it fails with that reason. `isolated: false` keeps a
-branch in the shared folder, also in a Git project. A side chat's branch follows the same rules and names its mode in the
-note it leaves in main.
+branch in the shared folder, also in a Git project.
 
 `path` names the folder a branch works in, resolved against the project root (`~/` and absolute paths too); without it,
 the project root. Lineage forks the branch with that folder as its `cwd`, and the persona point receives that folder, so
@@ -174,7 +172,8 @@ The tree below is this extension's `sidebar.tsx` and the files it uses (`rows.ts
 row appears only while `supercoordinator` provides the role. Rows under
 `@ultimate`'s come from the sidebar's `sidebar.under-ultimate` point. This extension provides conversation 1, the
 project's keeper, through `sidebar.unlisted`, so no list shows it. The conversations that `sidebar.unlisted` names
-(the ordinary chats, side chats) are left out of every list here (`listed.ts`).
+(the ordinary chats, [threads](../threads/README.md) and the stored side chats) are left out of every list here
+(`listed.ts`).
 
 ## Project tree
 

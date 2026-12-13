@@ -20,7 +20,7 @@ export const dialogs = {
   picker: 'models.picker',
   login: 'models.login',
 } as const
-/** The thinking popover of conversation `id`'s toolbar: a side chat's has its own, apart from main's. */
+/** The thinking popover of conversation `id`'s toolbar: a thread's has its own, apart from its source's. */
 export const thinkingDialog = (id: number | undefined) => `models.thinking.${id}`
 
 /**
@@ -126,7 +126,8 @@ export function usePicks() {
 
 /**
  * The conversation the picker configures: the one whose toolbar or shortcut opened it, which is a scoped conversation
- * (a side chat) rather than the shown one when opened inside its scope. Undefined targets the shown conversation.
+ * (a thread in the right panel) rather than the shown one when opened inside its scope. Undefined targets the shown
+ * conversation.
  */
 let pickerTarget: number | undefined
 const targetListeners = new Set<() => void>()

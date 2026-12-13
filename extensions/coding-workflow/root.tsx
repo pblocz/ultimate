@@ -20,7 +20,7 @@ import {
 import type { Landing } from './landings.ts'
 import { RowMenu, saveTitle } from './rows.tsx'
 import { Section } from './section.tsx'
-import { useShell } from '@ultimate/ext/sidebar/ui.tsx'
+import { UnderRow, useShell } from '@ultimate/ext/sidebar/ui.tsx'
 import { workOf } from './work.ts'
 import type { Work } from './work.ts'
 
@@ -262,6 +262,7 @@ function PhasedFlightRow({
         </span>
       )}
       {children}
+      <UnderRow id={conversation.id} />
     </li>
   )
 }

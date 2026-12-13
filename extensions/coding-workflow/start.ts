@@ -4,7 +4,6 @@ import type { ModelThinkingLevel } from '@earendil-works/pi-ai'
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { ConversationId } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
-import { actingAs } from '@ultimate/lib/acting-as.ts'
 import { implementAction } from '@ultimate/lib/actions.ts'
 import { definitionFamily } from '@ultimate/lib/agents.ts'
 import { LineageApi } from '@ultimate/ext/lineage/api.ts'
@@ -38,8 +37,8 @@ function choices(args: unknown) {
 }
 
 /**
- * The conversation `value` names as a branch's starter, checked: a top-level conversation that takes inputs. A side
- * chat gives its main conversation. A missing conversation and a subagent are refused. Undefined for none.
+ * The conversation `value` names as a branch's starter, checked: a top-level conversation that takes inputs. A missing
+ * conversation and a subagent are refused. Undefined for none.
  */
 async function starterFor(host: ExtensionHost, value: unknown) {
   if (value === undefined || value === null) return undefined
@@ -47,7 +46,7 @@ async function starterFor(host: ExtensionHost, value: unknown) {
     throw new Error('Expected starter to be a conversation ID')
   if (!(await host.harness().conversation(value as ConversationId, context)))
     throw new Error(`No conversation #${value}`)
-  const id = await actingAs(host, value as ConversationId, context)
+  const id = value as ConversationId
   if ((await host.need(MessagesApi).parent(id, context)) !== undefined)
     throw new Error(`#${id} is a subagent and cannot start a branch`)
   return id

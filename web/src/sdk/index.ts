@@ -79,7 +79,7 @@ export { useTranscriptScroll } from '../app/transcript.tsx'
 /** Renders with the values other extensions provide for your point, or through them (`Rendered`); see `definePoint`. */
 export { AllProvided, Provided, Rendered } from '../app/boundary.tsx'
 export { ConversationScope } from './conversation-scope.tsx'
-/** Sends what the composer inside it submits somewhere else, such as a new side chat; see `composer` renderers. */
+/** Sends what the composer inside it submits somewhere else, such as a new thread; see `composer` renderers. */
 export {
   Composer,
   ComposerRedirect,

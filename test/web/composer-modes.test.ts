@@ -25,9 +25,9 @@ it('cycles the mode on a bare Tab nothing else claimed', () => {
 })
 
 it('cycles Normal, then each mode, back to Normal', () => {
-  const ids = ['side-chat', 'coding-workflow.branch']
-  expect(nextMode(undefined, ids)).toBe('side-chat')
-  expect(nextMode('side-chat', ids)).toBe('coding-workflow.branch')
+  const ids = ['threads', 'coding-workflow.branch']
+  expect(nextMode(undefined, ids)).toBe('threads')
+  expect(nextMode('threads', ids)).toBe('coding-workflow.branch')
   expect(nextMode('coding-workflow.branch', ids)).toBeUndefined()
   // A choice no longer offered goes back to Normal.
   expect(nextMode('gone', ids)).toBeUndefined()

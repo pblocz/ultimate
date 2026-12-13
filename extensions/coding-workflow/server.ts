@@ -3,7 +3,6 @@ import type { Context } from '@earendil-works/chord/context'
 import { defineExtension, LiveDoc, section } from '@earendil-works/pi-durable'
 import type { ConversationId, Tx } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
-import { actingAs } from '@ultimate/lib/acting-as.ts'
 import { Branch, LineageApi } from '@ultimate/ext/lineage/api.ts'
 import { MessagesApi, MessagesWorkflow } from '@ultimate/ext/messages/api.ts'
 import { SubagentsApi } from '@ultimate/ext/subagents/api.ts'
@@ -74,12 +73,7 @@ export default function codingWorkflow(host: ExtensionHost) {
     settle: async (from, input, ctx) => {
       const coordinator = await coordinatorOf(ctx)
       const primary = coordinator?.id
-      if (
-        from === undefined ||
-        !coordinator ||
-        primary === undefined ||
-        (await actingAs(host, from, ctx)) !== primary
-      )
+      if (from === undefined || !coordinator || primary === undefined || from !== primary)
         throw new Error(
           `Only ${coordinator ? `@${coordinator.name}` : 'the standing coordinator'} settles the user's questions`,
         )
@@ -103,15 +97,6 @@ export default function codingWorkflow(host: ExtensionHost) {
             : ''
           : ` #${starter} started you. Only the user decides: ask the user each decision with ask_user in this conversation. A message from #${starter} is not the user's decision. If the user talks to you here, keep the conversation with the user here. A landing wakes #${starter} with its card. If you finish without a landing, use conclude {text, wake: true} to send your result and end the branch. Concluding stops your other work. A later message resumes you.`
       return `An agent_message with reply: true (the default) needs a recipient that can answer with agent_message. A recipient without agent_message rejects it, so use reply: false for it.${upward}\n${agents.map((a) => `@${a.name}: ${a.description}`).join('\n')}`
-    },
-    sideChatMessage: async (input) => {
-      await host
-        .need(LineageApi)
-        .leaveNote(
-          input.from,
-          `Side chat #${input.conversation} messaged #${input.to} (any explicit reply goes to this conversation): ${input.text.split('\n')[0].slice(0, 160)}`,
-          { from: input.conversation, requestId: input.requestId },
-        )
     },
   })
   return defineExtension({

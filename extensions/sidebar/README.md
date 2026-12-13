@@ -8,7 +8,7 @@ draws the `sidebar.top` slot that the pinned chats use.
 The list (`OrdinaryConversations`, `ordinary.tsx`) is the last section of the sidebar, under the other sections: the
 coding workflow's project tree stretches above it. It shows the conversations that
 the user created as chats (`isChat`, `chats.ts`): the shared create operation marks them with the `chat` label, and a
-chat has no parent and is not a branch. Branches, subagents, side chats, standing agents and internal records do not
+chat has no parent and is not a branch. Branches, subagents, threads, standing agents and internal records do not
 show here. The latest activity (input or answer) comes first; empty new chats sort by their creation order.
 
 An idle row shows the chat title and the age of its latest input or answer. A solid amber dot marks a new answer
@@ -44,7 +44,7 @@ and `Unpin` releases it; both go through `pinToggle` (`chats.ts`).
 
 The group (`PinnedConversations`, `pinned.tsx`) draws in the coding workflow's tree, between the automations section and
 **In flight**, and draws nothing while no chat is pinned. A pinned id whose conversation is gone, or is no longer an
-ordinary chat (a branch, a subagent, a side chat), is skipped and stays in the list as an unused pin. Several pinned
+ordinary chat (a branch, a subagent, a thread), is skipped and stays in the list as an unused pin. Several pinned
 chats show the newest pin first. With the coding workflow disabled the group has no place to draw and stays hidden.
 
 A pinned row copies the In flight branch row: the pin glyph, the state dot and the title, then its label tag, its state
@@ -68,11 +68,14 @@ stays. It never creates `@ultimate`, starts a model turn, or selects conversatio
 
 ## Points
 
-`ui.tsx` exports `useShell` and `useSidebarState` (`state.tsx`: switch conversations and surfaces, run commands) and two
-points for other sidebar sections:
+`ui.tsx` exports `useShell` and `useSidebarState` (`state.tsx`: switch conversations and surfaces, run commands) and
+three points for other sidebar sections:
 
-- `sidebar.unlisted` (`Unlisted`): conversations that no other section lists. The sidebar provides it with the ordinary
-  chats, so the coding tree leaves them to this list.
+- `sidebar.unlisted` (`Unlisted`): conversations that no section lists as a row of its own. The sidebar provides it
+  with the ordinary chats, so the coding tree leaves them to this list. `threads` adds every thread and the stored
+  side chats of an earlier design ([threads](../threads/README.md)).
 - `sidebar.under-ultimate` (`UnderUltimate`): rows that the coding tree nests under `@ultimate`'s row.
+- `sidebar.under-source` (`UnderSource`): rows that another extension nests under the row of the conversation it
+  receives, given as that conversation's id. `threads` provides an open thread under its source's row this way.
 
 The UI state keys keep the names they had as part of conversations (`ext.conversations.*`).

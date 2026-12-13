@@ -11,8 +11,16 @@ vi.mock('@/sdk', async () => ({
   ...(await import('@/sdk/format')),
   ...(await import('cn')),
   definePoint: (id: string) => ({ id }),
-  Provided: ({ children }: { children: (input: unknown) => ReactNode }) =>
-    children({ word: 'writing', waiting: false }),
+  Provided: ({
+    children,
+    point,
+  }: {
+    children: (value: unknown) => ReactNode
+    point: { id?: string }
+  }) =>
+    children(point?.id === 'conversations.phase' ? { word: 'writing', waiting: false } : undefined),
+  AllProvided: ({ children }: { children: (values: readonly unknown[]) => ReactNode }) =>
+    children([]),
   useUiState: () => [state.pins, () => {}],
   useUltimate: () => ({ showSurface: () => {}, switchConversation: () => {} }),
 }))

@@ -13,7 +13,7 @@ Wire shows the request, response, and usage for recent calls in a conversation. 
 
 - **Automatic summaries** (`source: payload`, `purpose: summary`): Wire captures the request Pi builds for intent, spawn, steer, and reply summaries. It saves the response Pi assembles, including the provider error message when Pi supplies one. It does not capture the raw HTTP response or headers.
 
-Wire does not capture other calls to the summary model, such as Codemode, lineage, or side-chat calls. It does not capture classify or compaction calls.
+Wire does not capture other calls to the summary model, such as Codemode or lineage calls. It does not capture classify or compaction calls.
 
 ## Storage
 

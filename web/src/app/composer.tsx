@@ -158,7 +158,7 @@ function Inbox({ items }: { items: readonly InboxItem[] }) {
   )
 }
 
-/** Where a composer sends instead of its conversation, such as a new side chat: `send` gets the text; images stay. */
+/** Where a composer sends instead of its conversation, such as a new thread: `send` gets the text; images stay. */
 export interface ComposerTarget {
   placeholder: string
   send: (text: string) => Promise<unknown>
@@ -166,7 +166,7 @@ export interface ComposerTarget {
 const ComposerTargetContext = createContext<ComposerTarget | undefined>(undefined)
 /**
  * Redirects the composer inside it to `to` while it is set; a composer renderer wraps `core` in it. Unset, it keeps an
- * outer redirect, so a renderer that only sometimes redirects (side chat) does not hide another renderer's.
+ * outer redirect, so a renderer that only sometimes redirects, such as one for a thread, does not hide another renderer's.
  */
 export function ComposerRedirect({ to, children }: { to?: ComposerTarget; children: ReactNode }) {
   const outer = useContext(ComposerTargetContext)
@@ -459,7 +459,7 @@ function ComposerEditor({ dock, upload }: { dock?: boolean; upload: Upload }) {
       depth = 0
       setDragging(false)
       const on = event.target instanceof Element ? event.target : null
-      // Every composer's editor takes its own drops, a side chat's too.
+      // Every composer's editor takes its own drops, a thread's too.
       if (!carriesFiles(event) || on?.closest('[data-ui="composer"] textarea')) return
       // oxlint-disable-next-line typescript/no-floating-promises -- drop reports failures in the draft's error state.
       void dropRef.current(event)

@@ -18,7 +18,6 @@ import { Family } from '@ultimate/ext/models/api.ts'
 import { readFamilies } from '@ultimate/lib/families-settings.ts'
 import { isWithin, readFolders, resolveFolder } from '@ultimate/lib/folders-settings.ts'
 import { LineageApi } from '@ultimate/ext/lineage/api.ts'
-import { actingAs } from '@ultimate/lib/acting-as.ts'
 import { MessagesApi, Started } from '@ultimate/ext/messages/api.ts'
 import { imagesParameter } from '@ultimate/lib/entries.ts'
 import { WorkspacesApi } from '@ultimate/ext/workspaces/api.ts'
@@ -254,7 +253,7 @@ export const branchTool = (host: ExtensionHost) =>
     // Lineage atomically deduplicates the fork; Sent deduplicates its first message.
     replay: 'safe',
     async execute(input, api, ctx) {
-      const from = await actingAs(host, api.conversationId, ctx)
+      const from = api.conversationId
       const given = givenSettings(input.settings as Settings | undefined)
       let id = await api.memo<number>('branch-id', ctx)
       let mode = await api.memo<string>('branch-mode', ctx)
@@ -323,17 +322,6 @@ export const branchTool = (host: ExtensionHost) =>
         ctx,
         { taskId: api.taskId, callId: api.callId },
       )
-      if (from !== api.conversationId)
-        await host
-          .need(LineageApi)
-          .leaveNote(
-            from,
-            `Side chat #${api.conversationId} started branch #${id}${mode ? ` (${mode})` : ''}: ${input.prompt.split('\n')[0].slice(0, 160)}`,
-            {
-              from: api.conversationId,
-              requestId: `sidechat:branch:${api.taskId}:${api.callId}`,
-            },
-          )
       return {
         output: [
           {

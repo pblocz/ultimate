@@ -2,20 +2,17 @@ import type { Context } from '@earendil-works/chord/context'
 import { bool, int, obj, opt, str } from '@earendil-works/pi-schema'
 import { defineTool, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { ToolExecutionApi } from '@earendil-works/pi-durable'
-import { actingAs } from '@ultimate/lib/acting-as.ts'
 import { imagesParameter } from '@ultimate/lib/entries.ts'
 import { isOwed } from '@ultimate/lib/message-state.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { askUserTool } from './ask-user.ts'
-import { Messages, MessagesWorkflow, Started } from './api.ts'
+import { Messages, Started } from './api.ts'
 import { send } from './send.ts'
 
 export function messageTools(host: ExtensionHost) {
   const common = { text: str({ minLength: 1 }), images: opt(imagesParameter) }
   async function deliver(input: Parameters<typeof send>[2], api: ToolExecutionApi, ctx: Context) {
-    // Credit a side chat's main conversation only for agent traffic: the user sees the side chat itself.
-    const from =
-      input.to === 'user' ? api.conversationId : await actingAs(host, api.conversationId, ctx)
+    const from = api.conversationId
     const id =
       (await api.memo<number>('message-id', ctx)) ??
       (await api.memo(
@@ -35,14 +32,6 @@ export function messageTools(host: ExtensionHost) {
         return {
           output: [{ type: 'text' as const, text: `Sent as your answer to message ${sent.re}.` }],
         }
-      if (from !== api.conversationId && input.reply !== false && sent)
-        await host.want(MessagesWorkflow)?.sideChatMessage({
-          from,
-          conversation: api.conversationId,
-          to: sent.to,
-          text: input.text,
-          requestId: `sidechat:message:${api.taskId}:${api.callId}`,
-        })
       // Only the user decides (ULT-43): a branch that writes to its starter is told to ask the user instead.
       const starter = (await host.harness().snapshot(Started, api.conversationId, ctx))?.by
       if (sent && starter !== undefined && sent.to === starter)
