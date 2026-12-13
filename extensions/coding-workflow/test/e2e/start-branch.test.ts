@@ -228,12 +228,17 @@ it('starts a branch for the conversation `starter` names, and for a thread as it
   const other = (
     await f.server.harness.createConversation({ ownership: { kind: 'ownerless' } }, context)
   ).id as number
-  // A thread of `other`: a conversation forked from it at an entry, labelled `thread`.
+  // A thread of `other`: a conversation forked from it at an entry, labelled `thread`. The entry is committed first,
+  // because a fork in the same transaction cannot see it.
+  const at = await f.server.harness.commit(
+    (tx) =>
+      tx.appendEntry(other as ConversationId, {
+        kind: 'pi.user',
+        model: [{ role: 'user', content: 'A message to fork at', timestamp: Date.now() }],
+      }),
+    context,
+  )
   const thread = await f.server.harness.commit(async (tx) => {
-    const at = await tx.appendEntry(other as ConversationId, {
-      kind: 'pi.user',
-      model: [{ role: 'user', content: 'A message to fork at', timestamp: Date.now() }],
-    })
     const fork = await tx.forkConversation(other as ConversationId, at.id, {
       ownership: { kind: 'ownerless' },
     })
