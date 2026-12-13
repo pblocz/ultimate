@@ -4,11 +4,12 @@ title: 'Give each extension one concern: split the agentic flow from the coding 
 status: To refine
 assignee: []
 created_date: '2026-12-13T19:20:52Z'
+updated_date: '2026-12-13T19:33:55Z'
 labels:
   - lineage
   - coding-workflow
   - architecture
-milestone: m-1
+milestone: m-8
 dependencies: []
 type: epic
 ordinal: 142000
