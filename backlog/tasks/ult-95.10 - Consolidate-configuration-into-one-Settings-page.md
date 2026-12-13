@@ -4,7 +4,7 @@ title: Consolidate configuration into one Settings page
 status: To refine
 assignee: []
 created_date: '2026-12-12T02:30:34Z'
-updated_date: '2026-12-13T13:19:37Z'
+updated_date: '2026-12-13T13:21:49Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -42,4 +42,8 @@ Scope decision in conversation #124345: the first version has three sections, Mo
 Refinement in progress, #180959.
 
 Decision 1 (user): this task creates the extension that owns the extension list, the switches and the project trust decision, and builds the Extensions section in it. Name: `extensions`, in `extensions/extensions/`, because the other extensions name their feature explicitly (the user's words: "Call it extensions for clarity as the other that name the feature explicitly"). It is core tier, because it is the only way to turn an extension back on and it holds the project decision. `onboarding` keeps Get ready, its `status` and `firstRunDone` actions and the `"onboarding": false` setting. The work moves out of `onboarding` into `extensions`: the panel, the actions `extensions`, `details`, `decide`, `setExtension` and `adoptProjectSetup`, the status line's project-setup reminder, and the `onboarding.extension-details` web point that `mcp` fills. ULT-107 keeps only the part that takes `onboarding` out of the core tier. Rejected: writing the Extensions section inside `onboarding` and letting ULT-107 move it after this task, because that writes the section twice.
+
+Refinement in progress, #180959.
+
+Decision 2 (user): the Models & logins section shows the provider logins only: each provider with a login, how it is configured, a Manage action, and a Log in to a provider button; the closed row reads the login count. The default model stays on the `default` family in the Agents & model families section. Rejected: logins plus the default model, because the same value would be editable in two sections; logins plus a model catalogue, because the composer's model button already picks a model for a conversation and no upstream section holds a catalogue.
 <!-- SECTION:NOTES:END -->
