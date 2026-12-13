@@ -35,7 +35,11 @@ model turn. Without a bound coordinator, the reactor writes nothing and creates 
 
 `startBranch` without `starter` asks the `coding-workflow.branch-starter` point for the branch's starter in the forking
 commit. This extension answers with the conversation that the standing index binds to `ultimate`, read from the
-document, and the branch records it as `Started.by`. Without a bound conversation it answers none, and it never opens
+document, and the branch records it as `Started.by`. It reads the document and does not call
+`SubagentsApi.coordinator`, because that call reads the conversation table after the fork's first table write and
+throws `ReadAfterWrite` (ULT-64.2). Any lookup during a branch start, after the fork writes, must avoid such a read.
+[ULT-116.3](../../backlog/tasks/ult-116.3%20-%20Make-lineage-the-one-owner-of-the-branch-start.md) moves the branch
+start to `lineage` and moves this text with it. Without a bound conversation it answers none, and it never opens
 one: the branch then has no starter. Disabled, it links nothing. The marker that lineage leaves in the source
 conversation does not name the link; `Started.by` does.
 

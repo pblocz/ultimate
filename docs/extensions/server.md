@@ -88,4 +88,12 @@ A core release and the final shutdown both close public admission before any cle
 
 A server facet can export `reloadOnSettings = true` to reinstall on live settings changes even when its enablement is unchanged. Its scoped lifecycle callbacks and access registrations are cleaned up before its replacement opens.
 
+## Remove an extension
+
+A search for imports does not find every reference to a removed extension. Do these steps too:
+
+1. Run the type check. A global type declaration can reach a file through an import chain that went through the removed extension. If a type is no longer found, declare it in the file that needs it. Do not restore the deleted module only for its type.
+2. Search the documents, the configuration, the agent definitions, the skills and the prompt text for the extension's names and features, not only for its paths. Remove or correct each claim that is no longer true. In ULT-95.1, the first landing audit found claims that the first search did not find.
+3. Merge the target branch again before you finish, then run the import search and the type check again. A file that arrived after the task was written can import the removed extension, as in ULT-95.6.
+
 Type imports from `server/` are fine. Runtime imports need a host capability or a visible lint exception.

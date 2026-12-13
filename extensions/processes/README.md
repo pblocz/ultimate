@@ -44,7 +44,7 @@ A process never outlives the host that started it, and no host adopts one. A des
 
 While a process runs, its task is one row in the Tasks panel's **Processes** group, named after its command, with its elapsed time. The row goes when the process ends (`extensions/tasks`).
 
-The transcript's card shows the state icon, the tool name, the command and the record id, with the elapsed time while it runs and the exit code when it ended. A running card has a Kill button, which calls the `kill` action with that record's id. A stopped card shows `stopped` in the header and its reason as the first line of its body. The card asks `status` each second while the process runs, so its output grows as the command prints.
+The transcript's card shows the state icon, the tool name, the command and the record id, with the elapsed time while it runs and the exit code when it ended. A running card has a Kill button, which calls the `kill` action with that record's id. A stopped card shows `stopped` in the header and its reason as the first line of its body. A card folds when its process ended by itself, as the Bash card does. A stopped card stays open, so its reason shows. A call that is not `run` is titled by its operation and id, such as `kill p3` or `status p1`, not by the command, so two cards of one process differ (ULT-21). The card asks `status` each second while the process runs, so its output grows as the command prints.
 
 ## Actions
 

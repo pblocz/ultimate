@@ -40,6 +40,20 @@ The sidebar reads its landings through lineage's `recent` action, and lineage's 
 
 **A branch can have no starter.** The lineage record identifies the branch. The starter is a separate record that names who receives updates. A branch still works without a standing coordinator, although `coding-workflow` still selects an agent to run the branch. This keeps branch identity separate from how the branch started or who receives its result.
 
+## One path for every conversation
+
+Every conversation is the same kind of record: @ultimate, a branch, a thread, an ordinary chat and an automation run. A rule or an action applies to all of them through one path, so one API serves every caller. A feature does not add a special case for one kind of conversation.
+
+This is a guiding principle, not an absolute rule. A feature can break it only when there is a need. Each exception needs the user's explicit approval, and the task records the decision and its reason. The subagent is the current exception: a subagent can message only its parent, because its parent owns its work and its answer.
+
+Examples:
+
+- One rule in `messages` decides who can message the user: every conversation except a subagent ([ULT-64.1](../../backlog/tasks/ult-64.1%20-%20Let-every-conversation-except-a-subagent-message-the-user.md)). Before, `coding-workflow` and `questions` each granted the permission to some kinds of conversation, so side chats, automation runs and a branch with no starter could not ask the user.
+- `Started.by` did two jobs. It marked a conversation as a branch, and it named who receives the updates ([ULT-64](../../backlog/tasks/ult-64%20-%20Review-and-change-how-branches-depend-on-the-standing-coordinator.md)). [ULT-64.2](../../backlog/tasks/ult-64.2%20-%20Start-a-branch-with-no-starter-and-link-it-through-supercoordinator.md) separated the two, so a branch with no starter is still a branch.
+- The Git chip has no special case for the repository that Ultimate runs from ([ULT-29](../../backlog/tasks/ult-29%20-%20Pull-and-push-from-the-Git-chip-with-an-agent-on-conflict.md)).
+- Any conversation can start a thread ([ULT-95.2](../../backlog/tasks/ult-95.2%20-%20Replace-Side-chat-with-Threads.md), not done yet).
+- One branch start serves every caller ([ULT-116.3](../../backlog/tasks/ult-116.3%20-%20Make-lineage-the-one-owner-of-the-branch-start.md), not done yet).
+
 ## Related guides
 
 - [Core and extensions](core-and-extensions.md): where the optional coding extensions fit.
