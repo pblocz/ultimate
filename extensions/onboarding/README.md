@@ -1,153 +1,79 @@
-Inline setup choices, the first-run prerequisites, and the Extensions panel that turns extensions on and off live.
+The first-run prerequisites, the project setup reminder, and the Extensions panel that turns extensions on and off live
+here.
 
 These are generic settings. They depend only on `models` and `secrets`, and they work in an ordinary chat and on the
-empty new-chat screen without `@ultimate` or a model turn. The coding onboarding (Start here, the walkthrough, Git
-setup, and help from `@ultimate`) is in the optional `coding-workflow` extension. It plugs in through the server point
-`onboarding.workflow` (`OnboardingWorkflow`, `api.ts`) and the web points `SetupWorkflow` and `SetupCard` (`ui.tsx`).
-Opening settings does not initialize Git and does not change project trust.
+empty new-chat screen without `@ultimate` or a model turn. The extension is in the core tier and implements no service:
+nothing here starts an agent, and no card asks the user to choose during a model run. Opening settings does not
+initialize Git and does not change project trust.
 
 ## First run
 
-The first run has only **Get ready**: connect a provider and choose an available model. The model row recommends a
-1M+ context window for @ultimate, and names the chosen model's window when it is smaller. While no default model is
-configured it pre-selects the first of `RECOMMENDED_MODELS` (`lib/families.ts`: Opus 5.5 through Claude Code, then
-`openai-codex/gpt-6-astra`) with a login, else the first model with one, and links to Claude Code's setup while that is
-logged out. Continue saves the pre-selection, or a model picked in the dialog, as the default family's model with
-thinking high (the models extension's `setDefault`), so new conversations start on it; a
-configured default is only replaced by a pick made in the dialog. ⌘K **Get ready…** opens it
-again whatever the recorded state, e.g. on a preview (which has its own copy of `onboarding.json`); its
-Continue starts onboarding once per keeper conversation, as above. Continue waits for both, then records `firstRunDone`. When a `SetupWorkflow` provider is present, it also starts
-onboarding with @ultimate through `onDone`;
-there is no second page. Escape or the close button records completion without changing settings. Closing returns
-focus to the composer. An automated browser (`navigator.webdriver`) does not get this dialog.
+The first run has only **Get ready**: two steps, connect a model provider and choose a model, and Continue. The model
+step recommends a 1M+ context window for @ultimate, and names the chosen model's window when it is smaller. While no
+default model is configured it pre-selects the first of `RECOMMENDED_MODELS` (`lib/families.ts`: Opus 5.5 through Claude
+Code, then `openai-codex/gpt-6-astra`) with a login, else the first model with one, and links to Claude Code's setup
+while that is logged out.
+
+Continue saves the pre-selection, or a model picked in the dialog, as the default family's model with thinking high (the
+models extension's `setDefault`), so new conversations start on it; a configured default is only replaced by a pick made
+in the dialog. Continue stays disabled until a provider is connected and a model is available.
+
+Continue then writes `~/.ultimate/onboarding.json` as `{firstRunDone:true}`. With a standing @ultimate it opens
+@ultimate's conversation and puts the focus in its composer, creating that conversation when the machine has none yet.
+It stays empty: nothing is sent to @ultimate, so what @ultimate reads first is the user's own first input. Creating the
+conversation and moving to it write no message; the keeper records the event entries. Without a standing @ultimate, as
+with the supercoordinator off, the view stays where it is and the run is recorded anyway.
+
+⌘K **Get ready…** opens the dialog again whatever the recorded state, for example on a preview, which has its own copy of
+`onboarding.json`. Escape or the close button records completion without changing settings, and closing returns the focus
+to the composer. An automated browser (`navigator.webdriver`) does not get this dialog.
 
 ## Turning it off
 
 The extension is core tier, so `extensions.disable` ignores it. A machine whose user knows Ultimate sets
-`"onboarding": false` in `~/.ultimate/settings.json` (user settings only; a project cannot turn it off for its
-users). `status` then reports `off: true` and `firstRun: false`: no Get ready, no Start
-here card, so no `onboarding.start` input and no setup cards, and no "set up git" reminder. An undecided project
-setup keeps its **project setup** reminder, since nothing else asks; with onboarding off, clicking it opens the
-Extensions panel at the project decision instead of asking @ultimate. The Extensions panel, ⌘K Get ready… and (with `coding-workflow`)
-Walk me through Ultimate still work on demand.
+`"onboarding": false` in `~/.ultimate/settings.json` (user settings only; a project cannot turn it off for its users).
+`status` then reports `off: true` and `firstRun: false`, so no Get ready appears. The **project setup** reminder of an
+undecided project stays, because nothing else asks. The Extensions panel and ⌘K **Get ready…** still work on demand.
 
-## Onboarding with @ultimate
+## Status line
 
-This section needs the `coding-workflow` extension. The thin `start`, `walkthrough` and `help` handlers here keep their
-names and user-only checks and call `onboarding.workflow`. Without a provider they fail with "Coding onboarding is not
-available: enable the coding-workflow extension" before they change state, and Get ready only applies its settings.
+The status line shows **project setup** while a project has a setup of its own (its `.ultimate/` holds extensions,
+agents, skills or `settings.json`) and nobody decided on it. A project without such a setup shows nothing.
 
-Continue on Get ready, or **Set up with @ultimate** on the Start here card, calls the user-only action
-`start { root?, instructions? }` and opens @ultimate's standing conversation. The state is keyed on conversation 1,
-the project's keeper, and `root` defaults to it. The optional focus is passed verbatim as instructions. The action
-submits a quiet `onboarding.start` input with `{ root, instructions?, facts }`: project name/path, first-run state,
-undecided project setup, Git isolation reason (if any), keeper id and whether it is empty. Model text names the event,
-lists those facts and preserves the instructions. Request id `onboarding:<root>` ensures one input per keeper
-conversation; repeated calls return `{ id }` without sending again: the `onboarding.starts` document on conversation 1
-maps that keeper to its standing conversation.
-A start whose run failed before answering (`no_model`, or a `model_error` such as an expired login) has not begun:
-while @ultimate is idle, its newest run failed that way and nothing since the start was answered (a message typed
-meanwhile may have failed too), a repeated call continues it instead, checked and admitted in one commit, so two calls
-start one run. Once @ultimate answered anything after the start, onboarding is under way and a call sends nothing.
-
-Start here is a card above @ultimate's composer (`coding-workflow/onboarding.tsx`, through the SDK's `composer` renderer) until
-onboarding has run for the project: `onboarding.starts` names conversation 1, or conversation 1 carries memories (set up
-long ago; `onboarded.ts`). Its one button, **Set up with @ultimate**, calls `start` for conversation 1,
-like Get ready's Continue; once that records the run, the card is gone for good. While @ultimate's model has no
-login or is unavailable, the button opens Get ready instead, whose Continue then starts setup. Its × calls the user-only
-`dismiss`, which sets `dismissed` on `onboarding.starts` and hides the card for the project on every device; ⌘K
-**Get ready…** still starts setup. Conversation 1 has no surface of its own: the sidebar's project bar stands for it.
-
-@ultimate greets and first walks the user through how Ultimate works with the `how-ultimate-works` skill
-(`extensions/coding-workflow/skills/how-ultimate-works/SKILL.md`): five short beats, each a message with one question card and a Skip the rest
-option, ending with what the project is about and what to do first. That answer is the user's instructions for setup.
-The input carries @ultimate's model and context window so the walkthrough can recommend a 1M+ model.
-
-**Walk me through Ultimate** (⌘K, from `coding-workflow`) reruns only the walkthrough: the user-only `walkthrough` action submits a
-`walkthrough.start` input to @ultimate, every time, and opens its conversation.
-
-Then @ultimate shows only applicable setup cards one at a time and waits for each choice, then reads the project
-with the user able to steer. It writes the project's first memories to conversation 1 with `remember` (the user's instructions verbatim among them), suggests at most three useful
-project-specific agents, extensions or settings, and builds only what the user chooses. The first feature becomes a
-coordinator through `branch`. Conversation 1 holds the memory, and @ultimate does the work in its own conversation.
-
-## Setup cards
-
-The deferred model tool `setup { card: 'extensions' | 'project' | 'git' }` is offered only to agent definitions that
-name `setup`. It returns immediately with the current situation. It does not apply settings or wait on the user;
-the agent should wait for an `onboarding.choice` input before continuing.
-
-The tool renderer shows a quiet, transcript-width card:
-
-- **Extensions:** recommended extensions as checkboxes, initially checked unless the user's settings disable them.
-  The default-off built-ins (`cloud`, `parallel`, `tailscale`, `classify`, `sounds`;
-  see [settings](../../docs/settings.md)) start unchecked unless the user's settings enable them, each with one line
-  on what it needs (a key, a service, a Worker).
-  Core-tier extensions (`ExtensionInfo.core`, such as `subagents`, `messages`, `onboarding` and `documents`)
-  stay checked and disabled with "core, always on": the server keeps them enabled whatever the settings say. Dependencies are checked with their extension (`automations` needs
-  `subagents`).
-  Continue applies user-global choices with `applyFirstRun`. Both checked and unchecked choices are saved explicitly;
-  project settings can still override user settings.
-- **Project:** "Use this project's setup?", chips showing its extensions, settings, agents and skills, and its
-  `.ultimate/README.md` behind "What's in it". Use it / Keep global remembers the decision through `decide`.
-  The tool refuses this card when there is no project setup or it is already decided.
-- **Git:** drawn by the `SetupCard` point, which `coding-workflow` provides; without it the card shows nothing and
-  `choose` refuses it. Why isolation is unavailable, and what Git brings. An empty folder gets Set up Git, through the
-  workspaces user action `setupGit` (`git init` and an empty first commit). A folder with files gets
-  Let @ultimate do it: the choice input asks the agent to write a fitting `.gitignore` and choose the first commit's
-  contents without secrets, dependencies or generated output, adding no remote and pushing nothing. The tool refuses
-  when the folder is already isolatable.
-
-The browser sends one user-only `choose` operation in the same conversation: `{ card, toolCallId, extensions }`
-for extensions, `{ card, toolCallId, local }` for the project, or `{ card, toolCallId, initialize }` for Git (false
-hands setup to @ultimate). The server applies the setting and then submits a typed `onboarding.choice` input with data
-`{ card, summary, toolCallId }` and model text `Setup choice (<card>): <summary>`.
-
-A stable request id `onboarding-choice:<toolCallId>` deduplicates retries. The server retains the normalized payload
-before admission, so even a queued submission prevents a second tab from choosing differently. Calls are serialized
-across settings reloads. If applying succeeds but notification fails, the buttons stay available: retrying applies the
-same idempotent setting and admits exactly one input. Only the matching typed choice entry settles the original card
-as **Chosen: …**, never the current settings or a local success flag. A quiet input card displays the summary.
-
-The status line keeps **project setup** while the project decision is open and, with `coding-workflow`, **set up git**
-while isolation is unavailable, until Start here is dismissed: then both stay quiet, and ⌘K **Get ready…** and the Extensions panel
-still reach the decision. With `coding-workflow`, clicking calls `help { card: 'project' | 'git' }`, which submits "Help me decide whether to use this
-project's setup." or "Help me set up git for this folder." directly in @ultimate's standing conversation and returns
-its id. The browser opens that conversation on the Agent surface. First-run Continue also selects the Agent surface.
-The Extensions panel's About this setup routes there too rather than opening a setup dialog. Without
-`coding-workflow`, **project setup** opens the Extensions panel at the project decision.
-The Git status is read again whenever the shown conversation finishes a run, including an agent's first Git commit.
+An old dismissal record of the removed Start here card does not hide the reminder, and `"onboarding": false` does not
+hide it either. Clicking it opens the Extensions panel at the project decision, and it sends nothing to @ultimate.
 
 ## Extensions panel
 
-The right-panel tab (palette **Extensions…**) shows the project decision, a way to change it, Use this project's setup
-everywhere, and every extension with its source, deciding layer, README line and switch. Switches save everywhere
-(`~/.ultimate/settings.json`) unless you pick this project (when its setup is in use): a project's settings file is
-usually committed, so a personal toggle never lands there by default. A core-tier extension's switch stays on and disabled, its deciding layer
+The right-panel tab (id `extensions`, palette **Extensions…**) shows the project decision, with the choices **This
+project's setup** and **Global setup**, the Use this project's setup everywhere button, and every extension with its
+source, deciding layer, README line and switch. The **Changes apply** control names the scope of those switches:
+**this project** (available once the project's setup is chosen) or **everywhere**. Switches save everywhere
+(`~/.ultimate/settings.json`) unless you pick this project: a project's settings file is usually committed, so a
+personal toggle never lands there by default. A core-tier extension's switch stays on and disabled, its deciding layer
 reads `core`: the server keeps the core tier enabled whatever the settings say. Failures show on the row; the list
-follows system info. Clicking a row opens it in place (open rows are kept in UI state): its tools with their
-description's first line, contract summary, what it provides, needs and wants, actions, documents, events, web
-contributions, secrets, prompt sections and hooks, and its folder. Empty groups share one dim line.
+follows system info.
+
+**About this setup**, shown when the project has a setup of its own, expands in place inside the panel. It shows the
+project's chips (`What it brings`: the extensions it adds, the built-ins it turns on or off, and its agents and skills)
+and its `.ultimate/README.md` text behind "What's in it". It asks nothing of @ultimate.
+
+Clicking a row opens it in place (open rows are kept in UI state): its tools with their description's first line,
+contract summary, what it provides, needs and wants, actions, documents, events, web contributions, secrets, prompt
+sections and hooks, and its folder. Empty groups share one dim line. Another extension adds more to an open row through
+the `onboarding.extension-details` point (`points.tsx`, exported by `ui.tsx`; `mcp` lists its servers there).
 
 ## Actions
 
 This default-on built-in exports browser actions. Settings choices and completion actions are user-only: agents
 cannot apply them through codemode `ultimate.action`.
 
-- `start { root?, instructions? }`: starts the flow above once per keeper conversation, keyed on conversation 1, returning `{ id }`; user-only.
-- `walkthrough`: has @ultimate run the walkthrough again, without setup, returning `{ id }`; user-only.
-- `help { card: 'project' | 'git' }`: asks @ultimate for setup help through a direct input, returning `{ id }`; user-only.
-- `status`: first-run state; project configuration, decision and README; the user's enable/disable lists; and `adds`,
-  the project's agents, skills, extension folders, replacements and declared settings, inspected even while undecided.
+- `status`: `{ firstRun, off, project, adds }`: the first-run flag, the off switch, the project's setup with its
+  decision and README, and `adds`, the project's agents, skills, extension folders, replacements and declared settings,
+  inspected even while undecided.
 - `firstRunDone`: records completion in the injected user home's `.ultimate/onboarding.json`.
-- `applyFirstRun { extensions, local? }`: maps names to booleans, moving each name to user `extensions.enable` or
-  `disable` and removing it from the opposite list. Records completion, then reloads; optional `local` also decides
-  the project.
 - `decide { local }`: saves the project choice through Pi's `ProjectTrustStore` and reloads extensions/web facets.
   Linked worktrees share their main checkout's choice.
-- `choose { card, toolCallId, extensions? | local? | initialize? }`: applies the card's payload and notifies the
-  conversation as one retryable operation, as described above. Requires a conversation. The Git card goes through
-  `onboarding.workflow`, whose `setupGit` uses the workspaces service behind the user-only `workspaces/setupGit` action.
 - `setExtension { name, enabled, scope }`: updates user or project settings, preserving other keys. Project writes
   require a local decision.
 - `adoptProjectSetup`: merges project enable/disable lists into user settings.
@@ -158,3 +84,9 @@ cannot apply them through codemode `ultimate.action`.
 Undecided projects use global configuration. Only a local decision enables project extension folders, settings,
 agents and skills. Settings and completion-marker writes use same-directory temporary files and atomic renames,
 with two-space JSON and a trailing newline; `settings.ts` holds the writer.
+
+## Stored history
+
+Stored history is not migrated. Old `onboarding.start`, `walkthrough.start` and `onboarding.choice` entries stay as
+records of their conversations. An `onboarding.choice` entry still renders its recorded summary, and it offers no
+control.

@@ -23,11 +23,9 @@ shared workspace.
 Isolation needs a Git repository with a checked-out branch and a first commit. Until a project has them, `isolation`
 returns `{ reason }`, an isolated start fails with that reason, and the project has no lander. A branch start that did
 not require a worktree stays in the shared folder instead, and names that reason. Without this extension a branch is
-shared: `lineage` and `coding-workflow` load without it.
-@ultimate handles Git setup through onboarding before starting isolated work. `isolation` also reports whether the
-folder is `empty`; once the project can be isolated, it stands the lander if there is none, so a first commit brings it
-without a restart. `setupGit` makes an empty folder isolatable (`git init` where needed, then an empty first commit) and
-refuses a folder with files, whose first commit is a judgement for an agent; onboarding's Git card offers both.
+shared: `lineage` and `coding-workflow` load without it. `isolation` also reports whether the folder is `empty`; once
+the project can be isolated, it stands the lander if there is none, so a first commit brings it without a restart.
+Nothing in the UI sets Git up any more.
 
 **Other repositories.** A checkout is made from the repository that holds its folder: a branch on `src/` gets a checkout
 of the `src` repository, not of the project. The project's repository and its checkouts use the project's settings.
@@ -77,8 +75,8 @@ subfolder of its checkout.
 Preparation runs `isolates.worktree.setup` with `ULTIMATE_SOURCE` set to the source checkout.
 Setup commands must be safe to repeat after interruption.
 What a project's setup should do (dependencies, `.env`, a copy-on-write SQLite clone, a dev port per worktree, skipping
-the database in the lander's checkout, and when to ask about Postgres) is the "Worktree setup" step of the
-`integrate-ultimate` skill; setup health warns while an isolatable project with a package manifest has none.
+the database in the lander's checkout, and when to ask about Postgres) is specific to the project. Setup health warns
+while an isolatable project with a package manifest has none.
 The first model request waits for preparation. Before every tool call, the workspace must be ready with a
 present, registered checkout. Otherwise the tool is blocked with the reason; the model can still reply and
 explain why it cannot use the checkout.

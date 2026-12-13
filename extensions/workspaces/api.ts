@@ -64,8 +64,6 @@ export type WorkspaceService = {
    * list, and a gate that is missing when it must run is a technical error.
    */
   registerGate(id: string, gate: LandingGate): () => void
-  /** Make the project folder a Git repository with a first commit, so worktrees and landing work. */
-  setupGit(): Promise<void>
 }
 /** Worktrees and landing. Use `need` when required, `want` when optional. */
 export const WorkspacesApi = defineApi<WorkspaceService>()('workspaces')

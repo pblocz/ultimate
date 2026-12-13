@@ -286,7 +286,6 @@ describe('side chats', () => {
       'note',
       'notify',
       'remember',
-      'setup',
       'restart',
       'edit',
       'write',
