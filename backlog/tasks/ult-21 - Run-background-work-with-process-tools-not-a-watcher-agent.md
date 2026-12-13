@@ -4,7 +4,7 @@ title: Run background work with process tools, not a watcher agent
 status: To refine
 assignee: []
 created_date: '2026-12-05T23:52:42Z'
-updated_date: '2026-12-13T11:24:58Z'
+updated_date: '2026-12-13T11:29:37Z'
 labels:
   - automation
   - tools
@@ -111,4 +111,17 @@ Refinement in progress, #175901. Tasks panel settled by the user (option a): a n
 The user's reason, in their words: they asked whether a process would be a durable task "to see if it was going to show in the sidebar" (the right panel). So the panel row is part of this task, not a follow-up.
 
 From the code: the panel lists the live durable task graph. `extensions/tasks/kinds.ts` gives each kind its group and words (the string `groups` array is the order), and `extensions/tasks/server.ts` `facts()` reads the name from the task's input. An unknown kind falls to the Background group under its raw kind name (`kinds.ts`, the final return). So the work adds `extensions/tasks/kinds.ts` and `extensions/tasks/server.ts` to the Files list, and each running process becomes a durable task of kind `processes.run` owned by the conversation that started it. The new group's order is between Scheduled and Background.
+
+Refinement in progress, #175901. Independent review done (subagent `refinement-review`). 12 minor evidence gaps, 1 gap, 3 answered by the code, 1 too-much, 3 marked for the user. Results:
+
+- 12 minor evidence gaps, one per criterion. Fixed: each check now names the value or the control that tells the behaviour from its absence. Criterion 1 adds the live pid, criterion 3 adds `output {lines: 5}` over 300 printed lines, criterion 5 keeps a second conversation's process alive as a control, criterion 6 says both pids are alive before the kill, criterion 9 counts the line the command appends, criterion 11 compares all three card states at desktop and phone width, criterion 13 reads the real task input, criterion 14 checks removal after both an exit and a kill.
+- Gap, host close: fixed. A new criterion says closing the host stops its processes, and a test proves the group is gone before the next host opens.
+- Safe restart: no change. `lib/process-group.ts` writes the leader's start time beside the pid file and refuses to signal a pid that no longer names it (`test/e2e/process-group.test.ts:169`), and the extension reuses `spawnGroup` and `stopGroup`.
+- Conclusion: fixed, and the files got smaller. The conclusion needs no `OnConclude` and no change to `extensions/conversations`: the process task is owned by the conversation, and `stopTree` in `extensions/conversations/server.ts` aborts every task of a concluded conversation, so the task's abort stops the group. `extensions/conversations` leaves the Files list.
+- Tool names, marked for the user: fixed as one tool `process` with the operations the user named, stated plainly, and the approval card names it so the user can change it.
+- Kill scope, marked for the user: fixed. The wording now says the process group, and a descendant that leaves the group (`setsid`) is a non-goal.
+- Card header, marked for the user: fixed. Decision 3 now describes the mock exactly: the state icon, the id, the elapsed time while it runs, the exit code when it ends, and for a stop the short state word in warning plus the reason in the first line of the body.
+- Tasks documentation: fixed. `extensions/tasks/README.md` joins the Files list, because it lists the panel's groups.
+- Output operation: fixed, folded into criterion 3.
+- Too much (the record's file names): fixed. The exact file names left the diagram and the Approach keeps the requirement: the output, the pid and the process's own exit code survive a crash.
 <!-- SECTION:NOTES:END -->
