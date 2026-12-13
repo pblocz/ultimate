@@ -4,7 +4,7 @@ title: Consolidate configuration into one Settings page
 status: In progress
 assignee: []
 created_date: '2026-12-12T02:30:34Z'
-updated_date: '2026-12-13T16:48:12Z'
+updated_date: '2026-12-13T16:52:46Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -542,6 +542,42 @@ Landing audit #29640 checked c758276: blocked.
 - backlog/assets/ult-95.10/settings-page-extensions-open.png: extra file. The Files list names no backlog/ path. It holds the Extensions open screenshot that criterion 16 asks for. Accepted: The override says criterion 16 asks for the screenshots next to settings-page-mock.png in this folder.
 - backlog/assets/ult-95.10/settings-page-phone-390.png: extra file. The Files list names no backlog/ path. It holds the 390 px screenshot that criterion 16 asks for. Accepted: The override says criterion 16 asks for the screenshots next to settings-page-mock.png in this folder.
 - backlog/assets/ult-95.10/settings-page-phone-extensions-open.png: extra file. The Files list names no backlog/ path. It holds the second 390 px screenshot. Accepted: The override says criterion 16 asks for the screenshots next to settings-page-mock.png in this folder.
+
+---
+
+author: landing-audit
+created: 2026-12-13T16:52:46Z
+
+---
+
+Landing audit #29728 checked c758276: blocked.
+- Criterion 1: met. Audit #29640 checked commit c758276, this tip, and read extensions/settings/test/web/facet.test.ts: the surface id 'settings', the title, the sort after Memory, and the command showing it with no open row. The commits, the divergence and the notes' new review section change nothing that this criterion rests on.
+- Criterion 2: met. Audit #29640 checked this tip: extensions/settings/test/web/page.test.ts draws stub sections given out of order as models, agents, extensions and secrets, each with its title and summary. Nothing since that audit changes the file.
+- Criterion 3: met. Audit #29640 checked this tip: page.test.ts renders one open section and one closed, replays the closed row's click, and renders again from the stored set. Nothing since changes that file.
+- Criterion 4: met. Audit #29640 checked this tip: page.test.ts and order.test.ts add only the closed section to the open set, mark the named row with the scroll request, and scroll once per request.
+- Criterion 5: met. Audit #29640 checked this tip: extensions/extensions/test/web/command.test.ts runs Extensions... with a stub context, showSurface receives 'settings' and the open set becomes ['extensions'].
+- Criterion 6: met. Audit #29640 checked this tip: extensions/models/test/web/commands.test.ts and extensions/subagents/test/web/command.test.ts each show 'settings' and open ['agents'].
+- Criterion 7: met. Audit #29640 checked this tip: extensions/models/test/web/picker.test.ts replays the family row, 'settings' shows, 'agents' opens, the picker closes.
+- Criterion 8: met. Audit #29640 checked this tip: the onboarding, subagents and extensions web tests each assert an empty panel list.
+- Criterion 9: met. Audit #29640 checked this tip: extensions/models/test/web/section.test.ts uses three stubbed providers, Anthropic with 'stored', OpenCode Go with 'env', OpenAI absent, and the row reads '2 logins' and '1 login'.
+- Criterion 10: met. Audit #29640 checked this tip: the same test replays Manage, which opens the dialog on anthropic, then Log in to a provider, which opens it on none.
+- Criterion 11: met. Audit #29640 checked this tip and found it met after cdfd57d5. I re-read extensions/subagents/test/web/section.test.ts at the tip: lines 177 to 182 slice the Default and Review groups and assert 'coordinator' in Default's slice only and 'reviewer' in Review's only, and lines 248 to 251 put the pinned definition in no family's slice. Commit cdfd57d5 records 11 tests passing.
+- Criterion 12: met. Audit #29640 checked this tip: extensions/extensions/test/web/section.test.ts asserts the project decision with About this setup, the secrets line, the scope choice, the On and Available groups with source, layer and switch, and a core row's switch on and disabled.
+- Criterion 13: met. Audit #29640 checked this tip: the moved tests sit in extensions/extensions/test/ and extensions/codemode/, they name extensions as the owner, and the behavior assertions are unchanged.
+- Criterion 14: unmet. No fast test replays the definition form's own submit: the form lives in extensions/models/families.tsx and no test in extensions/models/test/web/ or extensions/subagents/test/web/ reaches it. The family editor's popover save has no replay of its own, and no source records a pass of these tests on the base revision. Commit cdfd57d5 covers only the move menus.
+- Criterion 15: unmet. extensions/mcp/test/web/details.test.ts renders the ExtensionDetails point through Provided, not the Extensions section's open row. The notes and commit cdfd57d5 record the combined test as attempted and reverted, because the section renders an empty tree under the mcp suite's mocks.
+- Criterion 16: met. Audit #29640 checked the six screenshots of commit 9cf2e8abc at this tip. I opened backlog/assets/ult-95.10/settings-page-all-closed.png: three closed rows with their summaries and Settings after memory in the switcher. The divergence records the user's acceptance on 13 December 2026 of the 390 px title wrap and the 6 px body gap.
+- Criterion 17: met. Audit #29640 checked this tip. I re-read docs/extensions/core-tier.md: lines 17 to 25 list settings and extensions in the core tier with why each is core and the moved extensions.extension-details point, and the named pages send no configuration task to a removed tab.
+- Criterion 18 (not in the task): unmet. The reviewed ranges now end at cdfd57d5, which is the tip, but two P2 findings have no result in the required wording. The first-edit test is recorded as 'Fixed in 149cae39b' while the notes' open findings and commit 149cae39b say no fast test covers the first edit. The mutation finding, raised in the rounds 182437f1f..652188102 and 652188102..149cae39b, has no result line in any Review section. The family editor's popover save has no result line of its own either.
+- backlog/assets/ult-95.10/settings-page-all-closed.png: extra file. The Files list names no backlog/ path. It holds the all-closed screenshot that criterion 16 asks for.
+- backlog/assets/ult-95.10/settings-page-models-open.png: extra file. The Files list names no backlog/ path. It holds the Models & logins open screenshot that criterion 16 asks for.
+- backlog/assets/ult-95.10/settings-page-agents-open.png: extra file. The Files list names no backlog/ path. It holds the Agents & model families open screenshot that criterion 16 asks for.
+- backlog/assets/ult-95.10/settings-page-extensions-open.png: extra file. The Files list names no backlog/ path. It holds the Extensions open screenshot that criterion 16 asks for.
+- backlog/assets/ult-95.10/settings-page-phone-390.png: extra file. The Files list names no backlog/ path. It holds the 390 px screenshot that criterion 16 asks for.
+- backlog/assets/ult-95.10/settings-page-phone-extensions-open.png: extra file. The Files list names no backlog/ path. It holds the second 390 px screenshot.
+- docs/extensions/server.md: extra file. The Files list names only docs/extensions/core-tier.md and docs/settings.md under docs/.
+- docs/subagents.md: extra file. The Files list names only docs/extensions/core-tier.md and docs/settings.md under docs/.
+- extensions/info/README.md: extra file. The Files list does not name extensions/info/.
 
 ---
 <!-- COMMENTS:END -->
