@@ -8,13 +8,7 @@ import type { TaskFacts } from './refs.ts'
 /** The root conversation: work it owns is the project's, never named after it. */
 const ROOT = 1
 
-export type Group =
-  | 'waiting'
-  | 'running'
-  | 'scheduled'
-  | 'processes'
-  | 'landing'
-  | 'background'
+export type Group = 'waiting' | 'running' | 'scheduled' | 'processes' | 'landing' | 'background'
 
 /** Groups in the order the panel shows them, with their headings. */
 export const groups: readonly { id: Group; title: string }[] = [

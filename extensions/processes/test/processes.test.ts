@@ -11,15 +11,7 @@ import { ConversationsApi } from '@ultimate/ext/conversations/api.ts'
 import conversations from '@ultimate/ext/conversations/server.ts'
 import { ProcessLaunchers } from '../api.ts'
 import type { Launch, Launcher, Running } from '../api.ts'
-import {
-  KILLED_REASON,
-  linesOf,
-  list,
-  read,
-  settle,
-  start,
-  stop,
-} from '../runner.ts'
+import { KILLED_REASON, linesOf, list, read, settle, start, stop } from '../runner.ts'
 import processes, { actions, depsOf, runTask } from '../server.ts'
 import { actions as taskActions } from '@ultimate/ext/tasks/server.ts'
 
@@ -354,7 +346,11 @@ it('gives the Tasks panel the command its row is named after', async () => {
       const one = await tx.createConversation({ ownership: { kind: 'ownerless' } })
       return [one.id]
     }, context)
-    const record = await start(deps, { command: 'pnpm dev', cwd: root, conversationId: conversation })
+    const record = await start(deps, {
+      command: 'pnpm dev',
+      cwd: root,
+      conversationId: conversation,
+    })
     const id = await opened.harness.commit(
       (tx) =>
         tx.createTask(

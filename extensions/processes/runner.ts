@@ -119,13 +119,15 @@ export async function read(deps: Deps, id: string): Promise<ProcessRecord> {
   const ended = Number((await text(file(deps, id, 'ended')))?.trim())
   const endedAt = Number.isFinite(ended) ? { endedAt: ended } : {}
   const stopped = (await text(file(deps, id, 'stop')))?.trim()
-  if (stopped) return { ...base, ...endedAt, state: 'stopped', reason: stopped, ...(pid ? { pid } : {}) }
+  if (stopped)
+    return { ...base, ...endedAt, state: 'stopped', reason: stopped, ...(pid ? { pid } : {}) }
   const exit = (await text(file(deps, id, 'exit')))?.trim()
   if (exit !== undefined && Number.isFinite(Number(exit)))
     return { ...base, ...endedAt, state: 'done', exitCode: Number(exit), ...(pid ? { pid } : {}) }
   const live = deps.live.get(id)
   // The group just ended: its code is known here before its exit file lands.
-  if (live?.code === null) return { ...base, ...endedAt, state: 'stopped', reason: NO_EXIT, ...(pid ? { pid } : {}) }
+  if (live?.code === null)
+    return { ...base, ...endedAt, state: 'stopped', reason: NO_EXIT, ...(pid ? { pid } : {}) }
   if (live?.code !== undefined)
     return { ...base, ...endedAt, state: 'done', exitCode: live.code, ...(pid ? { pid } : {}) }
   if (live || (pid !== undefined && deps.launcher.alive(pid)))
