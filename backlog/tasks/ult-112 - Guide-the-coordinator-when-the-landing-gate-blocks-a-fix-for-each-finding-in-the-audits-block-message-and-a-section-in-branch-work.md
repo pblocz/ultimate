@@ -3,10 +3,10 @@ id: ULT-112
 title: >-
   Guide the coordinator when the landing gate blocks: a fix for each finding in
   the audit's block message, and a section in branch-work
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-13T16:40:13Z'
-updated_date: '2026-12-13T17:05:18Z'
+updated_date: '2026-12-13T17:05:34Z'
 labels: []
 dependencies: []
 ordinal: 138000
@@ -33,12 +33,12 @@ Constraint: `coding-workflow` must not depend on the optional `backlog` extensio
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The backlog block message gives the fix after each blocking finding: the evidence-or-decision fix for an unmet task criterion and for an unmet row not in the task, the scope-change-or-remove fix for an extra file, and the submit-again fix for a `Decision` finding. Check: a fast test of `decide` and `blockMessage` asserts each line; before the change the lines have no fix.
-- [ ] #2 A finding that does not block (an accepted finding, an unchanged listed file) gets no fix, and the ledger record does not change. Check: the existing record tests pass unchanged, and a fast test asserts no `fix` on passing findings.
-- [ ] #3 After a gate block with attempts left, the lander's hint names the fix first and the override second, with the count of attempts left. Check: a fast test of the hint function in `gates.test.ts`; the e2e attempts parser still reads the count.
-- [ ] #4 `branch-work` has the section "When the landing gate blocks" with the seven rules of the plan, and the backlog README and `docs/worktrees.md` point to the fix-first order. Check: inspect the three files.
-- [ ] #5 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
-- [ ] #6 The `landing-audit` instructions count a user decision recorded in the task notes as meeting a criterion, quoted in the reason, and do not count a decision that only the branch or the override reason states; the `ledger` skill and `branch-work` tell the branch to record the evidence, the changes of plan and the decisions in the notes before the submit. Check: the definition test in `audit.test.ts`; inspect the two skills.
+- [x] #1 The backlog block message gives the fix after each blocking finding: the evidence-or-decision fix for an unmet task criterion and for an unmet row not in the task, the scope-change-or-remove fix for an extra file, and the submit-again fix for a `Decision` finding. Check: a fast test of `decide` and `blockMessage` asserts each line; before the change the lines have no fix.
+- [x] #2 A finding that does not block (an accepted finding, an unchanged listed file) gets no fix, and the ledger record does not change. Check: the existing record tests pass unchanged, and a fast test asserts no `fix` on passing findings.
+- [x] #3 After a gate block with attempts left, the lander's hint names the fix first and the override second, with the count of attempts left. Check: a fast test of the hint function in `gates.test.ts`; the e2e attempts parser still reads the count.
+- [x] #4 `branch-work` has the section "When the landing gate blocks" with the seven rules of the plan, and the backlog README and `docs/worktrees.md` point to the fix-first order. Check: inspect the three files.
+- [x] #5 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #6 The `landing-audit` instructions count a user decision recorded in the task notes as meeting a criterion, quoted in the reason, and do not count a decision that only the branch or the override reason states; the `ledger` skill and `branch-work` tell the branch to record the evidence, the changes of plan and the decisions in the notes before the submit. Check: the definition test in `audit.test.ts`; inspect the two skills.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -115,3 +115,13 @@ Evidence by criterion (commits 7046ddb91, 95f4477a7, 40064e89a): 1 and 2 server.
 
 Landing: by hand, local fast-forward of `ulti-agent-main`, no push (user).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed by hand at the user's request: local fast-forward of `ulti-agent-main` to 1a70425cf, no push. No landing audit ran.
+
+The backlog gate's block message now ends each blocking finding with its fix: evidence or a recorded user decision for an unmet criterion, an approved scope change in the task notes or a removed change for an extra file, a new submit for a `Decision` finding. The lander's hint after a gate block names the fix before the override. `branch-work` has the section "When the landing gate blocks": record first, fix each cause, ask the user and record the answer, no commit only for a new tip, no audit by hand, a same-tip resubmit only after a gate input changed or a gate error, an override only for a block that cannot be fixed before the landing and naming the recorded user decision. The `landing-audit` instructions count a user decision recorded in the task notes as meeting a criterion, except the review criterion, which a user decision or an override cannot skip; one review finding can still be settled by a user decision. The `ledger` skill tells the branch to record each check, change of plan and decision in the notes before the submit.
+
+Evidence: fast tests for the block lines, the passing findings, the hint (fails against the old text) and the audit instructions (fail on the base); `pnpm test --run` 250 files, 1696 tests; `pnpm check` passed; mutation on the changed lines with no survivor. Review #30143 approved after two follow-up rounds. Follow-up idea: ULT-113, the same audit conversation for each submit of a branch.
+<!-- SECTION:FINAL_SUMMARY:END -->
