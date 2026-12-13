@@ -82,7 +82,8 @@ as a note sent on its own or text typed in the transcript, keeps every question 
 
 The Inbox (`extensions/inbox`) lists every message that waits on the user, oldest first, and shows this card under the
 selected one, so it is answered or dismissed there; the To-dos tab keeps one `Inbox · N` row that opens it. ⌘K “Show
-open questions" opens the To-dos tab; meanwhile @ultimate's mark is amber, and an asking branch's row says `waits on you`.
+open questions" opens the To-dos tab; meanwhile the Inbox row under @ultimate's carries the count, and the row of the
+conversation that asked says `waits on you`.
 
 ## Actions
 

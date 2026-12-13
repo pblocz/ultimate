@@ -42,7 +42,7 @@ function useLive() {
   return useUltimate().surface === 'system' && visible
 }
 
-/** Each lane's conversation state, the same the sidebar shows: only the primary agent can wait on you. */
+/** Each lane's conversation state, the same the sidebar shows: a conversation waits on you only for its own card. */
 function useStates(parked: ReadonlySet<number>) {
   const log = useDocOf(1, MessagesDoc) ?? emptyMessages
   const overview = useOverview()
