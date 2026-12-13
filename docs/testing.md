@@ -1,21 +1,28 @@
 # Testing
 
+## Principles
+
+1. Prove each behavior with a fast test at the smallest boundary that can prove it.
+2. Keep the fast suite fast and deterministic: no real-time waits, no spawned processes, at most one full server
+   start per extension.
+3. Prove that each test can fail: run it before the change and keep the failing output.
+4. Use an end-to-end (e2e) test only for what no fast test can prove, and in addition to the fast tests of the same
+   logic.
+
 ## Two suites
 
-The repository has two test suites. They run at different times, so they have different jobs.
-
-| Suite | Command | Files | When it runs |
+| Suite | Command | Files | Its job |
 |---|---|---|---|
-| Fast | `pnpm test` | `test/**/*.test.ts`, `extensions/*/test/**/*.test.ts` | At each landing, and in the mutation check |
-| End-to-end (e2e) | `pnpm test:e2e` | `test/e2e/`, `extensions/*/test/e2e/` | Occasionally, as integration tests |
+| Fast | `pnpm test` | `test/**/*.test.ts`, `extensions/*/test/**/*.test.ts`, without the e2e folders | Proves each behavior. The mutation check (`pnpm test:mutation`) runs only this suite. |
+| End-to-end (e2e) | `pnpm test:e2e` | `test/e2e/`, `extensions/*/test/e2e/` | Proves that the parts work together: a real restart, isolation between servers, a real supervisor or a real external process. |
 
-The fast suite is the gate. The lander runs only `pnpm test`, and the mutation check (`pnpm test:mutation`) uses the
-same Vitest config. An e2e test does not run at landing, and the mutation check cannot see it. A change that only an
-e2e test covers has no landing gate, and its mutants report `no coverage`.
+The project's lander settings decide which suites run at landing. The mutation check cannot see an e2e test, so
+the mutants of code that only an e2e test reaches report `no coverage`.
 
-Prove each behavior with a good fast test. Write an e2e test only when no fast test can prove the behavior: a real
-restart, isolation between servers, or a real external process. An e2e test is an integration check in addition to
-the fast tests. It is not the proof of an acceptance criterion.
+When a behavior involves a process, a timer or another service, split the logic from the real resource. Pass the
+process launcher, the clock or the service in as a parameter. A fast test gives a fake one and proves the logic.
+One e2e test can then prove that the real resource works, if the task needs that proof. The `test/e2e` folder holds
+the real path, not the logic.
 
 ## Fast tests
 
@@ -67,6 +74,10 @@ in `catch`, an assertion that only checks that a value exists, and a test whose 
 
 Prove that a test can fail. Run it before the change that makes it pass, and keep the failing output. A test that
 already passed proves nothing about a bug fix. A new behavior fails because the behavior is missing.
+
+Behavior that must not change needs a regression test that passes after the change. If the same test also runs
+unchanged on the revision before the change, record that passing run too. A new test for behavior that the base
+revision cannot run, for example because the interface changed, needs only the run after the change.
 
 Before you submit a branch that changes source, mutate the change: run the mutation check on the source files the
 branch touched, with incremental mode on. Fix each surviving mutant, or state in the commit message why it is
