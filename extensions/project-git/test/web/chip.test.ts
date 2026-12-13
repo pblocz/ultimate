@@ -24,14 +24,19 @@ const shell = vi.hoisted(() => ({
   openPanel: vi.fn<(id?: string) => void>(),
   showSurface: vi.fn<(id: string) => void>(),
   switchConversation: vi.fn<(id: number) => void>(),
+  /** The subscribe the dialog gave React last, so a test can let the store re-render it as a browser does. */
+  subscribe: undefined as ((listener: () => void) => () => void) | undefined,
   /** Every element the last render created, in order, so a test can click the control it names. */
   records: [] as { type: unknown; props: Record<string, unknown> }[],
 }))
 
 vi.mock('react', async (original) => ({
   ...(await original<typeof import('react')>()),
-  // Server rendering has no store to subscribe to: read each external store's current value.
-  useSyncExternalStore: (_subscribe: unknown, get: () => unknown) => get(),
+  // Server rendering has no store to subscribe to: read each external store's current value, and keep its subscribe.
+  useSyncExternalStore: (subscribe: (listener: () => void) => () => void, get: () => unknown) => {
+    shell.subscribe = subscribe
+    return get()
+  },
 }))
 
 // Record each element as it is created, through the real runtime: a rendered string has no element to click.
@@ -425,9 +430,10 @@ function deferred<T>() {
 
 /** The merge of the failed pull: what the check answers, and the branch the start answers. */
 const offer: MergeOffer = {
-  prompt: 'Fetch and merge the upstream into this worktree branch.\nFolder: "/home/u/x"',
+  prompt: 'Fetch and merge the upstream into this worktree branch.\nFolder: "/work/alpha"',
   title: 'alpha · merge origin/main',
-  folder: '/home/u/x',
+  // The folder the check found, which is not the one the ask was opened on: only the check knows it.
+  folder: '/work/alpha',
 }
 
 /** The arguments of each call the handlers made, by action name. */
@@ -503,6 +509,9 @@ it('sends no second start when Start a branch is clicked again while the check i
   // The button is not re-rendered between the two clicks: only the start's own guard can tell them apart.
   control.onClick()
   control.onClick()
+  // Nothing more is sent while the check runs.
+  expect(calls(MergeAction.name)).toHaveLength(1)
+  expect(calls(StartBranchAction.name)).toHaveLength(0)
   // The dialog renders both controls disabled while the start runs.
   shell.records.length = 0
   askDialog()
@@ -513,4 +522,28 @@ it('sends no second start when Start a branch is clicked again while the check i
   expect(calls(MergeAction.name)).toHaveLength(1)
   expect(calls(StartBranchAction.name)).toHaveLength(1)
   expect(shell.switchConversation).toHaveBeenCalledExactlyOnceWith(42)
+})
+
+it('disables its controls from the click that starts to the answer it gives', async () => {
+  shell.action.mockResolvedValueOnce(offer)
+  shell.action.mockRejectedValueOnce(new Error('Worktree isolation is not available'))
+  openAsk(ask)
+  // A browser draws the dialog again on each store change: this records what it draws, in order.
+  const states: boolean[] = []
+  const draw = () => {
+    shell.records.length = 0
+    askDialog()
+    states.push(startControl().disabled === true)
+  }
+  draw()
+  const click = startControl().onClick
+  const stop = shell.subscribe!(() => draw())
+  try {
+    click()
+    // The check answers, then the start refuses: both notify, and the last one re-enables the controls.
+    for (let turn = 0; turn < 8; turn++) await Promise.resolve()
+  } finally {
+    stop()
+  }
+  expect(states).toEqual([false, true, true, false])
 })

@@ -120,6 +120,6 @@ const gitDir = (folder: string) =>
  */
 async function mergeFolder(host: ExtensionHost, path: string) {
   const [root, here] = await Promise.all([gitDir(host.projectRoot), gitDir(path)])
-  // A project root outside Git answers nothing, which is no folder of the tracked repository.
-  return root === here ? host.projectRoot : path
+  // Two folders that answer no Git directory share none: only a known one names the repository.
+  return root !== undefined && root === here ? host.projectRoot : path
 }

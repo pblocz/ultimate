@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { WorkspacesApi } from '@ultimate/ext/workspaces/api.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { apis } from '@ultimate/test/helpers.ts'
+import { MergeAction } from '../refs.ts'
 import { actions, userActions } from '../server.ts'
 import { git } from '../support/run.ts'
 
@@ -67,12 +68,14 @@ function repository({
   fetch = async () => '',
   tip = () => 'b'.repeat(40),
   branch = () => 'main',
+  upstream = () => 'origin/main',
   gitDir = () => `${root}/.git`,
 }: {
   pull?: () => Promise<string>
   fetch?: () => Promise<string>
   tip?: () => string
   branch?: () => string
+  upstream?: () => string
   /** The Git directory each folder answers with: two folders share a repository when these are equal. */
   gitDir?: (folder: string) => string | undefined
 } = {}) {
@@ -92,7 +95,7 @@ function repository({
       case 'symbolic-ref -q --short HEAD':
         return branch()
       case 'rev-parse --abbrev-ref --symbolic-full-name @{upstream}':
-        return 'origin/main'
+        return upstream()
       case 'rev-parse --git-path FETCH_HEAD':
         return ''
       case 'config --get branch.main.remote':
@@ -152,16 +155,27 @@ it('offers the merge prompt, its title and its folder, starting no conversation'
 
 it('refuses a merge whose branch name or tips changed since the pull', async () => {
   const { context } = fixture()
-  const refs = { branch: 'main', tip: 'b'.repeat(40) }
-  repository({ pull: failPull, branch: () => refs.branch, tip: () => refs.tip })
+  const refs = { branch: 'main', upstream: 'origin/main', tip: 'b'.repeat(40) }
+  repository({
+    pull: failPull,
+    branch: () => refs.branch,
+    upstream: () => refs.upstream,
+    tip: () => refs.tip,
+  })
   await actions.sync({ path: root }, context)
   // The tips are the ones offered, the branch is not.
   refs.branch = 'release'
   await expect(actions.merge({ path: root }, context)).rejects.toThrow(
     'The Git refs changed. Run Sync again.',
   )
-  // The branch is the one offered, the tips are not.
+  // The branch and tips are the ones offered, the upstream is not.
   refs.branch = 'main'
+  refs.upstream = 'origin/release'
+  await expect(actions.merge({ path: root }, context)).rejects.toThrow(
+    'The Git refs changed. Run Sync again.',
+  )
+  // The branch and upstream are the ones offered, the tips are not.
+  refs.upstream = 'origin/main'
   refs.tip = 'c'.repeat(40)
   await expect(actions.merge({ path: root }, context)).rejects.toThrow(
     'The Git refs changed. Run Sync again.',
@@ -198,6 +212,22 @@ it('offers a merge in the tracked folder when the project root is outside Git', 
   })
   const merged = await offer(context)
   expect(merged.folder).toBe(root)
+})
+
+it('offers a merge in the tracked folder when neither folder answers a Git directory', async () => {
+  const projectRoot = join(root, 'extensions')
+  const { context } = fixture({ projectRoot })
+  // Two folders that share no Git directory do not share a repository, and an unknown one names none.
+  repository({ pull: failPull, gitDir: () => undefined })
+  const merged = await offer(context)
+  expect(merged.folder).toBe(root)
+  expect(merged.prompt).toContain(`Folder: "${root}"`)
+})
+
+it('registers the merge action the browser calls', () => {
+  // The browser sends `MergeAction`, and the manager routes by the extension and the key of this table.
+  expect(MergeAction).toEqual({ extension: 'project-git', name: 'merge' })
+  expect(Object.hasOwn(actions, MergeAction.name)).toBe(true)
 })
 
 it('refuses a merge before a pull has failed', async () => {

@@ -126,8 +126,13 @@ it('forks the conversation the call names as its starter, and the project root w
   expect((await branchOf(opened, own.id))?.branch?.from).toBe(ROOT_CONVERSATION_ID)
 
   // The request is the branch's first input, not a suggestion it reads later.
-  await (await opened.harness.conversation(own.id as ConversationId, context))!.waitForIdle(context)
-  expect(await inputs(opened, own.id)).toEqual(['On its own'])
+  for (const [id, text] of [
+    [named.id, 'For another chat'],
+    [own.id, 'On its own'],
+  ] as const) {
+    await (await opened.harness.conversation(id as ConversationId, context))!.waitForIdle(context)
+    expect(await inputs(opened, id)).toEqual([text])
+  }
 })
 
 it('names the branch with the title it is given and the starter the point names', async () => {
