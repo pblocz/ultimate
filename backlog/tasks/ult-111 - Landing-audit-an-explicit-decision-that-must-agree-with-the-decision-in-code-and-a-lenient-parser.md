@@ -3,10 +3,10 @@ id: ULT-111
 title: >-
   Landing audit: an explicit decision that must agree with the decision in code,
   and a lenient parser
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-13T16:04:41Z'
-updated_date: '2026-12-13T16:09:39Z'
+updated_date: '2026-12-13T16:09:42Z'
 labels: []
 dependencies: []
 ordinal: 137000
