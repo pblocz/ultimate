@@ -4,7 +4,7 @@ title: Show a landing in green, with a dot on the phone's Views button
 status: To implement
 assignee: []
 created_date: '2026-12-12T23:20:50Z'
-updated_date: '2026-12-13T00:02:27Z'
+updated_date: '2026-12-13T02:33:16Z'
 labels:
   - ui
 milestone: m-6
@@ -190,4 +190,10 @@ Refinement review (independent, `refinement-review` #163230), with the result of
 - Too much: a single numeric stored value and internal names: fixed, one seen time and no storage key.
 - Too much: a required avatar presence variant: fixed, only the green pulsing dot is required.
 - Too much: the phone rule in both READMEs: fixed, each README states its own area.
+
+Branch evidence for criterion 4, #166565: the built result, not the mock. A throwaway faux-server e2e on the branch landed a real branch and asked a real question. The browser then took a 390 px screenshot of the phone bottom bar. The green dot sits at the top-right corner of the Views grid icon, the amber question dot below it, and the count 1 beside them. The dot had `data-landing-mark="landed"`, `bg-success` (oklch(0.76 0.14 155)), no animation, and a 6 px size. The same run shows the lander row, the submit card chip and the Info panel while a submission lands. The user approved the round from this image in #166565 on 2026-12-13.
+
+![The built phone bottom bar, the enlarged Views button, the lander row, the submit card chip and the Info panel](../assets/ult-104/built-landing.png)
+
+The throwaway test was deleted after the run; the run took 32 s.
 <!-- SECTION:NOTES:END -->
