@@ -284,10 +284,17 @@ with seconds, and its step rows keep their own times.
    output line (ANSI stripped, at most 200 characters) as `summary`, shown muted after the command on its step row.
    A failed run's log entry keeps its output tail as `output` (not in `steps`), under a collapsed "Output" in the
    lander's log, so a check that then passed as flaky can still be diagnosed.
-5. Fast-forwards the target branch in the source checkout (`merge --ff-only` when it is checked out). If the target
-   (or a changed submodule's target) moved meanwhile it starts again, at most three attempts. Each changed submodule's
-   target branch is fast-forwarded first, in the source's submodule, by the same rule; a refusal (for example local
-   changes) fails the submission, names the submodules that already moved, and pushes nothing.
+5. Fast-forwards the target branch in the source checkout (`merge --ff-only` when it is checked out). Each changed
+   submodule's target branch is fast-forwarded first, in the source's submodule, by the same rule; a refusal (for example
+   local changes) fails the submission, names the submodules that already moved, and pushes nothing. When the target
+   (or a changed submodule's target) moved meanwhile, `lander.queue` decides what it costs. With the queue on, which is
+   the default, the attempt starts again on the new tip, at most three attempts, and every check runs again. With the
+   queue off, the lander merges the arrived commits into the checked merge in its own checkout and fast-forwards to that
+   commit, so no check runs again. The landing's `base` is then the tip it moved from, so its commits and paths are the
+   submission's alone; its log gets the step `landing on the moved target`, and its report says how many commits arrived.
+   A commit that arrived and conflicts with the submission leaves the target where it was and names the conflicting
+   paths. A submission that changes a submodule, a commit that arrived and moves a submodule pointer, and a target that
+   moves again before the fast-forward all start the attempt again, whatever the setting.
 6. With `lander.push`, pushes each changed submodule's target to its `lander.push` remote, then the target branch (never
    forced), after both fast-forwards; a rejection integrates again once, then is reported.
 7. Records `landed`, emitting `workspaces.landed` in the same commit, then reports (request id `lander:<submission>`
@@ -304,15 +311,15 @@ with seconds, and its step rows keep their own times.
      The starter, if any, wakes with the landing card. Standing agents stay open. A later input resumes
      a concluded conversation, including an input queued while the call waited.
 
-Settings (`.ultimate/settings.json`): `"lander": { "checks": ["pnpm check", [{ "command": "pnpm test", "timeout": 180 }, "pnpm test:e2e"]], "push": "origin" }`;
-both are optional. Anything that must follow every landing (a deploy, a notification) is an automation on the
+Settings (`.ultimate/settings.json`): `"lander": { "checks": ["pnpm check", [{ "command": "pnpm test", "timeout": 180 }, "pnpm test:e2e"]], "push": "origin", "queue": false }`;
+`checks` and `push` are optional, and `queue` is on unless it is `false`. Anything that must follow every landing (a deploy, a notification) is an automation on the
 `workspaces.landed` event.
 
 Each attempt starts from a reset checkout, and the integrated commit is memoized after the checks, so a crash resumes
 safely. If a lander stops after recording an outcome, the next lander assigns the recorded result without rerunning
 Git or checks. A same-tip submit can take over the wait until the report decision commits.
 
-The fast-forward records `landed: { sha, base, commits, paths, flaky, submodules? }` (`submodules`: `{ path, target, base, sha }` of each moved submodule, left out when none) on the queue entry in the same commit as the
+The fast-forward records `landed: { sha, base, commits, paths, flaky, submodules?, arrived? }` (`submodules`: `{ path, target, base, sha }` of each moved submodule, left out when none; `arrived`: the target commits a landing on a moved target joined, left out when none) on the queue entry in the same commit as the
 workspace's `landed`. A lander task that ends after that and before its report, for example one faulted because a
 reload of this extension changed the Workspaces document, loses its memos but not that record: whichever task picks
 the entry next skips merging and checks, pushes exactly `landed.sha` (and each recorded submodule `sha`) when the target still contains it, and reports

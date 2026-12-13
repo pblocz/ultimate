@@ -101,12 +101,21 @@ is never read. The composer's Branch mode lists the project root and the `folder
   "folders": {
     "src": {
       "isolates": { "worktree": { "setup": ["pnpm install --frozen-lockfile --prefer-offline"] } },
-      "lander": { "checks": [{ "command": "pnpm check", "timeout": 120 }], "push": "origin" }
+      "lander": {
+        "checks": [{ "command": "pnpm check", "timeout": 120 }],
+        "push": "origin",
+        "queue": false
+      }
     },
     "~/notes": {}
   }
 }
 ```
+
+`lander.checks` and `lander.push` are optional. `lander.queue` is on unless it is `false`, and it decides what a
+commit that arrives on the target during the checks costs. On, the lander throws the attempt away and starts again on the
+new tip, so every check runs again. Off, the lander merges the arrived commits into the merge it checked and lands that,
+so no check runs again; a commit that conflicts with the submission leaves the target where it was.
 
 This repository's `.ultimate/settings.json` holds its isolate setup,
 lander checks and preview model.

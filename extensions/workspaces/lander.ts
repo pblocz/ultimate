@@ -177,6 +177,8 @@ type Check = { command: string; timeout?: number }
 type Settings = {
   checks: (Check | Check[])[]
   push?: string
+  /** `lander.queue`: whether a target that moved during the checks starts the whole attempt again. */
+  queue: boolean
 }
 /** Bounded retries when the target moves while a submission is integrated. */
 const attempts = 3
@@ -309,7 +311,9 @@ const parseCheck = (value: unknown): Check | undefined => {
 }
 /** The checks and push of a repository's `settings`: the project's, or a `folders` entry's. */
 export const landerSettings = (settings: JsonObject): Settings => {
-  const lander = settings.lander as { checks?: unknown; push?: unknown } | undefined
+  const lander = settings.lander as
+    | { checks?: unknown; push?: unknown; queue?: unknown }
+    | undefined
   const entries = lander?.checks ?? []
   const checks = Array.isArray(entries)
     ? entries.map((entry) =>
@@ -326,8 +330,12 @@ export const landerSettings = (settings: JsonObject): Settings => {
     )
   if (lander?.push !== undefined && typeof lander.push !== 'string')
     throw new Error('lander.push must be a remote name')
+  if (lander?.queue !== undefined && typeof lander.queue !== 'boolean')
+    throw new Error('lander.queue must be true or false')
   return {
     checks: checks as Settings['checks'],
+    // On unless the settings turn it off: a moved target then starts the attempt again, checks included.
+    queue: lander?.queue !== false,
     // A preview never pushes; its git hooks refuse it too (extensions/instance).
     ...(lander?.push && !process.env.ULTIMATE_PREVIEW_BRANCH ? { push: lander.push } : {}),
   }
@@ -347,6 +355,237 @@ const failure = (error: unknown) => {
 /** Run a network git command in `cwd`; longer than git()'s local timeout. */
 const remote = (cwd: string, signal: AbortSignal, ...args: string[]) =>
   git({ cwd, signal, timeout: 300000 }, ...args)
+
+/** The commits `sha` adds to `base` in `cwd`, and the paths that differ between them: what a landing brought. */
+const landingOf = async (cwd: string, base: string, sha: string) => ({
+  commits: lines(await git(cwd, 'log', '--oneline', `${base}..${sha}`)),
+  paths: lines(await git(cwd, 'diff', '--name-only', base, sha)),
+})
+/**
+ * Whether a raw diff line, as `git diff --raw` prints it, names a submodule pointer on either side. Only a landing may
+ * move one, because that landing also has to move that submodule's own target.
+ */
+const pointerChange = (line: string) => /^(:\d+ 160000|:160000 \d+) /.test(line)
+
+/**
+ * The landing step: what an attempt merges and checks, and the setting that decides what a target that moved during the
+ * checks costs. `lander.queue` on, the attempt starts again on the new tip and runs every check again; off, the arrived
+ * commits join the checked merge and land as they stand, so no check runs again.
+ */
+export type LandInput = {
+  source: string
+  target: string
+  /** The lander's own checkout, which the checks ran in and a landing on a moved target merges in. */
+  path: string
+  /** The target tip the checked merge was made on. */
+  base: string
+  /** The commit every check ran on: the merge of `base` and the submitted tip. */
+  integrated: string
+  /** The submitted tip, named in the merge commit that joins the arrived commits. */
+  tip: string
+  /** The submitter, whose trailer that merge commit carries. */
+  conversationId: number
+  /** The submodules this landing moves, if the submission changes any. */
+  subs?: LandedSubmodule[]
+  /** `lander.queue`: whether a target that moved during the checks starts the whole attempt again. */
+  queue: boolean
+  /** Run `operation` holding the write turn of each path, in order. */
+  hold: <T>(paths: string[], operation: () => Promise<T>) => Promise<T>
+}
+/** What the landing step did with the target branch. */
+export type LandStep =
+  /** The target now holds `sha`, whose `base` it moved from: nothing arrived, or `arrived` commits did. */
+  | {
+      result: 'landed'
+      base: string
+      sha: string
+      arrived: number
+      commits: string[]
+      paths: string[]
+    }
+  /** The target moved, and the queue is on: the attempt starts again on its new tip. */
+  | { result: 'again' }
+  /** The checkout of `path` ('' for the target) refused the fast-forward to `sha`; nothing landed. */
+  | { result: 'refused'; path: string; sha: string; reason: string }
+  /** A commit that arrived conflicts with the submission in `paths`; the target is where it was. */
+  | { result: 'conflict'; paths: string[] }
+
+/**
+ * The target moved while the checks ran. With the queue on, the attempt starts again on the new tip. With it off, the
+ * arrived commits merge into the checked merge and land as they stand. Two cases keep the attempt even with the queue
+ * off, because the landing would have to move a submodule's own target too: a submission that changes a submodule, and
+ * an arrived commit that moves a submodule pointer.
+ */
+async function movedTarget(input: LandInput, current: string): Promise<LandStep> {
+  const { source, target, path, base, integrated, tip, conversationId, queue, subs = [] } = input
+  if (queue || subs.length) return { result: 'again' }
+  if ((await git(path, 'diff', '--raw', base, current)).split('\n').some(pointerChange))
+    return { result: 'again' }
+  // The checks ran on a merge that holds the submitted work already, which an earlier attempt fast-forwarded before it
+  // crashed: the target is where that attempt left it.
+  if (await contains(path, integrated, current))
+    return {
+      result: 'landed',
+      base: current,
+      sha: current,
+      arrived: 0,
+      ...(await landingOf(source, base, integrated)),
+    }
+  // A resumed attempt reuses this checkout, so put it back on the commit the checks ran on.
+  await git(path, 'checkout', '-q', '--detach', '--force', integrated)
+  await git(path, 'reset', '--hard', '-q')
+  await git(path, 'clean', '-fdq')
+  try {
+    await git(
+      path,
+      'merge',
+      '--no-edit',
+      '-m',
+      `Merge ${target} into ${tip.slice(0, 7)}\n\nUltimate-Conversation: ${conversationId}`,
+      current,
+    )
+  } catch {
+    const conflicts = lines(await git(path, 'diff', '--name-only', '--diff-filter=U'))
+    // The next attempt starts from a reset, cleaned checkout, so a failed abort cannot leak into it.
+    await git(path, 'merge', '--abort').catch(() => undefined)
+    return { result: 'conflict', paths: conflicts }
+  }
+  const sha = await git(path, 'rev-parse', 'HEAD')
+  try {
+    await fastForward(source, target, current, sha)
+  } catch (error) {
+    // The target moved again while the arrived commits merged: nothing lands, the attempt starts again.
+    if ((await git(source, 'rev-parse', `refs/heads/${target}`)) !== current)
+      return { result: 'again' }
+    return { result: 'refused', path: '', sha, reason: failure(error) }
+  }
+  return {
+    result: 'landed',
+    base: current,
+    sha,
+    arrived: Number(await git(source, 'rev-list', '--count', `${base}..${current}`)),
+    // What the submission brought, which the arrived commits did not add to.
+    ...(await landingOf(source, base, integrated)),
+  }
+}
+
+/**
+ * Move `target` to the commit the checks ran on, and report what that landing brought. A target that is no longer where
+ * the checks started is decided by `lander.queue`, and by the submodules this landing moves (see `movedTarget`).
+ */
+export async function landTarget(input: LandInput): Promise<LandStep> {
+  const { source, target, path, base, integrated, subs = [] } = input
+  return input.hold(
+    [source, ...subs.map((sub) => join(source, sub.path))],
+    async (): Promise<LandStep> => {
+      const current = await git(source, 'rev-parse', `refs/heads/${target}`)
+      const landed = async (): Promise<LandStep> => ({
+        result: 'landed',
+        base,
+        sha: integrated,
+        arrived: 0,
+        ...(await landingOf(source, base, integrated)),
+      })
+      // A replay after the fast-forward finds exactly the integrated commit; anything else moved.
+      if (current === integrated) return await landed()
+      if (current !== base) return await movedTarget(input, current)
+      const inside = (sub: LandedSubmodule) => join(source, sub.path)
+      for (const sub of subs) {
+        const tip = await git(inside(sub), 'rev-parse', `refs/heads/${sub.target}`)
+        // A replay after a crash between the fast-forwards finds the submodule already at its commit.
+        if (tip !== sub.base && tip !== sub.sha) return { result: 'again' }
+      }
+      // The landed commits come into the source's submodule repository first, so the guard can read them: a
+      // landing may only move a target forward, never back to a commit that lacks what the source has.
+      for (const sub of subs) {
+        try {
+          await fetchCommit(
+            inside(sub),
+            await git(join(path, sub.path), 'rev-parse', '--absolute-git-dir'),
+            sub.sha,
+          )
+        } catch (error) {
+          return { result: 'refused', path: sub.path, sha: sub.sha, reason: failure(error) }
+        }
+        if (!(await contains(inside(sub), sub.base, sub.sha)))
+          return {
+            result: 'refused',
+            path: sub.path,
+            sha: sub.sha,
+            reason: `${sub.target} of ${sub.path} is at ${sub.base.slice(0, 7)}, which ${sub.sha.slice(0, 7)} does not contain: the fast-forward would move it back.`,
+          }
+      }
+      // Submodules first: the pointer the superproject lands on then names a commit the source has.
+      const moves: LandedSubmodule[] = []
+      const undo = async () => {
+        // Nothing may stay moved: put each back from its new commit, keeping local changes.
+        const stuck: string[] = []
+        for (const sub of moves.toReversed())
+          await rewind(inside(sub), sub.target, sub.base, sub.sha).catch((error: unknown) =>
+            stuck.push(`${sub.path}: ${failure(error)}`),
+          )
+        return stuck.length
+          ? `\nCould not move back ${stuck.join('; ')} (still at its landed commit in ${source}).`
+          : ''
+      }
+      for (const sub of subs) {
+        try {
+          // A replay finds the submodule already at its commit, moved by the attempt that crashed: it still goes back
+          // if the superproject refuses.
+          if ((await git(inside(sub), 'rev-parse', `refs/heads/${sub.target}`)) !== sub.sha)
+            await fastForward(inside(sub), sub.target, sub.base, sub.sha)
+          moves.push(sub)
+        } catch (error) {
+          return {
+            result: 'refused',
+            path: sub.path,
+            sha: sub.sha,
+            reason: failure(error) + (await undo()),
+          }
+        }
+      }
+      try {
+        // Fast-forward the checkout that has the target checked out, so its files follow the branch.
+        await fastForward(source, target, base, integrated)
+      } catch (error) {
+        return {
+          result: 'refused',
+          path: '',
+          sha: integrated,
+          reason: failure(error) + (await undo()),
+        }
+      }
+      return await landed()
+    },
+  )
+}
+
+/**
+ * The text of a landing's report: what landed at `sha` on `target`, the commits it brought, its flaky checks, then each
+ * of `notes` on its own line. `how` says how it landed, as ` locally` for a landing whose push failed.
+ */
+export function landedText(target: string, landed: Landed, sha: string, notes: string[], how = '') {
+  return [
+    landed.commits.length
+      ? `landed${how} as ${sha.slice(0, 7)} on ${target}.`
+      : `had nothing new to land on ${target}.`,
+    ...(landed.commits.length ? [`Commits:\n${landed.commits.join('\n')}`] : []),
+    ...landed.flaky.map((command) => `Flaky: ${command}`),
+    ...notes,
+  ].join('\n')
+}
+/** The report line of a landing on a target that moved during the checks: what arrived, and that no check ran again. */
+export const movedLine = (target: string, arrived: number) =>
+  `${target} moved during the checks: ${arrived === 1 ? '1 commit arrived' : `${arrived} commits arrived`}; no check ran again.`
+/** The message a submission's report carries: what happened to it, then where its full log is. */
+export function reportOf(
+  submission: Pick<QueueEntry, 'id' | 'conversationId' | 'tip'>,
+  text: string,
+  lander: number,
+  retry = '',
+) {
+  return `[lander] Submission ${submission.id} (#${submission.conversationId}, ${submission.tip.slice(0, 7)}) ${text}${retry}\nLog: lander conversation #${lander}.`
+}
 
 /** A submodule's target branch in the source, and where it stood when the attempt began; '' when it has no branch. */
 type SubBase = { path: string; target: string; base: string }
@@ -570,7 +809,7 @@ export function createLander(
             saved.step = 'reporting'
             saved.report = {
               outcome,
-              text: `[lander] Submission ${id} (#${entry.conversationId}, ${entry.tip.slice(0, 7)}) ${text}${retry}\nLog: lander conversation #${runtime.conversationId}.`,
+              text: reportOf(entry, text, runtime.conversationId, retry),
             }
             if (outcome.sha) draft.items[String(entry.conversationId)].landed = outcome.sha
             await log(tx, runtime.conversationId, entry, outcome, landedAt)
@@ -618,14 +857,6 @@ export function createLander(
               checkpoint: { phase: 'report', id },
             }
           }, context)
-        const summary = (landed: Landed, sha: string, how = '') =>
-          [
-            landed.commits.length
-              ? `landed${how} as ${sha.slice(0, 7)} on ${entry.target}.`
-              : `had nothing new to land on ${entry.target}.`,
-            ...(landed.commits.length ? [`Commits:\n${landed.commits.join('\n')}`] : []),
-            ...landed.flaky.map((command) => `Flaky: ${command}`),
-          ].join('\n')
         /**
          * Report `reason`, with `output` (conflicting paths, a check's output tail) and what to do next.
          * Once the submission landed locally, a later failure only means its push failed.
@@ -641,10 +872,16 @@ export function createLander(
             ...(hint ? { hint } : {}),
           }
           return landed
-            ? finish(`${summary(landed, landed.sha, ' locally')}\nPush failed: ${detail}`, {
-                ...landedOutcome(landed),
-                ...facts,
-              })
+            ? finish(
+                landedText(
+                  entry.target,
+                  landed,
+                  landed.sha,
+                  [`Push failed: ${detail}`],
+                  ' locally',
+                ),
+                { ...landedOutcome(landed), ...facts },
+              )
             : finish(`was not landed: ${detail}`, { outcome: 'failed', ...facts })
         }
         const retry = (retried = pushRetried) =>
@@ -719,8 +956,9 @@ export function createLander(
                   .map((path) => path.slice(sub.path.length + 1)),
               )
           return finish(
-            [
-              summary(landed, sha),
+            landedText(entry.target, landed, sha, [
+              // A landing that joined the commits which arrived during its checks: no check ran again.
+              ...(landed.arrived ? [movedLine(entry.target, landed.arrived)] : []),
               pushed.text,
               ...(needsRestart ? ['Needs restart.'] : []),
               // A submodule landed on its own: the project's pointer to it stays where it was.
@@ -729,7 +967,7 @@ export function createLander(
                     `${place.folder} is now ahead of the project's pointer; commit the pointer in the project.`,
                   ]
                 : []),
-            ].join('\n'),
+            ]),
             {
               ...landedOutcome(landed),
               ...(pushed.remote ? { pushed: pushed.remote } : {}),
@@ -1098,97 +1336,41 @@ export function createLander(
           }
           const { base, integrated, flaky } = prepared
           await step('fast-forwarding')
-          /** A refusal: the repository that refused (a submodule's path, or '' for the superproject), the commit and why. */
-          let refused: { path: string; sha: string; reason: string } | undefined
           /** The submodules this attempt moves: their pointer changed, so their target branch follows it. */
           const changed = await changedSubs(source, prepared.subs ?? [], base, integrated)
           // A submodule's branch is written under its own repository's turn too, which that repository's lander takes.
-          const moved = await holding(
-            [source, ...changed.map((sub) => join(source, sub.path))],
-            async () => {
-              const current = await git(source, 'rev-parse', `refs/heads/${target}`)
-              // A replay after the fast-forward finds exactly the integrated commit; anything else moved.
-              if (current === integrated) return false
-              if (current !== base) return true
-              const inside = (sub: SubBase) => join(source, sub.path)
-              for (const sub of changed) {
-                const tip = await git(inside(sub), 'rev-parse', `refs/heads/${sub.target}`)
-                // A replay after a crash between the fast-forwards finds the submodule already at its commit.
-                if (tip !== sub.base && tip !== sub.sha) return true
-              }
-              // The landed commits come into the source's submodule repository first, so the guard can read them: a
-              // landing may only move a target forward, never back to a commit that lacks what the source has.
-              const lander = await landerPath(host.home, source, place.settings)
-              for (const sub of changed) {
-                try {
-                  await fetchCommit(
-                    inside(sub),
-                    await git(join(lander, sub.path), 'rev-parse', '--absolute-git-dir'),
-                    sub.sha,
-                  )
-                } catch (error) {
-                  refused = { path: sub.path, sha: sub.sha, reason: failure(error) }
-                  return false
-                }
-                if (!(await contains(inside(sub), sub.base, sub.sha))) {
-                  refused = {
-                    path: sub.path,
-                    sha: sub.sha,
-                    reason: `${sub.target} of ${sub.path} is at ${sub.base.slice(0, 7)}, which ${sub.sha.slice(0, 7)} does not contain: the fast-forward would move it back.`,
-                  }
-                  return false
-                }
-              }
-              // Submodules first: the pointer the superproject lands on then names a commit the source has.
-              const moves: typeof changed = []
-              const undo = async () => {
-                // Nothing may stay moved: put each back from its new commit, keeping local changes.
-                const stuck: string[] = []
-                for (const sub of moves.toReversed())
-                  await rewind(inside(sub), sub.target, sub.base, sub.sha).catch((error: unknown) =>
-                    stuck.push(`${sub.path}: ${failure(error)}`),
-                  )
-                return stuck.length
-                  ? `\nCould not move back ${stuck.join('; ')} (still at its landed commit in ${source}).`
-                  : ''
-              }
-              for (const sub of changed) {
-                try {
-                  // A replay finds the submodule already at its commit, moved by the attempt that crashed: it still
-                  // goes back if the superproject refuses.
-                  if ((await git(inside(sub), 'rev-parse', `refs/heads/${sub.target}`)) !== sub.sha)
-                    await fastForward(inside(sub), sub.target, sub.base, sub.sha)
-                  moves.push(sub)
-                } catch (error) {
-                  refused = {
-                    path: sub.path,
-                    sha: sub.sha,
-                    reason: failure(error) + (await undo()),
-                  }
-                  return false
-                }
-              }
-              try {
-                // Fast-forward the checkout that has the target checked out, so its files follow the branch.
-                await fastForward(source, target, base, integrated)
-              } catch (error) {
-                refused = { path: '', sha: integrated, reason: failure(error) + (await undo()) }
-              }
-              return false
-            },
-          )
-          if (refused)
+          const landing = await landTarget({
+            source,
+            target,
+            path: await landerPath(host.home, source, place.settings),
+            base,
+            integrated,
+            tip: entry.tip,
+            conversationId: entry.conversationId,
+            ...(changed.length ? { subs: changed } : {}),
+            queue: settings.queue,
+            hold: holding,
+          })
+          if (landing.result === 'conflict')
             return fail(
-              `the checkout of ${refused.path ? `submodule ${refused.path}` : target} refused the fast-forward to ${refused.sha.slice(0, 7)}`,
-              refused.reason,
+              `${target} moved during the checks and conflicts with the submission in`,
+              landing.paths.join('\n'),
+              `Merge ${target} into your workspace, resolve, verify and submit again.`,
             )
-          if (moved) {
+          if (landing.result === 'refused')
+            return fail(
+              `the checkout of ${landing.path ? `submodule ${landing.path}` : target} refused the fast-forward to ${landing.sha.slice(0, 7)}`,
+              landing.reason,
+            )
+          if (landing.result === 'again') {
             if (attempt < attempts) return retry()
             return fail(`${target} kept moving during ${attempts} attempts.`)
           }
+          // A landing that joined the commits which arrived during its checks, instead of starting the attempt again.
+          if (landing.arrived) await step('landing on the moved target')
           // The first fast-forward decides what the submission landed, durably on its queue entry with the target's
           // new tip, so any later lander task reports that landing; a push retry integrates again from there.
-          const weight = await landingWeight(source, base, integrated)
+          const weight = await landingWeight(source, landing.base, landing.sha)
           const subpaths: string[] = []
           for (const sub of changed)
             subpaths.push(
@@ -1197,16 +1379,14 @@ export function createLander(
               ).map((path) => `${sub.path}/${path}`),
             )
           const candidate: Landed = {
-            sha: integrated,
-            base,
-            commits: lines(await git(source, 'log', '--oneline', `${base}..${integrated}`)),
-            paths: [
-              ...lines(await git(source, 'diff', '--name-only', base, integrated)),
-              ...subpaths,
-            ],
+            sha: landing.sha,
+            base: landing.base,
+            commits: landing.commits,
+            paths: [...landing.paths, ...subpaths],
             flaky,
             // Left out, not undefined: documents refuse undefined values.
             ...(weight ? { weight } : {}),
+            ...(landing.arrived ? { arrived: landing.arrived } : {}),
             ...(changed.length
               ? {
                   submodules: changed.map((sub) => ({
@@ -1225,7 +1405,7 @@ export function createLander(
             saved.landed ??= candidate
             // A copy: the draft is gone once the commit settles.
             landed = copyJson(saved.landed) as Landed
-            draft.items[String(entry.conversationId)].landed = integrated
+            draft.items[String(entry.conversationId)].landed = landing.sha
           }, context)
           // A push retry integrated again: what it moved replaces what the first landing recorded, path by path.
           const pushes = [
@@ -1236,7 +1416,7 @@ export function createLander(
               ]),
             ).values(),
           ]
-          return await landedReport(settings, landed, integrated, pushes)
+          return await landedReport(settings, landed, landing.sha, pushes)
         } catch (error) {
           if (signal.aborted) throw error
           return fail('it failed', failure(error))
