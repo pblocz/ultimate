@@ -412,18 +412,22 @@ function Chooser({
     )
     .toSorted(
       (a, b) =>
-        // The provider this dialog opened on comes first, ahead of the others its id also matches.
-        Number(b.provider.id === initialQuery) - Number(a.provider.id === initialQuery) ||
         Number(b.provider.status.configured) - Number(a.provider.status.configured) ||
         Number(b.type === 'oauth') - Number(a.type === 'oauth') ||
         a.name.localeCompare(b.name),
     )
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean)
-  const shown = methods.filter((method) =>
-    terms.every((term) =>
-      `${method.provider.id} ${method.name} ${typeLabel(method)}`.toLowerCase().includes(term),
-    ),
-  )
+  // The provider this dialog opened on, while the search is still what named it: Manage opens on that provider alone,
+  // and a keystroke widens the list again.
+  const exact = methods.filter((method) => method.provider.id === query)
+  const shown =
+    exact.length > 0
+      ? exact
+      : methods.filter((method) =>
+          terms.every((term) =>
+            `${method.provider.id} ${method.name} ${typeLabel(method)}`.toLowerCase().includes(term),
+          ),
+        )
   const logout = (provider: ProviderInfo) => {
     setConfirming(undefined)
     setBusy(provider.id)

@@ -76,11 +76,18 @@ function record(type: unknown, props: unknown) {
 const { LoginDialog } = await import('../../login.tsx')
 const { openLogin } = await import('../../state.tsx')
 
-const provider = (id: string, name: string) => ({
+const provider = (
+  id: string,
+  name: string,
+  {
+    configured = true,
+    type = 'api_key',
+  }: { configured?: boolean; type?: string } = {},
+) => ({
   id,
   name,
-  status: { configured: true, source: 'stored' },
-  authTypes: [{ type: 'api_key', name: `${name} API key` }],
+  status: { configured, source: 'stored' },
+  authTypes: [{ type, name: `${name} ${type === 'oauth' ? 'OAuth' : 'API key'}` }],
 })
 state.providers = [provider('openai-codex', 'OpenAI Codex'), provider('openai', 'OpenAI')]
 
@@ -98,11 +105,12 @@ function rows() {
   })
 }
 
-it('starts on the provider Manage asked for, not on another whose id also matches', () => {
+it('starts on the provider Manage asked for alone, not on another whose id also matches', () => {
   state.records.length = 0
   openLogin({ open: () => undefined, close: () => undefined }, 'openai')
   renderToStaticMarkup(h(LoginDialog))
-  expect(rows()).toEqual(['openai', 'openai-codex'])
+  // `openai-codex` also carries the id `openai` in its search text: it must not be offered here.
+  expect(rows()).toEqual(['openai'])
 })
 
 it('starts on the provider list when nothing named one', () => {
@@ -111,4 +119,17 @@ it('starts on the provider list when nothing named one', () => {
   renderToStaticMarkup(h(LoginDialog))
   // Configured first, then by name: the list as it was.
   expect(rows()).toEqual(['openai', 'openai-codex'])
+})
+
+it('lists configured logins first, then a subscription before an API key', () => {
+  state.providers = [
+    provider('b', 'Bravo', { configured: false, type: 'oauth' }),
+    provider('a', 'Alpha'),
+    provider('c', 'Charlie', { type: 'oauth' }),
+  ]
+  state.records.length = 0
+  openLogin({ open: () => undefined, close: () => undefined })
+  renderToStaticMarkup(h(LoginDialog))
+  // The trailing 'not configured' is the row's open hint, not a provider id.
+  expect(rows().filter((id) => id !== 'not configured')).toEqual(['c', 'a', 'b'])
 })

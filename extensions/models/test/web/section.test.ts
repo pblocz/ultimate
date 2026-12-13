@@ -127,6 +127,13 @@ it('lists each provider with a login, with how it is configured, and leaves out 
   expect(markup).toContain('stored')
   expect(markup).toContain('OpenCode Go')
   expect(markup).toContain('env')
+  // Each label sits in its own row: a stored login is not the environment one.
+  const anthropic = markup.slice(markup.indexOf('>Anthropic<'), markup.indexOf('>OpenCode Go<'))
+  const opencode = markup.slice(markup.indexOf('>OpenCode Go<'))
+  expect(anthropic).toContain('stored')
+  expect(anthropic).toContain('Manage Anthropic')
+  expect(opencode).toContain('env')
+  expect(opencode).toContain('Manage OpenCode Go')
   // No login: no row, and nothing about it in the section.
   expect(markup).not.toContain('OpenAI')
   // Its closed row reads the count.

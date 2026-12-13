@@ -229,9 +229,14 @@ it('opens the Secrets panel on the surface that holds it', () => {
 
 it('ties each value to its own row', () => {
   const markup = renderToStaticMarkup(createElement(ExtensionsSection))
-  // The state headings come before the rows they group.
-  expect(markup.indexOf('>On<')).toBeLessThan(markup.indexOf('activity'))
-  expect(markup.indexOf('>Available<')).toBeLessThan(markup.indexOf('cloud'))
+  // Each row sits in the group its state names: an enabled one under On, a disabled one under Available.
+  const on = markup.slice(markup.indexOf('aria-label="On"'), markup.indexOf('aria-label="Available"'))
+  const available = markup.slice(markup.indexOf('aria-label="Available"'))
+  expect(on).toContain('>activity<')
+  expect(on).toContain('>agent<')
+  expect(on).not.toContain('>cloud<')
+  expect(available).toContain('>cloud<')
+  expect(available).not.toContain('>activity<')
   // A row's switch names that row, and its layer sits in it.
   expect(markup).toContain('aria-label="activity everywhere"')
   const activity = markup.slice(markup.indexOf('>activity<'), markup.indexOf('>agent<'))

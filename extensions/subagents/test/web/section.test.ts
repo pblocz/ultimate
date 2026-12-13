@@ -150,6 +150,13 @@ state.definitions = {
       source: 'builtin',
       runs: { family: 'default', thinking: 'high' },
     },
+    {
+      name: 'reviewer',
+      description: 'Read-only review of a commit range',
+      path: '/repo/agents/reviewer.md',
+      source: 'builtin',
+      runs: { family: 'review' },
+    },
   ],
   errors: [],
 }
@@ -161,11 +168,13 @@ it('shows each family with its model and thinking, the rows under it, and the pi
   expect(at('Default')).toBeGreaterThan(-1)
   expect(markup).toContain('faux-1')
   expect(markup).toContain('high')
-  // Its own rows sit under it, before the next family.
+  // Each row sits under its own family, and the next family follows.
   expect(at('coordinator')).toBeGreaterThan(at('Default'))
   expect(at('Summaries')).toBeGreaterThan(at('Default'))
   expect(at('Review')).toBeGreaterThan(at('Summaries'))
-  expect(markup).toContain('nothing runs on it')
+  expect(at('reviewer')).toBeGreaterThan(at('Review'))
+  expect(markup.slice(at('Default'), at('Review'))).not.toContain('reviewer')
+  expect(markup.slice(at('Review'), at('Own model'))).not.toContain('coordinator')
   // A feature that pins a model of its own comes last, under its own heading.
   expect(at('Preview')).toBeGreaterThan(at('Review'))
   expect(at('Own model')).toBeGreaterThan(at('Review'))
@@ -183,7 +192,7 @@ it('reads its counts in the section row, before and after they load', () => {
     return h('span', null, `${section.id} ${section.title} ${section.summary ?? 'none'}`)
   }
   expect(renderToStaticMarkup(h(Summary))).toContain(
-    'agents Agents &amp; model families 1 definition · 2 families',
+    'agents Agents &amp; model families 2 definitions · 2 families',
   )
   // Nothing has loaded yet: the row shows only its title.
   const loaded = state.definitions
