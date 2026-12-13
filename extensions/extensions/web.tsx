@@ -4,7 +4,7 @@ import type { Section } from '@ultimate/ext/settings/ui.tsx'
 import { ExtensionsSection } from './panel.tsx'
 
 /** The Extensions section: its title, how many are on, and the body that lists them and writes the switches. */
-function useExtensionsSection(): Section {
+export function useExtensionsSection(): Section {
   const system = useSystem()
   const all = system?.extensions ?? []
   const on = all.filter((extension) => extension.enabled).length

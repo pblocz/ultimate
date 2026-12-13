@@ -74,3 +74,8 @@ it('shows the Settings page with the Agents & model families section open', asyn
 it('declares no panel for the agents list', () => {
   expect(facet.panels ?? []).toEqual([])
 })
+
+it('adds the Agents & model families section to the Settings page', () => {
+  expect((facet.provides ?? []).map((provision) => provision.point)).toEqual(['settings.section'])
+  expect((facet.commands ?? []).map((command) => command.id)).toEqual(['subagents.open'])
+})

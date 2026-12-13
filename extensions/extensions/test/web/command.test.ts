@@ -10,7 +10,7 @@ const state = vi.hoisted(() => ({
 vi.mock('@/sdk', () => ({
   definePoint: (point: string) => ({ point }),
   defineWebExtension: (facet: unknown) => facet,
-  provide: () => ({}),
+  provide: (point: { point: string }, use: unknown) => ({ point: point.point, use }),
   useSystem: () => undefined,
   useUltimate: () => ({}),
 }))
@@ -35,4 +35,12 @@ it('opens the Settings page with the Extensions section open', async () => {
 
 it('declares no panel for the extension list', () => {
   expect(facet.panels ?? []).toEqual([])
+})
+
+it('adds the Extensions section to the Settings page, and the reminder to the status line', () => {
+  expect((facet.provides ?? []).map((provision) => provision.point)).toEqual(['settings.section'])
+  expect(facet.slots?.['statusline.right']).toHaveLength(1)
+  expect((facet.commands ?? []).map((command) => [command.id, command.title])).toEqual([
+    ['extensions.open', 'Extensions…'],
+  ])
 })

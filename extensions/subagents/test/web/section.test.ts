@@ -6,6 +6,7 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import type { FamiliesView } from '@ultimate/ext/models/ui.tsx'
+import type { Section } from '@ultimate/ext/settings/ui.tsx'
 
 const state = vi.hoisted(() => ({
   families: undefined as unknown,
@@ -38,6 +39,7 @@ vi.mock('../../definitions.tsx', () => ({
 }))
 
 const { AgentsOverview } = await import('../../overview.tsx')
+const { useAgentsSection } = await import('../../section.tsx')
 
 state.families = {
   families: [
@@ -101,4 +103,22 @@ it('offers both actions: a new family and a new agent definition', () => {
   const markup = renderToStaticMarkup(h(AgentsOverview))
   expect(markup).toContain('Family')
   expect(markup).toContain('Agent')
+})
+
+it('reads its counts in the section row, before and after they load', () => {
+  function Summary() {
+    const section: Section = useAgentsSection()
+    return h('span', null, `${section.id} ${section.title} ${section.summary ?? 'none'}`)
+  }
+  expect(renderToStaticMarkup(h(Summary))).toContain(
+    'agents Agents &amp; model families 1 definition · 2 families',
+  )
+  // Nothing has loaded yet: the row shows only its title.
+  const loaded = state.definitions
+  state.definitions = undefined
+  try {
+    expect(renderToStaticMarkup(h(Summary))).toContain('none')
+  } finally {
+    state.definitions = loaded
+  }
 })

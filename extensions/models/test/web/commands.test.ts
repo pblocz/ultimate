@@ -44,3 +44,7 @@ it('shows the Settings page with the Agents & model families section open', asyn
   expect(state.surfaces).toEqual(['settings'])
   expect(state.ui.get('ext.settings.open')).toEqual(['agents'])
 })
+
+it('adds the Models & logins section to the Settings page', () => {
+  expect((facet.provides ?? []).map((provision) => provision.point)).toEqual(['settings.section'])
+})

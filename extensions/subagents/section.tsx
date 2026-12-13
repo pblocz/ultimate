@@ -12,14 +12,15 @@ import { DefinitionsAction } from './refs.ts'
 export function useAgentsSection(): Section {
   const definitions = useAction(DefinitionsAction, null).data
   const families = useFamilies()
+  const count = definitions?.definitions.length
   return {
     id: 'agents',
     title: 'Agents & model families',
-    ...(definitions && families
-      ? {
-          summary: `${definitions.definitions.length} definitions · ${families.families.length} families`,
-        }
-      : {}),
+    ...(count === undefined || !families
+      ? {}
+      : {
+          summary: `${count} ${count === 1 ? 'definition' : 'definitions'} · ${families.families.length} families`,
+        }),
     body: AgentsOverview,
   }
 }

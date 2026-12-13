@@ -37,9 +37,11 @@ vi.mock('@/sdk', async () => {
     api: { action: async () => ({ ok: true }) },
     cn: (...names: unknown[]) => names.filter(Boolean).join(' '),
     definePoint: (point: string) => ({ point }),
+    defineWebExtension: (facet: unknown) => facet,
     elidePath: (path: string) => path,
     errorMessage: (error: unknown) => String(error),
     events: { emit: () => undefined },
+    provide: (point: { point: string }, use: unknown) => ({ point: point.point, use }),
     shortenPath: (path: string) => path,
     Provided: () => null,
     useAction: hooks.useAction,
@@ -52,7 +54,7 @@ vi.mock('@/sdk', async () => {
 vi.mock('@ultimate/ext/secrets/ui.tsx', () => ({ ListAction: { name: 'list', extension: 'secrets' } }))
 
 const { ExtensionsSection } = await import('../../panel.tsx')
-
+const { useExtensionsSection } = await import('../../web.tsx')
 const extension = (name: string, overrides: Record<string, unknown> = {}) => ({
   name,
   enabled: true,
@@ -122,4 +124,22 @@ it('groups every extension by state, with its source, its layer and its switch',
   // A switch that a person may turn: the cloud row, off and enabled.
   const cloudRow = markup.slice(markup.indexOf('cloud'))
   expect(cloudRow).toContain('aria-checked="false"')
+})
+
+it('reads how many are on in the section row, before and after system info', () => {
+  function Summary() {
+    const section = useExtensionsSection()
+    return createElement('span', null, `${section.id} ${section.title} ${section.summary ?? 'none'}`)
+  }
+  expect(renderToStaticMarkup(createElement(Summary))).toContain(
+    'extensions Extensions 2 on · 1 available',
+  )
+  // Nothing has loaded yet: the row shows only its title.
+  const system = state.system
+  state.system = undefined
+  try {
+    expect(renderToStaticMarkup(createElement(Summary))).toContain('none')
+  } finally {
+    state.system = system
+  }
 })

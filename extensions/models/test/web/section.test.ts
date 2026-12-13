@@ -14,6 +14,8 @@ const state = vi.hoisted(() => ({
   /** What the shell did: the dialogs it opened and closed. */
   dialogs: [] as string[],
   providers: [] as unknown[],
+  /** Whether the model list has loaded yet. */
+  loaded: true,
 }))
 vi.mock('react/jsx-runtime', async (original) => {
   const real = await original<typeof import('react/jsx-runtime')>()
@@ -53,7 +55,8 @@ vi.mock('@/sdk', () => ({
   getConversation: () => ({}),
   useConversation: () => ({ id: 1 }),
   useDocOf: () => undefined,
-  useModels: () => ({ providers: state.providers, models: [] }),
+  useModels: () =>
+    state.loaded ? { providers: state.providers, models: [] } : undefined,
   useStore: () => undefined,
   useUltimate: () => ({
     open: (id: string) => state.dialogs.push(`open ${id}`),
@@ -117,6 +120,8 @@ function control(match: { label?: string; text?: string }) {
 
 it('lists each provider with a login, with how it is configured, and leaves out one without', () => {
   const markup = render(Logins)
+  // The file the logins live in, which pi shares.
+  expect(markup).toContain('~/.pi/agent/auth.json')
   expect(markup).toContain('Anthropic')
   expect(markup).toContain('anthropic')
   expect(markup).toContain('stored')
@@ -139,6 +144,29 @@ it('opens the login dialog on a provider from Manage, and on none from the butto
   control({ text: 'Log in to a provider' }).onClick()
   expect(state.dialogs).toEqual([`close ${dialogs.picker}`, `open ${dialogs.login}`])
   expect(render(LoginTarget)).toContain('none')
+})
+
+it('shows no row and no count before the model list has loaded', () => {
+  state.loaded = false
+  try {
+    const markup = render(Logins)
+    expect(markup).toContain('~/.pi/agent/auth.json')
+    expect(markup).not.toContain('Manage')
+    // Without a count there is no summary: the row shows only its title.
+    expect(render(Summary)).toContain('none')
+  } finally {
+    state.loaded = true
+  }
+})
+
+it('reads one login in the singular', () => {
+  const [first] = state.providers
+  state.providers = [first]
+  try {
+    expect(render(Summary)).toContain('1 login')
+  } finally {
+    state.providers = [first, ...state.providers.slice(1)]
+  }
 })
 
 it("supplies the section under the page's id and title", () => {

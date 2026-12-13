@@ -23,6 +23,11 @@ export function inOrder(sections: readonly Section[]): Section[] {
   )
 }
 
+/** Whether a request still needs its row moved into view: the page has not scrolled to that request yet. */
+export function needsScroll(scroll: number | undefined, scrolled: number | undefined) {
+  return scroll !== undefined && scroll !== scrolled
+}
+
 function Title() {
   return (
     <span className="flex shrink-0 items-center gap-2 text-[13px] font-medium">
@@ -46,10 +51,13 @@ function Row({
   onToggle: (open: boolean) => void
 }) {
   const node = useRef<HTMLButtonElement>(null)
+  const scrolled = useRef<number>(undefined)
   const Body = section.body
   useEffect(() => {
-    if (scroll !== undefined) node.current?.scrollIntoView({ block: 'nearest' })
-  }, [scroll])
+    if (!needsScroll(scroll, scrolled.current)) return
+    scrolled.current = scroll
+    node.current?.scrollIntoView({ block: 'nearest' })
+  })
   return (
     <section className="border-b border-border/60 first:border-t" data-section={section.id}>
       <button
@@ -90,7 +98,7 @@ function Sections({ sections }: { sections: readonly Section[] }) {
   // The page takes the request once its rows have scrolled to it, so a later visit opens nothing by itself.
   useEffect(() => {
     if (request.id !== undefined) tookRequest()
-  }, [request])
+  })
   return (
     <>
       {inOrder(sections).map((section) => (

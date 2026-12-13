@@ -11,7 +11,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import type { ExtensionRecord } from '@/sdk/registry.ts'
 import { defineWebExtension, provide } from '@/sdk/types.ts'
-import { OPEN_KEY, openSettings, openedBy, SettingsSection } from '../../ui.tsx'
+import { OPEN_KEY, openSettings, openedBy, sectionRequest, SettingsSection } from '../../ui.tsx'
 import type { Section } from '../../ui.tsx'
 
 const state = vi.hoisted(() => ({
@@ -90,7 +90,7 @@ function record(type: unknown, props: unknown) {
     state.records.push({ type, props: props as Record<string, unknown> })
 }
 
-const { SettingsPage } = await import('../../page.tsx')
+const { SettingsPage, needsScroll } = await import('../../page.tsx')
 
 const body = (text: string): ComponentType => () => h('p', null, text)
 const section = (id: string, title: string, summary?: string, text?: string): Section => ({
@@ -127,20 +127,30 @@ function row(title: string) {
   return found[0].props as { 'aria-expanded': boolean; children: unknown[]; onClick: () => void }
 }
 
+it('names no section before a command asks for one', () => {
+  expect(sectionRequest()).toEqual({ count: 0 })
+  // The key the open set is kept under: the page reads the same one after a reload.
+  expect(OPEN_KEY).toBe('ext.settings.open')
+  expect(SettingsSection.point).toBe('settings.section')
+})
+
 it('draws one row per supplied section in the scope order, each with its title and summary', () => {
   state.facets = [
     facet('extensions', section('extensions', 'Extensions', '47 on · 8 available')),
     facet('subagents', section('agents', 'Agents & model families', '9 definitions')),
+    facet('secrets', section('secrets', 'Secrets', '2 keys')),
     facet('models', section('models', 'Models & logins', '3 logins')),
   ]
   const markup = render()
-  // The rows as drawn, in the scope order, whatever order the facets load in.
+  // The page's own title, then the rows in the scope order whatever order the facets load in; a section outside
+  // the scope follows them.
+  expect(markup).toContain('Settings')
   const drawn = () =>
     state.records.flatMap((item) => {
       const id = item.props['data-section']
       return typeof id === 'string' ? [id] : []
     })
-  expect(drawn()).toEqual(['models', 'agents', 'extensions'])
+  expect(drawn()).toEqual(['models', 'agents', 'extensions', 'secrets'])
   // Each row carries its summary at the right; a section without one shows only its title.
   expect(markup).toContain('3 logins')
   expect(markup).toContain('9 definitions')
@@ -162,12 +172,27 @@ it('shows an open section and hides a closed one, following the durable open set
   expect(first).not.toContain('Agents body')
   expect(row('Agents & model families')['aria-expanded']).toBe(false)
   expect(row('Models & logins')['aria-expanded']).toBe(true)
+  // The chevron turns where the row is open, and only there.
+  const chevrons = () =>
+    state.records.filter(
+      (item) =>
+        typeof item.props.className === 'string' &&
+        item.props.className.includes('transition-transform'),
+    )
+  expect(chevrons().map((item) => String(item.props.className).includes('rotate-90'))).toEqual([
+    true,
+    false,
+  ])
   // The click a person gives the closed row: its body shows on the next render, from what the page stored.
   row('Agents & model families').onClick()
   expect(state.ui.get(OPEN_KEY)).toEqual(['models', 'agents'])
   const second = render()
   expect(second).toContain('Agents body')
   expect(second).toContain('Models body')
+  // The click on an open row closes it: its body goes, and stays away from what the page stored.
+  row('Models & logins').onClick()
+  expect(state.ui.get(OPEN_KEY)).toEqual(['agents'])
+  expect(render()).not.toContain('Models body')
 })
 
 it('opens a closed section a command asks for, and only scrolls to one that is open', () => {
@@ -180,9 +205,18 @@ it('opens a closed section a command asks for, and only scrolls to one that is o
   expect(openedBy(['models', 'agents'], 'models')).toEqual(['models', 'agents'])
   expect(state.ui.get(OPEN_KEY)).toEqual(['models', 'agents'])
   openSettings(shell, 'models')
-  expect(state.ui.get(OPEN_KEY)).toEqual(['models', 'agents'])
-  // Both requests reach the page, which passes the row its scroll; the row marks the one it moved to.
-  const markup = render()
-  expect(markup).toContain('data-scroll="2"')
-  expect(markup.match(/data-scroll=/g)).toHaveLength(1)
+  expect(state.ui.get('ext.settings.open')).toEqual(['models', 'agents'])
+  // Both requests reach the page, which passes the last one to its row: the row it moved to marks itself.
+  state.facets = [
+    facet('models', section('models', 'Models & logins', '3 logins', 'Models body')),
+    facet('subagents', section('agents', 'Agents & model families', '9 definitions', 'Agents body')),
+  ]
+  expect(render()).toContain('data-scroll="2"')
+  const scrolled = state.records.filter((item) => typeof item.props['data-scroll'] === 'number')
+  expect(scrolled).toHaveLength(1)
+  expect(textOf(scrolled[0].props.children)).toContain('Models & logins')
+  // It moves a row once per request, and not again for the same one.
+  expect(needsScroll(undefined, undefined)).toBe(false)
+  expect(needsScroll(2, undefined)).toBe(true)
+  expect(needsScroll(2, 2)).toBe(false)
 })

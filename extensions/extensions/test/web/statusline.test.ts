@@ -8,7 +8,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 
 const state = vi.hoisted(() => ({
-  project: { config: true, decision: null } as { config: boolean; decision: boolean | null },
+  project: { config: true, decision: null } as
+    | { config: boolean; decision: boolean | null }
+    | undefined,
   /** Every element the last render created, so a test can reach the control it clicks. */
   records: [] as { type: unknown; props: Record<string, unknown> }[],
   /** The durable open set a command writes. */
@@ -45,7 +47,7 @@ vi.mock('@/sdk', () => ({
   definePoint: (point: string) => ({ point }),
   defineWebExtension: (facet: unknown) => facet,
   provide: () => ({}),
-  useSystem: () => ({ project: state.project }),
+  useSystem: () => (state.project ? { project: state.project } : undefined),
   useUltimate: () => ({ showSurface: (id: string) => state.surfaces.push(id) }),
 }))
 vi.mock('@/sdk/client.ts', () => ({
@@ -84,8 +86,29 @@ it('keeps the undecided project reminder until the project is decided', async ()
   expect(await statusLine({ config: false, decision: null })).toBe('')
 })
 
+it('shows no reminder before system info arrives', async () => {
+  const facet = (await import('../../web.tsx')).default as unknown as {
+    slots: { 'statusline.right': { component: ComponentType }[] }
+  }
+  const system = state.project
+  state.project = undefined as never
+  try {
+    expect(
+      facet.slots['statusline.right']
+        .map(({ component }) => renderToStaticMarkup(createElement(component)))
+        .join(''),
+    ).toBe('')
+  } finally {
+    state.project = system
+  }
+})
+
 it('opens the Settings page at the Extensions section when the reminder is clicked', async () => {
   await statusLine({ config: true, decision: null })
+  expect(reminder()!.props).toMatchObject({
+    type: 'button',
+    title: "Decide on this project's setup.",
+  })
   ;(reminder()!.props.onClick as () => void)()
   expect(state.surfaces).toEqual(['settings'])
   expect(state.ui.get('ext.settings.open')).toEqual(['extensions'])
