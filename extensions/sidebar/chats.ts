@@ -1,4 +1,4 @@
-/** Ordinary conversations: created as chats, not branches, subagents, side chats or internal records. Browser-safe. */
+/** Ordinary conversations: created as chats, not branches, subagents, threads or internal records. Browser-safe. */
 import type { ConversationSummary } from '@ultimate/shared/protocol.ts'
 import type { OverviewRow } from '@ultimate/ext/conversations/types.ts'
 

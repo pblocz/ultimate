@@ -315,7 +315,7 @@ export const FileUpload = definePoint<
 >('ultimate.fileUpload')
 
 /**
- * A place the composer can send to instead of its conversation, such as a new side chat (`side-chat`) or a new branch
+ * A place the composer can send to instead of its conversation, such as a new thread (`threads`) or a new branch
  * (`coding-workflow`). Each mode is one segment of the composer's mode switch, after Normal; a bare Tab in the editor
  * cycles Normal and the modes in `order`, and the editor shows the chosen mode's `placeholder`. Send gives `send` the
  * draft's text; on success the draft clears and the composer goes back to Normal. On failure the draft, the mode and
@@ -331,7 +331,7 @@ export interface ComposerMode {
   placeholder: string
   /** What Enter does while the mode is chosen, after `↵`: `forks @ultimate`. */
   hint: string
-  /** Shown left of the switch whichever mode is chosen, such as side chats to bring back. */
+  /** Shown left of the switch whichever mode is chosen. */
   aside?: ReactNode
   /** Uploaded files go along as their paths; without it Send refuses a draft with files. */
   files?: boolean

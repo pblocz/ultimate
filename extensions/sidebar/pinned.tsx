@@ -1,5 +1,5 @@
 import { PinIcon } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import { cn, formatAgo, ParkedRuns, Provided } from '@/sdk'
 import type { ConversationSummary } from '@/sdk'
 import { ConversationPhase, FeatureTag, SummaryHistory } from '@ultimate/ext/conversations/ui.tsx'
@@ -11,6 +11,7 @@ import { isUnseen, splitPinned } from './chats.ts'
 import { useChatRows } from './ordinary.tsx'
 import { ChatMenu, saveTitle } from './row.tsx'
 import { usePins, useShell } from './state.tsx'
+import { UnderRow } from './ui.tsx'
 
 /** A pinned row's state dot, drawn as the In flight branch row draws its own; `unseen` keeps a new answer amber. */
 const dots: Record<ConversationState | 'unseen', { className: string; status: string }> = {
@@ -49,18 +50,22 @@ export function PinnedList({ parked }: { parked?: ReadonlySet<number> }) {
       data-sidebar-pinned
     >
       {pinned.map((conversation) => (
-        <PinnedRow
-          conversation={conversation}
-          docked={docked}
-          key={conversation.id}
-          log={log}
-          now={now}
-          overview={overview[conversation.id]}
-          parked={parked?.has(conversation.id)}
-          primary={primary}
-          shown={conversation.id === shownId}
-          unseen={isUnseen(conversation, seen, shownId)}
-        />
+        <Fragment key={conversation.id}>
+          <PinnedRow
+            conversation={conversation}
+            docked={docked}
+            log={log}
+            now={now}
+            overview={overview[conversation.id]}
+            parked={parked?.has(conversation.id)}
+            primary={primary}
+            shown={conversation.id === shownId}
+            unseen={isUnseen(conversation, seen, shownId)}
+          />
+          <li>
+            <UnderRow id={conversation.id} />
+          </li>
+        </Fragment>
       ))}
     </ul>
   )

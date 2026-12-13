@@ -67,18 +67,16 @@ vi.mock('@/components/ui/command', () => {
   }
 })
 
-import { Composer as CoreComposer, ComposerRedirect } from '../../web/src/app/composer.tsx'
 import { ConversationScope } from '../../web/src/sdk/conversation-scope.tsx'
 import { actions } from '../../web/src/sdk/actions.ts'
-import { store, uiState } from '../../web/src/sdk/client.ts'
+import { store } from '../../web/src/sdk/client.ts'
 import { ModelPicker } from '../../extensions/models/picker.tsx'
 import { dialogs, reopenPicker } from '../../extensions/models/state.tsx'
 import models from '../../extensions/models/web.tsx'
-import sideChat from '../../extensions/side-chat/web.tsx'
 
 const modelList: ModelsResponse = {
   providers: [],
-  models: ['main-model', 'side-model'].map((id) => ({
+  models: ['main-model', 'scope-model'].map((id) => ({
     provider: 'faux',
     id,
     name: id,
@@ -164,6 +162,10 @@ function find(node: ReactNode, key: string): ReactElement<{ onClick: () => void 
   return find(node.props.children, key)
 }
 
+/**
+ * A conversation shown inside a `ConversationScope`, such as a thread in the right panel, keeps its own composer: its
+ * model and thinking controls configure the scoped conversation, never the one the page shows.
+ */
 it('points the model and thinking controls inside a scope at the scoped conversation, not the shown one', async () => {
   harness.sources[0].send('system', {
     process: { pid: 1, generation: 1 },
@@ -178,13 +180,13 @@ it('points the model and thinking controls inside a scope at the scoped conversa
   const inSide = (of: () => ReactElement) => inScope(17, h(Capture, { of }))
   renderToStaticMarkup(inSide(ModelButton))
   await settle()
-  stream(17).send('view', view(17, 'side-model', 'low'))
+  stream(17).send('view', view(17, 'scope-model', 'low'))
 
-  // The toolbar shows the side chat's model and level.
-  expect(renderToStaticMarkup(inScope(17, h(ModelButton)))).toContain('side-model')
+  // The toolbar shows the scoped conversation's model and level.
+  expect(renderToStaticMarkup(inScope(17, h(ModelButton)))).toContain('scope-model')
   expect(renderToStaticMarkup(inScope(17, h(ThinkingButton)))).toContain('low')
 
-  // Its thinking popover configures the side chat, and opens apart from main's.
+  // Its thinking popover configures the scope, and opens apart from the shown conversation's.
   renderToStaticMarkup(inSide(ThinkingButton))
   find(captured, 'high')!.props.onClick()
   await vi.advanceTimersByTimeAsync(10)
@@ -193,7 +195,7 @@ it('points the model and thinking controls inside a scope at the scoped conversa
     JSON.stringify({ thinkingLevel: 'high' }),
   ])
 
-  // Its model button opens the global picker on the side chat: it marks the side chat's model and configures it.
+  // Its model button opens the global picker on the scope: it marks the scope's model and configures it.
   renderToStaticMarkup(inSide(ModelButton))
   ;(captured as unknown as ReactElement<{ onClick: () => void }>).props.onClick()
   expect(store.getState().ui.dialogs[dialogs.picker]).toBe(true)
@@ -206,18 +208,18 @@ it('points the model and thinking controls inside a scope at the scoped conversa
   ])
   expect(calls().some(([url]) => url === '/api/conversations/1/configure')).toBe(false)
 
-  // A login started from the side chat's picker comes back to it: "Pick a model" still configures the side chat.
+  // A login started from the scope's picker comes back to it: "Pick a model" still configures the scope.
   renderToStaticMarkup(h(ModelPicker))
   harness.select.get('login')!()
   expect(store.getState().ui.dialogs[dialogs.login]).toBe(true)
   reopenPicker(actions)
   renderToStaticMarkup(h(ModelPicker))
-  harness.select.get('faux/side-model')!()
+  harness.select.get('faux/scope-model')!()
   await vi.advanceTimersByTimeAsync(10)
   expect(calls().at(-1)?.[0]).toBe('/api/conversations/17/configure')
   expect(calls().some(([url]) => url === '/api/conversations/1/configure')).toBe(false)
 
-  // Shift+Tab typed in the side chat cycles its level; typed in main, main's.
+  // Shift+Tab typed in the scope cycles its level; typed outside it, the shown conversation's.
   const cycle = models.commands!.find((command) => command.id === 'model.thinking.cycle')!
   await cycle.run({ ...actions, surface: 'agent', conversationId: 17 })
   expect(calls().at(-1)?.[0]).toBe('/api/conversations/17/configure')
@@ -227,73 +229,16 @@ it('points the model and thinking controls inside a scope at the scoped conversa
     JSON.stringify({ thinkingLevel: 'low' }),
   ])
 
-  // Opened from main's toolbar, the picker configures main again.
+  // Opened from the shown conversation's toolbar, the picker configures it again.
   renderToStaticMarkup(h(Capture, { of: ModelButton }))
   ;(captured as unknown as ReactElement<{ onClick: () => void }>).props.onClick()
   renderToStaticMarkup(h(ModelPicker))
-  harness.select.get('faux/side-model')!()
+  harness.select.get('faux/scope-model')!()
   await vi.advanceTimersByTimeAsync(10)
   expect(calls().at(-1)?.[0]).toBe('/api/conversations/1/configure')
 })
 
-it('makes main’s composer inert while a side chat is in front, with Back to main outside it', async () => {
-  stream().send('view', view(44, 'main-model', 'off'))
-  const Composer = sideChat.composer!
-  const core = h('textarea', { id: 'composer-input' })
-  const render = () => renderToStaticMarkup(h(Composer, { core }))
-  render()
-  await settle()
-  stream(1).send('doc', { kind: 'ultimate.standing-agents', value: { ultimate: 44 } })
-  render()
-  await settle()
-  stream(44).send('doc', {
-    kind: 'sidechat.index',
-    value: { sides: [{ id: 82, at: 40, openedAt: 0 }] },
-  })
-
-  // Main in front: its composer takes typing.
-  let html = render()
-  expect(html).toContain('id="composer-input"')
-  expect(html).not.toContain('inert')
-  expect(html).not.toContain('Back to main')
-
-  uiState.set('ext.side-chat.front', 82)
-  html = render()
-  // Main's composer (the core, with its mode switch and toolbar) sits in the inert subtree...
-  const inert = html.indexOf('<div data-main-composer="true" inert="">')
-  const textarea = html.indexOf('id="composer-input"')
-  const overlay = html.indexOf('<div class="absolute inset-0')
-  const back = html.indexOf('Back to main')
-  expect(inert).toBeGreaterThan(-1)
-  expect([inert < textarea, textarea < overlay, overlay < back]).toEqual([true, true, true])
-  // ...which closes before the overlay opens, so Back to main stays focusable and clickable.
-  expect(html.slice(textarea, overlay)).toBe('id="composer-input"></textarea></div>')
-
-  // Back to main brings main forward again: nothing is inert.
-  uiState.set('ext.side-chat.front', null)
-  expect(render()).not.toContain('inert')
-})
-
-it('keeps an outer composer redirect while side chat mode is off', async () => {
-  vi.stubGlobal('document', { addEventListener() {}, removeEventListener() {} })
-  stream().send('view', view(44, 'main-model', 'off'))
-  const SideChat = sideChat.composer!
-  // A later composer renderer redirects; side chat's own renderer, inside it, wraps the composer with no redirect.
-  const outer = { placeholder: 'Sent elsewhere', send: async () => {} }
-  const children = h(SideChat, { core: h(CoreComposer) })
-  const render = () => renderToStaticMarkup(h(ComposerRedirect, { to: outer, children }))
-  render()
-  await settle()
-  stream(1).send('doc', { kind: 'ultimate.standing-agents', value: { ultimate: 44 } })
-  render()
-  await settle()
-
-  const html = render()
-  expect(html).toContain('data-side-mode="normal"')
-  expect(html).toContain('placeholder="Sent elsewhere"')
-})
-
-it('focuses the side chat’s composer, not main’s covered one, from Focus the composer', () => {
+it('focuses the shown composer, not one a panel covers, from Focus the composer', () => {
   class Element {
     focus = vi.fn<() => void>()
     readonly covered: boolean
@@ -304,21 +249,21 @@ it('focuses the side chat’s composer, not main’s covered one, from Focus the
       return selector === '[inert]' && this.covered ? {} : null
     }
   }
-  const main = new Element(true)
-  const side = new Element(false)
+  const shown = new Element(true)
+  const scoped = new Element(false)
   vi.stubGlobal('HTMLElement', Element)
   vi.stubGlobal('document', {
-    getElementById: (id: string) => (id === 'composer-input' ? main : null),
-    querySelectorAll: () => [main, side],
+    getElementById: (id: string) => (id === 'composer-input' ? shown : null),
+    querySelectorAll: () => [shown, scoped],
   })
   actions.focusComposer()
-  expect(main.focus).not.toHaveBeenCalled()
-  expect(side.focus).toHaveBeenCalledOnce()
-  // Uncovered, main's composer is the one.
+  expect(shown.focus).not.toHaveBeenCalled()
+  expect(scoped.focus).toHaveBeenCalledOnce()
+  // Uncovered, the shown conversation's composer is the one.
   const open = new Element(false)
   vi.stubGlobal('document', {
     getElementById: () => open,
-    querySelectorAll: () => [open, side],
+    querySelectorAll: () => [open, scoped],
   })
   actions.focusComposer()
   expect(open.focus).toHaveBeenCalledOnce()

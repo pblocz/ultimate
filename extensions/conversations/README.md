@@ -4,9 +4,9 @@ A summary model (GPT-6 Luna by default) automatically gives top-level conversati
 changing the main agent. A conversation turns these automatic triggers (intent, spawn, steer and completed reply) off with
 `setAutomaticSummaries(tx, id, false)` on the service: it then schedules no summary task, a task admitted before settles
 without writing, and its title stays as set, with no automatic summary, feature, activity or reply summary.
-Explicit `askSummaryModel` calls are unaffected. Standing agents and landers are off (their `@name` titles stay fixed), side
-chats are off (only Summarize & inject asks the model), and a definition with `summaries: false` turns off the
-conversations it configures (see the [subagents README](../subagents/README.md)).
+Explicit `askSummaryModel` calls are unaffected. Standing agents and landers are off (their `@name` titles stay fixed),
+and a definition with `summaries: false` turns off the conversations it configures (see the
+[subagents README](../subagents/README.md)).
 
 ## Sidebar
 
@@ -65,7 +65,7 @@ list. No state-key migration runs automatically.
   and releases checkouts through `conversations.release`, keeping unlanded or uncommitted work. It returns
   `{ concluded, stopped, previews, kept }`. Processes started by hand (for example `nohup`) are not tracked.
   A branch's `conclude` tool can spare its own generation and tool call; checkout release then waits for the turn to end.
-  Landings and ended side chats still use `concludeIn` directly, which runs the listener but does not stop work.
+  Landings still use `concludeIn` directly, which runs the listener but does not stop work.
 - `resume {ids:number[]}`: transactionally removes ids and their concluded ancestors from the list, returning
   `{ resumed: number[] }` for the removed ids. The next input recreates a released checkout from the target tip;
   Resume itself does not create one.

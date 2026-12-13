@@ -126,7 +126,7 @@ export const actions: UltimateActions = {
   open: (dialog) => store.setUi({ dialogs: { ...store.getState().ui.dialogs, [dialog]: true } }),
   close: (dialog) => store.setUi({ dialogs: { ...store.getState().ui.dialogs, [dialog]: false } }),
   openPalette: () => store.setUi({ paletteOpen: true }),
-  // The shown conversation's composer, unless something covers it (`inert`), such as a side chat in front of it.
+  // The shown conversation's composer, unless a panel covers it (`inert`).
   focusComposer: () =>
     [
       document.getElementById('composer-input'),

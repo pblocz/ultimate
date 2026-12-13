@@ -32,6 +32,7 @@ import { ConfigAction } from './refs.ts'
 import { OrdinaryRow } from './row.tsx'
 import { Section } from './section.tsx'
 import { usePins, useShell, useSidebarState } from './state.tsx'
+import { UnderRow } from './ui.tsx'
 
 /**
  * The ordinary conversation list at the sidebar's bottom: New conversation, the most recent chats directly below it
@@ -76,19 +77,21 @@ function ChatList({ parked }: { parked?: ReadonlySet<number> }) {
       ? 'unseen'
       : undefined
   const renderRow = (conversation: ConversationSummary) => (
-    <OrdinaryRow
-      conversation={conversation}
-      docked={docked}
-      key={conversation.id}
-      log={log}
-      now={now}
-      onOpen={() => actions.switchConversation(conversation.id)}
-      overview={overview[conversation.id]}
-      parked={parked?.has(conversation.id)}
-      primary={primary}
-      shown={conversation.id === shownId}
-      unseen={isUnseen(conversation, seen, shownId)}
-    />
+    <div key={conversation.id}>
+      <OrdinaryRow
+        conversation={conversation}
+        docked={docked}
+        log={log}
+        now={now}
+        onOpen={() => actions.switchConversation(conversation.id)}
+        overview={overview[conversation.id]}
+        parked={parked?.has(conversation.id)}
+        primary={primary}
+        shown={conversation.id === shownId}
+        unseen={isUnseen(conversation, seen, shownId)}
+      />
+      <UnderRow id={conversation.id} />
+    </div>
   )
   return (
     <nav

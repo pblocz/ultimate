@@ -38,7 +38,7 @@ function Agent() {
 
 /**
  * Commands for the shown conversation, on every surface; the palette lists them under Ultimate, with the shell's. A
- * shortcut pressed inside a `ConversationScope` (a side chat) acts on that conversation instead.
+ * shortcut pressed inside a `ConversationScope` (a thread in the right panel) acts on that conversation instead.
  */
 const commands: CommandContribution[] = [
   {

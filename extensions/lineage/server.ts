@@ -32,7 +32,6 @@ import type {
   Tx,
 } from '@earendil-works/pi-durable'
 import { implementAction } from '@ultimate/lib/actions.ts'
-import { actingAs } from '@ultimate/lib/acting-as.ts'
 
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { SubmissionLanded } from '@ultimate/ext/workspaces/api.ts'
@@ -1001,8 +1000,8 @@ export default function lineageExtension(host: ExtensionHost) {
           to: int({ minimum: 1 }),
           text: str({ minLength: 1 }),
         }),
-        async execute({ to, text }, api, ctx) {
-          const from = await actingAs(host, api.conversationId, ctx)
+        async execute({ to, text }, api) {
+          const from = api.conversationId
           const target = await leaveNote(host, to, text, { from })
           return { output: [{ type: 'text', text: `Left a note in #${target}.` }] }
         },
@@ -1019,7 +1018,7 @@ export default function lineageExtension(host: ExtensionHost) {
         replay: 'safe',
         async execute({ id, wake = true }, api, ctx) {
           const target = id as ConversationId
-          const from = await actingAs(host, api.conversationId, ctx)
+          const from = api.conversationId
           if (target === from) throw new Error('A conversation cannot notify on itself')
           const replaced = await api.commit(async (tx) => {
             const receipt = await tx.doc(NotifyReceipts, api.taskId)
@@ -1050,16 +1049,6 @@ export default function lineageExtension(host: ExtensionHost) {
             return pending
           }, ctx)
           for (const task of replaced) await host.harness().abortTask(task, ctx)
-          if (from !== api.conversationId)
-            await leaveNote(
-              host,
-              from,
-              `Side chat #${api.conversationId} requested notification for #${target} (report comes here).`,
-              {
-                from: api.conversationId,
-                requestId: `sidechat:notify:${api.taskId}:${api.callId}`,
-              },
-            )
           host.harness().resume()
           return {
             output: [

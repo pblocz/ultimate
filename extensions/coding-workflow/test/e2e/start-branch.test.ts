@@ -15,7 +15,6 @@ import { context } from '@ultimate/server/harness.ts'
 import { Metadata } from '@ultimate/server/metadata.ts'
 import { Branch } from '@ultimate/ext/lineage/api.ts'
 import { Started } from '@ultimate/ext/messages/api.ts'
-import { Side } from '@ultimate/ext/side-chat/server.ts'
 import { Standing, Subagents } from '@ultimate/ext/subagents/api.ts'
 import { Workspaces } from '@ultimate/ext/workspaces/workspaces.ts'
 import { fauxServer, post, seedHead, sourceCopy, temp, until } from '@ultimate/test/helpers.ts'
@@ -224,16 +223,22 @@ it('refuses an empty request and an unknown family, starting nothing', async () 
   expect(await count()).toBe(before)
 })
 
-it('starts a branch for the conversation `starter` names, and for the main conversation of a side chat', async () => {
+it('starts a branch for the conversation `starter` names, and for a thread as its own starter', async () => {
   const f = await fixture({ git: false })
   const other = (
     await f.server.harness.createConversation({ ownership: { kind: 'ownerless' } }, context)
   ).id as number
-  const side = (
-    await f.server.harness.createConversation({ ownership: { kind: 'ownerless' } }, context)
-  ).id as number
-  await f.server.harness.commit(async (tx) => {
-    ;(await tx.doc(Side, side as ConversationId)).of = other
+  // A thread of `other`: a conversation forked from it at an entry, labelled `thread`.
+  const thread = await f.server.harness.commit(async (tx) => {
+    const at = await tx.appendEntry(other as ConversationId, {
+      kind: 'pi.user',
+      model: [{ role: 'user', content: 'A message to fork at', timestamp: Date.now() }],
+    })
+    const fork = await tx.forkConversation(other as ConversationId, at.id, {
+      ownership: { kind: 'ownerless' },
+    })
+    ;(await tx.doc(Metadata, fork.id)).label = 'thread'
+    return fork.id
   }, context)
 
   const started = await f.action('startBranch', { text: 'For another chat', starter: other })
@@ -243,9 +248,13 @@ it('starts a branch for the conversation `starter` names, and for the main conve
   expect(await branchSource(f, id)).toBe(other)
   expect(await markerIn(f, other, id)).toBeDefined()
 
-  const fromSide = await f.action('startBranch', { text: 'For a side chat', starter: side })
-  expect(fromSide.data.error).toBeUndefined()
-  expect(await startedBy(f, fromSide.data.result.id)).toBe(other)
+  // A thread owns the branches it starts: its starter is the thread, so the reports reach it, not its source.
+  const fromThread = await f.action('startBranch', { text: 'For a thread', starter: thread })
+  expect(fromThread.data.error).toBeUndefined()
+  const branch = fromThread.data.result.id as number
+  expect(await startedBy(f, branch)).toBe(thread)
+  expect(await branchSource(f, branch)).toBe(thread)
+  expect(await markerIn(f, thread, branch)).toBeDefined()
 })
 
 it('refuses a root, a subagent and a missing conversation as the starter, starting nothing', async () => {

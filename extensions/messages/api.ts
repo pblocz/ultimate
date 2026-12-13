@@ -141,14 +141,6 @@ export type MessagesWorkflowService = {
   primary(tx: Tx): Promise<ConversationId | undefined>
   /** The existing full-app message instructions, including branch rules. */
   instructions(id: ConversationId, ctx: Context): Promise<string>
-  /** Record the existing note when a side chat sends a message for its parent. */
-  sideChatMessage(input: {
-    from: number
-    conversation: ConversationId
-    to: Message['to']
-    text: string
-    requestId: string
-  }): Promise<void>
   /** Whether this conversation sees all user questions and the instruction for settling them. */
   questionContext(tx: Tx, id: ConversationId): Promise<{ all: boolean; settleHint?: string }>
   /** Publish workflow facts about a new message in its admission transaction. */

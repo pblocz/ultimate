@@ -52,7 +52,13 @@ import { MemoryDoc, MEMORY_SURFACE, useOpenMemory } from '@ultimate/ext/lineage/
 import { StandingDoc, talkToCoordinator, useCoordinator } from '@ultimate/ext/subagents/ui.tsx'
 import type { KeptWork } from '@ultimate/ext/conversations/types.ts'
 import { StandingPhase } from './ultimate.tsx'
-import { UnderUltimate, Unlisted, useShell, useSidebarState } from '@ultimate/ext/sidebar/ui.tsx'
+import {
+  UnderUltimate,
+  UnderRow,
+  Unlisted,
+  useShell,
+  useSidebarState,
+} from '@ultimate/ext/sidebar/ui.tsx'
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import { topLevelRows } from './listed.ts'
 
@@ -490,6 +496,7 @@ function Tree({
           row(conversation)
         )}
         {subagents}
+        {!nested && <UnderRow id={conversation.id} />}
         {!nested && ownBranches.length > 0 && (
           <div className="ml-4 border-l border-border/60" data-branches-of={conversation.id}>
             {ownBranches.map((branch) => tree(branch, false, concluded))}

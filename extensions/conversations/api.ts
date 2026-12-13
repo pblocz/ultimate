@@ -71,7 +71,7 @@ export type ConversationsService = {
   ): Promise<void>
   /**
    * Inside `tx`, turn conversation `id`'s automatic summaries (intent, reply and spawn triggers) on or off; its title
-   * then stays as set. Off for standing agents, landers, side chats and definitions with `summaries: false`.
+   * then stays as set. Off for standing agents, landers and definitions with `summaries: false`.
    */
   setAutomaticSummaries: typeof setAutomaticSummaries
   /**

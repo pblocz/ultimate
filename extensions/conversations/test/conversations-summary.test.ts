@@ -44,7 +44,7 @@ import {
 it('schedules no summary task for intent, reply or spawn once automatic summaries are off, while askSummaryModel still answers', async () => {
   const f = await launch(false, true)
   await f.server.harness.commit(async (tx) => {
-    Object.assign(await tx.doc(Metadata, f.server.root.id), { title: 'Side chat' })
+    Object.assign(await tx.doc(Metadata, f.server.root.id), { title: 'Landing log' })
     await setAutomaticSummaries(tx, f.server.root.id, false)
   }, context)
   f.server.host.faux!.setResponses([fauxAssistantMessage('A finished answer.')])
@@ -59,7 +59,7 @@ it('schedules no summary task for intent, reply or spawn once automatic summarie
   expect(await f.read()).toEqual({ exchanges: 0, revision: 0, automatic: false })
   expect(f.generated).not.toHaveBeenCalled()
   expect(await f.server.harness.snapshot(Metadata, f.server.root.id, context)).toMatchObject({
-    title: 'Side chat',
+    title: 'Landing log',
   })
   // An explicit call is not a trigger: the flag leaves the summary model available.
   f.server.host.faux!.setResponses([fauxAssistantMessage('An explicit summary.')])

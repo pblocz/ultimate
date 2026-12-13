@@ -1,0 +1,149 @@
+/**
+ * Threads: a thread is an ordinary conversation forked at a message of another one, labelled `thread`, with its fork
+ * origin naming that message. It has no lifecycle of its own: opening one is a fork and a label, closing one is the
+ * ordinary conclusion, and its title comes from the ordinary summary pipeline.
+ */
+import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
+import { defineExtension, defineTask } from '@earendil-works/pi-durable'
+import type { ConversationId, Cursor, EntryId, Tx } from '@earendil-works/pi-durable'
+import { implementAction } from '@ultimate/lib/actions.ts'
+import type { ExtensionHost } from '@ultimate/server/extensions.ts'
+import { ConversationsApi } from '@ultimate/ext/conversations/api.ts'
+import { StartAction } from './refs.ts'
+
+export const userActions = ['start']
+const terminal = { status: 'terminal', outcome: { status: 'completed', result: null } } as const
+
+/** Generations finish after each tool round; only a settled input's answer proves that the run finished. */
+async function lastAnswer(host: ExtensionHost, source: ConversationId): Promise<EntryId> {
+  let cursor: Cursor | undefined
+  let answer: EntryId | undefined
+  do {
+    const page = await host.scanSubmissions(
+      { conversationId: source, status: 'done' },
+      100,
+      cursor,
+      context,
+    )
+    for (const input of page.items)
+      if (
+        input.type === 'input' &&
+        input.status === 'done' &&
+        (answer === undefined || input.answer > answer)
+      )
+        answer = input.answer
+    cursor = page.next
+  } while (cursor)
+  if (answer === undefined) throw new Error('This conversation has no finished turn to fork yet')
+  return answer
+}
+
+/** A tool-terminated answer (notably message to user) ends at its tool results, so the thread inherits them finished. */
+async function closingEntry(tx: Tx, source: ConversationId, answer: EntryId): Promise<EntryId> {
+  const entry = (await tx.entry(answer))!
+  const pending = new Set(
+    entry.model?.flatMap((message) =>
+      message.role === 'assistant'
+        ? message.content.flatMap((part) => (part.type === 'toolCall' ? [part.id] : []))
+        : [],
+    ) ?? [],
+  )
+  if (!pending.size) return answer
+  let cursor: Cursor | undefined
+  do {
+    const page = await tx.scanEntries(
+      { conversationId: source, minEntryId: answer, order: 'ascending' },
+      100,
+      cursor,
+    )
+    for (const result of page.items) {
+      for (const message of result.model ?? [])
+        if (message.role === 'toolResult') pending.delete(message.toolCallId)
+      if (!pending.size) return result.id
+    }
+    cursor = page.next
+  } while (cursor)
+  throw new Error(`Finished answer #${source}/${answer} is missing its tool results`)
+}
+
+/** The thread's first input, submitted after the fork commits so a crash leaves a thread the user can still type in. */
+const Start = defineTask<{ thread: number; text: string }, { phase: 'submit' }, null>({
+  name: 'threads.start',
+  version: 1,
+  initial: () => ({ phase: 'submit' }),
+  phases: {
+    submit: async (task, runtime, ctx) => {
+      const id = task.input.thread as ConversationId
+      await (await runtime.conversation(id, ctx))!.submit(
+        { type: 'input', content: task.input.text, requestId: `threads:start:${id}` },
+        ctx,
+      )
+      await runtime.commit(() => terminal, ctx)
+    },
+  },
+  abort: (_task, runtime, ctx) =>
+    runtime.commit(() => ({ status: 'terminal', outcome: { status: 'aborted' } }), ctx),
+})
+
+export const actions = {
+  start: implementAction(StartAction, async (args, { host, conversationId }) => {
+    const input =
+      args && typeof args === 'object' && !Array.isArray(args)
+        ? args
+        : ({} as Record<string, unknown>)
+    const text = typeof input.text === 'string' && input.text.trim() ? input.text : undefined
+    const message = input.at as EntryId | undefined
+    if (
+      message !== undefined &&
+      (typeof message !== 'number' || !Number.isSafeInteger(message) || message < 1)
+    )
+      throw new Error('Expected at to be a message of this conversation')
+    if (conversationId === undefined) throw new Error('Start a thread from a conversation')
+    const source = conversationId as ConversationId
+    if ((await host.harness().snapshot(host.metadata, source, context))?.label === 'thread')
+      throw new Error('A thread cannot start another thread')
+    // The mode's send names no message: it forks at the source's last finished answer.
+    const answer = message ?? (await lastAnswer(host, source))
+    const summaries = host.need(ConversationsApi)
+    const id = await host.harness().commit(async (tx) => {
+      const entry = await tx.entry(answer)
+      if (!entry || entry.conversationId !== source)
+        throw new Error(`#${answer} is not a message of #${source}`)
+      const closing = await closingEntry(tx, source, answer)
+      const fork = await tx.forkConversation(source, closing, { ownership: { kind: 'ownerless' } })
+      Object.assign(await tx.doc(host.metadata, fork.id), { title: 'Thread', label: 'thread' })
+      // The summary pipeline renames it once it has an answer to name it by; until then it is a thread of its source.
+      await summaries.generatedTitle(tx, fork.id, 'Thread')
+      await tx.appendEntry(fork.id, {
+        kind: 'conversations.identity',
+        model: [{ role: 'user', content: reminder(fork.id, source), timestamp: Date.now() }],
+      })
+      if (text !== undefined)
+        await tx.createTask(
+          Start,
+          { thread: fork.id, text },
+          {
+            conversationId: fork.id,
+            ownership: { kind: 'conversation' },
+            background: false,
+          },
+        )
+      return fork.id
+    }, context)
+    host.harness().resume()
+    return { id }
+  }),
+}
+
+/** What the thread's agent knows about where it is: its answers stay here, and its source carries on beside it. */
+export function reminder(thread: number, source: number) {
+  return [
+    `You are in a thread (#${thread}), forked from #${source} at one of its messages. #${source} keeps running beside you and does not read your answers.`,
+    'Answer here, in place, about that message.',
+    'A branch you start reports back to this thread.',
+  ].join('\n')
+}
+
+export default function threads(_host: ExtensionHost) {
+  return defineExtension({ name: 'threads', tasks: [Start] })
+}

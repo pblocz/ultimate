@@ -22,10 +22,9 @@ A final answer stays in its conversation. Subagents still report their final ans
 
 - **Who may message whom.** `send.ts` checks permission in the admission transaction, also for Codemode calls.
   - Every conversation except a subagent can use `ask_user` and `report_user`: @ultimate, branches, ordinary chats,
-    side chats and automation runs. This rule holds with or without `coding-workflow`.
+    threads and automation runs. This rule holds with or without `coding-workflow`.
   - A subagent is a conversation in its owner's `Subagents` record. It can send only to its parent. Its user-facing
     calls fail and go nowhere else.
-  - A side chat sends to the user as itself, not as its main conversation.
   - Automation runs and other top-level conversations can send `agent_message` to any agent. Self-messages and unknown conversations are
     refused. With `coding-workflow`, tallies are also refused (use `note`). The workspaces lander takes no model input.
     An unknown standing name lists the valid ones.
@@ -146,8 +145,7 @@ provider has a login, else the default model) with the caller's tools, labelled 
 recorded in `board.started`. Omit `isolated` to isolate the branch when the folder can be isolated, as the coordinator
 definition asks; `true` requires a worktree and fails without one; `false` uses the shared folder. `path` names the
 folder the branch works in, relative to the project root (see `extensions/coding-workflow/README.md`). The result says
-where the branch runs (`in a worktree of src`, `in the shared folder: <reason>`), and its card shows it. A side chat's branch follows the same rules, and the note it leaves in main names
-the mode.
+where the branch runs (`in a worktree of src`, `in the shared folder: <reason>`), and its card shows it.
 
 Only the user decides: a branch asks the user each decision with `ask_user` in its own conversation. When a branch
 sends a new `agent_message` to its starter, the tool result adds one line: "If this asks for a decision, ask the user
@@ -176,8 +174,8 @@ are a conversation id, `'user'` or, in old messages, `'remote'`; `state` is `sen
 
 - `addresses({}) → { agents, conversations }`: resident names and descriptions, with an id once created, and up to 50
   recent top-level conversation summaries.
-- `settle({ messageId, text, dismiss? }) → { id }`: from @ultimate's conversation or its side chat, settles the user's
-  open question for them from what they said there. `text` is their answer (with `dismiss`, why it no longer matters);
+- `settle({ messageId, text, dismiss? }) → { id }`: from @ultimate's conversation, settles the user's open question for
+  them from what they said there. `text` is their answer (with `dismiss`, why it no longer matters);
   the reply records `via`, so the card reads "@ultimate answered for you". Refused for other callers and closed
   messages.
 

@@ -34,7 +34,7 @@ export const BranchFoldersAction = actionRef<null, BranchFolder[]>(
  * `{text, starter?, path?, family?, thinkingLevel?, settings?}` → `{id}`: start an isolated coordinator branch with
  * the text as the user's first input, resolved once that input is admitted. The call's conversation is not read.
  * `starter` names the conversation recorded as the branch's starter, which hears its questions and landing: a
- * top-level conversation, or a side chat for its main conversation; a missing conversation, a root and a subagent are
+ * top-level conversation, or a thread that names itself; a missing conversation, a root and a subagent are
  * refused. The branch forks the starter's tree root, else the project's only root. Without `starter`, the optional
  * `coding-workflow.branch-starter` point names the starter in the forking commit, else the branch has none. `path`
  * names the folder the branch works in, as the `branch` tool takes it; without it the branch starts at the project

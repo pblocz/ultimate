@@ -88,14 +88,3 @@ it('push observes failed runs in the configured resident conversation', async ()
   expect((await send(f.neutral, 'Fail in the resident')).status).toBe(202)
   await expect.poll(() => push.mock.calls.length).toBe(1)
 })
-
-it('side-chat can fork the configured resident', async () => {
-  f.server.host.faux!.setResponses([reply('Main answer'), reply('Side answer')])
-  expect((await send(f.neutral, 'Use the resident')).status).toBe(202)
-  await (await conversation(f.neutral)).waitForIdle(context)
-  const opened = await f.action('side-chat.open', { text: 'A side question' }, f.neutral)
-  expect([opened.status, opened.data.error]).toEqual([200, undefined])
-  const side = opened.data.result.id as ConversationId
-  expect(side).not.toBe(f.neutral)
-  await expect.poll(async () => JSON.stringify(await entries(side))).toContain('Side answer')
-})

@@ -152,7 +152,7 @@ it('shows the folder names and the project root by default, only in Branch mode 
   expect(html).toContain('data-value="/project"')
   expect(html).toContain('>src<')
   expect(html).toContain('>/outside/notes<')
-  expect(render('side-chat')).toBe('')
+  expect(render('threads')).toBe('')
   state.mode = undefined
   expect(render()).toBe('')
   state.folderList = [root]
@@ -198,7 +198,7 @@ it('refreshes when Branch is chosen again and on window focus', async () => {
   render()
   await settled()
   expect(calls()).toHaveLength(1)
-  render('side-chat')
+  render('threads')
   window.dispatchEvent(new Event('focus'))
   await settled()
   expect(calls()).toHaveLength(1)
