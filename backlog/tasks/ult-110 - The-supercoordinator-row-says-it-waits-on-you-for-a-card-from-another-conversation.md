@@ -6,7 +6,7 @@ title: >-
 status: In progress
 assignee: []
 created_date: '2026-12-13T14:28:19Z'
-updated_date: '2026-12-13T18:29:24Z'
+updated_date: '2026-12-13T18:30:20Z'
 labels:
   - ui
   - sidebar
@@ -221,6 +221,14 @@ Total review coverage 66b3c3a32..c54088af9. The reviewer confirmed as fixed: the
 ![The sidebar: @ultimate's row idle in grey, the amber Inbox · 1 row under it, and the chat's row `waits on you`](../assets/ult-110/sidebar-card-from-a-chat.png)
 
 Landed audit finding (backlog.audit, task audit #188671): the notes named the file without an image link. Fixed here; the file is committed in the ledger checkout as 699c5a2c7.
+
+#### Final review follow-up, #187918, range c54088af9..3c259252f: APPROVED
+
+Formatting only (`vp check --fix` rewrapped one `standingStateOf(...)` call in the new test file). Total review coverage 66b3c3a32..3c259252f. No blocking or non-blocking findings. `pnpm check` passes on the tip: format, lint, type check, the dependency graph and the Pi couplings.
+
+Landed audit findings, both fixed before this submission:
+- backlog.audit (task audit #188671): criterion 4 named the screenshot without a Markdown image link. Fixed: the evidence section above carries `![…](../assets/ult-110/sidebar-card-from-a-chat.png)`.
+- The lander's check stage: the new test file was not formatted (`vp check` reported formatting issues). Fixed in 3c259252f, and the whole `pnpm check` passes on that tip.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
