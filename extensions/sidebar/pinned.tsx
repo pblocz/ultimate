@@ -1,5 +1,5 @@
 import { PinIcon } from 'lucide-react'
-import { Fragment, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { cn, formatAgo, ParkedRuns, Provided } from '@/sdk'
 import type { ConversationSummary } from '@/sdk'
 import { ConversationPhase, FeatureTag, SummaryHistory } from '@ultimate/ext/conversations/ui.tsx'
@@ -50,22 +50,18 @@ export function PinnedList({ parked }: { parked?: ReadonlySet<number> }) {
       data-sidebar-pinned
     >
       {pinned.map((conversation) => (
-        <Fragment key={conversation.id}>
-          <PinnedRow
-            conversation={conversation}
-            docked={docked}
-            log={log}
-            now={now}
-            overview={overview[conversation.id]}
-            parked={parked?.has(conversation.id)}
-            primary={primary}
-            shown={conversation.id === shownId}
-            unseen={isUnseen(conversation, seen, shownId)}
-          />
-          <li>
-            <UnderRow id={conversation.id} />
-          </li>
-        </Fragment>
+        <PinnedRow
+          conversation={conversation}
+          docked={docked}
+          key={conversation.id}
+          log={log}
+          now={now}
+          overview={overview[conversation.id]}
+          parked={parked?.has(conversation.id)}
+          primary={primary}
+          shown={conversation.id === shownId}
+          unseen={isUnseen(conversation, seen, shownId)}
+        />
       ))}
     </ul>
   )

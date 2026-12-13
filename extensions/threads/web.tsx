@@ -183,7 +183,7 @@ function ThreadPanel() {
     )
   const source = thread.branchOf?.conversationId
   const of = conversations.find((conversation) => conversation.id === source)
-  // The panel stays on the thread until its conclusion lands, so a failure leaves a way back to it.
+  // The panel keeps the thread until the conclude request succeeds, so a failure leaves a way back to it.
   const close = () => {
     api.action(ConcludeAction, { ids: [open] }).then(() => {
       setOpen(null)

@@ -401,7 +401,7 @@ it('draws an open thread as a row under its source in the ordinary list and in t
   )
   expect(ordinary).not.toContain(`data-conversation="${thread}"`)
 
-  // The same under the chat's pinned row.
+  // The same under the chat's pinned row, once: a pinned chat is one row with its threads inside it.
   uiState.set('ext.conversations.pinned', [source])
   const pinned = renderToStaticMarkup(h(PinnedList, {}))
   expect(pinned).toContain(`data-ui="pinned-row"`)
@@ -409,6 +409,8 @@ it('draws an open thread as a row under its source in the ordinary list and in t
     pinned.indexOf(`data-thread-row="${thread}"`),
   )
   expect(pinned).not.toContain(`data-conversation="${thread}"`)
+  expect(pinned.match(/data-thread-rows=/g) ?? []).toHaveLength(1)
+  expect(pinned.match(/data-thread-row=/g) ?? []).toHaveLength(1)
 
   // Concluded, it leaves both lists.
   uiState.set('ext.conversations.concluded', [thread])
@@ -435,7 +437,7 @@ it('draws an open thread under a branch in the In flight list', () => {
   expect(html).toContain('A branch')
   // Its thread sits under the branch's own row, never as a row of its own.
   expect(html.indexOf('A branch')).toBeLessThan(html.indexOf('data-thread-row="90"'))
-  expect(html).not.toContain(`data-conversation="90"`)
+  expect(html).not.toContain('data-in-flight="90"')
 })
 
 it('draws an open thread as a row under its source and drops it when it is concluded', async () => {
@@ -470,6 +472,38 @@ it('closes the thread from the panel: it is concluded, the panel closes and its 
   const line = await inScope(source, entries, h(Line, { core: null, entry: entries[0] }))
   expect(line()).toContain('· closed')
   expect(rowsOf(source)).not.toContain('data-thread-row')
+})
+
+it('keeps the panel on the thread when its conclusion fails', async () => {
+  state([chat(source), threadOf(thread, 40)])
+  root().send('view', view(source))
+  uiState.set('ext.threads.open', thread)
+  harness.fetch.mockImplementation(async (url, init) =>
+    typeof url === 'string' && url.includes('/conversations/actions/conclude')
+      ? Response.json({ error: 'The conversation is busy' }, { status: 500 })
+      : (server.handle(url as string, init) ?? Response.json({ rev: 1 })),
+  )
+  renderToStaticMarkup(h(Capture, { at: 'data-thread-close', of: () => Panel({}) }))
+  click()
+  await settle()
+  // The thread stays open and in front: a failed close leaves a way back to it.
+  expect(uiState.get('ext.threads.open')).toBe(thread)
+  expect(uiState.get('shell.panel')).not.toBe(null)
+})
+
+it('brings the thread’s source in front from its sidebar row', async () => {
+  const other = 7
+  state([chat(source), threadOf(thread, 40), chat(other, { title: 'Another chat' })])
+  // The page shows another conversation: a thread opens beside its own source, never beside that one.
+  root().send('view', view(other))
+  uiState.set('ext.conversations.pinned', [source])
+  renderToStaticMarkup(
+    h(Capture, { at: 'data-thread-row', of: () => rows.use(source as never) as ReactNode }),
+  )
+  click()
+  expect(uiState.get('shell.conversation')).toBe(source)
+  expect(uiState.get('ext.threads.open')).toBe(thread)
+  expect(uiState.get('shell.panel')).toBe('threads')
 })
 
 it('leaves a conversation without threads exactly as it was', async () => {
