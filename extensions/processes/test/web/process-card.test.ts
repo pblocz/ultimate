@@ -234,12 +234,14 @@ it('grows the output of a running wait from the status ask', () => {
 
 it('cancels the wait its call names', async () => {
   shell.entries = []
-  draw(Process, {
+  const html = draw(Process, {
     call: wait(
       { id: 'p1', state: 'running', command: 'pnpm test', startedAt: 0 },
       { status: 'running', startedAt: 0 },
     ),
   })
+  // Nothing printed yet: the body is empty, not a placeholder.
+  expect(html).not.toContain('<pre')
   await shell.clicks.get('Cancel this wait')?.()
   expect(shell.action).toHaveBeenCalledWith(
     { extension: 'processes', name: 'cancel' },
@@ -415,6 +417,8 @@ it('folds the end of a process that ended cleanly', () => {
   expect(html).toContain('done')
   expect(html).toContain('exit 0')
   expect(html).toContain('48s')
+  // The icon of a clean end.
+  expect(html).toContain('<span>done</span>')
   // Folded: the output is behind the chevron.
   expect(html).toContain('Show the output')
   expect(html).not.toContain('built in 48s')
@@ -438,6 +442,8 @@ it('opens the end of a process that failed, with the last lines it printed', () 
   })
   expect(html).toContain('error')
   expect(html).toContain('1 failed')
+  // The icon of a failed end.
+  expect(html).toContain('<span>error</span>')
   // The failed code is red, as the approved image shows.
   expect(html).toContain('text-error">exit 1')
   // Open: the failure is on screen, behind no chevron.
@@ -481,6 +487,8 @@ it('opens the end of a stopped process with its reason', () => {
   })
   expect(html).toContain('interrupted')
   expect(html).toContain('killed')
+  // The icon of a stopped end.
+  expect(html).toContain('<span>interrupted</span>')
   // A process that printed nothing says so, rather than showing an empty block.
   expect(html).toContain('no output')
 })
