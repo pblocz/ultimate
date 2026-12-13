@@ -54,6 +54,11 @@ export type Landed = {
   weight?: Weight
   /** The submodules that moved with it; left out when none did. */
   submodules?: LandedSubmodule[]
+  /**
+   * The target commits that arrived during the checks and joined `sha` instead of a new attempt (`lander.queue` off);
+   * left out when none did.
+   */
+  arrived?: number
 }
 /** Lines and estimated tokens a landing added and removed over the files `lib/token-weight.ts` counts. */
 export type Weight = { added: number; removed: number; tokens: number }

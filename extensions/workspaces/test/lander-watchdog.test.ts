@@ -135,6 +135,18 @@ it('reads plain commands and commands with their own timeout from settings', asy
     await expect(settings(invalid)).rejects.toThrow('lander.checks must be')
 })
 
+it('turns the landing queue on unless the settings turn it off', () => {
+  expect(landerSettings({}).queue).toBe(true)
+  expect(landerSettings({ lander: {} }).queue).toBe(true)
+  expect(landerSettings({ lander: { queue: true } }).queue).toBe(true)
+  expect(landerSettings({ lander: { queue: false } }).queue).toBe(false)
+})
+
+it('refuses a lander.queue that is not a boolean, naming it', () => {
+  expect(() => landerSettings({ lander: { queue: 'yes' } })).toThrow('lander.queue')
+  expect(() => landerSettings({ lander: { queue: 1 } })).toThrow('lander.queue')
+})
+
 it('preserves task cancellation instead of reporting a watchdog failure', async () => {
   hanging()
   const controller = new AbortController()
