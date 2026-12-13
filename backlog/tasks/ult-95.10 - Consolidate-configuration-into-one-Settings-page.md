@@ -1,10 +1,10 @@
 ---
 id: ULT-95.10
 title: Consolidate configuration into one Settings page
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-12T02:30:34Z'
-updated_date: '2026-12-13T14:09:05Z'
+updated_date: '2026-12-13T14:16:43Z'
 labels: []
 milestone: m-7
 dependencies: []
