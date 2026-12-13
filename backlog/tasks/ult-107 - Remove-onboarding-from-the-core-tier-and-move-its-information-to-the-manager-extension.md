@@ -6,6 +6,7 @@ title: >-
 status: To refine
 assignee: []
 created_date: '2026-12-13T12:22:59Z'
+updated_date: '2026-12-13T12:23:13Z'
 labels: []
 dependencies:
   - ULT-95.10
@@ -26,3 +27,15 @@ Remove `onboarding` from the core tier, and move any information it provides int
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Captured from conversation #180287, in the requester's words. No acceptance criteria yet.
+
+Facts the idea does not settle, for the refinement conversation:
+
+- This fork has no `manager` extension. `extensions/` in `/repo/src` has none. Upstream `HazAT/ultimate` has `extensions/manager`, the Extensions section of Settings, and its README says it is core tier "because it is the only way to turn an extension back on, and it holds the project decision".
+- `onboarding` in this fork provides: the first run (Get ready: provider login and default model), the project setup decision, the extension switches, the Extensions panel, the `"onboarding": false` setting, and the actions `status`, `firstRunDone`, `decide`, `setExtension`, `adoptProjectSetup`, `extensions` and `details`.
+- ULT-95.10 builds one Settings page whose first version has a Models & logins, an Agents & model families and an Extensions section, and it takes over the Extensions panel that `onboarding` owns today.
+<!-- SECTION:NOTES:END -->
