@@ -15,6 +15,12 @@ export const Automations = defineDoc<Ledger>({
   version: 4,
   scope: 'session',
   initial: () => ({ next: 1, nextRun: 0, automations: {} }),
+  // An older store keeps its records as they are: `usable` skips them and the server names them in one notice.
+  migrate: (value) => ({
+    next: typeof value.next === 'number' ? value.next : 1,
+    nextRun: typeof value.nextRun === 'number' ? value.nextRun : 0,
+    automations: (value.automations ?? {}) as Ledger['automations'],
+  }),
 })
 
 /** Whether a stored record has the shape this extension reads: older records are left alone. */
