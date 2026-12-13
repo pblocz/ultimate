@@ -4,7 +4,7 @@ title: Consolidate configuration into one Settings page
 status: In progress
 assignee: []
 created_date: '2026-12-12T02:30:34Z'
-updated_date: '2026-12-13T15:47:50Z'
+updated_date: '2026-12-13T16:00:47Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -250,3 +250,16 @@ Fourth range ..149cae39b makes the login search ordinary after its first edit.
 - Criterion 16: the page wraps the Agents title at 390 px and its bodies start 6 px below the row, where the mock shows one line and 20 px. Needs the user's decision.
 - The login search's first edit has no fast test: the state does not survive two server renders.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-13T16:00:47Z
+
+---
+
+Landing audit #27204 checked bda89c1: technical error, no verdict.
+
+---
+<!-- COMMENTS:END -->
