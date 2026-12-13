@@ -4,7 +4,7 @@ title: Consolidate configuration into one Settings page
 status: In progress
 assignee: []
 created_date: '2026-12-12T02:30:34Z'
-updated_date: '2026-12-13T16:35:05Z'
+updated_date: '2026-12-13T16:40:17Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -403,6 +403,42 @@ Landing audit #28944 checked 0b31542: passed with findings.
 - backlog/assets/ult-95.10/settings-page-extensions-open.png: extra file. The Files list names no backlog/ path. Accepted: Criterion 16 asks for a screenshot of each section open, next to the mock in this folder.
 - backlog/assets/ult-95.10/settings-page-phone-390.png: extra file. The Files list names no backlog/ path. Accepted: Criterion 16 asks for a screenshot at 390 px, next to the mock in this folder.
 - backlog/assets/ult-95.10/settings-page-phone-extensions-open.png: extra file. The Files list names no backlog/ path. Accepted: Criterion 16 asks for a screenshot at 390 px, next to the mock in this folder.
+
+---
+
+author: landing-audit
+created: 2026-12-13T16:40:16Z
+
+---
+
+Landing audit #29308 checked 29642a2: blocked.
+- Criterion 1: met. Audit #28944 checked commit 0b31542 (src 2c05114e1) and read extensions/settings/test/web/facet.test.ts: the surface id 'settings', the title, the sort after Memory, and the command showing it with no open row. I compared the commits 2c05114e1, 9c8c18c1a and 97884c087: none touches extensions/settings/.
+- Criterion 2: met. Audit #28944 checked commit 0b31542. extensions/settings/test/web/page.test.ts draws stub sections given out of order as models, agents, extensions and secrets, each with its title and summary. No commit since changes that file.
+- Criterion 3: met. Audit #28944 checked commit 0b31542. page.test.ts renders one open section and one closed, replays the closed row's click, and renders again from the stored set. No commit since changes that file.
+- Criterion 4: met. Audit #28944 checked commit 0b31542. page.test.ts and order.test.ts add only the closed section to the open set, mark the named row with the scroll request, and scroll once per request. No commit since changes those files.
+- Criterion 5: met. Audit #28944 checked commit 0b31542. extensions/extensions/test/web/command.test.ts runs Extensions… with a stub context: showSurface receives 'settings', the open set becomes ['extensions'], and the facet declares no panel. No commit since changes that file.
+- Criterion 6: met. Audit #28944 checked commit 0b31542. extensions/models/test/web/commands.test.ts and extensions/subagents/test/web/command.test.ts each show 'settings' and open ['agents']. No commit since changes those files.
+- Criterion 7: met. Audit #28944 checked commit 0b31542. extensions/models/test/web/picker.test.ts replays the family row: 'settings' shows, 'agents' opens, and the picker closes. No commit since changes that file.
+- Criterion 8: met. Audit #28944 checked commit 0b31542. extensions/onboarding/test/web/onboarding.test.ts, extensions/subagents/test/web/command.test.ts and extensions/extensions/test/web/command.test.ts each assert an empty panel list. The merge changed extensions/onboarding/test/onboarding-flow.test.ts, not the web test.
+- Criterion 9: met. Audit #28944 checked commit 0b31542. extensions/models/test/web/section.test.ts uses three stubbed providers: Anthropic with 'stored', OpenCode Go with 'env', OpenAI absent, and the row reads '2 logins' and '1 login'. Commits 2c05114e1 and earlier keep these assertions.
+- Criterion 10: met. Audit #28944 checked commit 0b31542. The same test replays Manage, which opens the dialog on anthropic, then Log in to a provider, which opens it on none. The later commits change neither file.
+- Criterion 11: unmet. The notes record this test as Not done, and extensions/subagents/test/web/section.test.ts slices the markup between family headings without asserting that the first family's definition falls inside its own slice, so a definition drawn in the pinned group still passes. No commit since audit #28944 changes that file.
+- Criterion 12: met. Audit #28944 checked commit 0b31542. extensions/extensions/test/web/section.test.ts asserts the project decision with About this setup, the secrets line, the scope choice, the On and Available groups with source, layer and switch, and a core row's switch on and disabled against stubbed system info. No commit since changes that file.
+- Criterion 13: met. I checked this again because commit 9c8c18c1a resolves conflicts in extensions/onboarding/test/onboarding-flow.test.ts and test/e2e/extension-resources.test.ts and commit 97884c087 changes extensions/extensions/test/system.test.ts. All three follow main's removal of server.system().skills with projectSkills(...) and keep the same behavior assertions, the moved tests sit in extensions/extensions/test/ and extensions/codemode/, they name extensions as the owner, and the divergence records pnpm test --run passing 265 files and 1743 tests.
+- Criterion 14: unmet. The notes record the move menus, the family editor and the definition form as not replayed, and no source records a pass on the base revision.
+- Criterion 15: unmet. extensions/mcp/test/web/details.test.ts renders the point through Provided with mcp's registered facet, not the Extensions section's open row, and the notes record the real-row test as not done.
+- Criterion 16: met. Audit #28944 checked commit 0b31542 and opened settings-page-all-closed.png and settings-page-phone-390.png, added by commit 9cf2e8abc. I compared the commits since then: none touches extensions/settings/ or backlog/assets/ult-95.10/, and the divergence records the user's acceptance of the wrapped title and the 6 px body gap.
+- Criterion 17: met. I checked this again because the merge changed docs/settings.md. I read docs/extensions/core-tier.md (settings and extensions with their layer, why they are core, and the moved extensions.extension-details point), docs/settings.md, README.md and AGENTS.md at tip 97884c087: each names the Settings page and its sections, and no configuration task goes to a removed tab.
+- Criterion 18 (not in the task): unmet. The last reviewed range in the task notes ends at 149cae39b, and the commits 2c05114e1, 9c8c18c1a and 97884c087 follow it with no Review follow-up covering them. The review record's Fixed line names no commit, and the P2 findings on criteria 11, 14 and 15 read 'Not done'.
+- backlog/assets/ult-95.10/settings-page-all-closed.png: extra file. The Files list names no backlog/ path.
+- backlog/assets/ult-95.10/settings-page-models-open.png: extra file. The Files list names no backlog/ path.
+- backlog/assets/ult-95.10/settings-page-agents-open.png: extra file. The Files list names no backlog/ path.
+- backlog/assets/ult-95.10/settings-page-extensions-open.png: extra file. The Files list names no backlog/ path.
+- backlog/assets/ult-95.10/settings-page-phone-390.png: extra file. The Files list names no backlog/ path.
+- backlog/assets/ult-95.10/settings-page-phone-extensions-open.png: extra file. The Files list names no backlog/ path.
+- docs/extensions/server.md: extra file. The Files list names only docs/extensions/core-tier.md and docs/settings.md under docs/.
+- docs/subagents.md: extra file. The Files list does not name it.
+- extensions/info/README.md: extra file. The Files list does not name extensions/info/.
 
 ---
 <!-- COMMENTS:END -->
