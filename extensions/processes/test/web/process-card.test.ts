@@ -13,6 +13,8 @@ const shell = vi.hoisted(() => ({
   /** The entries the transcript holds, what the status ask answers, and whether the card is open. */
   entries: [] as readonly EntryRecord[],
   live: undefined as unknown,
+  /** Whether the card asks the server for the record each second. */
+  enabled: undefined as boolean | undefined,
   open: false,
 }))
 vi.mock('react/jsx-dev-runtime', async (original) => {
@@ -29,7 +31,10 @@ vi.mock('@/sdk', () => ({
   defineWebExtension: (extension: unknown) => extension,
   events: { emit: shell.emit },
   formatDuration: (ms: number) => `${Math.round(ms / 1000)}s`,
-  useAction: () => ({ data: shell.live, refetch: () => Promise.resolve(undefined) }),
+  useAction: (_ref: unknown, _args: unknown, options?: { enabled?: boolean }) => {
+    shell.enabled = options?.enabled
+    return { data: shell.live, refetch: () => Promise.resolve(undefined) }
+  },
   useConversation: (select: (conversation: { id: number }) => unknown) => select({ id: 3 }),
   useNow: () => 7_000,
   useTranscript: () => shell.entries,
@@ -116,6 +121,45 @@ it('shows no Kill button for a process that ended', () => {
   })
   expect(html).not.toContain('Kill this process')
   expect(html).toContain('exit 0')
+  // A process that ended by itself is folded, as the Bash card is, and the card stops asking.
+  expect(html).toContain('Show the output')
+  expect(shell.enabled).toBe(false)
+})
+
+it('grows the output of a process it still runs after the call returned', () => {
+  shell.entries = []
+  shell.live = {
+    id: 'p1',
+    state: 'running',
+    command: 'pnpm dev',
+    startedAt: 0,
+    output: 'listening',
+  }
+  const html = draw(Process, {
+    call: run({ id: 'p1', state: 'running', command: 'pnpm dev', startedAt: 0 }),
+  })
+  shell.live = undefined
+  expect(html).toContain('listening')
+  expect(html).toContain('Kill this process')
+  // The card asks the server for the record each second while the process runs.
+  expect(shell.enabled).toBe(true)
+})
+
+it('asks for the record of a process only once its call returned', () => {
+  shell.entries = []
+  draw(Process, { call: run({}) })
+  // The call has not returned, so its card shows what the call says and asks for nothing.
+  expect(shell.enabled).toBe(false)
+})
+
+it('opens the card of a process that was stopped, with its reason', () => {
+  shell.entries = []
+  const html = draw(Process, {
+    call: run({ id: 'p3', state: 'stopped', reason: 'killed', command: 'pnpm dev', startedAt: 0 }),
+  })
+  expect(html).toContain('stopped')
+  expect(html).toContain('killed')
+  expect(html).toContain('Hide the output')
 })
 
 it('shows a running wait with its command, its wait, its output, its elapsed time and its cancel', () => {
@@ -137,7 +181,37 @@ it('shows a running wait with its command, its wait, its output, its elapsed tim
   // The call started at 1000 and the clock says 7000.
   expect(html).toContain('6s')
   expect(html).toContain('still building')
+  expect(html).toContain('running')
+  // The caret shows that the process still prints.
+  expect(html).toContain('animate-pulse-dot')
+  // A running wait has not reached a cap.
+  expect(html).not.toContain('still running')
   expect(html).toContain('Cancel this wait')
+  expect(html).toContain('Cancel this wait; the process keeps running')
+  // The card is open, so its chevron folds it.
+  expect(html).toContain('Hide the output')
+})
+
+it('keeps its own result when a status ask answered before the wait returned', () => {
+  shell.entries = []
+  // The last poll was of another command line; the call's own result is the record the card shows.
+  shell.live = { id: 'p1', state: 'running', command: 'polled command', startedAt: 0 }
+  const html = draw(Process, {
+    call: wait(
+      {
+        id: 'p1',
+        state: 'running',
+        command: 'pnpm test',
+        startedAt: 0,
+        waited: 'cap',
+        output: 'tail',
+      },
+      { status: 'done', startedAt: 0, endedAt: 5_000 },
+    ),
+  })
+  shell.live = undefined
+  expect(html).toContain('pnpm test')
+  expect(html).not.toContain('polled command')
 })
 
 it('grows the output of a running wait from the status ask', () => {
@@ -170,6 +244,15 @@ it('cancels the wait its call names', async () => {
   )
 })
 
+it('shows the wait it will run before the model has written its arguments', () => {
+  shell.entries = []
+  const html = draw(Process, {
+    call: call({ operation: 'wait', id: 'p1' }, {}, { status: 'streaming' }),
+  })
+  expect(html).toContain('wait p1')
+  expect(html).not.toContain('NaN')
+})
+
 it('folds the output of a wait that has returned', () => {
   shell.entries = []
   const html = draw(Process, {
@@ -187,6 +270,9 @@ it('folds the output of a wait that has returned', () => {
   })
   expect(html).toContain('still running')
   expect(html).not.toContain('still building')
+  // The wait returned, so its card stops asking and stops its caret.
+  expect(shell.enabled).toBe(false)
+  expect(html).not.toContain('animate-pulse-dot')
 })
 
 it('reads still running on a wait that returned at its cap', () => {
@@ -199,16 +285,70 @@ it('reads still running on a wait that returned at its cap', () => {
   })
   expect(html).toContain('still running')
   expect(html).toContain('600s')
+  expect(html).toContain('done')
+})
+
+it('reads how a wait that got a notice ended', () => {
+  shell.entries = []
+  const cancelled = draw(Process, {
+    call: wait(
+      { id: 'p1', state: 'running', command: 'pnpm test', startedAt: 0, waited: 'cancel' },
+      { status: 'done', startedAt: 0, endedAt: 25_000 },
+    ),
+  })
+  const steered = draw(Process, {
+    call: wait(
+      { id: 'p2', state: 'running', command: 'pnpm test', startedAt: 0, waited: 'steer' },
+      { status: 'done', startedAt: 0, endedAt: 25_000 },
+    ),
+  })
+  expect(cancelled).toContain('cancelled')
+  expect(steered).toContain('interrupted')
+})
+
+it('reads the exit code of the process a wait returned', () => {
+  shell.entries = []
+  const failed = draw(Process, {
+    call: wait(
+      { id: 'p3', state: 'done', exitCode: 1, command: 'pnpm test', startedAt: 0 },
+      { status: 'done', startedAt: 0, endedAt: 4_100 },
+    ),
+  })
+  const clean = draw(Process, {
+    call: wait(
+      { id: 'p2', state: 'done', exitCode: 0, command: 'pnpm build', startedAt: 0 },
+      { status: 'done', startedAt: 0, endedAt: 48_000 },
+    ),
+  })
+  expect(failed).toContain('exit 1')
+  expect(clean).toContain('exit 0')
 })
 
 it('finds the call that started a process among the entries the page holds', () => {
   const entries = [startedBy('call-run'), startedBy('call-other')]
   expect(findCall(entries, 'call-run')).toBe(9)
   expect(findCall(entries, 'call-gone')).toBeUndefined()
+  expect(findCall(entries, undefined)).toBeUndefined()
   // An entry without a model, such as a note or an input, holds no call.
   expect(
     findCall([{ id: 4, kind: 'pi.user' } as unknown as EntryRecord], 'call-run'),
   ).toBeUndefined()
+  // An answer that made two calls holds both: the second one counts as much as the first.
+  const twoCalls = {
+    id: 11,
+    kind: 'pi.assistant',
+    model: [
+      {
+        role: 'assistant',
+        content: [
+          { type: 'toolCall', id: 'call-a', name: 'process', arguments: {} },
+          { type: 'text', text: 'and' },
+          { type: 'toolCall', id: 'call-b', name: 'process', arguments: {} },
+        ],
+      },
+    ],
+  } as unknown as EntryRecord
+  expect(findCall([twoCalls], 'call-b')).toBe(11)
 })
 
 it('links a card back to the call that started its process', async () => {
@@ -249,8 +389,8 @@ it('folds the end of a process that ended cleanly', () => {
         command: 'pnpm build',
         state: 'done',
         exitCode: 0,
-        startedAt: 0,
-        endedAt: 48_000,
+        startedAt: 1_000,
+        endedAt: 49_000,
         output: 'built in 48s',
       },
     } as unknown as EntryRecord,
@@ -258,6 +398,8 @@ it('folds the end of a process that ended cleanly', () => {
   expect(html).toContain('done')
   expect(html).toContain('exit 0')
   expect(html).toContain('48s')
+  // Folded: the output is behind the chevron.
+  expect(html).toContain('Show the output')
   expect(html).not.toContain('built in 48s')
 })
 
@@ -279,6 +421,8 @@ it('opens the end of a process that failed, with the last lines it printed', () 
   })
   expect(html).toContain('error')
   expect(html).toContain('1 failed')
+  // Open: the failure is on screen, behind no chevron.
+  expect(html).toContain('Hide the output')
 })
 
 it('opens the end of a stopped process with its reason', () => {
@@ -299,4 +443,6 @@ it('opens the end of a stopped process with its reason', () => {
   })
   expect(html).toContain('interrupted')
   expect(html).toContain('killed')
+  // A process that printed nothing says so, rather than showing an empty block.
+  expect(html).toContain('no output')
 })

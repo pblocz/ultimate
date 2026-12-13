@@ -250,6 +250,18 @@ function ProcessCall({ call }: { call: ToolCallView }) {
   )
 }
 
+/** How a wait ended: at its cap, at a notice that ended it, or with the end of its process. */
+function WaitMark({ record, blocked }: { record: Details; blocked: boolean }) {
+  if (blocked) return undefined
+  if (record.waited === 'cap') return <span className="text-warning">still running</span>
+  if (record.waited === 'cancel') return <span className="text-warning">cancelled</span>
+  if (record.waited === 'steer') return <span className="text-warning">interrupted</span>
+  if (record.state !== 'done') return undefined
+  return (
+    <span className={record.exitCode === 0 ? undefined : 'text-error'}>exit {record.exitCode}</span>
+  )
+}
+
 /** A `wait` call: the process it blocks on, named by its command, with how long it has waited. */
 function WaitCall({ call }: { call: ToolCallView }) {
   const blocked = call.status === 'running'
@@ -272,7 +284,7 @@ function WaitCall({ call }: { call: ToolCallView }) {
           <>
             <span>wait {id ?? text(call.args.id)}</span>
             {spent && <span>{spent}</span>}
-            {record.waited === 'cap' && <span className="text-warning">still running</span>}
+            <WaitMark record={record} blocked={blocked} />
           </>
         }
         open={open}
