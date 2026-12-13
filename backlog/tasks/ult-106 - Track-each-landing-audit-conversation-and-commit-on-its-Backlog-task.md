@@ -1,10 +1,10 @@
 ---
 id: ULT-106
 title: Track each landing audit conversation and commit on its Backlog task
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-13T02:24:32Z'
-updated_date: '2026-12-13T03:26:58Z'
+updated_date: '2026-12-13T03:27:58Z'
 labels: []
 milestone: m-0
 dependencies: []
