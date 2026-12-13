@@ -4,7 +4,7 @@ title: Replace Side chat with Threads
 status: To refine
 assignee: []
 created_date: '2026-12-12T00:55:44Z'
-updated_date: '2026-12-13T16:59:11Z'
+updated_date: '2026-12-13T17:22:28Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -59,4 +59,20 @@ Refinement in progress, #19959. **Source notes, decided by the user:** none. The
 **Storage of a thread, taken from the principle:** no document of its own. `forkConversation` already writes `branchOf: {conversationId, at}` on the fork (`extensions/conversations/test/conversations.test.ts:178`), and the conversations' concluded set already records a closed conversation. A thread is a conversation with `label: 'thread'`, its fork origin and an ordinary title, and it names itself to the sidebar's `Unlisted` point as side chat does today.
 
 Refinement in progress, #19959. **Composer mode, decided by the user:** this task includes the `Thread` composer mode. It reuses the core's `ComposerModes` point, where side chat's mode lives today (`useSideChatMode` in `extensions/side-chat/web.tsx:60-107`), and `ModeSwitch` (`web/src/app/composer.tsx:299-322`) draws it beside `Normal` and `Branch`. Its `send` forks the thread at the source's last finished answer and opens the panel. No core web change and no new slot. I first proposed the follow-up because I thought it needed a `composer.top` slot as upstream uses; the user corrected that the mode row already exists. Rejected: leaving the mode to a follow-up task.
+
+Refinement in progress, #19959. **The message action, decided by the user:** a click on the thread icon in a message's action row creates the thread at once, forked at that message. The panel opens on a real, empty thread; its sidebar row and its line under the message exist immediately; its composer takes the first message. Rejected: upstream's unsaved draft, which keeps a second panel state that is not a conversation. The `Thread` composer mode is unaffected: only a send forks a thread there, and switching mode leaves nothing.
+
+**Draft review, one independent review by `refinement-review`, no post-landing check and no criterion that mixes evidence kinds after the fixes.** Findings and their results:
+
+- Close behaviour had no check (from the review). **Fixed:** criterion 9 asserts the close X concludes the thread, the panel closes, the row leaves, the line reads `· closed` and the source gains no entry.
+- A stored side chat could reappear in a list once side chat is removed, because the removed extension owns the `unlisted` names (review). **Fixed:** the Approach says the threads extension names both the `thread` and the `side-chat` labels to the sidebar's unlisted point; criterion 8 covers it.
+- The reload of an open thread had no check. **Fixed:** criterion 3 now includes a re-render with the stored state.
+- No visual check. **Fixed:** criterion 10, a preview at desktop width and 390 px next to the approved upstream screenshot.
+- No document check. **Fixed:** criterion 11 for `docs/architecture/conversations-and-branches.md`.
+- Seven criteria proved less than they claimed (the review's partial checks). **Fixed:** criteria 1, 3, 4, 5, 6, 7, 8 and 12 were reworded to name the assertion, and the branch-starter criterion became an e2e case with its reason.
+- Files the removal touches were missing. **Fixed:** `extensions/messages/api.ts` (its side-chat message contract), `tsconfig.web.json`, `extensions/sidebar/pinned.tsx` (a third render site) and `extensions/coding-workflow/test/e2e/start-branch.test.ts` are named. `test/agent-core-fixture.ts`, which the review named, has no side-chat reference, so it stays out.
+- Other guides name side chat. **Fixed:** the Files list names each one with a side-chat mention.
+- Whether every branch report resumes a closed thread. **Answered:** a landing is an input and resumes a concluded conversation; a passive note does not. The Non-goals now say this.
+- Whether `Branch` appears wherever `Thread` does, and how narrow screens show the panel. **Answered:** unchanged; `Branch` limits itself to the coordinator's composer, and a panel is a drawer on a narrow screen. No change.
+- Prescribed detail that belongs to the implementer (the dim percentage, the fork mechanics, the panel registration, the call-site count, the diagram's internals, the count rationale). **Fixed:** removed or said in user terms.
 <!-- SECTION:NOTES:END -->
