@@ -104,7 +104,7 @@ is never read. The composer's Branch mode lists the project root and the `folder
       "lander": {
         "checks": [{ "command": "pnpm check", "timeout": 120 }],
         "push": "origin",
-        "queue": false
+        "queue": true
       }
     },
     "~/notes": {}

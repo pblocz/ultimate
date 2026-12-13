@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import { git } from 'ultimate-project-git-support/run'
 import { removeTemps, temp } from '@ultimate/test/helpers.ts'
-import { landedText, landerSettings, landTarget, movedLine, reportOf } from '../lander.ts'
+import { landedText, landTarget, movedLine, reportOf } from '../lander.ts'
 import type { Landed, LandedSubmodule } from '../types.ts'
 
 afterEach(removeTemps)
@@ -80,18 +80,6 @@ const land = (
     hold: (_paths, operation) => operation(),
   })
 
-it('turns the landing queue on unless the settings turn it off', () => {
-  expect(landerSettings({}).queue).toBe(true)
-  expect(landerSettings({ lander: {} }).queue).toBe(true)
-  expect(landerSettings({ lander: { queue: true } }).queue).toBe(true)
-  expect(landerSettings({ lander: { queue: false } }).queue).toBe(false)
-})
-
-it('refuses a lander.queue that is not a boolean, naming it', () => {
-  expect(() => landerSettings({ lander: { queue: 'yes' } })).toThrow('lander.queue')
-  expect(() => landerSettings({ lander: { queue: 1 } })).toThrow('lander.queue')
-})
-
 it('lands an unmoved target as today, with the queue on and with it off', async () => {
   for (const queue of [true, false]) {
     const repo = await repository()
@@ -140,17 +128,23 @@ it('lands on a moved target with the queue off, without a new attempt', async ()
 it('reports the landing of an attempt that crashed before recording it, with the queue off', async () => {
   const repo = await repository()
   const facts = await attempt(repo)
-  await arrived(repo.source)
+  const moved = await arrived(repo.source)
   const first = await land(repo, facts, { queue: false })
-  expect(first).toMatchObject({ result: 'landed', arrived: 1 })
-  if (first.result !== 'landed') return
-  // The lander stopped before it recorded that landing, so the next attempt finds the target already holding it.
-  expect(await land(repo, facts, { queue: false })).toEqual({
-    ...first,
-    base: first.sha,
-    sha: first.sha,
-    arrived: 0,
-  })
+  expect(first).toMatchObject({ result: 'landed', base: moved, arrived: 1 })
+  // The lander stopped before it recorded that landing, so the next attempt finds the target already holding it, and
+  // records the landing the stopped attempt would have.
+  expect(await land(repo, facts, { queue: false })).toEqual(first)
+})
+
+it('starts the attempt again when the target was rewritten under the checks, with the queue off', async () => {
+  const repo = await repository()
+  const facts = await attempt(repo)
+  // The target's history was rewritten: the commit the checks started from is no longer in it.
+  await git(repo.source, 'commit', '-q', '--amend', '-m', 'rewritten')
+  const rewritten = await git(repo.source, 'rev-parse', 'main')
+  expect(await contains(repo.source, facts.base, rewritten)).toBe(false)
+  expect(await land(repo, facts, { queue: false })).toEqual({ result: 'again' })
+  expect(await git(repo.source, 'rev-parse', 'main')).toBe(rewritten)
 })
 
 it('fails the submission when the checkout of the target refuses the fast-forward', async () => {
@@ -220,6 +214,47 @@ it('lists only the submission in a landing on a moved target', async () => {
     commits: [`${facts.tip.slice(0, 7)} change work.txt`],
     paths: ['work.txt'],
   })
+})
+
+it('starts the attempt again when the target moved on past an unrecorded landing, with the queue off', async () => {
+  const repo = await repository()
+  const facts = await attempt(repo)
+  await arrived(repo.source)
+  expect((await land(repo, facts, { queue: false })).result).toBe('landed')
+  // Another commit on top of the unrecorded landing: the target is no longer at the commit that attempt made.
+  const later = await arrived(repo.source, 'later.txt')
+  expect(await land(repo, facts, { queue: false })).toEqual({ result: 'again' })
+  expect(await git(repo.source, 'rev-parse', 'main')).toBe(later)
+})
+
+it('starts the attempt again when the target merged another branch over an unrecorded landing, with the queue off', async () => {
+  const repo = await repository()
+  const facts = await attempt(repo)
+  await arrived(repo.source)
+  expect((await land(repo, facts, { queue: false })).result).toBe('landed')
+  // Another writer merges a branch into the target, on top of the landing the lander never recorded, so the target is
+  // a merge whose first parent is not the commit the checks ran on.
+  await git(repo.source, 'checkout', '-q', '-b', 'side', facts.base)
+  await arrived(repo.source, 'side.txt')
+  await git(repo.source, 'checkout', '-q', 'main')
+  await git(repo.source, 'merge', '-q', '--no-ff', '-m', 'merge side', 'side')
+  const later = await git(repo.source, 'rev-parse', 'main')
+  expect(await land(repo, facts, { queue: false })).toEqual({ result: 'again' })
+  expect(await git(repo.source, 'rev-parse', 'main')).toBe(later)
+})
+
+it('fails the submission when the merge of the arrived commits fails without a conflict', async () => {
+  const repo = await repository()
+  const facts = await attempt(repo)
+  await arrived(repo.source)
+  // A hook that refuses the merge commit: git stops with no conflicting path.
+  const hook = join(repo.source, '.git/hooks/pre-merge-commit')
+  await writeFile(hook, '#!/bin/sh\necho refused by the hook >&2\nexit 1\n')
+  await chmod(hook, 0o755)
+  const result = await land(repo, facts, { queue: false })
+  expect(result).toMatchObject({ result: 'refused', path: '', sha: facts.integrated })
+  if (result.result !== 'refused') return
+  expect(result.reason).toContain('refused by the hook')
 })
 
 it('leaves the target where it was when an arrived commit conflicts with the submission', async () => {

@@ -419,18 +419,26 @@ export type LandStep =
 async function movedTarget(input: LandInput, current: string): Promise<LandStep> {
   const { source, target, path, base, integrated, tip, conversationId, queue, subs = [] } = input
   if (queue || subs.length) return { result: 'again' }
-  if ((await git(path, 'diff', '--raw', base, current)).split('\n').some(pointerChange))
-    return { result: 'again' }
-  // The checks ran on a merge that holds the submitted work already, which an earlier attempt fast-forwarded before it
-  // crashed: the target is where that attempt left it.
-  if (await contains(path, integrated, current))
+  // An earlier attempt fast-forwarded the merge of the arrived commits and stopped before recording it: the target is
+  // where that attempt left it, so record the landing it would have. Anything else on top of the checked commit, or a
+  // target that is not a merge of it, starts the attempt again.
+  if (await contains(path, integrated, current)) {
+    const [, first, from] = (await git(path, 'rev-list', '--parents', '-n', '1', current)).split(
+      ' ',
+    )
+    if (first !== integrated || !from) return { result: 'again' }
     return {
       result: 'landed',
-      base: current,
+      base: from,
       sha: current,
-      arrived: 0,
+      arrived: Number(await git(source, 'rev-list', '--count', `${base}..${from}`)),
       ...(await landingOf(source, base, integrated)),
     }
+  }
+  // The target was reset or rewritten, so the attempt's own base is gone from it: start again there.
+  if (!(await contains(path, base, current))) return { result: 'again' }
+  if ((await git(path, 'diff', '--raw', base, current)).split('\n').some(pointerChange))
+    return { result: 'again' }
   // A resumed attempt reuses this checkout, so put it back on the commit the checks ran on.
   await git(path, 'checkout', '-q', '--detach', '--force', integrated)
   await git(path, 'reset', '--hard', '-q')
@@ -444,10 +452,12 @@ async function movedTarget(input: LandInput, current: string): Promise<LandStep>
       `Merge ${target} into ${tip.slice(0, 7)}\n\nUltimate-Conversation: ${conversationId}`,
       current,
     )
-  } catch {
+  } catch (error) {
     const conflicts = lines(await git(path, 'diff', '--name-only', '--diff-filter=U'))
     // The next attempt starts from a reset, cleaned checkout, so a failed abort cannot leak into it.
     await git(path, 'merge', '--abort').catch(() => undefined)
+    if (!conflicts.length)
+      return { result: 'refused', path: '', sha: integrated, reason: failure(error) }
     return { result: 'conflict', paths: conflicts }
   }
   const sha = await git(path, 'rev-parse', 'HEAD')
@@ -1353,7 +1363,7 @@ export function createLander(
           })
           if (landing.result === 'conflict')
             return fail(
-              `${target} moved during the checks and conflicts with the submission in`,
+              `it conflicts with ${target} in`,
               landing.paths.join('\n'),
               `Merge ${target} into your workspace, resolve, verify and submit again.`,
             )
