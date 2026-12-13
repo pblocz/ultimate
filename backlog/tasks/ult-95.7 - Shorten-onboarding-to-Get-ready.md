@@ -4,7 +4,7 @@ title: Shorten onboarding to Get ready
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:58:53Z'
-updated_date: '2026-12-13T11:17:32Z'
+updated_date: '2026-12-13T11:19:48Z'
 labels: []
 milestone: m-7
 dependencies:
@@ -285,6 +285,30 @@ created: 2026-12-13T11:17:32Z
 ---
 
 Landing audit #179529 checked 8970e2e: technical error, no verdict.
+
+---
+
+author: landing-audit
+created: 2026-12-13T11:19:48Z
+
+---
+
+Landing audit #179650 checked 8970e2e: passed.
+- Criterion 1: met. Audit #179355 checked commit 8970e2e, which is this tip, with no commit since it. Its preview record shows the two steps and Continue with no extension list on a scratch server whose page reports navigator.webdriver false, with a screenshot.
+- Criterion 2: met. Audit #179355, same commit: the preview read ~/.ultimate/onboarding.json as {"firstRunDone": true}, compared each conversation's newest entry before and after Continue with no message entry gained, and found focus on #composer-input in conversation 56.
+- Criterion 3: met. Audit #179355, same commit: extensions/onboarding/test/onboarding.test.ts > 'registers no coding onboarding' asserts an empty tools list and exactly the seven generic action names.
+- Criterion 4: met. Audit #179355, same commit: the status test asserts the object and Object.keys(status) equal firstRun, off, project and adds. I re-read it at this tip and it still holds.
+- Criterion 5: met. Audit #179355, same commit: extensions/onboarding/test/trust.test.ts does not appear in the changed files and its three tests pass, and the switchScope assertions in extensions/onboarding/test/web/onboarding.test.ts are unchanged.
+- Criterion 6: met. Audit #179355, same commit: the preview flipped the sounds switch and chose the project decision, and after a reload the panel read status.project.decision true and sounds.enabled true.
+- Criterion 7: met. Audit #179355, same commit: extensions/onboarding/test/web/onboarding-statusline.test.ts renders the four states, undecided with a stored dismissal shows project setup, decided either way and no .ultimate/ show nothing.
+- Criterion 8: met. Audit #179355, same commit: with onboarding and @ultimate active, clicking the project setup reminder opened the Extensions panel and conversation 56 stayed at 0 entries.
+- Criterion 9: met. Audit #179355, same commit: the chips and the known README text expanded in place with 0 entries in conversation 56, and the user approved the 1280x720 screenshot in #176671, which I confirmed as entry 179339 ('1a. Approve as shown' to message 2016).
+- Criterion 10: met. Audit #179355, same commit: extensions/coding-workflow/test/web/onboarding-removed.test.ts reads both facets and finds no composer, commands, entries or status-line item, neither setup web point, and an empty onboarding tool renderer list.
+- Criterion 11: met. Audit #179355, same commit: extensions/onboarding/test/web/setup-choice.test.ts renders a stored onboarding.choice entry through the facet's registered renderer and asserts the summary and no button.
+- Criterion 12: met. Audit #179355, same commit: extensions/onboarding/test/onboarding-flow.test.ts captures the prompt of @ultimate's first input and asserts the README.md, AGENTS.md and project-overview paragraph. The definition file it reads is unchanged since that audit.
+- Criterion 13: met. Audit #179355, same commit: test/profile-prompt.test.ts asserts the ultimate definition's tools exclude setup and the discovered skills exclude the three onboarding skills while keeping maintain-ultimate and ui-preview-round.
+- Criterion 14: met. Audit #179355, same commit: extensions/workspaces/test/registry.test.ts asserts no setupGit action and no setupGit member on the registered service. I re-read it at this tip and it still holds.
+- Criterion 15: met. Audit #179355, same commit: AGENTS.md, README.md, docs/settings.md and the three extension READMEs state the shortened first run, the home of project trust and the switches, and the first-input reading, and the search finds only preserved-history mentions and removal tests. Those documents are unchanged since that audit.
 
 ---
 <!-- COMMENTS:END -->
