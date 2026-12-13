@@ -1,10 +1,10 @@
 ---
 id: ULT-95.10
 title: Consolidate configuration into one Settings page
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-12T02:30:34Z'
-updated_date: '2026-12-13T17:07:30Z'
+updated_date: '2026-12-13T17:16:50Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -21,30 +21,30 @@ Add one full-screen Settings surface that collects configuration now reached thr
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The page is the full-screen surface `settings`, titled Settings, ordered after the built-in surfaces, and Cmd+K Open settings shows it with no section open by itself. Check: one fast test in `extensions/settings/`: the facet declares the surface with that id and title, the registry sorts it after Memory, and the command shows it.
-- [ ] #2 The page draws one row per supplied section, in the order of the scope (Models & logins, Agents & model families, Extensions), each with its title and its summary; a section without a summary shows only its title. Check: one fast test in `extensions/settings/` that renders the page with three stub sections given out of order: the rows come in that order, and each shows its title and its summary.
-- [ ] #3 A section that is open shows its body and a closed one does not; opening and closing a row changes what shows, and the open set survives a reload as durable UI state. Check: one fast test in `extensions/settings/` that renders with one open section and one closed, replays the closed row's click, and renders again from the stored value.
-- [ ] #4 A command that asks for a closed section opens it and asks its row to scroll; a command that asks for an open one only asks it to scroll. Check: one fast test in `extensions/settings/`: both requests reach the row, and only the closed section is added to the open set.
-- [ ] #5 Cmd+K Extensions… opens the page with the Extensions section open. Check: one fast test in `extensions/extensions/` that runs the command with a stub context: the surface `settings` shows and the section `extensions` is open.
-- [ ] #6 Cmd+K Model families… (declared by `models`) and Cmd+K Show agent definitions (declared by `subagents`) open the page with the Agents & model families section open. Check: one fast test in `extensions/models/` and one in `extensions/subagents/`: each command shows the surface `settings` and opens the section `agents`.
-- [ ] #7 The picker's family row opens the page at that section and closes the picker. Check: one fast test in `extensions/models/` that replays the row's click: the surface `settings` shows, the section `agents` opens, and the picker closes.
-- [ ] #8 No tab remains for the Agents or the Extensions list. Check: one fast test in `extensions/onboarding/`, one in `extensions/subagents/` and one in `extensions/extensions/`: the facet declares no such panel.
-- [ ] #9 Models & logins lists each provider with a login, by name, with its `stored` or `env` label, leaves out a provider without a login, and its closed row reads `2 logins` with two. Check: one fast test in `extensions/models/` with three stubbed providers, one of them without a login.
-- [ ] #10 Manage opens the login dialog on that provider, and Log in to a provider opens it with no provider. Check: one fast test in `extensions/models/` that replays both clicks: the dialog opens for that provider, then for none.
-- [ ] #11 Agents & model families shows each family with its model and thinking level, the definitions and the features assigned to it, the pinned group last, and the + Family and + Agent actions. Check: one fast test in `extensions/subagents/` with two families, one definition, one assigned feature and one pinned feature: each row sits under its family, and both actions show.
-- [ ] #12 The Extensions section shows the project decision with About this setup, the secrets line, the scope choice, and every extension grouped On and Available with its source, its layer and its switch; a core row's switch is on and disabled. Check: one fast test in `extensions/extensions/` with a stubbed system info.
-- [ ] #13 The extension list, the scope choice, the switch, the project decision actions, the row details, the trust rule that only the user changes trust, and the status line's project-setup reminder behave as they do today. Check: their tests move with the code to `extensions/extensions/test/` and `extensions/codemode/`, and they pass; an assertion that named `onboarding` as the owner names `extensions`, and the assertions about behavior do not change.
+- [x] #1 The page is the full-screen surface `settings`, titled Settings, ordered after the built-in surfaces, and Cmd+K Open settings shows it with no section open by itself. Check: one fast test in `extensions/settings/`: the facet declares the surface with that id and title, the registry sorts it after Memory, and the command shows it.
+- [x] #2 The page draws one row per supplied section, in the order of the scope (Models & logins, Agents & model families, Extensions), each with its title and its summary; a section without a summary shows only its title. Check: one fast test in `extensions/settings/` that renders the page with three stub sections given out of order: the rows come in that order, and each shows its title and its summary.
+- [x] #3 A section that is open shows its body and a closed one does not; opening and closing a row changes what shows, and the open set survives a reload as durable UI state. Check: one fast test in `extensions/settings/` that renders with one open section and one closed, replays the closed row's click, and renders again from the stored value.
+- [x] #4 A command that asks for a closed section opens it and asks its row to scroll; a command that asks for an open one only asks it to scroll. Check: one fast test in `extensions/settings/`: both requests reach the row, and only the closed section is added to the open set.
+- [x] #5 Cmd+K Extensions… opens the page with the Extensions section open. Check: one fast test in `extensions/extensions/` that runs the command with a stub context: the surface `settings` shows and the section `extensions` is open.
+- [x] #6 Cmd+K Model families… (declared by `models`) and Cmd+K Show agent definitions (declared by `subagents`) open the page with the Agents & model families section open. Check: one fast test in `extensions/models/` and one in `extensions/subagents/`: each command shows the surface `settings` and opens the section `agents`.
+- [x] #7 The picker's family row opens the page at that section and closes the picker. Check: one fast test in `extensions/models/` that replays the row's click: the surface `settings` shows, the section `agents` opens, and the picker closes.
+- [x] #8 No tab remains for the Agents or the Extensions list. Check: one fast test in `extensions/onboarding/`, one in `extensions/subagents/` and one in `extensions/extensions/`: the facet declares no such panel.
+- [x] #9 Models & logins lists each provider with a login, by name, with its `stored` or `env` label, leaves out a provider without a login, and its closed row reads `2 logins` with two. Check: one fast test in `extensions/models/` with three stubbed providers, one of them without a login.
+- [x] #10 Manage opens the login dialog on that provider, and Log in to a provider opens it with no provider. Check: one fast test in `extensions/models/` that replays both clicks: the dialog opens for that provider, then for none.
+- [x] #11 Agents & model families shows each family with its model and thinking level, the definitions and the features assigned to it, the pinned group last, and the + Family and + Agent actions. Check: one fast test in `extensions/subagents/` with two families, one definition, one assigned feature and one pinned feature: each row sits under its family, and both actions show.
+- [x] #12 The Extensions section shows the project decision with About this setup, the secrets line, the scope choice, and every extension grouped On and Available with its source, its layer and its switch; a core row's switch is on and disabled. Check: one fast test in `extensions/extensions/` with a stubbed system info.
+- [x] #13 The extension list, the scope choice, the switch, the project decision actions, the row details, the trust rule that only the user changes trust, and the status line's project-setup reminder behave as they do today. Check: their tests move with the code to `extensions/extensions/test/` and `extensions/codemode/`, and they pass; an assertion that named `onboarding` as the owner names `extensions`, and the assertions about behavior do not change.
 - [ ] #14 The model picker, the thinking menu, the login dialog, the definition form, family editing and the move menus behave as they do today. Check: a regression test that passes on both sides: one fast test per affected control in `extensions/models/` and `extensions/subagents/` that replays the control and asserts what it opens or records.
 - [ ] #15 `mcp` still lists its servers under an open extension row, through the point that moved to `extensions`. Check: one fast test in `extensions/mcp/` that renders the open row with the real registered contribution and stubbed server status.
-- [ ] #16 The page matches the approved mock: one centred column at most 768 px wide, one row per section with a chevron, the title at 14 px medium, the summary in monospace 12 px at the right, 14 px above and below each row and 12 px at the sides, a hairline border between rows, Settings after the built-in surfaces in the switcher, and the shell's own phone row kept at 390 px. Check: screenshots of the page with all sections closed, with each section open, and at 390 px, next to `settings-page-mock.png`, from a preview of this branch's checkout.
-- [ ] #17 The design record names the new members and their reason: `docs/extensions/core-tier.md` lists `settings` and `extensions` in the core tier, each with its layer, why it is core, and the moved `extension-details` point; `docs/settings.md`, `README.md`, `AGENTS.md` and the READMEs that named the Extensions or Agents tab link to the Settings section instead. Check: read each named page; each names the page and the two extensions, and none sends a configuration task to a removed tab.
+- [x] #16 The page matches the approved mock: one centred column at most 768 px wide, one row per section with a chevron, the title at 14 px medium, the summary in monospace 12 px at the right, 14 px above and below each row and 12 px at the sides, a hairline border between rows, Settings after the built-in surfaces in the switcher, and the shell's own phone row kept at 390 px. Check: screenshots of the page with all sections closed, with each section open, and at 390 px, next to `settings-page-mock.png`, from a preview of this branch's checkout.
+- [x] #17 The design record names the new members and their reason: `docs/extensions/core-tier.md` lists `settings` and `extensions` in the core tier, each with its layer, why it is core, and the moved `extension-details` point; `docs/settings.md`, `README.md`, `AGENTS.md` and the READMEs that named the Extensions or Agents tab link to the Settings section instead. Check: read each named page; each names the page and the two extensions, and none sends a configuration task to a removed tab.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
@@ -589,3 +589,9 @@ Landing audit #29728 checked c758276: blocked.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The Settings page landed on local `main` at `83edf1c`. It brings model logins, agents and model families, and extension controls into one page. The model picker keeps its provider search. `pnpm check` and all 1,750 fast tests passed. The user accepted the two layout differences and chose to land without separate tests for the family editor, the agent definition form, and the MCP servers in the open Extensions row. Criteria 14 and 15 remain unchecked. The task required the screenshots and related documentation, but the Files list did not name every file.
+<!-- SECTION:FINAL_SUMMARY:END -->
