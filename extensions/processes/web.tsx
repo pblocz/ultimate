@@ -256,6 +256,7 @@ function WaitMark({ record, blocked }: { record: Details; blocked: boolean }) {
   if (record.waited === 'cap') return <span className="text-warning">still running</span>
   if (record.waited === 'cancel') return <span className="text-warning">cancelled</span>
   if (record.waited === 'steer') return <span className="text-warning">interrupted</span>
+  if (record.state === 'stopped') return <span className="text-warning">stopped</span>
   if (record.state !== 'done') return undefined
   return (
     <span className={record.exitCode === 0 ? undefined : 'text-error'}>exit {record.exitCode}</span>
@@ -321,7 +322,7 @@ function ProcessEndCard({ entry }: { entry: EntryRecord }) {
             {stopped ? (
               <span className="text-warning">stopped</span>
             ) : (
-              <span>exit {record.exitCode}</span>
+              <span className={failed ? 'text-error' : undefined}>exit {record.exitCode}</span>
             )}
           </>
         }

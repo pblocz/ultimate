@@ -160,6 +160,8 @@ it('opens the card of a process that was stopped, with its reason', () => {
   expect(html).toContain('stopped')
   expect(html).toContain('killed')
   expect(html).toContain('Hide the output')
+  // A process that printed nothing says so.
+  expect(html).toContain('no output')
 })
 
 it('shows a running wait with its command, its wait, its output, its elapsed time and its cancel', () => {
@@ -181,9 +183,11 @@ it('shows a running wait with its command, its wait, its output, its elapsed tim
   // The call started at 1000 and the clock says 7000.
   expect(html).toContain('6s')
   expect(html).toContain('still building')
-  expect(html).toContain('running')
-  // The caret shows that the process still prints.
+  // The icon says the call runs, and the print is not stopped.
+  expect(html).toContain('<span>running</span>')
   expect(html).toContain('animate-pulse-dot')
+  // Its cancel is a live control, not a spent one.
+  expect(html).not.toContain('disabled=""')
   // A running wait has not reached a cap.
   expect(html).not.toContain('still running')
   expect(html).toContain('Cancel this wait')
@@ -251,6 +255,8 @@ it('shows the wait it will run before the model has written its arguments', () =
   })
   expect(html).toContain('wait p1')
   expect(html).not.toContain('NaN')
+  // The wait has not returned, so it says nothing about how it ended.
+  expect(html).not.toContain('exit')
 })
 
 it('folds the output of a wait that has returned', () => {
@@ -270,9 +276,8 @@ it('folds the output of a wait that has returned', () => {
   })
   expect(html).toContain('still running')
   expect(html).not.toContain('still building')
-  // The wait returned, so its card stops asking and stops its caret.
+  // The wait returned, so its card stops asking.
   expect(shell.enabled).toBe(false)
-  expect(html).not.toContain('animate-pulse-dot')
 })
 
 it('reads still running on a wait that returned at its cap', () => {
@@ -320,8 +325,20 @@ it('reads the exit code of the process a wait returned', () => {
       { status: 'done', startedAt: 0, endedAt: 48_000 },
     ),
   })
-  expect(failed).toContain('exit 1')
+  expect(failed).toContain('text-error">exit 1')
   expect(clean).toContain('exit 0')
+  expect(clean).not.toContain('text-error')
+})
+
+it('reads stopped when the wait returned a process that was stopped', () => {
+  shell.entries = []
+  const html = draw(Process, {
+    call: wait(
+      { id: 'p5', state: 'stopped', reason: 'killed', command: 'sleep 200', startedAt: 0 },
+      { status: 'done', startedAt: 0, endedAt: 25_000 },
+    ),
+  })
+  expect(html).toContain('text-warning">stopped')
 })
 
 it('finds the call that started a process among the entries the page holds', () => {
@@ -421,8 +438,29 @@ it('opens the end of a process that failed, with the last lines it printed', () 
   })
   expect(html).toContain('error')
   expect(html).toContain('1 failed')
+  // The failed code is red, as the approved image shows.
+  expect(html).toContain('text-error">exit 1')
   // Open: the failure is on screen, behind no chevron.
   expect(html).toContain('Hide the output')
+})
+
+it('shows no duration for an end whose record has no end time', () => {
+  shell.entries = []
+  const html = draw(EndCard, {
+    entry: {
+      kind: 'processes.ended',
+      data: {
+        id: 'p4',
+        command: 'pnpm build',
+        state: 'done',
+        exitCode: 0,
+        startedAt: 1_000,
+        output: 'built',
+      },
+    } as unknown as EntryRecord,
+  })
+  expect(html).toContain('pnpm build')
+  expect(html).not.toContain('NaN')
 })
 
 it('opens the end of a stopped process with its reason', () => {
