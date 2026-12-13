@@ -1,10 +1,10 @@
 ---
 id: ULT-51
 title: Never remove Discard in a side chat, force a summary instead
-status: To refine
+status: Done
 assignee: []
 created_date: '2026-12-06T20:37:26Z'
-updated_date: '2026-12-09T19:51:27Z'
+updated_date: '2026-12-13T17:27:24Z'
 labels:
   - ui
   - feature
@@ -69,3 +69,9 @@ Questions for the user:
 
 Not checked: the rendered footer in a browser, because a UI repro is out of reach; the note tests only the pure functions that the footer calls. The e2e test `extensions/side-chat/test/e2e/side-chat-composer.test.ts` was not run.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed without implementation. ULT-95.2 removes side chat and its Discard action: a thread ends by closing it, and the source keeps a line under the message and a row in the sidebar, so no summary is needed to keep the source informed and no Discard exists to protect.
+<!-- SECTION:FINAL_SUMMARY:END -->

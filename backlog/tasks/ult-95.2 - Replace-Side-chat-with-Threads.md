@@ -1,10 +1,10 @@
 ---
 id: ULT-95.2
 title: Replace Side chat with Threads
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-12T00:55:44Z'
-updated_date: '2026-12-13T16:59:11Z'
+updated_date: '2026-12-13T17:27:08Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -19,6 +19,24 @@ ordinal: 112000
 Replace our Side chat UI with the upstream Threads design shown in the review. Open a thread from a message, show its replies in a right panel with its own input box, and keep the source conversation visible. Show links to the thread below the source message and in the sidebar.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The `Thread` action on a message forks a conversation at that message (and the tool results that close it), labels it `thread`, and records the source and that message as the fork origin. Check: one fast test in `extensions/threads/` over the harness asserts the new conversation's label and its recorded fork origin.
+- [ ] #2 Any conversation can start a thread, and a thread cannot: the action forks from the standing agent, a branch, a subagent and an ordinary chat, and refuses a thread's own conversation. Check: one fast test over the harness with those four sources and the refusal.
+- [ ] #3 Starting a thread opens the panel on it, the source stays usable, and the panel reopens the same thread after a reload. Check: one web test in `extensions/threads/test/web/` asserts the panel's conversation, the source composer's selected mode and its submit target, and that a re-render with the stored state reopens the same thread.
+- [ ] #4 The line under the source message appears once a thread was forked at that message, opens the panel on it when clicked, reads `replying…` while the thread works and `· closed` after it is concluded. Check: one web test renders a source message with a thread in each of those states and asserts the line's text and the panel it opens.
+- [ ] #5 The message action on a message that already has a thread opens that thread instead of forking another. Check: one web test asserts the action's panel conversation is the existing thread and that no start action was called.
+- [ ] #6 The `Thread` mode is offered on a conversation's composer and not inside a thread; its send forks a thread at the source's last finished answer, posts the text as the thread's first message, and opens the panel. Check: one web test asserts the mode's presence and its absence inside a thread, and one fast test asserts the fork point and the stored input of a send.
+- [ ] #7 The sidebar shows an open thread as a row under its source's row, in the ordinary chat list, in the pinned list and under a branch row in the coding tree; a concluded thread leaves those lists. Check: one web test renders the lists with the thread open and then concluded, and asserts its row appears only under its source's row and disappears when concluded.
+- [ ] #8 No thread is drawn as a branch row, in the In flight section, or in the Earlier and Concluded sections, and a stored side chat is drawn nowhere. Check: one web test in `extensions/coding-workflow/test/web/` and one in `extensions/sidebar/test/web/` render a `thread`-labelled fork and a `side-chat`-labelled fork of a listed conversation, each of which would otherwise appear in a section, and assert no row for either.
+- [ ] #9 The panel's close X concludes the thread, the panel closes, its sidebar row leaves, its line reads `· closed`, and the source gains no entry. Check: one web test asserts the conclude call, the closed line, the absent row and an unchanged source entry count.
+- [ ] #10 The source stays visible beside the thread on a desktop and the panel is the existing drawer on a phone. Check: a preview at desktop width and at 390 px, with a screenshot next to the approved upstream screenshot in this task.
+- [ ] #11 `docs/architecture/conversations-and-branches.md` explains that a thread is a conversation forked at an entry, not a coding branch: no intent, no worktree, its own history from the fork point. Check: the section names those three differences.
+- [ ] #12 A source with no threads renders its messages as today: no line, no panel, and the message actions still show the time, the copy button and the reference. Check: one web regression test in `extensions/threads/test/web/` renders such a source and asserts both the absence of the line and the existing actions.
+- [ ] #13 A branch started from a thread records the thread as its starter, so its reports reach the thread. Check: one case added to `extensions/coding-workflow/test/e2e/start-branch.test.ts`, an e2e test because no fast test in this repository starts a branch.
+- [ ] #14 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -26,6 +44,117 @@ Replace our Side chat UI with the upstream Threads design shown in the review. O
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+Side chat covers the screen. While a side chat is in front, main's transcript dims and its composer takes no typing, there is no link at the message the chat grew from, and the only ways out are Discard or a summary. A tangent therefore costs the source conversation, and a side chat cannot be reopened from where it started.
+
+**Why:** the user chose upstream's Threads design: a thread opens beside its conversation, keeps the source visible, and is reachable from the message it grew from. A thread is an ordinary conversation with a special UI, not a mechanism of its own. Success: a tangent runs in the right panel with its own composer while the source carries on beside it. The upstream reference is [the screenshot in this task](../assets/ULT-95.2/upstream-threads.png).
+
+### Outcome
+
+A thread is a conversation forked at a message, shown in the right panel beside its source, reachable from a line under that message and from a row under the source in the sidebar, and startable from any conversation.
+
+### Approach
+
+**A thread is a conversation.** It needs no state of its own: the fork already records which conversation it came from and at which entry, a closed conversation is already recorded as concluded, its earlier history is already hidden in its own transcript, and its title comes from the ordinary summary pipeline. The `threads` extension forks the source at the chosen entry and labels the fork `thread`.
+
+**Three surfaces, all on points that exist.**
+
+- A line under the source message names the thread and opens the panel. It is the only trace in the source.
+- A row under the source's own row in the sidebar, from one new point that every row list asks: the ordinary chat list, the pinned list and the coding tree. This is how upstream draws its thread rows. The row's look: the two-bubble icon in the brand color, the title cut to the width, the age at the right, at most three rows then `+N more`, and a closed thread leaves the list.
+
+  ![Thread rows under a source's row, drawn with upstream's stylesheet and classes](../assets/ULT-95.2/threads-sidebar-rows.png)
+
+- The panel is the application's right panel, with no tab of its own, opened from the line, the message action, the mode's send or the sidebar row. Its header names the thread and its source and carries a close X; below it are the thread's own transcript and its own composer. On a phone the panel is the drawer it already is on a narrow screen.
+
+**The message action.** The thread icon sits in a message's hover actions, beside the time and the copy buttons, and is always visible on a touch screen. A click creates the thread at once, forked at that message.
+
+![Where the thread icon sits in a message's action row](../assets/ULT-95.2/thread-message-action.png)
+
+**The composer.** A `Thread` mode joins the existing mode row, so it reads `Normal`, `Thread`, `Branch`. Its send forks a new thread at the source's last finished answer and posts the text as the thread's first message. The message action on a message that already has a thread opens that thread.
+
+![The Thread mode in the composer's mode row](../assets/ULT-95.2/thread-composer-mode.png)
+
+Upstream's unsaved draft, behind its message action, is not built: a click creates the thread at once instead. The comparison that decided it: ![Upstream's draft panel beside a thread created at once](../assets/ULT-95.2/thread-draft-panel.png)
+
+**The source stays live.** Nothing dims, covers or disables the source conversation while the panel is open; its composer keeps its own mode and sends to itself.
+
+**Side chat goes completely:** its folder, the identity mapping that made a side chat act as its main conversation, and every reader of that mapping. Nothing replaces the mapping. The one behaviour that must survive the removal is that conversations left from side chat stay out of the sidebar: the `threads` extension names both the `thread` and the `side-chat` labels to the sidebar's existing unlisted point.
+
+```mermaid
+flowchart LR
+  msg["a message in any conversation"] -- "Thread action" --> thread["the thread: a conversation forked at that message"]
+  mode["Thread mode in the composer"] -- "send" --> thread
+  thread -- "a line under the message" --> msg
+  thread -- "a row under the source" --> side["the sidebar"]
+  thread -- "beside the source" --> panel["the right panel"]
+```
+
+### Scope
+
+**Size:** one branch. A new extension, one new sidebar point, and the removal of side chat.
+
+**Follow-up tasks:** none.
+
+**Non-goals:**
+
+- Do not show a reply count on the line. The line names the thread and its state.
+- Do not repeat the source message at the top of the panel. It stays visible beside the panel.
+- Do not make the panel resizable, and do not change the panel width.
+- Do not migrate, relabel or delete the 28 stored side chats. They stay in storage and out of every list.
+- Do not write notes into the source for a thread's events.
+- Do not allow a thread of a thread.
+- Do not change subagents. A branch's landing still reaches a closed thread, because a landing is an input and any input resumes a concluded conversation; a passive note does not.
+
+**Files:**
+
+- `extensions/threads/`: new. The start action, the fork and its label, the panel, the line and the message action, the `Thread` mode, the sidebar rows, the unlisted names, the README and the tests.
+- `extensions/side-chat/`: deleted, with its tests.
+- `extensions/sidebar/ui.tsx`, `extensions/sidebar/ordinary.tsx`, `extensions/sidebar/pinned.tsx`, `extensions/sidebar/README.md`, `extensions/sidebar/test/`: the new point, its three render sites, its documentation and its tests.
+- `extensions/coding-workflow/sidebar.tsx`: the render site under a branch row, and no thread drawn as a branch row or in the In flight, Earlier or Concluded sections.
+- `extensions/coding-workflow/test/e2e/start-branch.test.ts`: the case that a branch started in a thread records the thread as its starter.
+- `lib/acting-as.ts`: deleted.
+- `extensions/coding-workflow/server.ts`, `extensions/coding-workflow/start.ts`, `extensions/coding-workflow/branch.ts`, `extensions/lineage/server.ts`, `extensions/messages/tools.ts`: the caller's own conversation instead of the removed mapping, and the removed side-chat message contract.
+- `extensions/messages/api.ts`: the side-chat message contract goes.
+- `extensions/tasks/kinds.ts`: the labels of the removed side-chat tasks, and of the thread's tasks.
+- `tsconfig.web.json`: the deleted web file leaves the list.
+- `docs/architecture/conversations-and-branches.md`: what a thread is, and what it is not.
+- `docs/extensions/renderers.md`, `docs/subagents.md`: the side-chat examples go, or name threads.
+- `extensions/conversations/api.ts`, `extensions/conversations/summary.ts`, `extensions/conversations/README.md`, `extensions/coding-workflow/README.md`, `extensions/messages/README.md`, `extensions/wire/README.md`: their mentions of side chat go.
+- `test/web/side-chat-scope.test.ts`: retargeted to the thread panel, keeping what it asserts about a scoped composer.
+- `test/e2e/default-destination.test.ts`: its side-chat case goes.
+- `test/web/composer-modes.test.ts`: the sample mode id is `threads`.
+
+**Related tasks:** ULT-95.9 (the History page and the branch tally) and ULT-95.10 (the Settings page) are in progress and touch the same sidebar and panel code. No order is required: whichever lands second rebases.
+
+### Decisions
+
+1. When the user is done with a thread: close it. No Discard and no summary.
+2. Any conversation can start a thread: a branch, an ordinary chat, a subagent, the standing agent.
+3. The sidebar row sits under the source's own row, in every row list.
+4. A thread is an ordinary conversation; no identity rewrite.
+5. A thread owns the branches it starts: a branch started in a thread records the thread as its starter.
+6. No notes in the source.
+7. The 28 stored side chats stay in storage, unread, and out of every list.
+8. The `Thread` composer mode ships in this task and replaces side chat's mode.
+9. The four side-chat tasks ULT-47, ULT-51, ULT-52 and ULT-53 close with a summary that names this task.
+10. A click on the thread icon under a message creates the thread at once, forked at that message.
+
+### Choices I made
+
+- A thread forks after the message and after the tool calls that message makes, so the thread never inherits a call that has no result. Side chat does the same today.
+- The line reads `Thread · <title>`, with `replying…` while the thread works and `· closed` once it is concluded, and no count.
+- The thread icon sits in the message's hover actions beside the time and the copy buttons; the line is the always-visible link.
+- A thread cannot start a thread: the rows would nest without end, and the line would stop naming one thread.
+- The panel reopens the last thread of a source after a reload.
+- A closed thread leaves the sidebar and keeps its line, marked `· closed`.
+- A thread's agent gets one identity line saying it is a thread of its source, which keeps running. Without it the agent does not know that its answers stay here.
+- The thread's reports reach it directly, because nothing rewrites the starter; a landing therefore wakes a closed thread, as any input resumes a concluded conversation.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -59,4 +188,40 @@ Refinement in progress, #19959. **Source notes, decided by the user:** none. The
 **Storage of a thread, taken from the principle:** no document of its own. `forkConversation` already writes `branchOf: {conversationId, at}` on the fork (`extensions/conversations/test/conversations.test.ts:178`), and the conversations' concluded set already records a closed conversation. A thread is a conversation with `label: 'thread'`, its fork origin and an ordinary title, and it names itself to the sidebar's `Unlisted` point as side chat does today.
 
 Refinement in progress, #19959. **Composer mode, decided by the user:** this task includes the `Thread` composer mode. It reuses the core's `ComposerModes` point, where side chat's mode lives today (`useSideChatMode` in `extensions/side-chat/web.tsx:60-107`), and `ModeSwitch` (`web/src/app/composer.tsx:299-322`) draws it beside `Normal` and `Branch`. Its `send` forks the thread at the source's last finished answer and opens the panel. No core web change and no new slot. I first proposed the follow-up because I thought it needed a `composer.top` slot as upstream uses; the user corrected that the mode row already exists. Rejected: leaving the mode to a follow-up task.
+
+Refinement in progress, #19959. **The message action, decided by the user:** a click on the thread icon in a message's action row creates the thread at once, forked at that message. The panel opens on a real, empty thread; its sidebar row and its line under the message exist immediately; its composer takes the first message. Rejected: upstream's unsaved draft, which keeps a second panel state that is not a conversation. The `Thread` composer mode is unaffected: only a send forks a thread there, and switching mode leaves nothing.
+
+**Draft review, one independent review by `refinement-review`, no post-landing check and no criterion that mixes evidence kinds after the fixes.** Findings and their results:
+
+- Close behaviour had no check (from the review). **Fixed:** criterion 9 asserts the close X concludes the thread, the panel closes, the row leaves, the line reads `· closed` and the source gains no entry.
+- A stored side chat could reappear in a list once side chat is removed, because the removed extension owns the `unlisted` names (review). **Fixed:** the Approach says the threads extension names both the `thread` and the `side-chat` labels to the sidebar's unlisted point; criterion 8 covers it.
+- The reload of an open thread had no check. **Fixed:** criterion 3 now includes a re-render with the stored state.
+- No visual check. **Fixed:** criterion 10, a preview at desktop width and 390 px next to the approved upstream screenshot.
+- No document check. **Fixed:** criterion 11 for `docs/architecture/conversations-and-branches.md`.
+- Seven criteria proved less than they claimed (the review's partial checks). **Fixed:** criteria 1, 3, 4, 5, 6, 7, 8 and 12 were reworded to name the assertion, and the branch-starter criterion became an e2e case with its reason.
+- Files the removal touches were missing. **Fixed:** `extensions/messages/api.ts` (its side-chat message contract), `tsconfig.web.json`, `extensions/sidebar/pinned.tsx` (a third render site) and `extensions/coding-workflow/test/e2e/start-branch.test.ts` are named. `test/agent-core-fixture.ts`, which the review named, has no side-chat reference, so it stays out.
+- Other guides name side chat. **Fixed:** the Files list names each one with a side-chat mention.
+- Whether every branch report resumes a closed thread. **Answered:** a landing is an input and resumes a concluded conversation; a passive note does not. The Non-goals now say this.
+- Whether `Branch` appears wherever `Thread` does, and how narrow screens show the panel. **Answered:** unchanged; `Branch` limits itself to the coordinator's composer, and a panel is a drawer on a narrow screen. No change.
+- Prescribed detail that belongs to the implementer (the dim percentage, the fork mechanics, the panel registration, the call-site count, the diagram's internals, the count rationale). **Fixed:** removed or said in user terms.
+
+Approved by the user on 2026-12-13 in #19959.
+
+Rejected: a thread row in its own "Threads" section of the sidebar, because a thread would not sit beside the source it came from. Rejected: no sidebar row at all, because nothing would show an open thread while another conversation is read. Rejected: the source conversation owning a thread's branches, because the thread would never receive its own branch reports. Rejected: all four source notes, and the single note on close, because they need reactors into branch starts and landings. Rejected: rewriting the label of the 28 stored side chats, and deleting them. Rejected: upstream's unsaved draft behind the message action, because it adds a panel state that is not a conversation.
+
+## Refinement review
+
+One independent review with `refinement-review` over the draft above and the task notes, before approval. No finding needs a post-landing check, and no criterion mixes evidence kinds after the fixes.
+
+- **No check for the close.** Fixed: criterion 9.
+- **A stored side chat could return to a list once the extension that hides it is gone.** Fixed: the Approach names both `thread` and `side-chat` at the sidebar's unlisted point, and criterion 8 covers it.
+- **No check that a reload reopens the thread.** Fixed: criterion 3.
+- **No visual check.** Fixed: criterion 10.
+- **No document check.** Fixed: criterion 11.
+- **Seven checks proved less than they claimed** (fork point, composer destination, mode send, sidebar placement, section exclusion, the no-thread case, the branch starter). Fixed: criteria 1, 3, 4, 5, 6, 7, 8 and 12 were reworded to name the assertion, and the branch-starter check became an e2e case with its reason.
+- **Files the removal touches were missing.** Fixed: `extensions/messages/api.ts`, `tsconfig.web.json`, `extensions/sidebar/pinned.tsx` and `extensions/coding-workflow/test/e2e/start-branch.test.ts` are named. `test/agent-core-fixture.ts`, which the review named, holds no side-chat reference, so it stays out.
+- **Other guides name side chat.** Fixed: the Files list names each one.
+- **Does every branch report resume a closed thread?** Answered: a landing is an input and resumes a concluded conversation; a passive note does not. The Non-goals say this.
+- **Should `Branch` appear wherever `Thread` does, and how does a phone show the panel?** Answered: unchanged. `Branch` limits itself to the coordinator's composer, and a panel is a drawer on a narrow screen.
+- **Prescribed detail that belongs to the implementer** (the dim percentage, the fork mechanics, the panel registration, the call-site count, the diagram's internals, the count rationale). Fixed: removed or said in user terms.
 <!-- SECTION:NOTES:END -->
