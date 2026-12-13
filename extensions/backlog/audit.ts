@@ -481,9 +481,9 @@ export function auditGate(host: ExtensionHost, sources: AuditSources): LandingGa
         `The branch worktree has uncommitted changes in files that the submit commits: ${dirty.join(', ')}. Commit or revert them, then submit again.`,
       )
     const commit = gate.tip.slice(0, 7)
-    // A record that the task already holds for this audit and commit is this submission's: a gate run after a restart
-    // appends no second one, and a second submit of the commit keeps the verdict that the task holds. A technical record
-    // gives no verdict, so the verdict of that commit is recorded after it.
+    // A record that the task already holds for this audit and commit is this commit's: a gate run after a restart appends
+    // no second one, and a second submit of the commit keeps the verdict that the task holds. A technical record gives no
+    // verdict, so the verdict of that commit is recorded after it.
     const recorded = ({ audit, verdict }: AuditRecord) =>
       task.comments.some(
         ({ body }) =>
