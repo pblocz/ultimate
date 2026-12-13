@@ -4,7 +4,7 @@ title: Investigate and add the app icon feature from upstream
 status: To refine
 assignee: []
 created_date: '2026-12-13T22:37:52Z'
-updated_date: '2026-12-13T23:12:41Z'
+updated_date: '2026-12-13T23:18:17Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -38,4 +38,6 @@ Refinement in progress, #34502. Scope decision, user: ULT-120 adds both upstream
 Refinement in progress, #34502. Scope decision, user: the `port` key stays out of ULT-120. The user asked whether a fixed port already exists here, and it does: `--port N`, `ULTIMATE_PORT=N` and `local.sh --port N` all fix it, and `extensions/web/server.ts` scans upward only when no port was requested (`scan` in `server/main.ts`). Upstream's `port` key only moves the same pin into the project's `.ultimate/settings.json`, so it is a follow-up idea, not part of the icon work.
 
 Refinement in progress, #34502. Settings decision, user: a project's installed-app name and icon come from the project's `.ultimate/settings.json` keys `app.name` and `app.icon`, as upstream does, and no section is added to the Settings page. Rejected: a section in the Settings page that writes the same keys, because it needs an upload path for the icon and a section to design, and the keys stay documented in `docs/settings.md`. Established from the code for the draft: the `overlay` web slot is rendered by `web/src/app/App.tsx` on every surface, and `useDocOf` in `web/src/sdk/hooks.ts` returns `undefined` until the document arrives, so the badge can leave the icon alone until then; `extensions/web/server.ts` (facet) can read `host.projectSettings()` and `host.projectRoot`, so the manifest and page identity fits in that extension without a core edit.
+
+Refinement in progress, #34502. Review findings on the badge criteria, resolved as draft fixes (not user decisions). Criterion 1 (waiting count): the test now delivers two open questions and one answered question with the Inbox surface not shown, so a count of the Inbox's own list is what it proves, not a helper that receives a number. Criterion 2 (clear at zero): the test starts from a shown count of 1 and answers the last question, so the leaving item is what clears the badge. Criterion 3 (nothing before the messages arrive): the test checks both badge methods before delivery and `setAppBadge(2)` after it, which `useDocOf`'s `undefined` tells apart from an empty list. Criterion 4 (no Badging API): the test delivers an item and then none with both methods absent, so it proves no call and no raised error rather than an early return.
 <!-- SECTION:NOTES:END -->
