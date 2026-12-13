@@ -79,23 +79,30 @@ beforeAll(async () => {
   folders.set(3, checkout)
 })
 
+/**
+ * The answer's files inside this fixture, relative to it. Pi also reads every `AGENTS.md` from above the folder, and a
+ * temporary folder can sit below one (the lander's do), so the test keeps to the files it created.
+ */
+const fixtureFiles = (paths: string[]) =>
+  paths.filter((path) => path.startsWith(root + '/')).map((path) => path.slice(root.length + 1))
+
 /** The user's file, then the project's: what every conversation reads first. */
-const projectFiles = () => [join(userHome, '.ultimate/AGENTS.md'), join(projectRoot, 'AGENTS.md')]
+const projectFiles = ['user/.ultimate/AGENTS.md', 'project/AGENTS.md']
 
 it("answers the files of the conversation's own folder after the user's and the project's", async () => {
-  expect(await actions.contextFiles(null, asked(3))).toEqual([
-    ...projectFiles(),
-    join(checkout, 'AGENTS.md'),
+  expect(fixtureFiles(await actions.contextFiles(null, asked(3)))).toEqual([
+    ...projectFiles,
+    'checkout/AGENTS.md',
   ])
 })
 
 it('answers only the user and project files for a conversation in the project root', async () => {
-  expect(await actions.contextFiles(null, asked(2))).toEqual(projectFiles())
+  expect(fixtureFiles(await actions.contextFiles(null, asked(2)))).toEqual(projectFiles)
 })
 
 it('answers the project files for a conversation that names no folder, and for a call with none', async () => {
-  expect(await actions.contextFiles(null, asked(4))).toEqual(projectFiles())
-  expect(await actions.contextFiles(null, asked())).toEqual(projectFiles())
+  expect(fixtureFiles(await actions.contextFiles(null, asked(4)))).toEqual(projectFiles)
+  expect(fixtureFiles(await actions.contextFiles(null, asked()))).toEqual(projectFiles)
 })
 
 it("answers the skills of the conversation's own folder, and none of them for the project", async () => {
