@@ -4,7 +4,7 @@ title: Replace Side chat with Threads
 status: To refine
 assignee: []
 created_date: '2026-12-12T00:55:44Z'
-updated_date: '2026-12-12T02:38:33Z'
+updated_date: '2026-12-13T14:48:04Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -39,4 +39,8 @@ Replace our Side chat UI with the upstream Threads design shown in the review. O
 
 - Our [Side chat](../../extensions/side-chat/README.md) already forks the standing conversation with its context. The live check found 28 stored side chats. This is a replacement of a used feature, not a cut for lack of use. Existing Side chat supports discard, summary back to the source, and attribution of branch starts. Upstream's thread instead keeps a link at the source message and routes later branch reports back to the source after the thread closes. Refinement needs to settle which behavior we keep and how older Side chats remain accessible.
 - Apply [Conversations and branches](../../docs/architecture/conversations-and-branches.md) and [Core and extensions](../../docs/architecture/core-and-extensions.md). Reuse conversation forking. Do not require Git, a worktree, or the coding coordinator to start a thread. Use our React UI, not upstream's Solid implementation. Check the existing Side chat improvements tasks for overlap. No existing task was closed or moved.
+
+Refinement in progress, #19959. **Ending, decided by the user:** a thread ends by closing it (the panel's X, or Conclude). The source gets one quiet line per event: a thread started, a branch of it started, a branch of it landed, a thread closed. No Discard and no summary card, so today's `sidechat.ending` task, the `effects` lock and the summary write path do not move to threads. Upstream does the same. Basis: the thread stays readable in the panel and the source keeps a line under the message, so a summary is no longer the only way back.
+
+**Scope change, stated by the user in the same answer:** a thread must be startable from any conversation (a branch, an ordinary chat), not only from the standing @ultimate. Today `open` refuses any conversation that is not `SubagentsApi.defaultConversation`, and the sidebar nests side chats only under @ultimate's row through the `sidebar.under-ultimate` point. The sidebar row and the action's guard therefore need a source-independent design. Investigation in progress.
 <!-- SECTION:NOTES:END -->
