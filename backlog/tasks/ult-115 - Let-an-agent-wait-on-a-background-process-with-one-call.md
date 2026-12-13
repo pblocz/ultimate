@@ -4,7 +4,7 @@ title: Let an agent wait on a background process with one call
 status: In progress
 assignee: []
 created_date: '2026-12-13T17:42:15Z'
-updated_date: '2026-12-13T22:56:15Z'
+updated_date: '2026-12-13T22:59:13Z'
 labels:
   - tools
 milestone: m-4
@@ -210,4 +210,22 @@ Review follow-up, #200932, range 507eba07e..480d79c44: NEEDS CHANGES
 - [P3] A caret assertion could not fail on a folded card: removed in 51d63fae.
 - [P3] The decisions were not in the task: recorded above.
 - [P3] The durable cancel test for the document callbacks: accepted as a gap; the cancel action's path is proven with a fake host, and a durable cancel needs a real tool call in flight.
+
+Review follow-up, #200932, range 480d79c44..bea723aad: NEEDS CHANGES
+- [P2] The icon-state assertion could not fail, and reachable `web.tsx` survivors were unnamed: fixed in 51d63fae (the icon asserted as `<span>running</span>`, the red tone, the streaming wait without `exit`, the end card without `endedAt`, the live ×, `no output`) and the survivors are named by line.
+- [P3] A wait that returned a stopped process had no mark: fixed in 51d63fae (`stopped`, warning tone).
+- [P3] The exit tone was inconsistent with the approved image: fixed in 51d63fae (the end card draws a failed exit in red).
+- [P3] A caret assertion on a folded card could not fail: removed in 51d63fae.
+- [P3] The user's decisions were not in the task: recorded in these notes.
+- [P3] The durable cancel test for the document callbacks: accepted as a gap.
+
+Review follow-up, #200932, range 51d63fae..35c3372b: APPROVED for the whole range cdf2c7b3..35c3372b
+- [P2] The failed icon of the end card could no longer fail once the exit code was red: fixed in 35c3372b (the three icon assertions on the mocked element).
+- [P3] The `?? ''` fallback on the wait card: fixed in 35c3372b (a running wait without output has an empty body).
+- [P3] The README did not name `stopped` or the red exit: fixed in 35c3372b.
+- [P3] The survivor at `web.tsx:255` was unnamed: named in the commit message of 35c3372b.
+- [P3] The ignored static mutant at `web.tsx:31` (`const waiting = ...`) needs the test that asserts it: every wait card test in `extensions/processes/test/web/process-card.test.ts` ("shows a running wait with its command...", "reads how a wait that got a notice ended", and the rest) renders through `waiting`, so the value is asserted there.
+- Deferred: the cancel watch can leak when `watchSteer` throws, kept as `coding-tools` has it for ULT-117; no durable test sends a cancel through the real document definition, accepted as a gap.
+
+Review, #200932, range cdf2c7b3..507eba07e: NEEDS CHANGES - the first round, whose findings are listed above with the branch evidence in the first notes entry.
 <!-- SECTION:NOTES:END -->
