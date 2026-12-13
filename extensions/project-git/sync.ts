@@ -1,11 +1,8 @@
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
-import { defineDoc, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
-import type { ConversationId } from '@earendil-works/pi-durable'
-import { SubagentsApi } from '@ultimate/ext/subagents/api.ts'
+import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import { WorkspacesApi } from '@ultimate/ext/workspaces/api.ts'
-import { discoverAgents, hostDefault } from '@ultimate/lib/agents.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
-import type { SyncResult } from './refs.ts'
+import type { MergeOffer, SyncResult } from './refs.ts'
 import { trackedSet } from './settings.ts'
 import { attempts, readRepo, reason } from './state.ts'
 import { git } from './support/run.ts'
@@ -14,16 +11,6 @@ type Offer = { name: string; branch: string; upstream: string; tips: string; mes
 
 const offers = (host: ExtensionHost) =>
   host.resource('project-git.merge-offers', () => new Map<string, Offer>())
-
-export const MergeRequests = defineDoc<Record<string, { id: ConversationId; submitted?: true }>>({
-  kind: 'project-git.merge-requests',
-  scope: 'conversation',
-  version: 1,
-  checkpointWhen: () => false,
-  history: 'latest',
-  fork: 'initial',
-  initial: () => ({}),
-})
 
 const tipsAt = (root: string) => git(root, 'rev-parse', 'HEAD', '@{upstream}')
 
@@ -102,69 +89,37 @@ function mergePrompt(root: string, offer: Offer) {
   ].join('\n')
 }
 
-export async function mergeRepo(host: ExtensionHost, path: string): Promise<{ id: number }> {
-  const subagents = host.want(SubagentsApi)
-  const workspaces = host.want(WorkspacesApi)
-  if (!subagents || !workspaces) throw new Error('Enable subagents and workspaces to start a merge')
+export async function offerMerge(host: ExtensionHost, path: string): Promise<MergeOffer> {
   const entry = await trackedRepo(host, path)
   const offer = offers(host).get(path)
   if (!offer) throw new Error('No failed pull to merge. Run Sync first.')
   const { branch, upstream } = await readRepo(entry)
+  // The branch, the upstream and the tips are the ones the failed pull left: a start on other refs merges the wrong
+  // work, and the branch it starts works in a checkout of this folder.
   if (branch !== offer.branch || upstream !== offer.upstream || (await tipsAt(path)) !== offer.tips)
     throw new Error('The Git refs changed. Run Sync again.')
-  const [head, tip] = offer.tips.split('\n')
-  const requestId = `git-sync:${path}:${head}..${tip}`
-  const active = host.resource(
-    'project-git.active-merges',
-    () => new Map<string, Promise<{ id: number }>>(),
-  )
-  const existing = active.get(requestId)
-  if (existing) return existing
-
-  const harness = host.harness()
-  const start = (async () => {
-    const parent = await harness.conversation(ROOT_CONVERSATION_ID, context)
-    if (!parent) throw new Error('The root conversation is unavailable')
-    const parentAgent = { ...(await parent.agent(context)), ...(await hostDefault(host)) }
-    const saved = await harness.commit(async (tx) => {
-      const requests = await tx.doc(MergeRequests, ROOT_CONVERSATION_ID)
-      if (requests[requestId]) return requests[requestId]
-      const definition = (await discoverAgents(host, host.modelRuntime)).definitions.find(
-        (candidate) => candidate.name === 'coordinator',
-      )
-      if (!definition) throw new Error('No coordinator agent definition is available')
-      const { id } = await subagents.createChild(tx, {
-        owner: { kind: 'ownerless' },
-        definition,
-        parentAgent,
-        modelRuntime: host.modelRuntime,
-        metadata: host.metadata,
-        label: 'chat',
-        title: `${offer.name} · merge ${offer.upstream}`,
-        cwd: path,
-      })
-      const workspace = await workspaces.create(tx, id, path)
-      if (workspace.target !== branch || workspace.base !== head)
-        throw new Error('The Git refs changed. Run Sync again.')
-      return (requests[requestId] = { id })
-    }, context)
-    if (!saved.submitted) {
-      // The channel waits for workspaces to finish preparation before admitting a chat input.
-      await host.channelHost().conversations.submit(saved.id, {
-        text: mergePrompt(path, offer),
-        requestId,
-      })
-      await harness.commit(async (tx) => {
-        const request = (await tx.doc(MergeRequests, ROOT_CONVERSATION_ID))[requestId]
-        if (request) request.submitted = true
-      }, context)
-    }
-    return { id: saved.id }
-  })()
-  active.set(requestId, start)
-  try {
-    return await start
-  } finally {
-    active.delete(requestId)
+  const folder = await mergeFolder(host, path)
+  return {
+    prompt: mergePrompt(folder, offer),
+    title: `${offer.name} · merge ${offer.upstream}`,
+    folder,
   }
+}
+
+/** The Git directory of `folder`, or undefined when Git does not find one there. */
+const gitDir = (folder: string) =>
+  git(folder, 'rev-parse', '--absolute-git-dir').catch(
+    // A folder outside Git has no Git directory: the caller keeps the tracked folder.
+    () => undefined,
+  )
+
+/**
+ * The folder the merge branch works in: the project root when it is a folder of the tracked repository, else the
+ * tracked folder. A branch started in the project root isolates that folder's repository, so a tracked folder that
+ * holds another repository (a submodule, a second repository) would get the wrong one.
+ */
+async function mergeFolder(host: ExtensionHost, path: string) {
+  const [root, here] = await Promise.all([gitDir(host.projectRoot), gitDir(path)])
+  // A project root outside Git answers nothing, which is no folder of the tracked repository.
+  return root === here ? host.projectRoot : path
 }

@@ -31,20 +31,24 @@ export const BranchFoldersAction = actionRef<null, BranchFolder[]>(
   'branchFolders',
 )
 /**
- * `{text, starter?, path?, family?, thinkingLevel?, settings?}` → `{id}`: start an isolated coordinator branch with
- * the text as the user's first input, resolved once that input is admitted. The call's conversation is not read.
- * `starter` names the conversation recorded as the branch's starter, which hears its questions and landing: a
- * top-level conversation, or a side chat for its main conversation; a missing conversation, a root and a subagent are
- * refused. The branch forks the starter's tree root, else the project's only root. Without `starter`, the optional
- * `coding-workflow.branch-starter` point names the starter in the forking commit, else the branch has none. `path`
- * names the folder the branch works in, as the `branch` tool takes it; without it the branch starts at the project
- * root. `settings` are branch settings that extensions registered, by key, as the `branch` tool takes them. User-only.
+ * `{text, starter?, path?, title?, isolated?, family?, thinkingLevel?, settings?}` → `{id}`: start an isolated
+ * coordinator branch with the text as the user's first input, resolved once that input is admitted. The call's
+ * conversation is not read. `starter` names the conversation recorded as the branch's starter, which hears its questions
+ * and landing: a top-level conversation, or a side chat for its main conversation; a missing conversation, a root and a
+ * subagent are refused. The branch forks the starter's tree root, else the project's only root. Without `starter`, the
+ * optional `coding-workflow.branch-starter` point names the starter in the forking commit, else the branch has none.
+ * `path` names the folder the branch works in, as the `branch` tool takes it; without it the branch starts at the project
+ * root. `title` names the branch until its summary renames it. `isolated` requires a worktree (`true`) or the shared
+ * folder (`false`); without it the coordinator definition decides. `settings` are branch settings that extensions
+ * registered, by key, as the `branch` tool takes them. User-only.
  */
 export const StartBranchAction = actionRef<
   BranchChoices & {
     text: string
     starter?: number
     path?: string
+    title?: string
+    isolated?: boolean
     settings?: Record<string, JsonValue>
   },
   { id: number }

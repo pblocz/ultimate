@@ -98,10 +98,19 @@ If the branch is ahead after the pull, Sync runs `git -c push.default=simple pus
 its Git error on the row.
 
 If the pull fails, a dialog shows Git's error. **Not now** closes the dialog. **Start a branch** starts a
-coordinator in a separate worktree of that repository. The coordinator can merge the upstream there and ask
-the user about conflicts. If the worktree is unavailable, the dialog shows the reason.
+coordinator branch through the coding workflow's `startBranch` action, in a worktree of that repository, with the
+merge prompt as its first input. The coordinator can merge the upstream there and ask the user about conflicts. If
+the worktree is unavailable, the dialog shows the reason and starts nothing.
 
-`sync` and `merge` are user-only actions. Both take `{ path }`, the root of a tracked repository.
+The dialog starts that branch in the folder that isolates the tracked repository: the project root when it is a
+folder of the same repository, else the tracked folder. A project root inside another repository, such as a
+submodule, would otherwise isolate that one.
+
+`sync` and `merge` are user-only actions. Both take `{ path }`, the root of a tracked repository. `merge` starts
+nothing: it checks that the branch, the upstream and the tips are still those of the failed pull, and answers the
+merge prompt, the branch title and the folder to start in, or why it cannot. The browser then calls
+`startBranch {text, title, path, isolated: true}` with those values. The check and the start are two calls, so a refs
+change between them is not caught, and nothing keeps a second merge of the same tips.
 
 ### Rows without a count
 

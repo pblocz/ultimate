@@ -97,5 +97,11 @@ export type SyncResult = { done?: string; reason?: string; ask?: boolean }
 /** Fast-forward a tracked repository, then push if it is ahead. A failed pull can offer a merge. */
 export const SyncAction = actionRef<{ path: string }, SyncResult>('project-git', 'sync')
 
-/** Start or open the conversation for the failed pull. */
-export const MergeAction = actionRef<{ path: string }, { id: number }>('project-git', 'merge')
+/** What the dialog starts the merge branch with: its first input, the branch's title and the folder it works in. */
+export type MergeOffer = { prompt: string; title: string; folder: string }
+
+/**
+ * `{ path }` → the merge of the failed pull in that repository: the prompt, the title and the folder to start a branch
+ * with, or the reason it cannot run. It starts nothing, so the check and the start are the browser's two calls.
+ */
+export const MergeAction = actionRef<{ path: string }, MergeOffer>('project-git', 'merge')

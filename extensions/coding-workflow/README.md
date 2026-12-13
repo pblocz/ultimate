@@ -54,9 +54,14 @@ its questions to the user put a pointer in @ultimate's conversation through `sup
 it the stale card. Its prompt keeps the lines that name nobody: the user decides, the conversation with the user stays
 in the branch, and `conclude` ends it. Only the quiet wake and the lines that name the starter need one.
 
-`startBranch {text, starter?}` takes `starter`, a conversation ID. It can name a top-level conversation; a side chat
-routes to its main conversation, as the `branch` tool does. A missing conversation and a subagent are refused with an
-error, before the fork. Without `starter`, the branch forks conversation 1, and the optional
+`startBranch {text, starter?, path?, title?, isolated?, settings?}` takes `starter`, a conversation ID. It can name a
+top-level conversation; a side chat routes to its main conversation, as the `branch` tool does. A missing conversation
+and a subagent are refused with an error, before the fork. `title` names the branch until its summary renames it, as the
+`branch` tool's `title` does. `isolated` is the `branch` tool's `isolated`: `true` requires a worktree, `false` keeps the
+branch in the shared folder, and without it the coordinator definition decides. A start without either argument behaves as
+before.
+
+Without `starter`, the branch forks conversation 1, and the optional
 `coding-workflow.branch-starter` point (`BranchStarter`) names its starter in the forking commit, in lineage's `setup`:
 `starter(tx)` reads only documents, because the fork has already written a table, and opens no conversation.
 `supercoordinator` implements it with @ultimate's bound conversation. Without a provider, or without a bound
