@@ -4,7 +4,7 @@ title: Start the Git merge-conflict agent as a branch with no starter
 status: To refine
 assignee: []
 created_date: '2026-12-13T17:37:24Z'
-updated_date: '2026-12-13T17:41:35Z'
+updated_date: '2026-12-13T18:19:26Z'
 labels:
   - git
   - coding-workflow
@@ -32,3 +32,9 @@ The capability the user names is ULT-64.2: `startBranch` in `extensions/coding-w
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #187003. The user said that the rejections recorded in ULT-29 ("a new start-branch API in `extensions/coding-workflow`", "a bare fork through `LineageApi.branch`") do not apply here: ULT-29 was written before a branch could start in any folder and without a parent (message 2065). The boundary where the Git extension reaches the branch start is therefore open, and refinement chose it without a question. Draft choice: `extensions/coding-workflow/api.ts` gains one branch-start service, and the action behind the Branch pill moves onto the same function, so the Git chip and the pill run one implementation. The alternative, `project-git` calling `LineageApi.branch` with the `branchFolder` and `configureCoordinator` helpers that coding-workflow already exports, writes the start order a second time and can drift from the pill.
+<!-- SECTION:NOTES:END -->
