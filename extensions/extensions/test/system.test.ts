@@ -4,6 +4,7 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { expect, it } from 'vitest'
+import { projectSkills } from '@ultimate/server/skills.ts'
 import { extensionHarness } from '@ultimate/test/extension-harness.ts'
 import { removeTemp, temp, until } from '@ultimate/test/helpers.ts'
 
@@ -41,7 +42,10 @@ it('applies the choice to the running system: its setup, its skills and its own 
   })
   const enabled = (name: string) =>
     server.extensions.info().find((entry) => entry.name === name)?.enabled
-  const skill = () => server.system().skills.some((entry) => entry.name === 'local-skill')
+  const skill = () =>
+    projectSkills({ projectRoot, userHome: home }, projectRoot, server.extensions.info()).skills.some(
+      (entry) => entry.name === 'local-skill',
+    )
   try {
     // Undecided: the project's settings, skills and extension are not live.
     expect(server.system().project).toMatchObject({ config: true, decision: null, settings: {} })
