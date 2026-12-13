@@ -2,7 +2,14 @@
 import { CheckIcon, ChevronRightIcon, CopyIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { cn, useCopy, useExtensionUiState } from '@/sdk'
+import { cn, elidePath, shortenPath, useCopy, useExtensionUiState } from '@/sdk'
+import type { SystemInfo } from '@/sdk'
+
+/** `~/…` paths, elided in the middle to fit the panel. */
+export function usePath(system: Pick<SystemInfo, 'machine'>) {
+  return (path: string, max = 34) =>
+    elidePath(shortenPath(path, { home: system.machine.home }), max)
+}
 
 /** A collapsible group of the panel; which ones are closed is kept in durable UI state. */
 export function Section({

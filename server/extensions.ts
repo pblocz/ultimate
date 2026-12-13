@@ -14,7 +14,6 @@ import {
 import { installPackages, packageFolders } from './extension-packages.ts'
 import type { PackageFailure } from './extension-packages.ts'
 import { projectSkills } from './skills.ts'
-import type { ScopedSkill } from './skills.ts'
 import { watchRoots } from './watch-roots.ts'
 import { actionExec } from './actions.ts'
 import type { ExtensionAction } from './actions.ts'
@@ -102,10 +101,10 @@ export type ExtensionHost = Pick<
    */
   onBeforeLoad(callback: () => Promise<void>): void
   /**
-   * Skills for working directory `cwd`: enabled extensions' `skills/` folders, then `.pi/skills`, user and trusted
-   * project skills, each with its `scope` and `overrides`.
+   * Skills for working directory `cwd`, with Pi's warnings: enabled extensions' `skills/` folders, then `.pi/skills`,
+   * user and trusted project skills, each with its `scope` and `overrides`.
    */
-  skills(cwd: string): ScopedSkill[]
+  skills(cwd: string): ReturnType<typeof projectSkills>
   harness(): Harness
   system(): SystemInfo
   /** Track changes to the local web endpoint for the lifetime of this facet. */
@@ -773,7 +772,7 @@ export async function loadExtensions(
     scanSubmissions: (query, limit, cursor, caller) =>
       host.scanSubmissions(query, limit, cursor, caller),
     models: () => host.models(),
-    skills: (cwd) => projectSkills(host, cwd, info()).skills,
+    skills: (cwd) => projectSkills(host, cwd, info()),
     restart: async (approved) => (await prepared()) ?? host.restart(approved),
     harness: runtime.harness,
     system: runtime.system,

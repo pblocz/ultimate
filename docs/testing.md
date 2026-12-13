@@ -41,8 +41,8 @@ gestures and the look, and prove the look with a screenshot that the task names.
 
 `extensionHarness()` in `test/extension-harness.ts` opens the durable runtime and the real extension manager in the
 test process, without a Vite server or a web bundle. It reports the server's own system info, built by
-`createSystem` as `server/main.ts` builds it: the project setup and decision, the skills, the extension diagnostics
-and the access origins. A check that reads the system feed needs no server. `watchSources: true` adds Vite and its
+`createSystem` as `server/main.ts` builds it: the project setup and decision, the extension diagnostics and the access
+origins. A check that reads the system feed needs no server. `watchSources: true` adds Vite and its
 watcher, for a check whose subject is a source reload; `localSetup: false` leaves the project undecided, as a fresh
 project is; `web()` serves the real JSON routes on a temporary listener.
 

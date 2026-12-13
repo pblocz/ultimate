@@ -6,18 +6,20 @@ import {
   CommandList,
 } from '@/components/ui/command'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { fillComposer, useDialog, useSystem, useUltimate } from '@/sdk'
+import { fillComposer, useAction, useDialog, useUltimate } from '@/sdk'
+import { SkillsAction } from '@ultimate/ext/prompt/ui.tsx'
 
 export const skillDialog = 'info.skill'
 
 /**
  * ⌘K → Run a skill: picking one writes `/skill:name ` into the shown conversation's composer, where the user adds the
- * request and sends it; the server sends the skill's instructions with it.
+ * request and sends it; the server sends the skill's instructions with it. The list is the shown conversation's
+ * folder's, so it offers the skills that the command will find.
  */
 export function SkillPicker() {
   const [open, setOpen] = useDialog(skillDialog)
   const actions = useUltimate()
-  const skills = useSystem()?.skills ?? []
+  const skills = useAction(SkillsAction, null).data?.skills ?? []
   function choose(name: string) {
     setOpen(false)
     if (actions.conversationId === undefined) return

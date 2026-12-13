@@ -7,7 +7,7 @@ changes. See [where extensions live](extensions/places.md#packages).
 Enabled extensions may ship `agents/` definitions, loaded as built-ins before user and project definitions or overlays.
 Disabling the extension removes its definitions too.
 Skills use [Agent Skills](https://agentskills.io) folders with a `SKILL.md`, as Pi loads them.
-They load from enabled extensions' `skills/<name>/` folders, then the effective working directory's `.pi/skills/`,
+They load from enabled extensions' `skills/<name>/` folders, then the shown conversation's folder's `.pi/skills/`,
 then `~/.ultimate/skills/`, and finally the trusted project's `.agents/skills/` and `.ultimate/skills/`.
 A later skill replaces an earlier skill with the same name.
 Extension skills follow discovery order: built-in, user, project; names sort within each source.
@@ -18,10 +18,12 @@ system prompt lists each skill's name, description and path after the project co
 when a task matches. `disable-model-invocation: true` leaves a skill out of that list. The persona editor's **Skills** field
 can narrow the list. The expanded Agent card shows the listed skills. The user runs one with
 `/skill:name request` in the composer or ⌘K → Run a skill: the server sends the skill's body in Pi's `<skill>` block
-ahead of the request. The Info tab lists skills with their scope (`extension`, `user`, or `project`), owner, overrides and Pi's load warnings; a read of a
+ahead of the request. The Info tab lists the skills of the shown conversation's folder, with their scope (`extension`,
+`user`, or `project`), owner, overrides and Pi's load warnings, and so does ⌘K → Run a skill; a read of a
 `SKILL.md` shows as `skill <name>` in the transcript. Personal instructions load from `~/.ultimate/AGENTS.md`
-(or `CLAUDE.md`) ahead of the project's. Pi's own `~/.pi/agent/skills/` and `~/.pi/agent/AGENTS.md` and the shared
-`~/.agents/skills/` are not read: they belong to other agents, so link a skill into `~/.ultimate/skills/` to use it here.
+(or `CLAUDE.md`) ahead of the project's, and the Info tab's Context files section lists the files the shown
+conversation reads: the user's, the project's, then those of the folder it works in.
+Pi's own `~/.pi/agent/skills/` and `~/.pi/agent/AGENTS.md` and the shared `~/.agents/skills/` are not read: they belong to other agents, so link a skill into `~/.ultimate/skills/` to use it here.
 
 `always: true` in a `SKILL.md` frontmatter sends the skill's whole body in the system prompt from the first turn. No
 task has to match, and nobody types `/skill:`. The body takes context in every prompt of every conversation that lists
