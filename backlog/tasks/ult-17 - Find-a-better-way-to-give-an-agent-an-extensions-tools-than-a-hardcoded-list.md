@@ -4,7 +4,7 @@ title: Find a better way to give an agent an extension's tools than a hardcoded 
 status: To refine
 assignee: []
 created_date: '2026-12-05T22:57:49Z'
-updated_date: '2026-12-09T19:32:57Z'
+updated_date: '2026-12-13T20:33:00Z'
 labels:
   - spike
 dependencies: []
@@ -72,4 +72,6 @@ Questions for the user:
 - Must the backlog extension's own agents (`tools: [read, bash]`) get the `backlog` tool? They reach the ledger with the CLI today, and this decides whether a warning is enough for them.
 
 Not checked: how each of the four options keeps `denyTools` and the profiles that restrict a tool; the backlog extension's write path; the tool registration on the running host. No repro of an unreachable tool was run, because it needs the UI.
+
+Refinement decision from the user in #117460, answer to question 1685: “So here you are focusing a lot on the supercoordinator, but this applies to any standing agent and any agent in general. We should have a way of deciding if an agent is a closed agent, an open agent, and if extensions can apply to them or not.” Scope is a general tool policy for agent definitions, not a special rule for @ultimate. The exact open and closed behavior and how extensions contribute remain open.
 <!-- SECTION:NOTES:END -->
