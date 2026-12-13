@@ -4,7 +4,7 @@ title: Consolidate configuration into one Settings page
 status: In progress
 assignee: []
 created_date: '2026-12-12T02:30:34Z'
-updated_date: '2026-12-13T14:16:43Z'
+updated_date: '2026-12-13T15:47:50Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -198,4 +198,55 @@ One independent review by the `refinement-review` subagent. Each finding and its
 - **Fixed, the draft:** numeric section orders, the placeholder-row rule, the UI state key, verbatim test moves and naming both extensions in every guide said too much. They are removed or replaced by the visible result.
 
 Post-landing checks: none. Every criterion is provable before submission, and the screenshots come from a preview of the branch's own checkout.
+
+## Implementation (branch #18974)
+
+Range: src `fbf4d9a548131e1c408c4218b9e859fd02a8a44e..149cae39ba07a34a5e1fec9e2572a97b80b7042a` (7 commits).
+
+### What changed
+- New core-tier `extensions/settings/`: the full-screen `settings` surface (order 80, after Memory), the `settings.section` web point collected with `AllProvided`, `openSettings(context, id?)`, the page (one centred 768 px column, one row per section with chevron, title 14 px medium, summary mono 12 px, 14 px above and below, 12 px at the sides, hairline borders), durable open rows in `ext.settings.open`, one scroll per request. It imports no extension.
+- New core-tier `extensions/extensions/`: the extension list, switches, project decision, About this setup, the status line reminder and the `extensions.extension-details` point, moved out of `onboarding`; actions `setup`, `decide`, `setExtension`, `adoptProjectSetup`, `extensions`, `details`. Open detail rows are `ext.settings.openExtensions` (review fix: a section body is drawn in the page's context).
+- `onboarding` keeps Get ready, `status` (now `{ firstRun, off }`) and `firstRunDone`.
+- `models`: Models & logins section; Model families… and the picker's row open `settings` at `agents`.
+- `subagents`: Agents & model families section; Show agent definitions opens `settings` at `agents`; the Agents panel is gone.
+- `mcp` fills `extensions.extension-details`; the Secrets links open the panel on the Agent surface (the Settings page renders no panel region).
+- Docs, READMEs, comments, the web fixture, e2e callers and the codemode trust test follow the move.
+
+### Criteria evidence
+1. `settings/test/web/facet.test.ts`: surface id/title, `surfaceItems` after Memory, the command shows it and writes no open row.
+2. `settings/test/web/page.test.ts` rows test: four stub sections out of order draw models, agents, extensions, secrets; titles and summaries; no summary, no third line.
+3. `page.test.ts` open/closed: one open, one closed, the click opens it and the next render reads the stored set; closing removes it.
+4. `page.test.ts` command request: the closed section joins the open set, an open one does not, the named row carries `data-scroll`; `needsScroll` for one scroll per request.
+5. `extensions/test/web/command.test.ts`: Extensions… shows `settings` and opens `extensions`.
+6. `models/test/web/commands.test.ts` and `subagents/test/web/command.test.ts`: each command shows `settings` and opens `agents`.
+7. `models/test/web/picker.test.ts`: the family row shows `settings`, opens `agents`, closes the picker.
+8. `onboarding/test/web/onboarding.test.ts`, `subagents/test/web/command.test.ts`, `extensions/test/web/command.test.ts`: no panel.
+9. `models/test/web/section.test.ts`: two logins with `stored` and `env` in their own rows, one provider absent, 2 logins, 1 login, no count before the list loads.
+10. `models/test/web/section.test.ts`: Manage opens on that provider, the button on none.
+11. `subagents/test/web/section.test.ts`: two families, a definition each, an assigned feature, the pinned group last, both actions.
+12. `extensions/test/web/section.test.ts`: decision with About this setup, secrets line, scope, On/Available with source, layer and switch, a core row on and disabled, an open row asking the moved point for its own name.
+13. Moved tests in `extensions/test/{actions,trust,system}.test.ts` and `test/web/` (choices, statusline, section, command); `codemode/test/codemode.test.ts` probes `extensions/decide`; `onboarding/test/onboarding-flow.test.ts` keeps the one full start and calls the `extensions` endpoints.
+14. `models/test/web/login.test.ts` (dialog order, exact provider), `models/test/web/commands.test.ts` (thinking dialog, the level Shift+Tab records), `models/test/web/family-editing.test.ts` (assignment and the pin it drops), `subagents/test/web/section.test.ts` (a row opens its definition).
+15. `mcp/test/web/details.test.ts`: the moved point carries mcp's servers through the real registered provision.
+16. Screenshots in `backlog/assets/ult-95.10/` (all closed, each section open, 390 px) from a standalone server of this checkout; no console error, no failed request.
+17. `docs/extensions/core-tier.md`, `docs/settings.md`, `README.md`, `AGENTS.md`, and the READMEs of onboarding, models, subagents, mcp, parallel, setup, tailscale, wire, workspaces, info, plus `lib/families.ts`.
+
+### Checks
+- `pnpm test --run`: 261 files, 1714 tests pass.
+- `pnpm exec vp check --no-fmt extensions/ test/ lib/ server/ shared/ web/`: clean.
+- `node scripts/deps.ts`: 58 extensions, 123 edges, no cycles, the core tier depends only on itself.
+- Mutation (`--ignoreStatic`): settings page 75 %, ui 57-67 %, models/section 92 %, subagents/section 89 %, extensions/web 77 %, the review follow-up's changed lines 70 %. Survivors and no-coverage lines triaged in the commit messages; the scroll effect was checked in the browser (scrollTop 3180 → 70, the row's top at 0).
+
+### Review
+Review, #25389, range fbf4d9a..83eee20a3: NEEDS CHANGES (2 P1, 5 P2, 1 P3). Fixed: the section's open-row key, the Secrets links, the scroll test's request order, row-tied assertions, the login provider, the core-tier layer record.
+Review follow-up, #25389, range 5014e5942..182437f1f: NEEDS CHANGES.
+Review follow-up 2, #25389, range 182437f1f..652188102: NEEDS CHANGES.
+Fourth range ..149cae39b makes the login search ordinary after its first edit.
+
+### Open findings (P2, resolved as follows)
+- Criterion 15: one test rendering the real Extensions row with mcp's registered contribution. The reviewer confirms extension tests are exempt from the contract-only import rule, so the mcp test can import `@ultimate/ext/extensions/panel.tsx`. Not done.
+- Criterion 11: assert each definition inside its family's bounded section; a definition moved to the pinned group still passes. Not done.
+- Criterion 14: replay the move menus, the family editor and the definition form, with passes recorded on both revisions. Not done.
+- Criterion 16: the page wraps the Agents title at 390 px and its bodies start 6 px below the row, where the mock shows one line and 20 px. Needs the user's decision.
+- The login search's first edit has no fast test: the state does not survive two server renders.
 <!-- SECTION:NOTES:END -->
