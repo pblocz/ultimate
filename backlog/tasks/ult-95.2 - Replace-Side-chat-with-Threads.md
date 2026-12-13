@@ -4,7 +4,7 @@ title: Replace Side chat with Threads
 status: In progress
 assignee: []
 created_date: '2026-12-12T00:55:44Z'
-updated_date: '2026-12-13T22:25:03Z'
+updated_date: '2026-12-13T22:26:48Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -411,6 +411,29 @@ Landing audit #200322 checked 2e2b998: blocked.
 - extensions/coding-workflow/refs.ts: extra file. A doc comment that named side chat. Neither the Files list nor the divergence names it.
 - extensions/coding-workflow/test/web/branchmode.test.ts: extra file. The sample mode id changed from `side-chat` to `threads`. Neither the Files list nor the divergence names it.
 - test/web/keyboard.test.ts: extra file. A comment that named side chat. Neither the Files list nor the divergence names it.
+
+---
+
+author: landing-audit
+created: 2026-12-13T22:26:48Z
+
+---
+
+Landing audit #201610 checked c5d55ed: passed.
+- Criterion 1: met. Audit #200322 checked commit 2e2b998. The only commit after it, c5d55edfd, changes `extensions/coding-workflow/test/e2e/start-branch.test.ts` only, so the fast test that asserts the `thread` label and the `branchOf` origin still stands.
+- Criterion 2: met. Reused from audit #200322 at commit 2e2b998. Commit c5d55edfd and the new notes do not touch the four-source test or the refusal of a thread.
+- Criterion 3: met. Reused from audit #200322 at commit 2e2b998: the web test asserts `data-thread-panel`, the scoped composer target, the source composer's mode and a re-render with the stored `ext.threads.open`. Neither the one commit since nor the new notes change that test.
+- Criterion 4: met. Reused from audit #200322 at commit 2e2b998: the line reads `Thread · Thread 82`, then with `· replying…`, then `· closed`, and a click opens the panel. Nothing since changes the line's test.
+- Criterion 5: met. Reused from audit #200322 at commit 2e2b998: the action reads `Open the thread`, a click sets the existing thread, and no start action is called.
+- Criterion 6: met. Reused from audit #200322 at commit 2e2b998: the web test proves the mode's presence on a conversation and its absence inside a thread; the fast test proves the fork point at the last finished answer and the stored first input.
+- Criterion 7: met. Checked again: the earlier audit found it unmet for the coding tree's row. The notes now record the user's decision under "User decisions on the landing gate": "The user accepted the evidence as it stands", answered on the card in #191521 as "Accept the shared-site and preview evidence". The ordinary list, the pinned list and the In flight rows stay proven by the real components in web tests.
+- Criterion 8: met. Reused from audit #200322 at commit 2e2b998: `extensions/coding-workflow/test/web/thread-rows.test.ts` and `extensions/sidebar/test/web/thread-rows.test.ts` give a `thread` fork and a `side-chat` fork no row, leave a branch as a row, and show both forks would be rows without the unlisted names.
+- Criterion 9: met. Reused from audit #200322 at commit 2e2b998: one conclude request, `ext.threads.open` back to null, no source submit, the `· closed` line and no `data-thread-row`; the failed-close test keeps the panel on the thread.
+- Criterion 10: met. Checked again: the earlier audit found the screenshots only as backticked paths. The notes now hold `![Threads at 1280 px](../assets/ULT-95.2/threads-desktop-1280.png)` and `![Threads at 390 px](../assets/ULT-95.2/threads-phone-390.png)` in a section after the approved upstream screenshot, and both files exist in `backlog/assets/ULT-95.2/`. Audit #200322 checked that they show the source beside the panel and the panel as the drawer.
+- Criterion 11: met. Reused from audit #200322 at commit 2e2b998: `docs/architecture/conversations-and-branches.md` adds "A thread is not a branch" with no intent, no worktree and its own history from the fork point. Commit c5d55edfd does not touch that page.
+- Criterion 12: met. Reused from audit #200322 at commit 2e2b998: the regression test asserts no `data-thread-line` and no `Thread ·`, and that the message actions keep `data-message-actions`, `Copy message` and `Copy reference to message #40`.
+- Criterion 13: met. Checked again: the earlier audit found the case present but unrun. The notes record `npx vitest run --config test/e2e/vitest.config.ts extensions/coding-workflow/test/e2e/start-branch.test.ts -t "thread as its own starter"` as 1 passed, 12 skipped at `c5d55edfd`, and that commit fixes the fixture cause, so a fork now sees its message entry.
+- Criterion 14: met. Checked again: the earlier audit found the reviewed ranges ending before the tip. The notes now record Review #200170 over `faab70f8a..2e2b9982b` (APPROVED) and Review #200171 over `2e2b9982b..c5d55edfd` (APPROVED), so the ranges end at the tip. Each P0 to P2 finding of the earlier rounds reads `fixed in <commit>` or `no change` with its reason, and the four notes after that are P3.
 
 ---
 <!-- COMMENTS:END -->
