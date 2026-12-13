@@ -4,7 +4,7 @@ title: Keep server notices and failed runs in Inbox
 status: To refine
 assignee: []
 created_date: '2026-12-12T01:53:35Z'
-updated_date: '2026-12-13T21:26:13Z'
+updated_date: '2026-12-13T22:28:05Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -57,4 +57,18 @@ Make Inbox the place to find and dismiss server notices and failed runs, in addi
 - **User decision: keep the approved look.** Five panels in `/home/pabz/refine/ult-95.5/inbox-mock.png` (built from `mock.html` with the app's own stylesheet and classes): desktop with a notice selected; desktop with a failed run selected; the phone list; a phone item; the questions-only view. Rows keep today's shape, the reading pane gets **Dismiss**, and a failed run also gets **Open in branch #id**.
 - **Approved as part of the look:** a visible `All · N` and `Questions · N` control in the list header (my choice: the palette command alone would leave no clear way back), and `⇧D` to dismiss the selected item.
 - **Finding from the code:** the fork's web points take one provider, not several (`web/src/sdk/types.ts` `Point`, rendered by `Provided`: the last facet in discovery order wins). Upstream's `InboxItems` gathers every provider. `inbox.items` follows our SDK, so one extension provides the rows at a time.
+
+## Refinement in progress, #20066, review findings and a correction
+
+- **Correction of my own earlier note.** "The fork's web points take one provider" is wrong: `AllProvided` (`web/src/app/boundary.tsx:271`) gathers every provider, and `docs/extensions/contracts.md` documents it for rows several extensions add. `inbox.items` gathers every provider, as upstream's `InboxItems` does, and a provider that throws is left out behind its inline error card. The one-provider non-goal is removed.
+- **User decision: both the toast and the failure item.** A report that reached no conversation keeps its toast, and the Inbox holds the failed run once, as a `failure` row. The notice that report raises is raised as a toast only (`record: false`), so it adds no notice item. Rejected: one record only, because the user wants the immediate signal as well as the durable one.
+- **Finding: the host records an extension's notice once per distinct message per facet load** (`server/extensions.ts:515-524`, asserted by `test/events.test.ts`). Result: kept, as upstream does; a dismissed extension notice returns only after its facet reloads. The Inbox README says so.
+- **Finding: a notice raised before storage opens would be lost.** Result: fixed in the Approach; the host buffers it until it opens, as upstream does, and criterion 8 raises a manager notice during load.
+- **Finding: `⇧D` could be read as dismissing a question.** Result: no; the approved look and its card text say notice and failed run only, and a question keeps its own card.
+- **Finding: criterion 7's trigger was not the usual case.** Result: fixed; the check uses the ownerless-chat scenario that exists in `extensions/watchdog/test/watchdog.test.ts`, whose `emit` fixture must record the events.
+- **Finding: criterion 10 could not be proved before submission.** Result: fixed; the mock lands in `backlog/assets/ult-95.5/`, and the preview gets a notice from an invalid `.ultimate/settings.json` and a failed run from a conversation on an unconfigured provider.
+- **Finding: a notice id and a message id collide.** Result: fixed; rows carry a key of kind and id, `inboxItems` stays questions-only, and `data-inbox-row` and `?inbox=` stay question-only.
+- **Finding: Dismiss on a provided row.** Result: the provider's pane owns its own actions; the Inbox shows no Dismiss button and ignores `⇧D` for a provided row.
+- **Finding: a refresh-error notice bypasses the notice closure** (`server/main.ts:256`). Result: fixed; it goes through the notice closure, and core and manager notices are recorded with the extension name `core`.
+- **Too much: "over the extension harness" in criteria 1 to 6.** Result: removed; the criteria name a fast test in `extensions/inbox/` and leave the boundary to the implementer.
 <!-- SECTION:NOTES:END -->
