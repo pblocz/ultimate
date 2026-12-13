@@ -4,7 +4,7 @@ title: Replace Side chat with Threads
 status: In progress
 assignee: []
 created_date: '2026-12-12T00:55:44Z'
-updated_date: '2026-12-13T22:26:48Z'
+updated_date: '2026-12-13T22:32:02Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -368,6 +368,16 @@ Asked on the landing gate's findings; answered by the user.
 **Criterion 7, coding tree.** The user accepted the evidence as it stands: the tree's branch row calls the same `UnderRow` component that the ordinary list, the pinned list and the In flight list prove in web tests, and the preview shows the ordinary and pinned rows. The limit is recorded in criterion 7 above: a static render always draws the tree's collapsed Earlier section closed, so no fast test reaches that row without changing the section's behaviour.
 
 Both decisions were made on an answer card in #191521; neither is the agent's own.
+
+### Merge with ulti-agent-main
+
+The first landing attempt conflicted in `extensions/coding-workflow/README.md` and `extensions/coding-workflow/refs.ts`: `ulti-agent-main` had added `title` and `isolated` to `startBranch` while this branch ran. `8b49efc47` merges `ulti-agent-main` (at `3eb75dc25`) into the branch and keeps both: main's two new arguments and their text, and this branch's thread wording in place of the side-chat clause (`refs.ts:34-44`, `README.md:55-63`). `start.ts` and `branch.ts` merged without a conflict and keep `const id = value as ConversationId` and `const from = api.conversationId`.
+
+Verified after the merge: `pnpm check` passes; `node scripts/deps.ts` reports 58 extensions and no cycle; `npx vp test extensions/threads/ extensions/sidebar/ extensions/coding-workflow/ test/web/` = 116 files, 562 tests passed; the e2e case run again, `-t "thread as its own starter"` = 1 passed, 12 skipped.
+
+Review, #200173, range c5d55edfd..8b49efc47: APPROVED. Three P3 notes: the `starterFor` comment still says "a top-level conversation" although a thread is accepted (`start.ts:39-42`, wording older than the merge); the merge commit message does not name the hand resolution; the Branch composer paragraph in the README omits `title?` and `isolated?` (drift from main's own commit). None blocks, and the first two would need a new commit and another review round for a wording change.
+
+The tip is `8b49efc47`, and every review above ends at or after the code it covers.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
