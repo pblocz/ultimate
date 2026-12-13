@@ -18,7 +18,6 @@ import {
   useTranscript,
   useUiState,
   useUltimate,
-  useViewport,
 } from '@/sdk'
 import type { ComposerMode } from '@/sdk'
 import { store } from '@/sdk/client'
@@ -174,7 +173,6 @@ function ThreadPanel() {
   const [open, setOpen] = useOpenThread()
   const conversations = useConversations()
   const actions = useUltimate()
-  const phone = useViewport() === 'phone'
   const thread = conversations.find((conversation) => conversation.id === open)
   if (open === null || thread === undefined)
     return (
@@ -214,7 +212,7 @@ function ThreadPanel() {
         </button>
       </header>
       <ConversationScope id={open}>
-        <Conversation variant={phone ? 'dock' : 'main'} />
+        <Conversation />
       </ConversationScope>
     </div>
   )
