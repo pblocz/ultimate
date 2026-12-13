@@ -4,7 +4,7 @@ title: Track each landing audit conversation and commit on its Backlog task
 status: To implement
 assignee: []
 created_date: '2026-12-13T02:24:32Z'
-updated_date: '2026-12-13T03:26:51Z'
+updated_date: '2026-12-13T03:26:58Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -140,7 +140,7 @@ flowchart LR
 
 ### Post-landing check
 
-open the landed task in the Backlog surface and read its Comments section: it shows the audit record. In the ledger checkout, `git log --format=%H <landing sha>` lists the record's commit.
+Open the landed task in the Backlog surface and read its Comments section: it shows the audit record. In the ledger checkout, `git log --format=%H <landing sha>` lists the record's commit.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
