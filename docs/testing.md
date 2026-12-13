@@ -1,5 +1,22 @@
 # Testing
 
+## Two suites
+
+The repository has two test suites. They run at different times, so they have different jobs.
+
+| Suite | Command | Files | When it runs |
+|---|---|---|---|
+| Fast | `pnpm test` | `test/**/*.test.ts`, `extensions/*/test/**/*.test.ts` | At each landing, and in the mutation check |
+| End-to-end (e2e) | `pnpm test:e2e` | `test/e2e/`, `extensions/*/test/e2e/` | Occasionally, as integration tests |
+
+The fast suite is the gate. The lander runs only `pnpm test`, and the mutation check (`pnpm test:mutation`) uses the
+same Vitest config. An e2e test does not run at landing, and the mutation check cannot see it. A change that only an
+e2e test covers has no landing gate, and its mutants report `no coverage`.
+
+Prove each behavior with a good fast test. Write an e2e test only when no fast test can prove the behavior: a real
+restart, isolation between servers, or a real external process. An e2e test is an integration check in addition to
+the fast tests. It is not the proof of an acceptance criterion.
+
 ## Fast tests
 
 Test the behavior at the smallest boundary that can prove the result. Call the function or action directly when
@@ -7,8 +24,13 @@ possible. Use temporary files for file behavior, a small test harness for state,
 
 Do not start a full Ultimate server by default. `fauxServer()` starts a real server in the test process. The model
 responses are scripted, but the server startup is real. Use at most one full server start per extension's fast
-suite. Keep that start for the critical path that needs real runtime behavior. Use `test/e2e/` for tests that must
-prove a restart or isolation between servers. Use a browser only when browser behavior is part of the check.
+suite. Keep that start for the critical path that needs real runtime behavior. Use a browser only when browser
+behavior is part of the check.
+
+Test a card, a row or a panel without a browser. Render the component with `renderToStaticMarkup` from
+`react-dom/server` in a fast test under `extensions/<name>/test/web/`, and assert the text or the attributes that
+the user sees. `extensions/backlog/test/web/card-marks.test.ts` is an example. Keep a browser for layout, focus,
+gestures and the look, and prove the look with a screenshot that the task names.
 
 `extensionHarness()` in `test/extension-harness.ts` opens the durable runtime and the real extension manager in the
 test process, without a Vite server or a web bundle. It reports the server's own system info, built by
@@ -60,7 +82,10 @@ The test list is required. The Vitest config includes every fast test, and the t
 `stryker.config.mjs` sets `vitest.related: false` because many tests reach the code through a fixture or the
 extension harness instead of importing it; such a test takes a few seconds per mutant, so keep the targets to the
 files the branch changed. A mutation run does not see a changed dependency, environment variable or snapshot:
-delete `reports/stryker-incremental.json` when one of those changed, so only the current targets run again.
+when one of those changed, add `--force` to the command, so the current targets run again from no recorded result.
+
+The mutation check runs only the fast suite. If a changed source file shows `no coverage` everywhere and only an e2e
+test reaches it, the branch is missing its fast test. Write that test; do not skip the mutation check.
 
 Record three results in the commit message: the failing run, the passing run, and the mutation summary. A branch
 with no failing run has no evidence that its test checks the change.

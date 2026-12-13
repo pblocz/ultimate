@@ -3,9 +3,11 @@ id: doc-2
 title: ULT-101 test performance
 type: other
 created_date: '2026-12-12T17:16:54Z'
-updated_date: '2026-12-12T17:29:25Z'
+updated_date: '2026-12-13T12:09:13Z'
 ---
 # ULT-101: fast-suite server starts and slow tests
+
+> **Correction (ULT-102):** ULT-102 later moved the two checks that this document says moved to `test/e2e/` back into the fast suite: `test/extension-styles.test.ts` and the onboarding restart checks. `test/e2e/extension-styles.test.ts` and `extensions/onboarding/test/e2e/` no longer exist. The e2e suite does not run at landing; see `docs/testing.md`.
 
 The fast suite (`pnpm test`) started a full Ultimate server, and often a source copy, in many files. Two lander
 attempts failed only on a 30 s timeout, first in `test/extension-styles.test.ts` and then in
