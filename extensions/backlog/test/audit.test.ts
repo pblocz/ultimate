@@ -614,6 +614,26 @@ describe('the record of a landing audit', () => {
     expect(await orphan.head()).toBe(head)
   })
 
+  it('keeps the commit that a verdict covered, and none for an answer without a verdict', async () => {
+    const f = await film()
+    const passed = await audit(f)
+    expect(await passed.run()).toEqual({ result: 'passed' })
+    // The conversation covers the commit its verdict audited: a later submit of the branch compares from it.
+    expect(passed.covered).toEqual([
+      { conversationId: 5, audit: 41, commit: passed.gate.tip.slice(0, 7) },
+    ])
+
+    // An answer the parser rejected gives no verdict, so it leaves the last covered commit in place.
+    const unparsed = await audit(f, { answer: 'All criteria are met.' })
+    await expect(unparsed.run()).rejects.toThrow('The audit answer has no fenced JSON block')
+    expect(unparsed.covered).toEqual([])
+
+    // An audit that never answered gives no verdict either.
+    const unanswered = await audit(f, { answer: new NoAnswer(42 as ConversationId) })
+    await expect(unanswered.run()).rejects.toThrow('Task audit #42 ended without an answer.')
+    expect(unanswered.covered).toEqual([])
+  })
+
   it('does not repeat a record', async () => {
     const f = await film()
     const first = await audit(f)
@@ -640,6 +660,51 @@ describe('the record of a landing audit', () => {
       `Landing audit #41 checked ${commit}: passed.`,
       `Landing audit #42 checked ${commit}: passed.`,
     ])
+  })
+
+  it('records the verdict of a commit after its technical record', async () => {
+    const f = await film()
+    // The branch retries a commit whose audit ended without a verdict: the verdict follows the technical record.
+    const failed = await audit(f, { answer: 'All criteria are met.' })
+    await expect(failed.run()).rejects.toThrow('The audit answer has no fenced JSON block')
+    const verdict = await audit(f, { answer: answer({}) })
+    expect(await verdict.run()).toEqual({ result: 'passed' })
+    const commit = verdict.gate.tip.slice(0, 7)
+    expect(f.task.comments.map(({ body }) => body.split('\n')[0])).toEqual([
+      `Landing audit #41 checked ${commit}: technical error, no verdict.`,
+      `Landing audit #41 checked ${commit}: passed.`,
+    ])
+
+    // The verdict the task holds is the one it keeps: a second submit of the commit writes no third record.
+    expect((await audit(f, { answer: answer({}) }).then(({ run }) => run())).result).toBe('passed')
+    expect(f.task.comments).toHaveLength(2)
+
+    // An answer that gives no verdict after the task holds one writes nothing either: the verdict stands.
+    await expect((await audit(f, { answer: 'All criteria are met.' })).run()).rejects.toThrow(
+      'The audit answer has no fenced JSON block',
+    )
+    await expect(
+      (await audit(f, { answer: new NoAnswer(41 as ConversationId) })).run(),
+    ).rejects.toThrow('Task audit #41 ended without an answer.')
+    expect(f.task.comments).toHaveLength(2)
+  })
+
+  it('records one technical record for a commit, whichever way the audit ends', async () => {
+    const f = await film()
+    const unparsed = async () =>
+      expect((await audit(f, { answer: 'All criteria are met.' })).run()).rejects.toThrow(
+        'The audit answer has no fenced JSON block',
+      )
+
+    await unparsed()
+    // A second answer without a verdict writes nothing: the task holds the technical record of that commit.
+    await unparsed()
+    expect(f.task.comments).toHaveLength(1)
+    // An audit that never answers writes nothing either.
+    await expect(
+      (await audit(f, { answer: new NoAnswer(41 as ConversationId) })).run(),
+    ).rejects.toThrow('Task audit #41 ended without an answer.')
+    expect(f.task.comments).toHaveLength(1)
   })
 
   it('leaves the ledger as it was', async () => {

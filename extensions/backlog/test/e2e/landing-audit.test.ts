@@ -306,9 +306,6 @@ async function fixture(options: Parameters<typeof seedProject>[2] = {}) {
       .filter((item) => item.kind === 'pi.user')
       .map((entry) => textOf((entry.model?.[0] as { content?: unknown } | undefined)?.content))
 
-  /** The first input of audit conversation `id`. */
-  const firstInput = async (id: number) => (await inputs(id))[0]
-
   /** The notes left in branch `id`. */
   const notes = async (id: number) =>
     (await entriesOf(id))
@@ -362,7 +359,6 @@ async function fixture(options: Parameters<typeof seedProject>[2] = {}) {
     lastResult,
     audits,
     inputs,
-    firstInput,
     auditNotes: async (id: number) => (await notes(id)).filter((text) => text.startsWith('Task audit')),
     closeNotes,
     async waitForCloseNote(id: number) {
@@ -487,16 +483,16 @@ it('blocks by code a task out of progress, archived or missing, and committed fi
   const before = await f.audits()
   expect(before).toHaveLength(1)
 
-  // Criterion 8: a submit starts one audit, from `landing-audit`, on the `fast` family.
+  // Criterion 8: a submit goes to the branch's one audit, from `landing-audit`, on the `fast` family.
   await rm(join(other.cwd, 'scratch.txt'))
   const tip = await git(other.cwd, 'rev-parse', 'HEAD')
   expect(await f.submit(other.id)).toContain('Landed')
-  // The submit goes to the conversation that the earlier gate run started for this branch.
-  const [audit, ...more] = await f.audits()
-  expect(more).toEqual([])
+  // The submit reaches the conversation that the earlier gate run of this branch started.
+  expect(await f.audits()).toEqual(before)
+  const [audit] = before
   expect(await f.family(audit)).toBe('fast')
-  // Criterion 9: the first input names the task, the ledger, the worktree, the target, the tip and the divergence.
-  const input = await f.firstInput(audit)
+  // Criterion 9: the input names the task, the ledger, the worktree, the target, the tip and the divergence.
+  const input = (await f.inputs(audit))[1]
   expect(input).toContain('Task: "TASK-3"')
   expect(input).toContain(
     `Ledger folder: ${JSON.stringify(await realpath(join(f.projectRoot, 'planning/backlog')))}`,

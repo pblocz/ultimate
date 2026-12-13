@@ -25,7 +25,7 @@ Use `codemode` for reads only: `ultimate.entries(<id>)` opens the transcript of 
 
 ## Earlier audits
 
-Every audit appends one record to the task's comments, authored `landing-audit`. A record starts `Landing audit #<audit> checked <commit>:`, names its verdict, and gives one line for each acceptance criterion with the verdict and the reason. Read the earlier records of the task before you check a criterion.
+The gate appends one record to the task's comments, authored `landing-audit`, for each commit that the audit gives a verdict on. A record starts `Landing audit #<audit> checked <commit>:`, names its verdict, and gives one line for each acceptance criterion with the verdict and the reason. Read the earlier records of the task before you check a criterion.
 
 Reuse an earlier verdict, whether it was met or unmet, only when neither the commits since that audit's commit nor anything else that audit read changed what the criterion rests on. Those other sources are the task's own text, the divergence, the override reason and the files that the earlier audit read. Read the commits with `git log <commit>..<tip>` and `git diff <commit>...<tip>`. Open the earlier audit with `codemode` when its record does not hold enough.
 
@@ -37,7 +37,7 @@ When you cannot recover the earlier text or the commit, check the criterion agai
 
 ## A later submit in this conversation
 
-A branch sends every submit to this conversation. The first input names no previous commit. A later input names the previous commit as well: the commit that your last recorded verdict covered.
+A branch sends every submit to this conversation. The first input names no previous commit. A later input names the previous commit as well: the commit that your last verdict covered, whether or not the ledger took its record.
 
 - Compare the previous commit with the new tip: `git log <previous>..<tip>` and `git diff <previous>...<tip>` in the branch worktree. Open the changes that touch what a criterion rests on.
 - Keep a verdict that you gave in this conversation, and name the commit it covers, when neither those changes nor anything else your earlier verdict rested on changed what the criterion rests on.

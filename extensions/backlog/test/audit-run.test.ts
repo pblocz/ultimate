@@ -212,7 +212,8 @@ it('sends a second submit of a branch to the conversation of the first', async (
   // One audit conversation, which took both inputs, and one child for the branch whose audit it is.
   expect(f.inputs.map(({ audit }) => audit)).toEqual([901, 901])
   expect(f.created).toEqual([901])
-  // The later submit writes the commit that its verdict covered, and starts nothing.
+  // The later submit opens the record once, to keep the commit that its verdict covered. It does not open it again to
+  // look for a conversation to start.
   expect(f.writes() - first).toBe(1)
 })
 

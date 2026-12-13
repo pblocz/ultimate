@@ -151,6 +151,8 @@ export type AuditRecord = {
   commit: string
   /** The comment: its first line is the header, then one line for each criterion or each extra file. */
   text: string
+  /** Whether the answer gave a verdict, which the task keeps after a technical record of the same commit. */
+  verdict: boolean
 }
 
 /** The audit ended without an answer: the gate records a technical error for it. */
@@ -479,11 +481,17 @@ export function auditGate(host: ExtensionHost, sources: AuditSources): LandingGa
         `The branch worktree has uncommitted changes in files that the submit commits: ${dirty.join(', ')}. Commit or revert them, then submit again.`,
       )
     const commit = gate.tip.slice(0, 7)
-    // A record that the task already holds is this submission's: a gate run after a restart appends no second one.
-    const recorded = (audit: number) =>
-      task.comments.some(({ body }) => body.startsWith(recordHeader(audit, commit)))
+    // A record that the task already holds for this audit and commit is this submission's: a gate run after a restart
+    // appends no second one, and a second submit of the commit keeps the verdict that the task holds. A technical record
+    // gives no verdict, so the verdict of that commit is recorded after it.
+    const recorded = ({ audit, verdict }: AuditRecord) =>
+      task.comments.some(
+        ({ body }) =>
+          body.startsWith(recordHeader(audit, commit)) &&
+          (!verdict || !body.startsWith(technicalRecordText(audit, commit))),
+      )
     const record = async (input: AuditRecord) => {
-      if (recorded(input.audit)) return
+      if (recorded(input)) return
       try {
         await sources.record(input, gate.signal)
       } catch (error) {
@@ -519,6 +527,7 @@ export function auditGate(host: ExtensionHost, sources: AuditSources): LandingGa
           audit: error.audit,
           commit,
           text: technicalRecordText(error.audit, commit),
+          verdict: false,
         })
       throw error
     }
@@ -536,6 +545,7 @@ export function auditGate(host: ExtensionHost, sources: AuditSources): LandingGa
         audit,
         commit,
         text: technicalRecordText(audit, commit),
+        verdict: false,
       })
       throw new Error(`Task audit #${audit}: ${(error as Error).message}`, { cause: error })
     }
@@ -546,6 +556,7 @@ export function auditGate(host: ExtensionHost, sources: AuditSources): LandingGa
       audit,
       commit,
       text: auditRecordText({ audit, commit, verdict, decided }),
+      verdict: true,
     })
     // The verdict covers this commit, so the next submit of the branch compares from it. An answer that gives no verdict
     // proved nothing about the work and leaves the commit of the last verdict in place.
