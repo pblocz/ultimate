@@ -40,9 +40,9 @@ import {
   emptyMessages,
   stateTone,
   stateWord,
-  waitingOnUser,
 } from '@ultimate/ext/messages/ui.tsx'
 import type { ConversationState } from '@ultimate/ext/messages/ui.tsx'
+import type { MessagesData } from '@ultimate/ext/messages/refs.ts'
 import { InFlight, inFlight, stillOpen } from './root.tsx'
 import type { Flight } from './root.tsx'
 import { Landed, useLandings } from './landed.tsx'
@@ -166,12 +166,11 @@ const pinned = (conversation: ConversationSummary, standing: ReadonlySet<number>
 /** The project tree, with owned subagents under each row and earlier/concluded work at the bottom. */
 export function Conversations() {
   const ultimateId = useCoordinator()?.id
-  const waiting = waitingOnUser(useDocOf(1, MessagesDoc) ?? emptyMessages)
   return (
     <Provided input={null} point={ParkedRuns}>
       {(parked) => (
         <AllProvided input={ultimateId} point={Unlisted}>
-          {(sets) => <Tree parked={parked ?? none} unlisted={sets} waiting={waiting} />}
+          {(sets) => <Tree parked={parked ?? none} unlisted={sets} />}
         </AllProvided>
       )}
     </Provided>
@@ -179,13 +178,37 @@ export function Conversations() {
 }
 const none: ReadonlySet<number> = new Set()
 
-/** The tree, with how many messages and answers wait on the user for @ultimate's row. */
+/**
+ * A standing row's state: @ultimate is the primary conversation, and a row that has no conversation yet asked no card
+ * with the user, so it idles. `runStates` is each conversation's run state, as the overview keeps it.
+ */
+export const standingStateOf =
+  (
+    ultimateId: number | undefined,
+    runStates: ReturnType<typeof useOverview>,
+    parked: ReadonlySet<number>,
+    log: MessagesData,
+  ) =>
+  (conversation: { id: number } | undefined, busy: boolean): ConversationState => {
+    if (!conversation) return 'idle'
+    return conversationState(
+      {
+        id: conversation.id,
+        kind: conversation.id === ultimateId ? 'primary' : 'other',
+        runState: runStates[conversation.id]?.runState,
+        busy,
+        parked: parked.has(conversation.id),
+        primary: ultimateId,
+      },
+      log,
+    )
+  }
+
+/** The tree of the project's conversations. */
 function Tree({
-  waiting,
   parked,
   unlisted,
 }: {
-  waiting: number
   parked: ReadonlySet<number>
   /** Each provider's conversations no section lists. */
   unlisted: readonly ReadonlySet<number>[]
@@ -303,26 +326,7 @@ function Tree({
     }
     await setConclude(id, conclude)
   }
-  /** A standing conversation's state word; @ultimate without a conversation yet waits or idles on the user's queue. */
-  const stateOf = (
-    conversation: ConversationSummary | undefined,
-    busy: boolean,
-  ): ConversationState => {
-    if (!conversation) return waiting > 0 ? 'waits' : 'idle'
-    const isUltimate =
-      coordinator !== undefined && (conversation === undefined || conversation.id === ultimateId)
-    return conversationState(
-      {
-        id: conversation.id,
-        kind: isUltimate ? 'primary' : 'other',
-        runState: overview[conversation.id]?.runState,
-        busy,
-        parked: parked.has(conversation.id),
-        primary: ultimateId,
-      },
-      log,
-    )
-  }
+  const stateOf = standingStateOf(ultimateId, overview, parked, log)
   /** A lander's mark and word: green while a submission of its lands. */
   const landerSection = (conversation: ConversationSummary) => {
     const busy = working.has(conversation.id)

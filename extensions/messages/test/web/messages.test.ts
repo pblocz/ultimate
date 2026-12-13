@@ -382,11 +382,12 @@ describe('conversation state', () => {
     expect(conversationState({ ...primary, runState: 'queued' }, messagesLog())).toBe('working')
   })
 
-  it('waits on the user over working while any question to the user is open for the primary agent', () => {
-    // The bug: @ultimate's row and phone button said `working` and hid the questions branches had asked the user.
+  it("waits only on its own open question, never for another conversation's card", () => {
+    // The bug: @ultimate's row said `waits on you` for a card that a branch or a chat asked the user; the Inbox
+    // holds that card, and the count under @ultimate's row.
     const asked = messagesLog({ from: 5, to: 'user' }, { from: 6, to: 'user' })
-    const state = conversationState({ ...primary, busy: true }, asked)
-    expect(stateWord(state, waitingOnUser(asked))).toBe('2 waiting on you')
+    expect(conversationState({ ...primary, busy: true }, asked)).toBe('working')
+    expect(conversationState({ ...primary, runState: 'answered' }, asked)).toBe('idle')
     // A branch's question to @ultimate waits on it, not on the user.
     expect(conversationState({ ...primary, busy: true }, messagesLog({ from: 5, to: 2 }))).toBe(
       'working',
@@ -453,7 +454,7 @@ describe('conversation state', () => {
     expect(stateWord(conversationState(standing, messagesLog({ from: 7, to: 3 })))).toBe(
       'awaiting @ultimate',
     )
-    expect(stateWord('waits', 2)).toBe('2 waiting on you')
+    expect(stateWord('waits')).toBe('waits on you')
     expect(stateWord('failed')).toBe('failed')
     expect(stateWord('done')).toBe('done')
     expect(stateWord('idle')).toBe('idle')

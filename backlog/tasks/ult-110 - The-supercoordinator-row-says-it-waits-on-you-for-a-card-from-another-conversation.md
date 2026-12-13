@@ -3,10 +3,10 @@ id: ULT-110
 title: >-
   The supercoordinator row says it waits on you for a card from another
   conversation
-status: To implement
+status: Done
 assignee: []
 created_date: '2026-12-13T14:28:19Z'
-updated_date: '2026-12-13T14:49:23Z'
+updated_date: '2026-12-13T18:35:16Z'
 labels:
   - ui
   - sidebar
@@ -34,11 +34,11 @@ The intended result: the @ultimate row says `waits on you` only when @ultimate i
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Only @ultimate's own open question makes @ultimate's row `waits`; a card another conversation asked leaves it `working` while it works and `idle` when it does not. Check: one fast test in `extensions/messages/test/web/messages.test.ts` calls `conversationState` with `{id: 2, kind: 'primary', busy: true}` and a log holding two questions from conversations 5 and 6 to the user, and asserts `working`; with `runState: 'answered'` it asserts `idle`. Both assertions fail on the base revision, which returns `waits`.
-- [ ] #2 A branch keeps `waits on you` for its own open question, also while it works, and never for another conversation's card. Check: the assertions in `waits for a non-subagent question of its own, never for a subagent or an unrelated conversation` and `waits on the user over working while a branch has its own question open` pass unchanged before and after the change.
-- [ ] #3 The docs state the rule once: a conversation shows `waits on you` only for its own open question, and the Inbox row under @ultimate's carries the count. Check: `extensions/coding-workflow/README.md` (the @ultimate section and the state list), `extensions/inbox/README.md` (Sidebar), `extensions/questions/README.md` (Where open questions wait) and the `ConversationState` comment each say it, and none says that @ultimate waits for another conversation's card.
-- [ ] #4 In a running instance with a card open from a conversation that is not @ultimate, @ultimate's row is not amber and says `working` or `idle`, the asking conversation's row says `waits on you`, and the Inbox row under @ultimate's shows `Inbox · 1`. Check: a screenshot of the sidebar in that state.
-- [ ] #5 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 Only @ultimate's own open question makes @ultimate's row `waits`; a card another conversation asked leaves it `working` while it works and `idle` when it does not. Check: one fast test in `extensions/messages/test/web/messages.test.ts` calls `conversationState` with `{id: 2, kind: 'primary', busy: true}` and a log holding two questions from conversations 5 and 6 to the user, and asserts `working`; with `runState: 'answered'` it asserts `idle`. Both assertions fail on the base revision, which returns `waits`.
+- [x] #2 A branch keeps `waits on you` for its own open question, also while it works, and never for another conversation's card. Check: the assertions in `waits for a non-subagent question of its own, never for a subagent or an unrelated conversation` and `waits on the user over working while a branch has its own question open` pass unchanged before and after the change.
+- [x] #3 The docs state the rule once: a conversation shows `waits on you` only for its own open question, and the Inbox row under @ultimate's carries the count. Check: `extensions/coding-workflow/README.md` (the @ultimate section and the state list), `extensions/inbox/README.md` (Sidebar), `extensions/questions/README.md` (Where open questions wait) and the `ConversationState` comment each say it, and none says that @ultimate waits for another conversation's card.
+- [x] #4 In a running instance with a card open from a conversation that is not @ultimate, @ultimate's row is not amber and says `working` or `idle`, the asking conversation's row says `waits on you`, and the Inbox row under @ultimate's shows `Inbox · 1`. Check: a screenshot of the sidebar in that state.
+- [x] #5 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -144,4 +144,143 @@ Refinement review: the independent review was not run. The change sits in one pu
 - Is each test a fast test at the smallest boundary? Yes: `conversationState` is pure and the test runs in the messages extension's web suite.
 
 No finding needed a fix. One note, no change: criterion 4 is a look, so it is an observation and not a fast test, which the task template allows. `extensions/coding-workflow/sidebar.tsx` has no test file, so its before-first-input fallback is proved by the rule in criterion 1 and recorded in "Choices I made".
+
+### ULT-110 implementation, branch #185825
+
+#### Acceptance criteria evidence
+
+**1. Only @ultimate's own open question makes its row `waits` — MET.**
+Test `waits only on its own open question, never for another conversation's card` in `extensions/messages/test/web/messages.test.ts` (line 385). It calls `conversationState({ id: 2, kind: 'primary', busy: true }, asked)` with a log holding two questions from conversations 5 and 6 to the user and asserts `working`, then the same with `runState: 'answered'` and asserts `idle`.
+- Failing run on the base revision (66b3c3a32) with the new test and the old `conversationState`: `pnpm test extensions/messages/test/web/messages.test.ts -t "waits only on its own"` gives `expected 'waits' to be 'working'`; with the two assertions swapped, `expected 'waits' to be 'idle'`. Both assertions fail on the base revision.
+- Passing run after the change: the same command, 1 passed; `pnpm test extensions/messages/` 146 passed on b6cde5f6a.
+
+**2. A branch keeps `waits on you` for its own open question, never for another conversation's card — MET (regression).**
+The two tests the criterion names pass unchanged. On the base revision (`extensions/messages/data.tsx` from 66b3c3a32, the tip's test file, so both tests are identical to the tip): `pnpm test extensions/messages/test/web/messages.test.ts -t "waits for a non-subagent question of its own"` 1 passed, and `-t "waits on the user over working while a branch has its own question open"` 1 passed. On the tip both are in `pnpm test extensions/messages/`, 146 passed.
+
+**3. The docs state the rule once — MET.**
+- `extensions/coding-workflow/README.md`: the @ultimate section ("its row shows `working`, `idle` or an amber `waits on you` while @ultimate itself has a question open with you") and the state list ("any conversation but a subagent, and only for a question that it asked itself").
+- `extensions/inbox/README.md`: the Sidebar bullet ("@ultimate's own row says `waits on you` only for a card it asked itself; the row below carries the count of every open question").
+- `extensions/questions/README.md`: "Where open questions wait" ("the Inbox row under @ultimate's carries the count, and the row of the conversation that asked says `waits on you`").
+- The `ConversationState` comment in `extensions/messages/data.tsx`.
+`grep -rn "waits on you|waiting on you" --include='*.md' extensions/ docs/ web/` leaves no statement of the old rule.
+
+**4. Look — MET (observation).**
+Throwaway faux-server e2e (deleted after the run): `prepareFauxServer` on this worktree plus Playwright, opened @ultimate's conversation, clicked New conversation, and sent a prompt whose scripted answer called `ask_user` from that chat. Read from the page: @ultimate's row `U / ULTIMATE / @ultimate / idle` (grey, not amber), the chat's row `ask me / waits on you / now` (amber), the Inbox row `Inbox · 1 / oldest now`; no page errors. The screenshot is `backlog/assets/ult-110/sidebar-card-from-a-chat.png`, committed in the ledger checkout as 699c5a2c7. Command: `ULT_SHOTS=/tmp/ult110 pnpm test:e2e extensions/coding-workflow/test/e2e/shot-ult110.test.ts`.
+
+**5. A recorded code review — MET.** The Review sections below.
+
+#### Verification commands
+
+- `pnpm exec vp check --no-fmt extensions/coding-workflow/ extensions/messages/` passed; `node scripts/deps.ts` found no cycles.
+- `pnpm test extensions/coding-workflow/ extensions/messages/ extensions/system/ extensions/sidebar/ extensions/inbox/ extensions/questions/ extensions/supercoordinator/` 238 passed on c54088af9.
+- Final mutation run, changed line ranges only, `--force`, `--ignoreStatic`, both test files:
+  `pnpm test:mutation --force --mutate "extensions/messages/data.tsx:58-59,extensions/messages/data.tsx:71-73,extensions/coding-workflow/sidebar.tsx:181-207,extensions/coding-workflow/sidebar.tsx:329-329" --testFiles "extensions/messages/test/web/messages.test.ts,extensions/coding-workflow/test/web/standing-state.test.ts" --ignoreStatic`
+  - `extensions/messages/data.tsx` 24 killed, 0 survived, 0 no coverage. `extensions/messages/test/web/messages.test.ts` detects all of them, the two new assertions included.
+  - `extensions/coding-workflow/sidebar.tsx` 7 killed, 5 survived, 0 no coverage. The five are equivalent, on `kind: conversation.id === ultimateId ? 'primary' : 'other'`: after this change `conversationState` waits for the same thing for `primary` and `other`, and only tests whether the kind is `subagent`, so no test can tell them apart. `extensions/coding-workflow/test/web/standing-state.test.ts` detects the rest.
+  - The helper call in the tree, `const stateOf = standingStateOf(ultimateId, overview, parked, log)` (`sidebar.tsx:329`), generates no mutants and is not exercised by a test. Its four values are the hooks' own, and the rule it binds is covered in `standing-state.test.ts`; the rendered result is what the criterion 4 observation shows.
+
+#### Drift from the approved plan
+
+1. **New test file and the exported helper.** `extensions/coding-workflow/test/web/standing-state.test.ts`, and the sidebar's standing-row rule moved out of the component into `export const standingStateOf` in `extensions/coding-workflow/sidebar.tsx`. Why: the plan assumed that file has no test file, but the mutation policy needs a fast test for each changed line, and the rule is now reachable without rendering the whole tree (a render of `Conversations` needs about thirty exports of the browser-only `@/sdk` mocked). User decision: **approved**, "Approve the test file", on the branch's card in this conversation (message 2068). The reviewer accepted the shape.
+2. **`extensions/messages/ui.tsx` came back to the base revision.** It briefly exported the `MessagesData` type. The helper takes that type from `@ultimate/ext/messages/refs.ts`, as `extensions/sidebar/row.tsx` already does (16e2adaee).
+3. **`extensions/system/web.tsx`:** only the `useStates` comment changed, as planned.
+4. **`stateWord`:** the `waiting` count parameter went as planned, and the test `says every state in a word, so a standing row or lane never falls back to idle` now asserts `stateWord('waits')` → `waits on you` instead of the count form.
+5. **Criterion 4's route:** no `instance` extension is offered in this installation, so the check used the plan's fallback, a throwaway faux-server e2e with Playwright, removed after the run.
+
+#### Not done, for you to decide
+
+`conversationState` still accepts `kind: 'primary'`, which after this change behaves exactly like `'other'`: the five equivalent mutants on `sidebar.tsx:197` and the `? 'primary' : 'other'` expressions in `extensions/coding-workflow/sidebar.tsx` and `extensions/system/web.tsx` exist only for it. Removing it from the union is a small change to messages' contract and to both callers, and I did not make it because it changes a shared type beyond this task. Suggest a task if you want it.
+
+#### Review, #187918, range 66b3c3a32..b6cde5f6a: NEEDS CHANGES
+
+- [P2] Mutation evidence did not prove the change, `extensions/coding-workflow/sidebar.tsx:334` and `extensions/messages/data.tsx:58`: fixed. The printed survivors mixed results from earlier runs in `reports/mutation.json` and the incremental file; I deleted both, reran with `--force` and the changed line ranges only, and the numbers are in the mutation run above.
+- [P2] Criterion 2 lacked a base pass, `extensions/messages/test/web/messages.test.ts:405`: fixed, recorded in criterion 2.
+- [P2] Criterion 4's screenshot was not inspectable: fixed, committed as 699c5a2c7 in the ledger checkout.
+- [P2] Two files outside the approved list, `extensions/messages/ui.tsx:17` and the new test file: fixed. `ui.tsx` is back at the base revision; the test file stays with the user's approval.
+- [P3] Count wording not exact, `extensions/messages/data.tsx:23` and `extensions/inbox/README.md:29`: fixed in 44116124c.
+Decisions: the user approved the test file and the exported helper on this conversation's card (message 2068).
+
+#### Review follow-up, #187918, range b6cde5f6a..44116124c: NEEDS CHANGES
+
+- [P2] Mutation targets wrong: a repeated `--mutate` option replaces the earlier value, and each target needs its full path and start-to-end lines: fixed, one comma-separated value per option, targets taken from the diff.
+- [P2] The scope approval was not in the task record: fixed, recorded above.
+Earlier findings: criterion 2, criterion 4 and the count wording confirmed fixed.
+
+#### Review follow-up, #187918, range 44116124c..c54088af9: NEEDS CHANGES (record only, no code change)
+
+- [P2] The recorded command named `sidebar.tsx:338-338` instead of the helper call at 329: fixed in the final mutation run above, which uses the diff's ranges including `sidebar.tsx:329-329`. That call generates no mutants; the record says so and claims no coverage for it.
+- [P2] The scope record was missing: added above.
+Earlier findings: the reviewer confirmed the five survivors at `sidebar.tsx:197` are equivalent and stated that a full `Conversations` render test is not required.
+
+#### Final review, #187918, tip c54088af9: APPROVED
+
+Total review coverage 66b3c3a32..c54088af9. The reviewer confirmed as fixed: the mutation evidence (corrected targets, no coverage claimed for the helper call at `sidebar.tsx:329`, the five survivors equivalent), criterion 2's base pass, criterion 4's screenshot, the scope record, and the Inbox count wording. Blocking findings: none. Non-blocking findings: none.
+
+#### Criterion 4 evidence, the sidebar with a chat's card open
+
+![The sidebar: @ultimate's row idle in grey, the amber Inbox · 1 row under it, and the chat's row `waits on you`](../assets/ult-110/sidebar-card-from-a-chat.png)
+
+Landed audit finding (backlog.audit, task audit #188671): the notes named the file without an image link. Fixed here; the file is committed in the ledger checkout as 699c5a2c7.
+
+#### Final review follow-up, #187918, range c54088af9..3c259252f: APPROVED
+
+Formatting only (`vp check --fix` rewrapped one `standingStateOf(...)` call in the new test file). Total review coverage 66b3c3a32..3c259252f. No blocking or non-blocking findings. `pnpm check` passes on the tip: format, lint, type check, the dependency graph and the Pi couplings.
+
+Landed audit findings, both fixed before this submission:
+- backlog.audit (task audit #188671): criterion 4 named the screenshot without a Markdown image link. Fixed: the evidence section above carries `![…](../assets/ult-110/sidebar-card-from-a-chat.png)`.
+- The lander's check stage: the new test file was not formatted (`vp check` reported formatting issues). Fixed in 3c259252f, and the whole `pnpm check` passes on that tip.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-13T18:28:08Z
+
+---
+
+Landing audit #188671 checked c54088a: blocked.
+- Criterion 1: met. Test `waits only on its own open question, never for another conversation's card` (messages.test.ts:385) calls `conversationState` with `{id: 2, kind: 'primary', busy: true}` and two questions from conversations 5 and 6 to the user, and asserts `working`; with `runState: 'answered'` it asserts `idle`. Commit b6cde5f6a records both failing on base 66b3c3a32 with `waits`, and `pnpm test extensions/messages/` passing with 146 tests.
+- Criterion 2: met. The two named tests at messages.test.ts:405 and :415 are unchanged in the diff, and commit b6cde5f6a records both passing on base 66b3c3a32 and in the 146-passed run on the tip.
+- Criterion 3: met. At the tip, extensions/coding-workflow/README.md (the @ultimate section and the state list), extensions/inbox/README.md (the Sidebar bullet), extensions/questions/README.md (Where open questions wait) and the `ConversationState` comment each state the own-question rule; a search of extensions/, docs/ and web/ leaves no statement that @ultimate waits for another conversation's card.
+- Criterion 4: unmet. The notes name `backlog/assets/ult-110/sidebar-card-from-a-chat.png` in inline code and its ledger commit 699c5a2c7. I read the file and it shows @ultimate's row `idle` grey, `Inbox · 1`, and the chat's row `waits on you` amber. The notes hold no Markdown image link for it, which a screenshot needs to be evidence in the notes.
+- Criterion 5: met. Review #187918 covers 66b3c3a32..b6cde5f6a, b6cde5f6a..44116124c and 44116124c..c54088af9, so the ranges end at the submitted tip. Each P0 to P2 finding has a result and the P3 is fixed in 44116124c. The final review at c54088af9 is APPROVED with no blocking finding.
+
+---
+
+author: landing-audit
+created: 2026-12-13T18:29:24Z
+
+---
+
+Landing audit #188825 checked c54088a: passed.
+- Criterion 1: met. Audit #188671 checked commit c54088a, which is this submit's tip c54088af9. The test `waits only on its own open question, never for another conversation's card` calls `conversationState` with `{id: 2, kind: 'primary', busy: true}` and two questions from conversations 5 and 6, and asserts `working` and then `idle`; commit b6cde5f6a records both failing on base 66b3c3a32 with `waits` and `pnpm test extensions/messages/` passing 146 tests. The commits, the test file and the function are unchanged since that audit.
+- Criterion 2: met. Audit #188671 checked commit c54088a. The two named tests are not in the diff, and commit b6cde5f6a records both passing on base 66b3c3a32 and in the 146-test run on the tip. The test file and the tip are unchanged since that audit.
+- Criterion 3: met. Audit #188671 checked commit c54088a. At the tip, `extensions/coding-workflow/README.md`, `extensions/inbox/README.md`, `extensions/questions/README.md` and the `ConversationState` comment each state the own-question rule, and a search of extensions/, docs/ and web/ leaves no statement that @ultimate waits for another conversation's card. Those files are unchanged since that audit: `git diff --name-only` against the tip names the same three READMEs and `extensions/messages/data.tsx`.
+- Criterion 4: met. The note `Criterion 4 evidence, the sidebar with a chat's card open` now holds the Markdown image link `../assets/ult-110/sidebar-card-from-a-chat.png`, which resolves to the ledger file committed as 699c5a2c7, and I read that image: @ultimate's row is `idle` in grey, the amber `Inbox · 1` row sits under it, and the chat's row reads `ask me / waits on you / now`. The divergence states that no `instance` extension is offered here, so the check used the faux-server e2e fallback that the task's Verification notes name.
+- Criterion 5: met. Audit #188671 checked commit c54088a, which is the tip. Review #187918 records the ranges 66b3c3a32..b6cde5f6a, b6cde5f6a..44116124c and 44116124c..c54088af9, so the coverage ends at the submitted tip, and its final round at c54088af9 is APPROVED with no blocking finding. Each P2 finding has a result: the mutation targets in the first two rounds, criterion 2's base pass, criterion 4's screenshot, the two files outside the list, and the scope record are each marked fixed, and the P3 count wording is fixed in 44116124c. The review sections are unchanged since that audit.
+
+---
+
+author: landing-audit
+created: 2026-12-13T18:32:07Z
+
+---
+
+Landing audit #188958 checked 3c25925: passed.
+- Criterion 1: met. Audit #188825 checked commit c54088af9. Commit 3c259252f only re-wraps a call in the new test file, so `extensions/messages/data.tsx` and `extensions/messages/test/web/messages.test.ts` are unchanged since that audit. I read them at the tip: the test `waits only on its own open question, never for another conversation's card` calls `conversationState({...primary, busy: true})` with `{id: 2, kind: 'primary'}` and questions from conversations 5 and 6, asserts `working`, then asserts `idle` with `runState: 'answered'`, and commit b6cde5f6a records both failing on base 66b3c3a32 with `waits`, and `pnpm test extensions/messages/` passing 146 tests.
+- Criterion 2: met. Audit #188825 checked commit c54088af9, and nothing since it changes the test file's two branch tests. I read the diff against ulti-agent-main: it changes only the replaced primary test and one `stateWord` line, so `waits for a non-subagent question of its own, never for a subagent or an unrelated conversation` and `waits on the user over working while a branch has its own question open` are unchanged, and commit b6cde5f6a records both passing on base 66b3c3a32 and in the 146-test run on the tip.
+- Criterion 3: met. Audit #188825 checked commit c54088af9, and the docs are unchanged since it. I read them at the tip: `extensions/coding-workflow/README.md` (the @ultimate section and the state list), `extensions/inbox/README.md` (the Sidebar bullet), `extensions/questions/README.md` (Where open questions wait) and the `ConversationState` comment in `extensions/messages/data.tsx` each state the own-question rule, and a search of extensions/, docs/ and web/ leaves no statement that @ultimate waits for another conversation's card.
+- Criterion 4: met. Audit #188825 checked commit c54088af9, and the notes section that holds the evidence and the image are unchanged since it: the only later notes addition is the final review follow-up section after them. The notes hold the Markdown image link `../assets/ult-110/sidebar-card-from-a-chat.png`, which resolves to the ledger file committed as 699c5a2c7. I read the image: @ultimate's row is `idle` in grey, the amber `Inbox · 1` row sits under it, and the asking chat's row reads `ask me / waits on you / now`. The divergence records that no `instance` extension is offered here, so the check used the faux-server e2e fallback of the task's Verification notes.
+- Criterion 5: met. Checked again because the notes gained a Review section after audit #188825. The sections are 66b3c3a32..b6cde5f6a, b6cde5f6a..44116124c, 44116124c..c54088af9 and c54088af9..3c259252f, so the coverage ends at the submitted tip 3c259252f, and 66b3c3a32 is the merge base with ulti-agent-main. Each P0 to P2 finding has a result: the mutation evidence, criterion 2's base pass, criterion 4's screenshot, the files outside the list and the scope record are fixed, and the Inbox count wording is fixed in 44116124c. The final round at c54088af9 is APPROVED, and the follow-up at 3c259252f is APPROVED with no finding.
+
+---
+<!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as c952026debbe93d81f350d6056869c44befb4a60 on ulti-agent-main (#24069), 6 commits.
+
+The change makes `conversationState` return `waits` only for a conversation's own open question, for @ultimate as for any other non-subagent conversation. The standing-row rule moved into an exported `standingStateOf` with a new fast test file, which the task notes record as approved. A new fast test proves that another conversation's card leaves @ultimate `working` or `idle`, both assertions failing on the base revision; the two branch tests are unchanged and pass before and after; the three READMEs, the `useStates` comment and the `ConversationState` comment state the new rule; a sidebar screenshot from a faux-server e2e shows @ultimate `idle`, `Inbox · 1` under it and the asking chat's row `waits on you`; and a recorded review covers the merge base to the submitted tip and is approved. Limits: the `kind: 'primary'` variant now behaves like `other`, and the helper call in the sidebar tree is covered by the rule test and the screenshot, not by a render test.
+<!-- SECTION:FINAL_SUMMARY:END -->

@@ -189,10 +189,10 @@ which brings the Agent surface back; beside Memory no conversation row is highli
 is.
 
 @ultimate has its own section below the project: its row shows `working`, `idle` or an amber
-`N waiting on you` (reply-enabled messages to you still waiting on your answer, plus one for its current final
-answer when that asks you questions), and the age of its latest
-message. Clicking it opens @ultimate on the Agent surface through `subagents.openCoordinator`, also before
-its conversation exists. Below it, an Agents group lists the lander first, then the other ownerless top-level
+`waits on you` while @ultimate itself has a question open with you, and the age of its latest
+message. A question that another conversation asked does not colour this row: the row of the conversation that asked
+says `waits on you`, and the Inbox row below counts every open question. Clicking it opens @ultimate on the Agent
+surface through `subagents.openCoordinator`, also before its conversation exists. Below it, an Agents group lists the lander first, then the other ownerless top-level
 conversations that the `Standing` document points to, by ID. The `agent` label alone does not pin a row: after
 **Clear conversation** the old conversation keeps the label and moves to Earlier. These rows are never concluded or
 hidden and show no summary or feature. A lander has its own two-line row (`lander.tsx`): its mark, `Lander` and the
@@ -203,7 +203,8 @@ its mark's dot pulses in the same green; otherwise it keeps the state's colour. 
 and the age. Their menu only compacts the context; they are never renamed, cleared or concluded.
 
 `supercoordinator` adds the desktop title bar's ULTIMATE wordmark (`titlebar.brand`), which opens @ultimate.
-The sidebar has the @ultimate row and the Inbox row. The @ultimate row turns amber when questions wait, and the Inbox row shows the count.
+The sidebar has the @ultimate row and the Inbox row. The @ultimate row turns amber while @ultimate itself has a
+question open, and the Inbox row shows the count of every open question.
 On a phone, the **Views** button also shows the dot and count when questions wait, and a green `bg-success` dot at the
 top-right of its grid icon for a landing: it pulses (`animate-pulse-dot`) while a submission lands, and stays fixed for
 a landing since the user last opened the phone's sidebar. Opening that sidebar counts every landing as seen and clears
@@ -263,7 +264,8 @@ lagging title/timestamp list.
 A solid purple dot means an unread reply, not ongoing work; only the pulsing dot means working.
 
 Every row reads one state from messages’ `conversationState`, the same the System surface shows: working;
-**waits on you** (@ultimate or a branch with an open question to the user);
+**waits on you** (any conversation but a subagent, and only for a question that it asked itself: a branch keeps it
+while it works, and a card that another conversation asked stays on that conversation's row and in the Inbox);
 **awaiting @ultimate** (amber question mark, never on a subagent: an open reply-expected message the conversation sent
 the primary agent); **done** (green check, subagents only: it answered, and its answer went to its parent);
 **failed** (red cross: its latest input ended unanswered); else idle. Working includes queued input. Standing rows,

@@ -21,6 +21,20 @@ If a shared service needs an optional contribution, it defines an **extension po
 
 The same separation applies to channels. A channel owns how it receives and delivers messages. It calls `ChannelHost` to use the shared conversation runtime instead of starting its own agent runner.
 
+## The agentic flow and the coding flow
+
+The optional extensions sit in two flows. The agentic flow is how agents work together: conversations, delegation, branches, messages, questions, memory, the standing agent, automations and the watchdog. The coding flow is how agents change code: Git checkouts and landings (`workspaces`), the user's repositories (`project-git`), the ledger (`backlog`) and coding practice (`coding-workflow`).
+
+The coding flow depends on the agentic flow. The agentic flow never depends on the coding flow. This rule keeps branches, messages and memory available in a project without Git. If an agentic extension needs a coding contribution, it declares an extension point, and the coding extension fills it. For example, `lineage` asks for isolation through `ultimate.persona-application`, and `workspaces` fills that point.
+
+Each extension has one concern. If an extension holds two concerns, move one of them to its own owner. If two extensions hold the same concern, fuse them.
+
+Current exceptions, removed by [ULT-116](../../backlog/tasks/ult-116%20-%20Give-each-extension-one-concern-split-the-agentic-flow-from-the-coding-flow.md):
+
+- `lineage` imports `SubmissionLanded` from `workspaces` and `githubRepo` from the `project-git` support package (ULT-116.2).
+- `supercoordinator` imports `BranchStarter` from `coding-workflow` (ULT-116.3).
+- `watchdog` reads the lander queue and the `workspaces.branches` point (ULT-116.4).
+
 ## One record of work
 
 Backlog is the only record of work. A task in the Backlog ledger holds the approved scope, the plan of the work and its evidence. A branch links to its task with the `task` setting, and the landing gate compares the branch against that task. The fork keeps no second ledger: work recorded in two places goes out of step, and no reader can tell which copy is current. A feature that tracks work therefore adds a view or a policy over the Backlog service, and never a second store of the same work.
