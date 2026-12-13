@@ -4,7 +4,7 @@ title: Send each new submit of a branch to the same landing audit
 status: In progress
 assignee: []
 created_date: '2026-12-13T16:56:33Z'
-updated_date: '2026-12-13T22:29:50Z'
+updated_date: '2026-12-13T22:29:57Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -170,4 +170,9 @@ Decisions: the user chose option a on both questions of card 183: a verdict foll
 Review follow-up, #32993, range e1cb4a21..3bd168e1: APPROVED. Both P2 findings fixed; the P3 findings fixed, withdrawn or kept with the reasons above.
 
 Review follow-up, #32993, range 3bd168e1..79d384f8: APPROVED. The last P3 is fixed. The three reviews cover 42c140d6a..79d384f8 with no open finding.
+
+Corrections to the notes above, from reading them back.
+
+- The drift bullet about the definition has one garbled sentence; it means only this: the definition's first paragraph now names the previous commit among the input's facts, and its "Earlier audits" section says that the gate writes one record for each commit it gives a verdict on. The definition has no other change, and nothing about a profile changed.
+- Criterion 6 cites the `backlog.audits` paragraph at `README.md:184`, not `:183`.
 <!-- SECTION:NOTES:END -->
