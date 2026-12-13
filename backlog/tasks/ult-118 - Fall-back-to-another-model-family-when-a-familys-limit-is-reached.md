@@ -4,6 +4,7 @@ title: Fall back to another model family when a family's limit is reached
 status: To refine
 assignee: []
 created_date: '2026-12-13T20:46:39Z'
+updated_date: '2026-12-13T20:59:31Z'
 labels:
   - models
   - agents
@@ -28,3 +29,9 @@ The idea came from the run of #117460 that stopped with `Codex error: The usage 
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+A second case of the same limit, today: the `refinement-review` agent, which runs on the `review` family, failed on a usage limit of its model during the refinement of ULT-113. The same definition then ran on `anthropic/claude-opus-5-5` with the same findings. That fallback was a manual switch of the agent, which is the case this task would make automatic.
+<!-- SECTION:NOTES:END -->
