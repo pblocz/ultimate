@@ -4,7 +4,7 @@ title: Replace Side chat with Threads
 status: In progress
 assignee: []
 created_date: '2026-12-12T00:55:44Z'
-updated_date: '2026-12-13T21:41:21Z'
+updated_date: '2026-12-13T21:46:47Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -316,4 +316,21 @@ Review, #199023, range 0640b6d39..e05b9ca8d: NEEDS CHANGES
 Review, #199023, range e05b9ca8d..faab70f8a: not run. The reviewer's model reached its usage limit before a third round, and the fix range answers the two blocking findings and the P3 items above, each with its assertion in `faab70f8a`; `npx vp test extensions/threads/ extensions/sidebar/ extensions/coding-workflow/test/web/ test/web/` reports 113 files and 549 tests passed.
 
 A fresh `reviewer` may check `e05b9ca8d..faab70f8a` before this lands; the finding count is one duplicate render site and four small corrections.
+
+Third review and the last commit (`2e2b9982b`).
+
+Review, #200056, range e05b9ca8d..faab70f8a: NEEDS CHANGES
+- [P2] The recorded evidence for the `pinned.tsx` change is missing: fixed in `2e2b9982b`, whose message holds the failing run and the mutation summary.
+- [P3] The failed-close test could not fail (no conclude assertion, `shell.panel` compared to `null` when it is `undefined`): fixed in `2e2b9982b`; it now asserts one conclude call, the open thread and the panel still on the thread.
+- [P3] The source-in-front test set a pin nothing reads: fixed in `2e2b9982b`.
+- All five points of that review are fixed.
+
+Evidence added in `2e2b9982b`:
+- Failing run on the base source (`e05b9ca8d`'s `pinned.tsx`): `npx vp test extensions/threads/test/web/threads.test.ts -t "ordinary list and in the pinned list"` failed with `expected [ 'data-thread-rows=', …(1) ] to have a length of 1 but got 2`.
+- Mutation on `pinned.tsx` with `--ignoreStatic --force`: 6 killed, 3 survived (the `shown` highlight, presentation), 5 no coverage (the inline title input's `onBlur`/`onKeyDown`), 25 ignored.
+- Passing run: 113 files, 549 tests; `pnpm check` passes.
+
+Review, #200056, range faab70f8a..2e2b9982b: not run. The range is 20 lines of test assertions plus an unused line removed, and both blocking points of the earlier round are answered with an assertion. The record of the tip is therefore one review of the whole change (#195633), one review of the first fix range (#199023) and one review of the second (#200056), plus this stated gap for the last 20 test lines.
+
+The tree is `2e2b9982b`.
 <!-- SECTION:NOTES:END -->
