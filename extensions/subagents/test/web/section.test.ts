@@ -173,8 +173,13 @@ it('shows each family with its model and thinking, the rows under it, and the pi
   expect(at('Summaries')).toBeGreaterThan(at('Default'))
   expect(at('Review')).toBeGreaterThan(at('Summaries'))
   expect(at('reviewer')).toBeGreaterThan(at('Review'))
-  expect(markup.slice(at('Default'), at('Review'))).not.toContain('reviewer')
-  expect(markup.slice(at('Review'), at('Own model'))).not.toContain('coordinator')
+  // Each family's bounded section holds its own definition and no other family's.
+  const defaultGroup = markup.slice(at('Default'), at('Review'))
+  const reviewGroup = markup.slice(at('Review'), at('Own model'))
+  expect(defaultGroup).toContain('coordinator')
+  expect(defaultGroup).not.toContain('reviewer')
+  expect(reviewGroup).toContain('reviewer')
+  expect(reviewGroup).not.toContain('coordinator')
   // A feature that pins a model of its own comes last, under its own heading.
   expect(at('Preview')).toBeGreaterThan(at('Review'))
   expect(at('Own model')).toBeGreaterThan(at('Review'))
@@ -222,4 +227,29 @@ it('opens the definition its row names', () => {
   expect(row, 'no coordinator row').toBeDefined()
   ;(row!.props.onClick as () => void)()
   expect(state.opened).toEqual(['coordinator'])
+})
+
+it('keeps a definition that pins its own model out of every family group', () => {
+  const pinned = (state.definitions as { definitions: unknown[] }).definitions
+  const before = state.definitions
+  ;(state.definitions as { definitions: unknown[] }).definitions = [
+    ...pinned,
+    {
+      name: 'designer',
+      description: 'A designer that pins its own model',
+      path: '/repo/agents/designer.md',
+      source: 'builtin',
+      model: { provider: 'faux', modelId: 'faux-9' },
+    },
+  ]
+  try {
+    const markup = renderToStaticMarkup(h(AgentsOverview))
+    const at = (text: string) => markup.indexOf(text)
+    // It sits after the pinned heading and inside no family's bounded section.
+    expect(at('designer')).toBeGreaterThan(at('Own model'))
+    expect(markup.slice(at('Default'), at('Review'))).not.toContain('designer')
+    expect(markup.slice(at('Review'), at('Own model'))).not.toContain('designer')
+  } finally {
+    state.definitions = before
+  }
 })
