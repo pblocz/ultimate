@@ -4,7 +4,7 @@ title: Shorten onboarding to Get ready
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:58:53Z'
-updated_date: '2026-12-13T04:19:11Z'
+updated_date: '2026-12-13T04:20:17Z'
 labels: []
 milestone: m-7
 dependencies:
@@ -212,5 +212,34 @@ Two passes of the `refinement-review` subagent. Each finding, its result, and th
 - What Continue opens without a standing @ultimate: no change. It leaves the view where it is and still records the run; it is a choice in the plan.
 - The parent repository's `docs/agent-core.md`: no change. It is a non-goal; the parent checkout records it after this lands.
 
-probe
+## Implementation, #176671
+
+Every criterion, with the evidence it names:
+
+1. Preview observation. A scratch server of this checkout (`node bin/ultimate.ts --port 4799` over a fresh `ULTIMATE_HOME`/`ULTIMATE_USER_HOME`), Chromium driven with `--disable-blink-features=AutomationControlled`, page reports `navigator.webdriver === false`. Get ready showed the title, "Two steps and Ultimate can start working in this folder.", the rows "Connect a model provider" (Manage) and "Choose a model" (gpt-6-astra, 272k context, Change), and Continue. No extension list, no other page. Screenshot `/tmp/playwright-cli/c176671-get-ready.png`.
+2. Same preview, Continue clicked. `<home>/user/.ultimate/onboarding.json` holds `{"firstRunDone": true}`. Newest entry per conversation, read through `api.history(id, 1000000)` for ids 1..70 before and after: 1, 26 and 44 held none before and after; @ultimate's new conversation 56 holds none; the keeper conversation gained only the event records `event.subagents.started` (the standing conversation, created by opening it) and `event.ui.navigated` (the move). No conversation received a user or assistant entry, and nothing was submitted to @ultimate. Focus after Continue: `document.activeElement.id === "composer-input"` in conversation 56. The criterion's wording "no conversation gains an entry" holds for conversation entries; the keeper's event log does record the creation and the move, which opening the conversation cannot avoid.
+3. `extensions/onboarding/test/onboarding.test.ts > registers no coding onboarding: no setup flow action and no setup tool`: `onboarding({}).tools` is `[]`, and `Object.keys(actions)` is the seven generic actions (adoptProjectSetup, decide, details, extensions, firstRunDone, setExtension, status).
+4. `extensions/onboarding/test/onboarding.test.ts > shows an undecided project's setup...`: the status object equals `{ firstRun, off, project, adds }` and `Object.keys(status)` equals that list, so the first-run extension lists are gone.
+5. `extensions/onboarding/test/trust.test.ts` (3 tests) and the switch assertions of `extensions/onboarding/test/web/onboarding.test.ts` pass with their assertions unchanged.
+6. Preview. Extensions panel: the `sounds` switch went `aria-checked` false to true, then "This project's setup" was chosen. After a reload, the panel's own actions read `status.project.decision === true` and `extensions` reports `sounds.enabled === true`.
+7. `extensions/onboarding/test/web/onboarding-statusline.test.ts`: an undecided project with `.ultimate/` shows "project setup" (rendered with an old dismissal record in the store); a decided project either way shows nothing; a project without `.ultimate/` shows nothing.
+8. Preview, project undecided, onboarding and @ultimate active: clicking the status line's **project setup** opened the Extensions panel ("Changes apply" present) and @ultimate's conversation 56 stayed at 0 entries.
+9. Preview: clicking **About this setup** expanded in place, showing the chips (coordinator, reviewer-architecture, reviewer-correctness, reviewer-simplicity, assess-outside-pr, measure-switch, preview-demo, trace-origin) and, behind **What's in it**, the project's `.ultimate/README.md` text ("This is Ultimate's own repository..." and "Ultimate plans, delegates, checks its"); conversation 56 stayed at 0 entries. Screenshot `/tmp/playwright-cli/c176671-about-desktop.png` at 1280x720, sent to the user for approval in this branch.
+10. `extensions/coding-workflow/test/web/onboarding-removed.test.ts`: the coding workflow facet has no composer, no commands, no entries, no status-line item and provides neither `onboarding.setup-workflow` nor `onboarding.setup-card`; the onboarding facet registers no tool renderer.
+11. `extensions/onboarding/test/web/setup-choice.test.ts`: a stored `onboarding.choice` entry rendered through the facet's registered renderer shows "Setup choice", the card and its summary, and no `<button`.
+12. `extensions/onboarding/test/onboarding-flow.test.ts > reads the project on the first input, writes one memory, and starts no setup flow`: the system prompt captured on @ultimate's first input contains the definition paragraph ("On the first input in a project, read its `README.md`, its `AGENTS.md` when it has one, and its repository layout, then write one `project-overview` memory...") and `project-overview`, and not `onboarding.choice`. The scripted model read README.md and AGENTS.md, wrote one memory (keys equal `['project-overview']`), and the keeper stayed empty.
+13. `test/profile-prompt.test.ts > gives the standing agent no setup tool and the host no coding onboarding skills`: the `ultimate` definition's tools exclude `setup`, and the discovered skills exclude how-ultimate-works, integrate-ultimate and adopt-ultimate-setup while keeping maintain-ultimate and ui-preview-round.
+14. `extensions/workspaces/test/registry.test.ts`: `Object.keys(actions)` has no `setupGit`, and the service `workspaceExtension` registers has no `setupGit` member while holding create, discard, doc, get, git, land, registerGate, release and submitting.
+15. Read `AGENTS.md`, `README.md`, `docs/settings.md`, `docs/extensions/core-tier.md`, `docs/extensions/renderers.md`, `extensions/onboarding/README.md`, `extensions/coding-workflow/README.md` and `extensions/workspaces/README.md`: each states the shortened first run, where project trust and the switches live, and the first-input reading. A repository search for `onboarding.start`, `walkthrough`, `Start here`, `setup card`, `setupGit`, `onboarding.workflow`, `onboarding.setup-workflow`, `onboarding.setup-card`, `onboarding.starts`, the `setup` tool and the three skill names leaves only preserved-history mentions and tests that assert the removal.
+
+Checks: `pnpm check` passes (format, lint, types, `node scripts/deps.ts` with `onboarding* -> models secrets subagents` and no cycles, `node scripts/pi-upstream.ts`). `pnpm test extensions/onboarding/` 17 passed, `extensions/workspaces/ extensions/coding-workflow/` 59 passed, `extensions/side-chat/` 25 passed, `test/profile-prompt.test.ts` 12 passed, `test/ultimate.test.ts` 17 passed alone (38s). The full `pnpm test` run has one failure: `test/ultimate.test.ts > refreshes primary instructions without resetting a chosen model or tool subset` hits its 30s limit while the whole suite runs in parallel (load average 12.5 on 8 cores, the suite takes 284s here); the same test passes in its own file run. It is unchanged by this task.
+
+## Drift from the approved plan
+
+- `setup-link.tsx` is deleted: the reminder is now a button in `web.tsx`, because it only opens the panel. `choices.tsx` keeps only `switchScope` (its `extensionOptions` and `offered` went with the first-run checkboxes). The chips moved from `pages.tsx` into `panel.tsx` as `ProjectContents`, since About this setup is their only user.
+- `onboarding/api.ts` is the core-tier marker alone, and `onboarding/ui.tsx` exports only `ExtensionDetails` (`mcp` uses it). `onboarded.ts` is deleted, so `test/web/landing.test.ts` lost its `onboarded` test: a file outside the plan's list, which only tested the removed helper.
+- `ChoiceEntry` (the `onboarding.choice` entry definition) is deleted: nothing writes one any more, and the kind stays a string in the facet's renderer.
+- Continue opens @ultimate through the coordinator's open action, which creates the standing conversation when the machine has none yet. On a fresh machine the conversation does not exist before a click, so criterion 2's "opens @ultimate's conversation" needed that creation. Without a standing coordinator the view stays where it is, as the plan says, and the run is recorded either way.
+- Tests outside the plan's file list that changed for the same removal: `extensions/side-chat/test/side-chat.test.ts` (its tracked-tool list drops `setup`), `test/web/landing.test.ts` (above), plus three new fast tests for criteria 3, 4, 7, 10, 11 and 14.
+- `extensions/coding-workflow/test/web/onboarding-removed.test.ts` mocks `@/sdk`, `@/sdk/client` and `@/sdk/reads`, because the real client reads `location` outside a browser.
 <!-- SECTION:NOTES:END -->
