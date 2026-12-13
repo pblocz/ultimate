@@ -29,6 +29,8 @@ export type TaskFacts = {
   automation?: string
   /** A tool call's tool name. */
   tool?: string
+  /** The command a `processes.run` task runs. */
+  command?: string
   /** A lander's source checkout. */
   source?: string
 }

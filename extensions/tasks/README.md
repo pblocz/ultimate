@@ -3,6 +3,7 @@ The live durable task graph in the right panel's Tasks tab, grouped by what the 
 - **Running:** each conversation with a turn, as a tree by owner (turn → tool calls → the conversations a task owns, such as subagents). Top-level conversations show their feature tag. Click a conversation to show it.
 - **Messages:** `board.delivery` tasks in plain words: "Delivering to", "Waiting on" (a reply-enabled message placed and not yet answered), "Delivered to", "Delivering the reply to", with the sender and the message's opening words; subagent reports and notify-when-done watches too.
 - **Landing**, **Scheduled** (automations and watchdog retries, with when they wake).
+- **Processes:** `processes.run` tasks, one row per running process named after its command, with its elapsed time. The row goes when the process ends.
 - **Background**, folded to a count: summaries, routing, notes and other chores. A blocked chore or one past ten minutes stays out of the fold.
 
 No row is named after the root conversation: work it owns (deliveries, automations) is the project's. Each row's hover shows the raw kind, id, phase and owner. Durations come from the task record's durable `startedAt` (warning colour after ten minutes, so a stuck task stands out). Names come from the `describe {ids}` action, which reads each task's input once (a message's ids and text, an automation's name, a tool's name, a lander's submission); an unknown kind shows its raw name in Background.

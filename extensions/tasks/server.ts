@@ -56,6 +56,8 @@ async function facts(host: ExtensionHost, tx: Tx, kind: string, input: Input): P
     }
     case 'ultimate.automation-conversation':
       return { automation: input?.name as string }
+    case 'processes.run':
+      return { command: input?.command as string }
     // Which submission it lands changes as it works the queue; the panel reads that from the live queue.
     case 'workspaces.lander':
       return { source: input?.source as string }

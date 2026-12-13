@@ -8,7 +8,13 @@ import type { TaskFacts } from './refs.ts'
 /** The root conversation: work it owns is the project's, never named after it. */
 const ROOT = 1
 
-export type Group = 'waiting' | 'running' | 'scheduled' | 'landing' | 'background'
+export type Group =
+  | 'waiting'
+  | 'running'
+  | 'scheduled'
+  | 'processes'
+  | 'landing'
+  | 'background'
 
 /** Groups in the order the panel shows them, with their headings. */
 export const groups: readonly { id: Group; title: string }[] = [
@@ -16,6 +22,7 @@ export const groups: readonly { id: Group; title: string }[] = [
   { id: 'waiting', title: 'Messages' },
   { id: 'landing', title: 'Landing' },
   { id: 'scheduled', title: 'Scheduled' },
+  { id: 'processes', title: 'Processes' },
   { id: 'background', title: 'Background' },
 ]
 
@@ -110,6 +117,9 @@ export function meaning(
       }
     case 'ultimate.automation-conversation':
       return { group: 'running', text: `Automation · ${facts?.automation ?? 'run'}` }
+    // A running process, named after its command: the row stands between the scheduled and the background work.
+    case 'processes.run':
+      return { group: 'processes', text: facts?.command ?? 'A process' }
     case 'watchdog.failure':
       if (phase === 'wait')
         return {
