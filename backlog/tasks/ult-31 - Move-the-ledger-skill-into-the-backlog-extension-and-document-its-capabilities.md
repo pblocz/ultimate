@@ -1,10 +1,10 @@
 ---
 id: ULT-31
 title: Move the ledger skill into the backlog extension and document its capabilities
-status: To refine
+status: Done
 assignee: []
 created_date: '2026-12-06T13:11:25Z'
-updated_date: '2026-12-09T19:40:25Z'
+updated_date: '2026-12-13T23:06:37Z'
 labels:
   - backlog
   - docs
@@ -28,10 +28,10 @@ The user's words: "update the ledger skill with the capabilities of the extensio
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -76,3 +76,9 @@ Questions for the user:
 
 Not checked: no claim was left untested except the skill-precedence claim above.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The ledger skill lives in the extension and names what the extension can do. The move landed with ULT-34.2 (`62a318d91`), and the project copy was removed in `/repo` commit `2e41a11`. The skill names the `backlog` tool with `create`, `edit` and `close`, the `board` and `task` reads, the `location` read, and the commit that each write makes; the last two came in `5ef0c6e89`. `extensions/backlog/README.md` documents the read actions, the location action and the commit of each write. `pnpm check` passes: 959 files, no warnings, lint errors or type errors.
+<!-- SECTION:FINAL_SUMMARY:END -->
