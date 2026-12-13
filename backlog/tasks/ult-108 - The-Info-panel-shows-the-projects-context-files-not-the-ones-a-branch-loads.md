@@ -4,7 +4,7 @@ title: The Info panel shows the project's context files, not the ones a branch l
 status: In progress
 assignee: []
 created_date: '2026-12-13T12:38:24Z'
-updated_date: '2026-12-13T15:42:28Z'
+updated_date: '2026-12-13T15:47:32Z'
 labels: []
 dependencies: []
 type: bug
@@ -154,6 +154,13 @@ Refinement review (independent, on the first draft; every finding resolved):
 - Files the change also reaches. Fixed: the onboarding tests, `test/extension-harness.ts`, `docs/testing.md` and the two e2e files are in the Files list.
 - A helper move to `lib/`. Fixed: withdrawn; the mapping stays in `server/system.ts` and the host answers the panel's shape, because the architecture page reserves `lib/` for helpers that no feature owns.
 - A prescribed new file for the sections and a prescribed dialog stub in criterion 7. Fixed: both are the implementer's choice.
+
+Scope change recorded for the implementation branch #19169, approved by the user in that branch: the plan's Files list was incomplete, and these files are part of the change. None of them changes behaviour or the result the user sees.
+- `extensions/subagents/server.ts` and `extensions/subagents/test/subagents.test.ts`: the Files list includes `server/extensions.ts`, and the task says the host's `skills(cwd)` must answer a folder's skills "as the browser lists them, with Pi's warnings". Pi's warnings come only from the loader's `diagnostics`, so `host.skills(cwd)` returns `{ skills, diagnostics }`. The subagents extension is the one other reader of that host method, so its action reads `.skills` and its test's fake hosts return the new shape.
+- `test/skills.test.ts`: it imported the loaded-skills-to-row mapping, which the plan placed in `server/system.ts`. An extension may not import `server/**` at runtime (`no-restricted-imports` in `vite.config.ts`), so the mapping moved into `extensions/prompt/server.ts`, the extension that answers it, and this core test imports it from its new owner.
+- `test/system-info.test.ts`: criterion 8 requires a fast test over `extensionHarness()` that asserts the system information holds none of `contextFiles`, `skills` or `skillDiagnostics`. The Files list names `test/extension-harness.ts` and `docs/testing.md` for the same subject but names no test file, and no listed test file fits the check.
+- `extensions/info/ui.tsx` and `extensions/prompt/ui.tsx`: inside the plan's `extensions/info` and `extensions/prompt` scope. `usePath` moved to `extensions/info/ui.tsx` so both info modules share it, and `extensions/prompt/ui.tsx` is the browser contract that re-exports the two action refs, because other browser code reaches an extension through its `ui.tsx`.
+Also recorded: the skill-row mapping is `skillRows` in `extensions/prompt/server.ts`, not in `server/system.ts`, for the same `no-restricted-imports` reason. The three skill-folder paths left the watch list of `server/system.ts` with the fields: a saved skill changes no system information any more.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
