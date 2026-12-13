@@ -51,6 +51,10 @@ const answer = (data: {
   omitSummary?: boolean
   /** Give the criteria in the order 2, 1: the record still follows the task's order. */
   reverse?: boolean
+  /** Rows for criteria that the task does not list. */
+  added?: { criterion: number; met: boolean }[]
+  /** The agent's decision; by default, the one that agrees with the findings. */
+  decision?: string
 }) =>
   [
     'Findings of the audit.',
@@ -58,14 +62,32 @@ const answer = (data: {
     '```json',
     JSON.stringify(
       {
+        decision:
+          data.decision ??
+          ([
+            ...(data.unmet ?? []).map((criterion) => ({ criterion })),
+            ...(data.added ?? []).filter(({ met }) => !met).map(({ criterion }) => ({ criterion })),
+            ...(data.extra ?? []).map((file) => ({ file })),
+          ].every((finding) =>
+            (data.accepted ?? []).some((item) => JSON.stringify(item) === JSON.stringify(finding)),
+          )
+            ? 'pass'
+            : 'block'),
         ...(data.omitSummary
           ? {}
           : { summary: 'The export works. The audit checked the evidence of the export.' }),
-        evidence: (data.reverse ? [2, 1] : [1, 2]).map((criterion) =>
-          data.unmet?.includes(criterion)
-            ? { criterion, met: false, reason: `No commit message shows check ${criterion}.` }
-            : { criterion, met: true, reason: `Commit message ran check ${criterion}.` },
-        ),
+        evidence: [
+          ...(data.reverse ? [2, 1] : [1, 2]).map((criterion) =>
+            data.unmet?.includes(criterion)
+              ? { criterion, met: false, reason: `No commit message shows check ${criterion}.` }
+              : { criterion, met: true, reason: `Commit message ran check ${criterion}.` },
+          ),
+          ...(data.added ?? []).map(({ criterion, met }) => ({
+            criterion,
+            met,
+            reason: met ? `The review covers the tip.` : `No review covers the tip.`,
+          })),
+        ],
         scope: {
           extra: (data.extra ?? []).map((file) => ({
             file,
@@ -372,6 +394,46 @@ describe('the record of a landing audit', () => {
     ])
   })
 
+  it('records a row the task does not list and a disagreement of the two decisions', async () => {
+    const f = await film()
+    // The ULT-108 case: the task lists criteria 1 and 2, and the audit adds the review criterion as 3. The agent says
+    // pass, but the unmet added row blocks.
+    const { run, gate, kept } = await audit(f, {
+      answer: answer({ added: [{ criterion: 3, met: false }], decision: 'pass' }),
+    })
+
+    const result = await run()
+    expect(result.result).toBe('blocked')
+    expect(result).toMatchObject({
+      message: expect.stringContaining('- Criterion 3 (not in the task): No review covers the tip.'),
+    })
+    expect(result).toMatchObject({
+      message: expect.stringContaining('- Decision: The audit decided pass, but its findings give block.'),
+    })
+    expect(kept).toEqual([])
+    const [header, ...lines] = f.task.comments[0].body.split('\n')
+    expect(header).toBe(`Landing audit #41 checked ${gate.tip.slice(0, 7)}: blocked.`)
+    expect(lines).toEqual([
+      '- Criterion 1: met. Commit message ran check 1.',
+      '- Criterion 2: met. Commit message ran check 2.',
+      '- Criterion 3 (not in the task): unmet. No review covers the tip.',
+      '- Decision: The audit decided pass, but its findings give block.',
+    ])
+  })
+
+  it('keeps only the task criteria in the closing verdict of a pass with an added row', async () => {
+    const f = await film()
+    const { run, kept } = await audit(f, { answer: answer({ added: [{ criterion: 3, met: true }] }) })
+
+    expect(await run()).toEqual({ result: 'passed' })
+    expect(kept.map(({ criteria }) => criteria.map(({ index }) => index))).toEqual([[1, 2]])
+    expect(f.task.comments[0].body.split('\n').slice(1)).toEqual([
+      '- Criterion 1: met. Commit message ran check 1.',
+      '- Criterion 2: met. Commit message ran check 2.',
+      '- Criterion 3 (not in the task): met. The review covers the tip.',
+    ])
+  })
+
   it('records a technical error', async () => {
     const f = await film()
     const { run, gate } = await audit(f, { answer: 'All criteria are met.' })
@@ -600,6 +662,16 @@ describe('the landing audit definition', () => {
     const { definition } = await read()
     expect(definition).toContain('Use `codemode` for reads only')
     expect(definition).toContain('Do not call `ultimate.action`')
+  })
+
+  it('asks for the decision and its rule, and numbers an added criterion after the last one', async () => {
+    const { definition } = await read()
+    expect(definition).toContain('"decision": "block"')
+    expect(definition).toContain(
+      '`decision` is `"block"` when an unmet criterion or an extra file is not in `accepted`',
+    )
+    expect(definition).toContain('When the two disagree, the gate blocks the submit')
+    expect(definition).toContain("give it the next number after the task's last criterion")
   })
 
   it('tells the audit to read the earlier records and when it may reuse a verdict', async () => {
