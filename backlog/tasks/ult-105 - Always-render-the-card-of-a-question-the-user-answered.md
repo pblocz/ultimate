@@ -4,7 +4,7 @@ title: Always render the card of a question the user answered
 status: To refine
 assignee: []
 created_date: '2026-12-12T23:50:35Z'
-updated_date: '2026-12-13T00:24:30Z'
+updated_date: '2026-12-13T00:39:52Z'
 labels:
   - ui
   - messages
@@ -72,4 +72,10 @@ Refinement in progress, #163590.
 Refinement in progress, #163590.
 
 **User decision: the stored card says `skipped` for a question with no answer when the card was sent, and keeps `not answered` when the card was dismissed** (answer to card, #163590). Reason: the card then reads what the 3-second summary read while sending, and a dismissed card never had an answer sent.
+
+Refinement in progress, #163590.
+
+**User decision: a reply that follows no numbering draws the answered card, with each question marked `skipped` and the reply words, not a plain reply block** (answer to card, #163590). The card cannot tell a note from the card's note field from a reply typed in the transcript, both are stored as plain words with no numbered line, so one drawing serves both. This replaces the plain reply block that `extensions/questions/README.md` promises for a typed reply today.
+
+**Independent review (refinement-review subagent) raised 15 findings.** One was answered by the source (the `not answered` word applies to the user's own dismissal only; `@ultimate`'s settlement keeps its reason). Three were user decisions, now settled above and in the two earlier notes. The rest were fixed in the draft: each criterion now names the exact words it asserts and where they sit, a card with one answered and one skipped question gets its own check, the lock document `extensions/messages/points.tsx` joins the Files list for its contract comments, and two excess-detail lines left the draft.
 <!-- SECTION:NOTES:END -->
