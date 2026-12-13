@@ -4,7 +4,7 @@ title: Let an agent wait on a background process with one call
 status: To refine
 assignee: []
 created_date: '2026-12-13T17:42:15Z'
-updated_date: '2026-12-13T18:40:49Z'
+updated_date: '2026-12-13T19:31:18Z'
 labels:
   - tools
 milestone: m-4
@@ -37,4 +37,8 @@ Refinement in progress, #187262. Scope decision (user, message 2066): add the `w
 Refinement in progress, #187262. Cap decision (user, message 2072): one `wait` call blocks for at most 600 s, the same ceiling as the bash tripwire, and an optional `timeout` in seconds overrides it. When the cap passes, the process keeps running and the result gives its record with the last output and a line that it is still running, so the agent calls `wait` again. The user also asked that a wait call be interruptible by the user, as a running bash command is (the cancel control on its card).
 
 Refinement in progress, #187262. Wake decision (user, message 2082), which extends the earlier scope: when a process's group ends, the extension sends a message into the conversation that started it, as a steering message, so an idle agent is woken and a busy one gets it at its next boundary. The message carries the end of the process. `wait` stays as the active route for an agent that wants to block on the end, and the two routes do not exclude each other. The user's words: "when the process finishes it sends a message, a steering message to the parent so it knows it has finished ... or you can Wait for it actively with a wait and that way you will block any new message until it finishes." No wake exists today: the `processes.run` task ends with `result: null` and nothing submits an input.
+
+Refinement in progress, #187262. Cancel and link decisions (user, message 2096): the cancel mechanism is a copy of the shape `coding-tools` uses today (a durable conversation document of cancelled calls, a user-only `cancel { callId }` action, a watch inside the call, and the × on the running card), kept inside `extensions/processes/`; a follow-up task will settle the shared design of that mechanism for both extensions. The wait card and the end card also get a link to the `run` call that started the process, from `meta.call`, which the record already keeps. Rejected for now: moving the shared part to `lib/` in this task, because the user wants the shared design, with any further refactor, decided in its own task.
+
+Refinement in progress, #187262. Control decision (user, message 2094): the control on a running `wait` card is the same × as bash's cancel, with the tooltip "Cancel this wait; the process keeps running". The user chose it over a distinct stop icon after seeing both mocks.
 <!-- SECTION:NOTES:END -->
