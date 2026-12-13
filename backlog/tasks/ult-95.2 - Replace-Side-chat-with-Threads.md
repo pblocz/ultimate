@@ -4,7 +4,7 @@ title: Replace Side chat with Threads
 status: In progress
 assignee: []
 created_date: '2026-12-12T00:55:44Z'
-updated_date: '2026-12-13T21:57:10Z'
+updated_date: '2026-12-13T22:25:03Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -355,6 +355,19 @@ Review, #200171, range 2e2b9982b..c5d55edfd: APPROVED (the e2e fix; one P3: the 
 Criterion 13 evidence: `npx vitest run --config test/e2e/vitest.config.ts extensions/coding-workflow/test/e2e/start-branch.test.ts -t "thread as its own starter"` = 1 passed, 12 skipped, at `c5d55edfd`. The neighbouring case "refuses a root…" fails at this branch and at the base: no product text matches `#1 is a root`, so it is not this task's regression.
 
 The tip is `c5d55edfd`, and the reviews above cover it.
+
+### User decisions on the landing gate (#191521)
+
+Asked on the landing gate's findings; answered by the user.
+
+**Scope change, approved.** The Files list is extended with the 21 files the work touched:
+
+- Behaviour and test files the criteria required, which the list missed: `extensions/coding-workflow/root.tsx` (the In flight rows draw the thread rows too; decision 3 says every row list, and an open branch is only drawn there), `extensions/coding-workflow/test/web/thread-rows.test.ts` (criterion 8's test) and `test/agent-core-fixture.ts` (its `lib` list dropped `acting-as`, whose file is deleted).
+- One-line comment or sample-text changes that remove side chat from files the list did not name: `extensions/agent/web.tsx`, `extensions/coding-workflow/listed.ts`, `extensions/coding-workflow/refs.ts`, `extensions/conversations/api.ts`, `extensions/conversations/summary.ts`, `extensions/conversations/test/conversations-summary.test.ts`, `extensions/messages/refs.ts`, `extensions/models/state.tsx`, `extensions/models/web.tsx`, `extensions/sidebar/chats.ts`, `extensions/sidebar/ui.tsx` (the new point), `test/web/branchmode.test.ts`, `test/web/keyboard.test.ts`, `test/web/threads-scope.test.ts` (was `side-chat-scope.test.ts`), `web/src/app/composer.tsx`, `web/src/app/keyboard.ts`, `web/src/sdk/actions.ts`, `web/src/sdk/index.ts`, `web/src/sdk/types.ts`.
+
+**Criterion 7, coding tree.** The user accepted the evidence as it stands: the tree's branch row calls the same `UnderRow` component that the ordinary list, the pinned list and the In flight list prove in web tests, and the preview shows the ordinary and pinned rows. The limit is recorded in criterion 7 above: a static render always draws the tree's collapsed Earlier section closed, so no fast test reaches that row without changing the section's behaviour.
+
+Both decisions were made on an answer card in #191521; neither is the agent's own.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
