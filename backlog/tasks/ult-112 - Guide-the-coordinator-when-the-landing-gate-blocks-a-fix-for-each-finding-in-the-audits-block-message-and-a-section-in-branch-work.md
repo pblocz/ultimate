@@ -3,9 +3,10 @@ id: ULT-112
 title: >-
   Guide the coordinator when the landing gate blocks: a fix for each finding in
   the audit's block message, and a section in branch-work
-status: To refine
+status: In progress
 assignee: []
 created_date: '2026-12-13T16:40:13Z'
+updated_date: '2026-12-13T16:49:01Z'
 labels: []
 dependencies: []
 ordinal: 138000
@@ -30,6 +31,15 @@ Direction from the user:
 Constraint: `coding-workflow` must not depend on the optional `backlog` extension, so the audit-specific fixes stay in the backlog gate.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The backlog block message gives the fix after each blocking finding: the evidence-or-decision fix for an unmet task criterion and for an unmet row not in the task, the scope-change-or-remove fix for an extra file, and the submit-again fix for a `Decision` finding. Check: a fast test of `decide` and `blockMessage` asserts each line; before the change the lines have no fix.
+- [ ] #2 A finding that does not block (an accepted finding, an unchanged listed file) gets no fix, and the ledger record does not change. Check: the existing record tests pass unchanged, and a fast test asserts no `fix` on passing findings.
+- [ ] #3 After a gate block with attempts left, the lander's hint names the fix first and the override second, with the count of attempts left. Check: a fast test of the hint function in `gates.test.ts`; the e2e attempts parser still reads the count.
+- [ ] #4 `branch-work` has the section "When the landing gate blocks" with the seven rules of the plan, and the backlog README and `docs/worktrees.md` point to the fix-first order. Check: inspect the three files.
+- [ ] #5 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -37,3 +47,44 @@ Constraint: `coding-workflow` must not depend on the optional `backlog` extensio
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Current code: the backlog gate's block message gives each finding with the audit's reason and no fix. The lander's hint after a gate block leads with "Retry with `workspace submit` and `override`". `branch-work` says nothing about a blocked submit.
+
+Change:
+1. `decide` in `extensions/backlog/audit.ts` gives each blocking finding a `fix`, by its kind, and `blockMessage` prints it after the reason. The fixes:
+   - Unmet criterion (a task criterion or a row not in the task): "Fix: add the evidence that the criterion asks for, in a commit or the task notes. If it cannot be met before the landing, ask the user and record the decision in the task notes."
+   - Extra file: "Fix: if the file belongs to the change, ask the user to approve the scope change and record it in the task notes. If not, remove the change to the file."
+   - `Decision`: "Fix: none in the branch; the audit's answer disagrees with itself. Submit again."
+   `AuditFinding` in `refs.ts` gets the optional `fix`. The ledger record, the findings note and the landing cards do not change.
+2. The lander's hint (`extensions/workspaces/lander.ts`) comes from a function in `gates.ts` and names the fix first: "Fix the cause of each block and submit again. Use `override` only for a block that cannot be fixed before the landing: give a reason for each failed gate ID you name. N of 3 override attempts left for this tip." The text after the last attempt does not change.
+3. `extensions/coding-workflow/skills/branch-work/SKILL.md` gets a section "When the landing gate blocks", general for any gate: read each finding; fix the cause with a commit or a notes edit; ask the user for each decision that you cannot make and record the answer; do not commit only to get a new tip; do not start a gate's audit by hand; do not resubmit an unchanged tip, except after a technical error or a gate's own error; use an override only to point to a user decision that is already recorded.
+4. The backlog README and `docs/worktrees.md` say the same in one line each.
+
+Unchanged: what blocks, what an override can accept, the override count, the audit instructions, the ledger record.
+
+Files:
+- `extensions/backlog/audit.ts`
+- `extensions/backlog/refs.ts`
+- `extensions/backlog/README.md`
+- `extensions/backlog/test/server.test.ts`
+- `extensions/workspaces/gates.ts`
+- `extensions/workspaces/lander.ts`
+- `extensions/workspaces/test/gates.test.ts`
+- `extensions/coding-workflow/skills/branch-work/SKILL.md`
+- `docs/worktrees.md`
+
+Checks: `pnpm test` on the changed test files, the full fast suite, `pnpm check`. Landing: by hand, local fast-forward of `ulti-agent-main`, no push.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in this conversation (#25959), user answers on card 151:
+- Lander hint: change it, name the fix first (user).
+- How the gate knows a review finding: no detection, "overkill and very prone to errors" (user). Each kind of finding gets one general fix.
+- What an override can accept: out of scope, "not the problem we are trying to fix" (user).
+Choice made in refinement: an unchanged resubmit stays allowed after a technical error or a `Decision` finding, because those are errors of the audit.
+<!-- SECTION:NOTES:END -->
