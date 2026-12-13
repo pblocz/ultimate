@@ -4,7 +4,7 @@ title: Consolidate configuration into one Settings page
 status: To refine
 assignee: []
 created_date: '2026-12-12T02:30:34Z'
-updated_date: '2026-12-13T13:21:49Z'
+updated_date: '2026-12-13T13:41:03Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -46,4 +46,8 @@ Decision 1 (user): this task creates the extension that owns the extension list,
 Refinement in progress, #180959.
 
 Decision 2 (user): the Models & logins section shows the provider logins only: each provider with a login, how it is configured, a Manage action, and a Log in to a provider button; the closed row reads the login count. The default model stays on the `default` family in the Agents & model families section. Rejected: logins plus the default model, because the same value would be editable in two sections; logins plus a model catalogue, because the composer's model button already picks a model for a conversation and no upstream section holds a catalogue.
+
+Refinement in progress, #180959.
+
+Decision 3 (user): the look is approved from the mock `settings-page-mock.png` (kept in `/home/node/refine/ULT-95.10/` until approval). One centred column at most 768 px wide; one row per section with a chevron that turns 90° when open, the title at 14 px medium and its summary in monospace 12 px, muted, at the right; 14 px above and below each row and 12 px at the sides; a hairline border between rows; the first row has a top border. An open section shows its body 20 px below its row. Settings sits last in the surface row, so the existing `mod+1…9` keys stay.
 <!-- SECTION:NOTES:END -->
