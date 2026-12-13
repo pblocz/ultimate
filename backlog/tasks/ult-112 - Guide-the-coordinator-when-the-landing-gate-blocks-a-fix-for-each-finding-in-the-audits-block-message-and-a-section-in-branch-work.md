@@ -6,7 +6,7 @@ title: >-
 status: In progress
 assignee: []
 created_date: '2026-12-13T16:40:13Z'
-updated_date: '2026-12-13T16:58:11Z'
+updated_date: '2026-12-13T17:05:18Z'
 labels: []
 dependencies: []
 ordinal: 138000
@@ -96,4 +96,22 @@ Scope change (user, on card 157): "the workflow should be to record all the evid
 - `extensions/backlog/test/audit.test.ts`: the definition test for the new rules.
 - Approved files added to the Files list: those three, plus the README line in `extensions/backlog/README.md`.
 Separate task (user, card 157): the same audit conversation for each submit of a branch is ULT-113.
+
+Review, #30143, range c6de1f49d..7046ddb91: NEEDS CHANGES
+- P1 branch-work rule 6 forbade a same-tip resubmit after a notes fix and the same-tip override: fixed in 95f4477a7 and 40064e89a.
+- P2 ledger skill kept command results in commit messages only: fixed in 95f4477a7.
+- P2 audit example showed an override for a post-landing check: fixed in 95f4477a7.
+- P2 a user decision could waive the review criterion: user decision (card 164): "No", the review cannot be skipped; fixed in 95f4477a7 and 40064e89a.
+- P2 failing runs on the old code not recorded: fixed in 95f4477a7.
+- Rule 7 condition outside the plan: fixed in 95f4477a7.
+
+Review follow-up, #30143, range 7046ddb91..95f4477a7: NEEDS CHANGES
+- P2 the review exception covered only rows that the audit adds, not the review criterion that a task lists: fixed in 40064e89a.
+- P1 rule 6 still ended with an unconditional sentence: fixed in 40064e89a.
+
+Review follow-up, #30143, range 95f4477a7..40064e89a: APPROVED. No open findings.
+
+Evidence by criterion (commits 7046ddb91, 95f4477a7, 40064e89a): 1 and 2 server.test.ts block message and passing-finding tests; 3 gates.test.ts hint test (fails against the old hint text); 4 inspect branch-work, backlog README, docs/worktrees.md; 5 this Review section; 6 audit.test.ts definition test (fails on the base instructions), inspect the ledger skill. `pnpm test --run` 250 files, 1696 tests; `pnpm check` passed; mutation on the changed lines of audit.ts and gates.ts: no survivor after the note-line assertion.
+
+Landing: by hand, local fast-forward of `ulti-agent-main`, no push (user).
 <!-- SECTION:NOTES:END -->
