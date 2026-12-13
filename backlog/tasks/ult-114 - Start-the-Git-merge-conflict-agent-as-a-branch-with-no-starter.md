@@ -4,7 +4,7 @@ title: Start the Git merge-conflict agent as a branch with no starter
 status: In progress
 assignee: []
 created_date: '2026-12-13T17:37:24Z'
-updated_date: '2026-12-13T21:15:30Z'
+updated_date: '2026-12-13T21:18:04Z'
 labels:
   - git
   - coding-workflow
@@ -226,6 +226,14 @@ Landing attempts and the full suite.
 - `e41e5ceb7` opens one extension harness for the whole file in `extensions/coding-workflow/test/start.test.ts` instead of one for each test, which is the heaviest fixture this extension's fast suite has and matches the fast test policy (at most one per extension). No assertion changed; 118 tests pass in both extensions.
 
 The review of #194197 covered ee8968c97 and APPROVED the whole range to ab73a036f. e41e5ceb7 changes only the fixture of the new test file: it opens the same harness once for the file, and its assertions and their recorded runs are unchanged.
+
+Review, #198837 (reviewer of record for the submitted tip; the previous reviewer #194197 hit its provider usage limit), range b87677ef4..e41e5ceb7: APPROVED
+- [P3] The commit message and the ledger note of e41e5ceb7 say "three tests" and call the one-harness fixture a requirement of the fast test policy, which counts full server starts. Correction recorded here, as the review asks, without rewriting the commit: `extensions/coding-workflow/test/start.test.ts` holds four tests, and the change is a cost reduction (one extension harness for the file instead of one per test), not a policy requirement.
+- [P3] `extensions/coding-workflow/test/start.test.ts` keeps the harness and its home in arrays that hold one entry: no change. The arrays are the record the `afterAll` closes, and a commit for a cosmetic rewrite would need a further review round for a tip whose review is complete.
+Decisions: none.
+The review covers both ranges after the earlier approval: ab73a036f..e41e5ceb7 (the fixture sharing) and ee8968c97..ab73a036f (formatting), and it found neither can regress the earlier findings or make the four tests interfere or order-dependent. It also re-checked the standing facts: the commit messages and these notes carry the failing runs, the passing runs, the mutation summary (50 killed, 3 survived as module-level initializers, each killed by hand), and `pnpm check` passes at ab73a036f with the full fast suite at 268 files and 1764 tests.
+
+Submitted tip: e41e5ceb7 of branch ultimate/2d418b-191604.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
