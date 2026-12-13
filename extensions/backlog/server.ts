@@ -1,8 +1,15 @@
 import { createHash } from 'node:crypto'
 import { readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, resolve } from 'node:path'
+import type { Context as PiContext } from '@earendil-works/chord/context'
 import type { JsonValue } from '@earendil-works/chord/json'
-import { defineExtension, defineTask, defineTool, section } from '@earendil-works/pi-durable'
+import {
+  defineExtension,
+  defineTask,
+  defineTool,
+  ROOT_CONVERSATION_ID,
+  section,
+} from '@earendil-works/pi-durable'
 import type { ConversationId } from '@earendil-works/pi-durable'
 import { arr, int, obj, opt, str } from '@earendil-works/pi-schema'
 import {
@@ -20,8 +27,8 @@ import { strEnum } from '@ultimate/lib/schema.ts'
 import type { ActionContext } from '@ultimate/server/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { isMap, isScalar, parseDocument } from 'yaml'
-import { AUDIT_GATE, AuditAnchor, AuditReports, auditGate, auditRun, ClosingAudits, keepFindings, keepVerdict } from './audit.ts'
-import type { AuditRecord } from './audit.ts'
+import { AUDIT_GATE, AuditAnchor, AuditReports, auditGate, auditRun, ClosingAudits, keepFindings, keepVerdict, AuditRecords } from './audit.ts'
+import type { AuditCovered, AuditRecord } from './audit.ts'
 import {
   AddMilestoneAction,
   ArchiveTaskAction,
@@ -809,6 +816,19 @@ export function auditRecorder(host: Host, signal?: AbortSignal) {
   return (input: AuditRecord) => recordAudit(toolSource(host, signal), input)
 }
 
+/**
+ * The commit writer of the landing audit: keep on the record of the branch's audit conversation the commit that its
+ * last verdict covered, so the later submits of the branch compare from it.
+ */
+export function auditCovered(host: ExtensionHost) {
+  return async ({ conversationId, audit, commit }: AuditCovered, ctx: PiContext) => {
+    await host.harness().commit(async (tx) => {
+      const records = await tx.doc(AuditRecords, ROOT_CONVERSATION_ID)
+      records[String(conversationId)] = { conversation: audit, commit }
+    }, ctx)
+  }
+}
+
 const describe = ({ subject, ledger, checkout, branch, commit }: WriteResult) =>
   commit
     ? `${subject} in ${ledger}; committed ${commit} in ${checkout} on ${branch}.`
@@ -1132,6 +1152,7 @@ export default function backlogExtension(host: ExtensionHost) {
         workspace: async (id, ctx) =>
           (await host.need(WorkspacesApi).get(id, ctx))?.path,
         audit: auditRun(host),
+        covered: auditCovered(host),
         record: (input, signal) => auditRecorder(host, signal)(input),
         findings: (report, landing, ctx) => keepFindings(host, report, landing, ctx),
         keep: (verdict, landing, ctx) => keepVerdict(host, verdict, landing, ctx),
