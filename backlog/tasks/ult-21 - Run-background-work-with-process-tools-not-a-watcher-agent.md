@@ -4,7 +4,7 @@ title: Run background work with process tools, not a watcher agent
 status: In progress
 assignee: []
 created_date: '2026-12-05T23:52:42Z'
-updated_date: '2026-12-13T13:28:26Z'
+updated_date: '2026-12-13T13:40:36Z'
 labels:
   - automation
   - tools
@@ -119,6 +119,8 @@ flowchart LR
 - `extensions/tasks/kinds.ts`: the Processes group in the panel's order, and the words of a `processes.run` row.
 - `extensions/tasks/server.ts`: the row's name, read from the task's input.
 - `extensions/tasks/README.md`: the group list, which gains Processes.
+- `extensions/tasks/refs.ts`: the `command` field of `TaskFacts`, which the panel row is named from. [user, scope]
+- `extensions/README.md`: the index line that lists `processes` among the tool renderers. [user, scope]
 - `extensions/tasks/test/`: the test for the new kind.
 
 **Related tasks:**
