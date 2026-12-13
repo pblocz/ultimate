@@ -1,13 +1,14 @@
 ---
 id: ULT-95.7
 title: Shorten onboarding to Get ready
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-12T01:58:53Z'
-updated_date: '2026-12-13T03:26:18Z'
+updated_date: '2026-12-13T03:28:13Z'
 labels: []
 milestone: m-7
-dependencies: []
+dependencies:
+  - ULT-95.10
 parent_task_id: ULT-95
 type: task
 ordinal: 118000
@@ -19,6 +20,25 @@ ordinal: 118000
 Keep Get ready for provider login and model selection. Keep project trust and extension controls. Remove the automatic coding tour, Start here, the manual walkthrough, and the coding setup cards. Do not require Git or an automatic agent turn to finish first run. Keep normal agent help and worktree behavior outside onboarding.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Get ready keeps its two steps and its Continue, with no extension list. Check: a preview observation on a private preview without a completed first run, in a browser with `navigator.webdriver` false.
+- [ ] #2 Continue finishes the first run with no input: it writes `firstRunDone: true`, no conversation gains an entry, and @ultimate's conversation opens with focus in its composer. Check: the same preview; read `~/.ultimate/onboarding.json` and compare each conversation's newest entry before and after Continue.
+- [ ] #3 The onboarding extension registers no coding-onboarding surface: no `start`, `walkthrough`, `help`, `dismiss`, `choose` or `applyFirstRun` action and no `setup` tool. Check: one fast test in `extensions/onboarding/` that reads the registered actions and tools.
+- [ ] #4 `status` returns `firstRun`, `off`, `project` and `adds`, and no first-run extension lists. Check: one fast test in `extensions/onboarding/` on the `status` result.
+- [ ] #5 The project decision and the extension switches keep their server behavior. Check: the tests in `extensions/onboarding/test/trust.test.ts` and the switch assertions in `extensions/onboarding/test/onboarding.test.ts` pass with their assertions unchanged.
+- [ ] #6 The Extensions panel still changes the project decision and a switch, and both persist. Check: a preview observation: change the project decision and flip one switch, reload, and both reads return the new values.
+- [ ] #7 The undecided-project reminder shows while a project with its own `.ultimate/` has no decision, also when an old dismissed record exists; it is hidden once the project is decided and for a project without `.ultimate/`. Check: one web test in `extensions/onboarding/test/web/` rendering the status-line component for those four states.
+- [ ] #8 The **project setup** link opens the Extensions panel and sends nothing to @ultimate. Check: a preview observation on an undecided project with onboarding and @ultimate active; click the link, the panel opens, and @ultimate's conversation holds no new entry.
+- [ ] #9 **About this setup** shows the project's chips and README in place in the panel, without asking @ultimate. Check: a preview observation with a known `.ultimate/README.md` text: the click expands the known chip and text in place, @ultimate's conversation holds no new entry, and the user approves the screenshot at desktop width.
+- [ ] #10 No facet renders the setup flow: the coding workflow's facet has no Start here composer, no setup card and no walkthrough command, and the onboarding facet registers no `setup` tool renderer. Check: one web test in `extensions/coding-workflow/test/web/` that reads both facets' registered contributions.
+- [ ] #11 A stored `onboarding.choice` entry still shows its recorded summary and no setup control. Check: one web test in `extensions/onboarding/test/web/` that renders that entry through the onboarding facet's registered renderer.
+- [ ] #12 @ultimate's instructions tell it to read the project on the first input: they name `README.md`, `AGENTS.md`, one `project-overview` memory, and `.ultimate/settings.json` only when the user wants it. Check: one test that captures @ultimate's prompt on its first input from the scripted fixture and asserts that text.
+- [ ] #13 @ultimate's tools name no `setup`, and the host's skill list with the coding workflow enabled names none of `how-ultimate-works`, `integrate-ultimate`, `adopt-ultimate-setup`. Check: one test that asserts the definition's tool names and the discovered skills.
+- [ ] #14 `workspaces` registers no `setupGit` action and its service has no `setupGit`. Check: one test in `extensions/workspaces/` that lists the registered actions and the service members.
+- [ ] #15 The guides state the shortened first run, where project trust and the switches live, and the first-input reading. Check: read `AGENTS.md`, `README.md`, `docs/settings.md` and the three extension READMEs for those three statements, and search them for `onboarding.start`, `walkthrough`, `Start here`, `setup card`, `setupGit`, the `setup` tool and the three skill names; a reference to preserved history is not a stale instruction.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -26,6 +46,95 @@ Keep Get ready for provider login and model selection. Keep project trust and ex
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+# Shorten onboarding to Get ready
+
+## Problem
+
+First run does more than prepare the machine. Get ready's Continue starts @ultimate and submits an `onboarding.start` input; @ultimate then runs the five-beat `how-ultimate-works` tour and shows three setup cards one at a time: extensions, project and Git. Two more entry points reach the same flow: the Start here card above @ultimate's composer, and ⌘K **Walk me through Ultimate**. The status line adds **project setup** and **set up git** links, which ask @ultimate for help through a fourth action.
+
+The stored history of this installation holds no `onboarding.start` entry, no `walkthrough.start` entry, no `onboarding.choice` entry and no `setup` tool call. First run also needs @ultimate's model to finish, so a machine without a login on that model cannot complete it at all.
+
+## Outcome
+
+First run ends at Get ready: a login, a model and the `firstRunDone` marker. Nothing is sent to @ultimate. Project trust, the extension switches and ⌘K Get ready… stay where they are, and @ultimate learns the project on the user's own first input instead of in a tour.
+
+## Approach
+
+The coding onboarding already sits in `coding-workflow` behind three points, so the core `onboarding` extension keeps its generic parts and drops every coding part with its points.
+
+```mermaid
+flowchart LR
+  subgraph onboarding["onboarding (core)"]
+    g["Get ready: login and model"]
+    p["Extensions: project trust, switches"]
+    r["status line: project setup"]
+  end
+  subgraph cw["coding-workflow"]
+    t["tour, Start here, setup cards, help"]
+  end
+  r --> p
+  g --> d["firstRunDone"]
+  u["user's first input"] --> m["@ultimate reads the project, writes one memory"]
+```
+
+`onboarding` keeps Get ready, the Extensions panel with the project decision and the switches, the `status`, `firstRunDone`, `decide`, `setExtension`, `adoptProjectSetup`, `details` and `extensions` actions, the `onboarding: false` setting and the `onboarding.json` marker. It loses the `setup` tool and its renderer, the `choose` and `applyFirstRun` actions, `start`, `walkthrough`, `help` and `dismiss`, the `onboarding.starts` document and its dismissal, the `onboarding.workflow` API, the `onboarding.setup-workflow` and `onboarding.setup-card` web points, and the Start here card, the setup-card renderer and the first-run extension choices in the setup card.
+
+The panel's **About this setup** expands in place, showing the chips and the README that the project card showed. The **project setup** reminder in the status line shows while the project is undecided and opens the Extensions panel, as it already does when onboarding is off.
+
+`coding-workflow` loses its onboarding server and web facets, its `onboarding.start` and `walkthrough.start` entry renderers, the walkthrough command and the three onboarding skills. `workspaces` loses `setupGit`, which only the Git card called. @ultimate's definition loses `setup` from its tools and gains one paragraph: on the first input in a project, read `README.md`, `AGENTS.md` and the repository, write one `project-overview` memory, and offer `.ultimate/settings.json` only when the user wants it.
+
+If ULT-95.10 Consolidate configuration into one Settings page has landed first, the Extensions section of the Settings page is the surface named here, and the same parts go from it.
+
+## Scope
+
+**Size:** one branch, two extensions and the persona; about 2500 lines removed, a few hundred added in docs and tests.
+
+**Related tasks:**
+- ULT-95.10 Consolidate configuration into one Settings page: it absorbs the Extensions panel this task edits. This task's dependency on it is recorded; both touch the panel and onboarding's web facet.
+
+**Non-goals:**
+- Do not change what Get ready asks, recommends or saves; do not change ⌘K **Get ready…** or `onboarding: false`.
+- Do not change the project decision, `adoptProjectSetup`, `setExtension`, the switches or the extension details.
+- Do not change how a branch runs without Git: the lander, the shared-folder note and the isolation reason stay.
+- Do not migrate stored history. Old `onboarding.start`, `walkthrough.start` and `onboarding.choice` entries stay as records; no new entry kind is added.
+- Do not change the project memory, `remember`, the memory review or @ultimate's other standing behavior.
+- Do not add a replacement Git setup path.
+- Do not change the parent repository's `docs/agent-core.md`, which describes the old split. This branch works in the `src` submodule; the parent checkout records that update after this lands.
+
+**Files:**
+- `extensions/onboarding/`: `server.ts`, `refs.ts`, `api.ts`, `points.tsx`, `ui.tsx`, `web.tsx`, `pages.tsx`, `parts.tsx`, `panel.tsx`, `setup-link.tsx`, `choices.tsx`, `onboarded.ts`, `README.md` and `test/`.
+- `extensions/coding-workflow/`: `onboarding.ts`, `onboarding.tsx`, `web.tsx`, `server.ts`, `README.md`, `skills/how-ultimate-works/`, `skills/integrate-ultimate/`, `skills/adopt-ultimate-setup/` and `test/`.
+- `extensions/workspaces/`: `api.ts`, `server.ts`, `README.md` and its `setupGit` test.
+- `extensions/setup/server.ts`: the two impact lines that name the `integrate-ultimate` skill.
+- `extensions/lineage/README.md`: the two lines that describe the first memories as written during onboarding.
+- `extensions/supercoordinator/agents/ultimate.md`.
+- `extensions/side-chat/server.ts` and `extensions/side-chat/README.md`: the `setup` tool leaves the tracked persistent actions and the guide.
+- `extensions/README.md`: the coding workflow overview names the coding onboarding.
+- `extensions/messages/README.md`: compact mode lists the setup cards.
+- `.ultimate/README.md`: the line that offers the `adopt-ultimate-setup` tour.
+- `AGENTS.md`, `README.md`.
+- `docs/settings.md`, `docs/extensions/core-tier.md`, `docs/extensions/renderers.md`.
+- `test/profile-prompt.test.ts`, and the test fixtures that seed an onboarding start.
+
+## Decisions
+
+1. The project reading moves to @ultimate's definition on the user's first input: read `README.md`, `AGENTS.md` and the repository, write one `project-overview` memory, offer `.ultimate/settings.json` only when the user wants it. [user]
+2. `integrate-ultimate` and `adopt-ultimate-setup` go with the tour, and the @ultimate sentence that names `integrate-ultimate` goes. [user]
+
+## Choices I made
+
+- `workspaces.setupGit` goes with the Git card: the card was its only caller, and the epic removes an unused feature with its dependencies.
+- The **project setup** reminder no longer has a dismiss: it shows while the project is undecided, and a stored dismissal no longer hides it. Start here owned the dismiss and `help` owned the @ultimate round trip.
+- **About this setup** expands in place instead of a dialog: the panel already holds the decision, and the expansion shows the same chips and README as the card.
+- Get ready's Continue opens @ultimate's conversation, empty, when a standing @ultimate exists, and otherwise leaves the view where it is. First-run completion does not depend on that switch.
+- A stored `onboarding.choice` entry keeps its plain renderer; stored start and walkthrough entries render as ordinary records. No migration.
+- The setup card's extension choices go: the Extensions surface is the only place to turn on a default-off extension, and the docs say so.
+- `applyFirstRun` goes with those checkboxes: the retired `choose` action was its only caller.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -75,4 +184,31 @@ Refinement in progress, #174980. Second review pass (the same `refinement-review
 - **Fixed, criterion 15:** the search also covers the `setup` tool and the three skill names, and a reference to preserved history is not stale.
 - **Fixed, Files:** added `extensions/README.md` (names the coding onboarding), `extensions/messages/README.md` (compact mode lists the setup cards), and `extensions/side-chat/server.ts` with its README (the `setup` tool is in the tracked persistent actions).
 - **No change:** no remaining criterion was reported unobtainable, and criteria 3, 4, 7, 12, 13 and 14 were confirmed as written.
+
+Approved by the user on 2026-12-13 in #174980.
+
+Rejected: pure removal with nothing reading the project at first contact, because a new project then starts with an empty memory and nothing learns the project. The user chose the definition paragraph instead.
+Rejected: filing the first-input project reading as its own task, because the reading belongs to the same removal that takes the tour away.
+Rejected: keeping `integrate-ultimate` and `adopt-ultimate-setup` with rewritten trigger text, because that leaves three onboarding skills in a fork that shortens onboarding.
+
+## Refinement review
+
+Two passes of the `refinement-review` subagent. Each finding, its result, and the reason:
+
+- The first run had one check for two results: fixed. Criterion 1 now checks the unchanged dialog, criterion 2 the Continue result.
+- A registry test cannot prove that Start here, the setup card and the command are gone: fixed. Criterion 10 reads both facets' contributions, and `applyFirstRun` joined the removed actions in criterion 3.
+- Criterion 3 and 4 shared a test: fixed, `status` has its own test in criterion 4.
+- `trust.test.ts` does not call the switch action: fixed. Criterion 5 also names the switch assertions in `onboarding.test.ts`.
+- Those tests pass with the controls missing from the panel: fixed. Criterion 6 changes the decision and a switch in a preview and reads both after a reload.
+- The reminder check missed the dismissed-record state: fixed. Criterion 7 covers four states.
+- The old link already opens the panel when onboarding is off: fixed. Criterion 8 names onboarding and @ultimate active.
+- A screenshot cannot prove that the click sent nothing: fixed. Criterion 9 also reads @ultimate's conversation.
+- The choice renderer's owner was unclear: fixed. Criterion 11 renders through the onboarding facet's renderer; the core transcript draws the other stored entries, not our facets.
+- The definition's instructions are not returned by the `definitions` action: fixed. Criterion 12 captures @ultimate's first prompt.
+- A prompt check misses discovered skills, and `userActions` does not register an action: fixed. Criteria 13 and 14.
+- The documentation search missed the `setup` tool and the skill names: fixed. Criterion 15.
+- Which surface holds the project controls after ULT-95.10: no change. The Approach names the Settings page's Extensions section as the surface when that task landed first.
+- Files outside the list keep stale instructions: fixed. `extensions/setup/server.ts`, `extensions/lineage/README.md`, `.ultimate/README.md`, `extensions/README.md`, `extensions/messages/README.md`, `extensions/side-chat/server.ts` and its README joined the Files list.
+- What Continue opens without a standing @ultimate: no change. It leaves the view where it is and still records the run; it is a choice in the plan.
+- The parent repository's `docs/agent-core.md`: no change. It is a non-goal; the parent checkout records it after this lands.
 <!-- SECTION:NOTES:END -->
