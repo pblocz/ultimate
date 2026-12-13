@@ -1,17 +1,16 @@
 /**
- * The login dialog opened on one provider, as Manage does: its rows start with that provider, even while another
- * provider's id also matches the search it opens with.
- *
- * The suite has no DOM: it renders the dialog to a string, and records every element so a test can read the rows in the
- * order the dialog draws them.
+ * Replay the picker and Manage actions without a DOM. Record the controls from each render and check the rows the
+ * login dialog shows.
  */
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 
 const state = vi.hoisted(() => ({
   records: [] as { type: unknown; props: Record<string, unknown> }[],
   providers: [] as unknown[],
+  dialogs: new Set<string>(),
+  hooks: undefined as { index: number; values: Map<number, unknown> } | undefined,
 }))
 vi.mock('react/jsx-runtime', async (original) => {
   const real = await original<typeof import('react/jsx-runtime')>()
@@ -39,30 +38,62 @@ vi.mock('react/jsx-dev-runtime', async (original) => {
     },
   }
 })
-vi.mock('react', async (original) => ({
-  ...(await original<typeof import('react')>()),
-  useSyncExternalStore: (_subscribe: unknown, get: () => unknown) => get(),
-}))
+vi.mock('react', async (original) => {
+  const real = await original<typeof import('react')>()
+  return {
+    ...real,
+    useSyncExternalStore: (_subscribe: unknown, get: () => unknown) => get(),
+    useState: (initial: unknown) => {
+      const hooks = state.hooks
+      if (!hooks) return real.useState(initial)
+      const index = hooks.index++
+      if (!hooks.values.has(index)) hooks.values.set(index, initial)
+      return [hooks.values.get(index), (value: unknown) => hooks.values.set(index, value)]
+    },
+  }
+})
 vi.mock('@/sdk/client.ts', () => ({ uiState: { get: () => undefined, set: () => undefined } }))
 vi.mock('@/sdk', () => ({
   api: { action: async () => null, configure: async () => null },
   cn: (...names: unknown[]) => names.filter(Boolean).join(' '),
   definePoint: (point: string) => ({ point }),
   errorMessage: (error: unknown) => String(error),
-  getConversation: () => ({}),
+  getConversation: () => ({ id: 1, agent: {} }),
   refreshModels: async () => undefined,
-  useConversation: () => ({ id: 1 }),
+  useConversation: () => ({ id: 1, agent: {} }),
   useCopy: () => ({ copied: false, copy: () => undefined }),
-  useDialog: () => [true, () => undefined],
+  useDialog: (id: string) => [state.dialogs.has(id), () => undefined],
   useDoc: () => undefined,
   useDocOf: () => undefined,
-  useModels: () => ({ providers: state.providers, models: [] }),
+  useModels: () => ({
+    providers: state.providers,
+    models: [{ id: 'gpt-test', provider: 'openai', available: false }],
+  }),
   useNow: () => 0,
   useStore: () => undefined,
-  useUltimate: () => ({ open: () => undefined, close: () => undefined }),
+  useUltimate: () => ({
+    open: (id: string) => state.dialogs.add(id),
+    close: (id: string) => state.dialogs.delete(id),
+  }),
+}))
+vi.mock('../../families.tsx', () => ({
+  FamilyDot: () => null,
+  familyOf: () => undefined,
+  modelIdOf: (ref: string) => ref.split('/')[1],
+  runsOn: () => 'openai/gpt-test',
+  thinkingOf: () => undefined,
+  useFamilies: () => ({ families: [{ name: 'default' }] }),
+}))
+vi.mock('@/components/ui/command', () => ({
+  Command: ({ children }: { children: unknown }) => children,
+  CommandEmpty: () => null,
+  CommandGroup: ({ children }: { children: unknown }) => children,
+  CommandInput: () => null,
+  CommandItem: ({ children }: { children: unknown }) => children,
+  CommandList: ({ children }: { children: unknown }) => children,
 }))
 vi.mock('@/components/ui/dialog', () => ({
-  Dialog: ({ children }: { children: unknown }) => children,
+  Dialog: ({ children, open }: { children: unknown; open: boolean }) => (open ? children : null),
   DialogContent: ({ children }: { children: unknown }) => children,
   DialogDescription: () => null,
   DialogTitle: () => null,
@@ -74,22 +105,42 @@ function record(type: unknown, props: unknown) {
 }
 
 const { LoginDialog } = await import('../../login.tsx')
-const { openLogin } = await import('../../state.tsx')
+const { ModelPicker } = await import('../../picker.tsx')
+const { Logins } = await import('../../section.tsx')
+const { dialogs, openLogin } = await import('../../state.tsx')
+const actions = {
+  open: (id: string) => state.dialogs.add(id),
+  close: (id: string) => state.dialogs.delete(id),
+}
 
 const provider = (
   id: string,
   name: string,
-  {
-    configured = true,
-    type = 'api_key',
-  }: { configured?: boolean; type?: string } = {},
+  { configured = true, type = 'api_key' }: { configured?: boolean; type?: string } = {},
 ) => ({
   id,
   name,
   status: { configured, source: 'stored' },
   authTypes: [{ type, name: `${name} ${type === 'oauth' ? 'OAuth' : 'API key'}` }],
 })
-state.providers = [provider('openai-codex', 'OpenAI Codex'), provider('openai', 'OpenAI')]
+beforeEach(() => {
+  state.providers = [provider('openai-codex', 'OpenAI Codex'), provider('openai', 'OpenAI')]
+  state.dialogs.clear()
+  state.hooks = undefined
+})
+
+function render(component: () => ReturnType<typeof h>) {
+  state.records.length = 0
+  if (state.hooks) state.hooks.index = 0
+  renderToStaticMarkup(h(component))
+}
+
+function manageOpenAI() {
+  render(Logins)
+  const button = state.records.find((item) => item.props['aria-label'] === 'Manage OpenAI')
+  expect(button, 'Manage OpenAI button').toBeDefined()
+  ;(button!.props.onClick as () => void)()
+}
 
 /** The provider ids of the dialog's rows, in the order it draws them. */
 function rows() {
@@ -106,17 +157,44 @@ function rows() {
 }
 
 it('starts on the provider Manage asked for alone, not on another whose id also matches', () => {
-  state.records.length = 0
-  openLogin({ open: () => undefined, close: () => undefined }, 'openai')
-  renderToStaticMarkup(h(LoginDialog))
-  // `openai-codex` also carries the id `openai` in its search text: it must not be offered here.
+  manageOpenAI()
+  render(LoginDialog)
   expect(rows()).toEqual(['openai'])
 })
 
+it('shows all matches when a preset in the picker needs a login', () => {
+  state.providers = [
+    provider('openai-codex', 'OpenAI Codex'),
+    provider('openai', 'OpenAI', { configured: false }),
+    provider('anthropic', 'Anthropic'),
+  ]
+  actions.open(dialogs.picker)
+  render(ModelPicker)
+  const row = state.records.find((item) => item.props.value === 'family/default')
+  expect(row, 'Default preset row').toBeDefined()
+  ;(row!.props.onSelect as () => void)()
+  render(LoginDialog)
+  expect(rows().filter((id) => id !== 'not configured')).toEqual(['openai-codex', 'openai'])
+})
+
+it('restores substring search on the first edit after Manage', () => {
+  manageOpenAI()
+  state.hooks = { index: 0, values: new Map() }
+  render(LoginDialog)
+  expect(rows()).toEqual(['openai'])
+  const input = state.records.find((item) => item.type === 'input')
+  expect(input, 'provider search').toBeDefined()
+  ;(input!.props.onChange as (event: { target: { value: string } }) => void)({
+    target: { value: 'openai ' },
+  })
+  render(LoginDialog)
+  expect(state.records.find((item) => item.type === 'input')?.props.value).toBe('openai ')
+  expect(rows()).toEqual(['openai', 'openai-codex'])
+})
+
 it('starts on the provider list when nothing named one', () => {
-  state.records.length = 0
-  openLogin({ open: () => undefined, close: () => undefined })
-  renderToStaticMarkup(h(LoginDialog))
+  openLogin(actions)
+  render(LoginDialog)
   // Configured first, then by name: the list as it was.
   expect(rows()).toEqual(['openai', 'openai-codex'])
 })
@@ -127,9 +205,18 @@ it('lists configured logins first, then a subscription before an API key', () =>
     provider('a', 'Alpha'),
     provider('c', 'Charlie', { type: 'oauth' }),
   ]
-  state.records.length = 0
-  openLogin({ open: () => undefined, close: () => undefined })
-  renderToStaticMarkup(h(LoginDialog))
+  openLogin(actions)
+  render(LoginDialog)
   // The trailing 'not configured' is the row's open hint, not a provider id.
   expect(rows().filter((id) => id !== 'not configured')).toEqual(['c', 'a', 'b'])
+})
+
+it('starts with a blank provider search before any request', async () => {
+  vi.resetModules()
+  const { LoginDialog: FreshLoginDialog } = await import('../../login.tsx')
+  // Mount the dialog without an openLogin request to check its initial state.
+  actions.open(dialogs.login)
+  render(FreshLoginDialog)
+  expect(state.records.find((item) => item.type === 'input')?.props.value).toBe('')
+  expect(rows()).toEqual(['openai', 'openai-codex'])
 })

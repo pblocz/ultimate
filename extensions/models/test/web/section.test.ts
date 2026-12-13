@@ -55,8 +55,7 @@ vi.mock('@/sdk', () => ({
   getConversation: () => ({}),
   useConversation: () => ({ id: 1 }),
   useDocOf: () => undefined,
-  useModels: () =>
-    state.loaded ? { providers: state.providers, models: [] } : undefined,
+  useModels: () => (state.loaded ? { providers: state.providers, models: [] } : undefined),
   useStore: () => undefined,
   useUltimate: () => ({
     open: (id: string) => state.dialogs.push(`open ${id}`),
@@ -70,7 +69,7 @@ function record(type: unknown, props: unknown) {
 }
 
 const { Logins, useLoginsSection } = await import('../../section.tsx')
-const { dialogs, useLoginProvider } = await import('../../state.tsx')
+const { dialogs, useLoginSearch } = await import('../../state.tsx')
 const { SettingsSection } = await import('@ultimate/ext/settings/ui.tsx')
 
 const provider = (id: string, overrides: Record<string, unknown> = {}) => ({
@@ -95,7 +94,7 @@ function Summary() {
 }
 /** What the login dialog would open on. */
 function LoginTarget() {
-  return h('span', { 'data-target': true }, useLoginProvider() ?? 'none')
+  return h('span', { 'data-target': true }, useLoginSearch().query || 'none')
 }
 const render = (component: () => unknown) => {
   state.records.length = 0

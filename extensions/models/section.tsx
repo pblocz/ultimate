@@ -20,7 +20,7 @@ function Provider({ id, label, name }: { id: string; label: string; name: string
       <button
         aria-label={`Manage ${name}`}
         className="shrink-0 font-mono text-[11px] text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:text-foreground"
-        onClick={() => openLogin(ui, id)}
+        onClick={() => openLogin(ui, id, { exact: true })}
         type="button"
       >
         Manage

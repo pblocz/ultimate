@@ -161,21 +161,24 @@ export function nextThinking(current: ThinkingLevel | undefined, model: ModelInf
   return levels[(levels.indexOf(current ?? 'off') + 1) % levels.length]
 }
 
-/** Which provider the login dialog should open on; set just before it opens. */
-let loginProvider: string | undefined
+export type LoginSearch = { query: string; exact: boolean }
+
+/** The initial search for the next login dialog. */
+let loginSearch: LoginSearch = { query: '', exact: false }
 const listeners = new Set<() => void>()
-/** `actions.conversationId` is the conversation a model picked after this login configures. */
+/** The picker supplies search text. Manage alone asks for an exact provider ID. */
 export function openLogin(
   actions: Pick<UltimateActions, 'open' | 'close'> & { conversationId?: number },
-  provider?: string,
+  query = '',
+  { exact = false } = {},
 ) {
   setPickerTarget(actions.conversationId)
-  loginProvider = provider
+  loginSearch = { query, exact }
   for (const listener of listeners) listener()
   actions.close(dialogs.picker)
   actions.open(dialogs.login)
 }
-export function useLoginProvider() {
+export function useLoginSearch() {
   return useSyncExternalStore(
     (listener) => {
       listeners.add(listener)
@@ -183,7 +186,7 @@ export function useLoginProvider() {
         listeners.delete(listener)
       }
     },
-    () => loginProvider,
+    () => loginSearch,
   )
 }
 

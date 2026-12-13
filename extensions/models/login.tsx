@@ -26,8 +26,8 @@ import {
   useUltimate,
 } from '@/sdk'
 import type { AuthEvent, AuthPrompt } from '@/sdk'
-import { authLabel, dialogs, reopenPicker, useLoginProvider } from './state.tsx'
-import type { ProviderInfo } from './state.tsx'
+import { authLabel, dialogs, reopenPicker, useLoginSearch } from './state.tsx'
+import type { LoginSearch, ProviderInfo } from './state.tsx'
 import { AnswerAction, CancelAction, LoginAction, LoginDoc, LogoutAction } from './refs.ts'
 
 type AuthType = ProviderInfo['authTypes'][number]['type']
@@ -394,16 +394,14 @@ function FlowView({
 }
 
 function Chooser({
-  initialQuery,
+  search,
   onChoose,
 }: {
-  initialQuery: string
+  search: LoginSearch
   onChoose: (method: Method) => void
 }) {
   const models = useModels()
-  const [query, setQuery] = useState(initialQuery)
-  /** Whether the reader has edited the search: until then it still names the provider the dialog opened on. */
-  const [edited, setEdited] = useState(false)
+  const [{ query, exact }, setSearch] = useState(search)
   const [busy, setBusy] = useState<string>()
   const [error, setError] = useState<string>()
   /** The row whose logout waits for a second click: the credential is shared with pi. */
@@ -419,17 +417,13 @@ function Chooser({
         a.name.localeCompare(b.name),
     )
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean)
-  // The provider this dialog opened on, while the search is still what named it: Manage opens on that provider alone,
-  // and a keystroke widens the list again.
-  const exact = edited ? [] : methods.filter((method) => method.provider.id === query)
-  const shown =
-    exact.length > 0
-      ? exact
-      : methods.filter((method) =>
-          terms.every((term) =>
-            `${method.provider.id} ${method.name} ${typeLabel(method)}`.toLowerCase().includes(term),
-          ),
-        )
+  const shown = methods.filter((method) =>
+    exact
+      ? method.provider.id === query
+      : terms.every((term) =>
+          `${method.provider.id} ${method.name} ${typeLabel(method)}`.toLowerCase().includes(term),
+        ),
+  )
   const logout = (provider: ProviderInfo) => {
     setConfirming(undefined)
     setBusy(provider.id)
@@ -453,10 +447,7 @@ function Chooser({
         <input
           autoFocus
           className="h-full min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
-          onChange={(event) => {
-            setEdited(true)
-            setQuery(event.target.value)
-          }}
+          onChange={(event) => setSearch({ query: event.target.value, exact: false })}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && shown[0]) onChoose(shown[0])
           }}
@@ -568,7 +559,7 @@ function Chooser({
 /** Log in to a provider: pick a method, then follow the flow in the `models.login` document. */
 export function LoginDialog() {
   const [open, setOpen] = useDialog(dialogs.login)
-  const requested = useLoginProvider()
+  const search = useLoginSearch()
   const [state, setState] = useState<{ method: Method; flowId?: string; error?: string }>()
   const [running, setRunning] = useState<string>()
 
@@ -637,7 +628,7 @@ export function LoginDialog() {
             onRunning={setRunning}
           />
         ) : (
-          <Chooser initialQuery={requested ?? ''} key={requested ?? ''} onChoose={start} />
+          <Chooser key={JSON.stringify(search)} onChoose={start} search={search} />
         )}
       </DialogContent>
     </Dialog>
