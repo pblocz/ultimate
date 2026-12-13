@@ -1,10 +1,10 @@
 ---
 id: ULT-95.7
 title: Shorten onboarding to Get ready
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-12T01:58:53Z'
-updated_date: '2026-12-13T03:28:13Z'
+updated_date: '2026-12-13T03:28:35Z'
 labels: []
 milestone: m-7
 dependencies:
