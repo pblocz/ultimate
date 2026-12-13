@@ -4,7 +4,7 @@ title: Keep server notices and failed runs in Inbox
 status: To refine
 assignee: []
 created_date: '2026-12-12T01:53:35Z'
-updated_date: '2026-12-12T02:38:45Z'
+updated_date: '2026-12-13T14:54:01Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -36,4 +36,9 @@ Make Inbox the place to find and dismiss server notices and failed runs, in addi
 - Upstream: [One Board commit](https://github.com/HazAT/ultimate/commit/77bbc673b), [Inbox behavior](https://github.com/HazAT/ultimate/blob/5e8abb3d2/extensions/inbox/README.md), and [server implementation](https://github.com/HazAT/ultimate/blob/5e8abb3d2/extensions/inbox/server.ts#L231). Upstream listens to `ultimate.notice` and failed-run events. Same-text notices share one open item. Watchdog still reports failures even if Inbox does not process them. Upstream also stores to-dos in Inbox and moved question handling into Messages; neither is in our scope.
 - Our [Inbox](../../extensions/inbox/README.md) currently reads open questions from Messages and owns no server state. Our [Notices](../../extensions/notices/README.md) shows server and browser feedback as temporary pop-ups. Inspect current notice producers, Watchdog's failure report, and event delivery before choosing how to store and deduplicate dismissible items.
 - Apply [Core and extensions](../../docs/architecture/core-and-extensions.md): Inbox displays what needs attention. `messages` owns question and answer formats, `questions` owns card rendering, and Watchdog owns failure reports. Keep direct user approval and existing question links. Ordinary logs and to-dos are out of scope.
+
+## Refinement in progress, #20066
+
+- **User decision: every reported failed run.** The Inbox lists and counts a failed run of any conversation, also when watchdog told its coordinator or @ultimate. Upstream's `owner` field and its For you / Questions / To-dos filter are not ported, so the item carries no owner. Reason: the user asked to find failed runs in the Inbox, and upstream v2 lists them all.
+- **User decision: every server notice.** The host must record each server notice as an `ultimate.notice` event, as upstream main does (750de97: `recordNotice` in `server/main.ts` for a core notice, buffered until storage opens, and in `server/api.ts`), so the extension manager's notices reach the Inbox too. Today only an extension facet's `host.notice` is recorded (`server/extensions.ts:522`, `:1358`); the rest reach the browser as a toast and are lost. This changes `server/`, so the branch needs a restart. It overlaps ULT-73 (a web build failure as a durable record).
 <!-- SECTION:NOTES:END -->
