@@ -6,7 +6,7 @@ title: >-
 status: In progress
 assignee: []
 created_date: '2026-12-13T16:04:41Z'
-updated_date: '2026-12-13T16:09:42Z'
+updated_date: '2026-12-13T16:22:17Z'
 labels: []
 dependencies: []
 ordinal: 137000
@@ -90,4 +90,17 @@ Decisions (user, before refinement):
 2. An extra unmet row (a criterion number that the task does not list) blocks.
 
 Refinement: done by the standing agent at the user's request ("add the details for the refinement yourself, and move it to ready and implement yourself in a worktree"). Choices made in refinement: the decision values are `pass` and `block`; an override can accept an extra unmet row (as it accepts an unmet task criterion) but cannot accept a disagreement, because the override reason is about findings and a disagreement is an error in the answer. No independent refinement review: one module, and the behaviour is settled in this conversation.
+
+Review, #28233, range 38fb316ff..7e2ff8515: NEEDS CHANGES
+- P2 audit.ts record matched findings by display text (a file named `Decision`; an accepted file named like an added criterion): fixed in 9cb62caba.
+- P2 landing-audit.md decision rule did not say `accepted` needs an override reason: fixed in 9cb62caba.
+- P2 evidence: base failures for each behaviour and the mutation run missing: fixed in 9cb62caba and 3ae63ce88.
+- P3 several added criteria got the same number: fixed in 9cb62caba.
+
+Review follow-up, #28233, range 7e2ff8515..9cb62caba: NEEDS CHANGES
+- P2 the base run did not prove the `decide` assertion for an added row (the base parser throws first): fixed in 3ae63ce88.
+
+Review follow-up, #28233, range 9cb62caba..3ae63ce88: APPROVED. No open findings.
+
+Landing: by hand, at the user's request, as a fast-forward of `ulti-agent-main` to 3ae63ce88 (plus the ledger commits on `ulti-agent-main` since the branch point, by rebase), because the broken audit gate blocks landings.
 <!-- SECTION:NOTES:END -->
