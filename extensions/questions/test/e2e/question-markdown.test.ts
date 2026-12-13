@@ -277,6 +277,20 @@ it("draws @ultimate's settlement, and a dismissal, in the headings the card name
   // Nothing was answered: every question says so, and no note row joins them.
   expect(await dismissed.innerText()).toContain('not answered')
   expect(await dismissed.locator('[data-answered-note]').count()).toBe(0)
+
+  // @ultimate's own dismissal for the user keeps the reason it gave.
+  const closing = await again()
+  const closed = await post(server, '/api/extensions/messages/actions/settle', {
+    args: { messageId: closing.message.id, text: 'It no longer matters.', dismiss: true },
+    conversationId: ultimate,
+  })
+  expect([closed.status, closed.data.error]).toEqual([200, undefined])
+  const reason = page
+    .locator(`[data-message-outgoing="${closing.message.id}"] [data-answered-card]`)
+    .filter({ hasText: '@ultimate dismissed it for you' })
+  await reason.waitFor()
+  expect(await reason.innerText()).toContain('not answered')
+  expect(await reason.innerText()).toContain('It no longer matters.')
 })
 
 it('keeps the card of a note sent on its own, every question skipped, after a reload too', async () => {
