@@ -10,8 +10,9 @@ const shell = vi.hoisted(() => ({
   action: vi.fn<() => Promise<unknown>>(() => Promise.resolve(null)),
   emit: vi.fn<(name: string, value: unknown) => void>(),
   clicks: new Map<string, () => unknown>(),
-  /** The entries the transcript holds, and whether the card is open, both as the card reads them. */
+  /** The entries the transcript holds, what the status ask answers, and whether the card is open. */
   entries: [] as readonly EntryRecord[],
+  live: undefined as unknown,
   open: false,
 }))
 vi.mock('react/jsx-dev-runtime', async (original) => {
@@ -28,7 +29,7 @@ vi.mock('@/sdk', () => ({
   defineWebExtension: (extension: unknown) => extension,
   events: { emit: shell.emit },
   formatDuration: (ms: number) => `${Math.round(ms / 1000)}s`,
-  useAction: () => ({ data: undefined, refetch: () => Promise.resolve(undefined) }),
+  useAction: () => ({ data: shell.live, refetch: () => Promise.resolve(undefined) }),
   useConversation: (select: (conversation: { id: number }) => unknown) => select({ id: 3 }),
   useNow: () => 7_000,
   useTranscript: () => shell.entries,
@@ -57,7 +58,11 @@ const EndCard = extension.entries!['processes.ended'] as (props: {
   entry: EntryRecord
 }) => ReactNode
 
-const call = (args: Record<string, unknown>, details: Record<string, unknown>, view: Record<string, unknown> = {}): ToolCallView =>
+const call = (
+  args: Record<string, unknown>,
+  details: Record<string, unknown>,
+  view: Record<string, unknown> = {},
+): ToolCallView =>
   ({
     id: 'call-wait',
     name: 'process',
@@ -113,19 +118,40 @@ it('shows no Kill button for a process that ended', () => {
   expect(html).toContain('exit 0')
 })
 
-it('shows a running wait with its command, its wait, its elapsed time and its cancel', () => {
+it('shows a running wait with its command, its wait, its output, its elapsed time and its cancel', () => {
   shell.entries = []
   const html = draw(Process, {
     call: wait(
-      { id: 'p1', state: 'running', command: 'pnpm test', startedAt: 0 },
-      { status: 'running', startedAt: 0 },
+      {
+        id: 'p1',
+        state: 'running',
+        command: 'pnpm test',
+        startedAt: 1_000,
+        output: 'still building',
+      },
+      { status: 'running', startedAt: 1_000 },
     ),
   })
   expect(html).toContain('pnpm test')
   expect(html).toContain('wait p1')
-  // The call started at 0 and the clock says 7000.
-  expect(html).toContain('7s')
+  // The call started at 1000 and the clock says 7000.
+  expect(html).toContain('6s')
+  expect(html).toContain('still building')
   expect(html).toContain('Cancel this wait')
+})
+
+it('grows the output of a running wait from the status ask', () => {
+  shell.entries = []
+  shell.live = { id: 'p1', state: 'running', command: 'pnpm test', startedAt: 0, output: 'step 2' }
+  const html = draw(Process, {
+    call: wait(
+      { id: 'p1', state: 'running', command: 'pnpm test', startedAt: 0, output: 'step 1' },
+      { status: 'running', startedAt: 0 },
+    ),
+  })
+  shell.live = undefined
+  expect(html).toContain('step 2')
+  expect(html).not.toContain('step 1')
 })
 
 it('cancels the wait its call names', async () => {
@@ -142,6 +168,25 @@ it('cancels the wait its call names', async () => {
     { callId: 'call-wait' },
     { conversationId: 3 },
   )
+})
+
+it('folds the output of a wait that has returned', () => {
+  shell.entries = []
+  const html = draw(Process, {
+    call: wait(
+      {
+        id: 'p1',
+        state: 'running',
+        command: 'pnpm test',
+        startedAt: 0,
+        waited: 'cap',
+        output: 'still building',
+      },
+      { status: 'done', startedAt: 0, endedAt: 3_000 },
+    ),
+  })
+  expect(html).toContain('still running')
+  expect(html).not.toContain('still building')
 })
 
 it('reads still running on a wait that returned at its cap', () => {
@@ -161,7 +206,9 @@ it('finds the call that started a process among the entries the page holds', () 
   expect(findCall(entries, 'call-run')).toBe(9)
   expect(findCall(entries, 'call-gone')).toBeUndefined()
   // An entry without a model, such as a note or an input, holds no call.
-  expect(findCall([{ id: 4, kind: 'pi.user' } as unknown as EntryRecord], 'call-run')).toBeUndefined()
+  expect(
+    findCall([{ id: 4, kind: 'pi.user' } as unknown as EntryRecord], 'call-run'),
+  ).toBeUndefined()
 })
 
 it('links a card back to the call that started its process', async () => {

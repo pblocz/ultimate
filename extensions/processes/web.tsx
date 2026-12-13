@@ -105,7 +105,8 @@ function Reveal({ call }: { call?: string }) {
   const conversationId = useConversation((conversation) => conversation.id)
   const entryId = findCall(entries, call)
   if (entryId === undefined || call === undefined) return undefined
-  const reveal = () => events.emit('ultimate:reveal-entry', { conversationId, entryId, toolCallId: call })
+  const reveal = () =>
+    events.emit('ultimate:reveal-entry', { conversationId, entryId, toolCallId: call })
   return (
     <button
       aria-label="Show the call that started this process"
@@ -177,16 +178,10 @@ function Output({ output, running }: { output: string; running: boolean }) {
 }
 
 /**
- * The record as it stands: the call's own details, and while `polling`, what the server says each second. A process that
- * ended stops the asks, and the card keeps the last record.
+ * What the server says about `id` each second while `polling`. A process that ended stops the asks, and the card keeps
+ * the last value it got.
  */
-function useRecord(
-  call: ToolCallView,
-  polling: boolean,
-  merge: boolean,
-): { id?: string; record: Details } {
-  const details = detailsOf(call)
-  const id = details.id
+function useLiveRecord(id: string | undefined, polling: boolean) {
   const [ended, setEnded] = useState(false)
   const live = useAction(
     StatusAction,
@@ -196,27 +191,27 @@ function useRecord(
   useEffect(() => {
     if (live.data !== undefined && live.data.state !== 'running') setEnded(true)
   }, [live.data])
-  const record =
-    live.data === undefined
-      ? details
-      : merge
-        ? { ...details, ...live.data }
-        : live.data
-  return { id, record }
+  return live.data
 }
 
 /** A `run`, `status`, `output` or `kill` call: the process it works on, with the output the call read. */
 function ProcessCall({ call }: { call: ToolCallView }) {
   const details = detailsOf(call)
+  const id = details.id
   const operation = text(call.args.operation)
   // The call's result says the process was running; only then does the card ask again.
-  const { id, record } = useRecord(call, call.status === 'done' && details.state === 'running', false)
+  const live = useLiveRecord(details.id, call.status === 'done' && details.state === 'running')
+  const record: Details = live ?? details
   const alive = record.state === 'running'
   const spent = useSpent(record.startedAt, record.endedAt, alive)
   const [toggled, setToggled] = useState<boolean>()
   // Open while it runs and when it stopped, so its reason is seen; folded once it ended by itself.
   const open = toggled ?? (alive || record.state === 'stopped')
-  const state: ToolState = alive ? 'running' : record.state === 'stopped' ? 'interrupted' : call.status
+  const state: ToolState = alive
+    ? 'running'
+    : record.state === 'stopped'
+      ? 'interrupted'
+      : call.status
   return (
     <Tool onOpenChange={setToggled} open={open}>
       <CardHeader
@@ -258,8 +253,12 @@ function ProcessCall({ call }: { call: ToolCallView }) {
 /** A `wait` call: the process it blocks on, named by its command, with how long it has waited. */
 function WaitCall({ call }: { call: ToolCallView }) {
   const blocked = call.status === 'running'
+  const details = detailsOf(call)
   // The call publishes the record when it starts, so the card shows the command and grows its output while it waits.
-  const { id, record } = useRecord(call, blocked, true)
+  const live = useLiveRecord(details.id, blocked)
+  // Once the call returned, its own result is the record: a poll taken before the wait ended can be older than it.
+  const record: Details = blocked && live ? { ...details, ...live } : details
+  const id = record.id
   const spent = useSpent(call.startedAt, call.endedAt ?? record.endedAt, blocked)
   const [toggled, setToggled] = useState<boolean>()
   // Open while it waits, so the output is seen; folded once the call has returned.
@@ -342,7 +341,7 @@ function ProcessLine({ call }: { call: ToolCallView }) {
   )
 }
 
-/** A `run`, `status`, `output` or `kill` call. */
+/** A `run`, `status`, `output`, `wait` or `kill` call. */
 function Process(props: { call: ToolCallView }) {
   return waiting(props.call) ? <WaitCall {...props} /> : <ProcessCall {...props} />
 }

@@ -15,7 +15,15 @@ import { ProcessLaunchers } from '../api.ts'
 import type { Launch, Launcher, Running } from '../api.ts'
 import { CancelledDoc } from '../refs.ts'
 import { KILLED_REASON, linesOf, list, read, settle, start, stop } from '../runner.ts'
-import processes, { actions, capOf, depsOf, markCancelled, runTask, spent, waitFor } from '../server.ts'
+import processes, {
+  actions,
+  capOf,
+  depsOf,
+  markCancelled,
+  runTask,
+  spent,
+  waitFor,
+} from '../server.ts'
 import { actions as taskActions } from '@ultimate/ext/tasks/server.ts'
 
 /** A process group a test drives: it prints what the test says, and ends when the test says so. */
@@ -314,17 +322,20 @@ const outputOf = (result: ToolExecutionResult) =>
 it('waits for the end of a process and gives its state, its code and its output', async () => {
   const { home, groups, deps } = await setup()
   await start(deps, { command: 'pnpm build', cwd: home, conversationId: 5 })
-  const { api } = waiting()
+  const { api, cancelled, inbox } = waiting()
   const call = waitFor(deps, { operation: 'wait', id: 'p1' }, api, context)
-  // The group has not ended, so the call has no result yet.
-  expect(await Promise.race([call.then(() => 'result' as const), Promise.resolve('waiting' as const)])).toBe(
-    'waiting',
-  )
+  let settled = false
+  const result = call.then((value) => {
+    settled = true
+    return value
+  })
+  // The group has not ended and no notice came, so the call is still waiting on it.
+  await until(() => cancelled.listening() && inbox.listening())
+  expect(settled).toBe(false)
   groups.started[0].print('built in 2s\n')
   groups.started[0].finish(3)
-  const result = await call
-  expect(result.details).toMatchObject({ id: 'p1', state: 'done', exitCode: 3 })
-  expect(outputOf(result)).toContain('built in 2s')
+  expect(await result).toMatchObject({ details: { id: 'p1', state: 'done', exitCode: 3 } })
+  expect(outputOf(await result)).toContain('built in 2s')
 })
 
 it('returns the end of a process that ends as a steering message arrives', async () => {
@@ -347,7 +358,12 @@ it('returns the record and the tail at its cap and leaves the process running', 
   await start(deps, { command: 'pnpm test', cwd: home, conversationId: 5 })
   groups.started[0].print('still building\n')
   const { api } = waiting()
-  const result = await waitFor({ ...deps, waitCap: 0 }, { operation: 'wait', id: 'p1' }, api, context)
+  const result = await waitFor(
+    { ...deps, waitCap: 0 },
+    { operation: 'wait', id: 'p1' },
+    api,
+    context,
+  )
   expect(result.details).toMatchObject({ state: 'running', waited: 'cap' })
   expect(outputOf(result)).toContain('still building')
   expect(outputOf(result)).toContain('p1 is still running after')
@@ -368,6 +384,8 @@ it('reads its timeout in seconds and refuses one that is not a number of seconds
   expect(capOf({ operation: 'wait', id: 'p1' }, 600_000)).toBe(600_000)
   expect(capOf(undefined, 600_000)).toBe(600_000)
   expect(capOf('wait', 600_000)).toBe(600_000)
+  // A timer this long would fire at once: the wait holds the largest delay a timer honors.
+  expect(capOf({ timeout: 10_000_000 }, 600_000)).toBe(2_147_483_647)
   expect(() => capOf({ timeout: -1 }, 600_000)).toThrow('Expected a number of seconds')
   expect(() => capOf({ timeout: '2' }, 600_000)).toThrow('Expected a number of seconds')
   expect(() => capOf({ timeout: Number.NaN }, 600_000)).toThrow('Expected a number of seconds')
@@ -388,7 +406,12 @@ it('creates the cancel document of a conversation that has none', async () => {
   const { home, deps } = await setup()
   await start(deps, { command: 'pnpm test', cwd: home, conversationId: 5 })
   const { api, commits } = waiting({ created: false })
-  const result = await waitFor({ ...deps, waitCap: 0 }, { operation: 'wait', id: 'p1' }, api, context)
+  const result = await waitFor(
+    { ...deps, waitCap: 0 },
+    { operation: 'wait', id: 'p1' },
+    api,
+    context,
+  )
   expect(commits).toEqual(['processes.cancelled'])
   expect(result.details).toMatchObject({ waited: 'cap' })
 })
@@ -426,7 +449,9 @@ it('ends a wait when the user cancels it, and leaves the process running', async
   const result = await call
   expect(result.details).toMatchObject({ state: 'running', waited: 'cancel' })
   // The output keeps its place before the notice, so the model reads the tail the wait collected.
-  expect(outputOf(result)).toMatch(/still building\n\[Cancelled by the user after \d+s; p1 keeps running\.\]$/)
+  expect(outputOf(result)).toMatch(
+    /still building\n\[Cancelled by the user after \d+s; p1 keeps running\.\]$/,
+  )
   expect(groups.started[0].stops).toBe(0)
 })
 
@@ -477,7 +502,9 @@ it('ends a wait when a steering message arrives, and leaves the process running'
   await inbox.deliver({ items: [{ mode: 'steer' }] })
   const result = await call
   expect(result.details).toMatchObject({ state: 'running', waited: 'steer' })
-  expect(outputOf(result)).toMatch(/\[Interrupted by a steering message after \d+s; p1 keeps running\.\]$/)
+  expect(outputOf(result)).toMatch(
+    /\[Interrupted by a steering message after \d+s; p1 keeps running\.\]$/,
+  )
   expect(groups.started[0].stops).toBe(0)
 })
 
@@ -520,6 +547,20 @@ function cancelling(live: {
     actions.cancel({ callId }, { host, conversationId: 5 } as unknown as ActionContext)
   return { calls, cancel }
 }
+
+it('refuses a cancel that names no call', async () => {
+  const { calls } = cancelling({ tools: [] })
+  await expect(
+    actions.cancel({}, { host: {}, conversationId: 5 } as unknown as ActionContext),
+  ).rejects.toThrow('Invalid process wait')
+  await expect(
+    actions.cancel({ callId: 'call-1' }, {
+      host: {},
+      conversationId: undefined,
+    } as unknown as ActionContext),
+  ).rejects.toThrow('Invalid process wait')
+  expect(calls).toEqual({})
+})
 
 it('cancels the wait the live document says runs, and only while it runs', async () => {
   const { calls, cancel } = cancelling({
@@ -601,8 +642,14 @@ async function durable(config: { onStart?: (group: Group) => void } = {}) {
 
 /** The entries of conversation `id`, oldest first. */
 const entriesOf = async (opened: Awaited<ReturnType<typeof durable>>['opened'], id: number) =>
-  (await (await opened.harness.conversation(id as never, context))!.entries({}, 200, undefined, context))
-    .items
+  (
+    await (await opened.harness.conversation(id as never, context))!.entries(
+      {},
+      200,
+      undefined,
+      context,
+    )
+  ).items
 
 /** The first entry of `kind` in conversation `id`, as soon as it is there. */
 async function entryWhen(
@@ -631,7 +678,11 @@ const watch = (
       tx.createTask(
         runTask(host),
         { id: record.id, command: record.command },
-        { conversationId: conversation as never, ownership: { kind: 'conversation' }, background: true },
+        {
+          conversationId: conversation as never,
+          ownership: { kind: 'conversation' },
+          background: true,
+        },
       ),
     context,
   )
@@ -736,6 +787,10 @@ it('tells the conversation when a process it watched ends, and starts its run', 
     groups.started[0].print('1 failed\n')
     groups.started[0].finish(1)
     const ended = await entryWhen(opened, conversation, 'processes.ended')
+    // One input, not one per poll of the record.
+    expect(
+      (await entriesOf(opened, conversation)).filter((entry) => entry.kind === 'processes.ended'),
+    ).toHaveLength(1)
     expect(ended.data).toMatchObject({
       id: 'p1',
       state: 'done',

@@ -119,6 +119,9 @@ function linesOf(args: unknown) {
   return lines
 }
 
+/** The largest delay `setTimeout` honors; a longer one fires at once. */
+const MAX_TIMER = 2_147_483_647
+
 /** How long this `wait` blocks: the tool's `timeout` in seconds, or the host's cap. */
 export function capOf(args: unknown, fallback: number) {
   const value = args && typeof args === 'object' && !Array.isArray(args) ? args : undefined
@@ -126,7 +129,7 @@ export function capOf(args: unknown, fallback: number) {
   if (seconds === undefined) return fallback
   if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 0)
     throw new Error('Expected a number of seconds')
-  return seconds * 1000
+  return Math.min(seconds * 1000, MAX_TIMER)
 }
 
 /** `18s`, `3m 12s`, `1h 05m`, as a wait's notice says how long it lasted. */
