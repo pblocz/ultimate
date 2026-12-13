@@ -22,18 +22,27 @@ import { removeTemp, temp } from '@ultimate/test/helpers.ts'
 import { extensionHarness } from '@ultimate/test/extension-harness.ts'
 
 type Server = Awaited<ReturnType<typeof extensionHarness>>
-const servers: Server[] = []
+type Fixture = {
+  opened: Server
+  /** The action, as the browser calls it: a rejection is the action's own error. */
+  call: (args: Record<string, unknown>) => Promise<{ id: number }>
+}
+const servers: Fixture[] = []
 const homes: string[] = []
 afterAll(async () => {
-  await Promise.all(servers.splice(0).map((server) => server.close()))
+  await Promise.all(servers.splice(0).map((fixture) => fixture.opened.close()))
   for (const home of homes.splice(0)) await removeTemp(home)
 })
+
+/** The one harness of this file: a harness open is the heaviest fixture this extension's fast suite has. */
+let shared: Promise<Fixture> | undefined
+const fixture = () => (shared ??= openHarness())
 
 /**
  * Open the extensions and the conversation backend over one durable home, without a Vite server. The settings name no
  * summary model, so a branch keeps the title it is given.
  */
-async function fixture() {
+async function openHarness(): Promise<Fixture> {
   const home = await temp('ultimate-start-branch-')
   homes.push(home)
   const projectRoot = join(home, 'project')
@@ -47,7 +56,7 @@ async function fixture() {
       summaryModel: 'unavailable/test',
     }),
   )
-  const opened = await extensionHarness(
+  const server = await extensionHarness(
     { ultimateRoot: resolve('.'), projectRoot, userHome: home, home: join(home, 'state') },
     (prepared) => {
       const faux = prepared.faux!
@@ -59,17 +68,17 @@ async function fixture() {
       faux.setResponses([respond])
     },
   )
-  servers.push(opened)
-  /** The action, as the browser calls it: a rejection is the action's own error. */
   const call = (args: Record<string, unknown>) =>
-    opened.extensions.invoke(
+    server.extensions.invoke(
       'coding-workflow',
       'startBranch',
       args as JsonValue,
       // The fixture stands in for the browser: an action that never aborts.
       new AbortController().signal,
     ) as Promise<{ id: number }>
-  return { opened, call }
+  const openedFixture = { opened: server, call }
+  servers.push(openedFixture)
+  return openedFixture
 }
 
 /** How many conversations exist. */
