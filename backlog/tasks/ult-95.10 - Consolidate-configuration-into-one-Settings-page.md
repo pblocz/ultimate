@@ -4,7 +4,7 @@ title: Consolidate configuration into one Settings page
 status: In progress
 assignee: []
 created_date: '2026-12-12T02:30:34Z'
-updated_date: '2026-12-13T16:13:32Z'
+updated_date: '2026-12-13T16:16:45Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -304,6 +304,15 @@ Landing audit #27830 checked bda89c1: blocked.
 - backlog/assets/ult-95.10/settings-page-extensions-open.png: extra file. The Files list names no backlog/ path. It holds the Extensions open screenshot that criterion 16 asks for.
 - backlog/assets/ult-95.10/settings-page-phone-390.png: extra file. The Files list names no backlog/ path. It holds the 390 px screenshot that criterion 16 asks for.
 - backlog/assets/ult-95.10/settings-page-phone-extensions-open.png: extra file. The Files list names no backlog/ path. It holds the second 390 px screenshot from commit 9cf2e8abc.
+
+---
+
+author: landing-audit
+created: 2026-12-13T16:16:45Z
+
+---
+
+Landing audit #28170 checked bda89c1: technical error, no verdict.
 
 ---
 <!-- COMMENTS:END -->
