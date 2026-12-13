@@ -252,7 +252,8 @@ const criterionSubject = ({ criterion, added }: AuditVerdict['evidence'][number]
 /**
  * The finding the verdict gives: blocking ones, and the ones that pass (accepted or never blocking). The code decides
  * `block` when a finding blocks. When the agent decided otherwise, a `Decision` finding blocks as well, which no
- * override can accept: the two decisions must agree.
+ * override can accept: the two decisions must agree. The accepted reasons, by criterion number and by file, and the
+ * disagreement are also returned by their kind, so the record never matches a finding by its display text.
  */
 export function decide(verdict: AuditVerdict, overrideReason?: string) {
   // Only an override reason lets the agent accept a finding (decision 21): without one, every finding blocks.
@@ -263,29 +264,43 @@ export function decide(verdict: AuditVerdict, overrideReason?: string) {
     accepted.find((item) => 'file' in item && item.file === path)?.reason
   const blocking: AuditFinding[] = []
   const passing: AuditFinding[] = []
+  const acceptedCriteria = new Map<number, string>()
+  const acceptedFiles = new Map<string, string>()
   for (const row of verdict.evidence) {
     if (row.met) continue
     const finding = { subject: criterionSubject(row), reason: row.reason }
     const why = acceptedCriterion(row.criterion)
-    if (why) passing.push({ ...finding, accepted: why })
-    else blocking.push(finding)
+    if (why) {
+      acceptedCriteria.set(row.criterion, why)
+      passing.push({ ...finding, accepted: why })
+    } else blocking.push(finding)
   }
   for (const { file, reason } of verdict.scope.extra) {
     const finding = { subject: file, reason: `Not in the Files list: ${reason}` }
     const why = acceptedFile(file)
-    if (why) passing.push({ ...finding, accepted: why })
-    else blocking.push(finding)
+    if (why) {
+      acceptedFiles.set(file, why)
+      passing.push({ ...finding, accepted: why })
+    } else blocking.push(finding)
   }
   for (const file of verdict.scope.unchanged)
     passing.push({ subject: file, reason: 'In the Files list, but the submit does not change it.' })
   const computed: AuditDecision = blocking.length ? 'block' : 'pass'
-  if (verdict.decision !== computed)
-    blocking.push({
-      subject: DECISION_SUBJECT,
-      reason: `The audit decided ${verdict.decision}, but its findings give ${computed}.`,
-    })
-  return { blocking, passing }
+  const disagreement =
+    verdict.decision === computed
+      ? undefined
+      : `The audit decided ${verdict.decision}, but its findings give ${computed}.`
+  if (disagreement) blocking.push({ subject: DECISION_SUBJECT, reason: disagreement })
+  return {
+    blocking,
+    passing,
+    acceptedCriteria,
+    acceptedFiles,
+    ...(disagreement ? { disagreement } : {}),
+  }
 }
+
+export type Decided = ReturnType<typeof decide>
 
 /** One finding as a line of a block message or a note. */
 const line = ({ subject, reason, accepted }: AuditFinding) =>
@@ -318,20 +333,16 @@ export function auditRecordText(input: {
   audit: number
   commit: string
   verdict: AuditVerdict
-  blocking: AuditFinding[]
-  passing: AuditFinding[]
+  decided: Decided
 }) {
-  const accepted = (subject: string) =>
-    input.passing.find((finding) => finding.subject === subject)?.accepted
-  const word = input.blocking.length
+  const { blocking, acceptedCriteria, acceptedFiles, disagreement } = input.decided
+  const word = blocking.length
     ? 'blocked'
-    : input.passing.some(({ accepted: why }) => why)
+    : acceptedCriteria.size || acceptedFiles.size
       ? 'passed with findings'
       : 'passed'
-  const finding = (subject: string, verdict: string, reason: string) => {
-    const why = accepted(subject)
-    return `- ${subject}: ${verdict}. ${reason}${why ? ` Accepted: ${why}` : ''}`
-  }
+  const finding = (subject: string, verdict: string, reason: string, why?: string) =>
+    `- ${subject}: ${verdict}. ${reason}${why ? ` Accepted: ${why}` : ''}`
   const byNumber = (rows: AuditVerdict['evidence']) =>
     rows.toSorted((left, right) => left.criterion - right.criterion)
   const evidence = [
@@ -340,11 +351,18 @@ export function auditRecordText(input: {
   ]
   return [
     `${recordHeader(input.audit, input.commit)} ${word}.`,
-    ...evidence.map((row) => finding(criterionSubject(row), row.met ? 'met' : 'unmet', row.reason)),
-    ...input.verdict.scope.extra.map(({ file, reason }) => finding(file, 'extra file', reason)),
-    ...input.blocking
-      .filter(({ subject }) => subject === DECISION_SUBJECT)
-      .map(({ subject, reason }) => `- ${subject}: ${reason}`),
+    ...evidence.map((row) =>
+      finding(
+        criterionSubject(row),
+        row.met ? 'met' : 'unmet',
+        row.reason,
+        row.met ? undefined : acceptedCriteria.get(row.criterion),
+      ),
+    ),
+    ...input.verdict.scope.extra.map(({ file, reason }) =>
+      finding(file, 'extra file', reason, acceptedFiles.get(file)),
+    ),
+    ...(disagreement ? [`- ${DECISION_SUBJECT}: ${disagreement}`] : []),
   ].join('\n')
 }
 
@@ -494,18 +512,13 @@ export function auditGate(host: ExtensionHost, sources: AuditSources): LandingGa
       })
       throw new Error(`Task audit #${audit}: ${(error as Error).message}`, { cause: error })
     }
-    const { blocking, passing } = decide(verdict, gate.overrideReason)
+    const decided = decide(verdict, gate.overrideReason)
+    const { blocking, passing } = decided
     await record({
       task: task.id,
       audit,
       commit,
-      text: auditRecordText({
-        audit,
-        commit,
-        verdict,
-        blocking,
-        passing,
-      }),
+      text: auditRecordText({ audit, commit, verdict, decided }),
     })
     if (blocking.length) return blocked(blockMessage(task.id, audit, blocking))
     if (passing.length)

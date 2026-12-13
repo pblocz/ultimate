@@ -421,6 +421,50 @@ describe('the record of a landing audit', () => {
     ])
   })
 
+  it('matches the record lines by finding kind, not by display text', async () => {
+    // A file named `Decision`, with decisions that agree: one file line and no disagreement line.
+    const named = await film()
+    const decision = await audit(named, { answer: answer({ extra: ['Decision'] }) })
+    expect((await decision.run()).result).toBe('blocked')
+    expect(named.task.comments[0].body.split('\n').slice(1)).toEqual([
+      '- Criterion 1: met. Commit message ran check 1.',
+      '- Criterion 2: met. Commit message ran check 2.',
+      '- Decision: extra file. The Files list does not name it.',
+    ])
+    // An accepted file named like an added criterion does not mark that criterion accepted.
+    const twin = await film()
+    const subject = 'Criterion 3 (not in the task)'
+    const lookalike = await audit(twin, {
+      answer: answer({
+        added: [{ criterion: 3, met: false }],
+        extra: [subject],
+        accepted: [{ file: subject }],
+      }),
+      gate: { overrideReason: 'The notes add the file.' },
+    })
+    expect((await lookalike.run()).result).toBe('blocked')
+    expect(twin.task.comments[0].body.split('\n').slice(1)).toEqual([
+      '- Criterion 1: met. Commit message ran check 1.',
+      '- Criterion 2: met. Commit message ran check 2.',
+      '- Criterion 3 (not in the task): unmet. No review covers the tip.',
+      `- ${subject}: extra file. The Files list does not name it. Accepted: The override reason explains it.`,
+    ])
+  })
+
+  it('records a pass with only an accepted criterion, or only an accepted file, as passed with findings', async () => {
+    for (const accepted of [{ unmet: [2], accepted: [{ criterion: 2 }] }, { extra: ['src/extra.ts'], accepted: [{ file: 'src/extra.ts' }] }]) {
+      const f = await film()
+      const { run, gate } = await audit(f, {
+        answer: answer(accepted),
+        gate: { overrideReason: 'The notes explain it.' },
+      })
+      expect(await run()).toEqual({ result: 'passed' })
+      expect(f.task.comments[0].body.split('\n')[0]).toBe(
+        `Landing audit #41 checked ${gate.tip.slice(0, 7)}: passed with findings.`,
+      )
+    }
+  })
+
   it('keeps only the task criteria in the closing verdict of a pass with an added row', async () => {
     const f = await film()
     const { run, kept } = await audit(f, { answer: answer({ added: [{ criterion: 3, met: true }] }) })
@@ -671,7 +715,11 @@ describe('the landing audit definition', () => {
       '`decision` is `"block"` when an unmet criterion or an extra file is not in `accepted`',
     )
     expect(definition).toContain('When the two disagree, the gate blocks the submit')
-    expect(definition).toContain("give it the next number after the task's last criterion")
+    expect(definition).toContain("number it after the task's last criterion")
+    expect(definition).toContain('Give each added criterion its own number, in order')
+    expect(definition).toContain(
+      'An entry in `accepted` counts only when the input gives an override reason',
+    )
   })
 
   it('tells the audit to read the earlier records and when it may reuse a verdict', async () => {

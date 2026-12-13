@@ -1067,6 +1067,12 @@ describe('Backlog landing audit', () => {
       { subject: 'Criterion 2', reason: 'No source shows the check.' },
       disagreement('pass', 'block'),
     ])
+    // Without an override reason, an `accepted` entry counts for nothing: an agent that passes on it disagrees.
+    const stray = { ...unmet, accepted: [{ criterion: 2, reason: 'Fine.' }] }
+    expect(decide(parseAudit(block(stray), [1, 2])).blocking).toEqual([
+      { subject: 'Criterion 2', reason: 'No source shows the check.' },
+      disagreement('pass', 'block'),
+    ])
     // An override reason accepts findings, not a disagreement.
     expect(
       decide(parseAudit(block({ ...clean, decision: 'block' }), [1, 2], true), 'Land it anyway.')
