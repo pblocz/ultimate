@@ -6,7 +6,7 @@ title: >-
 status: In progress
 assignee: []
 created_date: '2026-12-13T14:28:19Z'
-updated_date: '2026-12-13T18:28:08Z'
+updated_date: '2026-12-13T18:28:12Z'
 labels:
   - ui
   - sidebar
@@ -215,6 +215,12 @@ Earlier findings: the reviewer confirmed the five survivors at `sidebar.tsx:197`
 #### Final review, #187918, tip c54088af9: APPROVED
 
 Total review coverage 66b3c3a32..c54088af9. The reviewer confirmed as fixed: the mutation evidence (corrected targets, no coverage claimed for the helper call at `sidebar.tsx:329`, the five survivors equivalent), criterion 2's base pass, criterion 4's screenshot, the scope record, and the Inbox count wording. Blocking findings: none. Non-blocking findings: none.
+
+#### Criterion 4 evidence, the sidebar with a chat's card open
+
+![The sidebar: @ultimate's row idle in grey, the amber Inbox · 1 row under it, and the chat's row `waits on you`](../assets/ult-110/sidebar-card-from-a-chat.png)
+
+Landed audit finding (backlog.audit, task audit #188671): the notes named the file without an image link. Fixed here; the file is committed in the ledger checkout as 699c5a2c7.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
