@@ -3,20 +3,40 @@
  * panel while it runs, and a card in the transcript with a Kill button.
  */
 import { resolve } from 'node:path'
+import type { Context } from '@earendil-works/chord/context'
+import { BACKGROUND_CONTEXT, withCancel } from '@earendil-works/chord/context'
 import { num, obj, opt, str } from '@earendil-works/pi-schema'
-import { defineExtension, defineTask, defineTool } from '@earendil-works/pi-durable'
-import type { ToolExecutionResult } from '@earendil-works/pi-durable'
+import {
+  defineDoc,
+  defineExtension,
+  defineTask,
+  defineTool,
+  LiveDoc,
+} from '@earendil-works/pi-durable'
+import type {
+  ConversationId,
+  ToolExecutionApi,
+  ToolExecutionResult,
+} from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { implementAction } from '@ultimate/lib/actions.ts'
 import { strEnum } from '@ultimate/lib/schema.ts'
+import { watchSteer } from '@ultimate/lib/steer.ts'
 import { ProcessLaunchers } from './api.ts'
 import { groups } from './groups.ts'
-import { KillAction, ListAction, OutputAction, StatusAction } from './refs.ts'
+import {
+  CancelAction,
+  CancelledDoc,
+  KillAction,
+  ListAction,
+  OutputAction,
+  StatusAction,
+} from './refs.ts'
 import type { ProcessRecord } from './refs.ts'
 import * as runner from './runner.ts'
 import type { Deps, Live } from './runner.ts'
 
-const operations = ['run', 'list', 'status', 'output', 'kill'] as const
+const operations = ['run', 'list', 'status', 'output', 'wait', 'kill'] as const
 
 type Args = ReturnType<typeof schema>
 
@@ -27,18 +47,25 @@ const schema = () =>
     cwd: opt(str()),
     id: opt(str()),
     lines: opt(num()),
+    timeout: opt(num()),
   })
 
 /** What a result carries for the card: the record, with the tail of its output or the processes listed. */
 type Details = Partial<ProcessRecord> & {
   output?: string
   processes?: ProcessRecord[]
+  /** Why a `wait` returned while its process still runs: it reached its cap, or the user or a steer ended it. */
+  waited?: 'cap' | 'cancel' | 'steer'
 }
 
 /** How long `run` waits for a command that ends at once, so a command that fails says so in its result. */
 const SETTLE_WAIT = 1000
+/** How long one `wait` blocks, in milliseconds: 600 s, as long as the bash tripwire. `timeout` overrides it. */
+export const WAIT_CAP = 600_000
 /** How many lines `status` shows and `output` gives without a count. */
 const TAIL = 200
+/** How many lines the message about an end carries: the whole tail stays one `status` call away. */
+const END_LINES = 20
 
 /** The groups this process holds; a facet reload keeps them, so a reload does not end a running process. */
 function liveOf(host: Pick<ExtensionHost, 'resource' | 'onClose'>): Map<string, Live> {
@@ -56,8 +83,24 @@ export function depsOf(host: ExtensionHost): Deps {
     root: runner.rootOf(host),
     live: liveOf(host),
     settleWait: SETTLE_WAIT,
+    waitCap: WAIT_CAP,
   }
 }
+
+/**
+ * The waits the user cancelled (`CancelAction`), by call id → when. Durable, so a wait started before an extension
+ * reload sees a cancel made after it, and copied from the shape `coding-tools` uses for a bash call.
+ */
+const Cancelled = defineDoc<{ calls: Record<string, number> }>({
+  kind: CancelledDoc.kind,
+  checkpointWhen: () => false,
+  version: 1,
+  scope: 'conversation',
+  history: 'latest',
+  fork: 'initial',
+  initial: () => ({ calls: {} }),
+})
+export const docs = [Cancelled]
 
 /** The id an operation names; anything else can only be an unknown process. */
 function idOf(args: unknown) {
@@ -74,6 +117,25 @@ function linesOf(args: unknown) {
   if (typeof lines !== 'number' || !Number.isSafeInteger(lines) || lines < 0)
     throw new Error('Expected a number of lines')
   return lines
+}
+
+/** How long this `wait` blocks: the tool's `timeout` in seconds, or the host's cap. */
+function capOf(args: unknown, fallback: number) {
+  const value = args && typeof args === 'object' && !Array.isArray(args) ? args : undefined
+  const seconds = (value as Record<string, unknown> | undefined)?.timeout
+  if (seconds === undefined) return fallback
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 0)
+    throw new Error('Expected a number of seconds')
+  return seconds * 1000
+}
+
+/** `18s`, `3m 12s`, `1h 05m`, as a wait's notice says how long it lasted. */
+function spent(ms: number) {
+  const seconds = Math.round(ms / 1000)
+  if (seconds < 60) return `${seconds}s`
+  if (seconds < 3600)
+    return `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, '0')}s`
+  return `${Math.floor(seconds / 3600)}h ${String(Math.floor(seconds / 60) % 60).padStart(2, '0')}m`
 }
 
 /** `p1 running · pnpm dev`, one line per process. */
@@ -101,6 +163,99 @@ function described(record: ProcessRecord, output: string) {
 /** The record the `run` task holds: the Tasks panel names its row from the input. */
 type RunInput = { id: string; command: string }
 
+/** Why a `wait` returned while its process still runs. */
+type Waited = 'cap' | 'cancel' | 'steer'
+
+/**
+ * Wait for the process of `id` to end, or stop waiting at `cap` milliseconds, at a steering message, or at the user's
+ * cancel of this call. The process keeps running when the wait stops for one of those three.
+ */
+async function untilSettled(
+  deps: Deps,
+  id: string,
+  cap: number,
+  api: ToolExecutionApi,
+  context: Context,
+): Promise<{ record: ProcessRecord; waited?: Waited }> {
+  const conversation = api.conversationId
+  // A watch needs the document to exist; created once per conversation.
+  if (!(await api.snapshot(Cancelled, conversation, context)))
+    await api.commit((tx) => tx.doc(Cancelled, conversation), context)
+  const cancelled = (await api.watchDoc(Cancelled, conversation, context))!
+  const { context: waiting, cancel } = withCancel(context)
+  let waited: Waited | undefined
+  const stop = (why: Waited) => {
+    if (waited !== undefined) return
+    waited = why
+    cancel(new Error(why))
+  }
+  const inspect = (value: typeof cancelled.value) => {
+    if (value?.calls[api.callId] !== undefined) stop('cancel')
+  }
+  cancelled.start(async (call) => {
+    if (call.kind === 'value') inspect(call.value)
+  })
+  const stopSteer = await watchSteer(api, context, () => stop('steer'))
+  const timer = Number.isFinite(cap) ? setTimeout(() => stop('cap'), cap) : undefined
+  try {
+    inspect(cancelled.value)
+    const ended = await runner.settle(deps, id, waiting.abortSignal)
+    // Signalled by the run's own end, not by this wait: the caller is stopped, and nothing here outlives it.
+    if (ended !== undefined) return { record: ended }
+    if (waited === undefined) throw new Error('The run was stopped before the process ended')
+    // The group can end in the same moment as the notice: the record decides, or a clean end reads as an interruption.
+    const record = await runner.read(deps, id)
+    return record.state === 'running' ? { record, waited } : { record }
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+    await Promise.all([cancelled.stop(), stopSteer()])
+  }
+}
+
+/** The line a `wait` that ended without its process adds, so the model knows the process still runs. */
+function noticeOf(id: string, waited: Waited, ms: number) {
+  if (waited === 'cap')
+    return `[${id} is still running after ${spent(ms)}: the wait reached its cap. Wait again with {"operation":"wait","id":"${id}"}, or stop it with {"operation":"kill","id":"${id}"}.]`
+  if (waited === 'cancel') return `[Cancelled by the user after ${spent(ms)}; ${id} keeps running.]`
+  return `[Interrupted by a steering message after ${spent(ms)}; ${id} keeps running.]`
+}
+
+/** One `wait` call: the record with the tail of its output, and why the wait ended early when it did. */
+export async function waitFor(
+  deps: Deps,
+  args: unknown,
+  api: ToolExecutionApi,
+  context: Context,
+): Promise<ToolExecutionResult<Details>> {
+  const id = idOf(args)
+  const started = performance.now()
+  // The card shows what is being waited for while the call blocks, and grows its output from `status`.
+  const before = await runner.read(deps, id)
+  await api.details({ ...before, output: await runner.linesOf(deps, id, TAIL) }, context)
+  const { record, waited } = await untilSettled(deps, id, capOf(args, deps.waitCap), api, context)
+  const output = await runner.linesOf(deps, id, TAIL)
+  // The notice goes last: long output keeps its tail, so a leading notice would be cut.
+  const text =
+    waited === undefined
+      ? described(record, output)
+      : [output, noticeOf(id, waited, performance.now() - started)].filter(Boolean).join('\n')
+  return {
+    output: [{ type: 'text', text }],
+    details: { ...record, output, ...(waited === undefined ? {} : { waited }) },
+  }
+}
+
+/** What the model reads in the conversation when a process it watched ended. */
+function endedText(record: ProcessRecord, output: string) {
+  const how =
+    record.state === 'done'
+      ? `ended with exit code ${record.exitCode}`
+      : `stopped: ${record.reason}`
+  const lasted =
+    record.endedAt === undefined ? '' : ` after ${spent(record.endedAt - record.startedAt)}`
+  return `${record.id} "${record.command}" ${how}${lasted}. Read the whole tail with {"operation":"output","id":"${record.id}"}, or its state with {"operation":"status","id":"${record.id}"}.${output ? '' : ' It printed nothing.'}`
+}
+
 /**
  * The durable task of one process: alive while the process is, so the Tasks panel lists it with its elapsed time, and
  * owned by the conversation that started it, so concluding that conversation stops it.
@@ -112,10 +267,32 @@ export function runTask(host: ExtensionHost) {
     initial: () => ({ phase: 'wait' }),
     phases: {
       wait: async (task, runtime, context) => {
+        const deps = depsOf(host)
         // Where the group ends: the one this server holds, one a restart found, or the record that already says it.
-        const record = await runner.settle(depsOf(host), task.input.id, runtime.signal)
+        const record = await runner.settle(deps, task.input.id, runtime.signal)
         // Signalled while it waited: the abort ends this task, stops the group, and records the reason.
         if (record === undefined || runtime.signal.aborted) return
+        // The end, in the conversation that started it: an idle agent wakes, and a busy one gets it at its boundary. A
+        // process that ended inside its own `run` call has no task, so it never reaches this line.
+        const conversation = await runtime.conversation(runtime.conversationId, context)
+        if (conversation) {
+          const output = await runner.linesOf(deps, record.id, END_LINES)
+          try {
+            await conversation.submit(
+              {
+                type: 'input',
+                content: endedText(record, output),
+                entry: { kind: 'processes.ended', data: { ...record, output } },
+                whenBusy: 'steer',
+                requestId: `processes-ended:${runtime.taskId}`,
+              },
+              context,
+            )
+          } catch (error) {
+            // A conclusion that races the end stops this task and leaves the notice no conversation to reach.
+            if (!runtime.signal.aborted) throw error
+          }
+        }
         await runtime.commit(
           () => ({ status: 'terminal', outcome: { status: 'completed', result: null } }),
           context,
@@ -129,6 +306,35 @@ export function runTask(host: ExtensionHost) {
   })
 }
 
+/** The `process` calls running in `live`, by call id: a cancel marks a call only while it runs. */
+function runningWaits(live: {
+  tools?: readonly { name: string; callId: string; status: string }[]
+  nestedTools?: readonly { name: string; callId: string; status: string }[]
+}) {
+  return new Set(
+    [...(live.tools ?? []), ...(live.nestedTools ?? [])].flatMap((slot) =>
+      slot.name === 'process' && slot.status === 'running' ? [slot.callId] : [],
+    ),
+  )
+}
+
+/**
+ * Mark `callId` cancelled in `calls`, and drop the marks of the calls that no longer run; a call that is not running
+ * cannot be cancelled, because the wait it names has ended already.
+ */
+export function markCancelled(
+  calls: Record<string, number>,
+  running: ReadonlySet<string>,
+  callId: string,
+  at: number,
+) {
+  if (!running.has(callId)) throw new Error('That process wait is not running')
+  // Calls never remove their own marks (one could land as a call ends); each cancel drops those of ended calls.
+  for (const ended of Object.keys(calls)) if (!running.has(ended)) delete calls[ended]
+  calls[callId] = at
+}
+
+export const userActions = ['cancel']
 export const actions = {
   /** The record with the tail of its output, for the card and for a status read. */
   status: implementAction(StatusAction, async (args, { host }) => {
@@ -147,6 +353,18 @@ export const actions = {
   kill: implementAction(KillAction, async (args, { host }) =>
     runner.stop(depsOf(host), idOf(args), runner.KILLED_REASON),
   ),
+  cancel: implementAction(CancelAction, async (args, { host, conversationId }) => {
+    const callId =
+      args && typeof args === 'object' && !Array.isArray(args) ? args.callId : undefined
+    if (typeof callId !== 'string' || conversationId === undefined)
+      throw new Error('Invalid process wait')
+    const id = conversationId as ConversationId
+    await host.harness().commit(async (tx) => {
+      const running = runningWaits(await tx.doc(LiveDoc, id))
+      markCancelled((await tx.doc(Cancelled, id)).calls, running, callId, Date.now())
+    }, BACKGROUND_CONTEXT)
+    return null
+  }),
 }
 export const pollActions = ['status', 'output']
 
@@ -157,7 +375,7 @@ export default function processes(host: ExtensionHost) {
     // A start is claimed by its call id, so a call replayed after a restart starts no second process.
     replay: 'safe',
     description:
-      'Start a command that runs on after this call, then read its state, its output and its exit code, and stop it. Use it for a dev server, a build, a test suite or a deploy: bash runs a command to its end and keeps no handle on it. run starts it, waits at most a second and returns the id, the pid and the state; status gives the state, the exit code and the last 200 lines; output gives the last lines; kill stops its process group; list shows the processes of this conversation. A process stops when its conversation concludes, when the server closes, and when a restart finds it. Read extensions/processes/README.md in the installed application for the record and its lifetime.',
+      'Start a command that runs on after this call, then read its state, its output and its exit code, and stop it. Use it for a dev server, a build, a test suite or a deploy: bash runs a command to its end and keeps no handle on it. run starts it, waits at most a second and returns the id, the pid and the state. wait blocks until the process ends, up to 600 s, or `timeout` seconds when given: use it instead of sleeping and asking status again. At its cap a wait returns the record and the tail and leaves the process running. status gives the state, the exit code and the last 200 lines; output gives the last lines; kill stops its process group; list shows the processes of this conversation. A process stops when its conversation concludes, when the server closes, and when a restart finds it. Read extensions/processes/README.md in the installed application for the record and its lifetime.',
     parameters: schema(),
     async execute(args, api, context): Promise<ToolExecutionResult<Details>> {
       const deps = depsOf(host)
@@ -217,6 +435,8 @@ export default function processes(host: ExtensionHost) {
             details: { id, output },
           }
         }
+        case 'wait':
+          return waitFor(deps, args, api, context)
         case 'kill': {
           const record = await runner.stop(deps, idOf(args), runner.KILLED_REASON)
           return {
@@ -233,7 +453,7 @@ export default function processes(host: ExtensionHost) {
           }
         }
       }
-      // The schema offers these five operations and no other; a call that names one more is a request this tool cannot serve.
+      // The schema offers these six operations and no other; a call that names one more is a request this tool cannot serve.
       throw new Error(`Unknown operation: ${String(args.operation)}`)
     },
   })

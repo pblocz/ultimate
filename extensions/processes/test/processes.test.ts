@@ -1,6 +1,7 @@
 import { mkdir, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { fauxProvider } from '@earendil-works/pi-ai/providers/faux'
+import { fauxAssistantMessage, fauxProvider } from '@earendil-works/pi-ai/providers/faux'
+import type { EntryRecord, ToolExecutionApi, ToolExecutionResult } from '@earendil-works/pi-durable'
 import { expect, it } from 'vitest'
 import type { ActionContext } from '@ultimate/server/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
@@ -11,8 +12,9 @@ import { ConversationsApi } from '@ultimate/ext/conversations/api.ts'
 import conversations from '@ultimate/ext/conversations/server.ts'
 import { ProcessLaunchers } from '../api.ts'
 import type { Launch, Launcher, Running } from '../api.ts'
+import { CancelledDoc } from '../refs.ts'
 import { KILLED_REASON, linesOf, list, read, settle, start, stop } from '../runner.ts'
-import processes, { actions, depsOf, runTask } from '../server.ts'
+import processes, { actions, depsOf, markCancelled, runTask, waitFor } from '../server.ts'
 import { actions as taskActions } from '@ultimate/ext/tasks/server.ts'
 
 /** A process group a test drives: it prints what the test says, and ends when the test says so. */
@@ -247,21 +249,171 @@ it('fails an id it does not know', async () => {
   await expect(action('output', { id: '../etc' })).rejects.toThrow('Unknown process: ../etc')
 })
 
+/** A document watch a test delivers to, as `watchDoc()` hands one out. */
+function fakeWatch<T>(value: T) {
+  let listener: ((call: { kind: 'value'; value: T }) => Promise<void>) | undefined
+  return {
+    handle: {
+      value,
+      start: (next: (call: { kind: 'value'; value: T }) => Promise<void>) => {
+        listener = next
+      },
+      stop: async () => ({ kind: 'ended' as const }),
+      closed: Promise.resolve({ kind: 'ended' as const }),
+    },
+    listening: () => listener !== undefined,
+    /** Deliver `next`, as the commit that wrote it would. */
+    deliver: (next: T) => {
+      if (!listener) throw new Error('The wait watches nothing yet')
+      return listener({ kind: 'value', value: next })
+    },
+  }
+}
+
+/** The call api of one `wait`: the cancel document and the inbox, which the test writes. */
+function waiting() {
+  const cancelled = fakeWatch<{ calls: Record<string, number> }>({ calls: {} })
+  const inbox = fakeWatch<{ items: { mode: 'steer' | 'followUp' }[] }>({ items: [] })
+  const api = {
+    conversationId: 5,
+    callId: 'call-1',
+    // Both documents exist already: the test's watches stand for ones a commit wrote.
+    snapshot: async () => ({ calls: {} }),
+    watchDoc: async (token: { definition?: { kind?: string } }) =>
+      token.definition?.kind === CancelledDoc.kind ? cancelled.handle : inbox.handle,
+    // What a wait publishes for its card while it blocks.
+    details: async () => undefined,
+    commit: async () => undefined,
+  }
+  return { api: api as unknown as ToolExecutionApi, cancelled, inbox }
+}
+
+const outputOf = (result: ToolExecutionResult) =>
+  (result.output ?? []).map((part) => (part.type === 'text' ? part.text : '')).join('')
+
+it('waits for the end of a process and gives its state, its code and its output', async () => {
+  const { home, groups, deps } = await setup()
+  await start(deps, { command: 'pnpm build', cwd: home, conversationId: 5 })
+  const { api } = waiting()
+  const call = waitFor(deps, { operation: 'wait', id: 'p1' }, api, context)
+  // The group has not ended, so the call has no result yet.
+  expect(await Promise.race([call.then(() => 'result' as const), Promise.resolve('waiting' as const)])).toBe(
+    'waiting',
+  )
+  groups.started[0].print('built in 2s\n')
+  groups.started[0].finish(3)
+  const result = await call
+  expect(result.details).toMatchObject({ id: 'p1', state: 'done', exitCode: 3 })
+  expect(outputOf(result)).toContain('built in 2s')
+})
+
+it('returns the end of a process that ends as a steering message arrives', async () => {
+  const { home, groups, deps } = await setup()
+  await start(deps, { command: 'pnpm build', cwd: home, conversationId: 5 })
+  const { api, inbox } = waiting()
+  const call = waitFor(deps, { operation: 'wait', id: 'p1' }, api, context)
+  await until(() => inbox.listening())
+  groups.started[0].print('ok\n')
+  groups.started[0].finish(0)
+  await inbox.deliver({ items: [{ mode: 'steer' }] })
+  const result = await call
+  expect(result.details).toMatchObject({ state: 'done', exitCode: 0 })
+  expect(result.details?.waited).toBeUndefined()
+  expect(outputOf(result)).not.toContain('Interrupted')
+})
+
+it('returns the record and the tail at its cap and leaves the process running', async () => {
+  const { home, groups, deps } = await setup()
+  await start(deps, { command: 'pnpm test', cwd: home, conversationId: 5 })
+  groups.started[0].print('still building\n')
+  const { api } = waiting()
+  const result = await waitFor({ ...deps, waitCap: 0 }, { operation: 'wait', id: 'p1' }, api, context)
+  expect(result.details).toMatchObject({ state: 'running', waited: 'cap' })
+  expect(outputOf(result)).toContain('still building')
+  expect(outputOf(result)).toContain('p1 is still running after')
+  expect(groups.stopped).toEqual([])
+  expect(groups.started[0].stops).toBe(0)
+})
+
+it('takes the timeout in seconds instead of the cap', async () => {
+  const { home, deps } = await setup()
+  await start(deps, { command: 'pnpm test', cwd: home, conversationId: 5 })
+  const { api } = waiting()
+  const result = await waitFor(deps, { operation: 'wait', id: 'p1', timeout: 0 }, api, context)
+  expect(result.details).toMatchObject({ state: 'running', waited: 'cap' })
+})
+
+it('blocks 600 s without a timeout', async () => {
+  const { host } = await setup()
+  expect(depsOf(host as unknown as ExtensionHost).waitCap).toBe(600_000)
+})
+
+it('ends a wait when the user cancels it, and leaves the process running', async () => {
+  const { home, groups, deps } = await setup()
+  await start(deps, { command: 'pnpm test', cwd: home, conversationId: 5 })
+  groups.started[0].print('still building\n')
+  const { api, cancelled } = waiting()
+  const call = waitFor(deps, { operation: 'wait', id: 'p1' }, api, context)
+  await until(() => cancelled.listening())
+  await cancelled.deliver({ calls: { 'call-1': 7 } })
+  const result = await call
+  expect(result.details).toMatchObject({ state: 'running', waited: 'cancel' })
+  expect(outputOf(result)).toMatch(/\[Cancelled by the user after \d+s; p1 keeps running\.\]$/)
+  expect(groups.started[0].stops).toBe(0)
+})
+
+it('ends a wait when a steering message arrives, and leaves the process running', async () => {
+  const { home, groups, deps } = await setup()
+  await start(deps, { command: 'pnpm test', cwd: home, conversationId: 5 })
+  const { api, inbox } = waiting()
+  const call = waitFor(deps, { operation: 'wait', id: 'p1' }, api, context)
+  await until(() => inbox.listening())
+  await inbox.deliver({ items: [{ mode: 'steer' }] })
+  const result = await call
+  expect(result.details).toMatchObject({ state: 'running', waited: 'steer' })
+  expect(outputOf(result)).toMatch(/\[Interrupted by a steering message after \d+s; p1 keeps running\.\]$/)
+  expect(groups.started[0].stops).toBe(0)
+})
+
+it('marks a cancelled wait and drops the marks of the calls that ended', () => {
+  const calls = { 'call-1': 1, 'call-2': 2 }
+  markCancelled(calls, new Set(['call-2']), 'call-2', 5)
+  expect(calls).toEqual({ 'call-2': 5 })
+})
+
+it('refuses to cancel a call that does not run', () => {
+  const calls: Record<string, number> = {}
+  expect(() => markCancelled(calls, new Set(['call-1']), 'call-9', 5)).toThrow(
+    'That process wait is not running',
+  )
+  expect(calls).toEqual({})
+})
+
+it('names the wait in what the model reads about the tool', async () => {
+  const { host } = await setup()
+  const tool = processes(host as unknown as ExtensionHost).tools!.find(
+    (item) => item.name === 'process',
+  )!
+  expect(tool.description).toContain('wait blocks until the process ends')
+  expect(tool.description).toContain('instead of sleeping and asking status again')
+})
+
 /**
  * A durable runtime with this extension and the conversations of it, on a home of its own: the tasks are real, and
  * only the process groups are a test's.
  */
-async function durable() {
+async function durable(config: { onStart?: (group: Group) => void } = {}) {
   const root = await temp('ultimate-processes-')
   await mkdir(join(root, 'agents'), { recursive: true })
   const userHome = await temp()
+  const faux = fauxProvider()
   const prepared = await prepareHarness({
     ultimateRoot: root,
     userHome,
     home: join(root, 'home'),
-    faux: fauxProvider(),
+    faux,
   })
-  const groups = fake()
+  const groups = fake(config)
   const provided = new Map<string, unknown>([[ProcessLaunchers.name, groups.launcher]])
   const resources = new Map<string, unknown>()
   let opened: Awaited<ReturnType<typeof prepared.open>>
@@ -295,10 +447,55 @@ async function durable() {
     root,
     host: facets,
     groups,
+    faux,
     deps: { ...depsOf(facets), settleWait: 0 },
     close: () => opened.close(),
   }
 }
+
+/** The entries of conversation `id`, oldest first. */
+const entriesOf = async (opened: Awaited<ReturnType<typeof durable>>['opened'], id: number) =>
+  (await (await opened.harness.conversation(id as never, context))!.entries({}, 200, undefined, context))
+    .items
+
+/** The first entry of `kind` in conversation `id`, as soon as it is there. */
+async function entryWhen(
+  opened: Awaited<ReturnType<typeof durable>>['opened'],
+  id: number,
+  kind: string,
+) {
+  let found: EntryRecord | undefined
+  await until(async () => {
+    found = (await entriesOf(opened, id)).find((entry) => entry.kind === kind)
+    return found !== undefined
+  })
+  if (!found) throw new Error(`No ${kind} entry in conversation ${id}`)
+  return found
+}
+
+/** Watch the process of `record` from `conversation`, as the `process` tool does after a start. */
+const watch = (
+  opened: Awaited<ReturnType<typeof durable>>['opened'],
+  host: ExtensionHost,
+  conversation: number,
+  record: { id: string; command: string },
+) =>
+  opened.harness.commit(
+    (tx) =>
+      tx.createTask(
+        runTask(host),
+        { id: record.id, command: record.command },
+        { conversationId: conversation as never, ownership: { kind: 'conversation' }, background: true },
+      ),
+    context,
+  )
+
+/** Resolve once one task of this conversation runs, so the watch is live before the test ends the process. */
+const watching = async (opened: Awaited<ReturnType<typeof durable>>['opened']) =>
+  until(async () => {
+    const { tasks } = await opened.harness.inspect(context)
+    return tasks.some(({ record }) => record.state.status === 'running')
+  })
 
 it('stops the processes of the conversation that concludes, and no other', async () => {
   const { opened, root, host, groups, deps, close } = await durable()
@@ -363,6 +560,135 @@ it('gives the Tasks panel the command its row is named after', async () => {
     // What the panel asks the tasks extension, which reads the task's input and never the record.
     const facts = await taskActions.describe({ ids: [id] }, { host } as unknown as ActionContext)
     expect(facts[String(id)]).toEqual({ command: 'pnpm dev' })
+  } finally {
+    await close()
+  }
+})
+
+it('tells the conversation when a process it watched ends, and starts its run', async () => {
+  const { opened, root, host, groups, deps, faux, close } = await durable()
+  try {
+    faux.setResponses([fauxAssistantMessage('noted')])
+    const model = faux.getModel()
+    const conversation = (
+      await opened.harness.createConversation(
+        {
+          ownership: { kind: 'ownerless' },
+          agent: { model: { provider: model.provider, modelId: model.id } },
+        },
+        context,
+      )
+    ).id
+    const record = await start(deps, {
+      command: 'pnpm test',
+      cwd: root,
+      conversationId: conversation,
+    })
+    await watch(opened, host, conversation, record)
+    opened.harness.resume()
+    await watching(opened)
+    groups.started[0].print('1 failed\n')
+    groups.started[0].finish(1)
+    const ended = await entryWhen(opened, conversation, 'processes.ended')
+    expect(ended.data).toMatchObject({
+      id: 'p1',
+      state: 'done',
+      exitCode: 1,
+      output: '1 failed',
+    })
+    // The input starts a run in the idle conversation.
+    await entryWhen(opened, conversation, 'pi.assistant')
+  } finally {
+    await close()
+  }
+})
+
+it('tells the conversation when the user kills a process it watches', async () => {
+  const { opened, root, host, deps, close } = await durable()
+  try {
+    const [conversation] = await opened.harness.commit(
+      async (tx) => [(await tx.createConversation({ ownership: { kind: 'ownerless' } })).id],
+      context,
+    )
+    const record = await start(deps, {
+      command: 'pnpm dev',
+      cwd: root,
+      conversationId: conversation,
+    })
+    await watch(opened, host, conversation, record)
+    opened.harness.resume()
+    await watching(opened)
+    await actions.kill({ id: record.id }, { host } as unknown as ActionContext)
+    expect((await entryWhen(opened, conversation, 'processes.ended')).data).toMatchObject({
+      state: 'stopped',
+      reason: 'killed',
+    })
+  } finally {
+    await close()
+  }
+})
+
+it('sends nothing for a process that ended inside its own run call', async () => {
+  const { opened, root, host, close } = await durable({
+    onStart: (group) => {
+      group.print('done\n')
+      group.finish(0)
+    },
+  })
+  try {
+    const [conversation] = await opened.harness.commit(
+      async (tx) => [(await tx.createConversation({ ownership: { kind: 'ownerless' } })).id],
+      context,
+    )
+    const created: unknown[] = []
+    const api = {
+      conversationId: conversation,
+      callId: 'call-run',
+      agent: async () => ({ cwd: root }),
+      createTask: async (...args: unknown[]) => {
+        created.push(args)
+        return 1
+      },
+    }
+    const tool = processes(host).tools!.find((item) => item.name === 'process')!
+    const result = await tool.execute(
+      { operation: 'run', command: 'pnpm build' },
+      api as never,
+      context,
+    )
+    // The result carries the end already, so the call creates no task to watch it.
+    expect(result.details).toMatchObject({ state: 'done', exitCode: 0 })
+    expect(created).toEqual([])
+    const entries = await entriesOf(opened, conversation)
+    expect(entries.some((entry) => entry.kind === 'processes.ended')).toBe(false)
+  } finally {
+    await close()
+  }
+})
+
+it('sends nothing when the conversation concludes while its process runs', async () => {
+  const { opened, root, host, deps, close } = await durable()
+  try {
+    const [conversation] = await opened.harness.commit(
+      async (tx) => [(await tx.createConversation({ ownership: { kind: 'ownerless' } })).id],
+      context,
+    )
+    const watched = await start(deps, {
+      command: 'pnpm dev',
+      cwd: root,
+      conversationId: conversation,
+    })
+    await watch(opened, host, conversation, watched)
+    opened.harness.resume()
+    await watching(opened)
+    await host.need(ConversationsApi).conclude([conversation], {}, context)
+    // Its task stops with the conclusion, and the end it would have reported stays unsaid.
+    await until(async () => {
+      const { tasks } = await opened.harness.inspect(context)
+      return !tasks.some(({ record }) => record.kind === 'processes.run')
+    })
+    const entries = await entriesOf(opened, conversation)
+    expect(entries.some((entry) => entry.kind === 'processes.ended')).toBe(false)
   } finally {
     await close()
   }

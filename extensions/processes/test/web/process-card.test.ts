@@ -2,12 +2,17 @@ import { createElement } from 'react'
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
+import type { EntryRecord } from '@earendil-works/pi-durable'
 import type { ToolCallView } from '@/sdk'
 
 type Clickable = { 'aria-label'?: string; children?: ReactNode; onClick?: () => unknown }
 const shell = vi.hoisted(() => ({
   action: vi.fn<() => Promise<unknown>>(() => Promise.resolve(null)),
+  emit: vi.fn<(name: string, value: unknown) => void>(),
   clicks: new Map<string, () => unknown>(),
+  /** The entries the transcript holds, and whether the card is open, both as the card reads them. */
+  entries: [] as readonly EntryRecord[],
+  open: false,
 }))
 vi.mock('react/jsx-dev-runtime', async (original) => {
   const runtime = await original<typeof import('react/jsx-dev-runtime')>()
@@ -21,58 +26,228 @@ vi.mock('react/jsx-dev-runtime', async (original) => {
 vi.mock('@/sdk', () => ({
   api: { action: shell.action },
   defineWebExtension: (extension: unknown) => extension,
+  events: { emit: shell.emit },
   formatDuration: (ms: number) => `${Math.round(ms / 1000)}s`,
   useAction: () => ({ data: undefined, refetch: () => Promise.resolve(undefined) }),
+  useConversation: (select: (conversation: { id: number }) => unknown) => select({ id: 3 }),
   useNow: () => 7_000,
+  useTranscript: () => shell.entries,
 }))
 vi.mock('@/components/ai/tool', () => ({
-  Tool: ({ children }: { children: ReactNode }) => createElement('div', null, children),
-  ToolContent: ({ children }: { children: ReactNode }) => createElement('div', null, children),
-  // The header's parts as the card passes them: name, title, meta and the action beside the toggle.
-  ToolHeader: (props: {
-    name?: ReactNode
-    title?: ReactNode
-    meta?: ReactNode
-    action?: ReactNode
-  }) => createElement('div', null, props.name, props.title, props.meta, props.action),
+  Tool: ({ children, open }: { children: ReactNode; open: boolean }) => {
+    shell.open = open
+    return createElement('div', null, children)
+  },
+  ToolContent: ({ children }: { children: ReactNode }) =>
+    shell.open ? createElement('div', null, children) : null,
+  // The header's parts as the card passes them: the icon's state, the title, meta and the controls.
+  ToolStatusIcon: ({ state }: { state: string }) => createElement('span', null, state),
   ToolSection: ({ children }: { children: ReactNode }) => createElement('div', null, children),
+}))
+vi.mock('@/components/ui/collapsible', () => ({
+  CollapsibleTrigger: (props: Record<string, unknown>) => createElement('button', props),
 }))
 vi.mock('@/components/ai/ansi-output', () => ({
   AnsiOutput: ({ output }: { output: string }) => createElement('span', null, output),
 }))
-const { default: extension } = await import('../../web.tsx')
+const { default: extension, findCall } = await import('../../web.tsx')
 
 const Process = extension.tools!.process as (props: { call: ToolCallView }) => ReactNode
+const EndCard = extension.entries!['processes.ended'] as (props: {
+  entry: EntryRecord
+}) => ReactNode
 
-const call = (details: Record<string, unknown>): ToolCallView =>
+const call = (args: Record<string, unknown>, details: Record<string, unknown>, view: Record<string, unknown> = {}): ToolCallView =>
   ({
-    id: 'call-1',
+    id: 'call-wait',
     name: 'process',
-    args: { operation: 'run', command: 'pnpm dev' },
+    args,
     status: 'done',
     output: '',
     images: [],
     diagnostics: [],
     details,
+    ...view,
   }) as unknown as ToolCallView
 
-it('kills the process its record names', async () => {
-  const html = renderToStaticMarkup(
-    createElement(Process, {
-      call: call({ id: 'p1', state: 'running', command: 'pnpm dev', startedAt: 0 }),
-    }) as ReactNode,
+const run = (details: Record<string, unknown>) =>
+  call({ operation: 'run', command: 'pnpm dev' }, details)
+
+const wait = (details: Record<string, unknown>, view: Record<string, unknown> = {}) =>
+  call({ operation: 'wait', id: 'p1' }, details, view)
+
+const draw = (component: (props: never) => ReactNode, props: unknown) =>
+  renderToStaticMarkup(
+    createElement(component as (props: never) => ReactNode, props as never) as unknown as ReactNode,
   )
+
+/** An assistant message that made the `process run` call `id`, as the transcript holds it. */
+const startedBy = (id: string): EntryRecord =>
+  ({
+    id: 9,
+    kind: 'pi.assistant',
+    model: [
+      {
+        role: 'assistant',
+        content: [{ type: 'toolCall', id, name: 'process', arguments: { operation: 'run' } }],
+      },
+    ],
+  }) as unknown as EntryRecord
+
+it('kills the process its record names', async () => {
+  shell.entries = []
+  const html = draw(Process, {
+    call: run({ id: 'p1', state: 'running', command: 'pnpm dev', startedAt: 0 }),
+  })
   expect(html).toContain('Kill this process')
   await shell.clicks.get('Kill this process')?.()
   expect(shell.action).toHaveBeenCalledWith({ extension: 'processes', name: 'kill' }, { id: 'p1' })
 })
 
 it('shows no Kill button for a process that ended', () => {
-  const html = renderToStaticMarkup(
-    createElement(Process, {
-      call: call({ id: 'p2', state: 'done', exitCode: 0, command: 'pnpm build', startedAt: 0 }),
-    }) as ReactNode,
-  )
+  shell.entries = []
+  const html = draw(Process, {
+    call: run({ id: 'p2', state: 'done', exitCode: 0, command: 'pnpm build', startedAt: 0 }),
+  })
   expect(html).not.toContain('Kill this process')
   expect(html).toContain('exit 0')
+})
+
+it('shows a running wait with its command, its wait, its elapsed time and its cancel', () => {
+  shell.entries = []
+  const html = draw(Process, {
+    call: wait(
+      { id: 'p1', state: 'running', command: 'pnpm test', startedAt: 0 },
+      { status: 'running', startedAt: 0 },
+    ),
+  })
+  expect(html).toContain('pnpm test')
+  expect(html).toContain('wait p1')
+  // The call started at 0 and the clock says 7000.
+  expect(html).toContain('7s')
+  expect(html).toContain('Cancel this wait')
+})
+
+it('cancels the wait its call names', async () => {
+  shell.entries = []
+  draw(Process, {
+    call: wait(
+      { id: 'p1', state: 'running', command: 'pnpm test', startedAt: 0 },
+      { status: 'running', startedAt: 0 },
+    ),
+  })
+  await shell.clicks.get('Cancel this wait')?.()
+  expect(shell.action).toHaveBeenCalledWith(
+    { extension: 'processes', name: 'cancel' },
+    { callId: 'call-wait' },
+    { conversationId: 3 },
+  )
+})
+
+it('reads still running on a wait that returned at its cap', () => {
+  shell.entries = []
+  const html = draw(Process, {
+    call: wait(
+      { id: 'p1', state: 'running', command: 'pnpm test', startedAt: 0, waited: 'cap' },
+      { status: 'done', startedAt: 0, endedAt: 600_000 },
+    ),
+  })
+  expect(html).toContain('still running')
+  expect(html).toContain('600s')
+})
+
+it('finds the call that started a process among the entries the page holds', () => {
+  const entries = [startedBy('call-run'), startedBy('call-other')]
+  expect(findCall(entries, 'call-run')).toBe(9)
+  expect(findCall(entries, 'call-gone')).toBeUndefined()
+})
+
+it('links a card back to the call that started its process', async () => {
+  shell.entries = [startedBy('call-run')]
+  const html = draw(Process, {
+    call: wait(
+      { id: 'p1', state: 'running', command: 'pnpm test', startedAt: 0, call: 'call-run' },
+      { status: 'running', startedAt: 0 },
+    ),
+  })
+  expect(html).toContain('Show the call that started this process')
+  await shell.clicks.get('Show the call that started this process')?.()
+  expect(shell.emit).toHaveBeenCalledWith('ultimate:reveal-entry', {
+    conversationId: 3,
+    entryId: 9,
+    toolCallId: 'call-run',
+  })
+})
+
+it('shows no link when the started call is not among the entries', () => {
+  shell.entries = []
+  const html = draw(Process, {
+    call: wait(
+      { id: 'p1', state: 'running', command: 'pnpm test', startedAt: 0, call: 'call-run' },
+      { status: 'running', startedAt: 0 },
+    ),
+  })
+  expect(html).not.toContain('Show the call that started this process')
+})
+
+it('folds the end of a process that ended cleanly', () => {
+  shell.entries = []
+  const html = draw(EndCard, {
+    entry: {
+      kind: 'processes.ended',
+      data: {
+        id: 'p2',
+        command: 'pnpm build',
+        state: 'done',
+        exitCode: 0,
+        startedAt: 0,
+        endedAt: 48_000,
+        output: 'built in 48s',
+      },
+    } as unknown as EntryRecord,
+  })
+  expect(html).toContain('done')
+  expect(html).toContain('exit 0')
+  expect(html).toContain('48s')
+  expect(html).not.toContain('built in 48s')
+})
+
+it('opens the end of a process that failed, with the last lines it printed', () => {
+  shell.entries = []
+  const html = draw(EndCard, {
+    entry: {
+      kind: 'processes.ended',
+      data: {
+        id: 'p1',
+        command: 'pnpm test',
+        state: 'done',
+        exitCode: 1,
+        startedAt: 0,
+        endedAt: 192_000,
+        output: '1 failed',
+      },
+    } as unknown as EntryRecord,
+  })
+  expect(html).toContain('error')
+  expect(html).toContain('1 failed')
+})
+
+it('opens the end of a stopped process with its reason', () => {
+  shell.entries = []
+  const html = draw(EndCard, {
+    entry: {
+      kind: 'processes.ended',
+      data: {
+        id: 'p3',
+        command: 'pnpm dev',
+        state: 'stopped',
+        reason: 'killed',
+        startedAt: 0,
+        endedAt: 12_000,
+        output: '',
+      },
+    } as unknown as EntryRecord,
+  })
+  expect(html).toContain('interrupted')
+  expect(html).toContain('killed')
 })

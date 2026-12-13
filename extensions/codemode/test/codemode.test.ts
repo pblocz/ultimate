@@ -24,7 +24,9 @@ import {
 import { extensionHarness } from '@ultimate/test/extension-harness.ts'
 import { context } from '@ultimate/server/harness.ts'
 import { Store, SummaryDoc } from '../server.ts'
+import codemode from '../server.ts'
 import { Summarized } from '../refs.ts'
+import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { Metadata } from '@ultimate/server/metadata.ts'
 import type { CallTree } from '@ultimate/server/trace.ts'
 
@@ -939,4 +941,17 @@ it('recovers an unsafe interrupted script with its committed nested-call log', a
   expect(JSON.stringify(result)).toContain('interrupted')
   expect(JSON.stringify(result)).toContain('✓ tools.read')
   expect(await reopened.harness.snapshot(Store, reopened.root.id, context)).toBeUndefined()
+})
+
+it('points the codemode note at the process wait for an agent that has it', async () => {
+  const section = codemode({} as ExtensionHost).sections![0]
+  const text = await section.render(
+    {
+      agent: { tools: [{ name: 'codemode' }, { name: 'process' }, { name: 'bash' }] },
+    } as unknown as Parameters<typeof section.render>[0],
+    context,
+  )
+  expect(text).toContain(
+    'start a long command with the process tool and wait on it there, or pause with a bash sleep.',
+  )
 })
