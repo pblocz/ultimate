@@ -1,10 +1,10 @@
 ---
 id: ULT-52
 title: Minimize the side chat when the user clicks outside its window
-status: To refine
+status: Done
 assignee: []
 created_date: '2026-12-06T20:39:36Z'
-updated_date: '2026-12-09T19:51:21Z'
+updated_date: '2026-12-13T17:27:31Z'
 labels:
   - ui
   - feature
@@ -70,3 +70,9 @@ Questions for the user:
 
 Not checked: the change itself, because triage writes no code. No test was run, because no behaviour claim needs a repro: the missing listener is the evidence for the absence claim.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed without implementation. ULT-95.2 replaces side chat, whose sheet floats over the main conversation, with threads in the right panel. The panel does not cover the source and has nothing to minimize, so a click outside its window has no meaning.
+<!-- SECTION:FINAL_SUMMARY:END -->
