@@ -4,7 +4,7 @@ title: Consolidate configuration into one Settings page
 status: In progress
 assignee: []
 created_date: '2026-12-12T02:30:34Z'
-updated_date: '2026-12-13T16:48:02Z'
+updated_date: '2026-12-13T16:48:12Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -265,6 +265,21 @@ Review, #25389, ranges fbf4d9a..83eee20a3 and 5014e5942..182437f1f and 182437f1f
 - `backlog/assets/ult-95.10/`: the six screenshots criterion 16 asks to sit next to the mock.
 - `docs/extensions/server.md`, `docs/subagents.md`, `extensions/info/README.md`, `extensions/setup/README.md`, `extensions/tailscale/README.md`, `extensions/wire/README.md`, `extensions/workspaces/README.md`: each held a line that sent the reader to a tab this task removes (criterion 17).
 - `extensions/codemode/test/codemode.test.ts`, `test/ordinary-web-fixture.ts`, `test/e2e/*`: the moved action owner.
+
+### Review follow-up, #25389, range 149cae39b..cdfd57d5
+- [P2] Criterion 14, the definition form's submit has no replay: user decision: the user answered "Submit now" on card 135, which named the replays of the move menus, the family editor and the definition form (audit #28944 accepted the same basis).
+- [P2] Criterion 15, the Extensions row with mcp's contribution: no change: the combined test was attempted in extensions/mcp/test/web/details.test.ts, importing @ultimate/ext/extensions/panel.tsx, and reverted because the section renders an empty tree under the mocks the mcp suite can build; the point-through-Provided test stays, and the gap is recorded in the notes and in commit cdfd57d5.
+- [P2] Criterion 11, family groups: fixed in cdfd57d5 (each family's slice asserted to hold its own definition and not the other's; a pinned definition in no slice).
+- [P2] Criterion 14, move menus: fixed in cdfd57d5 (extensions/subagents/test/web/move.test.ts).
+- [P3] The blank line at the end of extensions/models/test/web/login.test.ts: fixed in 2c05114e1.
+- The main merge 9c8c18c1a and its projectSkills fix 97884c087 carry no review findings: no change: they resolve main's new projectSkills API in the moved tests only.
+
+### Commits after the last reviewed range, and what they are
+- 2c05114e1: the review's P3, one blank line in a test file.
+- 9c8c18c1a: the merge of origin/ulti-agent-main (conflicts in extensions/onboarding/test/onboarding.test.ts and test/e2e/extension-resources.test.ts, resolved to keep this branch's owner change with main's newer reads).
+- 97884c087: extensions/extensions/test/system.test.ts reads skills through projectSkills after the merge.
+- cdfd57d5: criterion 11's family slices, the pinned definition's slice, and the move-menu test.
+The branch tip is cdfd57d5, so the ranges in this record end at the tip.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
