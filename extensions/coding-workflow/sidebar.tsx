@@ -47,6 +47,7 @@ import type { ConversationState } from '@ultimate/ext/messages/ui.tsx'
 import { InFlight, inFlight, MemoryRow, stillOpen, useMemorySummary } from './root.tsx'
 import type { Flight } from './root.tsx'
 import { Landed, useLandings } from './landed.tsx'
+import { landingOf, landerPresence } from './lander.tsx'
 import { landingsOf } from './landings.ts'
 import { MEMORY_SURFACE, useOpenMemory, useRoots } from '@ultimate/ext/lineage/ui.tsx'
 import { StandingDoc, talkToCoordinator, useCoordinator } from '@ultimate/ext/subagents/ui.tsx'
@@ -365,24 +366,11 @@ function Tree({
       log,
     )
   }
-  /** Its mark's presence: pulsing while it works or lands, waiting on the user, else idle. */
-  const presenceOf = (state: ConversationState, busy: boolean, landing: boolean) =>
-    state === 'working' || landing || (busy && state === 'waits')
-      ? 'working'
-      : state === 'waits'
-        ? 'waiting'
-        : 'idle'
-  /** A lander lands without a model run: its mark pulses for the landing too. */
-  const landingOf = (conversation: ConversationSummary) =>
-    workspaceIndex.queue.some(
-      (item) =>
-        item.state === 'landing' &&
-        workspaceIndex.landerConversations[item.source] === conversation.id,
-    )
-  /** A lander's row, with what it landed folding under it. */
+  /** A lander's mark and word: green while a submission of its lands. */
   const landerSection = (conversation: ConversationSummary) => {
     const busy = working.has(conversation.id)
     const state = stateOf(conversation, busy)
+    const landing = landingOf(workspaceIndex, conversation.id)
     return (
       <Landed
         key={conversation.id}
@@ -393,10 +381,10 @@ function Tree({
           conversation,
           index: workspaceIndex,
           now,
-          presence: presenceOf(state, busy, landingOf(conversation)),
+          presence: landerPresence(state, busy, landing),
           shown: conversation.id === shownTop?.id,
           state,
-          landing: landingOf(conversation),
+          landing,
         }}
       />
     )
@@ -422,7 +410,7 @@ function Tree({
         key={conversation?.id ?? 'ultimate'}
         name={name}
         // Its mark keeps pulsing while it works, also when its word says what waits on you.
-        presence={presenceOf(state, busy, false)}
+        presence={landerPresence(state, busy, false)}
         onOpen={() =>
           conversation && !isUltimate
             ? actions.switchConversation(conversation.id)

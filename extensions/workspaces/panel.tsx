@@ -15,6 +15,7 @@ import { ConversationRef } from '@ultimate/ext/conversations/ui.tsx'
 import { stateLabel, useLanderQueue, useWorkspaces } from './data.tsx'
 import type { WorkspaceConversation } from './data.tsx'
 import { DiskAction, InfoAction, StatsAction } from './refs.ts'
+import type { QueueEntry, Workspace } from './types.ts'
 
 const heading = 'mb-1 font-mono text-[10.5px] text-muted-foreground/70'
 
@@ -73,15 +74,7 @@ function Checkout({ conversation }: { conversation: WorkspaceConversation }) {
     <div data-workspace={conversation.id}>
       <div className={cn(heading, 'flex items-center gap-1.5')}>
         <span>this checkout</span>
-        <span
-          className={cn(
-            'text-muted-foreground',
-            recorded.state === 'failed' && 'text-error',
-            queued && 'text-brand',
-          )}
-        >
-          · {queued ? (queued.state === 'landing' ? 'landing…' : 'queued') : stateLabel(recorded)}
-        </span>
+        <CheckoutState queued={queued} workspace={recorded} />
         <button
           aria-label={`Refresh #${conversation.id}`}
           className="ml-auto cursor-pointer rounded-sm p-0.5 hover:text-foreground disabled:opacity-50"
@@ -127,6 +120,27 @@ function Checkout({ conversation }: { conversation: WorkspaceConversation }) {
   )
 }
 
+/** The shown checkout's state: green `landing…` while its submission lands, queued in brand, else its state. */
+export function CheckoutState({
+  queued,
+  workspace,
+}: {
+  queued?: QueueEntry
+  workspace: Workspace
+}) {
+  return (
+    <span
+      className={cn(
+        'text-muted-foreground',
+        workspace.state === 'failed' && 'text-error',
+        queued && (queued.state === 'landing' ? 'text-success' : 'text-brand'),
+      )}
+    >
+      · {queued ? (queued.state === 'landing' ? 'landing…' : 'queued') : stateLabel(workspace)}
+    </span>
+  )
+}
+
 /** A value that copies itself on click; `shown` is a shorter form to display. */
 function Copyable({ value, shown = value }: { value: string; shown?: string }) {
   return (
@@ -155,20 +169,27 @@ function LanderQueue() {
           <li className="flex min-w-0 items-center gap-2" key={item.id}>
             <ConversationRef className="max-w-1/2" id={item.conversationId} />
             <span className="shrink-0 text-muted-foreground">{item.tip.slice(0, 7)}</span>
-            <span
-              className={cn(
-                'min-w-0 flex-1 truncate',
-                item.state === 'landing' ? 'text-brand' : 'text-muted-foreground',
-              )}
-            >
-              {item.state === 'landing'
-                ? (item.step ?? 'landing')
-                : `queued for ${item.target}${item.folder ? ` in ${item.folder}` : ''}`}
-            </span>
+            <QueueStep item={item} />
           </li>
         ))}
       </ol>
     </section>
+  )
+}
+
+/** What a queued submission does now: its step in green while it lands, else what it waits for. */
+export function QueueStep({ item }: { item: QueueEntry }) {
+  return (
+    <span
+      className={cn(
+        'min-w-0 flex-1 truncate',
+        item.state === 'landing' ? 'text-success' : 'text-muted-foreground',
+      )}
+    >
+      {item.state === 'landing'
+        ? (item.step ?? 'landing')
+        : `queued for ${item.target}${item.folder ? ` in ${item.folder}` : ''}`}
+    </span>
   )
 }
 

@@ -1,7 +1,8 @@
 /** The coding project tree, branch rows, and coding onboarding. */
-import { ComposerModes, defineWebExtension, provide } from '@/sdk'
+import { ComposerModes, defineWebExtension, LandingMark, provide } from '@/sdk'
 import { ModelTargetPoint } from '@ultimate/ext/models/ui.tsx'
 import { BranchFolderPicker, useBranchMode, useBranchTarget } from './branchmode.tsx'
+import { useLandingMark } from './landing-mark.tsx'
 import {
   NoGit,
   onboardingCommands,
@@ -23,6 +24,7 @@ export default defineWebExtension({
   provides: [
     ...onboardingProvides,
     provide(ComposerModes, useBranchMode),
+    provide(LandingMark, useLandingMark),
     provide(ModelTargetPoint, useBranchTarget),
   ],
   commands: onboardingCommands,

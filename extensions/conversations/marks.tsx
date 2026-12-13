@@ -91,8 +91,11 @@ function definedTile(style: AgentMarkStyle | undefined) {
   }
 }
 
-/** The presence dot in a mark's corner: pulsing while it works, amber while it waits on you, else muted. */
-export type Presence = 'working' | 'waiting' | 'idle'
+/**
+ * The presence dot in a mark's corner: pulsing brand while it works, pulsing green while it lands, amber while it waits
+ * on you, else muted.
+ */
+export type Presence = 'working' | 'landing' | 'waiting' | 'idle'
 
 /**
  * An agent's avatar: a small rounded tile in its colour with its glyph, the same in the sidebar, the title bar and
@@ -139,9 +142,11 @@ export function AgentMark({
             size === 'md' ? 'size-2' : 'size-1.5 ring-[1.5px]',
             presence === 'working'
               ? 'animate-pulse-dot bg-brand'
-              : presence === 'waiting'
-                ? 'bg-amber-400'
-                : 'bg-muted-foreground/60',
+              : presence === 'landing'
+                ? 'animate-pulse-dot bg-success'
+                : presence === 'waiting'
+                  ? 'bg-amber-400'
+                  : 'bg-muted-foreground/60',
           )}
           data-presence={presence}
         />
