@@ -40,6 +40,8 @@ export type Deps = {
   live: Map<string, Live>
   /** How long `run` waits for a command that ends at once before it reports the process running. */
   settleWait: number
+  /** How long one `wait` blocks without a `timeout`, in milliseconds; 600 s on this host. */
+  waitCap: number
 }
 
 /** What a process's own folder keeps about it, written once at its start. */
@@ -114,6 +116,7 @@ export async function read(deps: Deps, id: string): Promise<ProcessRecord> {
     cwd: meta.cwd,
     conversationId: meta.conversationId,
     startedAt: meta.startedAt,
+    ...(meta.call === undefined ? {} : { call: meta.call }),
   }
   const pid = await pidOf(deps, id)
   const ended = Number((await text(file(deps, id, 'ended')))?.trim())
