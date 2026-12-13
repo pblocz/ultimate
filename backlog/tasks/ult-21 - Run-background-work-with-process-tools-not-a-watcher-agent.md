@@ -4,7 +4,7 @@ title: Run background work with process tools, not a watcher agent
 status: In progress
 assignee: []
 created_date: '2026-12-05T23:52:42Z'
-updated_date: '2026-12-13T13:40:36Z'
+updated_date: '2026-12-13T13:41:51Z'
 labels:
   - automation
   - tools
@@ -287,6 +287,12 @@ Built and checked on branch ultimate/2d418b-180378 (src d272f8fd3, ledger dc5649
 - A card folds once its process ended by itself, as the Bash card does; the mock shows it open. A stopped card stays open, so its reason is seen.
 - A call that is not `run` is named `kill p3` or `status p1` instead of its command, so two cards for one process are told apart.
 - The panel row's second line shows the task's phase (`wait`), as the panel shows it for other kinds.
+
+Scope approved by the user on 2026-12-13 (option a): the Files list now names `extensions/tasks/refs.ts` (the `command` field of `TaskFacts`) and `extensions/README.md` (the index line that lists `processes`). The other choice, reverting both, would have left the panel row with no name source.
+
+Landing audit fixes, both in the branch:
+- Criterion 12: `process-card-built-phone.png` is replaced with a 390 px screenshot that holds the three states side by side: a running card with its state icon, elapsed time and Kill button; a done card with `exit 0`; and a stopped card with `stopped` in warning and `killed` as the first muted line of its body.
+- Scope: the Files list of the plan names the two files the audit reported as extra, after the user's approval.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
