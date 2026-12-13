@@ -4,7 +4,7 @@ title: Start the Git merge-conflict agent as a branch with no starter
 status: In progress
 assignee: []
 created_date: '2026-12-13T17:37:24Z'
-updated_date: '2026-12-13T20:19:19Z'
+updated_date: '2026-12-13T20:22:15Z'
 labels:
   - git
   - coding-workflow
@@ -214,3 +214,27 @@ Review follow-up, #194197, range 075fb6c99..ee8968c97: NEEDS CHANGES (evidence o
 
 No source file changed after the review of ee8968c97: the rows above are ledger notes and hand-run mutations.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-13T20:22:15Z
+
+---
+
+Landing audit #194908 checked ee8968c: passed.
+- Criterion 1: met. `start.test.ts` "refuses a start that requires a worktree when no provider can make one, and starts no conversation" calls `startBranch {text, isolated: true}` with `workspaces` disabled, expects the rejection text and reads the conversation count before and after. Commit ee8968c97 records the base run resolving `{id: 27}` and the passing run at the tip, where the file passes.
+- Criterion 2: met. `start.test.ts` "names the branch with the title it is given and the starter the point names" opens the standing @ultimate conversation, then reads `lineage.branch.from` as the project root, the metadata title as the given one and `Started.by` as the standing conversation. Commit ee8968c97 records the base failure, `expected 'Merge the upstream' to be 'repo · merge origin/main'`, and the passing run at the tip.
+- Criterion 3: met. `start.test.ts` "forks the conversation the call names as its starter, and the project root without one" runs the action with a starter and without one, reads each branch document and each stored first input. Commit ee8968c97 records the base run with the six source files from b87677ef4, where that file shows 1 passed and 3 failed, so the final test passes against the old source as well as at the tip.
+- Criterion 4: met. `sync.test.ts` "offers the merge prompt, its title and its folder, starting no conversation" runs on the fixture that provides neither `subagents` nor `workspaces`; it reads the title, the folder and the refs and Git error in the prompt, and asserts `createChild`, `create`, `submit` and `tx.doc` are uncalled. Commit ee8968c97 records the base failure `Enable subagents and workspaces to start a merge` and the passing run at the tip.
+- Criterion 5: met. `sync.test.ts` "refuses a merge whose branch name or tips changed since the pull" rejects for a changed branch with the offered tips, a changed upstream with the offered branch and tips, and changed tips with the offered branch and upstream. Commit ee8968c97 records the passing run at the tip.
+- Criterion 6: met. `chip.test.ts` "starts the branch the check offers, and opens it" holds `merge` pending, reads one merge call and no start, then reads the start's `{text, title, path, isolated: true}` with no `starter`, where the offer's folder `/work/alpha` differs from the ask's `/home/u/x`, and `switchConversation(42)`. Commit ee8968c97 records the passing run at the tip.
+- Criterion 7: met. `chip.test.ts` "keeps the ask open with the reason the check refuses with, switching no conversation" and "...the start refuses with..." read the returned failure, no switch, no surface change and the reason in the ask. The notes hold the per-test base outcome (the start-refusal test failed with `expected undefined to be 'Worktree isolation is not available'`), and commit ee8968c97 records the passing run at the tip.
+- Criterion 8: met. `chip.test.ts` "sends no second start when Start a branch is clicked again while the check is pending" clicks the dialog's own control twice through the recorded element and reads one merge call and no start while the check is pending, then one start and one switch. Commit ee8968c97 records the passing run at the tip.
+- Criterion 9: met. `sync.test.ts` covers one Git directory in both folders and the project root as the folder, then different Git directories, a project root outside Git and neither folder answering, each keeping the tracked folder. Commit ee8968c97 records the passing run at the tip.
+- Criterion 10: met. `extensions/project-git/README.md` "Sync and merge" says the dialog starts a coordinator branch through the coding workflow's `startBranch` action in a worktree of that repository, and names `startBranch {text, title, path, isolated: true}`. `extensions/coding-workflow/README.md` lists `startBranch {text, starter?, path?, title?, isolated?, settings?}` and states what `title` and `isolated` mean.
+- Criterion 11: met. The Review sections of #194197 cover b87677ef4..075fb6c99 and the follow-up 075fb6c99..ee8968c97, which ends at the tip, with no commit after it. Each P0 to P2 finding has a result: the first review's seven P2 findings are marked fixed, which the follow-up confirms in the range, and the follow-up's three P2 findings are answered by the evidence rows it asked for, which the notes hold. There is no `no change` and no `user decision` row to judge.
+
+---
+<!-- COMMENTS:END -->
