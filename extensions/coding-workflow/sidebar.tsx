@@ -41,7 +41,8 @@ import {
   stateTone,
   stateWord,
 } from '@ultimate/ext/messages/ui.tsx'
-import type { ConversationState, MessagesData } from '@ultimate/ext/messages/ui.tsx'
+import type { ConversationState } from '@ultimate/ext/messages/ui.tsx'
+import type { MessagesData } from '@ultimate/ext/messages/refs.ts'
 import { InFlight, inFlight, stillOpen } from './root.tsx'
 import type { Flight } from './root.tsx'
 import { Landed, useLandings } from './landed.tsx'

@@ -14,7 +14,6 @@ export {
   waitingOnUser,
 } from './data.tsx'
 export type { ConversationState } from './data.tsx'
-export type { MessagesData } from './refs.ts'
 export { MessagesDoc, MessageSent } from './refs.ts'
 export { accentOf } from './accent.tsx'
 export { Address, Body, Bubble, MessageImages, useAccentOf } from './cards.tsx'
