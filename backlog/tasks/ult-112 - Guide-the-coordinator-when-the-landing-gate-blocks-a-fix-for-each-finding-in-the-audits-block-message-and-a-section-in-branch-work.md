@@ -6,7 +6,7 @@ title: >-
 status: In progress
 assignee: []
 created_date: '2026-12-13T16:40:13Z'
-updated_date: '2026-12-13T16:49:01Z'
+updated_date: '2026-12-13T16:58:11Z'
 labels: []
 dependencies: []
 ordinal: 138000
@@ -38,6 +38,7 @@ Constraint: `coding-workflow` must not depend on the optional `backlog` extensio
 - [ ] #3 After a gate block with attempts left, the lander's hint names the fix first and the override second, with the count of attempts left. Check: a fast test of the hint function in `gates.test.ts`; the e2e attempts parser still reads the count.
 - [ ] #4 `branch-work` has the section "When the landing gate blocks" with the seven rules of the plan, and the backlog README and `docs/worktrees.md` point to the fix-first order. Check: inspect the three files.
 - [ ] #5 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [ ] #6 The `landing-audit` instructions count a user decision recorded in the task notes as meeting a criterion, quoted in the reason, and do not count a decision that only the branch or the override reason states; the `ledger` skill and `branch-work` tell the branch to record the evidence, the changes of plan and the decisions in the notes before the submit. Check: the definition test in `audit.test.ts`; inspect the two skills.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -87,4 +88,12 @@ Refinement in this conversation (#25959), user answers on card 151:
 - How the gate knows a review finding: no detection, "overkill and very prone to errors" (user). Each kind of finding gets one general fix.
 - What an override can accept: out of scope, "not the problem we are trying to fix" (user).
 Choice made in refinement: an unchanged resubmit stays allowed after a technical error or a `Decision` finding, because those are errors of the audit.
+
+Scope change (user, on card 157): "the workflow should be to record all the evidence in the task, and the audit should read it and consider it. That means that the criterion won't be unmet, because the evidence would already be on the task." Added to the change:
+- `extensions/backlog/agents/landing-audit.md`: a criterion is met when the task notes record the user's decision to land without its evidence (quoted in the reason); a decision that only the branch or only the override reason states does not count; a post-landing criterion is met with such a decision.
+- `extensions/backlog/skills/ledger/SKILL.md`: record every change of plan, approved extra file and user decision in the notes before the submit; no override for them.
+- `branch-work`: record first; rule 7 now says no override for a finding that a record can settle.
+- `extensions/backlog/test/audit.test.ts`: the definition test for the new rules.
+- Approved files added to the Files list: those three, plus the README line in `extensions/backlog/README.md`.
+Separate task (user, card 157): the same audit conversation for each submit of a branch is ULT-113.
 <!-- SECTION:NOTES:END -->
