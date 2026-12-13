@@ -1,10 +1,10 @@
 ---
 id: ULT-108
 title: The Info panel shows the project's context files, not the ones a branch loads
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-13T12:38:24Z'
-updated_date: '2026-12-13T15:52:41Z'
+updated_date: '2026-12-13T15:53:48Z'
 labels: []
 dependencies: []
 type: bug
@@ -24,15 +24,15 @@ Found in conversation #180100 on 2026-12-13:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A conversation that works in a folder of its own lists that folder's `AGENTS.md` after the user's file and the project's. Check: one fast test of the `contextFiles` action over a temporary fixture (a project root that is not a repository, a checkout folder with its own `.git` and `AGENTS.md`, a user file): the action for the conversation in the checkout answers the user file, the project file, then the checkout's, in that order.
-- [ ] #2 A conversation that works in the project root answers the two files the panel shows today. Check: the same fast test file: the action for the project's conversation answers exactly the user file and the project file, in that order. This pins the rows that must not change; the rule for a checkout of the project's own repository is untouched.
-- [ ] #3 The Context files section shows the action's files in order, their count in its header, each row's copy title with the full path, `no AGENTS.md or CLAUDE.md` after an empty answer, and the error text after a failure. Check: one fast render test of the section with a stubbed action, one case per state.
-- [ ] #4 A conversation's skills include the skills in its own folder's `.pi/skills`. Check: one fast test of the skills action over a temporary fixture with a skill in the checkout's `.pi/skills`: the action for the conversation in the checkout names that skill, and the action for the project's conversation does not.
-- [ ] #5 A skill file in the conversation's folder that Pi rejects appears in that conversation's warnings. Check: one fast test of the same action with a `.pi/skills` file that has no description: its warnings name that file with `description is required`, and the project's conversation has none of them.
-- [ ] #6 The Skills section shows the action's skills with their name, scope, owner, override count and manual mark, its count in the header, `no skills` after an empty answer, and one line per warning. Check: one fast render test of the section with a stubbed action.
-- [ ] #7 The ⌘K Run a skill picker offers the shown conversation's skills. Check: one fast render test with a stubbed SDK, whose skills action answers two skills and whose system information holds none: the picker offers both names.
-- [ ] #8 The system event carries no project-wide context files or skills. Check: one fast test over the extension harness, which reports the real system information without a server: the system information has none of `contextFiles`, `skills` or `skillDiagnostics`.
-- [ ] #9 The documents name the shown conversation's folder for the instruction files and the `.pi/skills` layer, while the user, extension and project sources stay. Check: the diff of `extensions/info/README.md`, `extensions/prompt/README.md`, `docs/extensions/server.md`, `docs/extensions/sdk.md`, `docs/settings.md` and `docs/testing.md` reads that way.
+- [x] #1 A conversation that works in a folder of its own lists that folder's `AGENTS.md` after the user's file and the project's. Check: one fast test of the `contextFiles` action over a temporary fixture (a project root that is not a repository, a checkout folder with its own `.git` and `AGENTS.md`, a user file): the action for the conversation in the checkout answers the user file, the project file, then the checkout's, in that order.
+- [x] #2 A conversation that works in the project root answers the two files the panel shows today. Check: the same fast test file: the action for the project's conversation answers exactly the user file and the project file, in that order. This pins the rows that must not change; the rule for a checkout of the project's own repository is untouched.
+- [x] #3 The Context files section shows the action's files in order, their count in its header, each row's copy title with the full path, `no AGENTS.md or CLAUDE.md` after an empty answer, and the error text after a failure. Check: one fast render test of the section with a stubbed action, one case per state.
+- [x] #4 A conversation's skills include the skills in its own folder's `.pi/skills`. Check: one fast test of the skills action over a temporary fixture with a skill in the checkout's `.pi/skills`: the action for the conversation in the checkout names that skill, and the action for the project's conversation does not.
+- [x] #5 A skill file in the conversation's folder that Pi rejects appears in that conversation's warnings. Check: one fast test of the same action with a `.pi/skills` file that has no description: its warnings name that file with `description is required`, and the project's conversation has none of them.
+- [x] #6 The Skills section shows the action's skills with their name, scope, owner, override count and manual mark, its count in the header, `no skills` after an empty answer, and one line per warning. Check: one fast render test of the section with a stubbed action.
+- [x] #7 The ⌘K Run a skill picker offers the shown conversation's skills. Check: one fast render test with a stubbed SDK, whose skills action answers two skills and whose system information holds none: the picker offers both names.
+- [x] #8 The system event carries no project-wide context files or skills. Check: one fast test over the extension harness, which reports the real system information without a server: the system information has none of `contextFiles`, `skills` or `skillDiagnostics`.
+- [x] #9 The documents name the shown conversation's folder for the instruction files and the `.pi/skills` layer, while the user, extension and project sources stay. Check: the diff of `extensions/info/README.md`, `extensions/prompt/README.md`, `docs/extensions/server.md`, `docs/extensions/sdk.md`, `docs/settings.md` and `docs/testing.md` reads that way.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -255,3 +255,11 @@ Landing audit #27061 checked 0df3a86: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as f02357316289babcbe7a674aee6554e31973d846 on ulti-agent-main (#23144), 3 commits.
+
+The Info panel's Context files and Skills sections, and the ⌘K Run a skill picker, now read prompt's contextFiles and skills actions, which answer for the shown conversation's folder; the project-wide contextFiles, skills and skillDiagnostics leave the system event. Fast tests prove all nine criteria: the prompt action tests over a temporary fixture, the section and picker render tests with a stubbed action and SDK, and the extension-harness test that the system event carries none of the three fields. The six documents name the shown conversation's folder and remove the stale claim about the system event. The last commit makes the action test independent of an AGENTS.md above the fixture, and records a passing run with the lander's arrangement (250 files, 1683 tests). Four changed files outside the Files list are covered by an approved scope change in the task notes. Two limits remain: the panel was checked on a scratch server from this checkout, not on the live host, so the plan's post-landing check on a real branch stays open; and the task carries no code-review criterion, so no recorded review covers the tip. No landing or push has happened.
+<!-- SECTION:FINAL_SUMMARY:END -->
