@@ -1,10 +1,10 @@
 ---
 id: ULT-53
 title: A side chat cannot receive an image
-status: To refine
+status: Done
 assignee: []
 created_date: '2026-12-06T20:43:16Z'
-updated_date: '2026-12-09T19:56:45Z'
+updated_date: '2026-12-13T17:27:32Z'
 labels:
   - ui
   - lineage
@@ -68,3 +68,9 @@ Questions for the user:
 
 Not checked: the rendered refusal and the rendered paperclip in a side chat, which need a browser; whether the fork's model accepts images; the cost of a `ComposerMode.send` signature change for the other mode in ULT-46.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed without implementation. ULT-95.2 replaces side chat, whose first message carried text only, with threads. A thread's own composer is the ordinary conversation composer, which takes images and files. The `Thread` composer mode in ULT-95.2 sends text only, which is the same limit the other composer modes have.
+<!-- SECTION:FINAL_SUMMARY:END -->
