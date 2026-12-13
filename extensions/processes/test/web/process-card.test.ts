@@ -160,6 +160,8 @@ it('finds the call that started a process among the entries the page holds', () 
   const entries = [startedBy('call-run'), startedBy('call-other')]
   expect(findCall(entries, 'call-run')).toBe(9)
   expect(findCall(entries, 'call-gone')).toBeUndefined()
+  // An entry without a model, such as a note or an input, holds no call.
+  expect(findCall([{ id: 4, kind: 'pi.user' } as unknown as EntryRecord], 'call-run')).toBeUndefined()
 })
 
 it('links a card back to the call that started its process', async () => {

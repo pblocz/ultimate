@@ -120,7 +120,7 @@ function linesOf(args: unknown) {
 }
 
 /** How long this `wait` blocks: the tool's `timeout` in seconds, or the host's cap. */
-function capOf(args: unknown, fallback: number) {
+export function capOf(args: unknown, fallback: number) {
   const value = args && typeof args === 'object' && !Array.isArray(args) ? args : undefined
   const seconds = (value as Record<string, unknown> | undefined)?.timeout
   if (seconds === undefined) return fallback
@@ -130,7 +130,7 @@ function capOf(args: unknown, fallback: number) {
 }
 
 /** `18s`, `3m 12s`, `1h 05m`, as a wait's notice says how long it lasted. */
-function spent(ms: number) {
+export function spent(ms: number) {
   const seconds = Math.round(ms / 1000)
   if (seconds < 60) return `${seconds}s`
   if (seconds < 3600)

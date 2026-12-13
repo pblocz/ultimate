@@ -2,6 +2,7 @@ import { mkdir, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fauxAssistantMessage, fauxProvider } from '@earendil-works/pi-ai/providers/faux'
 import type { EntryRecord, ToolExecutionApi, ToolExecutionResult } from '@earendil-works/pi-durable'
+import { LiveDoc } from '@earendil-works/pi-durable'
 import { expect, it } from 'vitest'
 import type { ActionContext } from '@ultimate/server/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
@@ -14,7 +15,7 @@ import { ProcessLaunchers } from '../api.ts'
 import type { Launch, Launcher, Running } from '../api.ts'
 import { CancelledDoc } from '../refs.ts'
 import { KILLED_REASON, linesOf, list, read, settle, start, stop } from '../runner.ts'
-import processes, { actions, depsOf, markCancelled, runTask, waitFor } from '../server.ts'
+import processes, { actions, capOf, depsOf, markCancelled, runTask, spent, waitFor } from '../server.ts'
 import { actions as taskActions } from '@ultimate/ext/tasks/server.ts'
 
 /** A process group a test drives: it prints what the test says, and ends when the test says so. */
@@ -243,6 +244,19 @@ it('starts one process when a call is replayed', async () => {
   expect(await list(deps, 5)).toHaveLength(1)
 })
 
+it('keeps the call that started it, so a card links back to that call', async () => {
+  const { home, deps } = await setup()
+  const linked = await start(deps, {
+    command: 'pnpm dev',
+    cwd: home,
+    conversationId: 5,
+    call: 'call-1',
+  })
+  const plain = await start(deps, { command: 'pnpm test', cwd: home, conversationId: 5 })
+  expect(linked.call).toBe('call-1')
+  expect(plain.call).toBeUndefined()
+})
+
 it('fails an id it does not know', async () => {
   const { action } = await setup()
   await expect(action('status', { id: 'p9' })).rejects.toThrow('Unknown process: p9')
@@ -271,21 +285,27 @@ function fakeWatch<T>(value: T) {
 }
 
 /** The call api of one `wait`: the cancel document and the inbox, which the test writes. */
-function waiting() {
-  const cancelled = fakeWatch<{ calls: Record<string, number> }>({ calls: {} })
+function waiting(options: { cancelled?: Record<string, number>; created?: boolean } = {}) {
+  const created = options.created ?? true
+  const cancelled = fakeWatch<{ calls: Record<string, number> }>({ calls: options.cancelled ?? {} })
   const inbox = fakeWatch<{ items: { mode: 'steer' | 'followUp' }[] }>({ items: [] })
+  const commits: string[] = []
+  const published: Record<string, unknown>[] = []
   const api = {
     conversationId: 5,
     callId: 'call-1',
-    // Both documents exist already: the test's watches stand for ones a commit wrote.
-    snapshot: async () => ({ calls: {} }),
+    // A conversation that never held the document has none to watch: the wait creates it first.
+    snapshot: async () => (created ? { calls: {} } : undefined),
     watchDoc: async (token: { definition?: { kind?: string } }) =>
       token.definition?.kind === CancelledDoc.kind ? cancelled.handle : inbox.handle,
     // What a wait publishes for its card while it blocks.
-    details: async () => undefined,
-    commit: async () => undefined,
+    details: async (value: Record<string, unknown>) => void published.push(value),
+    // The wait creates the document it watches, and the test reads which one it asked for.
+    commit: async (
+      change: (tx: { doc: (token: { definition?: { kind?: string } }) => unknown }) => unknown,
+    ) => void commits.push(String(await change({ doc: (token) => token.definition?.kind }))),
   }
-  return { api: api as unknown as ToolExecutionApi, cancelled, inbox }
+  return { api: api as unknown as ToolExecutionApi, cancelled, inbox, commits, published }
 }
 
 const outputOf = (result: ToolExecutionResult) =>
@@ -343,6 +363,53 @@ it('takes the timeout in seconds instead of the cap', async () => {
   expect(result.details).toMatchObject({ state: 'running', waited: 'cap' })
 })
 
+it('reads its timeout in seconds and refuses one that is not a number of seconds', () => {
+  expect(capOf({ operation: 'wait', id: 'p1', timeout: 2 }, 600_000)).toBe(2000)
+  expect(capOf({ operation: 'wait', id: 'p1' }, 600_000)).toBe(600_000)
+  expect(capOf(undefined, 600_000)).toBe(600_000)
+  expect(capOf('wait', 600_000)).toBe(600_000)
+  expect(() => capOf({ timeout: -1 }, 600_000)).toThrow('Expected a number of seconds')
+  expect(() => capOf({ timeout: '2' }, 600_000)).toThrow('Expected a number of seconds')
+  expect(() => capOf({ timeout: Number.NaN }, 600_000)).toThrow('Expected a number of seconds')
+  expect(() => capOf({ timeout: Number.POSITIVE_INFINITY }, 600_000)).toThrow(
+    'Expected a number of seconds',
+  )
+})
+
+it('writes how long a wait lasted in seconds, minutes or hours', () => {
+  expect(spent(18_000)).toBe('18s')
+  expect(spent(60_000)).toBe('1m 00s')
+  expect(spent(192_000)).toBe('3m 12s')
+  expect(spent(3_600_000)).toBe('1h 00m')
+  expect(spent(3_900_000)).toBe('1h 05m')
+})
+
+it('creates the cancel document of a conversation that has none', async () => {
+  const { home, deps } = await setup()
+  await start(deps, { command: 'pnpm test', cwd: home, conversationId: 5 })
+  const { api, commits } = waiting({ created: false })
+  const result = await waitFor({ ...deps, waitCap: 0 }, { operation: 'wait', id: 'p1' }, api, context)
+  expect(commits).toEqual(['processes.cancelled'])
+  expect(result.details).toMatchObject({ waited: 'cap' })
+})
+
+it('creates no document while the conversation holds one', async () => {
+  const { home, deps } = await setup()
+  await start(deps, { command: 'pnpm test', cwd: home, conversationId: 5 })
+  const { api, commits } = waiting()
+  await waitFor({ ...deps, waitCap: 0 }, { operation: 'wait', id: 'p1' }, api, context)
+  expect(commits).toEqual([])
+})
+
+it('ends at once on a cancel that was made before the wait started', async () => {
+  const { home, groups, deps } = await setup()
+  await start(deps, { command: 'pnpm test', cwd: home, conversationId: 5 })
+  const { api } = waiting({ cancelled: { 'call-1': 7 } })
+  const result = await waitFor(deps, { operation: 'wait', id: 'p1' }, api, context)
+  expect(result.details).toMatchObject({ state: 'running', waited: 'cancel' })
+  expect(groups.started[0].stops).toBe(0)
+})
+
 it('blocks 600 s without a timeout', async () => {
   const { host } = await setup()
   expect(depsOf(host as unknown as ExtensionHost).waitCap).toBe(600_000)
@@ -358,7 +425,46 @@ it('ends a wait when the user cancels it, and leaves the process running', async
   await cancelled.deliver({ calls: { 'call-1': 7 } })
   const result = await call
   expect(result.details).toMatchObject({ state: 'running', waited: 'cancel' })
-  expect(outputOf(result)).toMatch(/\[Cancelled by the user after \d+s; p1 keeps running\.\]$/)
+  // The output keeps its place before the notice, so the model reads the tail the wait collected.
+  expect(outputOf(result)).toMatch(/still building\n\[Cancelled by the user after \d+s; p1 keeps running\.\]$/)
+  expect(groups.started[0].stops).toBe(0)
+})
+
+it('keeps the first notice a wait gets', async () => {
+  const { home, deps } = await setup()
+  await start(deps, { command: 'pnpm test', cwd: home, conversationId: 5 })
+  const { api, cancelled, inbox } = waiting()
+  const call = waitFor(deps, { operation: 'wait', id: 'p1' }, api, context)
+  await until(() => cancelled.listening() && inbox.listening())
+  await cancelled.deliver({ calls: { 'call-1': 7 } })
+  await inbox.deliver({ items: [{ mode: 'steer' }] })
+  const result = await call
+  expect(result.details).toMatchObject({ waited: 'cancel' })
+  expect(outputOf(result)).toContain('Cancelled by the user')
+  expect(outputOf(result)).not.toContain('Interrupted by a steering message')
+})
+
+it('publishes the record it waits for, so the card shows the command while it blocks', async () => {
+  const { home, deps } = await setup()
+  await start(deps, { command: 'pnpm test', cwd: home, conversationId: 5 })
+  const { api, published } = waiting()
+  const call = waitFor({ ...deps, waitCap: 0 }, { operation: 'wait', id: 'p1' }, api, context)
+  await call
+  expect(published[0]).toMatchObject({ id: 'p1', state: 'running', command: 'pnpm test' })
+})
+
+it('ends a wait that the run stops, without stopping the process', async () => {
+  const { home, groups, deps } = await setup()
+  await start(deps, { command: 'pnpm test', cwd: home, conversationId: 5 })
+  const { api } = waiting()
+  const controller = new AbortController()
+  const call = waitFor(deps, { operation: 'wait', id: 'p1' }, api, {
+    ...context,
+    abortSignal: controller.signal,
+  })
+  await until(() => groups.started.length === 1)
+  controller.abort()
+  await expect(call).rejects.toThrow('The run was stopped before the process ended')
   expect(groups.started[0].stops).toBe(0)
 })
 
@@ -381,12 +487,52 @@ it('marks a cancelled wait and drops the marks of the calls that ended', () => {
   expect(calls).toEqual({ 'call-2': 5 })
 })
 
+it('keeps the mark of a call that still runs', () => {
+  const calls = { 'call-1': 1, 'call-2': 2 }
+  markCancelled(calls, new Set(['call-1', 'call-2']), 'call-2', 5)
+  expect(calls).toEqual({ 'call-1': 1, 'call-2': 5 })
+})
+
 it('refuses to cancel a call that does not run', () => {
   const calls: Record<string, number> = {}
   expect(() => markCancelled(calls, new Set(['call-1']), 'call-9', 5)).toThrow(
     'That process wait is not running',
   )
   expect(calls).toEqual({})
+})
+
+/** A host whose one commit reads the live doc the test gives it, and writes the cancel document. */
+function cancelling(live: {
+  tools?: readonly { name: string; callId: string; status: string }[]
+  nestedTools?: readonly { name: string; callId: string; status: string }[]
+}) {
+  const calls: Record<string, number> = {}
+  const host = {
+    harness: () => ({
+      commit: async (change: (tx: unknown) => unknown) =>
+        change({
+          doc: async (token: { definition?: { kind?: string } }) =>
+            token.definition?.kind === LiveDoc.definition.kind ? live : { calls },
+        }),
+    }),
+  }
+  const cancel = (callId: string) =>
+    actions.cancel({ callId }, { host, conversationId: 5 } as unknown as ActionContext)
+  return { calls, cancel }
+}
+
+it('cancels the wait the live document says runs, and only while it runs', async () => {
+  const { calls, cancel } = cancelling({
+    tools: [
+      { name: 'process', callId: 'call-1', status: 'running' },
+      { name: 'process', callId: 'call-2', status: 'done' },
+      { name: 'bash', callId: 'call-3', status: 'running' },
+    ],
+  })
+  await cancel('call-1')
+  expect(Object.keys(calls)).toEqual(['call-1'])
+  await expect(cancel('call-2')).rejects.toThrow('That process wait is not running')
+  await expect(cancel('call-3')).rejects.toThrow('That process wait is not running')
 })
 
 it('names the wait in what the model reads about the tool', async () => {
@@ -596,6 +742,13 @@ it('tells the conversation when a process it watched ends, and starts its run', 
       exitCode: 1,
       output: '1 failed',
     })
+    // What the model reads: how it ended, how long it ran, and where the whole tail is.
+    const said = JSON.stringify(ended.model)
+    expect(said).toContain('ended with exit code 1 after')
+    expect(said).toMatch(/ended with exit code 1 after \d+s\./)
+    // The operations the model can read more with, in the same message.
+    expect(said).toContain('operation')
+    expect(said).toContain('output')
     // The input starts a run in the idle conversation.
     await entryWhen(opened, conversation, 'pi.assistant')
   } finally {
