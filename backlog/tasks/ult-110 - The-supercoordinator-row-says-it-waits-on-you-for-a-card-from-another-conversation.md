@@ -3,10 +3,10 @@ id: ULT-110
 title: >-
   The supercoordinator row says it waits on you for a card from another
   conversation
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-13T14:28:19Z'
-updated_date: '2026-12-13T14:49:23Z'
+updated_date: '2026-12-13T17:24:51Z'
 labels:
   - ui
   - sidebar
