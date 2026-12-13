@@ -4,7 +4,7 @@ title: Run background work with process tools, not a watcher agent
 status: In progress
 assignee: []
 created_date: '2026-12-05T23:52:42Z'
-updated_date: '2026-12-13T13:50:30Z'
+updated_date: '2026-12-13T13:54:14Z'
 labels:
   - automation
   - tools
@@ -363,6 +363,30 @@ created: 2026-12-13T13:50:30Z
 ---
 
 Landing audit #185133 checked 4db1cc4: technical error, no verdict.
+
+---
+
+author: landing-audit
+created: 2026-12-13T13:54:14Z
+
+---
+
+Landing audit #185267 checked 4db1cc4: passed.
+- Criterion 1: met. Reused from audit #184805 at commit 4ce7912, after comparing the merge 14bd145d, which changes no file under `extensions/processes`, and the divergence, which records the fast suite again after the merge (20 passed). The test `starts a command in its own folder and returns while it runs` asserts id `p1`, state `running`, pid 500, and that the fake group received the command `pnpm dev` and the working folder.
+- Criterion 2: met. Reused from audit #184805 at commit 4ce7912, after comparing the same unchanged source and the re-run. The test `gives the exit code and the output of a command that ends at once` asserts state `done`, exit code 3, the line `built in 2s`, and the record files `exit` and `ended`.
+- Criterion 3: met. Reused from audit #184805 at commit 4ce7912, after comparing the same unchanged source and the re-run. The test over 300 numbered lines returns `line 296` to `line 300` for 5 lines and 200 lines for 200; `gives the state, the exit code and the tail of a process that ended` asserts done, exit 0 and the tail; `gives the reason a stopped process stopped` asserts state `stopped` with reason `killed`.
+- Criterion 4: met. Reused from audit #184805 at commit 4ce7912, after comparing the same unchanged source and the re-run. The test `stops every group it holds when the host closes, and records why` closes the harness and asserts one stop per fake group and both records `stopped` with reason `stopped when the server closed`. The record uses the state word `stopped` with its reason, which is the plan's single word for a stop, not the word `failed` of the criterion text.
+- Criterion 5: met. Reused from audit #184805 at commit 4ce7912, after comparing the same unchanged source and the re-run. The test `keeps what a finished process wrote, and stops one a restart finds` opens over two records: the finished one keeps exit code 0 and its line, and the live one is the only stop, with reason `stopped when the server restarted`.
+- Criterion 6: met. Reused from audit #184805 at commit 4ce7912, after comparing the same unchanged source and the re-run. The test `stops the group of a process it kills, and records the kill` asserts the pid is alive before the kill, the fake group receives exactly one stop, and the record says stopped with reason `killed`.
+- Criterion 7: met. Reused from audit #184805 at commit 4ce7912, and the divergence records the same test passing after the merge. The test `stops the processes of the conversation that concludes, and no other` runs a real durable runtime with the conversations extension, concludes one of two conversations, and asserts stop counts `[1, 0]`, reason `stopped when the conversation concluded`, and the other record still running.
+- Criterion 8: met. Reused from audit #184805 at commit 4ce7912, after comparing the same unchanged source and the re-run. The test `lists the processes of one conversation only` asserts that each of two conversations lists only its own process id.
+- Criterion 9: met. Reused from audit #184805 at commit 4ce7912, and I read the code again: `extensions/processes/server.ts:158` declares `replay: 'safe'`. The test `starts one process when a call is replayed` passes the same call id twice, gets the same record id, one start and one record.
+- Criterion 10: met. Reused from audit #184805 at commit 4ce7912, after comparing the same unchanged source and the re-run. The test `fails an id it does not know` asserts that `status` of `p9` and `output` of `../etc` reject with `Unknown process: <id>`.
+- Criterion 11: met. Reused from audit #184805 at commit 4ce7912, after comparing the merge, which changes no file under `extensions/processes` and none under `lib`, so the test and the code it covers are the same. `extensions/processes/test/e2e/process.test.ts` starts a real command through a real host: the result and `output.log` hold the printed line, the exit code is 3, and after the kill the pid is gone and the `stop` file says `killed`. The run is recorded at commit d272f8fd (`pnpm test:e2e extensions/processes/`: 1 passed); the divergence records no e2e run after the merge.
+- Criterion 12: met. Checked again because I opened the images myself. `process-card-built-phone.png` is the phone width and shows all three states side by side: a running card with its state icon, the elapsed time `36.0s` and the Kill button; a done card with `exit 0`; and a stopped card with `stopped` in warning and `killed` as the first muted line of its body. `process-card-built-desktop-running.png` and `process-card-built-desktop-stopped.png` show the same states at desktop width. The divergence records that the user approved the look and the four small deviations from the mock.
+- Criterion 13: met. Reused from audit #184805 at commit 4ce7912, after comparing the same unchanged source and the re-run of the web tests. The test `kills the process its record names` in `extensions/processes/test/web/process-card.test.ts` renders a running card, clicks the Kill button and asserts the call `{ extension: 'processes', name: 'kill' }` with `{ id: 'p1' }`.
+- Criterion 14: met. Reused from audit #184805 at commit 4ce7912, and I read the tests and the diff again. The test `lists a running process in a Processes group between the scheduled and the background work` in `extensions/tasks/test/web/tasks-kinds.test.ts` asserts that `scheduled`, `processes` and `background` stand in that order and that the row text is the command. The test `gives the Tasks panel the command its row is named after` asserts that `describe` reads `command` from a real task input.
+- Criterion 15: met. Checked again because I opened both images myself. `tasks-panel-with-process.png` shows the Processes group with one row named after its command, its phase `wait` and the elapsed time `1m 22s`. `tasks-panel-without-process.png` shows the panel after the Kill button stopped the process: no Processes group, only Background, and the card says `stopped`.
 
 ---
 <!-- COMMENTS:END -->
