@@ -9,7 +9,7 @@ This optional extension supplies the standing coordinator. Its default standing 
 - The `subagents.workflow` provider: the standing name, on-demand start, and the saved binding.
 - The `supercoordinator.binding` document, which keeps the last bound conversation ID.
 - The passive branch question notes: a reactor and the `board.notice` task (`questions.ts`, `notice.ts`).
-- The `coding-workflow.branch-starter` provider, which links a branch started without a starter to @ultimate.
+- The `lineage.branch-starter` provider, which links a branch started without a starter to @ultimate.
 - The desktop wordmark, **Talk to @ultimate** (`subagents.ultimate`, `mod+0`), and **Debug with @ultimate** (`ErrorReport`).
 - The count of questions for the **Views** button on a phone.
 
@@ -26,22 +26,20 @@ supplies its standing address. Without the provider, there is no implicit defaul
 
 ## Branch question notes
 
-`coding-workflow` emits `coding-workflow.branch-question-asked` and `coding-workflow.branch-question-resolved`. The
+`lineage` emits `coding-workflow.branch-question-asked` and `coding-workflow.branch-question-resolved`. The
 events carry IDs and an outcome, not text. The reactor reads the bounded message log for the text. If a message was
 pruned, the note names only the message ID and the outcome. A note is a passive write. It does not start or steer a
 model turn. Without a bound coordinator, the reactor writes nothing and creates no conversation.
 
 ### Branches started without a starter
 
-`startBranch` without `starter` asks the `coding-workflow.branch-starter` point for the branch's starter in the forking
+`startBranch` without `starter` asks the `lineage.branch-starter` point for the branch's starter in the forking
 commit. This extension answers with the conversation that the standing index binds to `ultimate`, read from the
 document, and the branch records it as `Started.by`. It reads the document and does not call
 `SubagentsApi.coordinator`, because that call reads the conversation table after the fork's first table write and
 throws `ReadAfterWrite` (ULT-64.2). Any lookup during a branch start, after the fork writes, must avoid such a read.
-[ULT-116.3](../../backlog/tasks/ult-116.3%20-%20Make-lineage-the-one-owner-of-the-branch-start.md) moves the branch
-start to `lineage` and moves this text with it. Without a bound conversation it answers none, and it never opens
-one: the branch then has no starter. Disabled, it links nothing. The marker that lineage leaves in the source
-conversation does not name the link; `Started.by` does.
+Without a bound conversation it answers none, and it never opens one: the branch then has no starter. Disabled, it
+links nothing. The marker that lineage leaves in the source conversation does not name the link; `Started.by` does.
 
 ### User input in a branch
 

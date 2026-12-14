@@ -34,7 +34,7 @@ extension depending on an optional one. The core layers, lowest first, each depe
 2. models.
 3. conversations: titles, summaries, overview, concluding; `ConversationRef`, `FeatureTag`, `AgentMark`.
 4. subagents: child conversations and standing agents.
-5. messages: delivery, replies, and optional workflow points.
+5. messages: delivery, replies, and optional points.
 6. extensions and agent. Extensions is the extension list and the project decision, and registers no tool: it is UI over
    settings and project trust. It imports `settings` (the section point) and `secrets` (the secret list and the panel it
    opens).
@@ -43,22 +43,23 @@ extension depending on an optional one. The core layers, lowest first, each depe
    `supercoordinator` adds the title-bar shortcut.
 
 Where a lower extension needs something a higher one knows, it declares the contract and the higher one fills it:
-server extension points (`conversations.release` from conversations, `workspaces.branches`
-from workspaces, `messages.workflow` from messages, `subagents.workflow` and `subagents.child-operations` from
+server extension points (`conversations.release` from conversations, `workspaces.branches` from workspaces,
+`messages.workflow` and `messages.posted` from messages, `subagents.workflow` and `subagents.child-operations` from
 subagents), web points (`conversations.phase`, `messages.answers`, `lineage.memory-header`, `workspaces.review`,
 `subagents.child-badge`, `subagents.child-result`, `messages.agent-name`, `extensions.extension-details`,
 `sidebar.unlisted`), or durable events (`workspaces.landed`, `models.login-changed`). Optional extensions plug into the
 core the same way: questions and `coding-workflow` provide points and react to events; the core never imports them. A
-web point is `definePoint` in the owner's `ui.tsx`, rendered with `<Provided>` and filled by `provides` in another facet
-(see [Web points](contracts.md#web-points)). The Settings page combines every provider of `settings.section` with
+web point is `definePoint` in the owner's `ui.tsx`, rendered with `<Provided>` and filled by `provides` in another
+facet (see [Web points](contracts.md#web-points)). The Settings page combines every provider of `settings.section` with
 `<AllProvided>`, so `models`, `subagents` and `extensions` each add their section without the page importing them.
 
 `workspaces` and `lineage` are optional and stay enabled by default in the full checkout. `coding-workflow` requires
-`lineage` and wants `workspaces`; `lineage` wants `workspaces` too. Branching is an agent strategy and isolation a
-development strategy, so neither loads only for a worktree: without `workspaces`, a branch runs in the shared folder.
-Core requires none of them.
+`lineage` and wants `workspaces`; `lineage` names no coding extension and asks the shared
+`ultimate.persona-application` point for a checkout. Branching is an agent strategy and isolation a development
+strategy, so neither loads only for a worktree: without `workspaces`, a branch runs in the shared folder. Core requires
+none of them.
 
 `workspaces` implements the shared `ultimate.persona-application` point for ordinary chats, children and branch starts
-(`branch-start`, applied by the workflow in lineage's forking transaction). It also implements
+(`branch-start`, applied by `lineage` in its forking transaction). It also implements
 `subagents.child-operations` for the legacy child tool routes. Neither caller imports `workspaces`. The points are direct
 calls through the extension API table, not durable events.

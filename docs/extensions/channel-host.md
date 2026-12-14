@@ -106,8 +106,8 @@ transaction. It does not run for a model or preset change alone. The provider ca
 admission, outside the transaction. For a worktree chat, `workspaces` waits for its existing preparation task and
 reports setup failure as `unavailable`.
 
-The same point applies a branch's isolation (`kind: 'branch-start'`), which the coding workflow calls inside lineage's
-forking transaction. A chat and a child never fall back to the shared folder for an explicit requirement, but a branch
+The same point applies a branch's isolation (`kind: 'branch-start'`), which `lineage` calls inside its forking
+transaction. A chat and a child never fall back to the shared folder for an explicit requirement, but a branch
 that left the requirement to the provider may: the provider answers `Shared folder: <reason>` instead of creating a
 checkout, and the caller reports it.
 

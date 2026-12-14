@@ -9,7 +9,7 @@ import { fauxAssistantMessage } from '@earendil-works/pi-ai/providers/faux'
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
 import type { ConversationId } from '@earendil-works/pi-durable'
 import { afterAll, expect, it } from 'vitest'
-import { Messages } from '@ultimate/ext/messages/api.ts'
+import { Messages, MessagesPosted } from '@ultimate/ext/messages/api.ts'
 import { removeTemp, temp } from '@ultimate/test/helpers.ts'
 import { extensionHarness } from '@ultimate/test/extension-harness.ts'
 
@@ -21,12 +21,18 @@ afterAll(async () => {
   for (const home of homes.splice(0)) await removeTemp(home)
 })
 
-/** A project extension that fills the posted point and posts, answers and dismisses messages for these files. */
-const probe = `import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
+/**
+ * A project extension that posts, answers and dismisses messages for these files, and fills the posted point when `fill`
+ * is true: without a filler the point is a fact nobody asked for.
+ */
+const probeSource = (
+  fill: boolean,
+) => `import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import { Messages, MessagesApi, MessagesPosted } from ${JSON.stringify(resolve('extensions/messages/api.ts'))}
 
 const seen = []
 export default function postedProbe(host) {
+  if (!${fill}) return { name: 'posted-probe' }
   host.implement(MessagesPosted, {
     posted: async (_tx, message, options) => {
       seen.push({
@@ -80,13 +86,17 @@ export const actions = {
 }
 `
 
-/** An extension harness whose project fills the posted point with `posted-probe`. */
-async function fixture() {
+/** An extension harness whose project fills the posted point with `posted-probe`, unless `probe` is false. */
+async function fixture(filled = true) {
   const home = await temp('ultimate-messages-posted-')
   homes.push(home)
   const projectRoot = join(home, 'project')
+  await mkdir(join(projectRoot, '.ultimate'), { recursive: true })
   await mkdir(join(projectRoot, '.ultimate/extensions/posted-probe'), { recursive: true })
-  await writeFile(join(projectRoot, '.ultimate/extensions/posted-probe/server.ts'), probe)
+  await writeFile(
+    join(projectRoot, '.ultimate/extensions/posted-probe/server.ts'),
+    probeSource(filled),
+  )
   await writeFile(
     join(projectRoot, '.ultimate/settings.json'),
     JSON.stringify({
@@ -117,6 +127,19 @@ const askedOf = (server: Server) =>
   server.harness
     .snapshot(Messages, 1 as ConversationId, context)
     .then((log) => log!.messages.filter((message) => message.to === 'user'))
+
+it('is the point the messages service looks up, by its name', () => {
+  // The token name is the contract between the extension that declares the point and the one that fills it.
+  expect(MessagesPosted.name).toBe('messages.posted')
+})
+
+it('needs no extension to fill it: a posted message is no error', async () => {
+  const { server, call, conversation } = await fixture(false)
+  const from = await conversation()
+  // Nothing fills the point here, and the question is still admitted and open.
+  const asked = (await call('ask', { from, text: 'Which path?' })) as number
+  expect((await askedOf(server)).map((message) => message.id)).toEqual([asked])
+})
 
 it('tells the posting extension about a question, its answer and a dismissal, with the message id', async () => {
   const { server, call, conversation } = await fixture()

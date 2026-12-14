@@ -47,7 +47,7 @@ it('links a branch started with no starter to the bound @ultimate conversation, 
   server.host.faux!.setResponses([route])
   await seedHead(server.harness)
   const start = async (text: string) => {
-    const started = await post(server, '/api/extensions/coding-workflow/actions/startBranch', {
+    const started = await post(server, '/api/extensions/lineage/actions/startBranch', {
       args: { text },
     })
     expect(started.data.error).toBeUndefined()

@@ -137,14 +137,15 @@ Talk to `@ultimate` in its own conversation (its row in the coding workflow's pr
 top-bar button). It is the standing
 orchestrator, not a coding worker. Model-facing text names standing senders `#12 (@ultimate)`, user replies `user`.
 
-`branch { prompt, title?, root?, path?, isolated?, images? }` (deferred; offered to definitions that name it) starts a
+`branch { prompt, title?, family?, path?, isolated?, images?, settings? }` (deferred; offered to definitions that
+name it) starts a
 lineage branch from the explicit root, else the caller's tree root, else the only root, and sends the prompt as a
 `reply: false` first message; it returns the branch and message ids. `title` (one line, at most 60 characters) names it
 until its summary does. The branch runs the `coordinator` definition (instructions, pinned model and thinking when its
 provider has a login, else the default model) with the caller's tools, labelled `coordinator`, and its caller is
 recorded in `board.started`. Omit `isolated` to isolate the branch when the folder can be isolated, as the coordinator
 definition asks; `true` requires a worktree and fails without one; `false` uses the shared folder. `path` names the
-folder the branch works in, relative to the project root (see `extensions/coding-workflow/README.md`). The result says
+folder the branch works in, relative to the project root (see `extensions/lineage/README.md`). The result says
 where the branch runs (`in a worktree of src`, `in the shared folder: <reason>`), and its card shows it.
 
 Only the user decides: a branch asks the user each decision with `ask_user` in its own conversation. When a branch
@@ -183,6 +184,12 @@ There is no user posting action: users type in a conversation or answer a card. 
 exposes `send` for messages from a conversation, `answer` for the user's reply to a question, and `oneLine` for a
 question's text in one line without its Markdown marks (a push body, a notice, a spoken line).
 
+`messages.posted` (`MessagesPosted`) is the point for the facts about an admitted message: `messages` calls it in the
+admission transaction for a message to the user that expects a reply, and for an answer or a dismissal of one, each
+with the message id. A system card reports nobody. This point does not belong to `messages.workflow`: an extension that
+needs these facts fills `messages.posted` alone. `lineage` fills it, and publishes the branch question events for a
+message that belongs to a branch.
+
 ## Files
 
 Server side, imported in one direction (`log`, `images`, `addresses`, `questions` → `delivery` → `send`):
@@ -197,8 +204,9 @@ Server side, imported in one direction (`log`, `images`, `addresses`, `questions
   in one line, and a card's answer reply read per question by its number. The browser reads them through `ui.tsx`;
   server code reads the one-line form through `MessagesApi.oneLine`.
 
-`coding-workflow` owns `branch.ts` and `route.ts`, and emits the branch question events. `supercoordinator` owns the
-passive `board.notice` task. Both use `messages.workflow` or `MessagesApi`; generic message files import neither.
+`lineage` owns `branch.ts` and emits the branch question events; `coding-workflow` owns `route.ts`. `supercoordinator`
+owns the passive `board.notice` task. All of them use `messages.workflow`, `messages.posted` or `MessagesApi`; generic
+message files import none of them.
 
 `api.ts` and `refs.ts` are the contract; `caller.ts` is shared with the browser; the `.tsx` files are the UI.
 
