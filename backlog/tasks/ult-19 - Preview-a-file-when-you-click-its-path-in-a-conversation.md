@@ -4,7 +4,7 @@ title: Preview a file when you click its path in a conversation
 status: In progress
 assignee: []
 created_date: '2026-12-05T23:31:41Z'
-updated_date: '2026-12-14T13:05:09Z'
+updated_date: '2026-12-14T13:39:08Z'
 labels:
   - feature
   - ui
@@ -352,4 +352,52 @@ Scratch server of this worktree's `src` (`ULTIMATE_HOME=/tmp/ult19-preview.GasU`
 - `--mutate 'extensions/files/path.ts:1-11'`: 21 killed, 1 no coverage (`?? ''` on a span that holds `/` is a dead branch).
 - `--mutate 'extensions/coding-tools/web.tsx:77-88,extensions/coding-tools/web.tsx:146-201' --testFiles 'extensions/coding-tools/test/web/file-header.test.ts,extensions/coding-tools/test/web/coding-tools-streaming.test.ts' --ignoreStatic --force`: 10 killed, 0 survived.
 - `--mutate 'extensions/files/preview.tsx:1-204'`: 60 killed, 32 survived, 18 no coverage. All in three groups: the Radix dialog shell and the two click handlers, which the static-markup suite cannot press (criteria 9 to 11 check them on the preview); Tailwind class names, which no fast test asserts and criterion 9 judges on the preview; and guards the `FileRead` union makes always true (`text` exists only on `text` and `cut`, `size` on every state but `missing`, `open` false at first render).
+
+## Review, #213057, range 8601a5d8b..af9100723: NEEDS CHANGES, with the one open finding decided by the user
+
+Five rounds on the same reviewer, each over the new range:
+- round 1 `8601a5d8b..d4ba9a7ca`: NEEDS CHANGES, 1 P1, 8 P2, 2 P3.
+- round 2 `d4ba9a7ca..e6e98a92c`: NEEDS CHANGES, 1 earlier P2 partly open, 3 new P2.
+- round 3 `e6e98a92c..765704425`: NEEDS CHANGES, 1 new P2 (the pipe's blocking open), 1 new P3, the rest fixed.
+- round 4 `765704425..dcf91e023`: NEEDS CHANGES, 1 new P2 (the flag test could pass while the action opened blocking), 2 partly open.
+- round 5 `dcf91e023..684373598` and `684373598..af9100723`: no new code findings; the only open P2 was the test-evidence exception, which the user approved in message 2262.
+
+### Findings and their result
+
+- [P1] The trace keeps the previewed file's text and path, readable by an agent in codemode (`extensions/files/server.ts`). **No change: user decision 2243.** Agents already read any file with bash, so the trace adds no access; hardening the system is a later task of the user's, and no core change (`sealedActions`) is made.
+- [P2] A failed read left the dialog on "reading the file…": fixed (`answer` returns `missing` for a file it may not open or that is gone, other failures reject, the panel shows `Could not read <path> · <message>`).
+- [P2] The cap could hide invalid text: fixed (fatal streaming decode; a cut holds back only the character it split). The follow-up round found the second-byte range was still checked by hand; fixed by the streaming decoder.
+- [P2] Parts of the card row did not toggle: fixed (the name and skill in the first toggle, the range, facts and chevron in the second, only the path control between them).
+- [P2] The read header changed without a provider: fixed (the exact title each card drew is passed to `ToolHeader`).
+- [P2] The fast tests did not prove criteria 4 and 8: fixed (the chip comes back unchanged from a prior renderer; all three cards with and without a provider; the control's title carries the real path).
+- [P2] The preview record did not complete criteria 9 and 10: fixed by the round-2 and round-3 previews (a ranged read, the card kept open, the focus returned, the copy success state and the intercepted text).
+- [P2] The failing run before the change: see the evidence exception below.
+- [P2] The `finally` handle closure was not equivalent: fixed (`answer` closes the handle it was given, asserted with a fake handle for text, folder and binary).
+- [P2] The cap test derived its limit from `MAX_BYTES`: fixed (the literal `262_144`).
+- [P2] A named pipe could block the preview: fixed (the open is non-blocking; the handle's type decides).
+- [P2] `ENOTDIR` showed a read error: fixed (`missingCode` answers for `ENOENT`, `ENOTDIR`, `EACCES`).
+- [P2] The permission test depended on the process's privileges: fixed (the `chmod 000` case is gone; `missingCode` and a NUL path are tested).
+- [P2] A refresh failure hid the error behind stale text: fixed (the error wins, and no copy control then).
+- [P2] A long path clipped the facts and chevron: fixed (`min-w-max` on the second toggle; measured at 390 px, the path 64-254, the facts 292-330, the chevron's edge 380 inside the card).
+- [P2] The named-pipe test could block its own worker: fixed (the test is gone; a fake opener asserts the flags the action passes).
+- [P2] The flag test could pass while the action opened blocking: fixed (`openFile` takes the opener; the fake receives the path and exactly `openFlags`).
+- [P2] The fast test did not press the path handler: fixed (state replay in `extensions/files/test/web/preview-control.test.ts` presses the card's path and the code span, renders again, and asserts the read was asked for the real path; checked against the shortened-label regression, which failed with `[{ path: 'a.ts' }]`).
+- [P2] The mutation record was grouped, or missed changed lines: fixed (per-line dispositions below; the card's changed lines score 100 percent, `server.ts` 97.89 percent, the panel 91.15 percent).
+- [P2] The test-evidence exception: **user decision 2262.** The user accepted the recorded regression checks, the mutation results and the browser checks in place of a run from before the original feature existed and of the fast coverage of the focus return and the shell's close control.
+- [P3] The dialog did not restore focus: fixed (`onCloseAutoFocus` focuses the opener; observed on the preview).
+- [P3] The copy control promised the whole file when cut: fixed (`Copy the preview`, asserted).
+- [P3] The long-path test claimed truncation: fixed (named a markup check; truncation is the browser measurement).
+
+### Mutation, final ranges
+
+- `extensions/files/server.ts:1-115`: 93 killed, 2 survived, 0 no coverage. Equivalent: a fatal decode's `catch` returns `undefined` either way; `typeof args === 'object'` answers the same for JSON without a `path`.
+- `extensions/coding-tools/web.tsx` changed lines (77-88, 96, 146-201, 221, 234, 280, 293): 10 killed, 0 survived.
+- `extensions/files/preview.tsx:1-210`: 104 killed, 5 survived, 4 no coverage, 2 ignored. Survived: the panel's union guards (`FileRead` carries `text` only on `text` and `cut`, `size` on all but `missing`), one class name, and `showCloseButton={false}`, whose mutant adds the shell's own X, checked as a single X on the preview. No coverage: `onCloseAutoFocus`, where a ref does not attach under `renderToStaticMarkup`, and the focus return is a browser check. Ignored static mutants: the `CONTROL` class constant (no test asserts a Tailwind class; the preview checks the control) and the `lines` definition (asserted by the panel's `0 lines`, `1 line`, `2 lines`, `3 lines`).
+- `extensions/files/path.ts:1-11`: 21 killed, 1 no coverage (`?? ''` on a span that holds `/` is a dead branch).
+
+### Final checks on the submitted tip
+
+- `pnpm check`: pass, 59 extensions, 124 edges, no cycles.
+- `pnpm test extensions/files extensions/coding-tools test/web`: 605 tests pass.
+- The `pnpm test` count in the commit messages of the round that said 604 was that round's count; the tip runs 605.
 <!-- SECTION:NOTES:END -->
