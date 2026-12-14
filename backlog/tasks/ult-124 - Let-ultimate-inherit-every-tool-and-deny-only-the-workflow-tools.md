@@ -4,7 +4,7 @@ title: Let @ultimate inherit every tool and deny only the workflow tools
 status: In progress
 assignee: []
 created_date: '2026-12-14T12:30:34Z'
-updated_date: '2026-12-14T14:33:18Z'
+updated_date: '2026-12-14T14:33:39Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -146,6 +146,8 @@ Review follow-up, #215269, range 471c8821a..b89c3abcb: APPROVED. Total reviewed:
 The last reviewed tip before these commits is b89c3abcb (APPROVED, #215269). 68489856c changes a test only, which follows from the approved definition change; the code under test does not change.
 
 User decision, answer to message 2272 in #214237: the branch may change `test/profile-prompt.test.ts`, which is outside this task's Files list, to read a definition that has no `tools` list. The change is one assertion block (commit 68489856c): it checks that the shipped definition names no `setup` tool and that the root agent has no `setup` tool to inherit.
+
+Review follow-up, #215269, range b89c3abcb..68489856c: APPROVED after the recorded user decision, total reviewed f2fa1e333..68489856c. Its P2 scope finding on `test/profile-prompt.test.ts` is cleared by the user's approval (message 2272, #214237), recorded above. No findings remain.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
