@@ -4,7 +4,7 @@ title: A server restart breaks a running script automation
 status: In progress
 assignee: []
 created_date: '2026-12-14T17:24:26Z'
-updated_date: '2026-12-14T19:21:12Z'
+updated_date: '2026-12-14T20:32:26Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -165,4 +165,33 @@ Refinement review report shown with the approved draft (independent refinement-r
 Documentation check: the lasting decision is that script commands write directly to `output.log` and continue across a server restart, with adoption by the next server. `extensions/automations/README.md` is in the Files list and criterion 9 checks that it holds the rules and their reasons.
 
 Follow-up task created: ULT-129 Show live output of a running script automation in the Automations panel.
+
+Implementation evidence, commit cc6801def (base 33114c833):
+
+1. Output to output.log, no pipe: runner.test.ts "gives the command its run output.log for stdout and stderr, with no pipe to the server" passes after the change and failed on base (fake launcher received undefined stdout/stderr). Also "starts a wrapper subshell that writes the exit code and sends output straight to the log" asserts the launcher gets output.log for both streams and the exit-file script.
+2. Adoption across a restart: restart.test.ts "adopts a command still running after a restart and records its real end" passes after the change and failed on base (base settled failed). It reopens twice and asserts no launch and no stop, then writes exit 5 and output and sees done, exitCode 5, output.
+3. Finished command before restart (regression): restart.test.ts "keeps the exit code and output of a command that ended before the restart, and starts nothing" passes after the change and also passed unchanged on base 33114c833 in a base worktree (vitest run, 1 passed).
+4. Gone pid / start differs / late exit: restart.test.ts "settles a run whose command is gone once that is known, and takes a late exit file" covers gone pid, reused pid with another start time, no pid file, no start file with dead or unknown pid, and an exit file that appears after the liveness check; stop is never called. Failed on base, passes after.
+5. First end result kept: restart.test.ts "keeps the first end result of a run and ignores a later settle" over settleRun: failed stopped first, then done exit 4 changes neither outcome nor exitCode. Failed on base, passes after.
+6. Process-tree stop: test/process-group.test.ts "stops every group a command tree leads and leaves unrelated groups alone" with a fake process table and fake clock: wrapper group 10, timeout group 11, grandchild group 12, second child group 13, late descendant group 14, pgid 0 and 1 rows skipped, unrelated group 20 untouched; each target gets one SIGTERM and the stop waits until all are gone. Also "sends SIGKILL to a group that ignores SIGTERM, and rejects when a group survives", "scans the tree again before KILL", "returns without signalling when the leader it started is already reaped", "awaits a reaped leader group and reports one left behind", "stops a recorded tree only when its pid file names that same live process". A file-output spawn test covers spawnOutputGroup; test/process-table.test.ts covers processTable Linux /proc and Darwin ps.
+7. Adopted run pause/delete: restart.test.ts "stops an adopted run on pause and on delete": pause calls runner.stop with the recorded pid file (watcher sees the end first and still records failed stopped), delete calls runner.stop and removes the record. Failed on base, passes after.
+8. Live run pause/delete (regression): live-command.test.ts "stops a command this server started on pause and on delete" passes after the change and also passed unchanged on base 33114c833 in a base worktree (vitest run, 1 passed). It asserts stop gets the leader and pid file, failed stopped after pause, no exit file written, and record removed after delete.
+9. Docs and contract: extensions/automations/README.md Commands section and the recover contract in types.ts state direct output.log writes (output does not depend on the old server), adoption across restarts (long-running work is not lost, nothing starts again), tree stop on pause and delete, and no line says a restart stops a running command. Read in commit cc6801def.
+10. Review: see the Review section appended below.
+
+Drift from the plan: none. Files match the plan; lib/process-group.ts adds spawnOutputGroup and stopTree, and no change to the processes extension. Fast tests use a fake Runner injected through the extension fixture resources, and a fake Clock in stopTree.
+
+Checks: pnpm test --run extensions/automations/ extensions/processes/ test/process-group.test.ts test/process-table.test.ts -> 10 files, 120 tests passed. pnpm exec vp check --no-fmt lib/process-group.ts extensions/automations extensions/processes test/process-group.test.ts test/process-table.test.ts -> pass. pnpm test:e2e extensions/automations/test/e2e/command.test.ts -> 4 tests passed (adoption of exit 5 command across restart, pause/delete stop, output).
+
+Mutation check (fast suite, --ignoreStatic, changed line ranges): runner.ts 95.50% (101 killed, 5 timeout, 5 survived, 0 no coverage); script.ts and ledger.ts 100%; process-group.ts 97.24% (164 killed, 12 timeout, 5 survived, 0 no coverage). The 10 surviving mutants were each applied by hand and the relevant fast tests passed with them (proving no test observes them):
+- lib/process-group.ts:398:25 index <= queue.length: pnpm test --run test/process-group.test.ts -> 11 passed.
+- lib/process-group.ts:416:10 Date.now() <= termUntil: same command -> 11 passed.
+- lib/process-group.ts:425:12 Date.now() <= killUntil: same -> 11 passed.
+- lib/process-group.ts:430:32 force: false: same -> 11 passed.
+- lib/process-group.ts:430:23 {} for rm options: same -> 11 passed.
+- extensions/automations/runner.ts:88:17 resource key "": pnpm test --run extensions/automations/test/runner.test.ts extensions/automations/test/restart.test.ts -> 23 passed.
+- extensions/automations/runner.ts:167:7 if (false) return false: same -> 23 passed.
+- extensions/automations/runner.ts:271:24 Watch {}: same -> 23 passed.
+- extensions/automations/runner.ts:288:13 finally {}: same -> 23 passed.
+- extensions/automations/runner.ts:289:5 finally { ; }: same -> 23 passed.
 <!-- SECTION:NOTES:END -->
