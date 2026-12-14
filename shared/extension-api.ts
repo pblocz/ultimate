@@ -49,10 +49,11 @@ export const actionRef = <Args, Result>(
 })
 
 /**
- * How an extension joins the core tier: this exact line in its `api.ts`. Core-tier extensions are always on and depend
- * only on other core-tier extensions; discovery and the `core-tier-deps` lint rule read it from the file's text.
+ * How an extension joins the core tier: this exact line in its `api.ts`, with or without the semicolon that Stryker's
+ * printer adds after it. Core-tier extensions are always on and depend only on other core-tier extensions; discovery
+ * and the `core-tier-deps` lint rule read it from the file's text.
  */
-export const coreTier = /^export const tier = 'core'$/m
+export const coreTier = /^export const tier = 'core';?$/m
 
 /**
  * An extension's tests live in its `test/` folder, which is not part of the extension: the build id, the reload

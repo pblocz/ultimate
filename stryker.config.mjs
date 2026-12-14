@@ -6,6 +6,9 @@ export default {
   testRunner: 'vitest',
   // pnpm keeps each package apart, so the default `@stryker-mutator/*` glob does not find the runner.
   plugins: ['@stryker-mutator/vitest-runner'],
+  // Marks the contract text that Ultimate reads as Ignored: the core tier line and the extension event names.
+  appendPlugins: ['./stryker-contract-ignorer.mjs'],
+  ignorers: ['contract-text'],
   vitest: { configFile: 'vite.config.ts', related: false },
   mutate: [],
   testFiles: [],

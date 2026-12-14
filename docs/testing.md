@@ -128,6 +128,12 @@ extension harness instead of importing it; such a test takes a few seconds per m
 files the branch changed. A mutation run does not see a changed dependency, environment variable or snapshot:
 when one of those changed, add `--force` to the command, so the current targets run again from no recorded result.
 
+The contract-text ignore plugin in `stryker-contract-ignorer.mjs` marks the text that Ultimate reads from extension
+contract files as `Ignored`: the core tier lines of `extensions/*/api.ts` and the event names of the exported
+`defineEvent` calls in `extensions/*/refs.ts`. The readers in `shared/extension-api.ts` and `lib/api-files.ts`
+therefore stay free of Stryker's generated `stryMutAct`/`stryCov` code. The core event names in `shared/events.ts`
+stay mutable, because that file declares `defineEvent` itself instead of importing it.
+
 The mutation check runs only the fast suite. If a changed source file shows `no coverage` everywhere and only an e2e
 test reaches it, the branch is missing its fast test. Write that test; do not skip the mutation check.
 
@@ -150,7 +156,7 @@ a line and check nothing about its result.
 | `Survived`                     | Tests ran the mutated code, and all of them passed.                                                              | Add an assertion, split a test so that one check stands alone, or delete a duplicate test. Fix it; do not explain it, unless it is equivalent.                                                                                           |
 | `NoCoverage`                   | No test ran the mutated code.                                                                                    | First check that the test list of the run includes the tests that reach the code. Then add the cheapest focused test, or move a check from a server test to a pure test. If only an e2e test reaches the code, the fast test is missing. |
 | `Timeout`                      | The tests did not end in time with the mutant. It counts as detected, but apart from `Killed`.                   | Find the cause: the mutant made a loop or a wait endless, the test is slow, or the machine was busy. Record which one.                                                                                                                   |
-| `Ignored`                      | The configuration excluded the mutant: a static mutant with `--ignoreStatic`, or a `// Stryker disable` comment. | Name the rule. For a static mutant on a changed line, name the test that asserts that value.                                                                                                                                             |
+| `Ignored`                      | The configuration excluded the mutant: a static mutant with `--ignoreStatic`, a `// Stryker disable` comment, or the contract-text ignore plugin (`stryker-contract-ignorer.mjs`). | Name the rule. For a static mutant on a changed line, name the test that asserts that value.                                                                                                                                             |
 | `RuntimeError`, `CompileError` | The mutant broke the run itself. It is not in the score.                                                         | The run is not valid. Fix the run and run it again.                                                                                                                                                                                      |
 
 The score is the share of detected mutants (`Killed` and `Timeout`) among all valid mutants. The covered score leaves
