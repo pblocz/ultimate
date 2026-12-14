@@ -4,7 +4,7 @@ title: Keep server notices and failed runs in Inbox
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:53:35Z'
-updated_date: '2026-12-14T14:51:17Z'
+updated_date: '2026-12-14T14:53:28Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -359,6 +359,32 @@ Landing audit #45648 checked 59d1062: blocked.
 - backlog/assets/ult-95.5/checks/desktop-questions.png: extra file. The Files list names no asset, and the notes record no approved scope change that adds it.
 - backlog/assets/ult-95.5/checks/phone-failure.png: extra file. The Files list names no asset, and the notes record no approved scope change that adds it.
 - backlog/assets/ult-95.5/checks/phone-list.png: extra file. The Files list names no asset, and the notes record no approved scope change that adds it.
+
+---
+
+author: landing-audit
+created: 2026-12-14T14:53:28Z
+
+---
+
+Landing audit #45648 checked 3ffbb0f: blocked.
+- Criterion 1: met. My audit #45648 checked 59d1062. `extensions/inbox/test/inbox.test.ts` > 'adds one item per notice, once per open text, and again after a dismissal' is still present at the tip; commit 50875d57 changed `extensions/inbox/server.ts` and the inbox test, and commit 3ffbb0f9 records `pnpm test --run extensions/inbox/` 26 passed, which includes this test.
+- Criterion 2: met. Audit #45648 checked 59d1062. The same test is unchanged in intent and ran in commit 3ffbb0f9's recorded 26 passing inbox tests; commit 50875d57 did not change `extensions/inbox/open.ts`.
+- Criterion 3: met. Audit #45648 checked 59d1062. `inbox.test.ts` > 'adds the reported failed run with its branch, error and conversation' is present at the tip and ran in commit 3ffbb0f9's 26 passing inbox tests.
+- Criterion 4: met. Audit #45648 checked 59d1062. `inbox.test.ts` > 'dismisses an item from the document' and 'refuses a dismiss without a key' are present at the tip and ran in commit 3ffbb0f9's 26 passing inbox tests.
+- Criterion 5: met. Audit #45648 checked 59d1062. `extensions/inbox/test/open.test.ts` > 'keeps the first 300 characters of a long notice and a long error' is present at the tip, the file is unchanged, and it ran in commit 3ffbb0f9's 26 passing inbox tests.
+- Criterion 6: met. Audit #45648 checked 59d1062. `open.test.ts` > 'keeps at most 200 items and drops the oldest notice first' and 'drops the oldest item when no notice is left to drop' are present and ran in commit 3ffbb0f9's 26 passing inbox tests.
+- Criterion 7: met. Audit #45648 checked 59d1062. `extensions/watchdog/test/watchdog.test.ts` > 'recovers an ownerless failure without a default and records it without waking anyone' is unchanged at the tip and commit 50875d57 records 115 tests passing in 11 files that include `extensions/watchdog/`; commit 3ffbb0f9 changes no watchdog file.
+- Criterion 8: met. Audit #45648 checked 59d1062. `test/events.test.ts` > 'records the manager notice raised during load and a facet notice once, and no toast-only notice' is unchanged at the tip and commit 50875d57 records it passing (115 tests in 11 files). Commit 3ffbb0f9's `server/extensions.ts` change only keeps a disposed facet's name for a carried notice, which the criterion does not assert.
+- Criterion 9: met. Audit #45648 checked 59d1062, whose notes recorded the preview observation of conversation #78's toast and one failure row. The retaken `desktop-failure.png` shows one failure row and its pane for conversation #140, and the failure item path in `open.ts` and `items.tsx` did not change after 59d1062.
+- Criterion 10: met. Audit #45648 checked 59d1062. `extensions/inbox/test/web/rows.test.ts` > 'lists questions, notices, failures and provided rows in one list, oldest first', 'tags and titles each row by its kind' and the static renders are present at the tip and ran in commit 3ffbb0f9's 26 passing inbox tests.
+- Criterion 11: met. Commit 3ffbb0f9 retook the screenshots: `desktop-notice.png` shows the three tabs `All · 3`, `Questions · 1`, `Alerts · 2`, Dismiss all and the notice's reading pane with **Dismiss**; `phone-notice.png` shows the same pane at phone width; `desktop-failure.png` shows a failed run with **Dismiss** and **Open in branch #140**. The notice `Unknown extension: nope` is the manager's diagnostic on the settings file, and the failed run reads `Provider is not configured: openai-codex`. The user approved these files as criterion 11 evidence in the notes' card #218 section.
+- Criterion 12: met. Audit #45648 checked 59d1062. `rows.test.ts` > 'shows only the question rows on the questions tab, and only the server rows on the alerts tab' is present at the tip and ran in commit 3ffbb0f9's 26 passing inbox tests.
+- Criterion 13: met. Audit #45648 checked 59d1062. `extensions/inbox/test/web/command.test.ts` > 'shows the Inbox on the questions view from the palette command' is present and ran in commit 50875d57's 115 passing tests across `extensions/inbox/` and `extensions/questions/`; the new review records the cold-open part as open evidence, but the criterion's own check passes.
+- Criterion 14: met. Audit #45648 checked 59d1062, whose notes recorded the preview: Dismiss on a notice left it and the count fell 5 to 4, and `⇧D` on a failed run left it and the count fell 4 to 3. The two new commits change `dismissList` and the `inbox:show` handler in `extensions/inbox/web.tsx`, not the Dismiss button or the `⇧D` handler.
+- Criterion 15: met. Audit #45648 checked 59d1062. `rows.test.ts` > 'counts every row and takes the oldest wait for the sidebar' and 'draws the sidebar row with the count of every row and the oldest wait' are present and ran in commit 3ffbb0f9's 26 passing inbox tests.
+- Criterion 16: met. Audit #45648 checked 59d1062. `extensions/inbox/test/web/inbox.test.ts` is unchanged at the tip and ran in commit 3ffbb0f9's 26 passing inbox tests; the notes record the preview opening `?inbox=1` at `question:1`.
+- Criterion 17: unmet. The last review section is 'Review, #44359, range fac5d05e..50875d577'. Commit 3ffbb0f954 follows it and changes `server/extensions.ts` and the screenshots, and no review section covers it. That section also leaves P2 findings at 'Open:' with no fix, reason or user decision (cold palette tab, pagination mark, Watchdog single commit, failed reactor startup visibility) and says they are not approved before the landing.
 
 ---
 <!-- COMMENTS:END -->
