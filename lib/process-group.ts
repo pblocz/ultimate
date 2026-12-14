@@ -409,6 +409,7 @@ export async function stopTree(
   // never signalled.
   const members = new Map<number, string | undefined>()
   let groups = new Set<number>()
+  let session = false
   const signalled = new Map<number, NodeJS.Signals>()
   let sent = false
   const scan = () => {
@@ -420,6 +421,18 @@ export async function stopTree(
         rootKnown = true
       }
     }
+    // A row that took the root pid and session with another start time ends any earlier session ownership.
+    if (
+      rows.some(
+        (row) =>
+          row.pid === pid &&
+          row.sid === pid &&
+          rootKnown &&
+          row.start !== undefined &&
+          row.start !== rootStart,
+      )
+    )
+      session = false
     const current = new Map(rows.map((row) => [row.pid, row]))
     const anchored = (row: ProcessRow) => {
       if (row.pid === pid) {
@@ -430,7 +443,6 @@ export async function stopTree(
       return known !== undefined && row.start === known
     }
     const oursPids = new Set<number>()
-    let session = false
     let grew = true
     while (grew) {
       grew = false
@@ -438,7 +450,9 @@ export async function stopTree(
         if (oursPids.has(row.pid)) continue
         const parent = current.get(row.ppid)
         const oursRow =
-          anchored(row) || (parent !== undefined && oursPids.has(parent.pid)) || (session && row.sid === pid)
+          anchored(row) ||
+          (parent !== undefined && oursPids.has(parent.pid)) ||
+          (session && row.sid === pid)
         if (!oursRow) continue
         oursPids.add(row.pid)
         members.set(row.pid, row.start)
@@ -446,6 +460,7 @@ export async function stopTree(
         grew = true
       }
     }
+    if (!rows.some((row) => row.sid === pid)) session = false
     groups = new Set<number>()
     for (const row of rows) {
       if (!oursPids.has(row.pid) || row.pgid <= 1) continue
