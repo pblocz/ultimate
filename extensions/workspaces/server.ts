@@ -29,12 +29,15 @@ import {
   GithubAction,
   InfoAction,
   IsolationAction,
+  LandingsAction,
   PendingAction,
   ProgressAction,
   StatsAction,
+  SubmissionLanded,
 } from './refs.ts'
 import { githubRepo } from 'ultimate-project-git-support/github'
 import { GateRecord, gatesService } from './gates.ts'
+import { landingNotes, readLandings } from './landings.ts'
 import { sweepChecks } from './lander.ts'
 import { LandingResult, parked, Submitted } from './parked.ts'
 import type { SubmitPark } from './parked.ts'
@@ -117,6 +120,16 @@ export const actions = {
   },
   stats: implementAction(StatsAction, (_args, { host }) => workspaces(host).stats(context)),
   disk: implementAction(DiskAction, (_args, { host }) => workspaces(host).disk()),
+  /**
+   * `{limit?}`: the project's landings, newest first (default 3), each on a GitHub repository with its compare link.
+   */
+  landings: implementAction(LandingsAction, (args, { host }) => {
+    const requested =
+      args && typeof args === 'object' && !Array.isArray(args)
+        ? (args as { limit?: unknown }).limit
+        : undefined
+    return readLandings(host, requested, context)
+  }),
 }
 export default function workspaceExtension(host: ExtensionHost) {
   // What a landing asks about its branch is an extension point, wanted where the lander calls it.
@@ -138,6 +151,13 @@ export default function workspaceExtension(host: ExtensionHost) {
     service.resume(context).catch((error: unknown) => {
       host.notice(`Lander resume failed: ${String(error)}`)
     })
+  // Every landing leaves its note in conversation 1 once, through a delivery task of it: the keeper may be running a
+  // turn, and a landing it submits itself gets none. A fresh install starts at the newest event: landings before it are
+  // history, which the old owner of these notes already noted.
+  const landings = landingNotes(host)
+  host.react('landings', [SubmissionLanded], (tx, { data }) => landings.note(tx, data), {
+    from: 'now',
+  })
   let unsubscribe: (() => void) | undefined
   let releasing: Promise<unknown> | undefined
   let releaseController: AbortController | undefined
@@ -194,7 +214,7 @@ export default function workspaceExtension(host: ExtensionHost) {
   })
   return defineExtension({
     name: 'workspaces',
-    tasks: [service.Preparation, service.Lander],
+    tasks: [service.Preparation, service.Lander, landings.LandingNote],
     hooks: [
       hook(ToolTask, {
         beforeTool: async (call, api, caller) => {

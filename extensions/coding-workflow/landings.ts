@@ -1,7 +1,7 @@
-import type { ProjectEvent } from '@ultimate/ext/lineage/types.ts'
+import type { Landing } from '@ultimate/ext/workspaces/types.ts'
 
-/** A landing note of the project's keeper conversation. */
-export type Landing = Extract<ProjectEvent, { type: 'landed' }>
+/** A landing of the project, as the sidebar's Landed list shows it. */
+export type { Landing }
 
 /** Landings of one feature (or one untagged title), newest first. */
 export type LandingGroup = { label: string; feature?: string; landings: Landing[] }

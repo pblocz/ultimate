@@ -60,6 +60,29 @@ export type Landed = {
    */
   arrived?: number
 }
+/**
+ * One landing of the project, read from its landing note in conversation 1: what it brought and, when its repository is on
+ * GitHub, the compare link of its range.
+ */
+export type Landing = {
+  /** The entry of conversation 1 the landing note is. */
+  entry: number
+  at?: number
+  /** The target's new tip and the tip it moved from, which a landing from before notes recorded it lacks. */
+  sha: string
+  base?: string
+  /** How many commits it brought, merges included. */
+  commits: number
+  feature?: string
+  title?: string
+  /** The submitting conversation, and the lander conversation that landed it. */
+  from?: number
+  lander?: number
+  /** The repository it landed in when that is not the project's: its folder and GitHub name. */
+  repository?: { folder: string; github: string | null }
+  /** `https://diffshub.com/<owner>/<repo>/compare/<base>...<sha>`, when its repository is on GitHub. */
+  compare?: string
+}
 /** Lines and estimated tokens a landing added and removed over the files `lib/token-weight.ts` counts. */
 export type Weight = { added: number; removed: number; tokens: number }
 /** A check's result; a passed or flaky one carries its last output line as `summary`. */

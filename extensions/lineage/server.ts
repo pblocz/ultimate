@@ -25,7 +25,6 @@ import type {
   ConversationId,
   Cursor,
   EntryId,
-  EntryRecord,
   JsonObject,
   ModelRef,
   TaskId,
@@ -34,13 +33,12 @@ import type {
 import { implementAction } from '@ultimate/lib/actions.ts'
 
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
-import { SubmissionLanded } from '@ultimate/ext/workspaces/api.ts'
-import type { LandedData } from '@ultimate/ext/workspaces/api.ts'
 import { Branch, Branched, LineageApi } from './api.ts'
+import type { LandingMemory } from './api.ts'
 import { ConversationsApi } from '@ultimate/ext/conversations/api.ts'
 import { Started, SubagentsApi } from '@ultimate/ext/subagents/api.ts'
 import { randomUUID } from 'node:crypto'
-import { ForgetAction, Noted, RecentAction } from './refs.ts'
+import { ForgetAction } from './refs.ts'
 import {
   applyMemoryOps,
   BODY_CHARS,
@@ -54,11 +52,8 @@ import {
   memorizeTask,
   memoryText,
 } from './memory.ts'
-import type { ProjectEvent } from './types.ts'
-import { compareUrl } from '@ultimate/lib/compare.ts'
 import { hasLogin, hostDefault } from '@ultimate/lib/agents.ts'
 import { admitCompaction } from '@ultimate/lib/compaction.ts'
-import { githubRepo } from 'ultimate-project-git-support/github'
 
 export type BranchImage = { data: string; mimeType: string }
 
@@ -329,29 +324,6 @@ function lineage(host: ExtensionHost) {
     abort: (_task, runtime, ctx) =>
       runtime.commit(() => ({ status: 'terminal', outcome: { status: 'aborted' } }), ctx),
   })
-  /** Delivers a landing note to a root that is no tally, which may be running a turn; its request id writes it once. */
-  const LandingNote = defineTask<
-    { to: ConversationId; text: string; source: NoteSource; submission?: string },
-    { phase: 'deliver' },
-    null
-  >({
-    name: 'lineage.landing-note',
-    version: 1,
-    initial: () => ({ phase: 'deliver' }),
-    phases: {
-      deliver: async (task, runtime, ctx) => {
-        const { to, text, source, submission } = task.input
-        await leaveNote(host, to, text, source)
-        await runtime.commit(async (tx) => {
-          // The note is there: a sidebar reading the project's landings reads them again.
-          if (submission !== undefined) await host.emit(tx, Noted, { submission })
-          return { status: 'terminal', outcome: { status: 'completed', result: null } } as const
-        }, ctx)
-      },
-    },
-    abort: (_task, runtime, ctx) =>
-      runtime.commit(() => ({ status: 'terminal', outcome: { status: 'aborted' } }), ctx),
-  })
   const done = { status: 'terminal', outcome: { status: 'completed', result: null } } as const
   /**
    * Wakes @ultimate once its manual compaction `compaction` placed a summary: one follow-up input, queued behind a
@@ -391,7 +363,7 @@ function lineage(host: ExtensionHost) {
     abort: (_task, runtime, ctx) =>
       runtime.commit(() => ({ status: 'terminal', outcome: { status: 'aborted' } }), ctx),
   })
-  return { Notify, Prompt, LandingNote, Woken }
+  return { Notify, Prompt, Woken }
 }
 
 const WOKEN_TEXT =
@@ -399,37 +371,6 @@ const WOKEN_TEXT =
 /** The wake-up of any other conversation that compacted itself with the tool. */
 const WOKEN_OTHER_TEXT =
   'Your context was just compacted. Read the summary above, then continue where you left off.'
-
-/** The note a landing leaves in its submitter's tree root: what landed, how it diverged, and the card's data. */
-function landingNote(landing: LandedData) {
-  const more = landing.commitCount - landing.commits.length
-  const text = [
-    // The submit-time summary is often stale and the tally carries the abstract: the card shows it, the model does not.
-    `Landed ${landing.sha.slice(0, 7)} on ${landing.target}${landing.repository ? ` in ${landing.repository.folder}` : ''} from #${landing.conversationId}/${landing.at} ${landing.title}${landing.feature ? ` (${landing.feature})` : ''}:`,
-    `Diverged: ${landing.divergence}`,
-    ...landing.commits.map((commit) => commit.subject),
-    ...(more ? [`and ${more} more`] : []),
-    `Changed: ${landing.paths.join(', ')}`,
-  ].join('\n')
-  const data = {
-    at: landing.at,
-    divergence: landing.divergence,
-    sha: landing.sha,
-    base: landing.base,
-    target: landing.target,
-    commits: landing.commits,
-    paths: landing.paths,
-    title: landing.title,
-    more,
-    lander: landing.lander,
-    ...(landing.summary ? { summary: landing.summary } : {}),
-    ...(landing.feature ? { feature: landing.feature } : {}),
-    ...(landing.pushed ? { pushed: landing.pushed } : {}),
-    ...(landing.landedAt ? { landedAt: landing.landedAt } : {}),
-    ...(landing.repository ? { repository: landing.repository } : {}),
-  }
-  return { text, data }
-}
 
 /**
  * Per target, the answer entry a notify last delivered to this conversation (`0`: it had none), so a re-armed notify
@@ -698,137 +639,7 @@ function compactFocus(intent?: string) {
     : `This is a branch started for: ${intent}. Keep its intent and progress toward it: decisions, changed files, verification, what remains. Drop what the intent no longer needs.`
 }
 
-/** What `entry` of conversation 1 tells its sidebar row: a landing, note, branch or compaction. */
-/** A landing note's repository: the folder and GitHub name of another repository than the project's. */
-const isRepository = (value: unknown): value is { folder: string; github: string | null } =>
-  !!value &&
-  typeof value === 'object' &&
-  typeof (value as { folder?: unknown }).folder === 'string' &&
-  ['string', 'object'].includes(typeof (value as { github?: unknown }).github)
-
-function projectEvent(entry: EntryRecord): ProjectEvent | undefined {
-  const at = entry.model?.[0]?.timestamp
-  const base = { entry: entry.id as number, ...(at === undefined ? {} : { at }) }
-  const data = (entry.data ?? {}) as {
-    lineage?: { tally?: true }
-    branch?: unknown
-    intent?: unknown
-    source?: unknown
-    from?: unknown
-    sha?: unknown
-    base?: unknown
-    commits?: unknown
-    more?: unknown
-    feature?: unknown
-    title?: unknown
-    lander?: unknown
-    text?: unknown
-    repository?: unknown
-  }
-  if (entry.kind === 'pi.compaction') return { ...base, type: 'compacted' }
-  if (entry.kind === 'lineage.branched' && typeof data.branch === 'number')
-    return {
-      ...base,
-      type: 'branched',
-      branch: data.branch,
-      intent: typeof data.intent === 'string' ? data.intent : '',
-    }
-  if (entry.kind !== 'lineage.note' || data.source === 'main') return undefined
-  const from = typeof data.from === 'number' ? data.from : undefined
-  if (data.source === 'lander' && typeof data.sha === 'string') {
-    const listed = Array.isArray(data.commits) ? data.commits.length : 0
-    return {
-      ...base,
-      type: 'landed',
-      sha: data.sha,
-      ...(typeof data.base === 'string' ? { base: data.base } : {}),
-      commits: listed + (typeof data.more === 'number' ? data.more : 0),
-      ...(isRepository(data.repository) ? { repository: data.repository } : {}),
-      ...(typeof data.feature === 'string' && data.feature ? { feature: data.feature } : {}),
-      ...(typeof data.title === 'string' && data.title ? { title: data.title } : {}),
-      ...(typeof data.lander === 'number' ? { lander: data.lander } : {}),
-      ...(from === undefined ? {} : { from }),
-    }
-  }
-  return {
-    ...base,
-    type: 'note',
-    ...(from === undefined ? {} : { from }),
-    text: typeof data.text === 'string' ? data.text : '',
-  }
-}
-
-/**
- * Each landing's DiffsHub compare URL, `base...sha`, when its repository is on GitHub: the project's `origin`, or the
- * repository a landing in another one recorded. A landing from before notes recorded their base takes the landing before
- * it, which is where the lander's serial queue left the target.
- */
-async function withCompare(
-  projectRoot: string,
-  events: ProjectEvent[],
-  older: string | undefined,
-): Promise<ProjectEvent[]> {
-  if (!events.some((event) => event.type === 'landed')) return events
-  return compareLinks(await githubRepo(projectRoot), events, older)
-}
-
-/** `withCompare` for the project's known `github.com/<owner>/<repo>`, if any. */
-export function compareLinks(
-  remote: string | undefined,
-  events: ProjectEvent[],
-  older: string | undefined,
-): ProjectEvent[] {
-  const landings = events.filter((event) => event.type === 'landed')
-  return events.map((event) => {
-    if (event.type !== 'landed') return event
-    const repo = event.repository ? event.repository.github : remote
-    const base = event.base ?? landings[landings.indexOf(event) + 1]?.sha ?? older
-    return repo && base ? { ...event, compare: compareUrl(repo, base, event.sha) } : event
-  })
-}
-
 export const actions = {
-  /**
-   * `{limit?, types?}`: the newest landings, notes, branches and compactions of the project, newest first (default 3),
-   * only of `types` when given. A landing on a GitHub `origin` links its compare range.
-   */
-  recent: implementAction(RecentAction, async (args, { host }) => {
-    const types = (args as { types?: unknown }).types
-    if (
-      types !== undefined &&
-      (!Array.isArray(types) || types.some((type) => typeof type !== 'string'))
-    )
-      throw new Error('types must be a list of event types')
-    const requested = (args as { limit?: unknown }).limit
-    const limit =
-      typeof requested === 'number' && Number.isSafeInteger(requested)
-        ? Math.min(Math.max(requested, 1), 20)
-        : 3
-    const scanned = await host.harness().commit(async (tx) => {
-      const events: ProjectEvent[] = []
-      // The landing before the oldest listed one: the base of a landing from before notes recorded it.
-      let older: string | undefined
-      let cursor: Cursor | undefined
-      scan: do {
-        const page = await tx.scanEntries({ conversationId: ROOT_CONVERSATION_ID }, 100, cursor)
-        for (const entry of page.items) {
-          const event = projectEvent(entry)
-          if (!event) continue
-          if (events.length === limit) {
-            if (event.type !== 'landed') continue
-            older = event.sha
-            break scan
-          }
-          if (!types || (types as string[]).includes(event.type)) events.push(event)
-          if (events.length === limit && !events.some((e) => e.type === 'landed' && !e.base))
-            break scan
-        }
-        cursor = page.next
-      } while (cursor)
-      return { events, older }
-    }, context)
-    return withCompare(host.projectRoot, scanned.events, scanned.older)
-  }),
   /** `{slug}`: delete one memory of the project. User-only. */
   forget: implementAction(ForgetAction, async (args, { host }) => {
     const { slug } = (args ?? {}) as { slug?: unknown }
@@ -848,65 +659,22 @@ export default function lineageExtension(host: ExtensionHost) {
     if ((await host.want(SubagentsApi)?.coordinator(ctx))?.id !== id) return undefined
     return host.harness().commit((tx) => memoryBrief(tx), ctx)
   }
+  const conversations = host.need(ConversationsApi)
+  const Memorize = memorizeTask(host)
   host.implement(LineageApi, {
     branch: (input, ctx) => startBranch(host, input, ctx),
     leaveNote: (to, text, source) => leaveNote(host, to, text, source),
     remember: (ops, ctx, now) => host.harness().commit((tx) => applyMemoryOps(tx, ops, now), ctx),
     memoriesOf: async (ctx) =>
       (await host.harness().snapshot(Memory, ROOT_CONVERSATION_ID, ctx))?.memories ?? {},
-  })
-  const conversations = host.need(ConversationsApi)
-  // A new branch is called by its given title or its intent until its summary names it: lineage titled it so, and
-  // marking that title generated lets the summary replace it.
-  host.react('named', [Branched], async (tx, { data }) => {
-    const id = data.id as ConversationId
-    if (!(await tx.conversation(id))) return
-    await conversations.generatedTitle(tx, id, intentLine(data.intent, data.title))
-  })
-  const { Notify, Prompt, LandingNote, Woken } = lineage(host)
-  // Every landing leaves its note in conversation 1 once, through a delivery task of it: the keeper may be running a
-  // turn, and a landing it submits itself gets none.
-  host.react('landing-notes', [SubmissionLanded], async (tx, { data: landing }) => {
-    const from = landing.conversationId
-    if (from === ROOT_CONVERSATION_ID) return
-    const { text, data } = landingNote(landing)
-    const source = {
-      from,
-      source: 'lander' as const,
-      requestId: `lander-root:${landing.submission}`,
-      data,
-    }
-    await tx.createTask(
-      LandingNote,
-      { to: ROOT_CONVERSATION_ID, text, source, submission: landing.submission },
-      {
-        conversationId: ROOT_CONVERSATION_ID,
-        ownership: { kind: 'conversation' },
-        background: true,
-      },
-    )
-  })
-  const Memorize = memorizeTask(host)
-  // Every landing distils the project memory once, in a background task of conversation 1 that picks the summary model.
-  // A receipt per submission, kept for good, makes a repeated event a no-op.
-  // A fresh install starts at the newest event: landings before it are history, not something to distil now.
-  host.react(
-    'memorize',
-    [SubmissionLanded],
-    async (tx, { data: landing }) => {
-      const from = landing.conversationId
-      if (from === ROOT_CONVERSATION_ID) return
-      const receipt = await tx.doc(Memorized, ROOT_CONVERSATION_ID, landing.submission, null)
+    // Every landing distils the project memory once, in a background task of conversation 1 that picks the summary
+    // model; a receipt per submission, kept for good, makes a repeated call a no-op.
+    landingMemory: async ({ submission, from, at, note }, tx) => {
+      const receipt = await tx.doc(Memorized, ROOT_CONVERSATION_ID, submission, null)
       if (receipt.task !== undefined) return
       receipt.task = await tx.createTask(
         Memorize,
-        {
-          root: ROOT_CONVERSATION_ID,
-          submission: landing.submission,
-          from,
-          at: landing.at,
-          note: landingNote(landing).text,
-        },
+        { root: ROOT_CONVERSATION_ID, submission, from, at, note },
         {
           conversationId: ROOT_CONVERSATION_ID,
           ownership: { kind: 'conversation' },
@@ -914,11 +682,18 @@ export default function lineageExtension(host: ExtensionHost) {
         },
       )
     },
-    { from: 'now' },
-  )
+  })
+  // A new branch is called by its given title or its intent until its summary names it: lineage titled it so, and
+  // marking that title generated lets the summary replace it.
+  host.react('named', [Branched], async (tx, { data }) => {
+    const id = data.id as ConversationId
+    if (!(await tx.conversation(id))) return
+    await conversations.generatedTitle(tx, id, intentLine(data.intent, data.title))
+  })
+  const { Notify, Prompt, Woken } = lineage(host)
   return defineExtension({
     name: 'lineage',
-    tasks: [Notify, Prompt, LandingNote, Woken, Memorize],
+    tasks: [Notify, Prompt, Woken, Memorize],
     sections: [section('lineage', (input, ctx) => lineageSection(host, input.conversationId, ctx))],
     hooks: [
       hook(CompactionTask, {

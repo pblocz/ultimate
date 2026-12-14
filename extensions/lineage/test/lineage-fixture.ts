@@ -55,11 +55,11 @@ export type FixtureOptions = {
   route?: (faux: FauxProviderHandle) => FauxResponseFactory
 }
 
-/**
- * The project extension that starts a branch through the lineage service, which the harness does not expose: the
- * `branch` tool needs it and no action starts a branch. It also defines the two documents lineage used to keep, so a
- * test can give a project an old tally and check that nothing writes it any more. The harness trusts the project, so it
- * loads enabled; the project sits outside the checkout, so the lineage contract comes in by its absolute path.
+/** The project extension that starts a branch through the lineage service, which the harness does not expose: the
+ * `branch` tool needs it and no action starts a branch. It also calls the lineage service's memory update for one
+ * landing, which the lander does; and it defines the two documents lineage used to keep, so a test can give a project an
+ * old tally and check that nothing writes it any more. The harness trusts the project, so it loads enabled; the project
+ * sits outside the checkout, so the lineage contract comes in by its absolute path.
  */
 const branchProbe = `import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import { defineDoc } from '@earendil-works/pi-durable'
@@ -89,6 +89,9 @@ export const docs = [Roots, Tally]
 
 export const actions = {
   branch: (input, { host }) => host.need(LineageApi).branch(input, BACKGROUND_CONTEXT),
+  // The memory update of one landing, as the lander asks for it: inside the caller's transaction.
+  landingMemory: (input, { host }) =>
+    host.harness().commit((tx) => host.need(LineageApi).landingMemory(input, tx), BACKGROUND_CONTEXT),
 }
 
 export default { name: 'lineage-probe' }
@@ -279,6 +282,13 @@ export async function branchFrom(server: Server, args: Record<string, unknown>) 
   const { result, error } = await server.call('lineage-probe', 'branch', args)
   if (error) throw new Error(error)
   return (result as { id: ConversationId }).id
+}
+
+/** Call the memory update of one landing through the probe, as the lander calls it. */
+export async function landingMemory(server: Server, input: Record<string, unknown>) {
+  const { result, error } = await server.call('lineage-probe', 'landingMemory', input)
+  if (error) throw new Error(error)
+  return result
 }
 
 /** Wait until `id`'s prompt is delivered and answered. */

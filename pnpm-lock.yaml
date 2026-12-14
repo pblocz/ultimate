@@ -192,11 +192,7 @@ importers:
         specifier: workspace:*
         version: link:../project-git/support
 
-  extensions/lineage:
-    dependencies:
-      ultimate-project-git-support:
-        specifier: workspace:*
-        version: link:../project-git/support
+  extensions/lineage: {}
 
   extensions/project-git/support: {}
 

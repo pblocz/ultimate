@@ -1,0 +1,87 @@
+/**
+ * The landing history of the project on the extension harness: the note each landing of another conversation leaves in
+ * conversation 1, and the project memory update it asks lineage for. The note reactor is `lineage`'s before ULT-116.2
+ * moved it into `workspaces`; the checks of the first two files hold on either revision.
+ */
+import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
+import { expect, it } from 'vitest'
+import { SubmissionLanded } from '@ultimate/ext/workspaces/api.ts'
+import { emit, EventLog } from '@ultimate/server/events.ts'
+import { context } from '@ultimate/server/harness.ts'
+import { until } from '@ultimate/test/helpers.ts'
+import { cursor, fixture, handled, land, landing, noted, notes, submitter, updates } from './landings-fixture.ts'
+
+it.concurrent('notes a landing of another conversation once, with its text and data', async () => {
+  const { server } = await fixture()
+  const chat = await submitter(server)
+  const first = await land(server, landing('s1', chat.id))
+  await handled(server, first)
+  const [one] = await noted(server, 1)
+  expect(one.data).toEqual({
+    at: 3,
+    divergence: 'None',
+    sha: 's1a',
+    base: '0000000',
+    target: 'main',
+    commits: [{ sha: 'abc1234', subject: 'feat: s1' }],
+    paths: ['landed.txt'],
+    title: 'Land me',
+    more: 11,
+    lander: 2,
+    feature: 'Landing',
+    landedAt: Date.parse('2026-12-11T18:07:00Z'),
+    text: `Landed s1a on main from #${chat.id}/3 Land me (Landing):\nDiverged: None\nfeat: s1\nand 11 more\nChanged: landed.txt`,
+    from: chat.id,
+    source: 'lander',
+  })
+  // The same submission again leaves no second note, even once the second event is handled.
+  const again = await land(server, landing('s1', chat.id))
+  await handled(server, again)
+  expect(await notes(server)).toHaveLength(1)
+})
+
+it.concurrent('leaves the landing conversation 1 makes itself unnoted', async () => {
+  const { server } = await fixture()
+  const event = await land(server, landing('s1', ROOT_CONVERSATION_ID))
+  await handled(server, event)
+  expect(await notes(server)).toHaveLength(0)
+})
+
+it.concurrent('asks lineage for one memory update per landing, and none for the landing of conversation 1', async () => {
+  const { server } = await fixture()
+  const chat = await submitter(server)
+  const event = await land(server, landing('s1', chat.id))
+  await handled(server, event)
+  await until(async () => (await updates(server)).length === 1)
+  const [update] = await updates(server)
+  expect(update.input).toEqual({
+    root: ROOT_CONVERSATION_ID,
+    submission: 's1',
+    from: chat.id,
+    at: 3,
+    note: `Landed s1a on main from #${chat.id}/3 Land me (Landing):\nDiverged: None\nfeat: s1\nand 11 more\nChanged: landed.txt`,
+  })
+  const keeper = await land(server, landing('s2', ROOT_CONVERSATION_ID))
+  await handled(server, keeper)
+  expect(await updates(server)).toHaveLength(1)
+})
+
+it.concurrent('leaves landings from before its first start alone, and handles a new one', async () => {
+  const { server } = await fixture()
+  const chat = await submitter(server)
+  // Past landings with no cursor of the reactor, as on a first start: it begins after the newest of them.
+  await server.harness.commit(async (tx) => {
+    for (let index = 0; index < 3; index++)
+      await emit(tx, SubmissionLanded, landing(`past-${index}`, chat.id))
+    delete (await tx.doc(EventLog, ROOT_CONVERSATION_ID)).cursors['workspaces/landings']
+  }, context)
+  await until(async () => (await cursor(server)) > 0)
+  expect(await notes(server)).toHaveLength(0)
+  expect(await updates(server)).toHaveLength(0)
+  // A landing after it started is noted and updates the memory.
+  await land(server, landing('new', chat.id))
+  const [note] = await noted(server, 1)
+  expect((note.data as { sha: string }).sha).toBe('newa')
+  await until(async () => (await updates(server)).length === 1)
+  expect((await updates(server))[0].input).toMatchObject({ submission: 'new', from: chat.id })
+})
