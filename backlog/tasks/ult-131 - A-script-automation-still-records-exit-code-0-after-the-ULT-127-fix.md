@@ -4,6 +4,7 @@ title: A script automation still records exit code 0 after the ULT-127 fix
 status: To refine
 assignee: []
 created_date: '2026-12-14T19:43:54Z'
+updated_date: '2026-12-14T19:44:00Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -30,3 +31,9 @@ Not known yet: whether the running server still uses the code from before the fi
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Correction to the description: the two probe runs were at about 18:30 UTC (R10, automation A7) and 19:43 UTC (R13, automation A8), not 18:35 and 20:10. Both probe automations are deleted.
+<!-- SECTION:NOTES:END -->
