@@ -4,7 +4,7 @@ title: A script automation records exit code 0 for every command
 status: In progress
 assignee: []
 created_date: '2026-12-14T15:48:03Z'
-updated_date: '2026-12-14T16:58:45Z'
+updated_date: '2026-12-14T17:03:54Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -115,4 +115,32 @@ Checks on commit 0b957f93d:
 - Mutation: `pnpm test:mutation --mutate extensions/automations/runner.ts:139-142 --testFiles extensions/automations/test/runner.test.ts --ignoreStatic`: 9 mutants, 8 killed, 1 timeout, 0 survived, 0 no coverage. The timeout is the `'exit'` string literal on line 141 replaced by `""`: `readFile` of the run folder throws EISDIR, `finish` rejects into the swallowed catch, and the test waits on `settle` until vitest's 30 s test timeout detects it. The mutant causes the timeout.
 
 Docs: no document change. The README lines about the wrapper writing the exit file and a non-zero exit being recorded `done` with its code stay true.
+
+Follow-up, #220380, commit 66baa8b8b927f71177391360562c9a9053e7398a (branch tip; range c840b87ba..66baa8b8b).
+
+Fix for the review finding: `startCommand` takes the signal from the exit event. A shell a signal ends writes 128 to the `exit` file, as on the base revision; the wrapper's file wins only when the shell ends with its own code.
+
+Acceptance evidence on tip 66baa8b8b:
+- Criterion 1: `extensions/automations/test/runner.test.ts`, "keeps the code the wrapper wrote when the shell itself ends with 0" (fake group writes `124` to `exit`, ends with code 0; asserts `outcome: 'done', exitCode: 124` and the file holds `124`). Failed on base c840b87 (got `exitCode: 0`); passed on tip 66baa8b8b: `pnpm test --run extensions/automations/test/runner.test.ts` gave 4 passed.
+- Criterion 2: same file, "keeps the shell code when the shell ends before the wrapper writes the exit file" (fake group ends with code 3, writes no `exit` file; asserts `outcome: 'done', exitCode: 3` and the file holds `3`). Regression check: passed on base c840b87 and on tip 66baa8b8b.
+- Criterion 3: review recorded below.
+
+Drift from the approved plan: two added fast tests in the same file, beyond the two criteria. "records 128 when a signal ends the shell, over a code its wrapper wrote" keeps the base behavior of a signal-ended shell (non-goal: do not change it) and passes on base and on the tip. "records a command whose process did not start as failed, with no exit file" covers the `code === null` path that shares the changed line. No other drift.
+
+Checks on tip 66baa8b8b:
+- `pnpm test --run extensions/automations/test/runner.test.ts`: 4 passed.
+- `pnpm test --run extensions/automations/`: 26 passed (3 files).
+- `pnpm test:e2e --run extensions/automations/test/e2e/command.test.ts`: 4 passed on 0b957f93d (real shell, extra integration check; runner.ts changed only in the signal path after that).
+- `pnpm exec vp lint extensions/automations/runner.ts extensions/automations/test/runner.test.ts`: 0 errors.
+- `pnpm exec vp check --no-fmt extensions/automations/runner.ts extensions/automations/test/runner.test.ts`: pass.
+- Mutation on the branch's changed lines vs base (runner.ts:131-131, 139-145, 156-156) with `extensions/automations/test/runner.test.ts` and `--ignoreStatic`: 15 mutants, 15 killed, 0 survived, 0 timeout, 0 no coverage.
+
+Review, #220573, range c840b87ba81a6f68234e7d278c96f4e58a293a16..0b957f93da1896f2f23c3c648827d826945684ab: NEEDS CHANGES
+- [P2] Signal-ended shell recorded the wrapper's file code instead of 128, extensions/automations/runner.ts:141-142: fixed in 66baa8b8b
+Decisions: none
+
+Review follow-up, #220573, range 0b957f93da1896f2f23c3c648827d826945684ab..66baa8b8b927f71177391360562c9a9053e7398a: APPROVED
+- [P2] Signal-ended shell records 128 again, runner.ts:142-145: fixed in 66baa8b8b, with the new signal test checking the record and the `exit` file
+Decisions: none
+Whole range covered by the reviews: c840b87ba81a6f68234e7d278c96f4e58a293a16..66baa8b8b927f71177391360562c9a9053e7398a
 <!-- SECTION:NOTES:END -->
