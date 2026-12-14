@@ -1,10 +1,10 @@
 ---
 id: ULT-128
 title: A server restart breaks a running script automation
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-14T17:24:26Z'
-updated_date: '2026-12-14T19:05:47Z'
+updated_date: '2026-12-14T19:21:12Z'
 labels: []
 milestone: m-7
 dependencies: []
