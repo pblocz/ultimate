@@ -6,7 +6,7 @@ title: >-
 status: In progress
 assignee: []
 created_date: '2026-12-14T19:23:34Z'
-updated_date: '2026-12-14T21:04:01Z'
+updated_date: '2026-12-14T21:04:56Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -201,4 +201,12 @@ Review follow-up evidence on src tip a783565e2 (parent 87db92de):
 - Criterion 5: temporary forks-pool config dry run over `extensions/**/*.ts,!**/test/**,!**/e2e/**,!**/*.d.ts` with the three tests: `Initial test run succeeded. Ran 24 tests in 1 minute and 27 seconds`; `The dry-run has been completed successfully.` Temporary config removed.
 - Checks on a783565e2: `pnpm test -- test/contract-text.test.ts test/api-files.test.ts test/lint-api.test.ts test/extension-enablement.test.ts`: 4 files, 27 tests passed. `pnpm exec vp lint shared/extension-api.ts stryker-contract-ignorer.mjs stryker.config.mjs test/contract-text.test.ts`: 0 warnings, 0 errors. `pnpm exec vp check --no-fmt shared/extension-api.ts test/contract-text.test.ts`: no warnings, lint or type errors.
 - Criterion 9: follow-up review of a783565e2 pending.
+
+Review follow-up, #227150, range 013138bca..a783565e2 (parent ffc182fe..87db92de): APPROVED. Whole approved ranges: src 08ca08aaf..a783565e2, parent 6644b6f2..87db92de.
+- [P2] Plugin mutation results omitted, src/stryker-contract-ignorer.mjs:62: fixed in a783565e2; the final report has 84 Killed, 8 Ignored static, 0 Survived, 0 NoCoverage and the commit names the covering test for each ignored static mutant.
+- [P2] Criterion 3 had no recorded assertion failure, src/test/contract-text.test.ts:37: fixed; the callable shouldIgnore stub run failed at line 44 and the restored plugin passes.
+- [P2] coreTier test missed the two line-anchor static mutants, src/test/contract-text.test.ts:9-12: fixed; commented-line and trailing-text negatives added, passed on base and final pattern; final pattern passes all five assertions.
+- [P2] Unapproved declaration file, src/stryker-contract-ignorer.d.mts:1: fixed by deletion; ts-expect-error import type-checks.
+Decisions: none
+Criterion 9: met by this recorded review. The live nightly run remains a post-landing check as the task says.
 <!-- SECTION:NOTES:END -->
