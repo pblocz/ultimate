@@ -10,9 +10,13 @@ import type { ProvidedItem } from './ui.tsx'
 /** The badge's count is the sidebar row's: the open questions, the notices, the failed runs and every provided row. */
 function Count({ provided }: { provided: readonly ProvidedItem[] }) {
   const log = useDocOf(1, MessagesDoc)
-  const items = useDocOf(1, OpenItems)?.items ?? []
-  // Nothing before the log arrives, so a page load does not blank a count another window set.
-  const count = log === undefined || log === null ? undefined : rows(log.messages, items, provided).length
+  const open = useDocOf(1, OpenItems)
+  // Nothing until both documents arrive, so a page load does not blank a count another window set, and an alert that
+  // loads after the messages is counted.
+  const count =
+    log === undefined || log === null || open === undefined || open === null
+      ? undefined
+      : rows(log.messages, open.items, provided).length
   useEffect(() => showOnAppIcon(count, navigator), [count])
   return null
 }
