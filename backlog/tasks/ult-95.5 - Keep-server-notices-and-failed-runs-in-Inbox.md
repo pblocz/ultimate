@@ -4,7 +4,7 @@ title: Keep server notices and failed runs in Inbox
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:53:35Z'
-updated_date: '2026-12-14T15:44:53Z'
+updated_date: '2026-12-14T15:45:39Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -587,6 +587,33 @@ Landing audit #45648 checked 83b7714: passed.
 - Criterion 15: met. My audit of e58e200 marked this met. `rows.test.ts` > 'counts every row and takes the oldest wait for the sidebar' and 'draws the sidebar row with the count of every row and the oldest wait' are present and ran in commit 83b771409's 33 passing inbox tests.
 - Criterion 16: met. My audit of e58e200 marked this met. `extensions/inbox/test/web/inbox.test.ts` is unchanged in the range and ran in commit 83b771409's 33 passing inbox tests; the notes record the preview opening `?inbox=1` at `question:1`.
 - Criterion 17: met. The last review section is 'Review follow-up, #44359, range e58e2005e..83b771409', with whole range fac5d05e..83b771409, which ends at the submitted tip. It confirms commit e58e2005e as formatting only and records its P2 finding on `extensions/inbox/test/web/app-badge-overlay.test.ts` as fixed in 83b771409, a commit in the range. The earlier P2 findings are fixed or settled by the user's card #221 decision recorded in the notes, and card #216 settles the write order and the stopped mutation run.
+
+---
+
+author: landing-audit
+created: 2026-12-14T15:45:39Z
+
+---
+
+Landing audit #45648 checked 3ba5a06: blocked.
+- Criterion 1: met. My audit of 83b7714 marked this met. Commit 3ba5a062d changes only a subagents test stub, so `extensions/inbox/test/inbox.test.ts` and the 33 passing inbox tests recorded at 83b771409 stand.
+- Criterion 2: met. My audit of 83b7714 marked this met. The same test covers two same-text events leaving one item and a new item after a dismissal, and commit 3ba5a062d does not change `open.ts` or the test.
+- Criterion 3: met. My audit of 83b7714 marked this met. `inbox.test.ts` > 'adds the reported failed run with its branch, error and conversation' is unchanged by commit 3ba5a062d.
+- Criterion 4: met. My audit of 83b7714 marked this met. `inbox.test.ts` > 'dismisses an item from the document' and 'refuses a dismiss without a key' are unchanged by commit 3ba5a062d.
+- Criterion 5: met. My audit of 83b7714 marked this met. `extensions/inbox/test/open.test.ts` > 'keeps the first 300 characters of a long notice and a long error' is unchanged by commit 3ba5a062d.
+- Criterion 6: met. My audit of 83b7714 marked this met. `open.test.ts` > 'keeps at most 200 items and drops the oldest notice first' and 'drops the oldest item when no notice is left to drop' are unchanged by commit 3ba5a062d.
+- Criterion 7: met. My audit of 83b7714 marked this met. Commit 3ba5a062d adds an `emit` stub to the subagents fixture only; `extensions/watchdog/test/watchdog.test.ts` is unchanged, and commit 3ba5a062d records `pnpm test --run extensions/subagents/test/subagents.test.ts extensions/watchdog/` 115 passed in 2 files.
+- Criterion 8: met. My audit of 83b7714 marked this met. `test/events.test.ts` and `server/events.ts`, `server/extensions.ts`, `server/main.ts` are unchanged by commit 3ba5a062d.
+- Criterion 9: met. My audit of 83b7714 marked this met. The notes record the preview's toast and one failure row, `desktop-failure.png` shows the single failure row for conversation #140, and commit 3ba5a062d changes only a subagents test stub.
+- Criterion 10: met. My audit of 83b7714 marked this met. `extensions/inbox/test/web/rows.test.ts` and its static renders are unchanged by commit 3ba5a062d.
+- Criterion 11: met. My audit of 83b7714 marked this met. The screenshots taken at 3ffbb0f95 show the three tabs, the notice pane with Dismiss at desktop and phone width and the failed run with Dismiss and Open in branch #140, and the user approved them as criterion 11 evidence in the notes' card #218 section. Commit 3ba5a062d touches no UI code.
+- Criterion 12: met. My audit of 83b7714 marked this met. `rows.test.ts` > 'shows only the question rows on the questions tab, and only the server rows on the alerts tab' is unchanged by commit 3ba5a062d.
+- Criterion 13: met. My audit of 83b7714 marked this met. `extensions/inbox/test/web/command.test.ts` is unchanged by commit 3ba5a062d.
+- Criterion 14: met. My audit of 83b7714 marked this met. The notes record the preview: Dismiss on a notice left it and the count fell 5 to 4, and `⇧D` on a failed run left it and the count fell 4 to 3. Commit 3ba5a062d changes only a subagents test stub.
+- Criterion 15: met. My audit of 83b7714 marked this met. `rows.test.ts` > 'counts every row and takes the oldest wait for the sidebar' and 'draws the sidebar row with the count of every row and the oldest wait' are unchanged by commit 3ba5a062d.
+- Criterion 16: met. My audit of 83b7714 marked this met. `extensions/inbox/test/web/inbox.test.ts` is unchanged in the range and passed at 83b771409; the notes record the preview opening `?inbox=1` at `question:1`.
+- Criterion 17: unmet. The last review section is 'Review follow-up, #44359, range e58e2005e..83b771409', with whole range fac5d05e..83b771409. Commit 3ba5a062d follows that tip and changes `extensions/subagents/test/subagents.test.ts`. No review section covers that commit.
+- extensions/subagents/test/subagents.test.ts: extra file. The Files list does not name it and the card #218 approval does not add it; the notes record the fix without a user decision that adds the file.
 
 ---
 <!-- COMMENTS:END -->
