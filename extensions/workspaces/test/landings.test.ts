@@ -9,7 +9,16 @@ import { LandingNoted } from '@ultimate/ext/workspaces/api.ts'
 import { leaveNote } from '@ultimate/ext/lineage/server.ts'
 import { context } from '@ultimate/server/harness.ts'
 import { eventHost, until } from '@ultimate/test/helpers.ts'
-import { fixture, handled, land, landing, notes, noteTasks, submitter, updates } from './landings-fixture.ts'
+import {
+  fixture,
+  handled,
+  land,
+  landing,
+  notes,
+  noteTasks,
+  submitter,
+  updates,
+} from './landings-fixture.ts'
 
 it.concurrent("emits the noted event once the note is stored, with the landing's submission", async () => {
   const { server } = await fixture()

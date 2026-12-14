@@ -28,7 +28,8 @@ const landing = (conversationId: number): LandedData => ({
   commitCount: 2,
   paths: ['landed.txt'],
 })
-const text = 'Landed abcdef0 on main from #7/3 Land me (Landing):\nDiverged: None\nfeat: land me\nand 1 more\nChanged: landed.txt'
+const text =
+  'Landed abcdef0 on main from #7/3 Land me (Landing):\nDiverged: None\nfeat: land me\nand 1 more\nChanged: landed.txt'
 
 /** A host whose `want` answers `lineage`, when it is given, and a transaction that records the tasks it creates. */
 function fake(lineage: boolean) {
@@ -37,13 +38,17 @@ function fake(lineage: boolean) {
   const service = new Proxy(
     {},
     {
-      get: (_target, method) => async (...args: unknown[]) => {
-        calls.push({ method: String(method), args })
-        return 1
-      },
+      get:
+        (_target, method) =>
+        async (...args: unknown[]) => {
+          calls.push({ method: String(method), args })
+          return 1
+        },
     },
   )
-  const host = { want: (api: { name: string }) => (lineage && api === LineageApi ? service : undefined) }
+  const host = {
+    want: (api: { name: string }) => (lineage && api === LineageApi ? service : undefined),
+  }
   const tx = {
     createTask: async (definition: { definition: { name: string } }, input, options) => {
       tasks.push({ name: definition.definition.name, input, options })
@@ -96,7 +101,7 @@ it('asks lineage for the memory update of the landing and schedules its note onc
   ])
 })
 
-it("asks nothing for the landing conversation 1 makes itself, and nothing without lineage", async () => {
+it('asks nothing for the landing conversation 1 makes itself, and nothing without lineage', async () => {
   const keeper = fake(true)
   await landingNotes(keeper.host as unknown as ExtensionHost).note(
     keeper.tx as unknown as Tx,

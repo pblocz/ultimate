@@ -10,7 +10,6 @@ import { emit, EventLog } from '@ultimate/server/events.ts'
 import { context } from '@ultimate/server/harness.ts'
 import { until } from '@ultimate/test/helpers.ts'
 import {
-  cursor,
   fixture,
   handled,
   land,
@@ -115,12 +114,15 @@ it.concurrent('leaves landings from before its first start alone, and handles a 
   const { server } = await fixture()
   const chat = await submitter(server)
   // Past landings with no cursor of the reactor, as on a first start: it begins after the newest of them.
-  await server.harness.commit(async (tx) => {
+  const past = await server.harness.commit(async (tx) => {
+    let newest = 0
     for (let index = 0; index < 3; index++)
-      await emit(tx, SubmissionLanded, landing(`past-${index}`, chat.id))
+      newest = (await emit(tx, SubmissionLanded, landing(`past-${index}`, chat.id))).id
     delete (await tx.doc(EventLog, ROOT_CONVERSATION_ID)).cursors['workspaces/landings']
+    return newest
   }, context)
-  await until(async () => (await cursor(server)) > 0)
+  // The reactor of whichever revision is loaded read them, and left them alone.
+  await handled(server, past)
   expect(await notes(server)).toHaveLength(0)
   expect(await updates(server)).toHaveLength(0)
   // A landing after it started is noted and updates the memory.
