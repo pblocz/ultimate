@@ -1,10 +1,10 @@
 ---
 id: ULT-121
 title: Open an image in a new tab from a button on it
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-13T23:44:47Z'
-updated_date: '2026-12-14T00:31:34Z'
+updated_date: '2026-12-14T00:54:47Z'
 labels:
   - ui
   - conversations
