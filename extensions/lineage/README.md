@@ -65,7 +65,7 @@ transaction.
 
 Starting a branch is an agent strategy; a checkout is a development strategy. A start asks for isolation through
 `ultimate.persona-application` (`shared/persona-application.ts`) with the `branch-start` kind, inside the forking
-transaction: the fork, the coordinator configuration and the checkout commit together, or not at all. The requirement
+transaction: the fork, the coordinator configuration and the isolation request commit together, or not at all. The requirement
 comes from, in order:
 
 1. the call's `isolated`: `true` is `worktree`, `false` is `none`;
