@@ -4,7 +4,7 @@ title: Keep server notices and failed runs in Inbox
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:53:35Z'
-updated_date: '2026-12-14T15:45:39Z'
+updated_date: '2026-12-14T16:40:24Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -393,6 +393,14 @@ Checks: pnpm test --run extensions/inbox/ 33 passed in 7 files; vp check and vp 
 
 - extensions/subagents/test/subagents.test.ts > provider error recovery > sends one watchdog card to the actual parent ... gives the action up: caused by this branch. Its stub watchdog host had no emit, so the failure event emitted in the report commit threw (TypeError: host.emit is not a function) and the commit rolled back. Fixed in 3ba5a062d by giving the stub an emit that writes nothing; the subagents and watchdog suites pass, 115 tests.
 - extensions/workspaces/test/landing-notes.test.ts > leaves landings from before its first start alone, and handles a new one: not from this branch. With server/events.ts taken from the base commit fac5d05e the same failures reproduce; the workspaces landing-notes tests fail on this checkout independently of ULT-95.5.
+
+## Scope change approved by the user (card #224, answered "1a. Approve adding the subagents test file")
+
+extensions/subagents/test/subagents.test.ts is part of ULT-95.5: its stub watchdog host gains `emit: async () => {}`, because watchdog raises its failure event inside the commit that records a report. Without it the repository's own subagents test fails at the lander.
+
+## Review, #44359, range fac5d05e..3ba5a062d: APPROVED
+
+The final round (83b771409..3ba5a062d) adds only the stub emit and its comment; no production code changed. Across the rounds every finding is fixed or accepted by the user's decisions: cards #216 (write order, mutation stopped), #218 (files and screenshots), #221 (the test-evidence gaps and the startup/commit/pagination gaps recorded), #224 (the subagents test file).
 <!-- SECTION:NOTES:END -->
 
 ## Comments
