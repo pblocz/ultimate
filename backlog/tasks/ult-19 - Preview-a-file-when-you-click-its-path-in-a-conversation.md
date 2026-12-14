@@ -4,7 +4,7 @@ title: Preview a file when you click its path in a conversation
 status: To refine
 assignee: []
 created_date: '2026-12-05T23:31:41Z'
-updated_date: '2026-12-14T00:58:38Z'
+updated_date: '2026-12-14T01:05:22Z'
 labels:
   - feature
   - ui
@@ -114,4 +114,16 @@ Refinement in progress, #203345.
 Decision (user): no change to the core. The read, write and edit cards draw their own header row, as the `processes` extension does (`CardHeader` in `extensions/processes/web.tsx`: a toggle of its own plus a separate trigger for the chevron, so its link and its button are not buttons inside a button). The user's words: "we have for example process extension that can add its own cards with custom markers and buttons without core chages, why do we need to do this tehn?" Rejected: the `titleControl` prop in `web/src/components/ai/tool.tsx`, because an extension can already draw its own header row from core components, so the core change is not needed. `web/src/components/ai/tool.tsx` and `test/web/` are out of the Files list.
 
 Cost recorded in the draft: the row's layout then has a third private copy (core `ToolHeader`, `processes`, `coding-tools`), so a later change to the header's look is made in each copy.
+
+Refinement in progress, #203345.
+
+Second review of the revised draft (the scope changed, so the review ran again). Three findings, each resolved:
+
+1. Criterion 10 checked one side of the card header only. Fixed: criterion 10 opens a read call whose card shows an excerpt and asks for text outside that excerpt, keeps the card's open state; the new criterion 11 covers a click on the rest of the row, which must still fold and unfold the card.
+2. Criterion 8 needed the actual assertions and the pattern that loads a provider. Fixed: the check names the pattern of `test/web/points.test.ts` (extension records into the real `Provided`), and asserts the control sits outside the toggle, the tool name and the facts stay, the handler gets the real path, and without a provider the path stays inside the toggle.
+3. The documentation check missed the header decision. Fixed: criterion 12 now also asks `extensions/coding-tools/README.md` to say why the three cards keep a header of their own and what they show without a provider.
+
+Finding of mine, also fixed: the `CodeBlock` of a read card takes no copy control, so the dialog adds its own. Criterion 5 keeps the copy control in the markup, and criterion 9 checks in the preview that it puts the whole text on the clipboard.
+
+The count is now 13 criteria.
 <!-- SECTION:NOTES:END -->
