@@ -7,7 +7,6 @@ import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { Tx } from '@earendil-works/pi-durable'
 import { expect, it } from 'vitest'
 import { LineageApi } from '@ultimate/ext/lineage/api.ts'
-import { SubmissionLanded } from '@ultimate/ext/workspaces/api.ts'
 import type { LandedData } from '@ultimate/ext/workspaces/api.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { landingNotes } from '../landings.ts'
@@ -50,7 +49,11 @@ function fake(lineage: boolean) {
     want: (api: { name: string }) => (lineage && api === LineageApi ? service : undefined),
   }
   const tx = {
-    createTask: async (definition: { definition: { name: string } }, input, options) => {
+    createTask: async (
+      definition: { definition: { name: string } },
+      input: unknown,
+      options: unknown,
+    ) => {
       tasks.push({ name: definition.definition.name, input, options })
       return 7
     },
