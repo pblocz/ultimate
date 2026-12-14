@@ -1,10 +1,10 @@
 ---
 id: ULT-95.5
 title: Keep server notices and failed runs in Inbox
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-12T01:53:35Z'
-updated_date: '2026-12-13T22:32:06Z'
+updated_date: '2026-12-13T23:37:33Z'
 labels: []
 milestone: m-7
 dependencies: []

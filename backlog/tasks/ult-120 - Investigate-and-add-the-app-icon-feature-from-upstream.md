@@ -1,10 +1,10 @@
 ---
 id: ULT-120
 title: Investigate and add the app icon feature from upstream
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-13T22:37:52Z'
-updated_date: '2026-12-13T23:19:51Z'
+updated_date: '2026-12-13T23:38:28Z'
 labels: []
 milestone: m-7
 dependencies: []
