@@ -4,7 +4,7 @@ title: Keep server notices and failed runs in Inbox
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:53:35Z'
-updated_date: '2026-12-14T13:56:17Z'
+updated_date: '2026-12-14T14:51:17Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -301,6 +301,26 @@ Still open from the follow-up review, with the reason:
 - The committed screenshots still show the two-tab header; the `Questions` tab and the phone notice pane need a new round before the submit.
 
 Tip: fbe614916. Checks: `pnpm test --run extensions/inbox/ extensions/questions/ test/events.test.ts extensions/watchdog/` 114 passed; `vp check` and `vp lint` pass on the changed folders.
+
+## Scope change approved by the user (card #218, answered "yes")
+
+Approved as part of ULT-95.5: docs/extensions/events.md (documents the reactor option), extensions/questions/ui.tsx (re-exports AnswerAction and DismissAction so the Inbox closes a question from its own tab), extensions/web/server.ts (raises its build and listener failures through host.notice, recorded at error), tsconfig.web.json (lists extensions/inbox/show.ts), and the screenshots under backlog/assets/ult-95.5/checks/ (criterion 11 evidence, retaken on tip 3ffbb0f95: three tabs, desktop notice, desktop failed run, Questions tab, light theme, phone list, phone notice, phone failed run).
+
+## Review, #44359, range fac5d05e..50875d577: NEEDS CHANGES
+
+Rounds: fac5d05e..1274bf8cc, 1274bf8cc..705ce372d, 705ce372d..59d106230, 59d106230..50875d577.
+
+- [P1] Web notice severity: fixed. The toast and both startup queues keep error.
+- [P1] Reactor cursor and a failing first handler: fixed in code by seed(); the regression test is still open.
+- [P1] Dismiss all removed alerts the user never saw: fixed; it takes keys and removes only those, tested with a later alert.
+- [P2] A facet notice lost when the facet fails during setup: fixed; the name is kept from the host creation (facetNames) and the notice is carried to the next open.
+- [P2] Question navigation: fixed for the button, Shift+O, a cold link, and a notification tap on the Alerts tab.
+- [P2] Header count: fixed; the screenshots show the three tabs and the phone notice pane.
+- [P2] Notice dedupe: fixed in code (whole-text digest); a test with two real events that share their first 300 characters is still open.
+- [P2] Open: the palette command tested only for its surface and event, not the tab on a cold open; the pagination test marks the newest landing; the Watchdog fixture cannot prove one commit; a failed reactor startup is not visible or retryable.
+- Open by decision: startup notices keep write order (card #216 1a); the mutation run stays stopped (#216 3a); a provided key must be unique among every provided row, now documented in the README.
+
+Not approved before this landing: the test-evidence gaps above and the three documented gaps. They are the next round.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
