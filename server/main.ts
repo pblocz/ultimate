@@ -224,7 +224,8 @@ export async function prepareServer(options: Partial<ServerOptions> = {}) {
       },
     },
     watch,
-    (message, noticeOptions) => notice({ level: 'warning', message }, noticeOptions),
+    (message, noticeOptions) =>
+      notice({ level: noticeOptions?.level ?? 'warning', message }, noticeOptions),
     () => bundle?.rebuild() ?? Promise.resolve(),
     (list) => (extensionList = list),
   )

@@ -196,7 +196,10 @@ export async function loadExtensions(
   >,
   watch: Watch,
   /** Report a notice: the extension manager's own, or a facet's, whose name it carries. */
-  notice: (message: string, options?: { extension?: string; record?: boolean }) => void = () => {},
+  notice: (
+    message: string,
+    options?: { extension?: string; record?: boolean; level?: 'info' | 'warning' | 'error' },
+  ) => void = () => {},
   /** Bring the web bundle up to date with the settings just applied. */
   rebuildWeb: () => Promise<void> = async () => {},
   /** Receive the manager's list before the first load, for the server's Vite and the web channel. */
@@ -249,10 +252,10 @@ export async function loadExtensions(
   let open = false
   let ready = false
   /** Each facet's distinct notice messages, and whether each is recorded as an event yet. */
-  type FacetNotice = { recorded: boolean; untilSecretSet?: string }
+  type FacetNotice = { recorded: boolean; untilSecretSet?: string; level?: 'info' | 'warning' | 'error' }
   const facetNotices = new Map<ExtensionHost, Map<string, FacetNotice>>()
   /** Notices of a facet that was disposed before storage opened: kept for `opened()`, which the facet cannot be. */
-  const carriedNotices: { name: string; message: string }[] = []
+  const carriedNotices: { name: string; message: string; level?: 'info' | 'warning' | 'error' }[] = []
   let closed = false
   const extensionOf = (facetHost: ExtensionHost) =>
     [...facetHosts].find(([, current]) => current === facetHost)?.[0]
@@ -510,7 +513,8 @@ export async function loadExtensions(
     // A notice raised by a facet that then failed would otherwise go with it: the manager keeps it until storage opens.
     const disposed = extensionOf(facetHost)
     for (const [message, item] of facetNotices.get(facetHost) ?? [])
-      if (!item.recorded && disposed !== undefined) carriedNotices.push({ name: disposed, message })
+      if (!item.recorded && disposed !== undefined)
+        carriedNotices.push({ name: disposed, message, ...(item.level ? { level: item.level } : {}) })
     facetNotices.delete(facetHost)
   }
   const scope = (name: string): ExtensionHost => {
@@ -1378,10 +1382,11 @@ export async function loadExtensions(
       for (const [name, facetHost] of facetHosts)
         for (const [message, item] of facetNotices.get(facetHost) ?? [])
           if (!item.recorded) {
-            log.notice(name, message)
+            log.notice(name, message, item.level)
             item.recorded = true
           }
-      for (const { name, message } of carriedNotices.splice(0)) log.notice(name, message)
+      for (const { name, message, level } of carriedNotices.splice(0))
+        log.notice(name, message, level)
     },
     /** Open public readiness after the backend is admitted; callbacks may use its mutation port. */
     async ready() {

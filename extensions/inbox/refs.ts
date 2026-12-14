@@ -44,5 +44,8 @@ export const OpenItems = docRef<{ items: InboxItem[] }>('inbox.open')
  */
 export const DismissItem = actionRef<{ key: string }, null>('inbox', 'dismiss')
 
-/** `null` → `null`: dismiss every open notice and failed run at once. The questions keep their own cards. */
-export const DismissAll = actionRef<null, null>('inbox', 'dismissAll')
+/**
+ * `{ keys }` → `null`: dismiss the open notices and failed runs with those keys at once, and only those. The questions
+ * keep their own cards.
+ */
+export const DismissAll = actionRef<{ keys: string[] }, null>('inbox', 'dismissAll')

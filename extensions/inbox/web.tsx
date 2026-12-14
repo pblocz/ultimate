@@ -495,7 +495,12 @@ function InboxSurface({ provided }: { provided: readonly ProvidedItem[] }) {
   }
   /** **Dismiss all** closes the rows of the shown tab: the server's items at once, and every open question one by one. */
   const dismissList = (shown: InboxView) => {
-    if (shown !== 'questions') void api.action(DismissAll, null).catch(notifyError)
+    const alerts = listed.filter((each) => each.kind === 'notice' || each.kind === 'failure')
+    if (shown !== 'questions' && alerts.length)
+      void api.action(
+        DismissAll,
+        { keys: alerts.map((each) => (each.kind === 'notice' || each.kind === 'failure' ? each.item.key : '')) },
+      ).catch(notifyError)
     if (shown === 'alerts') return
     for (const each of listed)
       if (each.kind === 'question')
@@ -503,6 +508,7 @@ function InboxSurface({ provided }: { provided: readonly ProvidedItem[] }) {
   }
   useEvent('inbox:show', (message) => {
     wanted.row = undefined
+    setView((shown) => (shown === 'alerts' ? 'all' : shown))
     select(`question:${message as number}`)
   })
   useEvent('inbox:view', (value) => setView(value as InboxView))

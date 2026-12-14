@@ -44,8 +44,8 @@ async function start() {
     )
   const dismiss = (key: string) =>
     server.extensions.invoke('inbox', 'dismiss', { key }, new AbortController().signal)
-  const dismissAll = () =>
-    server.extensions.invoke('inbox', 'dismissAll', null, new AbortController().signal)
+  const dismissAll = (keys: string[]) =>
+    server.extensions.invoke('inbox', 'dismissAll', { keys }, new AbortController().signal)
   return { server, items, notice, failed, dismiss, dismissAll }
 }
 
@@ -113,9 +113,27 @@ it('dismisses every notice and failed run at once', async () => {
   await until(async () =>
     (await inbox.items()).some((item) => item.kind === 'failure' && item.conversation === 9),
   )
-  await inbox.dismissAll()
+  const shown = (await inbox.items()).map((item) => item.key)
+  await inbox.dismissAll(shown)
   await until(async () => (await inbox.items()).length === 0)
   expect(await inbox.items()).toEqual([])
+})
+
+it('dismisses only the keys the list showed, and refuses a call without them', async () => {
+  await inbox.notice('Disk space low')
+  await until(async () => (await text('Disk space low')()).length === 1)
+  const [shown] = await text('Disk space low')()
+  // An alert raised after the list was read is not one of the keys the user saw.
+  await inbox.notice('Disk space critical')
+  await until(async () => (await text('Disk space critical')()).length === 1)
+  await inbox.dismissAll([shown.key])
+  await until(async () => (await text('Disk space low')()).length === 0)
+  expect(await text('Disk space critical')()).toHaveLength(1)
+  // An empty list removes nothing and is not an error; a call without a list is.
+  const kept = (await inbox.items()).map((item) => item.key)
+  await inbox.dismissAll([])
+  expect((await inbox.items()).map((item) => item.key)).toEqual(kept)
+  await expect(inbox.dismissAll('all' as never)).rejects.toThrow('Expected { keys }')
 })
 
 it('refuses a dismiss without a key, and leaves a key no item has alone', async () => {

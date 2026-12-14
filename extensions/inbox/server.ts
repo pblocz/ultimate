@@ -18,11 +18,18 @@ export const actions = {
     }, context)
     return null
   }),
-  /** Dismiss every notice and failed run at once; the questions and the provided rows are not the Inbox's to close. */
-  dismissAll: implementAction(DismissAll, async (_args, { host }) => {
+  /**
+   * Dismiss the notices and failed runs the user sees at once; the questions and the provided rows are not the Inbox's to
+   * close, and an item raised after the list was read stays.
+   */
+  dismissAll: implementAction(DismissAll, async (args, { host }) => {
+    const keys = (args as { keys?: unknown } | null)?.keys
+    if (!Array.isArray(keys) || keys.some((key) => typeof key !== 'string' || !key))
+      throw new Error('Expected { keys }')
+    const wanted = new Set(keys)
     await host.harness().commit(async (tx) => {
       const doc = await tx.doc(Open, ROOT_CONVERSATION_ID)
-      doc.items = []
+      doc.items = doc.items.filter((item) => !wanted.has(item.key))
     }, context)
     return null
   }),
