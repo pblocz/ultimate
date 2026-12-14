@@ -30,6 +30,8 @@ vi.mock('@/sdk', async () => ({
   api: { action: shell.action },
   cn: (...names: unknown[]) => names.filter(Boolean).join(' '),
   defineWebExtension: (facet: unknown) => facet,
+  // The point a contract file declares at load; no test renders it.
+  definePoint: (point: string) => ({ point }),
   errorMessage: (error: unknown) => (error instanceof Error ? error.message : String(error)),
   formatAgo: (await import('@ultimate/lib/ago.ts')).formatAgo,
   useAction: (ref: { name: string }, args: unknown, options: unknown) => {

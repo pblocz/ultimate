@@ -1,6 +1,6 @@
 /**
  * The `startBranch` action's shape, read on the extension harness: where the branch forks, the title it is given, the
- * starter the `coding-workflow.branch-starter` point names, and the start it refuses.
+ * starter the `lineage.branch-starter` point names, and the start it refuses.
  *
  * `workspaces` is off in this file, so the start writes no checkout and runs no Git command: where a branch runs is
  * `extensions/workspaces/test/`, and a start that requires a worktree fails here for the reason that has no provider.
@@ -70,7 +70,7 @@ async function openHarness(): Promise<Fixture> {
   )
   const call = (args: Record<string, unknown>) =>
     server.extensions.invoke(
-      'coding-workflow',
+      'lineage',
       'startBranch',
       args as JsonValue,
       // The fixture stands in for the browser: an action that never aborts.

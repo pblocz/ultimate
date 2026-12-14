@@ -638,7 +638,10 @@ export default {
               !(
                 typeof name === 'string' &&
                 ((name.startsWith(`${own}.`) && name.length > own.length + 1) ||
-                  (own === 'messages' && name === 'board.sent'))
+                  (own === 'messages' && name === 'board.sent') ||
+                  // Persisted names: a branch's questions live in the event log of every instance that upgraded, so the
+                  // extension that publishes them after ULT-116.3 keeps the names they were stored under.
+                  (own === 'lineage' && name.startsWith('coding-workflow.branch-')))
               )
             )
               context.report({

@@ -25,8 +25,12 @@ import {
 import type { ComposerMode } from '@/sdk'
 import type { ModelTarget } from '@ultimate/ext/models/ui.tsx'
 import { useCoordinator } from '@ultimate/ext/subagents/ui.tsx'
-import { BranchDefaultsAction, BranchFoldersAction, StartBranchAction } from './refs.ts'
-import type { BranchChoices } from './refs.ts'
+import {
+  BranchDefaultsAction,
+  BranchFoldersAction,
+  StartBranchAction,
+} from '@ultimate/ext/lineage/ui.tsx'
+import type { BranchChoices } from '@ultimate/ext/lineage/ui.tsx'
 
 export const branchMode = 'coding-workflow.branch'
 

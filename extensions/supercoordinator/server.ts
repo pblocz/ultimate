@@ -1,7 +1,7 @@
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import { defineDoc, defineExtension, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { ConversationId } from '@earendil-works/pi-durable'
-import { BranchStarter } from '@ultimate/ext/coding-workflow/api.ts'
+import { BranchStarter } from '@ultimate/ext/lineage/api.ts'
 import { Standing, SubagentsApi, SubagentsWorkflow } from '@ultimate/ext/subagents/api.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { notice } from './notice.ts'

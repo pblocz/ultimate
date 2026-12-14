@@ -22,7 +22,7 @@ import type { UltimateActions } from '@/sdk'
 import { chipLabel, repoTally, short } from './label.tsx'
 import { GitPanel } from './panel.tsx'
 import type { PanelState } from './panel.tsx'
-import { StartBranchAction } from '@ultimate/ext/coding-workflow/ui.tsx'
+import { StartBranchAction } from '@ultimate/ext/lineage/ui.tsx'
 import { FetchAction, MergeAction, StateAction, SyncAction } from './refs.ts'
 import type { RepoReading, UpstreamState } from './refs.ts'
 

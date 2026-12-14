@@ -8,6 +8,9 @@ import { cn, definePoint, useUiState, useUltimate } from '@/sdk'
 
 export { Branched, MemoryDoc } from './refs.ts'
 export type { MemoryItem } from './refs.ts'
+// The branch actions and their types, for the browser code of the extensions that start a branch.
+export { BranchDefaultsAction, BranchFoldersAction, StartBranchAction } from './refs.ts'
+export type { BranchChoices, BranchDefaults, BranchFolder } from './refs.ts'
 
 /** The id of lineage's Memory surface: the project's memory, grouped by kind, in a reading column. */
 export const MEMORY_SURFACE = 'memory'

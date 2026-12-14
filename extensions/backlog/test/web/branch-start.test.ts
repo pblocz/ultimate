@@ -146,6 +146,8 @@ vi.mock('@/sdk', async () => ({
   Header: ({ children }: { children: ReactNode }) => children,
   StatusLine: () => null,
   defineWebExtension: (extension: unknown) => extension,
+  // The point a contract file declares at load; no test renders it.
+  definePoint: (point: string) => ({ point }),
   errorMessage: (error: unknown) =>
     error instanceof Error
       ? error.message

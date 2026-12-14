@@ -4,7 +4,7 @@ import type { ConversationId, Tx } from '@earendil-works/pi-durable'
 import { Messages, MessagesApi } from '@ultimate/ext/messages/api.ts'
 import { SubagentsApi } from '@ultimate/ext/subagents/api.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
-import { BranchQuestionAsked, BranchQuestionResolved } from '@ultimate/shared/branch-questions.ts'
+import { BranchQuestionAsked, BranchQuestionResolved } from '@ultimate/ext/lineage/api.ts'
 import { notice } from './notice.ts'
 import type { BranchNotice } from './notice.ts'
 

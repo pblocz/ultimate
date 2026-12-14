@@ -1,9 +1,9 @@
 /** The branch settings point: what `register` accepts, the text it gives the `branch` tool, and a release. */
 import { expect, it } from 'vitest'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
-import type { BranchSetting } from '@ultimate/ext/coding-workflow/api.ts'
-import { settingsWrap } from '@ultimate/ext/coding-workflow/branch.ts'
-import { settingsService } from '@ultimate/ext/coding-workflow/settings.ts'
+import type { BranchSetting } from '@ultimate/ext/lineage/api.ts'
+import { settingsWrap } from '@ultimate/ext/lineage/branch.ts'
+import { settingsService } from '@ultimate/ext/lineage/settings.ts'
 
 /** A host with the process resources and the release callbacks the point uses. */
 function fixture() {

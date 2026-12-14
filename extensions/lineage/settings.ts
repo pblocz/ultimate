@@ -11,7 +11,7 @@ export type Settings = Record<string, JsonValue>
 
 /** The registered entries, in a host resource: a reload of this extension keeps them. */
 const entriesOf = (host: Pick<ExtensionHost, 'resource'>) =>
-  host.resource('coding-workflow.branch-settings', () => new Map<string, BranchSetting>())
+  host.resource('lineage.branch-settings', () => new Map<string, BranchSetting>())
 
 const unknown = (key: string) => new Error(`Unknown branch setting: ${key}`)
 

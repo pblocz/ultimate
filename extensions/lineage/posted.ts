@@ -1,13 +1,12 @@
 import type { ConversationId } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
-import { Branch } from '@ultimate/ext/lineage/api.ts'
-import type { MessagesWorkflowService } from '@ultimate/ext/messages/api.ts'
-import { BranchQuestionAsked, BranchQuestionResolved } from '@ultimate/shared/branch-questions.ts'
+import type { MessagesPostedService } from '@ultimate/ext/messages/api.ts'
+import { Branch, BranchQuestionAsked, BranchQuestionResolved } from './api.ts'
 
 /** Publish the facts with the message for every branch, with or without a starter, also with no coordinator. */
 export async function posted(
   host: ExtensionHost,
-  ...[tx, message, { answerId, dismiss }]: Parameters<MessagesWorkflowService['posted']>
+  ...[tx, message, { answerId, dismiss }]: Parameters<MessagesPostedService['posted']>
 ) {
   const { from, to, id, reply } = message
   if (to === 'user' && reply && typeof from === 'number') {

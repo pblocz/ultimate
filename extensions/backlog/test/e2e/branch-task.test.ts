@@ -13,7 +13,7 @@ import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
 import type { ConversationId } from '@earendil-works/pi-durable'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import { context } from '@ultimate/server/harness.ts'
-import { BranchSettingsDoc } from '@ultimate/ext/coding-workflow/api.ts'
+import { BranchSettingsDoc } from '@ultimate/ext/lineage/api.ts'
 import { fauxServer, post, seedHead, sourceCopy, temp, until } from '@ultimate/test/helpers.ts'
 
 let ultimateRoot: string
@@ -242,7 +242,7 @@ async function fixture(workflow?: Workflow) {
     rows,
     branchOf,
     startBranch: (args: unknown) =>
-      post(server, '/api/extensions/coding-workflow/actions/startBranch', {
+      post(server, '/api/extensions/lineage/actions/startBranch', {
         args,
         conversationId: ultimate,
       }),

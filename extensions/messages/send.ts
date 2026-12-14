@@ -3,7 +3,7 @@ import type { Context } from '@earendil-works/chord/context'
 import { defineDoc, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { ConversationId, TaskId, Tx } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
-import { Messages, MessageSent, MessagesWorkflow } from './api.ts'
+import { Messages, MessageSent, MessagesPosted, MessagesWorkflow } from './api.ts'
 import type { ImagesRef, Question } from './api.ts'
 import type { Via } from './refs.ts'
 import { checkQuestions, openQuestion } from './questions.ts'
@@ -254,7 +254,7 @@ export async function send(
       steer,
     })
     if (!system)
-      await host.want(MessagesWorkflow)?.posted(tx, message, { answerId, dismiss: input.dismiss })
+      await host.want(MessagesPosted)?.posted(tx, message, { answerId, dismiss: input.dismiss })
     // The user's answer or dismissal is their input to the asker; the message's `entry` names it once delivered. One
     // @ultimate settled for them is not: their chat input that it came from counted already.
     if (from === 'user' && answerId !== undefined && typeof to === 'number' && !via)
