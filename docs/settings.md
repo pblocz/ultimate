@@ -120,6 +120,15 @@ so no check runs again; a commit that conflicts with the submission leaves the t
 This repository's `.ultimate/settings.json` holds its isolate setup,
 lander checks and preview model.
 
+A project can name the app it installs as and give it its own icon. `app.name` (a string, for example
+`"Ultimate - my-app"`) is the web manifest's `name` and `short_name` and the page's home-screen title; the browser tab
+still says `Ultimate`. `app.icon` is a string: a PNG path inside the project (180×180 or 512×512), served as the
+manifest's only icon, the favicon and the apple-touch icon, and listed at the size read from the file. A blank name, a
+missing or non-PNG icon, and a path that resolves outside the project each keep the stock value, while the other
+setting still applies. Both keys go through the gated `host.projectSettings()`, so they apply only once the project is
+chosen. Chrome reads them at install and at its daily manifest update check, so a change reaches an installation that
+already exists only after that check and the person's acceptance. `extensions/web/README.md` holds the details.
+
 A project's `.ultimate/` applies only once it is chosen: its `extensions/`, the project `extensions` settings layer,
 `agents/`, and `skills/` load only when the project decision is local. Decisions are kept per project path with Pi's
 `ProjectTrustStore` in `~/.ultimate/trust.json`. The installation's project identity module (below) chooses that path; with

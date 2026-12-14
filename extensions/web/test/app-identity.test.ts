@@ -1,0 +1,143 @@
+/**
+ * The installed app's own name and icon from the project's `app` settings, over the stock files the bundle serves:
+ * what `bundle.ts` answers for `/manifest.webmanifest`, `/app-icon.png` and the page. No listener, no build.
+ */
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { expect, it } from 'vitest'
+import { appIdentity, carriesIdentity, manifestOf, pageOf } from '../identity.ts'
+
+/** The files the bundle serves for a project that sets no `app` setting. */
+async function stock() {
+  return {
+    manifest: await readFile(
+      new URL('../../../web/public/manifest.webmanifest', import.meta.url),
+      'utf8',
+    ),
+    page: await readFile(new URL('../../../web/index.html', import.meta.url), 'utf8'),
+  }
+}
+
+/** A project folder holding `files`, as one a person has chosen. */
+async function project(files: Record<string, string | Buffer> = {}) {
+  const root = await mkdtemp(join(tmpdir(), 'ultimate-app-'))
+  for (const [name, content] of Object.entries(files)) {
+    await mkdir(join(root, name, '..'), { recursive: true })
+    await writeFile(join(root, name), content)
+  }
+  return root
+}
+/** The 180×180 PNG an installed app falls back to. */
+const stockIcon = () => readFile(new URL('../../../web/public/icons/icon-180.png', import.meta.url))
+
+const homeScreenTitle = (page: string) =>
+  /<meta name="apple-mobile-web-app-title" content="([^"]*)"/.exec(page)?.[1]
+const iconLinks = (page: string) => ({
+  favicon: /<link rel="icon" href="([^"]*)"/.exec(page)?.[1],
+  appleTouch: /<link rel="apple-touch-icon" href="([^"]*)"/.exec(page)?.[1],
+})
+
+it('serves the stock name and icons for a project with no app settings', async () => {
+  const files = await stock()
+  const identity = await appIdentity(await project(), {})
+  expect(identity).toEqual({})
+  expect(JSON.parse(manifestOf(files.manifest, identity)).name).toBe('Ultimate')
+  const page = pageOf(files.page, identity)
+  expect(homeScreenTitle(page)).toBe('Ultimate')
+  expect(iconLinks(page)).toEqual({ favicon: '/favicon.svg', appleTouch: '/icons/icon-180.png' })
+})
+
+it('serves app.name as the installed app name, and changes nothing else', async () => {
+  const files = await stock()
+  const identity = await appIdentity(await project(), { app: { name: 'Ultimate - my-app' } })
+  const manifest = JSON.parse(manifestOf(files.manifest, identity))
+  expect(manifest.name).toBe('Ultimate - my-app')
+  expect(manifest.short_name).toBe('Ultimate - my-app')
+  const page = pageOf(files.page, identity)
+  expect(homeScreenTitle(page)).toBe('Ultimate - my-app')
+  // The icon links and the browser tab's title stay stock.
+  expect(iconLinks(page)).toEqual({ favicon: '/favicon.svg', appleTouch: '/icons/icon-180.png' })
+  expect(/<title>([^<]*)<\/title>/.exec(page)?.[1]).toBe('Ultimate')
+})
+
+it('serves app.icon as the only icon, with the PNG size read from the file', async () => {
+  const files = await stock()
+  const png = await stockIcon()
+  const root = await project({ '.ultimate/icon.png': png })
+  const identity = await appIdentity(root, { app: { icon: '.ultimate/icon.png' } })
+  expect(identity.icon).toEqual({
+    url: '/app-icon.png',
+    type: 'image/png',
+    sizes: '180x180',
+    bytes: png,
+  })
+  const manifest = JSON.parse(manifestOf(files.manifest, identity))
+  expect(manifest.icons).toEqual([{ src: '/app-icon.png', sizes: '180x180', type: 'image/png' }])
+  expect(iconLinks(pageOf(files.page, identity))).toEqual({
+    favicon: '/app-icon.png',
+    appleTouch: '/app-icon.png',
+  })
+})
+
+it('keeps the one setting that is unusable stock, beside the one that works', async () => {
+  const files = await stock()
+  const png = await stockIcon()
+  const root = await project({
+    '.ultimate/icon.png': png,
+    'notes.txt': 'not a png',
+    'short.png': 'PNG',
+    'signature.png': Buffer.from([0x89, 0x50, 0x4e, 0x47]),
+    'empty.png': Buffer.alloc(40),
+  })
+  // A blank name falls back; the icon beside it applies.
+  const blankName = await appIdentity(root, { app: { name: '   ', icon: '.ultimate/icon.png' } })
+  expect(blankName.name).toBeUndefined()
+  expect(blankName.icon?.bytes).toEqual(png)
+  // A missing icon, a file that is no PNG, an icon that is a folder and a path outside the project fall back; the
+  // name beside them applies.
+  const outside = join(root, '..', 'outside.png')
+  await writeFile(outside, png)
+  for (const icon of [
+    'missing.png',
+    'notes.txt',
+    'short.png',
+    'signature.png',
+    'empty.png',
+    '.',
+    '../outside.png',
+  ]) {
+    const identity = await appIdentity(root, { app: { name: 'Ultimate - my-app', icon } })
+    expect(identity.name).toBe('Ultimate - my-app')
+    expect(identity.icon).toBeUndefined()
+    expect(JSON.parse(manifestOf(files.manifest, identity)).icons).toHaveLength(3)
+    expect(iconLinks(pageOf(files.page, identity))).toEqual({
+      favicon: '/favicon.svg',
+      appleTouch: '/icons/icon-180.png',
+    })
+  }
+})
+
+it('trims the name and the icon path', async () => {
+  const png = await stockIcon()
+  const root = await project({ '.ultimate/icon.png': png })
+  const identity = await appIdentity(root, {
+    app: { name: '  Ultimate - my-app  ', icon: ' .ultimate/icon.png ' },
+  })
+  expect(identity.name).toBe('Ultimate - my-app')
+  expect(identity.icon?.bytes).toEqual(png)
+})
+
+it('escapes the name in the page attribute', async () => {
+  const identity = await appIdentity(await project(), { app: { name: 'Ultimate & "me" <app>' } })
+  expect(pageOf((await stock()).page, identity)).toContain(
+    'content="Ultimate &amp; &quot;me&quot; &lt;app>"',
+  )
+})
+
+it('reads the identity only for the manifest, the icon and the app', () => {
+  for (const path of ['/manifest.webmanifest', '/app-icon.png', '/', '/index.html', '/share'])
+    expect(carriesIdentity(path)).toBe(true)
+  for (const path of ['/favicon.svg', '/icons/icon-180.png', '/assets/index-1a2b3c.js'])
+    expect(carriesIdentity(path)).toBe(false)
+})

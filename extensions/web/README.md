@@ -25,6 +25,18 @@ project discovery (`ultimate.projects()`) reads. Without a listener there is no 
 - `routes.ts`: the `/api/*` routes and the `/api/events` stream. Extensions reach each other with `host.need`,
   `host.want` and `host.invoke`, not through these routes.
 - `bundle.ts`: the production bundle of `web/` and every enabled `web.tsx`, built by `server/web-build.ts` in a child
-  process.
+  process, and the stock manifest, page and icons it serves.
+- `identity.ts`: the project's own name and icon for the installed app, from its `app` settings.
 
 The core's side is `server/web-channel.ts`: `host.webChannel()`, which only this extension may call.
+
+## The installed app's name and icon
+
+A project's `.ultimate/settings.json` can name the app it installs as and give it its own picture: `app.name` and
+`app.icon` (`docs/settings.md`). The facet reads them with `host.projectSettings()`, so they apply only once the project
+is chosen. `identity.ts` turns them into what this extension serves: the manifest's `name`, `short_name` and only icon,
+and the page's home-screen title, favicon and apple-touch icon. The icon is served at `/app-icon.png` from the project,
+listed at the size read from the PNG. A value that is unset or unusable, and an icon path that resolves outside the
+project, keep the stock file, so the extension publishes no file from anywhere on disk. Chrome reads the manifest at
+install and at its next manifest update check, so a change reaches an installation that already exists only after that
+check and the person's acceptance.
