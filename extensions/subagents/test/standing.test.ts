@@ -483,3 +483,24 @@ it('offers deferred tools only when named by the definition, and removes them on
   await service.standing('x', ctx)
   expect((await conversation.agent(ctx)).tools.map((tool) => tool.name)).toEqual(['read'])
 })
+
+it('offers a deferred tool a definition without a tools list names, and one it does not name stays unloaded', async () => {
+  const { service, host, file } = await fixture()
+  const root = (await host.root.agent(ctx)).tools.map((tool) => tool.name)
+  await writeFile(
+    file,
+    definition('Every tool').replace('tools: [read, t]\n', 'deferredTools: [t]\n'),
+  )
+  const id = await service.standing('x', ctx)
+  const conversation = (await host.harness.conversation(id, ctx))!
+  // It inherits every tool the root offers, and the deferred one it names.
+  expect((await conversation.agent(ctx)).tools.map((tool) => tool.name).toSorted()).toEqual(
+    [...root, 't'].toSorted(),
+  )
+  // Without the field it keeps every tool and loads the deferred one not at all.
+  await writeFile(file, definition('Every tool').replace('tools: [read, t]\n', ''))
+  await service.standing('x', ctx)
+  expect((await conversation.agent(ctx)).tools.map((tool) => tool.name).toSorted()).toEqual(
+    root.toSorted(),
+  )
+})

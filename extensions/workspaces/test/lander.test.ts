@@ -23,6 +23,8 @@ async function repository() {
   await git(source, 'init', '-q', '-b', 'main')
   await git(source, 'config', 'user.email', 'test@example.com')
   await git(source, 'config', 'user.name', 'Test')
+  // A global core.hooksPath would hide the hooks that the tests write into this repository.
+  await git(source, 'config', 'core.hooksPath', join(source, '.git/hooks'))
   await writeFile(join(source, 'base.txt'), 'base')
   await git(source, 'add', '.')
   await git(source, 'commit', '-q', '-m', 'base')

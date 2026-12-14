@@ -1,0 +1,18 @@
+/** File previews in the browser: the read action and what it answers. Browser-safe. */
+import { actionRef } from '@ultimate/shared/extension-api.ts'
+
+/**
+ * What a read of `path` found. `cut` is a text file longer than 256 KB, of which the read holds its first 256 KB;
+ * `missing` is a path with no file at it; `binary` is a file whose bytes are not text, with its size. Every state names
+ * the path as the reader gave it, and every state but `missing` gives the file's full size in bytes.
+ */
+export type FileRead =
+  | { state: 'text' | 'cut'; path: string; text: string; size: number }
+  | { state: 'missing'; path: string }
+  | { state: 'binary'; path: string; size: number }
+
+/**
+ * User-only: read the file `path` of the shown conversation for the preview. A relative path resolves against the
+ * conversation's working directory; an absolute path and one that starts with `~/` are read as written.
+ */
+export const ReadAction = actionRef<{ path: string }, FileRead>('files', 'read')

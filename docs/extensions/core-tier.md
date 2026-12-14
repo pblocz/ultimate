@@ -47,7 +47,7 @@ server extension points (`conversations.release` from conversations, `workspaces
 `messages.workflow` and `messages.posted` from messages, `subagents.workflow` and `subagents.child-operations` from
 subagents), web points (`conversations.phase`, `messages.answers`, `lineage.memory-header`, `workspaces.review`,
 `subagents.child-badge`, `subagents.child-result`, `messages.agent-name`, `extensions.extension-details`,
-`sidebar.unlisted`), or durable events (`workspaces.landed`, `models.login-changed`). Optional extensions plug into the
+`coding-tools.file-preview`, `sidebar.unlisted`), or durable events (`workspaces.landed`, `models.login-changed`). Optional extensions plug into the
 core the same way: questions and `coding-workflow` provide points and react to events; the core never imports them. A
 web point is `definePoint` in the owner's `ui.tsx`, rendered with `<Provided>` and filled by `provides` in another
 facet (see [Web points](contracts.md#web-points)). The Settings page combines every provider of `settings.section` with

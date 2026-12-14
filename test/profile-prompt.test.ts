@@ -198,10 +198,15 @@ it('gives the standing agent no setup tool and the host no coding onboarding ski
     new AbortController().signal,
   )) as {
     definitions: { name: string; tools?: string[] }[]
+    main: { tools: { name: string }[] }
     skills: { name: string }[]
   }
-  // The `setup` tool drew the setup cards; the shortened first run offers no card and no tool for one.
-  expect(result.definitions.find(({ name }) => name === 'ultimate')?.tools).not.toContain('setup')
+  // The `setup` tool drew the setup cards; the shortened first run offers no card and no tool for one. @ultimate
+  // inherits every tool, so the check is that there is no such tool left to inherit.
+  expect(result.definitions.find(({ name }) => name === 'ultimate')?.tools ?? []).not.toContain(
+    'setup',
+  )
+  expect(result.main.tools.map(({ name }) => name)).not.toContain('setup')
   // The three tours went with it; the guides a direct request reaches stay.
   const skills = result.skills.map(({ name }) => name)
   for (const gone of ['how-ultimate-works', 'integrate-ultimate', 'adopt-ultimate-setup'])
