@@ -6,7 +6,7 @@ title: >-
 status: In progress
 assignee: []
 created_date: '2026-12-14T19:23:34Z'
-updated_date: '2026-12-14T21:04:56Z'
+updated_date: '2026-12-14T21:05:59Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -210,3 +210,25 @@ Review follow-up, #227150, range 013138bca..a783565e2 (parent ffc182fe..87db92de
 Decisions: none
 Criterion 9: met by this recorded review. The live nightly run remains a post-landing check as the task says.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-14T21:05:59Z
+
+---
+
+Landing audit #227977 checked 87db92d: passed.
+- Criterion 1: met. test/contract-text.test.ts at tip a783565e2 asserts coreTier matches `export const tier = 'core';` and `export const tier = 'core'` and rejects `export const tier = 'optional'`; commit 013138bca records the failure of the semicolon assertion on base 08ca08aaf and the pass after the change, and a783565e2 records the expanded negative cases.
+- Criterion 2: met. The test "reads the summary and event names from a Stryker-instrumented contract copy" in test/contract-text.test.ts feeds a doc comment above Stryker helper functions and a reprinted defineEvent call, and asserts `apiSummary` returns the first sentence and `contractOutline` returns the summary and `board.sent`. Commit 013138bca records it passing on base 08ca08aaf and after the change.
+- Criterion 3: met. The test "ignores only the exported core tier line and the defineEvent name of an importing file" calls `shouldIgnore` with the tier declarator, another tier value, the unexported call, the file that declares `defineEvent` itself and an `actionRef` call, and with `let`, unexported, non-top-level, member-callee and default-import shapes. Commits 013138bca and a783565e2 record the pass, and a783565e2 records the failing run with a stub that returned undefined.
+- Criterion 4: met. Commits 013138bca and a783565e2 record `pnpm test:mutation --mutate extensions/messages/api.ts,extensions/messages/refs.ts,shared/events.ts --testFiles test/api-files.test.ts --ignoreStatic`: messages/api.ts:173 StringLiteral Ignored with `Ultimate reads the core tier line as text`, messages/refs.ts:109 StringLiteral (board.sent) Ignored with `Ultimate reads the contract event names as text`, no other mutant with either reason, and shared/events.ts with 0 Ignored.
+- Criterion 5: met. Commits 013138bca and a783565e2 record the dry run with a temporary forks-pool config over `extensions/**/*.ts,!**/test/**,!**/e2e/**,!**/*.d.ts` and the three test files: "Initial test run succeeded. Ran 24 tests", then "The dry-run has been completed successfully." The temporary config was removed.
+- Criterion 6: met. The diff from 6644b6f2 to tip 87db92de removes `!extensions/*/api.ts` and `!extensions/*/refs.ts` from the MUTATE default in data/agents/server/workspace/mutation/nightly.sh and removes the exclusion row from docs/nightly-mutation.md; the new paragraph names `stryker-contract-ignorer.mjs`.
+- Criterion 7: met. The diff of docs/extensions/core-tier.md at the tip states `export const tier = 'core'` may end with a semicolon (`export const tier = 'core';`), which Stryker's printer adds when it reprints a mutated api.ts.
+- Criterion 8: met. The diff of docs/testing.md at the tip adds the paragraph on `stryker-contract-ignorer.mjs` that names the tier lines of `extensions/*/api.ts`, the event names of `extensions/*/refs.ts`, the mutable core event names in `shared/events.ts`, and the readers free of `stryMutAct`/`stryCov`; the `Ignored` row names the plugin.
+- Criterion 9: met. Review #227150 covers 6644b6f2..87db92de (src 08ca08aaf..a783565e2), which ends at the submitted tip, and its follow-up covers 013138bca..a783565e2. All four P2 findings say `fixed in a783565e2`, the commit the tip records as the src pointer.
+
+---
+<!-- COMMENTS:END -->
