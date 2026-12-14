@@ -30,6 +30,8 @@ export interface AgentDefinition {
   /** What it runs on once the families are applied; discovery sets it. */
   runs?: ReturnType<typeof definitionRuns>
   tools?: string[]
+  /** The deferred tools it loads: offered as any other tool, and loaded for the conversation. */
+  deferredTools?: string[]
   /** Tools overlays added to a definition without a `tools` list: it has every tool already, and deferred ones load. */
   addTools?: string[]
   denyTools?: string[]
@@ -241,10 +243,15 @@ export function definitionAgent(
   const tools = [
     ...new Map([...parent.tools, ...parent.deferred].map((tool) => [tool.name, tool])).values(),
   ]
-  const named = [...(definition?.tools ?? []), ...(definition?.addTools ?? [])]
+  // A deferred tool is offered and loaded only when the definition names it, in `tools` or `deferredTools`.
+  const named = [
+    ...(definition?.tools ?? []),
+    ...(definition?.deferredTools ?? []),
+    ...(definition?.addTools ?? []),
+  ]
   const offers = (name: string, granted: string[]) =>
     !excludeTools.includes(name) &&
-    (!definition?.tools || definition.tools.includes(name) || granted.includes(name))
+    (!definition?.tools || named.includes(name) || granted.includes(name))
   const starts = tools.some(
     (tool) => startingTools.includes(tool.name) && offers(tool.name, grantTools),
   )
@@ -290,6 +297,7 @@ const fields = new Set([
   'thinking',
   'family',
   'tools',
+  'deferredTools',
   'denyTools',
   'skills',
   'isolate',
@@ -312,6 +320,7 @@ function parseSettings(frontmatter: Record<string, unknown>): Partial<
     | 'resident'
     | 'fast'
     | 'summaries'
+    | 'deferredTools'
     | 'denyTools'
     | 'skills'
     | 'title'
@@ -330,6 +339,7 @@ function parseSettings(frontmatter: Record<string, unknown>): Partial<
     resident,
     fast,
     summaries,
+    deferredTools,
     denyTools,
     skills,
     title,
@@ -340,6 +350,8 @@ function parseSettings(frontmatter: Record<string, unknown>): Partial<
     throw new Error('family must be a family name: lowercase letters, digits and -')
   if (denyTools !== undefined && !isTools(denyTools))
     throw new Error('denyTools must be a list of tool names')
+  if (deferredTools !== undefined && !isTools(deferredTools))
+    throw new Error('deferredTools must be a list of tool names')
   if (skills !== undefined && !isTools(skills))
     throw new Error('skills must be a list of skill names')
   if (description !== undefined && (typeof description !== 'string' || !description.trim()))
@@ -370,6 +382,7 @@ function parseSettings(frontmatter: Record<string, unknown>): Partial<
     ...(resident !== undefined ? { resident: resident } : {}),
     ...(fast !== undefined ? { fast } : {}),
     ...(summaries !== undefined ? { summaries } : {}),
+    ...(deferredTools !== undefined ? { deferredTools } : {}),
     ...(denyTools !== undefined ? { denyTools } : {}),
     ...(skills !== undefined ? { skills } : {}),
     ...(title !== undefined ? { title: title.trim() } : {}),
@@ -538,6 +551,13 @@ export async function discoverAgents(
                   ],
                 }
               : {}),
+            ...(overlay.settings.deferredTools
+              ? {
+                  deferredTools: [
+                    ...new Set([...(base.deferredTools ?? []), ...overlay.settings.deferredTools]),
+                  ],
+                }
+              : {}),
             // A list grows; a base that inherits every tool keeps the names, so deferred ones load.
             ...(base.tools
               ? { tools: [...new Set([...base.tools, ...overlay.addTools])] }
@@ -581,6 +601,7 @@ export interface DefinitionFields {
   thinking?: string
   family?: string
   tools?: string[]
+  deferredTools?: string[]
   denyTools?: string[]
   skills?: string[]
   isolate?: 'none' | 'worktree'
@@ -619,6 +640,9 @@ export function serializeDefinition(
     ...(frontmatter.thinking ? [`thinking: ${scalar(frontmatter.thinking)}`] : []),
     ...(frontmatter.family ? [`family: ${scalar(frontmatter.family)}`] : []),
     ...(frontmatter.tools ? [`tools: ${toolList(frontmatter.tools)}`] : []),
+    ...(frontmatter.deferredTools?.length
+      ? [`deferredTools: ${toolList(frontmatter.deferredTools)}`]
+      : []),
     ...(frontmatter.denyTools?.length ? [`denyTools: ${toolList(frontmatter.denyTools)}`] : []),
     ...(frontmatter.skills ? [`skills: ${toolList(frontmatter.skills)}`] : []),
     ...(frontmatter.isolate === 'worktree' ? ['isolate: worktree'] : []),
@@ -741,6 +765,9 @@ export async function saveOverlay(
         throw error
       },
     ))
+  const baseDeferred = base.deferredTools ?? []
+  const deferredTools = (form.deferredTools ?? []).filter((tool) => !baseDeferred.includes(tool))
+  if (deferredTools.length) settings.push(`deferredTools: ${toolList(deferredTools)}`)
   const baseDeny = base.denyTools ?? []
   const undenied = baseDeny.filter((tool) => !form.denyTools?.includes(tool))
   if (undenied.length) throw cannot(`allow ${undenied.join(', ')} again`)
