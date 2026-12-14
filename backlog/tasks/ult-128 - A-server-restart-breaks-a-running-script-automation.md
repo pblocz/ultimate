@@ -4,7 +4,7 @@ title: A server restart breaks a running script automation
 status: In progress
 assignee: []
 created_date: '2026-12-14T17:24:26Z'
-updated_date: '2026-12-14T20:32:26Z'
+updated_date: '2026-12-14T21:20:06Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -194,4 +194,18 @@ Mutation check (fast suite, --ignoreStatic, changed line ranges): runner.ts 95.5
 - extensions/automations/runner.ts:271:24 Watch {}: same -> 23 passed.
 - extensions/automations/runner.ts:288:13 finally {}: same -> 23 passed.
 - extensions/automations/runner.ts:289:5 finally { ; }: same -> 23 passed.
+
+Review round 1, #226124, range 33114c833..cc6801def: NEEDS CHANGES
+- [P1] Empty or partial exit file read as exit 0, runner.ts:131/208/269: fixed in 18603e822 (wrapper writes exit.tmp and renames; server fallback renames too; outcomeOf accepts only a non-empty integer; fast tests "reads only a complete integer exit file as an exit code" and wrapper script assertion).
+- [P1] SIGKILL to a group id reused after exit, process-group.ts:388/405/423: fixed in 18603e822 (groups derived from the current process table on every scan; a group with no live member is not in groups; test "never sends KILL to a group another process took after the group exited").
+- [P1] Reparented descendant missed, process-group.ts:390/413-425: fixed in 18603e822 (Linux processTable carries session id; descendants keep the wrapper session across reparenting; table without sessions keeps known pids and their children; tests "stops a descendant that changed parent between scans, through the session it kept" and "finds a deep descendant in the first scan, before its tree exits").
+- [P1] Reload keeps old automations.processes Map while head expects Runtime: fixed in 18603e822 (new resource key automations.runtime; test "keeps its state out of the old process map a reload left in the resources").
+- [P2] Pause/delete during a pending launch: fixed in 18603e822 (startCommand registers the live entry before file work and checks stopped after preparation and environment; test "starts nothing when its run is stopped while its files are prepared"; pause and delete both go through stopCommand).
+- [P2] Exit file overriding an adopted stop: fixed in 18603e822 (stopTree returns whether it signalled; stopCommand settles stopped only when it did; watcher waits while a stop is in flight; tests "records a stopped adopted run as stopped even when its command wrote its exit code", "keeps the exit code of an adopted command that ended before its stop signalled anything", "keeps the exit code of a paused run with no pid file when its exit file exists").
+- [P2] fauxServer integration check shared the OS process: fixed in 18603e822 (new test/e2e/automations-command.test.ts launches two real server processes with supervisor-helpers; the first exits while the command runs, the command stays alive, the second adopts it and records done exit 5 with its output; the fauxServer restart case was removed from extensions/automations/test/e2e/command.test.ts).
+- [P2] Mutation and base evidence for the tip: fixed in 18603e822 (mutation rerun on the final tip: runner.ts 96.18% 119 killed 7 timeout 5 survived 0 no coverage; process-group.ts 97.89% 180 killed 6 timeout 4 survived 0 no coverage; the 9 surviving mutants were each applied by hand and the relevant fast tests passed, recorded in the commit message; base probe over old stopGroup printed BASE_STOP_GROUP_SIGNALS [{"group":10,"signal":"SIGTERM"}], showing only the leader group is signalled on base; regression tests still pass unchanged on base 33114c833).
+- [P3] First fd leaked if the second open fails, process-group.ts:229-234: fixed in 18603e822 (fds pushed inside try as each open succeeds).
+- Decision not approved (pid without start time): resolved in 18603e822 by requiring a matching pid.start for adoption and recorded stops; "adopts a command with no recorded start time" becomes "does not adopt a command with no recorded start time".
+
+Drift added in 18603e822: the real two-process integration check lives in test/e2e/automations-command.test.ts, outside the task Files list, because the task's e2e fixture (fauxServer) shares the OS process and cannot prove a real restart; the extension command e2e test keeps its other three cases. No scope change.
 <!-- SECTION:NOTES:END -->
