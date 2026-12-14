@@ -1,10 +1,4 @@
-import {
-  ArrowLeftIcon,
-  CheckIcon,
-  ExternalLinkIcon,
-  GitBranchIcon,
-  InboxIcon,
-} from 'lucide-react'
+import { ArrowLeftIcon, CheckIcon, ExternalLinkIcon, GitBranchIcon, InboxIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
@@ -184,14 +178,17 @@ function List({
             aria-pressed={view === each}
             className={cn(
               'cursor-pointer rounded border border-border/70 px-1.5 font-mono text-[10px] leading-4 outline-none focus-visible:ring-1 focus-visible:ring-ring',
-              view === each ? 'bg-accent/60 text-foreground' : 'text-muted-foreground hover:bg-accent/40',
+              view === each
+                ? 'bg-accent/60 text-foreground'
+                : 'text-muted-foreground hover:bg-accent/40',
             )}
             data-inbox-view={each}
             key={each}
             onClick={() => onView(each)}
             type="button"
           >
-            {each === 'all' ? 'All' : each === 'questions' ? 'Questions' : 'Alerts'} · {counts[each]}
+            {each === 'all' ? 'All' : each === 'questions' ? 'Questions' : 'Alerts'} ·{' '}
+            {counts[each]}
           </button>
         ))}
       </div>
@@ -287,7 +284,15 @@ function Dismiss({ itemKey }: { itemKey: string }) {
 }
 
 /** The reading pane of an open question: its text, its images, a preview's link and the card that answers it. */
-function QuestionPane({ row, now, phone }: { row: Extract<Row, { kind: 'question' }>; now: number; phone: boolean }) {
+function QuestionPane({
+  row,
+  now,
+  phone,
+}: {
+  row: Extract<Row, { kind: 'question' }>
+  now: number
+  phone: boolean
+}) {
   const { message } = row
   const openBranch = useOpenBranch()
   const { title, body } = lead(message.text)
@@ -333,7 +338,13 @@ function QuestionPane({ row, now, phone }: { row: Extract<Row, { kind: 'question
 }
 
 /** The reading pane of a server item: a notice's text, or a failed run's error, with Dismiss. */
-function ServerPane({ row, now }: { row: Extract<Row, { kind: 'notice' | 'failure' }>; now: number }) {
+function ServerPane({
+  row,
+  now,
+}: {
+  row: Extract<Row, { kind: 'notice' | 'failure' }>
+  now: number
+}) {
   const openBranch = useOpenBranch()
   const { title, body } = lead(row.item.text)
   return (
@@ -367,7 +378,10 @@ function ServerPane({ row, now }: { row: Extract<Row, { kind: 'notice' | 'failur
 function ProvidedPane({ item, now }: { item: ProvidedItem; now: number }) {
   return (
     <>
-      <PaneHeader now={now} row={{ kind: 'provided', key: `provided:${item.key}`, at: item.at, item }} />
+      <PaneHeader
+        now={now}
+        row={{ kind: 'provided', key: `provided:${item.key}`, at: item.at, item }}
+      />
       <Title>{item.title}</Title>
       {item.gist && <p className="mt-1 text-[15px] leading-6 text-muted-foreground">{item.gist}</p>}
       <div className="mt-4">{item.pane}</div>

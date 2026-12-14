@@ -252,10 +252,15 @@ export async function loadExtensions(
   let open = false
   let ready = false
   /** Each facet's distinct notice messages, and whether each is recorded as an event yet. */
-  type FacetNotice = { recorded: boolean; untilSecretSet?: string; level?: 'info' | 'warning' | 'error' }
+  type FacetNotice = {
+    recorded: boolean
+    untilSecretSet?: string
+    level?: 'info' | 'warning' | 'error'
+  }
   const facetNotices = new Map<ExtensionHost, Map<string, FacetNotice>>()
   /** Notices of a facet that was disposed before storage opened: kept for `opened()`, which the facet cannot be. */
-  const carriedNotices: { name: string; message: string; level?: 'info' | 'warning' | 'error' }[] = []
+  const carriedNotices: { name: string; message: string; level?: 'info' | 'warning' | 'error' }[] =
+    []
   /** Each facet's extension name, from the moment it has one: a facet that fails during setup never enters `facetHosts`. */
   const facetNames = new WeakMap<ExtensionHost, string>()
   let closed = false
@@ -516,7 +521,11 @@ export async function loadExtensions(
     const disposed = facetNames.get(facetHost) ?? extensionOf(facetHost)
     for (const [message, item] of facetNotices.get(facetHost) ?? [])
       if (!item.recorded && disposed !== undefined)
-        carriedNotices.push({ name: disposed, message, ...(item.level ? { level: item.level } : {}) })
+        carriedNotices.push({
+          name: disposed,
+          message,
+          ...(item.level ? { level: item.level } : {}),
+        })
     facetNotices.delete(facetHost)
   }
   const scope = (name: string): ExtensionHost => {

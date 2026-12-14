@@ -53,10 +53,7 @@ export async function prepareServer(options: Partial<ServerOptions> = {}) {
   let opened: OpenHost | undefined
   const held: { extension: string; entry: Notice }[] = []
   /** The host's own notices, `core`, and an extension's notice its manager recorded: each one event. */
-  const notice = (
-    entry: Notice,
-    noticeOptions?: { extension?: string; record?: boolean },
-  ) => {
+  const notice = (entry: Notice, noticeOptions?: { extension?: string; record?: boolean }) => {
     events.emit('notice', entry)
     reportCore({
       type: 'log',
@@ -263,7 +260,8 @@ export async function prepareServer(options: Partial<ServerOptions> = {}) {
         agentFolders: loaded.agentFolders,
         onConversations: (summaries) => events.emit('conversations', summaries),
         onTasks: (tasks) => events.emit('tasks', tasks),
-        onRefreshError: () => notice({ level: 'error', message: 'Could not refresh conversation list' }),
+        onRefreshError: () =>
+          notice({ level: 'error', message: 'Could not refresh conversation list' }),
       })
       backend = service
       await loaded.opened()

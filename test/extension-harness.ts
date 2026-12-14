@@ -45,10 +45,7 @@ export async function extensionHarness(
   // Mirrors the server: a notice raised before storage opens waits for it, and every one becomes an event.
   let opened: OpenHost | undefined
   const held: { extension: string; entry: Notice }[] = []
-  const notice = (
-    entry: Notice,
-    noticeOptions?: { extension?: string; record?: boolean },
-  ) => {
+  const notice = (entry: Notice, noticeOptions?: { extension?: string; record?: boolean }) => {
     events.emit('notice', entry)
     if (noticeOptions?.record === false) return
     const extension = noticeOptions?.extension ?? 'core'

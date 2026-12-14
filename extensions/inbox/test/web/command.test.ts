@@ -51,7 +51,9 @@ vi.mock('@ultimate/ext/questions/ui.tsx', () => ({
   MessageQuestions: () => null,
   waiting: () => [],
 }))
-vi.mock('@ultimate/ext/sidebar/ui.tsx', () => ({ UnderUltimate: { point: 'sidebar.under-ultimate' } }))
+vi.mock('@ultimate/ext/sidebar/ui.tsx', () => ({
+  UnderUltimate: { point: 'sidebar.under-ultimate' },
+}))
 vi.mock('@ultimate/ext/subagents/ui.tsx', () => ({
   openDefaultConversation: () => Promise.resolve(),
   useDefaultConversation: () => ({ address: undefined, label: 'Inbox' }),
@@ -60,9 +62,7 @@ vi.mock('@ultimate/ext/subagents/ui.tsx', () => ({
 const facet = (await import('../../web.tsx')).default
 
 it('shows the Inbox on the questions view from the palette command', async () => {
-  const command = (facet.commands ?? []).find(
-    (item) => item.title === 'Show open questions',
-  )
+  const command = (facet.commands ?? []).find((item) => item.title === 'Show open questions')
   expect(command, 'no Show open questions command').toBeDefined()
   await command!.run({ showSurface: (id: string) => state.surfaces.push(id) } as never)
   expect(state.surfaces).toEqual(['inbox'])

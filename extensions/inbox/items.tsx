@@ -55,9 +55,12 @@ export function rows(
         ? { kind: 'notice', key: item.key, at: item.at, item }
         : { kind: 'failure', key: item.key, at: item.at, item },
     ),
-    ...provided.map(
-      (item): Row => ({ kind: 'provided', key: `provided:${item.key}`, at: item.at, item }),
-    ),
+    ...provided.map((item): Row => ({
+      kind: 'provided',
+      key: `provided:${item.key}`,
+      at: item.at,
+      item,
+    })),
   ].toSorted((a, b) => a.at - b.at)
 }
 

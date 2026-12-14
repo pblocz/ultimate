@@ -182,7 +182,11 @@ export function eventLog(
   trace: CallTrace['run'],
   keep: CallTrace['keep'] = () => {},
 ) {
-  type Active = { kinds: Set<string>; handler: Reactor<JsonValue>; from: Exclude<ReactOptions['from'], undefined> }
+  type Active = {
+    kinds: Set<string>
+    handler: Reactor<JsonValue>
+    from: Exclude<ReactOptions['from'], undefined>
+  }
   const reactors = new Map<
     string,
     {

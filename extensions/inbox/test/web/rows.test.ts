@@ -100,7 +100,12 @@ it('tags and titles each row by its kind', () => {
 
 it('moves the selection on by key when the shown row leaves', () => {
   const all = listed()
-  expect(all.map((row) => row.key)).toEqual(['question:1', 'notice:9', 'failure:10', 'provided:ult-95'])
+  expect(all.map((row) => row.key)).toEqual([
+    'question:1',
+    'notice:9',
+    'failure:10',
+    'provided:ult-95',
+  ])
   // The shown row still waits: it stays. Answered or dismissed, the row at its place shows, else the newest.
   expect(rowSelection(all, 'notice:9', 0)).toBe('notice:9')
   const without = all.filter((row) => row.key !== 'notice:9')

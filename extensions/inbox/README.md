@@ -53,7 +53,14 @@ A reactor on `ultimate.notice` and `watchdog.run-failed` writes one item per eve
 ```ts
 type InboxItem =
   | { key: 'notice:<event>'; kind: 'notice'; at: number; extension: string; text: string }
-  | { key: 'failure:<event>'; kind: 'failure'; at: number; conversation: number; text: string; error: string }
+  | {
+      key: 'failure:<event>'
+      kind: 'failure'
+      at: number
+      conversation: number
+      text: string
+      error: string
+    }
 ```
 
 Rules, all in `open.ts`:

@@ -68,7 +68,14 @@ it('keeps the first 300 characters of a long notice and a long error', () => {
 
 it('adds nothing when the text of a notice is already open, and keeps the list oldest first', () => {
   const items: InboxItem[] = [
-    { key: 'failure:2', kind: 'failure', at: 200, conversation: 3, text: 'Long task failed', error: 'x' },
+    {
+      key: 'failure:2',
+      kind: 'failure',
+      at: 200,
+      conversation: 3,
+      text: 'Long task failed',
+      error: 'x',
+    },
   ]
   const notice = (key: string, at: number, text: string, digest: string): InboxItem => ({
     key,
@@ -86,12 +93,7 @@ it('adds nothing when the text of a notice is already open, and keeps the list o
   addItem(items, notice('notice:6', 500, 'Disk full', 'b'))
   // An earlier report takes its place in order.
   addItem(items, notice('notice:5', 100, 'First thing', 'c'))
-  expect(items.map((item) => item.key)).toEqual([
-    'notice:5',
-    'failure:2',
-    'notice:3',
-    'notice:6',
-  ])
+  expect(items.map((item) => item.key)).toEqual(['notice:5', 'failure:2', 'notice:3', 'notice:6'])
 })
 
 it('drops the oldest item when no notice is left to drop', () => {
