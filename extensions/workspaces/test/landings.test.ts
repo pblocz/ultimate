@@ -9,7 +9,7 @@ import { LandingNoted } from '@ultimate/ext/workspaces/api.ts'
 import { leaveNote } from '@ultimate/ext/lineage/server.ts'
 import { context } from '@ultimate/server/harness.ts'
 import { eventHost, until } from '@ultimate/test/helpers.ts'
-import { fixture, handled, land, landing, notes, submitter, updates } from './landings-fixture.ts'
+import { fixture, handled, land, landing, notes, noteTasks, submitter, updates } from './landings-fixture.ts'
 
 it.concurrent("emits the noted event once the note is stored, with the landing's submission", async () => {
   const { server } = await fixture()
@@ -31,8 +31,9 @@ it.concurrent('emits no noted event without lineage to write the note', async ()
   await handled(server, event)
   // The reactor schedules nothing without its provider: no task can write the note later.
   await server.harness.waitForIdle(context)
-  // Handled and finished: no note, no memory update, and no event that would say one arrived.
+  // Handled and finished: no note, no note task, no memory update, and no event that would say one arrived.
   expect(await notes(server)).toHaveLength(0)
+  expect(await noteTasks(server)).toHaveLength(0)
   expect(await updates(server)).toHaveLength(0)
   expect(await log.recent({ events: [LandingNoted] })).toHaveLength(0)
 })
