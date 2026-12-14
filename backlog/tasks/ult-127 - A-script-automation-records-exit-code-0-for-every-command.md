@@ -4,6 +4,7 @@ title: A script automation records exit code 0 for every command
 status: To refine
 assignee: []
 created_date: '2026-12-14T15:48:03Z'
+updated_date: '2026-12-14T16:08:20Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -28,3 +29,16 @@ Cause, in `extensions/automations/runner.ts`: the wrapper shell runs the command
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #219002
+
+Independent refinement review ran on the draft (subagent refinement-review). Two minor evidence gaps, both resolved with draft fixes:
+
+1. Criterion 1 (a command with a non-zero code after its wrapper wrote it): the reviewer asked to use the reported timeout code 124, not only the common failure code 1. Draft fix: the test now writes 124 to the exit file and expects done exit 124, so it checks the exact code of the reported case. Source: the bug report in ULT-127 names exit 124.
+2. Criterion 2 (a command that ends its shell before the wrapper writes the file): the reviewer asked to also check the exit file content, because a run a restart recovers reads its code from that file. Draft fix: the test now asserts that the exit file holds 3, beside the run record done exit 3. Source: extensions/automations/README.md, the restart recovery keeps the exit file.
+
+The reviewer found no post-landing check, no documentation gap, and no user decision.
+<!-- SECTION:NOTES:END -->
