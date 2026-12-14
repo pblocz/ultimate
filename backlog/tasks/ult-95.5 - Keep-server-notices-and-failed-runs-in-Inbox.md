@@ -4,7 +4,7 @@ title: Keep server notices and failed runs in Inbox
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:53:35Z'
-updated_date: '2026-12-14T14:54:36Z'
+updated_date: '2026-12-14T15:13:00Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -341,6 +341,23 @@ Known gaps by decision: a failed reactor startup is not visible or retryable; th
 P3, not fixed: extensions/inbox/README.md:83, the example still says keys are unique only within one provider.
 
 Screenshots: retaken on 3ffbb0f95 and committed under backlog/assets/ult-95.5/checks/ (desktop notice, desktop failed run, desktop questions, desktop light, phone list, phone notice, phone failed run).
+
+## Decision on the open findings (card #221, answered "1a. Land now with the gaps recorded")
+
+The user decided to land ULT-95.5 with these review findings recorded as known gaps rather than fixed first: a facet that raises a notice and then throws during setup has no test that proves the carried notice records once; the reactor starting cursor has no test for an empty log or a throwing first handler; no test uses two real notices that differ only after character 300; the palette command has no test that it selects Questions when it opens an unmounted Inbox; a failed reactor startup is not visible or retryable (status reports it as running with no listener); the Watchdog fixture cannot prove that a report and its event share one commit; the pagination test marks the newest landing rather than a mark beyond the first page; the mutation report predates the final tip because the user stopped that run. The stale example in the Inbox README is fixed in 42733d50a.
+
+## Review, #44359, range fac5d05e..42733d50a: NEEDS CHANGES (test evidence only, gaps accepted by the user)
+
+- [P1] Web notice severity, extensions/web/server.ts: fixed; the toast and both startup queues keep error.
+- [P1] Reactor cursor seed, server/events.ts: fixed in code; its regression tests are the accepted gap.
+- [P1] Dismiss all removing unseen alerts, extensions/inbox/server.ts: fixed; it removes only the submitted keys, tested.
+- [P2] A facet notice lost on a failed setup: fixed; the name is kept before setup and the notice is carried to the next open. Its test is the accepted gap.
+- [P2] Question navigation, header count: fixed for the button, Shift+O, a cold link and a notification tap; the screenshots show the three tabs and the phone notice pane.
+- [P2] Notice dedupe: fixed in code (whole-text digest).
+- [P2] Provided keys: the point asks for a key unique among every provided row; documented, example corrected.
+- [P3] Inbox README example: fixed in 42733d50a.
+- Open by the user decision in card #221: the four test-evidence gaps, the failed reactor startup visibility, the Watchdog single-commit assertion and the pagination mark.
+- Open by the user decision in card #216: startup notices keep the order they were written; the mutation run stays stopped.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
