@@ -1,10 +1,10 @@
 ---
 id: ULT-124
 title: Let @ultimate inherit every tool and deny only the workflow tools
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-14T12:30:34Z'
-updated_date: '2026-12-14T13:08:55Z'
+updated_date: '2026-12-14T13:09:23Z'
 labels: []
 milestone: m-4
 dependencies: []
