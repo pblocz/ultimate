@@ -1,10 +1,10 @@
 ---
 id: ULT-120
 title: Investigate and add the app icon feature from upstream
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-13T22:37:52Z'
-updated_date: '2026-12-14T01:52:18Z'
+updated_date: '2026-12-14T01:53:18Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -24,16 +24,16 @@ The task is to read how the upstream source does its app icon, then add it here.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 While items wait, the app icon shows how many the Inbox lists, on any surface. Check: one fast test: with the Inbox surface not shown, and two open questions and one answered question delivered, the badge object receives `setAppBadge(2)`; answering one open question then records `setAppBadge(1)`.
-- [ ] #2 When the last item leaves, the app icon is cleared. Check: one fast test: from a shown count of 1, answering the last question calls `clearAppBadge` once; a first list that arrives empty also clears a count another window set.
-- [ ] #3 Nothing touches the app icon before the messages have arrived. Check: one fast test: before the messages arrive, neither badge method is called; after they arrive with two items, `setAppBadge(2)` is recorded.
-- [ ] #4 A browser without the Badging API sets no badge and raises no error. Check: one fast test: with an object that has neither method, delivering a waiting item and then none records no call and throws nothing.
-- [ ] #5 A project with no `app` settings serves the stock name and icons. Check: one fast test over the manifest and page that the extension serves: the manifest's `name` is `Ultimate`, the page's home-screen title is `Ultimate`, and the page's icon links are the stock `/icons/icon-180.png` and `/favicon.svg`.
-- [ ] #6 `app.name` names the installed app and changes nothing else. Check: one fast test: with only `app.name` set to `Ultimate - my-app`, the served manifest's `name` and `short_name` and the page's home-screen title read `Ultimate - my-app`, the icon links stay stock, and the page's `<title>` stays `Ultimate`.
-- [ ] #7 `app.icon` gives the installed app its own picture. Check: one fast test: with only `app.icon` set to the 180×180 PNG from `web/public/icons/icon-180.png`, the manifest lists one icon at `180x180` whose URL serves the file's bytes as `image/png`, and the page's favicon and apple-touch icon links point to that same URL.
-- [ ] #8 Only the unusable setting falls back. Check: one fast test: a blank `app.name` beside a valid `app.icon` keeps the stock name and uses the icon; a missing icon file and a file that is not a PNG each keep the stock icons beside a valid name.
-- [ ] #9 `docs/settings.md` documents the two keys, and the two READMEs state the behaviour. Check: read the files: `docs/settings.md` states each key's type, that a project's settings apply only once the project is chosen, that the icon path is inside the project, and what happens when a value is unset or unusable; `extensions/inbox/README.md` states when the badge updates; `extensions/web/README.md` states that Chrome applies a change at install or its next manifest update check.
-- [ ] #10 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 While items wait, the app icon shows how many the Inbox lists, on any surface. Check: one fast test: with the Inbox surface not shown, and two open questions and one answered question delivered, the badge object receives `setAppBadge(2)`; answering one open question then records `setAppBadge(1)`.
+- [x] #2 When the last item leaves, the app icon is cleared. Check: one fast test: from a shown count of 1, answering the last question calls `clearAppBadge` once; a first list that arrives empty also clears a count another window set.
+- [x] #3 Nothing touches the app icon before the messages have arrived. Check: one fast test: before the messages arrive, neither badge method is called; after they arrive with two items, `setAppBadge(2)` is recorded.
+- [x] #4 A browser without the Badging API sets no badge and raises no error. Check: one fast test: with an object that has neither method, delivering a waiting item and then none records no call and throws nothing.
+- [x] #5 A project with no `app` settings serves the stock name and icons. Check: one fast test over the manifest and page that the extension serves: the manifest's `name` is `Ultimate`, the page's home-screen title is `Ultimate`, and the page's icon links are the stock `/icons/icon-180.png` and `/favicon.svg`.
+- [x] #6 `app.name` names the installed app and changes nothing else. Check: one fast test: with only `app.name` set to `Ultimate - my-app`, the served manifest's `name` and `short_name` and the page's home-screen title read `Ultimate - my-app`, the icon links stay stock, and the page's `<title>` stays `Ultimate`.
+- [x] #7 `app.icon` gives the installed app its own picture. Check: one fast test: with only `app.icon` set to the 180×180 PNG from `web/public/icons/icon-180.png`, the manifest lists one icon at `180x180` whose URL serves the file's bytes as `image/png`, and the page's favicon and apple-touch icon links point to that same URL.
+- [x] #8 Only the unusable setting falls back. Check: one fast test: a blank `app.name` beside a valid `app.icon` keeps the stock name and uses the icon; a missing icon file and a file that is not a PNG each keep the stock icons beside a valid name.
+- [x] #9 `docs/settings.md` documents the two keys, and the two READMEs state the behaviour. Check: read the files: `docs/settings.md` states each key's type, that a project's settings apply only once the project is chosen, that the icon path is inside the project, and what happens when a value is unset or unusable; `extensions/inbox/README.md` states when the badge updates; `extensions/web/README.md` states that Chrome applies a change at install or its next manifest update check.
+- [x] #10 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -211,3 +211,11 @@ Landing audit #42772 checked 191a284: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as adc5e7d313f230a94b5c413a1fdca5ce3aaf7b73 on ulti-agent-main (#23144), 9 commits.
+
+The branch adds the Inbox waiting count as the installed app's icon badge, on every surface, and lets a project set `app.name` and `app.icon` for its installed app from its `.ultimate/settings.json`. The fast tests cover each acceptance criterion, and the tip commit records 25 passing tests and a clean lint and type check. Review #39504 covers the tip and is APPROVED; the remaining icon path swap is accepted by the user's decision in this branch. The two post-landing checks on an installed Chrome or Edge app are optional manual checks, so they stay open after the landing. No file lies outside the Files list.
+<!-- SECTION:FINAL_SUMMARY:END -->
