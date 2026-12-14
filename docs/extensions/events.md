@@ -20,14 +20,19 @@ wait on any other name fails at once. `{ fails: '<event>' }` marks an event that
   failure, and retries the event on the next matching commit or harness open. Reactors run while the harness is open
   and stop with their facet; a reloaded facet registering the same name continues from the cursor. Pass
   `{ from: 'now' }` as a fourth argument when past events must not be handled: a reactor without a cursor then starts
-  after the newest event instead of replaying the log.
+  after the newest event instead of replaying the log. `{ from: { after: Event } }` starts after the newest event of that
+  kind instead, for a reactor that handles what this run of the process recorded: the Inbox reads the notices and failed
+  runs from `ultimate.started`, so it lists the notices the extensions raised while they loaded and none the project
+  recorded before.
 - `host.eventLog.recent({ events?, since?, before?, order?, limit })` reads the newest first (oldest first with
   `order: 'ascending'`) as plain copies, `since` and `before` exclusive event ids; `host.eventLog.reactors()`
   shows each reactor's cursor, lag and last failure. In the browser, `useEvents({ events?, limit })` from `@/sdk` streams
   the root's feed of the latest 100 events.
 
-Each distinct `host.notice` message of a facet is also recorded as an `ultimate.notice` event while storage is open.
-Keep events few and small: they are history.
+Each distinct `host.notice` message of a facet, and every notice the host or the extension manager raises itself (as
+`core`), is also recorded as an `ultimate.notice` event while storage is open; one raised before storage opens is kept
+and recorded when it does. `host.notice(message, { record: false })` records none. Keep events few and small: they are
+history.
 
 The events today: `lineage.branched` (a branch started: lineage has conversations mark the intent title as
 generated), `workspaces.landed` (`workspaces` writes a landing note in conversation 1 for every landing but its own,
@@ -44,7 +49,9 @@ the system stream: `ultimate.started` (storage opened: generation, build), `suba
 automation run, new standing agent or branch configured: agent, model, thinking, parent), `board.sent` (a message
 posted: ids, `reply`, `steer`, never the text), `workspaces.check` (each lander check run: command, result, ms),
 `conversations.compacted`, `cloud.backup` (started, done or failed),
-`coding-tools.committed` (a commit made through bash: full sha, repo, worktree, branch). The last three follow state
+`coding-tools.committed` (a commit made through bash: full sha, repo, worktree, branch), and `watchdog.run-failed` (a
+run Watchdog reported as failed: its conversation, title, error, last step, any hint and the retry outcome, in the commit
+that records the report; the Inbox lists each one until the user dismisses it). The last three follow state
 outside the caller's commit (Pi's compaction, an upload, a git repository), so each commits on
 its own right after it. For debugging what the user did: `user.input` (a typed prompt, steer or follow-up, an
 answer or dismissal, a review: its conversation, entry or message and length, never the text) and

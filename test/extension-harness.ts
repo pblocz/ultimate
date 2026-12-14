@@ -9,7 +9,7 @@ import type { ViteDevServer } from 'vite-plus'
 import { createRoutes } from '../extensions/web/routes.ts'
 import { createConversationHost } from '../server/conversation-host.ts'
 import type { ConversationBackend } from '../server/conversation-host.ts'
-import { emit } from '../server/events.ts'
+import { emit, recordNotice } from '../server/events.ts'
 import { loadExtensions } from '../server/extensions.ts'
 import type { ExtensionHost, ExtensionList, Watch } from '../server/extensions.ts'
 import { context, prepareHarness } from '../server/harness.ts'
@@ -42,8 +42,16 @@ export async function extensionHarness(
     new ProjectTrustStore(resolve(options.userHome, '.ultimate')).set(options.projectRoot, true)
   const host = await prepareHarness({ ...options, faux: options.faux ?? fauxProvider() })
   const events = new Events()
-  const notice = (entry: Notice) => events.emit('notice', entry)
+  // Mirrors the server: a notice raised before storage opens waits for it, and every one becomes an event.
   let opened: OpenHost | undefined
+  const held: { extension: string; entry: Notice }[] = []
+  const notice = (entry: Notice, noticeOptions?: { extension?: string; record?: boolean }) => {
+    events.emit('notice', entry)
+    if (noticeOptions?.record === false) return
+    const extension = noticeOptions?.extension ?? 'core'
+    if (opened) recordNotice(() => opened!.harness, extension, entry.message, entry.level)
+    else held.push({ extension, entry })
+  }
   let backend: ConversationBackend | undefined
   const harness = () => {
     if (!opened) throw new Error('The harness is not open')
@@ -97,7 +105,7 @@ export async function extensionHarness(
       watchWebEndpoint: () => () => {},
     },
     watch,
-    (message) => notice({ level: 'warning', message }),
+    (message, noticeOptions) => notice({ level: 'warning', message }, noticeOptions),
     undefined,
     (list) => (extensionList = list),
   )
@@ -158,6 +166,10 @@ export async function extensionHarness(
       onTasks: (value) => events.emit('tasks', value),
     })
     await extensions.opened()
+    // The notices raised while storage was closed go into the log now, once each: after the start event and the
+    // reactors that read this run's events from it.
+    for (const { extension, entry } of held.splice(0))
+      recordNotice(() => opened!.harness, extension, entry.message, entry.level)
     opened.harness.resume()
     backend.openAdmission()
     await extensions.ready()
@@ -184,6 +196,7 @@ export async function extensionHarness(
           await extensions.released()
           await backend?.close()
           await opened?.close()
+          opened = undefined
           await extensions.close()
           await systemInfo?.close()
           await vite?.close()

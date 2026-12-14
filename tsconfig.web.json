@@ -64,6 +64,7 @@
     "extensions/coding-workflow/landings.ts",
     "extensions/onboarding/onboarded.ts",
     "extensions/tasks/kinds.ts",
+    "extensions/inbox/show.ts",
     "extensions/coding-workflow/listed.ts",
     "extensions/threads/logic.ts",
     "extensions/system/feed.ts",
