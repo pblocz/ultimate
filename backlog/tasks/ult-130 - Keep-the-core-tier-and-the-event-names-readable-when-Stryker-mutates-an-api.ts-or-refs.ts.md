@@ -6,7 +6,7 @@ title: >-
 status: In progress
 assignee: []
 created_date: '2026-12-14T19:23:34Z'
-updated_date: '2026-12-14T20:36:17Z'
+updated_date: '2026-12-14T20:47:32Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -156,4 +156,33 @@ Refinement review (shown with the approved draft):
 - Parent diff and completion boundary. Result: the user decided to keep the parent files in ULT-130. The plan records the parent diff with the source change, includes it in the code review, and lists the live nightly run as a post-landing check.
 - Documentation gap: the core tier guide. Result: fixed; `docs/extensions/core-tier.md` is in Files and criterion 7.
 - Documentation gap: the limit of the ignorer. Result: fixed; criterion 8 requires `docs/testing.md` to state the protected lines, the mutable core events, and that the readers stay free of Stryker's generated code.
+
+Implementation evidence, branch ultimate/2d418b-226243 (source base 08ca08aaf, root base 6644b6f2).
+
+Drift: added `src/stryker-contract-ignorer.d.mts`, a type declaration for the `.mjs` plugin, so `test/contract-text.test.ts` and `vp check` resolve its import. No other drift from the approved plan.
+
+Criterion 1: `test/contract-text.test.ts` "matches the core tier line with or without the semicolon Stryker adds when it reprints the file". On base 08ca08aaf before the `coreTier` edit: failed at `expect(coreTier.test("export const tier = 'core';\n")).toBe(true)` (got false). After the edit: passed (`pnpm test -- test/contract-text.test.ts`).
+
+Criterion 2: `test/contract-text.test.ts` "reads the summary and event names from a Stryker-instrumented contract copy". Passed on base 08ca08aaf before the change (same base run: 1 passed) and passed after the change. It feeds `apiSummary` and `contractOutline` instrumented text with the opening doc comment above Stryker helper functions and a reprinted `defineEvent` call.
+
+Criterion 3: `test/contract-text.test.ts` "ignores only the exported core tier line and the defineEvent name of an importing file". Calls `shouldIgnore` with path shapes: exported `tier = 'core'` declarator gives the tier reason; `export const tier = 'optional'` gives undefined; exported top-level `defineEvent` first string argument in a file importing `defineEvent` gives the event reason; an unexported `defineEvent` call, a call in a file declaring `defineEvent` itself, and an `actionRef` call give undefined. New interface (plugin file absent on base); passes after the change.
+
+Criterion 4: `pnpm test:mutation --mutate extensions/messages/api.ts,extensions/messages/refs.ts,shared/events.ts --testFiles test/api-files.test.ts --ignoreStatic`. `reports/mutation.json` showed `extensions/messages/api.ts:173` StringLiteral `Ignored` with reason `Ultimate reads the core tier line as text`; `extensions/messages/refs.ts:109` StringLiteral (board.sent) `Ignored` with reason `Ultimate reads the contract event names as text`; `shared/events.ts` had 17 mutants and 0 Ignored; no other mutant in the report had either reason.
+
+Criterion 5: temporary `stryker.dryrun.config.mjs` with `{ ...base, vitest: { ...base.vitest, pool: 'forks' } }`; `./node_modules/.bin/stryker run stryker.dryrun.config.mjs --mutate 'extensions/**/*.ts,!**/test/**,!**/e2e/**,!**/*.d.ts' --testFiles test/extension-enablement.test.ts,test/lint-api.test.ts,extensions/onboarding/test/onboarding-flow.test.ts --dryRunOnly --dryRunTimeoutMinutes 30`. Output: `Instrumented 262 source file(s) with 37741 mutant(s)`, `Initial test run succeeded. Ran 24 tests in 28 seconds`, `The dry-run has been completed successfully.` Included the two extension-enablement, two lint-api and one onboarding-flow tests that failed before. Temporary config removed.
+
+Criterion 6: read `data/agents/server/workspace/mutation/nightly.sh` line 31: `MUTATE` has no `!extensions/*/api.ts` and no `!extensions/*/refs.ts`; `bash -n` passes. Read `docs/nightly-mutation.md` "Settings that differ from a branch run": it says "The script changes three things", the exclusion row is gone, and the paragraph names the contract-text ignore plugin (`stryker-contract-ignorer.mjs`) and the included contract files.
+
+Criterion 7: read `src/docs/extensions/core-tier.md`: states the `export const tier = 'core'` line may end with a semicolon (`export const tier = 'core';`), which Stryker's printer adds when it reprints a mutated `api.ts`.
+
+Criterion 8: read `src/docs/testing.md`: the mutation check section (lines 131-135) states the contract-text ignore plugin marks the tier lines of `extensions/*/api.ts` and event names of `extensions/*/refs.ts` as Ignored, leaves core event names in `shared/events.ts` mutable, and keeps the readers free of Stryker's `stryMutAct`/`stryCov` code. The `Ignored` row names `stryker-contract-ignorer.mjs`.
+
+Criterion 9: pending code review.
+
+Checks:
+- `pnpm test -- test/contract-text.test.ts test/api-files.test.ts test/lint-api.test.ts test/extension-enablement.test.ts`: 4 files, 26 tests passed.
+- `pnpm exec vp lint shared/extension-api.ts stryker-contract-ignorer.mjs stryker.config.mjs test/contract-text.test.ts`: 0 warnings, 0 errors.
+- `pnpm exec vp check --no-fmt shared/extension-api.ts test/contract-text.test.ts stryker-contract-ignorer.d.mts`: no warnings, lint or type errors.
+- `node scripts/deps.ts`: 59 extensions, 125 edges, no cycles, core tier depends only on itself.
+- Branch mutation run: `pnpm test:mutation --mutate shared/extension-api.ts:52-56 --testFiles test/contract-text.test.ts --ignoreStatic`: all 3 Regex mutants on line 56 `Ignored` (static); the covering test is `test/contract-text.test.ts` "matches the core tier line with or without the semicolon Stryker adds when it reprints the file". The new `.mjs` plugin is tooling outside the repository mutation scope (the mutation command and nightly `MUTATE` select `.ts` files only).
 <!-- SECTION:NOTES:END -->
