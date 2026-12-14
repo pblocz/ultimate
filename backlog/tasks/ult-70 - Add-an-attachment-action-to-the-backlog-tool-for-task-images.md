@@ -1,10 +1,10 @@
 ---
 id: ULT-70
 title: Add an attachment action to the backlog tool for task images
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-08T21:32:05Z'
-updated_date: '2026-12-14T00:34:53Z'
+updated_date: '2026-12-14T22:43:52Z'
 labels: []
 milestone: m-0
 dependencies: []

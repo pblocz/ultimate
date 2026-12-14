@@ -16,7 +16,7 @@ dependent stays enabled, the host reports the missing provider. It does not enab
 provider automatically. `test/e2e/disable-each.test.ts` checks both cases.
 
 Today's core tier: agent, prompt, coding-tools, conversations, models, documents, notices, secrets, settings,
-extensions, theme, subagents, messages, onboarding (the first run), and sidebar.
+extensions, theme, subagents, messages, and sidebar.
 
 `settings` is the page: one full-screen surface that collects configuration, and nothing else. It is core because a
 person reaches every setting there, and because it imports no extension: each section arrives through its
@@ -39,8 +39,7 @@ extension depending on an optional one. The core layers, lowest first, each depe
 6. extensions and agent. Extensions is the extension list and the project decision, and registers no tool: it is UI over
    settings and project trust. It imports `settings` (the section point) and `secrets` (the secret list and the panel it
    opens).
-7. onboarding and sidebar. Onboarding is the first run: it depends only on models and subagents, and registers no tool.
-   The sidebar is the ordinary conversation list and the sidebar's points; `coding-workflow` adds the project tree, and
+7. sidebar: the ordinary conversation list and the sidebar's points. `coding-workflow` adds the project tree, and
    `supercoordinator` adds the title-bar shortcut.
 
 Where a lower extension needs something a higher one knows, it declares the contract and the higher one fills it:
@@ -64,3 +63,7 @@ none of them.
 (`branch-start`, applied by `lineage` in its forking transaction). It also implements
 `subagents.child-operations` for the legacy child tool routes. Neither caller imports `workspaces`. The points are direct
 calls through the extension API table, not durable events.
+
+`onboarding` is optional and on by default: it supplies the first-run UI (Get ready) and no extension relies on it, so
+a machine can run without it. The extension controls stay in core-tier `extensions`, which turns it back on from the
+Extensions section or with `extensions.enable`.

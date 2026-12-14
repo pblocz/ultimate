@@ -4,7 +4,7 @@ title: A server restart breaks a running script automation
 status: In progress
 assignee: []
 created_date: '2026-12-14T17:24:26Z'
-updated_date: '2026-12-14T20:32:26Z'
+updated_date: '2026-12-14T22:41:54Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -194,4 +194,44 @@ Mutation check (fast suite, --ignoreStatic, changed line ranges): runner.ts 95.5
 - extensions/automations/runner.ts:271:24 Watch {}: same -> 23 passed.
 - extensions/automations/runner.ts:288:13 finally {}: same -> 23 passed.
 - extensions/automations/runner.ts:289:5 finally { ; }: same -> 23 passed.
+
+Review round 1, #226124, range 33114c833..cc6801def: NEEDS CHANGES
+- [P1] Empty or partial exit file read as exit 0, runner.ts:131/208/269: fixed in 18603e822 (wrapper writes exit.tmp and renames; server fallback renames too; outcomeOf accepts only a non-empty integer; fast tests "reads only a complete integer exit file as an exit code" and wrapper script assertion).
+- [P1] SIGKILL to a group id reused after exit, process-group.ts:388/405/423: fixed in 18603e822 (groups derived from the current process table on every scan; a group with no live member is not in groups; test "never sends KILL to a group another process took after the group exited").
+- [P1] Reparented descendant missed, process-group.ts:390/413-425: fixed in 18603e822 (Linux processTable carries session id; descendants keep the wrapper session across reparenting; table without sessions keeps known pids and their children; tests "stops a descendant that changed parent between scans, through the session it kept" and "finds a deep descendant in the first scan, before its tree exits").
+- [P1] Reload keeps old automations.processes Map while head expects Runtime: fixed in 18603e822 (new resource key automations.runtime; test "keeps its state out of the old process map a reload left in the resources").
+- [P2] Pause/delete during a pending launch: fixed in 18603e822 (startCommand registers the live entry before file work and checks stopped after preparation and environment; test "starts nothing when its run is stopped while its files are prepared"; pause and delete both go through stopCommand).
+- [P2] Exit file overriding an adopted stop: fixed in 18603e822 (stopTree returns whether it signalled; stopCommand settles stopped only when it did; watcher waits while a stop is in flight; tests "records a stopped adopted run as stopped even when its command wrote its exit code", "keeps the exit code of an adopted command that ended before its stop signalled anything", "keeps the exit code of a paused run with no pid file when its exit file exists").
+- [P2] fauxServer integration check shared the OS process: fixed in 18603e822 (new test/e2e/automations-command.test.ts launches two real server processes with supervisor-helpers; the first exits while the command runs, the command stays alive, the second adopts it and records done exit 5 with its output; the fauxServer restart case was removed from extensions/automations/test/e2e/command.test.ts).
+- [P2] Mutation and base evidence for the tip: fixed in 18603e822 (mutation rerun on the final tip: runner.ts 96.18% 119 killed 7 timeout 5 survived 0 no coverage; process-group.ts 97.89% 180 killed 6 timeout 4 survived 0 no coverage; the 9 surviving mutants were each applied by hand and the relevant fast tests passed, recorded in the commit message; base probe over old stopGroup printed BASE_STOP_GROUP_SIGNALS [{"group":10,"signal":"SIGTERM"}], showing only the leader group is signalled on base; regression tests still pass unchanged on base 33114c833).
+- [P3] First fd leaked if the second open fails, process-group.ts:229-234: fixed in 18603e822 (fds pushed inside try as each open succeeds).
+- Decision not approved (pid without start time): resolved in 18603e822 by requiring a matching pid.start for adoption and recorded stops; "adopts a command with no recorded start time" becomes "does not adopt a command with no recorded start time".
+
+Drift added in 18603e822: the real two-process integration check lives in test/e2e/automations-command.test.ts, outside the task Files list, because the task's e2e fixture (fauxServer) shares the OS process and cannot prove a real restart; the extension command e2e test keeps its other three cases. No scope change.
+
+Review follow-up round 2, #226124, range 18603e822..fb0a1d111 (whole range reviewed 33114c833..fb0a1d111): NEEDS CHANGES on 18603e822, fixed in fb0a1d111.
+- [P1] macOS scan trusted retained pids without identity: fixed in fb0a1d111 (Darwin processTable carries ps lstart; fallback membership requires the recorded start time; root start from pid file or first scan; tests "does not signal a reused pid whose start time differs, without sessions", "does not accept a reused root pid with another start time", "does not accept a root row with another start time when the first scan missed it", "keeps a known descendant after its parent exits while its start time matches", "does not accept a root row from another session").
+- [P1] stop could skip a fresh scan and miss a new-session child: fixed in fb0a1d111 (any row with a parent in the tree is included even with another session; after groups look empty the scan repeats before returning; tests "stops a worker that starts in the session after its parent exits", "stops a worker found by the re-scan that ignores SIGTERM", "stops a descendant that started its own session while its parent is in the tree").
+- [P2] attempted signal counted as delivered: fixed in fb0a1d111 (send returns whether process.kill succeeded; sent only on delivery; the emptied-group test now expects false).
+- [P2] two-process test could pass without live adoption: fixed in fb0a1d111 (command waits for $AUTOMATION_STATE/go; test checks command pid alive after first exit, second server sees the run running, then releases and checks done exit 5 + output; alive() replaces negated toThrow with message).
+- [P2] wrapper depended on PATH for mv: fixed in fb0a1d111 (/bin/mv by absolute path; e2e test "keeps the exit code when the server PATH has no mv command").
+- [P2] static mutant names and watcher cleanup evidence: fixed in fb0a1d111 (commit message names the covering test for each ignored static mutant; test "watches an adopted run again after its watcher fails").
+- Final-tip mutation: runner.ts 97.71% (120 killed, 8 timeout, 3 survived, 0 no coverage); process-group.ts 97.90% (228 killed, 5 timeout, 5 survived, 0 no coverage); 8 survivors applied by hand with passing fast tests; timeouts triaged.
+Drift: none beyond the real-process e2e file already recorded.
+
+Review follow-up round 3, #226124, range fb0a1d111..f73702016 (whole range 33114c833..f73702016): NEEDS CHANGES on fb0a1d111, fixed in f73702016.
+- [P1] Linux child in another session lost after parent exits: fixed in f73702016 (Linux processTable carries start field 22; stopTree anchors known members by start before the session check; test "keeps a descendant in another session after its parent exits and it ignores SIGTERM").
+- [P1] macOS start time format mismatch (Dec  7): fixed in f73702016 (Darwin processTable keeps internal spacing, trims only ends; test "reads the Darwin process table from ps" with padded day, extra spaces, missing start, junk prefix).
+- [P2] detached command could wait forever on failed test: fixed in f73702016 (bounded 75 x 0.2 s wait; test releases in finally).
+- [P2] deadline >= mutation not equivalent: fixed in f73702016 (tests "escalates to SIGKILL at the exact TERM deadline" and "sends no SIGTERM to a worker announced after the TERM deadline"; also "keeps the root pid when the table gives its start time only on a later scan").
+Evidence: fast 142 tests, check pass, e2e 5 tests; mutation runner.ts 97.71% (3 survivors, 8 timeout), process-group.ts 98.44% (4 survivors, 7 timeout, 0 no coverage); 7 survivors hand-applied with passing tests (runner 148/258/263, process-group 57 regex two variants, 473 force two variants).
+
+Review follow-up round 4, #226124, range f73702016..78db9b067 (whole range 33114c833..78db9b067): NEEDS CHANGES on f73702016, fixed in 78db9b067.
+- [P1] session id alone accepted a reused session: fixed in 78db9b067 (Linux processTable start uses identify format boot:ticks; a session row requires a verified root or known member anchoring session pid in the same scan, or a parent in the tree; new session reuse rejected; tests "does not accept an unverified session when the root row is from another session", "does not accept a new session that reuses the session id while the descendant lives", "keeps waiting for a worker found by the re-scan that ignores SIGTERM", "keeps the root pid when the table has no row for it on the first scan").
+- [P2] e2e checkpoint expiry indistinguishable and short: fixed in 78db9b067 (wait up to 350 x 0.2 s; expiry exits 9 with "expired" vs release exit 5 "done"; release reports errors on normal path and is best-effort in finally).
+Evidence: fast 145 tests, check pass, e2e 5 tests; mutation runner.ts 97.71% (3 survivors, 8 timeout), process-group.ts 98.53% (4 survivors, 7 timeout, 0 no coverage); 7 survivors hand-applied with passing tests (runner 148/258/263; process-group 57 regex two variants, 484 force two variants).
+
+Review follow-up round 5, #226124, range 78db9b067..cc14b6c64 (whole range 33114c833..cc14b6c64): NEEDS CHANGES on 78db9b067, fixed in cc14b6c64.
+- [P1] worker remaining after parent exit escaped when session id alone was untrusted: fixed in cc14b6c64 (session ownership survives across scans once verified, ends on a root pid/session row with another start time or a scan with no session member; tests "stops a worker that starts in the session after its parent exits", "stops a worker found by the re-scan that ignores SIGTERM", "ends session ownership when only processes of another session remain", "ends session ownership once the session has no member in a scan", "keeps session ownership when the root pid appears in another session", "keeps session ownership when the root row has no start in a later scan", "does not accept a new session that reuses the session id while the descendant lives").
+Evidence: fast 148 tests, check pass, e2e 5 tests; mutation runner.ts 97.71% (3 survivors, 8 timeout), process-group.ts 98.36% (5 survivors, 5 timeout, 0 no coverage); 8 survivors hand-applied with passing tests.
 <!-- SECTION:NOTES:END -->
