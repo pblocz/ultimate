@@ -1,10 +1,10 @@
 ---
 id: ULT-19
 title: Preview a file when you click its path in a conversation
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-05T23:31:41Z'
-updated_date: '2026-12-14T01:17:53Z'
+updated_date: '2026-12-14T03:26:00Z'
 labels:
   - feature
   - ui
