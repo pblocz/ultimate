@@ -42,7 +42,12 @@ export const OldShape = defineDoc<{ next: number; automations: Record<string, Js
   initial: () => ({ next: 1, automations: {} }),
 })
 
-export async function fixture() {
+/** Wait on the test's fake timers: the clock a fake process runner paces its checks with. */
+export const fakeClock = {
+  sleep: (ms: number) => new Promise<void>((resolve) => void setTimeout(resolve, ms)),
+}
+
+export async function fixture(config: { resources?: Record<string, unknown> } = {}) {
   const provided = new Map<string, unknown>()
   const root = await temp('ultimate-automations-')
   const userHome = await temp()
@@ -96,7 +101,8 @@ export async function fixture() {
       ],
     }),
   )
-  const resources = new Map<string, unknown>()
+  const resources = new Map<string, unknown>(Object.entries(config.resources ?? {}))
+  const closes: (() => Promise<void>)[] = []
   const host = {
     ...prepared,
     // The temporary clone has no extensions folder.
@@ -109,7 +115,7 @@ export async function fixture() {
     notice: (message: string) => void notices.push(message),
     onOpen: (callback: () => Promise<void>) => void onOpens.push(callback),
     onRelease: () => {},
-    onClose: () => {},
+    onClose: (callback: () => Promise<void>) => void closes.push(callback),
     projectSetup: async () => ({ decision: false }),
     harness: () => opened.harness,
     metadata: Metadata,
@@ -183,19 +189,18 @@ export async function fixture() {
     emit: async (name: string, data: JsonValue) =>
       opened.harness.commit((tx) => host.emit(tx, defineEvent(name), data), context),
     async reopen() {
-      if (hosts.includes(opened)) {
-        await opened.close()
-        hosts.splice(hosts.indexOf(opened), 1)
-      }
+      if (hosts.includes(opened)) await shut()
       opened = await prepared.open()
       hosts.push(opened)
       for (const callback of onOpens) await callback()
       await events.start()
     },
-    async close() {
-      await opened.close()
-      hosts.splice(hosts.indexOf(opened), 1)
-    },
+    close: shut,
+  }
+  async function shut() {
+    for (const callback of closes) await callback()
+    await opened.close()
+    hosts.splice(hosts.indexOf(opened), 1)
   }
 }
 export type Fixture = Awaited<ReturnType<typeof fixture>>

@@ -162,12 +162,12 @@ function pidOf(text: string) {
   return Number(text.trim())
 }
 
-it('settles a command a restart interrupted, and keeps one that finished', async () => {
+it('adopts a command still running across a restart, and keeps one that finished', async () => {
   const f = await fixture()
   const running = (await f.invoke('create', {
-    name: 'Interrupted',
+    name: 'Adopted',
     trigger: { kind: 'schedule', every: '1d' },
-    action: { kind: 'script', command: 'echo started; sleep 60; echo done' },
+    action: { kind: 'script', command: 'echo started; sleep 4; echo done; exit 5' },
   })) as Automation
   const finished = (await f.invoke('create', {
     name: 'Finished',
@@ -175,32 +175,33 @@ it('settles a command a restart interrupted, and keeps one that finished', async
     action: { kind: 'script', command: 'echo done; exit 4' },
   })) as Automation
   await f.invoke('run', { id: running.id })
+  const live = last(await f.record(running.id))
+  expect(live.outcome).toBe('running')
+  await until(
+    async () => (await output(f.runFolder(running.id, live.id))).includes('started'),
+    10_000,
+  )
   await f.invoke('run', { id: finished.id })
   await until(async () => (await f.record(finished.id)).runs.at(-1)?.outcome === 'done', 10_000)
   const kept = last(await f.record(finished.id))
-  const live = last(await f.record(running.id))
-  const pid = pidOf(await readFile(join(f.runFolder(running.id, live.id), 'pid'), 'utf8'))
   const app = await f.restart()
-  await until(
-    async () =>
-      (await app.harness.snapshot(Automations, context))!.automations[running.id].runs.at(-1)
-        ?.outcome === 'failed',
-    20_000,
-  )
+  // The adopted command keeps going and its output after the restart reaches output.log.
+  await until(async () => {
+    const record = (await app.harness.snapshot(Automations, context))!.automations[running.id]
+    return record.runs.at(-1)?.outcome !== 'running'
+  }, 20_000)
   const after = (await app.harness.snapshot(Automations, context))!
   expect(after.automations[running.id].runs.at(-1)).toMatchObject({
-    outcome: 'failed',
-    reason: 'stopped when the server restarted',
+    id: live.id,
+    outcome: 'done',
+    exitCode: 5,
   })
+  expect(after.automations[running.id].runs.at(-1)?.output).toContain('started')
+  expect(after.automations[running.id].runs.at(-1)?.output).toContain('done')
   expect(after.automations[finished.id].runs.at(-1)).toMatchObject({
     id: kept.id,
     outcome: 'done',
     exitCode: 4,
   })
   expect(after.automations[finished.id].runs.at(-1)?.output).toContain('done')
-  // The interrupted command has no process left.
-  await until(async () => !alive(pid), 10_000)
-  expect(alive(pid)).toBe(false)
-  // A run folder it settled keeps its own output.
-  expect(await output(f.runFolder(running.id, live.id))).toContain('started')
 })

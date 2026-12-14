@@ -76,7 +76,7 @@ A provider's parts:
 - `describe(args)`: the row's words.
 - Trigger: `next(args, after, previous)` gives the next fire, or `undefined` when it has none left; `matches(args, event)` says whether an event is this trigger's fire.
 - Condition: `refuse({args, automation, now})` returns the reason to skip, or `undefined`.
-- Action: `fire(context)` does one fire. It returns a patch for the run now, or `running` and settles later through `context.settle`. `stop(context)` stops a run that is still going, which `pause` and `delete` call; without it the engine leaves that work alone. `recover(context)` settles a run that a restart interrupted.
+- Action: `fire(context)` does one fire. It returns a patch for the run now, or `running` and settles later through `context.settle`. `stop(context)` stops a run that is still going, whether this server started it or adopted it, which `pause` and `delete` call; without it the engine leaves that work alone. `recover(context)` adopts or settles a run a restart left: it returns a patch to settle the run now, or nothing to leave it `running` for its work to settle later.
 - `verify(args)`: optional; checks that need the host, such as a conversation that exists.
 
 `fire` gets the fire's `tx` and `ctx`, so everything it changes commits with the fire. A durable task it creates in that `tx` may take longer than the fire. Work outside the transaction goes in `context.after(work)` and runs once the fire commits.
@@ -97,9 +97,11 @@ The `script` action runs its command to completion, one copy per fire.
 ```
 
 - The command starts through `/bin/sh -c` in the automation's folder, in its own process group, with `AUTOMATION_ID`, `AUTOMATION_STATE` and only the named secrets from Secrets. A record never holds a secret value.
-- The wrapper writes the exit code to `exit` itself, so the outcome survives a crash of this server.
-- A run that is still going when the server starts again is stopped and recorded `failed` with the reason `stopped when the server restarted`. A run that wrote its exit code keeps its code and output, and does not start again.
-- `pause` and `delete` stop a command that is still running, and record it `failed` with the reason `stopped`.
+- The command's stdout and stderr go straight to `output.log`, not through a pipe to the server. Its output is therefore on disk while it runs and does not depend on the server that started it.
+- The command runs in a subshell, so its own `exit` still lets the wrapper write its code to `exit`; the wrapper writes the exit code on every end. The outcome survives a crash of this server.
+- A command continues when the server restarts, and the next server adopts it: while the `pid` file names the same live process (its start time in `pid.start` matches), the run stays `running` and settles with the command's real exit code and output when the command ends. Long-running work is not lost by a restart, and no second copy of the command starts.
+- A run that wrote `exit` before the restart keeps its code and output, and does not start again. A run whose command is gone without an `exit` file is recorded `failed` with the reason `the command ended without an exit code`.
+- `pause` and `delete` stop the whole command: its own process group and every descendant's group, such as the group GNU `timeout` starts for its command. A run this server started and a run it adopted are both stopped. `pause` records the run `failed` with the reason `stopped`; `delete` removes the automation record.
 - A non-zero exit is recorded as `done` with its code: the command finished, and its check said no.
 
 ## The service and the tool

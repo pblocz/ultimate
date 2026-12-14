@@ -1,15 +1,85 @@
 // fast-test-reason: child_process inspection is mocked; no subprocesses are started.
 import childProcess from 'node:child_process'
+import { EventEmitter } from 'node:events'
+import { existsSync, fstatSync, readFileSync, writeFileSync, writeSync } from 'node:fs'
+import { rm, writeFile } from 'node:fs/promises'
 import { syncBuiltinESMExports } from 'node:module'
+import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
-import { groupAlive, groupTarget } from '../lib/process-group.ts'
+import {
+  groupAlive,
+  groupTarget,
+  handshake,
+  identify,
+  realClock,
+  spawnOutputGroup,
+  stopTree,
+} from '../lib/process-group.ts'
+import type { Clock, ProcessRow, StartedGroup } from '../lib/process-group.ts'
+import { removeTemp, temp, until } from './helpers.ts'
+
+/** A clock on the test's fake timers. */
+const clock: Clock = { sleep: (ms) => new Promise((resolve) => void setTimeout(resolve, ms)) }
+
+/** Advance the fake clock until `work` settles. */
+async function settleWithClock<T>(work: Promise<T>): Promise<T> {
+  let done = false
+  let result: T | undefined
+  let failure: unknown
+  void work.then(
+    (value) => {
+      result = value
+      done = true
+    },
+    (error: unknown) => {
+      failure = error
+      done = true
+    },
+  )
+  await until(() => done, 5000, () => vi.advanceTimersByTimeAsync(20))
+  if (failure !== undefined) throw failure
+  return result as T
+}
 
 const platform = process.platform
 afterEach(() => {
   Object.defineProperty(process, 'platform', { value: platform })
+  vi.useRealTimers()
   vi.restoreAllMocks()
   syncBuiltinESMExports()
 })
+
+/** A group the fake `process.kill` knows, with the signals it was sent. */
+type Signal = { group: number; signal: string }
+
+/** What `kill` does for a signal at or above zero: here a delivered signal is recorded. */
+function recorder(alive: Set<number>, attempts: Signal[], onSignal?: (item: Signal) => void) {
+  return ((target: number, signal?: string | number) => {
+    const group = -target
+    if (signal === 0) {
+      if (alive.has(group)) return true
+      throw Object.assign(new Error('ESRCH'), { code: 'ESRCH' })
+    }
+    const item = { group, signal: String(signal) }
+    attempts.push(item)
+    if (!alive.has(group)) throw Object.assign(new Error('ESRCH'), { code: 'ESRCH' })
+    onSignal?.(item)
+    return true
+  }) as typeof process.kill
+}
+
+/** A leader this process started: unreaped until its test says otherwise. */
+function leaderOf(
+  pid: number,
+  status: { exitCode: number | null; signalCode: NodeJS.Signals | null },
+  ended: Promise<boolean> = Promise.resolve(true),
+) {
+  return {
+    child: { pid, ...status },
+    ended,
+    closed: Promise.resolve(),
+  } as unknown as StartedGroup
+}
 
 // #562356: a test's fake Claude Code child had pid 1, and a group kill of -1 ended the user's desktop session.
 // test/no-group-signals.ts already keeps this file from signalling anything real.
@@ -36,5 +106,358 @@ it('recognizes Darwin zombies beside unrelated unknown states without hiding a t
 
     inspect.mockReturnValue(`  999 Z\n   42 ${state}\n`)
     expect(() => groupAlive(42)).toThrow(denied)
+  }
+})
+
+it('writes a file-output group straight to its files and closes them', async () => {
+  const dir = await temp()
+  try {
+    const stdout = join(dir, 'stdout.log')
+    const stderr = join(dir, 'stderr.log')
+    const pidFile = join(dir, 'pid')
+    writeFileSync(stdout, 'before\n')
+    writeFileSync(stderr, '')
+    const fake = Object.assign(new EventEmitter(), {
+      pid: process.pid,
+      stdin: Object.assign(new EventEmitter(), { end: () => {} }),
+    })
+    let fds: number[] = []
+    const spawn = vi.spyOn(childProcess, 'spawn').mockImplementation(((
+      _program: string,
+      _args: string[],
+      options: { stdio: (string | number)[] },
+    ) => {
+      const [out, err] = options.stdio.slice(1) as number[]
+      writeSync(out, 'out\n')
+      writeSync(err, 'err\n')
+      fds = [out, err]
+      return fake
+    }) as never)
+    syncBuiltinESMExports()
+    const group = spawnOutputGroup('/bin/sh', ['-c', 'echo hi'], {
+      cwd: dir,
+      pidFile,
+      output: { stdout, stderr },
+    })
+    expect(group.child).toBe(fake)
+    expect(spawn).toHaveBeenCalledWith(
+      '/bin/sh',
+      ['-c', handshake, '/bin/sh', '-c', 'echo hi'],
+      expect.objectContaining({
+        cwd: dir,
+        detached: true,
+        stdio: ['pipe', expect.any(Number), expect.any(Number)],
+      }),
+    )
+    expect(readFileSync(stdout, 'utf8')).toBe('before\nout\n')
+    expect(readFileSync(stderr, 'utf8')).toBe('err\n')
+    expect(readFileSync(pidFile, 'utf8')).toBe(`${process.pid}\n`)
+    expect(readFileSync(`${pidFile}.start`, 'utf8')).toBe(`${identify(process.pid)}\n`)
+    expect(() => fstatSync(fds[0])).toThrow('EBADF')
+    expect(() => fstatSync(fds[1])).toThrow('EBADF')
+  } finally {
+    await removeTemp(dir)
+  }
+})
+
+it('stops every group a command tree leads and leaves unrelated groups alone', async () => {
+  vi.useFakeTimers()
+  // The wrapper leads group 10; `timeout` leads group 11 under it; a grandchild is in group 12; a second child
+  // leads group 13; group 15 has no group of its own; group 20 is unrelated.
+  const rows: ProcessRow[] = [
+    { pid: 10, ppid: 1, pgid: 10 },
+    { pid: 11, ppid: 10, pgid: 11 },
+    { pid: 12, ppid: 11, pgid: 12 },
+    { pid: 13, ppid: 10, pgid: 13 },
+    { pid: 15, ppid: 10, pgid: 0 },
+    { pid: 16, ppid: 10, pgid: 1 },
+    { pid: 20, ppid: 1, pgid: 20 },
+  ]
+  const alive = new Set([10, 11, 12, 13, 20])
+  const attempts: Signal[] = []
+  let scans = 0
+  vi.spyOn(process, 'kill').mockImplementation(
+    recorder(alive, attempts, ({ group, signal }) => {
+      if (signal !== 'SIGTERM') throw new Error(`Unexpected ${signal} for group ${group}`)
+      const delay = group === 12 ? 400 : 100
+      setTimeout(() => alive.delete(group), delay)
+    }),
+  )
+  const leader = leaderOf(10, { exitCode: null, signalCode: null })
+  let settled: string | undefined
+  const stopping = stopTree(10, {
+    leader,
+    grace: 1000,
+    clock,
+    table: () => {
+      scans++
+      // A descendant starts after the first scan: a later scan must find it and stop its group too.
+      if (scans === 3 && !rows.some((row) => row.pid === 14)) {
+        rows.push({ pid: 14, ppid: 10, pgid: 14 })
+        alive.add(14)
+      }
+      return rows
+    },
+  }).then(
+    () => (settled = 'stopped'),
+    (error: Error) => (settled = error.message),
+  )
+  // Every group of the tree gets SIGTERM before any clock moves.
+  expect(attempts.map((item) => item.group).toSorted((a, b) => a - b)).toEqual([10, 11, 12, 13])
+  await vi.advanceTimersByTimeAsync(150)
+  // Groups 10, 11, 13 and 14 are gone, but group 12 still runs: the stop waits for it.
+  expect(settled).toBeUndefined()
+  await vi.advanceTimersByTimeAsync(300)
+  await stopping
+  expect(settled).toBe('stopped')
+  expect(attempts.map((item) => item.group).toSorted((a, b) => a - b)).toEqual([10, 11, 12, 13, 14])
+  expect(attempts.every((item) => item.signal === 'SIGTERM')).toBe(true)
+  expect(attempts.some((item) => item.group === 20)).toBe(false)
+  expect(alive.has(20)).toBe(true)
+  for (const group of [10, 11, 12, 13, 14]) expect(alive.has(group)).toBe(false)
+})
+
+it('sends SIGKILL to a group that ignores SIGTERM, and rejects when a group survives', async () => {
+  vi.useFakeTimers()
+  const alive = new Set([10, 11])
+  const attempts: Signal[] = []
+  let stubborn = false
+  vi.spyOn(process, 'kill').mockImplementation(
+    recorder(alive, attempts, ({ group, signal }) => {
+      if (signal === 'SIGKILL' && !stubborn) setTimeout(() => alive.delete(group), 40)
+    }),
+  )
+  const rows: ProcessRow[] = [
+    { pid: 10, ppid: 1, pgid: 10 },
+    { pid: 11, ppid: 10, pgid: 11 },
+  ]
+  const leader = leaderOf(10, { exitCode: null, signalCode: null })
+  let settled: string | undefined
+  const began = Date.now()
+  const stopping = stopTree(10, { leader, table: () => rows, grace: 100, clock }).then(
+    () => (settled = 'stopped'),
+    (error: Error) => (settled = error.message),
+  )
+  await vi.advanceTimersByTimeAsync(400)
+  await stopping
+  expect(settled).toBe('stopped')
+  expect(attempts.filter((item) => item.signal === 'SIGTERM').map((item) => item.group)).toEqual([
+    10, 11,
+  ])
+  expect(attempts.filter((item) => item.signal === 'SIGKILL').map((item) => item.group)).toEqual([
+    10, 11,
+  ])
+  expect(Date.now() - began).toBeGreaterThanOrEqual(100)
+
+  // A group that ignores both signals: the stop rejects once the KILL grace passes.
+  attempts.length = 0
+  alive.add(10)
+  stubborn = true
+  const stubbornStop = stopTree(10, {
+    leader,
+    table: () => [{ pid: 10, ppid: 1, pgid: 10 }],
+    grace: 50,
+    clock,
+  }).then(
+    () => 'stopped',
+    (error: Error) => error.message,
+  )
+  const second = Date.now()
+  await vi.advanceTimersByTimeAsync(4000)
+  expect(await stubbornStop).toBe('Process group 10 did not exit')
+  expect(Date.now() - second).toBeGreaterThanOrEqual(3050)
+  expect(attempts.map((item) => item.signal)).toEqual(['SIGTERM', 'SIGKILL'])
+})
+
+it('scans the tree again before KILL, for a descendant a late scan finds', async () => {
+  vi.useFakeTimers()
+  const rows: ProcessRow[] = [
+    { pid: 10, ppid: 1, pgid: 10 },
+    { pid: 11, ppid: 10, pgid: 11 },
+  ]
+  const alive = new Set([10, 11])
+  const attempts: Signal[] = []
+  let scans = 0
+  vi.spyOn(process, 'kill').mockImplementation(
+    recorder(alive, attempts, ({ group, signal }) => {
+      setTimeout(() => alive.delete(group), signal === 'SIGKILL' ? 40 : 100)
+    }),
+  )
+  const leader = leaderOf(10, { exitCode: null, signalCode: null })
+  const stopping = stopTree(10, {
+    leader,
+    grace: 0,
+    clock,
+    table: () => {
+      scans++
+      if (scans === 2) {
+        rows.push({ pid: 12, ppid: 10, pgid: 12 })
+        alive.add(12)
+      }
+      return rows
+    },
+  })
+  await vi.advanceTimersByTimeAsync(200)
+  await stopping
+  expect(attempts.filter((item) => item.signal === 'SIGKILL').map((item) => item.group).toSorted((a, b) => a - b)).toEqual([10, 11, 12])
+  expect(alive.has(12)).toBe(false)
+})
+
+it('returns without signalling when the leader it started is already reaped', async () => {
+  const attempts: Signal[] = []
+  vi.spyOn(process, 'kill').mockImplementation(recorder(new Set(), attempts))
+  const rows: ProcessRow[] = [
+    { pid: 10, ppid: 1, pgid: 10 },
+    { pid: 11, ppid: 10, pgid: 11 },
+  ]
+  for (const status of [
+    { exitCode: 0, signalCode: null },
+    { exitCode: null, signalCode: 'SIGTERM' as const },
+  ]) {
+    await stopTree(10, {
+      leader: leaderOf(10, status),
+      table: () => rows,
+      grace: 10,
+    })
+  }
+  expect(attempts).toEqual([])
+})
+
+it('awaits a reaped leader group and reports one left behind', async () => {
+  vi.useFakeTimers()
+  const alive = new Set([10])
+  vi.spyOn(process, 'kill').mockImplementation(recorder(alive, []))
+  const reaped = (ended: Promise<boolean>) =>
+    leaderOf(10, { exitCode: 0, signalCode: null }, ended)
+  await expect(
+    stopTree(10, { leader: reaped(Promise.resolve(false)), table: () => [], grace: 10, clock }),
+  ).rejects.toThrow('Process group 10 did not exit')
+  alive.delete(10)
+  await stopTree(10, {
+    leader: reaped(Promise.resolve(false)),
+    table: () => [],
+    grace: 10,
+    clock,
+  })
+
+  // A group whose `ended` never settles: the wait uses the grace, then reports what remains.
+  alive.add(10)
+  const began = Date.now()
+  let settled: string | undefined
+  let settledAt = 0
+  const stopping = stopTree(10, {
+    leader: reaped(new Promise<boolean>(() => {})),
+    table: () => [],
+    grace: 10,
+    clock,
+  }).then(
+    () => {
+      settled = 'returned'
+      settledAt = Date.now()
+    },
+    (error: Error) => {
+      settled = error.message
+      settledAt = Date.now()
+    },
+  )
+  await vi.advanceTimersByTimeAsync(5000)
+  await stopping
+  expect(settled).toBe('Process group 10 did not exit')
+  expect(settledAt - began).toBeGreaterThanOrEqual(3500)
+})
+
+it('cancels a real clock wait when its signal aborts', async () => {
+  vi.useFakeTimers()
+  const controller = new AbortController()
+  let state = 'waiting'
+  const waiting = realClock.sleep(1000, controller.signal).then(
+    () => void (state = 'done'),
+    () => void (state = 'aborted'),
+  )
+  controller.abort()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(state).toBe('aborted')
+  await vi.advanceTimersByTimeAsync(1000)
+  await waiting
+})
+
+it('stops a recorded tree only when its pid file names that same live process', async () => {
+  vi.useFakeTimers()
+  const dir = await temp()
+  try {
+    const attempts: Signal[] = []
+    const alive = new Set<number>()
+    let rewrite = false
+    let rewriteFile = ''
+    vi.spyOn(process, 'kill').mockImplementation(
+      recorder(alive, attempts, ({ group, signal }) => {
+        if (signal === 'SIGTERM') {
+          if (rewrite) writeFileSync(rewriteFile, '54321\n')
+          setTimeout(() => alive.delete(group), 20)
+        }
+      }),
+    )
+    const rows: ProcessRow[] = [{ pid: process.pid, ppid: 1, pgid: process.pid }]
+    const pidFile = join(dir, 'pid')
+    const startFile = `${pidFile}.start`
+    const grace = 100
+    // Without a pid file, the tree is not ours.
+    await stopTree(process.pid, { table: () => rows, grace, clock })
+    // A pid file that names another pid, a missing file, or another start time: nothing is signalled.
+    await writeFile(pidFile, '12345\n')
+    await writeFile(startFile, `${identify(process.pid)}\n`)
+    await stopTree(process.pid, { pidFile, table: () => rows, grace, clock })
+    await writeFile(pidFile, `${process.pid}\n`)
+    await writeFile(startFile, 'another boot\n')
+    await stopTree(process.pid, { pidFile, table: () => rows, grace, clock })
+    await rm(pidFile)
+    await stopTree(process.pid, { pidFile, table: () => rows, grace, clock })
+    await rm(startFile)
+    // A pid file without its start time counts only while its pid leads a living group.
+    await writeFile(pidFile, `${process.pid}\n`)
+    await stopTree(process.pid, { pidFile, table: () => rows, grace, clock })
+    alive.add(999_999)
+    await writeFile(pidFile, '999999\n')
+    await stopTree(999_999, { pidFile, table: () => rows, grace, clock })
+    expect(attempts).toEqual([])
+
+    // The pid file names our pid with no start time and the group lives: the tree is ours.
+    alive.add(process.pid)
+    alive.add(99)
+    rows.push({ pid: 99, ppid: process.pid, pgid: 99 })
+    await writeFile(pidFile, `${process.pid}\n`)
+    const fallback = stopTree(process.pid, { pidFile, table: () => rows, grace, clock })
+    await settleWithClock(fallback)
+    expect(attempts).toEqual([
+      { group: process.pid, signal: 'SIGTERM' },
+      { group: 99, signal: 'SIGTERM' },
+    ])
+    expect(existsSync(pidFile)).toBe(false)
+    expect(existsSync(startFile)).toBe(false)
+
+    // A matching start time is ours even when the group has emptied by then.
+    attempts.length = 0
+    alive.clear()
+    rows.splice(1)
+    await writeFile(pidFile, `${process.pid}\n`)
+    await writeFile(startFile, `${identify(process.pid)}\n`)
+    await stopTree(process.pid, { pidFile, table: () => rows, grace, clock })
+    expect(attempts).toEqual([{ group: process.pid, signal: 'SIGTERM' }])
+    expect(existsSync(pidFile)).toBe(false)
+    expect(existsSync(startFile)).toBe(false)
+
+    // A pid file another process rewrote while this one stopped the tree is left alone.
+    attempts.length = 0
+    alive.add(process.pid)
+    await writeFile(pidFile, `${process.pid}\n`)
+    await writeFile(startFile, `${identify(process.pid)}\n`)
+    rewrite = true
+    rewriteFile = pidFile
+    const rewritten = stopTree(process.pid, { pidFile, table: () => rows, grace, clock })
+    await settleWithClock(rewritten)
+    expect(readFileSync(pidFile, 'utf8')).toBe('54321\n')
+    expect(existsSync(startFile)).toBe(true)
+  } finally {
+    await removeTemp(dir)
   }
 })

@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process'
-import type { ChildProcessByStdio, SpawnOptions } from 'node:child_process'
-import { readFileSync, writeFileSync } from 'node:fs'
+import type { ChildProcess, ChildProcessByStdio, SpawnOptions } from 'node:child_process'
+import { closeSync, openSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import { constants as osConstants } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -12,10 +12,16 @@ export const handshake = 'read -r _ || exit 1; exec "$0" "$@"'
 
 export type GroupProcess = ChildProcessByStdio<Writable, Readable, Readable>
 /**
- * A process group this process started. `ended` resolves once the leader has exited and nothing of its group is left:
- * `true`, or `false` when a member survived KILL. `closed` resolves when its output pipes have closed.
+ * A process group this process started: the leader's child process and the end of its group: `true`, or `false` when
+ * a member survived KILL. `closed` resolves when its output pipes have closed.
  */
 export type Group = { child: GroupProcess; ended: Promise<boolean>; closed: Promise<void> }
+/**
+ * What a started group gives its owner. A group whose output goes straight to files has no output pipes to read.
+ * `ended` resolves once the leader has exited and nothing of its group is left: `true`, or `false` when a member
+ * survived KILL. `closed` resolves when its output pipes, if any, have closed.
+ */
+export type StartedGroup = { child: ChildProcess; ended: Promise<boolean>; closed: Promise<void> }
 
 /**
  * Signalling a group needs positive evidence that it is ours: its leader not yet reaped by this process, or a pid file
@@ -33,6 +39,44 @@ export type Group = { child: GroupProcess; ended: Promise<boolean>; closed: Prom
 export function groupTarget(pid: number) {
   if (!Number.isSafeInteger(pid) || pid <= 1) throw new Error(`Not a process group: ${pid}`)
   return -pid
+}
+
+/** One process of the host's table: its pid, its parent and the process group it belongs to. */
+export type ProcessRow = { pid: number; ppid: number; pgid: number }
+
+/**
+ * Every process of this host: `/proc` on Linux, `ps` on Darwin. A process that ends while the table is read is left
+ * out.
+ */
+export function processTable(): ProcessRow[] {
+  if (process.platform === 'darwin') {
+    const output = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,pgid='], { encoding: 'utf8' })
+    const rows: ProcessRow[] = []
+    for (const line of output.split('\n')) {
+      const [pid, ppid, pgid] = line.trim().split(/\s+/).map(Number)
+      if (!pid || !Number.isFinite(ppid) || !Number.isFinite(pgid)) continue
+      rows.push({ pid, ppid, pgid })
+    }
+    return rows
+  }
+  const rows: ProcessRow[] = []
+  for (const name of readdirSync('/proc')) {
+    if (!/^\d+$/.test(name)) continue
+    let stat: string
+    try {
+      stat = readFileSync(`/proc/${name}/stat`, 'utf8')
+    } catch {
+      // The process ended between the listing and the read.
+      continue
+    }
+    // Field 2 is the name, in parentheses and possibly with spaces; fields 3 to 5 are the state, ppid and pgid.
+    const rest = stat.slice(stat.lastIndexOf(')') + 2).split(' ')
+    const ppid = Number(rest[1])
+    const pgid = Number(rest[2])
+    if (Number.isFinite(ppid) && Number.isFinite(pgid))
+      rows.push({ pid: Number(name), ppid, pgid })
+  }
+  return rows
 }
 
 /** Who process `pid` is, the same on every read while it lives (its start time), or undefined once it is gone. */
@@ -120,12 +164,19 @@ function send(pid: number, name: NodeJS.Signals) {
   }
 }
 
+/** A wait on a clock: the real timer by default, a fake clock in tests. */
+export type Clock = { sleep(ms: number, signal?: AbortSignal): Promise<void> }
+/** The real clock: waits on a timer that an aborted signal cancels. */
+export const realClock: Clock = {
+  sleep: (ms, signal) => sleep(ms, undefined, { signal }),
+}
+
 /** `promise`'s value, or undefined when it takes longer than `ms`. */
-function within<T>(promise: Promise<T>, ms: number) {
+function within<T>(promise: Promise<T>, ms: number, clock: Clock = realClock) {
   const timer = new AbortController()
   return Promise.race([
     promise,
-    sleep(ms, undefined, { signal: timer.signal }).catch(
+    clock.sleep(ms, timer.signal).catch(
       // Aborted once `promise` settled first; the race already has its value.
       () => undefined,
     ),
@@ -158,12 +209,43 @@ export function spawnGroup(
   args: string[],
   options: Omit<SpawnOptions, 'detached' | 'stdio'> & { pidFile?: string; grace?: number },
 ): Group {
+  return startGroup(program, args, options, ['pipe', 'pipe', 'pipe']) as Group
+}
+
+/**
+ * Like `spawnGroup`, with the child's stdout and stderr written straight to files. Nothing of its output passes
+ * through a pipe to this process.
+ */
+export function spawnOutputGroup(
+  program: string,
+  args: string[],
+  options: Omit<SpawnOptions, 'detached' | 'stdio'> & {
+    pidFile?: string
+    grace?: number
+    output: { stdout: string; stderr: string }
+  },
+): StartedGroup {
+  const { output, ...rest } = options
+  const files = [openSync(output.stdout, 'a'), openSync(output.stderr, 'a')]
+  try {
+    return startGroup(program, args, rest, ['pipe', files[0], files[1]])
+  } finally {
+    for (const fd of files) closeSync(fd)
+  }
+}
+
+function startGroup(
+  program: string,
+  args: string[],
+  options: Omit<SpawnOptions, 'detached' | 'stdio'> & { pidFile?: string; grace?: number },
+  stdio: ['pipe', 'pipe', 'pipe'] | ['pipe', number, number],
+): StartedGroup {
   const { pidFile, grace = 3000, ...rest } = options
   const child = spawn('/bin/sh', ['-c', handshake, program, ...args], {
     ...rest,
     detached: true,
-    stdio: ['pipe', 'pipe', 'pipe'],
-  })
+    stdio,
+  }) as GroupProcess
   child.stdin.on('error', () => {
     // A process that exits before reading go closes the pipe; its exit reports what happened.
   })
@@ -255,6 +337,94 @@ export async function stopGroup(
         : identify(pid) === start)
     if (ours && !(await drain(pid, grace))) throw new Error(`Process group ${pid} did not exit`)
   }
+  if (pidFile && (await readPidFile(pidFile)) === pid) {
+    await rm(`${pidFile}.start`, { force: true })
+    await rm(pidFile, { force: true })
+  }
+}
+
+/** How long `stopTree` waits between checks of the groups it is stopping. */
+const STOP_POLL_MS = 20
+
+/**
+ * Stop the process tree `pid` leads: its own group and the group of every descendant, however deep. A descendant in its
+ * own group, such as the command GNU `timeout` starts, is stopped with its tree. Groups unrelated to the tree are never
+ * signalled. The call returns once every group of the tree is gone; it rejects when a group survives KILL.
+ *
+ * The tree is `pid`'s, verified as `stopGroup` verifies it: a leader this process still holds unreaped, or a `pidFile`
+ * that names `pid` and records its leader's start time.
+ */
+export async function stopTree(
+  pid: number,
+  options: {
+    pidFile?: string
+    leader?: StartedGroup
+    grace?: number
+    table?: () => ProcessRow[]
+    /** Paces the checks: the real timer by default, a fake clock in tests. */
+    clock?: Clock
+  } = {},
+) {
+  const { pidFile, leader, grace = 3000, table = processTable, clock = realClock } = options
+  if (leader) {
+    // The group of a leader this process started is ours while that leader is unreaped; its exit drains its group.
+    if (!(leader.child.exitCode === null && leader.child.signalCode === null)) {
+      if (!(await within(leader.ended, grace + 3500, clock)) && probe(pid))
+        throw new Error(`Process group ${pid} did not exit`)
+      return
+    }
+  } else {
+    const recorded = pidFile !== undefined && (await readPidFile(pidFile)) === pid
+    const start = recorded ? await text(`${pidFile}.start`) : undefined
+    const ours =
+      recorded &&
+      (start === undefined
+        ? identify(pid) !== undefined && groupAlive(pid)
+        : identify(pid) === start)
+    if (!ours) return
+  }
+  // The leader's own group, and every group a descendant leads. A group stays a target once found: when its parent
+  // ends, the kernel reparents the child and a later scan no longer reaches it.
+  const targets = new Set<number>([pid])
+  const signalled = new Map<number, NodeJS.Signals>()
+  const scan = () => {
+    const children = new Map<number, ProcessRow[]>()
+    for (const row of table()) {
+      const list = children.get(row.ppid)
+      if (list) list.push(row)
+      else children.set(row.ppid, [row])
+    }
+    const queue = [pid]
+    for (let index = 0; index < queue.length; index++) {
+      for (const row of children.get(queue[index]) ?? []) {
+        if (row.pgid > 1) targets.add(row.pgid)
+        queue.push(row.pid)
+      }
+    }
+  }
+  const emptied = () => [...targets].every((group) => !probe(group))
+  const signal = (name: NodeJS.Signals) => {
+    for (const group of targets) {
+      if (signalled.get(group) === name) continue
+      send(group, name)
+      signalled.set(group, name)
+    }
+  }
+  scan()
+  signal('SIGTERM')
+  const termUntil = Date.now() + grace
+  while (Date.now() < termUntil && !emptied()) {
+    await clock.sleep(STOP_POLL_MS)
+    scan()
+    signal('SIGTERM')
+  }
+  if (!emptied()) {
+    scan()
+    signal('SIGKILL')
+    const killUntil = Date.now() + 3000
+    while (Date.now() < killUntil && !emptied()) await clock.sleep(STOP_POLL_MS)
+  }
+  if (!emptied()) throw new Error(`Process group ${pid} did not exit`)
   if (pidFile && (await readPidFile(pidFile)) === pid) {
     await rm(`${pidFile}.start`, { force: true })
     await rm(pidFile, { force: true })
