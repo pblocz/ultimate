@@ -6,14 +6,28 @@ import { statSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 
-const named = vi.hoisted(() => ({ stat: async () => ({ ino: 0, dev: 0 }) }))
-
-vi.mock('node:fs/promises', async (original) => ({
-  ...(await original<typeof import('node:fs/promises')>()),
-  stat: () => named.stat(),
+const named = vi.hoisted(() => ({
+  stat: async () => ({ ino: 0, dev: 0 }),
+  swap: false,
+  seen: new Map<string, number>(),
 }))
+
+vi.mock('node:fs/promises', async (original) => {
+  const fs = await original<typeof import('node:fs/promises')>()
+  return {
+    ...fs,
+    stat: () => named.stat(),
+    realpath: async (path: string) => {
+      const found = await fs.realpath(path)
+      const seen = (named.seen.get(found) ?? 0) + 1
+      named.seen.set(found, seen)
+      // The second resolving of the icon is the one after the open: answer as a parent directory swapped for a link.
+      return named.swap && seen > 1 ? '/elsewhere/icon.png' : found
+    },
+  }
+})
 
 const { appIdentity } = await import('../identity.ts')
 
@@ -28,6 +42,12 @@ async function project() {
   return root
 }
 
+beforeEach(() => {
+  named.seen.clear()
+  named.swap = false
+  named.stat = async () => ({ ino: 0, dev: 0 })
+})
+
 it('keeps the stock icons when another file took the icon path', async () => {
   // The same device as the file the process opened, and a different inode.
   const root = await project()
@@ -41,6 +61,15 @@ it('keeps the stock icons when the icon path names another device', async () => 
   const root = await project()
   const file = statSync(join(root, '.ultimate/icon.png'))
   named.stat = async () => ({ ino: file.ino, dev: 1 })
+  expect(await appIdentity(root, { app: { icon: '.ultimate/icon.png' } })).toEqual({})
+})
+
+it('keeps the stock icons when a directory above the icon became a link', async () => {
+  // The opened file's device and inode match what the path names; only the path no longer resolves to itself.
+  const root = await project()
+  const file = statSync(join(root, '.ultimate/icon.png'))
+  named.stat = async () => ({ ino: file.ino, dev: file.dev })
+  named.swap = true
   expect(await appIdentity(root, { app: { icon: '.ultimate/icon.png' } })).toEqual({})
 })
 

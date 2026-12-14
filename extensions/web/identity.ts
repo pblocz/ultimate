@@ -71,22 +71,33 @@ async function readIcon(projectRoot: string, file: string) {
   if (!path) return undefined
   const inside = relative(root, path)
   if (inside.startsWith('..') || isAbsolute(inside)) return undefined
-  // The canonical path, opened without following a link, and the file it opened must still be the file that path
-  // names, so a link or another file put in place after the check publishes nothing.
+  // The canonical path, opened without following a link. The file it opened must still be the file that path names:
+  // the path resolves to itself again, and names the same device and inode, so a directory swapped for a link, a link,
+  // or another file put in place after the check publishes nothing.
   const icon = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW).catch(() => undefined)
   if (!icon) return undefined
-  const opened = await icon.stat()
-  // Gone since it was opened: nothing names the file that is open here, so it stays unpublished.
-  const named = await stat(path).catch(() => undefined)
-  if (!opened.isFile() || !named || opened.ino !== named.ino || opened.dev !== named.dev) {
+  try {
+    // A file whose metadata cannot be read is no icon either: the stock icons stay.
+    const opened = await icon.stat().catch(() => undefined)
+    // The path gone since the open: nothing names what is open here, so it stays unpublished.
+    const again = await realpath(path).catch(() => undefined)
+    // The same for the file's own metadata.
+    const named = await stat(path).catch(() => undefined)
+    if (
+      !opened?.isFile() ||
+      again !== path ||
+      !named ||
+      opened.ino !== named.ino ||
+      opened.dev !== named.dev
+    )
+      return undefined
+    // A read that fails leaves the stock icons too.
+    const bytes = await icon.readFile().catch(() => undefined)
+    const size = bytes && pngSize(bytes)
+    return size && { bytes, size }
+  } finally {
     await icon.close()
-    return undefined
   }
-  // A read that fails leaves the stock icons too.
-  const bytes = await icon.readFile().catch(() => undefined)
-  await icon.close()
-  const size = bytes && pngSize(bytes)
-  return size && { bytes, size }
 }
 
 /** The project's `app` settings applied to the installed app, over the settings `projectSettings()` returns. */

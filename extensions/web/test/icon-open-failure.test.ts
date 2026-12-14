@@ -24,6 +24,19 @@ it('keeps the stock icons for an icon the process cannot open', async () => {
   expect(await appIdentity(root, { app: { icon: 'identity.ts' } })).toEqual({})
 })
 
+it('keeps the stock icons when the open file has no metadata, and closes it', async () => {
+  const close = vi.fn<() => Promise<void>>(async () => {})
+  opens.open = async () => ({
+    stat: async () => {
+      throw new Error('EIO')
+    },
+    readFile: async () => Buffer.alloc(0),
+    close,
+  })
+  expect(await appIdentity(root, { app: { icon: 'identity.ts' } })).toEqual({})
+  expect(close).toHaveBeenCalledOnce()
+})
+
 it('keeps the stock icons for a handle that is no file', async () => {
   // A directory or a device opens, and is no icon: it must not be read.
   opens.open = async () => ({
