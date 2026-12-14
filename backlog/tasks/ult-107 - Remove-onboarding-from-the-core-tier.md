@@ -1,10 +1,10 @@
 ---
 id: ULT-107
 title: Remove onboarding from the core tier
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-13T12:22:59Z'
-updated_date: '2026-12-14T22:02:09Z'
+updated_date: '2026-12-14T22:11:57Z'
 labels: []
 milestone: m-7
 dependencies:
@@ -20,6 +20,18 @@ ordinal: 133000
 Take `onboarding` out of the core tier, so a machine can run without it. ULT-95.10 moves the extension list, the switches, the project trust decision and the project-setup data into the `extensions` extension, so this task covers what stays: Get ready, its `status` and `firstRunDone` actions, and the `"onboarding": false` setting in user settings. Read the task after ULT-95.10 lands and record what is left before the tier change.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 `onboarding` is not a core extension and is enabled by default. Check: one fast test in `extensions/onboarding/` over the host's extension discovery of this checkout with no settings: the `onboarding` entry has no `core` flag and is enabled.
+- [ ] #2 User settings can turn the extension off. Check: one fast test in `extensions/onboarding/` over the host's extension discovery with `extensions.disable: ["onboarding"]` in `~/.ultimate/settings.json`: the `onboarding` entry is disabled.
+- [ ] #3 A host with `onboarding` turned off runs without it. Check: one fast test in `extensions/onboarding/` over the extension manager without a full server, with `extensions.disable: ["onboarding"]` in `~/.ultimate/settings.json`: the extension is disabled, no extension reports a server error, `extensionDiagnostics` holds no notice, the extension registers no `status` or `firstRunDone` action, and no web facet is loaded from `extensions/onboarding/`.
+- [ ] #4 A fresh machine keeps the first run while the extension is on. Check: the existing fast test in `extensions/onboarding/` passes unchanged before and after the change: `status` reports `{ firstRun: true, off: false }`, and `firstRunDone` writes the marker and stops the first run.
+- [ ] #5 `"onboarding": false` still skips the automatic first run with no marker. Check: the existing fast test in `extensions/onboarding/` passes unchanged before and after the change: `status` reports `{ firstRun: false, off: true }`, and without the setting it reports `{ firstRun: true, off: false }`.
+- [ ] #6 `docs/extensions/core-tier.md` and `docs/settings.md` state the new boundary with no stale claim. Check: read both pages: the core list and the layer list omit `onboarding`, and `core-tier.md` explains why (it supplies the first-run UI and no extension relies on it, while the extension controls stay in core-tier `extensions`); `settings.md` names another core-tier example and describes the switch and the setting.
+- [ ] #7 `extensions/onboarding/README.md` describes the extension's state and controls. Check: read the README: it says the extension is a built-in, on by default; the Extensions switch or `extensions.disable` turns it off, with no Get ready dialog, no ⌘K **Get ready…** command and no `status` or `firstRunDone` action; `"onboarding": false` skips only the automatic dialog and keeps ⌘K **Get ready…**.
+- [ ] #8 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -27,6 +39,59 @@ Take `onboarding` out of the core tier, so a machine can run without it. ULT-95.
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+`onboarding` is a core-tier extension, so the host ignores `extensions.disable` for it and the Extensions section of the Settings page shows its switch locked on. After ULT-95.7 and ULT-95.10 landed, the extension holds only the first run: Get ready, the `status` and `firstRunDone` actions, the `onboarding.choice` record renderer and the `"onboarding": false` setting. No extension imports it, and it provides no service.
+
+**Why:** a machine must run without the first-run dialog. Today a user who wants that must set `"onboarding": false` in user settings, because the switch cannot turn the extension off.
+
+### Outcome
+
+`onboarding` is a built-in optional extension, on by default, and a user can turn it off from the Extensions section or with `extensions.disable`.
+
+### Approach
+
+Remove the core tier declaration from `extensions/onboarding/api.ts`. Nothing else changes in the extension: the host already keeps a built-in extension on by default, and when an extension is off it drops its server facet, its actions and its web facet through the existing enablement path. The settings layering stays as for any optional extension: user settings, then a trusted project's settings.
+
+With the extension on, the first run works as today. With `"onboarding": false` in `~/.ultimate/settings.json`, the automatic dialog stays hidden and ⌘K **Get ready…** stays available. With the extension off, the machine has no Get ready dialog, no ⌘K **Get ready…** command and no `status` or `firstRunDone` action.
+
+The documents that name `onboarding` as core change: `docs/extensions/core-tier.md` removes it from the core and layer lists and states why it is not core; `docs/settings.md` changes its example of a core-tier name and describes the switch next to the setting; `extensions/onboarding/README.md` describes the extension as a built-in, on by default, with both controls.
+
+### Scope
+
+**Repository:** `/repo/src`.
+
+**Size:** small change, one extension and two documents.
+
+**Non-goals:**
+
+- Do not change Get ready, its two steps or Continue.
+- Do not change the `status` or `firstRunDone` action, the `onboarding.choice` renderer, or who may call `firstRunDone`.
+- Do not remove the `"onboarding": false` setting, and do not change its effect.
+- Do not change the Extensions section, its switch or the project decision.
+- Do not add another renderer for `onboarding.choice` when the extension is off: stored entries render as stored, as they do for any disabled extension.
+- Do not change `AGENTS.md`, `README.md`, `extensions/extensions/README.md` or the test fixtures that write `onboarding.json`.
+
+**Files:**
+
+- `extensions/onboarding/`: `api.ts`, `README.md` and its tests.
+- `docs/extensions/core-tier.md`
+- `docs/settings.md`
+
+### Decisions
+
+1. Keep the `"onboarding": false` setting. The switch turns the whole extension off; the setting hides only the automatic dialog and keeps ⌘K **Get ready…**. [user]
+
+### Choices I made
+
+- The extension stays on by default: a fresh machine still needs the first run to get a provider and a model, and the setting that skips it stays.
+- The new tests live with `extensions/onboarding/`: the change is in that extension.
+- The test of a host without onboarding uses the extension manager without a full server: the onboarding suite already has its one full server start.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -66,4 +131,22 @@ Refinement review of the draft (subagent #230062). Each finding and its result:
 - Gap 3, the repository of the implementation branch: fixed. The draft names `/repo/src`.
 - Too much 1, repeated assertions in criterion 3: fixed, see evidence gap 2.
 - Too much 2, exact source edit, test helpers and test file placement: fixed. The Approach names the core tier declaration only, the criteria name the boundary (extension discovery, the extension manager without a full server), and the Files list names the folder and the documents.
+
+Approved by the user on 2026-12-14 in #229278.
+
+Rejected: removing the `"onboarding": false` setting in favor of the extension switch only, because the user chose to keep the setting for a machine that skips the automatic dialog and keeps Cmd+K Get ready.
+
+Refinement review report (independent review, #230062):
+
+- The checks pass while the Extensions switch could stay locked. Result: no change. The locked switch comes from the one `core` flag that criterion 1 removes; existing tests in `extensions/extensions/` cover a locked core row and a switchable optional row.
+- Criterion 3 does not show that the browser loads no Get ready, and a load error could pass. Result: fixed in criterion 3, which now requires no server error from any extension and no web facet loaded from `extensions/onboarding/`.
+- The existing first-run tests call the actions directly and do not show the overlay opening. Result: no change. The change touches no overlay or command code; criteria 4 and 5 keep the existing tests as the regression check.
+- Criteria 4 and 5 do not show that the automatic dialog stays closed or that Cmd+K Get ready still opens it. Result: no change. The overlay reads `status.firstRun`, and the facet registers the command; both files stay unchanged, and existing tests assert the status value and the command.
+- `AGENTS.md` and `README.md` do not name the condition that the extension is on. Result: no change to scope. Both statements describe the default first start and the effect of `"onboarding": false` while the extension is on; neither claims the extension is always enabled.
+- `core-tier.md` would lose the old classification without the reason for the new boundary. Result: fixed in criterion 6, which requires `core-tier.md` to explain why `onboarding` is not core; criterion 7 requires the README to say it is on by default.
+- A trusted project override of a user-level disable is open. Result: answered by `docs/settings.md` and `server/discovery.ts`; the Approach states that the settings layering stays as for any optional extension.
+- Stored `onboarding.choice` entries when the extension is off are open. Result: answered by `docs/extensions/renderers.md`; a non-goal states that they render as stored, with no replacement renderer.
+- The repository of the implementation branch is not named. Result: fixed; the draft names `/repo/src`.
+- Criterion 3 repeats the core flag and the catalogue missing check. Result: fixed; criterion 1 covers the tier, and `extensionDiagnostics` already includes a missing provider.
+- The Approach, Choices and checks name the exact edit, test helpers and test file placement. Result: fixed; the Approach names the core tier declaration, the criteria name the boundary, and the Files list names the folder and the documents.
 <!-- SECTION:NOTES:END -->
