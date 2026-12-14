@@ -6,6 +6,7 @@ title: >-
 status: To refine
 assignee: []
 created_date: '2026-12-14T19:23:34Z'
+updated_date: '2026-12-14T20:05:47Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -32,3 +33,15 @@ Possible fixes, for refinement: a `// Stryker disable` comment on the read lines
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #222778. Findings verified with Stryker 10.1.1 in the worktree:
+- The summary is not lost. Stryker keeps the leading doc comment at the top of its instrumented copy, so `apiSummary` in `lib/api-files.ts` still returns the first sentence. The `onboarding-flow` failure is the missing event names (`board.sent`), not the summary.
+- `coreTier` fails in the 15 core `api.ts` files because the instrumented line is `export const tier = stryMutAct_9fa48("8155") ? "" : (stryCov_9fa48("8155"), 'core');`.
+- The event names fail in the 11 `refs.ts` files that define events (30 `defineEvent` names) because the name literal gets the same wrapper.
+- Stryker reprints every mutated file and adds a semicolon: the tier line becomes `export const tier = 'core';` even when its mutant is not placed. The `coreTier` pattern needs to accept the trailing semicolon in every option.
+- The 70 contract files (`extensions/*/api.ts` and `extensions/*/refs.ts`) hold 437 mutants. Only the 15 tier lines and the 30 event names are read as text.
+- A Stryker dry run in the worktree over `extensions/messages/api.ts` and `extensions/messages/refs.ts` fails the onboarding-flow test, as the description says.
+<!-- SECTION:NOTES:END -->
