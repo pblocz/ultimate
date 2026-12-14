@@ -4,7 +4,7 @@ title: Remove onboarding from the core tier
 status: In progress
 assignee: []
 created_date: '2026-12-13T12:22:59Z'
-updated_date: '2026-12-14T22:28:01Z'
+updated_date: '2026-12-14T22:28:31Z'
 labels: []
 milestone: m-7
 dependencies:
@@ -211,6 +211,23 @@ Landing audit #231223 checked 5e44555: passed.
 - Criterion 6: met. The diff of `docs/extensions/core-tier.md` removes `onboarding` from the core list and the layer list and adds the paragraph that gives the reason (it supplies the first-run UI, no extension relies on it, the controls stay in core-tier `extensions`). The diff of `docs/settings.md` names `subagents`, `messages` and `conversations` as core-tier examples and describes the switch, `extensions.disable` and the `"onboarding": false` setting. A search for `onboarding` in both files shows no stale core tier claim.
 - Criterion 7: met. The diff of `extensions/onboarding/README.md` says the extension is a built-in, on by default; the Extensions switch or `extensions.disable: ["onboarding"]` turns it off with no Get ready dialog, no ⌘K **Get ready…** command and no `status` or `firstRunDone` action; `"onboarding": false` skips only the automatic dialog and keeps ⌘K **Get ready…**.
 - Criterion 8: met. The Review sections in the task notes start at `Review, #231013, range fe4444d55..b85e2d152` and end with `Review follow-up, #231013, range 04890023f..5e445552b`, which covers the submitted tip. The one P2 finding is `fixed in 04890023f`, a commit in the range. The P3 findings need no result and are also resolved.
+
+---
+
+author: landing-audit
+created: 2026-12-14T22:28:31Z
+
+---
+
+Landing audit #231223 checked a16ba40: passed.
+- Criterion 1: met. Audit #231223 checked commit 5e44555 and found this criterion met. The new commit a16ba4079 changes only `docs/testing.md` and `test/contract-text.test.ts`, which this criterion does not rest on.
+- Criterion 2: met. Audit #231223 checked commit 5e44555 and found this criterion met. The new commit a16ba4079 changes only `docs/testing.md` and `test/contract-text.test.ts`, which this criterion does not rest on.
+- Criterion 3: met. Audit #231223 checked commit 5e44555 and found this criterion met. The new commit a16ba4079 changes only `docs/testing.md` and `test/contract-text.test.ts`, which this criterion does not rest on.
+- Criterion 4: met. Audit #231223 checked commit 5e44555 and found this criterion met. The new commit a16ba4079 changes only `docs/testing.md` and `test/contract-text.test.ts`, which this criterion does not rest on.
+- Criterion 5: met. Audit #231223 checked commit 5e44555 and found this criterion met. The new commit a16ba4079 changes only `docs/testing.md` and `test/contract-text.test.ts`, which this criterion does not rest on.
+- Criterion 6: met. Audit #231223 checked commit 5e44555 and found this criterion met. The new commit a16ba4079 changes only `docs/testing.md` and `test/contract-text.test.ts`, which this criterion does not rest on.
+- Criterion 7: met. Audit #231223 checked commit 5e44555 and found this criterion met. The new commit a16ba4079 changes only `docs/testing.md` and `test/contract-text.test.ts`, which this criterion does not rest on.
+- Criterion 8: met. The Review sections in the task notes now end with `Review follow-up, #231013, range 5e445552b..a16ba4079: APPROVED` with no findings, and state `Whole reviewed range: fe4444d55..a16ba4079, approved at a16ba4079`, which covers the submitted tip. The one P2 finding was `fixed in 04890023f`, a commit in the range.
 
 ---
 <!-- COMMENTS:END -->
