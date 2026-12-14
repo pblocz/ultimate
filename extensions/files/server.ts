@@ -49,8 +49,8 @@ export function missingCode(code: string | undefined) {
 export const openFlags = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0)
 
 /** The file at `path`, or undefined when there is none to read: it is gone, or it cannot be read. */
-async function openFile(path: string) {
-  return open(path, openFlags).catch((error: NodeJS.ErrnoException) => {
+export async function openFile(path: string, opener: typeof open = open) {
+  return opener(path, openFlags).catch((error: NodeJS.ErrnoException) => {
     if (missingCode(error.code)) return undefined
     throw error
   })

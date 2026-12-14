@@ -1,9 +1,10 @@
 import { constants } from 'node:fs'
+import { open } from 'node:fs/promises'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import { MAX_BYTES } from '../limits.ts'
-import { absolutePath, actions, answer, missingCode, openFlags } from '../server.ts'
+import { absolutePath, actions, answer, missingCode, openFile, openFlags } from '../server.ts'
 import type { Opened } from '../server.ts'
 import type { JsonValue } from '@earendil-works/chord/json'
 import type { ActionContext } from '@ultimate/server/actions.ts'
@@ -188,8 +189,20 @@ it('answers a path that is not a file as missing, and lets every other refusal t
   })
 
   // The open is read-only and never waits, so a pipe with no writer cannot park a worker.
+  expect(openFlags & (constants.O_WRONLY | constants.O_RDWR)).toBe(0)
   expect(openFlags & constants.O_NONBLOCK).toBe(constants.O_NONBLOCK)
-  expect(openFlags & constants.O_WRONLY).toBe(0)
+  const calls: { path: string; flags: number }[] = []
+  const opener = (async (path: string, flags: number) => {
+    calls.push({ path, flags })
+    return { handle: {} }
+  }) as unknown as typeof open
+  expect(await openFile('/repo/src/a.ts', opener)).toEqual({ handle: {} })
+  expect(calls).toEqual([{ path: '/repo/src/a.ts', flags: openFlags }])
+  // A refusal the preview knows answers undefined, and the fake sees the path it was asked for.
+  const refusing = (async () => {
+    throw Object.assign(new Error('gone'), { code: 'ENOENT' })
+  }) as unknown as typeof open
+  expect(await openFile('/repo/src/gone.ts', refusing)).toBeUndefined()
 })
 
 it('cuts a character only where the cut splits it', async () => {
