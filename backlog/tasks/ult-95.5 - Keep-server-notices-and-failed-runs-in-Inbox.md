@@ -1,10 +1,10 @@
 ---
 id: ULT-95.5
 title: Keep server notices and failed runs in Inbox
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-12T01:53:35Z'
-updated_date: '2026-12-14T16:50:09Z'
+updated_date: '2026-12-14T16:51:10Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -21,23 +21,23 @@ Make Inbox the place to find and dismiss server notices and failed runs, in addi
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A server notice becomes one open item that carries the reporting extension and its text. Check: a fast test in `extensions/inbox/`: emitting a notice event adds one item with that extension and text.
-- [ ] #2 The same text while its item is open adds no item, and a new event after a dismissal adds a new one. Check: a fast test in `extensions/inbox/`: two same-text events add one item; dismiss it, emit again, and a second item appears.
-- [ ] #3 A reported failed run becomes one item that names the branch and its error and carries the failed conversation. Check: a fast test in `extensions/inbox/`: emitting the failure event adds one item with the title, the error and the conversation.
-- [ ] #4 Dismissing removes the item from the document. Check: a fast test in `extensions/inbox/`: the dismiss action leaves no item with that id.
-- [ ] #5 A long notice text and a long error are kept as their first 300 characters. Check: a fast test in `extensions/inbox/`: a 500-character text stores 300.
-- [ ] #6 The document keeps at most 200 open items and drops the oldest notice first. Check: a fast test in `extensions/inbox/`: the 201st item leaves 200, and the dropped one is the oldest notice.
-- [ ] #7 A report emits its failure event in the commit that records the report, also when no conversation was told. Check: a fast test in `extensions/watchdog/` over the ownerless-chat scenario that exists there, whose `emit` fixture records the events.
-- [ ] #8 A core or manager notice becomes exactly one `ultimate.notice` event, an extension's `host.notice` stays exactly one, and a toast-only notice records none. Check: a fast test in `test/events.test.ts`: a manager notice raised during load appears once, one `host.notice` appears once, and a toast-only notice leaves no event.
-- [ ] #9 A report that reached no conversation shows its toast and appears in the Inbox once, as a failed run. Check: in the preview, fail a run on an ownerless chat with no default conversation: the toast shows, and the list holds one `failure` row for it.
-- [ ] #10 The list holds questions, notices, failures and every provided row, oldest first, each with its own tag, and a provided row shows its title, its gist and its pane in the reading pane. Check: a fast test in `extensions/inbox/test/web/` over the merged list, and a static render of the rows.
-- [ ] #11 The reading pane of a notice and of a failed run matches the approved mock, with **Dismiss** and, for a failed run, **Open in branch #id**. Check: a desktop and a phone screenshot next to `backlog/assets/ult-95.5/inbox-mock.png`, taken with a notice from an invalid `.ultimate/settings.json` and a failed run from a conversation on an unconfigured provider.
-- [ ] #12 The `Questions` view shows only the question rows. Check: a fast test over the filter's effect on the merged list.
-- [ ] #13 The palette command "Show open questions" shows the Inbox on the questions view, as `?inbox=<message>` shows it at a message. Check: a fast test that runs the command with a fake context: the Inbox surface is asked for and the questions view is asked for.
-- [ ] #14 A notice or a failed run leaves on **Dismiss** and on `⇧D`, and its row leaves the list as the sidebar count falls by one. Check: in the preview, click **Dismiss** on a notice, then press `⇧D` on a failed run: each row leaves and the count falls.
-- [ ] #15 The sidebar row counts questions, notices, failures and provided rows, and shows the oldest wait. Check: a fast test in `extensions/inbox/test/web/` with one of each.
-- [ ] #16 A question row, its answer card and the `?inbox=<message>` link behave as today. Check: the inbox tests that exist today pass unchanged, and the preview opens a question from `?inbox=<message>`.
-- [ ] #17 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 A server notice becomes one open item that carries the reporting extension and its text. Check: a fast test in `extensions/inbox/`: emitting a notice event adds one item with that extension and text.
+- [x] #2 The same text while its item is open adds no item, and a new event after a dismissal adds a new one. Check: a fast test in `extensions/inbox/`: two same-text events add one item; dismiss it, emit again, and a second item appears.
+- [x] #3 A reported failed run becomes one item that names the branch and its error and carries the failed conversation. Check: a fast test in `extensions/inbox/`: emitting the failure event adds one item with the title, the error and the conversation.
+- [x] #4 Dismissing removes the item from the document. Check: a fast test in `extensions/inbox/`: the dismiss action leaves no item with that id.
+- [x] #5 A long notice text and a long error are kept as their first 300 characters. Check: a fast test in `extensions/inbox/`: a 500-character text stores 300.
+- [x] #6 The document keeps at most 200 open items and drops the oldest notice first. Check: a fast test in `extensions/inbox/`: the 201st item leaves 200, and the dropped one is the oldest notice.
+- [x] #7 A report emits its failure event in the commit that records the report, also when no conversation was told. Check: a fast test in `extensions/watchdog/` over the ownerless-chat scenario that exists there, whose `emit` fixture records the events.
+- [x] #8 A core or manager notice becomes exactly one `ultimate.notice` event, an extension's `host.notice` stays exactly one, and a toast-only notice records none. Check: a fast test in `test/events.test.ts`: a manager notice raised during load appears once, one `host.notice` appears once, and a toast-only notice leaves no event.
+- [x] #9 A report that reached no conversation shows its toast and appears in the Inbox once, as a failed run. Check: in the preview, fail a run on an ownerless chat with no default conversation: the toast shows, and the list holds one `failure` row for it.
+- [x] #10 The list holds questions, notices, failures and every provided row, oldest first, each with its own tag, and a provided row shows its title, its gist and its pane in the reading pane. Check: a fast test in `extensions/inbox/test/web/` over the merged list, and a static render of the rows.
+- [x] #11 The reading pane of a notice and of a failed run matches the approved mock, with **Dismiss** and, for a failed run, **Open in branch #id**. Check: a desktop and a phone screenshot next to `backlog/assets/ult-95.5/inbox-mock.png`, taken with a notice from an invalid `.ultimate/settings.json` and a failed run from a conversation on an unconfigured provider.
+- [x] #12 The `Questions` view shows only the question rows. Check: a fast test over the filter's effect on the merged list.
+- [x] #13 The palette command "Show open questions" shows the Inbox on the questions view, as `?inbox=<message>` shows it at a message. Check: a fast test that runs the command with a fake context: the Inbox surface is asked for and the questions view is asked for.
+- [x] #14 A notice or a failed run leaves on **Dismiss** and on `⇧D`, and its row leaves the list as the sidebar count falls by one. Check: in the preview, click **Dismiss** on a notice, then press `⇧D` on a failed run: each row leaves and the count falls.
+- [x] #15 The sidebar row counts questions, notices, failures and provided rows, and shows the oldest wait. Check: a fast test in `extensions/inbox/test/web/` with one of each.
+- [x] #16 A question row, its answer card and the `?inbox=<message>` link behave as today. Check: the inbox tests that exist today pass unchanged, and the preview opens a question from `?inbox=<message>`.
+- [x] #17 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -661,3 +661,11 @@ Landing audit #45648 checked ec6d99c: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as beae38deeeb3b07581f9306655ba3bcc2071e6fe on ulti-agent-main (#23144), 28 commits.
+
+The Inbox lists server notices and reported failed runs beside the questions, with three tabs, Dismiss, Dismiss all over the shown rows, whole-text notice dedupe, a reading pane per kind and a sidebar count. The app icon badge counts every Inbox row and waits for both documents, a failed Inbox action rethrows so the page shows its notice, and the reactor drain seeds a lost cursor in its own commit and retries the iteration when the cursor vanishes before the handler. The fast tests pass at the tip (48 tests across workspaces landing-notes, events and inbox, and 131 in the watchdog, subagents, questions and refs suites), the notes record the user's decisions on every added file and the remaining known gaps, and the review covers the whole range to the submitted tip with an approving verdict.
+<!-- SECTION:FINAL_SUMMARY:END -->
