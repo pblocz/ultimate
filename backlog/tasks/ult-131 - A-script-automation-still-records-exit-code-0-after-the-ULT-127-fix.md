@@ -4,7 +4,7 @@ title: A script automation still records exit code 0 after the ULT-127 fix
 status: In progress
 assignee: []
 created_date: '2026-12-14T19:43:54Z'
-updated_date: '2026-12-14T21:16:53Z'
+updated_date: '2026-12-14T21:19:16Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -210,6 +210,16 @@ Final checks (tip 79d4839e8):
 - `pnpm test:mutation --mutate extensions/automations/server.ts:112-112,extensions/automations/server.ts:116-137,extensions/automations/server.ts:151-151,extensions/automations/server.ts:154-168 --testFiles extensions/automations/test/reload.test.ts,extensions/automations/test/automations.test.ts --ignoreStatic`: 21 mutants, all killed, 0 survived, 0 no coverage.
 
 Commits: src 3ceae2f39, 37b357a02, df771f2f2, 79d4839e8; root pointer 4db15913, ce13af54, 83aaec00, 67e451f3.
+
+Merge with main and final review (2026-12-14).
+
+The first submit of 67e451f was not landed: it conflicted with main in `src`. Main's src pointer was bfd3d65a5b43ba8b2ec7d2a3571ef8e841573feb (ULT-130 changes). The src branch merged bfd3d65a5 in 2f6074b82ffbe73289811c7cfc4a3d6c8021e746 (no conflicts); the root branch merged main in 35fbdd7e and points `src` at 2f6074b82. Checks after the merge: `pnpm test --run extensions/automations/test` (4 files, 32 tests passed) and `pnpm exec vp check --no-fmt extensions/automations` (pass). The files under `extensions/automations` are identical to the approved tip 79d4839e8.
+
+Review follow-up, #227440, range 79d4839e83b607faaa3f6c75c7b26aa4858ff9f7..2f6074b82ffbe73289811c7cfc4a3d6c8021e746: APPROVED
+- The merge preserves the reviewed ULT-131 change; the incoming main commit does not touch `extensions/automations`. No blocking or non-blocking findings.
+Decisions: none
+
+Criterion 5 remains passed: the last APPROVED review covers the submitted src tip 2f6074b82. Failing and passing runs, mutation results and checks are recorded above and in the commit messages of 3ceae2f39, 37b357a02, df771f2f2 and 79d4839e8; the merge 2f6074b82 brought only main's changes.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
