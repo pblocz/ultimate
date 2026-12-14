@@ -16,13 +16,17 @@ import {
   parseMemoryOps,
 } from '../memory.ts'
 import { seedHead, until } from '@ultimate/test/helpers.ts'
-import { anchor, branchFrom, fixture as hostFixture, textOf } from './lineage-fixture.ts'
+import {
+  anchor,
+  branchFrom,
+  fixture as hostFixture,
+  landingMemory,
+  textOf,
+} from './lineage-fixture.ts'
 import type { Server } from './lineage-fixture.ts'
 import { Standing } from '@ultimate/ext/subagents/api.ts'
 import { Summaries } from '@ultimate/ext/conversations/summary.ts'
-import { SubmissionLanded } from '@ultimate/ext/workspaces/api.ts'
-import type { LandedData } from '@ultimate/ext/workspaces/api.ts'
-import { emit, EventFeed, EventLog } from '@ultimate/server/events.ts'
+import { EventFeed } from '@ultimate/server/events.ts'
 import { context } from '@ultimate/server/harness.ts'
 
 /** A fixture that echoes; memorize requests answer `state.memorize` and are counted. */
@@ -261,21 +265,8 @@ it.concurrent('reads memories with memory; only @ultimate writes them with remem
   expect(Object.keys(await memories(server))).toEqual(['pnpm'])
 })
 
-const landing = (submission: string, conversationId: number): LandedData => ({
-  submission,
-  conversationId,
-  at: 3,
-  sha: `${submission}abcdef0`,
-  base: '0000000',
-  target: 'main',
-  lander: 2,
-  divergence: 'None',
-  title: 'Land me',
-  feature: 'Landing',
-  commits: [{ sha: 'abc1234', subject: `feat: ${submission}` }],
-  commitCount: 1,
-  paths: ['landed.txt'],
-})
+/** The note text of a landing, as the lander's note carries it: the 7-character sha and the target. */
+const noteOf = (submission: string) => `Landed ${submission}abcde on main`
 const memorizeTasks = (server: Server) =>
   server.harness.commit(
     async (tx) =>
@@ -308,13 +299,18 @@ it.concurrent('distils each landing into memory once and writes nothing from a r
       },
     ],
   })}\n\`\`\``
-  const land = (data: LandedData) =>
-    server.harness.commit((tx) => emit(tx, SubmissionLanded, data), context)
+  const land = (submission: string, conversationId: number) =>
+    landingMemory(server, {
+      submission,
+      from: conversationId,
+      at: 3,
+      note: noteOf(submission),
+    })
   // What the submitter said it was doing: the distiller reads it in place of the abstract it lost.
   await server.harness.commit(async (tx) => {
     ;(await tx.doc(Summaries, id)).summary = 'It polishes the sidebar.'
   }, context)
-  await land(landing('s1', id))
+  await land('s1', id)
   await settledTasks(server, 1)
   expect(await memories(server)).toEqual({
     'new-tool': {
@@ -332,13 +328,8 @@ it.concurrent('distils each landing into memory once and writes nothing from a r
   expect(state.asked[0]).toContain('old-tool [fact] — Uses old-tool')
 
   // The same landing again starts no second task, so its ops apply once.
-  const again = (await land(landing('s1', id))).id
-  await until(
-    async () =>
-      ((await server.harness.snapshot(EventLog, ROOT_CONVERSATION_ID, context))?.cursors[
-        'lineage/memorize'
-      ] ?? 0) >= again,
-  )
+  await land('s1', id)
+  await server.harness.waitForIdle(context)
   expect(await memorizeTasks(server)).toHaveLength(1)
 
   // A batch applyMemoryOps refuses is asked once more with the reason; a valid retry is written.
@@ -346,7 +337,7 @@ it.concurrent('distils each landing into memory once and writes nothing from a r
     JSON.stringify({ ops: [{ ...add('retried', 'An opinion'), kind: 'opinion' }] }),
     JSON.stringify({ ops: [add('retried', 'Short enough')] }),
   )
-  await land(landing('retry', id))
+  await land('retry', id)
   await settledTasks(server, 2)
   expect(state.asked).toHaveLength(3)
   expect(state.asked[2]).toContain('Op 1: kind must be decision, fact or lesson')
@@ -360,7 +351,7 @@ it.concurrent('distils each landing into memory once and writes nothing from a r
   const long = `${'word '.repeat(27)}and-then-some-more`
   expect(long).toHaveLength(153)
   state.memorize = JSON.stringify({ ops: [add('long', long)] })
-  await land(landing('long', id))
+  await land('long', id)
   await settledTasks(server, 3)
   expect(state.asked).toHaveLength(4)
   expect((await memories(server)).long).toMatchObject({
@@ -380,7 +371,7 @@ it.concurrent('distils each landing into memory once and writes nothing from a r
     { text: '{"ops":[{"op":"add","slug":"cut","kind":"fact","line":"Cut', stopReason: 'length' },
     JSON.stringify({ ops: [add('cut', 'Cut short, retried')] }),
   )
-  await land(landing('cut', id))
+  await land('cut', id)
   await settledTasks(server, 4)
   expect(state.asked).toHaveLength(6)
   expect(state.asked[5]).toContain(
@@ -390,14 +381,14 @@ it.concurrent('distils each landing into memory once and writes nothing from a r
 
   // An empty batch with commentary writes nothing and is not retried, so it leaves no notice.
   state.memorize = '{"ops":[]}\nNothing here is worth remembering.'
-  await land(landing('empty', id))
+  await land('empty', id)
   await settledTasks(server, 5)
   expect(state.asked).toHaveLength(7)
 
   // A malformed answer, and a batch applyMemoryOps refuses, write nothing, retried or not.
   const before = await memories(server)
   state.memorize = 'Sure! Here are the ops: none'
-  await land(landing('s2', id))
+  await land('s2', id)
   await settledTasks(server, 6)
   state.memorize = JSON.stringify({
     ops: [
@@ -405,7 +396,7 @@ it.concurrent('distils each landing into memory once and writes nothing from a r
       { op: 'update', slug: 'missing', line: 'x' },
     ],
   })
-  await land(landing('s3', id))
+  await land('s3', id)
   await settledTasks(server, 7)
   expect(state.asked).toHaveLength(11)
   expect(state.asked[10]).toContain('Op 2: no memory missing')
@@ -422,42 +413,40 @@ it.concurrent('distils each landing into memory once and writes nothing from a r
 
   // Receipts are never evicted: after more than 100 further landings, the first again starts no task.
   state.memorize = '{"ops":[]}'
-  await server.harness.commit(async (tx) => {
-    for (let index = 0; index < 101; index++)
-      await emit(tx, SubmissionLanded, landing(`bulk-${index}`, id))
-  }, context)
+  for (let index = 0; index < 101; index++) await land(`bulk-${index}`, id)
   await settledTasks(server, 108)
-  const repeat = (await land(landing('s1', id))).id
-  await until(
-    async () =>
-      ((await server.harness.snapshot(EventLog, ROOT_CONVERSATION_ID, context))?.cursors[
-        'lineage/memorize'
-      ] ?? 0) >= repeat,
-  )
+  await land('s1', id)
+  await server.harness.waitForIdle(context)
   expect(await memorizeTasks(server)).toHaveLength(108)
 })
 
-it.concurrent('a fresh memorize reactor skips landings from before it and distils new ones', async () => {
+it.concurrent('updates the memory once per landing, however many times a landing asks', async () => {
   const { server, state } = await fixture()
   const { id } = await branch(server, 'Land me')
-  state.memorize = JSON.stringify({ ops: [add('fresh')] })
-  // Past landings with no memorize cursor, as on a fresh install: the reactor starts after them.
-  await server.harness.commit(async (tx) => {
-    for (let index = 0; index < 3; index++)
-      await emit(tx, SubmissionLanded, landing(`past-${index}`, id))
-    delete (await tx.doc(EventLog, ROOT_CONVERSATION_ID)).cursors['lineage/memorize']
-  }, context)
-  const cursor = async () =>
-    (await server.harness.snapshot(EventLog, ROOT_CONVERSATION_ID, context))?.cursors[
-      'lineage/memorize'
-    ]
-  await until(async () => (await cursor()) !== undefined)
-  expect(await memorizeTasks(server)).toEqual([])
-  await server.harness.commit((tx) => emit(tx, SubmissionLanded, landing('new', id)), context)
+  state.memorize = JSON.stringify({ ops: [add('landed-fact', 'The landing decided this')] })
+  // What the lander asks for after a landing: the submission keys the update, and the note is what the model reads.
+  const update = (submission: string) =>
+    landingMemory(server, {
+      submission,
+      from: id,
+      at: 3,
+      note: 'Landed abc1234 on main',
+    })
+  await update('s1')
+  await update('s1')
   await settledTasks(server, 1)
   expect(state.asked).toHaveLength(1)
-  expect(state.asked[0]).toContain('Landed newabcd on main')
-  expect(Object.keys(await memories(server))).toEqual(['fresh'])
+  expect(state.asked[0]).toContain(`Source for new or changed memories: #${id}/3`)
+  expect(state.asked[0]).toContain('Landed abc1234 on main')
+  expect((await memories(server))['landed-fact']).toMatchObject({
+    kind: 'fact',
+    line: 'The landing decided this',
+  })
+  // Another landing is another update.
+  state.memorize = '{"ops":[]}'
+  await update('s2')
+  await settledTasks(server, 2)
+  expect(state.asked).toHaveLength(2)
 })
 
 it.concurrent('ends a compaction of @ultimate with its project memory', async () => {
@@ -616,7 +605,7 @@ it.concurrent('completes a landing task without asking when no summary model run
   const { server, state } = await fixture({ summaryModel: 'not a model' })
   const { id } = await branch(server, 'Land me')
   state.memorize = JSON.stringify({ ops: [add('never')] })
-  await server.harness.commit((tx) => emit(tx, SubmissionLanded, landing('s1', id)), context)
+  await landingMemory(server, { submission: 's1', from: id, at: 3, note: noteOf('s1') })
   await settledTasks(server, 1)
   expect(state.asked).toEqual([])
   expect(await memories(server)).toEqual({})

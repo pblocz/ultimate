@@ -4,7 +4,13 @@
  */
 import { actionRef, docRef } from '@ultimate/shared/extension-api.ts'
 import { defineEvent } from '@ultimate/shared/events.ts'
-import type { WorkspaceDisk, WorkspaceIndex, WorkspaceInfo, WorkspaceStats } from './types.ts'
+import type {
+  Landing,
+  WorkspaceDisk,
+  WorkspaceIndex,
+  WorkspaceInfo,
+  WorkspaceStats,
+} from './types.ts'
 import type { KeptWork } from '@ultimate/ext/conversations/types.ts'
 
 /** Why the project cannot isolate conversations (`reason`, absent when it can), and whether its folder is empty. */
@@ -33,6 +39,11 @@ export const DiskAction = actionRef<null, WorkspaceDisk>('workspaces', 'disk')
 export const IsolationAction = actionRef<null, Isolation>('workspaces', 'isolation')
 /** No arguments → `github.com/<owner>/<repo>` of the project's `origin`, or null off GitHub. */
 export const GithubAction = actionRef<null, string | null>('workspaces', 'github')
+/**
+ * `{ limit? }` → the project's landings, newest first: `limit` defaults to 3, at most 20. A landing of a repository on
+ * GitHub carries the DiffsHub compare link of its range.
+ */
+export const LandingsAction = actionRef<{ limit?: number }, Landing[]>('workspaces', 'landings')
 
 export type LandedData = {
   /** The submission's id in the lander's queue. */
@@ -72,6 +83,11 @@ export type LandedData = {
  * only the push failed afterwards; react to it for anything that must follow every landing exactly once.
  */
 export const SubmissionLanded = defineEvent<LandedData>('workspaces.landed')
+/**
+ * The note of landing `submission` reached conversation 1. Emitted once the note is there, so a sidebar that lists the
+ * project's landings reads them again.
+ */
+export const LandingNoted = defineEvent<{ submission: string }>('workspaces.landing-noted')
 /**
  * The lander gave up on submission `submission` of `conversationId` without landing it, for `reason`. Emitted in the
  * commit that records the outcome; it fails `workspaces.landed`, so a wait on that ends with it.

@@ -6,8 +6,8 @@ A conversation keeps its own history. A branch starts a new conversation from a 
 
 | Part               | Responsibility                                                                                                                         |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `lineage`          | Forks the source conversation into a branch and keeps the project memory in conversation 1.                                            |
-| `coding-workflow`  | Starts the branch, selects its coordinator, and applies the requirements for where the branch runs.                                    |
+| `lineage`          | Starts the branch, forks the source into it, applies its isolation, and keeps the project memory in conversation 1.                    |
+| `coding-workflow`  | Keeps the coding agents, skills and prompt rules, and the branch rows, Branch mode and lander UI of the coding flow.                   |
 | `workspaces`       | Supplies Git worktree isolation and integrates submitted changes into the target repository.                                           |
 | `supercoordinator` | Can name the standing coordinator as the starter. The starter receives updates but does not define whether a conversation is a branch. |
 
@@ -17,6 +17,15 @@ A branch forks the conversation it is started from. The `branch` tool forks the 
 entry before the assistant message whose tool call starts it. The branch therefore does not store its own start: the
 entry that holds the tool call, and its answer, stay in the source conversation. The user-only `startBranch` action
 forks the conversation that it names as its `starter`, else conversation 1.
+
+The tool and the action call one method, `LineageApi.start`. That start selects the coordinator, resolves the folder
+and parses the branch settings before the fork, and writes the branch in one transaction. A caller that only forks,
+such as a test fixture, calls `LineageApi.branch`, which is the plain fork.
+
+A start that runs again reports the branch it made and where that branch runs, from the record of the forking commit.
+The start writes the isolation outcome in the branch's `lineage.branch` document as `mode`, so a retried start reads
+no checkout. A branch forked before the outcome was recorded has none: a retried start then names the branch and no
+mode, and it never claims the shared folder.
 
 A plain reset follows the fork in the branch's own history. The branch's model context therefore holds only its
 instructions and its own prompt. The entries it forked stay in storage and stay readable. A later conversation reads
@@ -30,7 +39,10 @@ reads it with the `memory` tool. A branch's system prompt section names the conv
 conversation 1 as the place of the project memory.
 
 Conversation 1 holds the project documents: the project memory, the notes of every landing, and the sidebar's index.
-The sidebar reads its landings through lineage's `recent` action, and lineage's Memory surface shows the memory.
+`workspaces` owns the landing history: it writes each landing note and emits `workspaces.landing-noted`, and the
+sidebar reads its landings through the `landings` action of `workspaces`. The memory update of each landing is
+`LineageApi.landingMemory`, which `workspaces` asks for (`extensions/lineage/README.md#service-and-events`). Lineage's
+Memory surface shows the memory.
 
 ## A thread is not a branch
 
@@ -52,11 +64,11 @@ the thread. See [Threads](../../extensions/threads/README.md).
 
 ## Why the boundaries matter
 
-**A branch can run in a shared folder.** `lineage` does not create a checkout. During the fork, `coding-workflow` asks for isolation through the persona application extension point. This lets a branch run without Git or without `workspaces`. If the caller explicitly requires a worktree and Ultimate cannot supply one, the start fails instead of silently using shared files.
+**A branch can run in a shared folder.** `lineage` does not create a checkout. During the fork, `lineage` asks for isolation through the persona application extension point. This lets a branch run without Git or without `workspaces`. If the caller explicitly requires a worktree and Ultimate cannot supply one, the start fails instead of silently using shared files.
 
 **The working folder determines which repository owns the change.** If a branch uses a worktree in another repository, Ultimate uses that repository's checkout and merge target. The project assigns the checks for that repository. For example, a branch on a Git submodule lands in the submodule repository. It does not update the parent repository's record of the submodule commit. Update that record separately when the parent should use the new commit.
 
-**A branch can have no starter.** The lineage record identifies the branch. The starter is a separate record that names who receives updates. A branch still works without a standing coordinator, although `coding-workflow` still selects an agent to run the branch. This keeps branch identity separate from how the branch started or who receives its result.
+**A branch can have no starter.** The lineage record identifies the branch. The starter is a separate record that names who receives updates. A branch still works without a standing coordinator, although `lineage` still selects a coordinator to run the branch. This keeps branch identity separate from how the branch started or who receives its result.
 
 ## One path for every conversation
 
@@ -77,6 +89,6 @@ Examples:
 - [Core and extensions](core-and-extensions.md): where the optional coding extensions fit.
 - [Lineage](../../extensions/lineage/README.md#concepts): how a branch forks its source, the project memory, and the notes between conversations.
 - [Threads](../../extensions/threads/README.md): how a conversation forked at a message is shown beside its source.
-- [Branch start and isolation](../../extensions/coding-workflow/README.md#where-a-branch-runs): how branch options select a working folder and an isolation mode.
+- [Branch start and isolation](../../extensions/lineage/README.md#where-a-branch-runs): how branch options select a working folder and an isolation mode.
 - [Worktrees](../worktrees.md): how to work in an isolated checkout and submit changes.
 - [Landing gates](../../extensions/workspaces/README.md#landing-gates-and-overrides): how checks can block a merge.

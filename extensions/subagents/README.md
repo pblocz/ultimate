@@ -111,8 +111,8 @@ with `model` pins one agent, the exception to families. The setup check warns ab
 a built-in whole.
 
 **Shipped definitions:** `scout` stays in the global `agents/` folder. `supercoordinator/agents/` ships `ultimate`.
-`coding-workflow/agents/` ships `coordinator`, `worker`, `designer`, and `reviewer`. A disabled owner removes its
-definitions from later discovery.
+`lineage/agents/` ships `coordinator`, and its `branch-work` skill lives in `lineage/skills/`. `coding-workflow/agents/`
+ships `worker`, `designer`, and `reviewer`. A disabled owner removes its definitions from later discovery.
 
 **Review team.** The shipped `reviewer` reviews alone on the `review` family. Add `reviewer-<name>.md` definitions and
 it leads them instead: it starts every one in parallel and returns one merged verdict, like this repository's
@@ -188,7 +188,8 @@ started, not whether it is standing now: read the `Standing` document for that.
 
 The optional `subagents.workflow` provider names the coordinator and can keep a binding of its own. `restoreBinding`
 gives a previous conversation back when the address has no live binding. `saveBinding` records the current one in the
-same transaction as an open, a replacement, or a refresh.
+same transaction as an open, a replacement, or a refresh. `supercoordinator` also fills `lineage.branch-starter`, so a
+branch that a start leaves without a starter is linked to the standing coordinator.
 
 The `Standing` document (kind `ultimate.standing-agents`, on `ROOT_CONVERSATION_ID`) maps names to conversation ids.
 `ultimate.subagents` holds each conversation's children and actions. Each child's `ultimate.metadata` has `label` (the

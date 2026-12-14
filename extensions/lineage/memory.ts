@@ -1,6 +1,6 @@
 /**
- * Project memory: conversation 1 keeps durable decisions, facts and lessons by slug, and each landing distils memory
- * operations with the summary model. The memory outlives every branch, which starts from its own prompt.
+ * Project memory: conversation 1 keeps durable decisions, facts and lessons by slug, and the landing of a submission
+ * distils memory operations with the summary model. The memory outlives every branch, which starts from its own prompt.
  */
 import { randomUUID } from 'node:crypto'
 import {

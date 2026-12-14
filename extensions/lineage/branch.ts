@@ -17,27 +17,19 @@ import {
 import { Family } from '@ultimate/ext/models/api.ts'
 import { readFamilies } from '@ultimate/lib/families-settings.ts'
 import { isWithin, readFolders, resolveFolder } from '@ultimate/lib/folders-settings.ts'
-import { LineageApi } from '@ultimate/ext/lineage/api.ts'
 import { MessagesApi, Started } from '@ultimate/ext/messages/api.ts'
 import { imagesParameter } from '@ultimate/lib/entries.ts'
-import { WorkspacesApi } from '@ultimate/ext/workspaces/api.ts'
 import {
   checkPersonaRequirement,
   PersonaApplication,
   sharedFolderReason,
 } from '@ultimate/shared/persona-application.ts'
-import { describeSettings, parseSettings, recordSettings, settingsText } from './settings.ts'
+import type { BranchMode } from './api.ts'
+import { LineageApi } from './api.ts'
+import { describeSettings, settingsText } from './settings.ts'
 import type { Settings } from './settings.ts'
 
 const workflowTools = ['conclude', 'agent_message', 'note', 'workspace']
-
-/**
- * Where a branch runs: its own checkout, or the shared folder and the reason it has none. `folder` names the folder it
- * works in when that is not the project root: relative to the project root, absolute outside it.
- */
-export type BranchMode = ({ isolated: true } | { isolated: false; reason?: string }) & {
-  folder?: string
-}
 
 /**
  * A `branch` call's mode for its result and the card: `in a worktree [of <folder>]`, or
@@ -104,7 +96,7 @@ export function branchRequirement(
  * The entry a branch from `from` forks at: its newest entry, or the one before it while that is the assistant message
  * whose tool call starts the branch, so the branch does not store its own start. Undefined for an empty conversation.
  */
-async function forkPoint(host: ExtensionHost, from: number, ctx: Context) {
+export async function forkPoint(host: ExtensionHost, from: number, ctx: Context) {
   return host.harness().commit(async (tx) => {
     const [newest, older] = (await tx.scanEntries({ conversationId: from as ConversationId }, 2))
       .items
@@ -250,70 +242,41 @@ export const branchTool = (host: ExtensionHost) =>
     description:
       "Start a lineage branch: a new conversation that forks this one, starts from your prompt and works until it concludes with a result. The branch asks the user its decisions in its own conversation. To follow up on a branch's work, also after it concluded, message it instead: a message resumes it with its context. Give it a title: one short line naming the work (at most 60 characters), shown in the sidebar until its summary renames it; without one, the prompt's first 80 characters name it. family names a model family the coordinator runs on instead of its own. path names the folder the branch works in, relative to the project root; isolation uses that folder's repository. isolated: omit it to isolate the branch when the folder can be isolated, as the coordinator definition asks; true requires a worktree and fails without one; false gives the shared folder. settings: optional values, by key, that extensions record on the branch; its description lists them.",
     parameters: branchParameters('No branch settings are available.'),
-    // Lineage atomically deduplicates the fork; Sent deduplicates its first message.
+    // The start records the call that made the branch, and the message's own receipt deduplicates the first one.
     replay: 'safe',
     async execute(input, api, ctx) {
       const from = api.conversationId
       const given = givenSettings(input.settings as Settings | undefined)
-      let id = await api.memo<number>('branch-id', ctx)
-      let mode = await api.memo<string>('branch-mode', ctx)
-      if (id === undefined) {
-        const lineage = host.need(LineageApi)
-        const resolved = await coordinatorOf(
-          host,
+      // The branch starts where the caller's history stands, less this message: it stores not its own start.
+      const at = await forkPoint(host, from, ctx)
+      const branch = await host.need(LineageApi).start(
+        {
           from,
-          ctx,
-          input.family === undefined ? {} : { family: input.family },
-        )
-        const { model, thinkingLevel } = resolved.change
-        const requirement = branchRequirement(input.isolated, resolved.coordinator)
-        // A folder that is missing or not allowed fails here, before the fork.
-        const { cwd, folder } = await branchFolder(host, input.path)
-        // An explicit worktree requirement fails here, before the fork; the requirements of the definition and of an
-        // omitted argument are applied below, inside the forking transaction.
-        checkPersonaRequirement(host.want(PersonaApplication), requirement)
-        // Parsed once for each call: a rerun after the fork reuses what the first run parsed.
-        const parsed =
-          given &&
-          ((await api.memo<Settings>('branch-settings', ctx)) ??
-            (await api.memo('branch-settings', await parseSettings(host, given, ctx), ctx)))
-        let applied: BranchMode | undefined
-        // The fork starts where the caller's history stands, less this message: the branch does not store its own start.
-        const at = await forkPoint(host, from, ctx)
-        // The fork, its coordinator configuration, and its checkout commit together, or not at all.
-        const branch = await lineage.branch(
-          {
-            from,
-            ...(at === undefined ? {} : { at }),
-            prompt: input.prompt,
-            ...(input.title ? { title: input.title } : {}),
-            deliver: false,
-            receipt: { taskId: api.taskId, callId: api.callId },
-            ...(model ? { model } : {}),
-            ...(thinkingLevel ? { thinkingLevel } : {}),
-            cwd,
-            setup: async (tx, forked) => {
-              applied = await configureCoordinator(host, tx, forked, resolved, from, {
-                requirement,
-                cwd,
-                ctx,
-              })
-              if (parsed) await recordSettings(host, tx, forked, parsed, ctx)
+          text: input.prompt,
+          // The caller is the branch's starter: it hears its questions and its landing.
+          starter: from,
+          ...(input.title ? { title: input.title } : {}),
+          ...(input.family ? { family: input.family } : {}),
+          ...(input.path ? { path: input.path } : {}),
+          ...(input.isolated === undefined ? {} : { isolated: input.isolated }),
+          ...(at === undefined ? {} : { at }),
+          ...(given ? { settings: given } : {}),
+          // A rerun of this call keeps the values it parsed: a setting that reads a ledger is read once.
+          memo: {
+            read: () => api.memo<Settings>('branch-settings', ctx),
+            write: async (parsed) => {
+              await api.memo('branch-settings', parsed, ctx)
             },
           },
-          ctx,
-        )
-        // A rerun whose fork is already receipted skipped the setup: its checkout record says where it runs.
-        applied ??= (await host.want(WorkspacesApi)?.get(branch.id, ctx))
-          ? { isolated: true }
-          : { isolated: false }
-        mode = await api.memo('branch-mode', modeText({ ...applied, folder }), ctx)
-        id = await api.memo('branch-id', branch.id, ctx)
-      }
+          deliver: false,
+          receipt: { taskId: api.taskId, callId: api.callId },
+        },
+        ctx,
+      )
       const message = await host.need(MessagesApi).dispatch(
         from,
         {
-          to: `#${id}`,
+          to: `#${branch.id}`,
           text: input.prompt,
           reply: false,
           ...(input.images === undefined ? {} : { images: input.images }),
@@ -326,8 +289,8 @@ export const branchTool = (host: ExtensionHost) =>
         output: [
           {
             type: 'text',
-            // A call recorded before the mode was memoized has none to name.
-            text: `Branch #${id} started${mode ? ` ${mode}` : ''}${given ? `; settings: ${settingsText(given)}` : ''}; message ${message} sent.`,
+            // A branch whose document records no isolation outcome names no mode.
+            text: `Branch #${branch.id} started${branch.mode ? ` ${modeText(branch.mode)}` : ''}${given ? `; settings: ${settingsText(given)}` : ''}; message ${message} sent.`,
           },
         ],
       }

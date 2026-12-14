@@ -143,15 +143,6 @@ export type MessagesWorkflowService = {
   instructions(id: ConversationId, ctx: Context): Promise<string>
   /** Whether this conversation sees all user questions and the instruction for settling them. */
   questionContext(tx: Tx, id: ConversationId): Promise<{ all: boolean; settleHint?: string }>
-  /** Publish workflow facts about a new message in its admission transaction. */
-  posted(
-    tx: Tx,
-    message: Message,
-    options: {
-      answerId?: number
-      dismiss?: boolean
-    },
-  ): Promise<void>
   /** Settle a user question through the existing acting-conversation and input checks. */
   settle(
     from: ConversationId | undefined,
@@ -161,5 +152,22 @@ export type MessagesWorkflowService = {
 }
 /** Optional coding rules; their absence never lets an agent settle the user's questions. */
 export const MessagesWorkflow = defineApi<MessagesWorkflowService>()('messages.workflow')
+
+export type MessagesPostedService = {
+  /**
+   * Publish facts about a message just admitted, in its admission transaction: a message to the user that expects a
+   * reply, and an answer or dismissal of one, reach it with the message id. A system card reaches nobody.
+   */
+  posted(
+    tx: Tx,
+    message: Message,
+    options: {
+      answerId?: number
+      dismiss?: boolean
+    },
+  ): Promise<void>
+}
+/** Watches the messages that are posted; `lineage` provides it, for the questions a branch asks. `want` it: optional. */
+export const MessagesPosted = defineApi<MessagesPostedService>()('messages.posted')
 
 export const tier = 'core'

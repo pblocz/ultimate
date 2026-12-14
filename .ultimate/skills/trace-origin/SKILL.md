@@ -24,8 +24,8 @@ The conversation is in the project's stored history: in codemode, read it with `
 `lineage.branched` entry that lineage leaves in the conversation the branch forked: `data.at` (the
 entry in the source conversation where the fork starts), and `data.intent` (the branch's intent line: the title the
 starter gave, else the prompt's opening). The entry is display only, its model never sees it, and it does not name
-the starter: the source conversation is the starter when `coding-workflow` started the branch. The branch's prompt is
-in the branch itself, as its first input.
+the starter: the source conversation is the starter when `lineage`'s `branch` tool started the branch. The branch's
+prompt is in the branch itself, as its first input.
 
 ## 3. From the intent to the decision
 

@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import type { ComponentType, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { StartBranchAction } from '@ultimate/ext/coding-workflow/ui.tsx'
+import { StartBranchAction } from '@ultimate/ext/lineage/ui.tsx'
 import { MergeAction, SyncAction } from '../../refs.ts'
 import type { MergeOffer, RepoReading, UpstreamState } from '../../refs.ts'
 import web, {
@@ -76,6 +76,8 @@ vi.mock('@/sdk', async () => ({
   api: { action: shell.action },
   cn: (...names: unknown[]) => names.filter(Boolean).join(' '),
   defineWebExtension: (facet: unknown) => facet,
+  // The point a contract file declares at load; no test renders it.
+  definePoint: (point: string) => ({ point }),
   errorMessage: (error: unknown) => (error instanceof Error ? error.message : String(error)),
   // The real ago formatter, read against the fixed clock that `useNow` answers.
   formatAgo: (await import('@ultimate/lib/ago.ts')).formatAgo,

@@ -1,13 +1,16 @@
 /**
- * Lineage for other extensions' browser code: the project memory, the recent events of conversation 1, the Memory
- * surface with its header point, and the branch event.
+ * Lineage for other extensions' browser code: the project memory, the Memory surface with its header point, and the
+ * branch event.
  */
 import { BrainIcon } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
 import { cn, definePoint, useUiState, useUltimate } from '@/sdk'
 
-export { Branched, MemoryDoc, Noted, RecentAction } from './refs.ts'
+export { Branched, MemoryDoc } from './refs.ts'
 export type { MemoryItem } from './refs.ts'
+// The branch actions and their types, for the browser code of the extensions that start a branch.
+export { BranchDefaultsAction, BranchFoldersAction, StartBranchAction } from './refs.ts'
+export type { BranchChoices, BranchDefaults, BranchFolder } from './refs.ts'
 
 /** The id of lineage's Memory surface: the project's memory, grouped by kind, in a reading column. */
 export const MEMORY_SURFACE = 'memory'

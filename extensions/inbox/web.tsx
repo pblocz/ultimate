@@ -14,7 +14,6 @@ import {
   api,
   cn,
   defineWebExtension,
-  errorMessage,
   events,
   formatTime,
   Header,
@@ -27,7 +26,6 @@ import {
   useUltimate,
   useViewport,
 } from '@/sdk'
-import { store } from '@/sdk/client.ts'
 import { FeatureTag, useOverview, useStandingName } from '@ultimate/ext/conversations/ui.tsx'
 import {
   Body,
@@ -59,12 +57,13 @@ import { DismissAll, DismissItem, OpenItems } from './refs.ts'
 import { showQuestions, wanted } from './show.ts'
 import type { InboxView } from './show.ts'
 import { ProvidedItems } from './ui.tsx'
+import { AppBadge } from './badge.tsx'
 import type { ProvidedItem } from './ui.tsx'
 
-const SURFACE = 'inbox'
+/** An action failure shows as a notice from the page's own handler; the console keeps the detail. */
+const reported = (error: unknown) => console.warn('Inbox action', error)
 
-const notifyError = (error: unknown) =>
-  store.notify({ level: 'error', message: errorMessage(error) })
+const SURFACE = 'inbox'
 
 /**
  * Every row the Inbox lists, oldest first: the open questions from the Messages log, the server's notices and failed
@@ -274,7 +273,8 @@ function Dismiss({ itemKey }: { itemKey: string }) {
   return (
     <Button
       className="mt-4"
-      onClick={() => void api.action(DismissItem, { key: itemKey }).catch(notifyError)}
+      // An action failure no caller handles shows as a notice, from the page's own handler.
+      onClick={() => void api.action(DismissItem, { key: itemKey }).catch(reported)}
       size="sm"
       variant="outline"
     >
@@ -497,14 +497,17 @@ function InboxSurface({ provided }: { provided: readonly ProvidedItem[] }) {
   const dismissList = (shown: InboxView) => {
     const alerts = listed.filter((each) => each.kind === 'notice' || each.kind === 'failure')
     if (shown !== 'questions' && alerts.length)
-      void api.action(
-        DismissAll,
-        { keys: alerts.map((each) => (each.kind === 'notice' || each.kind === 'failure' ? each.item.key : '')) },
-      ).catch(notifyError)
+      void api
+        .action(DismissAll, {
+          keys: alerts.flatMap((each) =>
+            each.kind === 'notice' || each.kind === 'failure' ? [each.item.key] : [],
+          ),
+        })
+        .catch(reported)
     if (shown === 'alerts') return
     for (const each of listed)
       if (each.kind === 'question')
-        void api.action(DismissAction, { messageId: each.message.id }).catch(notifyError)
+        void api.action(DismissAction, { messageId: each.message.id }).catch(reported)
   }
   useEvent('inbox:show', (message) => {
     wanted.row = undefined
@@ -539,7 +542,7 @@ function InboxSurface({ provided }: { provided: readonly ProvidedItem[] }) {
         // A question keeps its own card and a provided row its own buttons: only a server item is dismissed here.
         if (current.row.kind !== 'notice' && current.row.kind !== 'failure') return
         event.preventDefault()
-        void api.action(DismissItem, { key: current.row.item.key }).catch(notifyError)
+        void api.action(DismissItem, { key: current.row.item.key }).catch(reported)
       } else if (event.key === 'O' && current.row) {
         const conversation =
           current.row.kind === 'question'
@@ -687,7 +690,7 @@ function useInboxRow(): ReactNode {
 }
 
 export default defineWebExtension({
-  slots: { overlay: [InboxLink] },
+  slots: { overlay: [InboxLink, AppBadge] },
   surfaces: [
     {
       id: SURFACE,

@@ -249,7 +249,7 @@ async function fixture(options: Parameters<typeof seedProject>[2] = {}) {
 
   /** Start a branch, on task `task` when given, and wait until its start is done and its task is in progress. */
   async function start(task?: string) {
-    const started = await post(server, '/api/extensions/coding-workflow/actions/startBranch', {
+    const started = await post(server, '/api/extensions/lineage/actions/startBranch', {
       args: { text: `Work on ${task ?? 'the notes'}`, ...(task ? { settings: { task } } : {}) },
       conversationId: ultimate,
     })

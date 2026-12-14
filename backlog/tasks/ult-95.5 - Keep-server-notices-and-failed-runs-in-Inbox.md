@@ -1,10 +1,10 @@
 ---
 id: ULT-95.5
 title: Keep server notices and failed runs in Inbox
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-12T01:53:35Z'
-updated_date: '2026-12-13T22:32:06Z'
+updated_date: '2026-12-14T15:13:48Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -207,4 +207,247 @@ The review ran as an independent agent over the first draft. Each finding and it
 12. Post-landing checks: none; no criterion mixes a pre-submit and a post-landing check. The restart the `server/` change needs is landing work, and no criterion depends on it.
 
 Final criteria check: every criterion names a fast test, a static render, a screenshot, the preview or the recorded review; none needs a landing.
+
+## Evidence
+
+Tip: 3128cc69 (`Record the Inbox's preview screenshots beside the approved mock`). Range `fac5d05e..3128cc69`.
+
+Checks: `pnpm test --run extensions/inbox/ extensions/watchdog/ test/events.test.ts test/refs.test.ts` 100 passed in 8 files (inbox alone: 22 passed in 5 files, about 1.5 s); `pnpm exec vp check --no-fmt server/ test/ extensions/inbox/ extensions/watchdog/` passes; `pnpm exec vp lint` passes on the same paths; `pnpm deps` reports 58 extensions and no cycle (inbox → conversations messages questions sidebar subagents watchdog).
+
+Preview: the project's `instance` extension is off in the user's settings, so the preview is the scratch supervised server of `docs/running.md`, on this branch: `HOME=<tmp>/fakehome ULTIMATE_HOME=<tmp> ULTIMATE_USER_HOME=<tmp>/user node bin/ultimate.ts --port 4811 --no-open`. The empty `HOME` leaves no provider logged in, so a conversation runs on its own unconfigured provider, which is criterion 11's fixture. Screenshots in `backlog/assets/ult-95.5/checks/` beside `backlog/assets/ult-95.5/inbox-mock.png`.
+
+### Criteria
+
+1. `extensions/inbox/test/inbox.test.ts` > "adds one item per notice, once per open text, and again after a dismissal": a notice event with extension `secrets` leaves one item `{kind: 'notice', extension: 'secrets', text}`. Passes.
+2. The same test: two events of one text leave one item; after `inbox.dismiss` the next event adds a new item with a new key. Passes.
+3. The same file > "adds the reported failed run with its branch, error and conversation": the `watchdog.run-failed` event leaves `{kind: 'failure', conversation: 7, text: 'Refine ULT-108 failed', error}`. Passes.
+4. The same file > "dismisses an item from the document" and "refuses a dismiss without a key, and leaves a key no item has alone": the key is gone. Passes.
+5. `extensions/inbox/test/open.test.ts` > "keeps the first 300 characters of a long notice and a long error": 500 characters store 300. Passes.
+6. The same file > "keeps at most 200 items and drops the oldest notice first" and "drops the oldest item when no notice is left to drop": the 201st item leaves 200 and the oldest notice goes first. Passes.
+7. `extensions/watchdog/test/watchdog.test.ts` > "recovers an ownerless failure without a default and records it without waking anyone": the fixture's `emit` records one `watchdog.run-failed` event with the conversation, title, error, step and `at`, and the notice it raises carries `{record: false}`. Passes.
+8. `test/events.test.ts` > "records the manager notice raised during load and a facet notice once, and no toast-only notice": an invalid user `.ultimate/settings.json` leaves one `core` notice event; one `host.notice` twice leaves one; `host.notice(message, {record: false})` leaves none. Passes.
+9. Preview: conversation #78, on the unconfigured `openai-codex` provider, showed its toast and one `failure` row for it (`desktop-failure.png`). Observed.
+10. `extensions/inbox/test/web/rows.test.ts` > "lists questions, notices, failures and provided rows in one list, oldest first", "tags and titles each row by its kind", and the static render of a notice, a failed run, a question and a provided row. Passes.
+11. Screenshots beside the mock: `desktop-notice.png` and `phone-list.png` (the notice from the invalid `.ultimate/settings.json`), `desktop-failure.png` and `phone-failure.png` (the failed run, with **Dismiss** and **Open in branch #78**), `desktop-light.png`. Observed.
+12. The same file > "shows only the question rows on the questions view". Passes. Preview: `Questions · 1` and one row (`desktop-questions.png`).
+13. `extensions/inbox/test/web/command.test.ts` > "shows the Inbox on the questions view from the palette command": the command asks for the `inbox` surface and emits `inbox:view` `questions`. Passes; the preview's ⌘K "Show open questions" switched an open Inbox to that view.
+14. Preview: **Dismiss** on a notice left it and the sidebar count fell 5 → 4; `⇧D` on a selected failed run left it and the count fell 4 → 3. Observed.
+15. `rows.test.ts` > "counts every row and takes the oldest wait for the sidebar" (one of each kind: 4 rows, oldest 100) and "draws the sidebar row with the count of every row and the oldest wait" (`Inbox · 4`, `oldest 2h`, amber past an hour, quiet at zero). Passes.
+16. `extensions/inbox/test/web/inbox.test.ts` passes unchanged, as do the questions tests; preview: `?inbox=1` opened the Inbox at `question:1` and removed the parameter from the address. Observed.
+17. The Review section below, against the submitted tip.
+
+### Drift from the plan
+
+- The document's kind is `inbox.open` (`extensions/inbox/refs.ts`), so the `inbox.items` point and the document never share a name; the plan named the point only.
+- The plan did not name watchdog's event; it is `watchdog.run-failed` (`extensions/watchdog/refs.ts`).
+- `react` gained `{ from: { after: Event } }` (`server/events.ts`, `docs/extensions/events.md`): "from now on" is read as "from this run's `ultimate.started`", so the notices the extensions raise while they load are listed and nothing older is. The plan's Files list did not name `docs/extensions/events.md`.
+- The seed of a skipped reactor also handles the matching events the log already holds after its mark (`server/events.ts`), which criterion 8's path into the Inbox needs.
+- `extensions/inbox` gains `items.tsx` (rows, tags, titles, selection), `row.tsx` (the list and sidebar rows, presentational), `show.ts` (the questions view a command asks for) and `ui.tsx` (the point), so the pure parts are fast-tested and the surface keeps the app's own components.
+- `tsconfig.web.json` lists `extensions/inbox/show.ts`, as it lists every browser module a `web.tsx` imports.
+- The plan's Files list named `extensions/notices/README.md` and `extensions/questions/README.md`; both changed, and so did `extensions/watchdog/README.md` and `extensions/inbox/README.md`.
+- No `instance start`: that extension is off in the user's settings, so the scratch supervised server above stands in, as `docs/running.md` describes. The failed run's error reads "Provider is not configured: openai-codex" where the mock shows a rate limit: the content differs, the look is the mock's.
+- The branch adds six screenshots under `backlog/assets/ult-95.5/checks/`; the approved mock is unchanged.
+
+### Mutation
+
+Run on the changed line ranges with `--ignoreStatic`; the budget was exceeded (7m50s, then 7m55s for a narrowed set). Dispositions kept: `extensions/inbox/web.tsx` is the surface, reached only by the browser (its rows, counts, tags and selection are tested through `items.tsx` and `row.tsx`, and its states are the criterion 11 screenshots); `server/main.ts:265` (the refresh error) and `server/main.ts:69`'s `if (opened)` need a failing refresh or a live settings reload; `server/extensions.ts:1363`'s `openState` reset shows only in a facet that opens twice with an on-open failure. The rest got assertions in f8ba534a and 1274bf8c: items.tsx reached 98.5 % and the server 85 % covered on the rerun.
+
+## Review, #44359, range fac5d05e..1274bf8cc: NEEDS CHANGES
+
+Findings and dispositions (this section is completed at the submit; a follow-up round is sent to #44359 for the new tip):
+
+- [P1] `extensions/web/server.ts:71`: web build and listener notices bypass the recorder. Fix: raise them through `host.notice`.
+- [P1] `server/events.ts:230`: the seed and the first handler share a transaction, so a failing handler plus a restart skips the event; an empty log leaves no cursor. Fix: seed the cursor in its own committed step, including 0.
+- [P2] `server/extensions.ts:525`: a toast-only notice reserves its text and blocks a later recordable one; a facet that throws after a setup notice loses it on disposal. Fix: do not store toast-only text; keep pending records across disposal.
+- [P2] startup order: a pre-open notice gets its timestamp when flushed, so an opener's notice can precede it. Disposition: pending.
+- [P2] `extensions/inbox/open.ts:33`: notices sharing their first 300 characters are one item. Disposition: as the plan chose (one 300-character text per item, "a text is kept at most 300 characters, as upstream does").
+- [P2] `extensions/inbox/items.tsx:39`: two providers can give one key. Fix: the point's contract asks for keys unique among all provided rows.
+- [P2] `extensions/inbox/web.tsx:229,469`: a question no longer passes its message id to `messages:open`, and a provided row arriving early can steal the `?inbox=` target. Fix both.
+- [P2] `extensions/inbox/web.tsx:538`: the header count ignores the view. Fix: the view's count.
+- [P2] tests: the pagination test writes 130 entries (a page is 256), the Watchdog fixture cannot prove one commit, and the limit tests reuse the constants. Fix the page and the literals; the fixture's limit goes in the section.
+- [P2] the mutation report predates the tip; the user asked to stop the mutation run (message "stop the mutation").
+
+Next steps, in order: the P1s, then the cheap P2s, then checks and a follow-up review of the new range, then `workspace submit` once the user's look approval (card #212) is in.
+
+## Review follow-up, #44359, range 1274bf8cc..705ce372d: NEEDS CHANGES
+
+Reviewed whole range: `fac5d05e..705ce372d`.
+
+- [P1] web build/listener notices changed level from `error` to `warning`: partly fixed, `extensions/web/server.ts:74`. Open: pass the level through the recorder.
+- [P1] reactor cursor seed in its own commit: fixed in code, `server/events.ts:223`. Open: a regression test for a throwing first handler and for an empty log.
+- [P2] toast-only notice no longer reserves its text: partly fixed, `server/extensions.ts:526`. Open: a facet that raises a notice and then throws during setup still loses it on disposal.
+- [P2] startup order and time: not fixed, `server/extensions.ts:1363`, `server/main.ts:271`. Open: keep the arrival order and time across the startup flush.
+- [P2] notices sharing their first 300 characters: not fixed, `extensions/inbox/open.ts:33`. Open: dedupe on a fingerprint of the full text, keep 300 characters for display.
+- [P2] provided keys: contract only, `extensions/inbox/ui.tsx:7`, `items.tsx:39`, and the README still promises provider-local keys. Open: qualify each key by provider, test two providers with one local key.
+- [P2] a question's message id: fixed for the button, open for `⇧O`; an early provided row can still replace a pending `?inbox=` target. `extensions/inbox/web.tsx:301,471,521`.
+- [P2] header count: fixed, `extensions/inbox/web.tsx:539`. Open: the committed Questions screenshot predates the fix, and no phone notice pane is committed. Re-shoot both.
+- [P2] tests: limits fixed; the pagination test still uses the newest landing as its mark (put another kind beyond the first page); the Watchdog fixture cannot prove one commit. `extensions/inbox/test/open.test.ts:56`, `test/events.test.ts:283`, `extensions/watchdog/test/watchdog.test.ts:128`.
+- [P2] new: a reactor marks itself active before it awaits the cursor commit, so a failed commit leaves status `running` with no listener and no retry. `server/events.ts:318`. Open: make a startup failure visible and retryable, and check a stop during that commit.
+- Mutation evidence predates the tip; the user asked to stop that run (their message "stop the mutation, it has been going for hours"). Record it as a gap, do not restart it.
+
+State: the branch is implemented and its checks pass, and it is NOT submitted: the look approval (card #212) is still open, and this round is not approved. Remaining work is the list above.
+
+## Decisions after the follow-up review (user, card #216)
+
+1a. Startup notices keep the time they were written; the order of two notices raised during one startup is the write order, and the Inbox README says the order is the event's. No code change.
+2a. A notice repeated while its item is open is compared on its whole text: the item keeps its first 300 characters for display and a 16-character digest of the whole text (`extensions/inbox/open.ts`). Two notices that differ only after character 300 stay two items. Tests: `extensions/inbox/test/open.test.ts`.
+3a. The mutation gap is recorded, not rerun: the report predates the final tip, and the user asked to stop that run ("stop the mutation, it has been going for hours").
+
+Also fixed after the follow-up: a facet notice may name its level and the web build or listener failure is recorded at `error` again; `⇧O` passes a question's message id; a `?inbox=` target is held until the Messages log delivers that row.
+
+Still open from the follow-up review, with the reason:
+- A facet that raises a notice during setup and then throws loses it on disposal (`server/extensions.ts`, the `facetNotices.delete` in dispose). A pending-notice list outside facet state fixes it; not done yet.
+- The Watchdog fixture cannot prove that the report and its event share one commit; the event is emitted inside the report's `runtime.commit`, which the fixture's `emit` stub cannot observe.
+- The committed screenshots still show the two-tab header; the `Questions` tab and the phone notice pane need a new round before the submit.
+
+Tip: fbe614916. Checks: `pnpm test --run extensions/inbox/ extensions/questions/ test/events.test.ts extensions/watchdog/` 114 passed; `vp check` and `vp lint` pass on the changed folders.
+
+## Scope change approved by the user (card #218, answered "yes")
+
+Approved as part of ULT-95.5: docs/extensions/events.md (documents the reactor option), extensions/questions/ui.tsx (re-exports AnswerAction and DismissAction so the Inbox closes a question from its own tab), extensions/web/server.ts (raises its build and listener failures through host.notice, recorded at error), tsconfig.web.json (lists extensions/inbox/show.ts), and the screenshots under backlog/assets/ult-95.5/checks/ (criterion 11 evidence, retaken on tip 3ffbb0f95: three tabs, desktop notice, desktop failed run, Questions tab, light theme, phone list, phone notice, phone failed run).
+
+## Review, #44359, range fac5d05e..50875d577: NEEDS CHANGES
+
+Rounds: fac5d05e..1274bf8cc, 1274bf8cc..705ce372d, 705ce372d..59d106230, 59d106230..50875d577.
+
+- [P1] Web notice severity: fixed. The toast and both startup queues keep error.
+- [P1] Reactor cursor and a failing first handler: fixed in code by seed(); the regression test is still open.
+- [P1] Dismiss all removed alerts the user never saw: fixed; it takes keys and removes only those, tested with a later alert.
+- [P2] A facet notice lost when the facet fails during setup: fixed; the name is kept from the host creation (facetNames) and the notice is carried to the next open.
+- [P2] Question navigation: fixed for the button, Shift+O, a cold link, and a notification tap on the Alerts tab.
+- [P2] Header count: fixed; the screenshots show the three tabs and the phone notice pane.
+- [P2] Notice dedupe: fixed in code (whole-text digest); a test with two real events that share their first 300 characters is still open.
+- [P2] Open: the palette command tested only for its surface and event, not the tab on a cold open; the pagination test marks the newest landing; the Watchdog fixture cannot prove one commit; a failed reactor startup is not visible or retryable.
+- Open by decision: startup notices keep write order (card #216 1a); the mutation run stays stopped (#216 3a); a provided key must be unique among every provided row, now documented in the README.
+
+Not approved before this landing: the test-evidence gaps above and the three documented gaps. They are the next round.
+
+## Review follow-up, #44359, range 50875d577..3ffbb0f95: NEEDS CHANGES (test evidence only)
+
+Whole range reviewed: fac5d05e..3ffbb0f95.
+
+Fixed and confirmed by this round: a notice from a facet that fails during setup is kept and recorded once after storage opens (the name is captured before setup); criterion 11 is met by the retaken desktop and phone screenshots (notice pane with Dismiss, failed run with Dismiss and Open in branch, the Questions tab counting one in the header and three in the sidebar); web notices keep the error level; dismissAll removes only the submitted keys; question links and Shift+O select the question; the initial cursor, whole-text dedupe and display limits are fixed in code.
+
+Open and blocking, all test evidence:
+- test/events.test.ts: the setup-notice test never makes setup throw; add one that raises a notice, throws during setup, and checks the event records once after storage opens.
+- server/events.ts:223: test the initial cursor with an empty log and after a throwing first handler.
+- extensions/inbox/test/open.test.ts:73: two real notice events that differ only after character 300.
+- extensions/inbox/test/web/command.test.ts:62: the palette command selecting Questions when it opens an unmounted Inbox.
+
+Open by decision: startup notices keep the order they were written (card #216 1a); the mutation run stays stopped (#216 3a); a provided key must be unique among every provided row.
+
+Known gaps by decision: a failed reactor startup is not visible or retryable; the Watchdog fixture cannot prove one commit; the pagination test marks the newest landing. The user was asked on card #220 whether to land with these recorded or fix them first.
+
+P3, not fixed: extensions/inbox/README.md:83, the example still says keys are unique only within one provider.
+
+Screenshots: retaken on 3ffbb0f95 and committed under backlog/assets/ult-95.5/checks/ (desktop notice, desktop failed run, desktop questions, desktop light, phone list, phone notice, phone failed run).
+
+## Decision on the open findings (card #221, answered "1a. Land now with the gaps recorded")
+
+The user decided to land ULT-95.5 with these review findings recorded as known gaps rather than fixed first: a facet that raises a notice and then throws during setup has no test that proves the carried notice records once; the reactor starting cursor has no test for an empty log or a throwing first handler; no test uses two real notices that differ only after character 300; the palette command has no test that it selects Questions when it opens an unmounted Inbox; a failed reactor startup is not visible or retryable (status reports it as running with no listener); the Watchdog fixture cannot prove that a report and its event share one commit; the pagination test marks the newest landing rather than a mark beyond the first page; the mutation report predates the final tip because the user stopped that run. The stale example in the Inbox README is fixed in 42733d50a.
+
+## Review, #44359, range fac5d05e..42733d50a: NEEDS CHANGES (test evidence only, gaps accepted by the user)
+
+- [P1] Web notice severity, extensions/web/server.ts: fixed; the toast and both startup queues keep error.
+- [P1] Reactor cursor seed, server/events.ts: fixed in code; its regression tests are the accepted gap.
+- [P1] Dismiss all removing unseen alerts, extensions/inbox/server.ts: fixed; it removes only the submitted keys, tested.
+- [P2] A facet notice lost on a failed setup: fixed; the name is kept before setup and the notice is carried to the next open. Its test is the accepted gap.
+- [P2] Question navigation, header count: fixed for the button, Shift+O, a cold link and a notification tap; the screenshots show the three tabs and the phone notice pane.
+- [P2] Notice dedupe: fixed in code (whole-text digest).
+- [P2] Provided keys: the point asks for a key unique among every provided row; documented, example corrected.
+- [P3] Inbox README example: fixed in 42733d50a.
+- Open by the user decision in card #221: the four test-evidence gaps, the failed reactor startup visibility, the Watchdog single-commit assertion and the pagination mark.
+- Open by the user decision in card #216: startup notices keep the order they were written; the mutation run stays stopped.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-14T13:56:17Z
+
+---
+
+Landing audit #45648 checked 59d1062: blocked.
+- Criterion 1: met. `extensions/inbox/test/inbox.test.ts` > 'adds one item per notice, once per open text, and again after a dismissal' exists at the tip and asserts one item with the extension and text; commit 59d1062 records 35 tests passing in `test/events.test.ts` and `extensions/inbox/`.
+- Criterion 2: met. The same test covers two same-text events leaving one item and a new item after a dismissal. Commit bafe986 changed the dedupe to a digest of the whole text, and its run of the inbox tests passed.
+- Criterion 3: met. `inbox.test.ts` > 'adds the reported failed run with its branch, error and conversation' exists at the tip; the inbox tests pass in commit 59d1062's run.
+- Criterion 4: met. `inbox.test.ts` > 'dismisses an item from the document' and 'refuses a dismiss without a key' exist at the tip; the inbox tests pass in commit 59d1062's run.
+- Criterion 5: met. `extensions/inbox/test/open.test.ts` > 'keeps the first 300 characters of a long notice and a long error' exists at the tip; the inbox tests pass in commit 59d1062's run.
+- Criterion 6: met. `open.test.ts` > 'keeps at most 200 items and drops the oldest notice first' and 'drops the oldest item when no notice is left to drop' exist at the tip; the inbox tests pass in commit 59d1062's run.
+- Criterion 7: met. `extensions/watchdog/test/watchdog.test.ts` > 'recovers an ownerless failure without a default and records it without waking anyone' exists at the tip and asserts one `watchdog.run-failed` event from the recording `emit` fixture plus `{record: false}` on the notice; commit bafe986 records the watchdog tests passing, and the file is unchanged after it.
+- Criterion 8: met. `test/events.test.ts` > 'records the manager notice raised during load and a facet notice once, and no toast-only notice' exists at line 322 with the manager notice from an invalid `~/.ultimate/settings.json`, one facet notice recorded once and the toast-only notice absent; commit 59d1062 records 35 tests passing in `test/events.test.ts` and `extensions/inbox/`.
+- Criterion 9: met. The notes' Evidence entry 9 records the preview observation: conversation #78 on the unconfigured `openai-codex` provider showed its toast and one `failure` row. Later commits change the view filter and the notice dedupe only, not the failure item path, and the divergence says the tabbed preview listed each tab's rows.
+- Criterion 10: met. `extensions/inbox/test/web/rows.test.ts` > 'lists questions, notices, failures and provided rows in one list, oldest first', 'tags and titles each row by its kind' and the `renderToStaticMarkup` renders of each row kind exist at the tip; the inbox tests pass in commit 59d1062's run.
+- Criterion 11: unmet. The six committed screenshots come from commit 3128cc69, before commit cec5058 added the three tabs and Dismiss all. The notes' last section says the committed screenshots still show the two-tab header and that the Questions tab and the phone notice pane need a new round before the submit. No screenshot shows the notice's reading pane at phone width.
+- Criterion 12: met. `rows.test.ts` > 'shows only the question rows on the questions tab, and only the server rows on the alerts tab' exists at the tip and asserts the questions view holds only the question row; the inbox tests pass in commit 59d1062's run.
+- Criterion 13: met. `extensions/inbox/test/web/command.test.ts` > 'shows the Inbox on the questions view from the palette command' exists at the tip and asserts the `inbox` surface and the questions view; commit cec5058 records 39 tests passing in `extensions/inbox/` and `extensions/questions/`.
+- Criterion 14: met. The notes' Evidence entry 14 records the preview observation: Dismiss on a notice left it and the sidebar count fell 5 to 4, then `⇧D` on a failed run left it and the count fell 4 to 3. The later commits change the view filter and add Dismiss all; the Dismiss and `⇧D` handlers in `extensions/inbox/web.tsx` are unchanged in the diff from 3128cc69 to the tip.
+- Criterion 15: met. `rows.test.ts` > 'counts every row and takes the oldest wait for the sidebar' and 'draws the sidebar row with the count of every row and the oldest wait' exist at the tip; the inbox tests pass in commit 59d1062's run.
+- Criterion 16: met. `git diff --name-only fac5d05e...59d10623` lists no change to `extensions/inbox/test/web/inbox.test.ts`, and commit fbe614916 records the inbox tests passing at 25 tests; the notes record the preview opening `?inbox=1` at `question:1`. Commit fbe614916 later holds the target until the row arrives, which keeps that behaviour.
+- Criterion 17: unmet. The last review section is 'Review follow-up, #44359, range 1274bf8cc..705ce372d'. Commits 3ebdef384, 81c47d381, cec505807, bafe9860d, fbe614916 and 59d10623 follow that tip, and no review section covers them. That round also leaves its two P1 findings marked 'Open:' and no later section gives them a result.
+- docs/extensions/events.md: extra file. The Files list does not name it; the Drift section states that the plan's Files list did not.
+- extensions/questions/ui.tsx: extra file. The Files list names only extensions/questions/README.md; commit cec5058 re-exports the answer and dismiss actions from it.
+- extensions/web/server.ts: extra file. The Files list does not name it; commits 705ce372 and bafe986 raise the web build and listener notices through host.notice in it.
+- tsconfig.web.json: extra file. The Files list does not name it; the Drift explains that it lists every browser module a web.tsx imports.
+- backlog/assets/ult-95.5/checks/desktop-failure.png: extra file. The Files list names no asset. Criterion 11 asks for screenshots beside the mock and the Drift names them, but the notes record no approved scope change that adds them.
+- backlog/assets/ult-95.5/checks/desktop-light.png: extra file. The Files list names no asset, and the notes record no approved scope change that adds it.
+- backlog/assets/ult-95.5/checks/desktop-notice.png: extra file. The Files list names no asset, and the notes record no approved scope change that adds it.
+- backlog/assets/ult-95.5/checks/desktop-questions.png: extra file. The Files list names no asset, and the notes record no approved scope change that adds it.
+- backlog/assets/ult-95.5/checks/phone-failure.png: extra file. The Files list names no asset, and the notes record no approved scope change that adds it.
+- backlog/assets/ult-95.5/checks/phone-list.png: extra file. The Files list names no asset, and the notes record no approved scope change that adds it.
+
+---
+
+author: landing-audit
+created: 2026-12-14T14:53:28Z
+
+---
+
+Landing audit #45648 checked 3ffbb0f: blocked.
+- Criterion 1: met. My audit #45648 checked 59d1062. `extensions/inbox/test/inbox.test.ts` > 'adds one item per notice, once per open text, and again after a dismissal' is still present at the tip; commit 50875d57 changed `extensions/inbox/server.ts` and the inbox test, and commit 3ffbb0f9 records `pnpm test --run extensions/inbox/` 26 passed, which includes this test.
+- Criterion 2: met. Audit #45648 checked 59d1062. The same test is unchanged in intent and ran in commit 3ffbb0f9's recorded 26 passing inbox tests; commit 50875d57 did not change `extensions/inbox/open.ts`.
+- Criterion 3: met. Audit #45648 checked 59d1062. `inbox.test.ts` > 'adds the reported failed run with its branch, error and conversation' is present at the tip and ran in commit 3ffbb0f9's 26 passing inbox tests.
+- Criterion 4: met. Audit #45648 checked 59d1062. `inbox.test.ts` > 'dismisses an item from the document' and 'refuses a dismiss without a key' are present at the tip and ran in commit 3ffbb0f9's 26 passing inbox tests.
+- Criterion 5: met. Audit #45648 checked 59d1062. `extensions/inbox/test/open.test.ts` > 'keeps the first 300 characters of a long notice and a long error' is present at the tip, the file is unchanged, and it ran in commit 3ffbb0f9's 26 passing inbox tests.
+- Criterion 6: met. Audit #45648 checked 59d1062. `open.test.ts` > 'keeps at most 200 items and drops the oldest notice first' and 'drops the oldest item when no notice is left to drop' are present and ran in commit 3ffbb0f9's 26 passing inbox tests.
+- Criterion 7: met. Audit #45648 checked 59d1062. `extensions/watchdog/test/watchdog.test.ts` > 'recovers an ownerless failure without a default and records it without waking anyone' is unchanged at the tip and commit 50875d57 records 115 tests passing in 11 files that include `extensions/watchdog/`; commit 3ffbb0f9 changes no watchdog file.
+- Criterion 8: met. Audit #45648 checked 59d1062. `test/events.test.ts` > 'records the manager notice raised during load and a facet notice once, and no toast-only notice' is unchanged at the tip and commit 50875d57 records it passing (115 tests in 11 files). Commit 3ffbb0f9's `server/extensions.ts` change only keeps a disposed facet's name for a carried notice, which the criterion does not assert.
+- Criterion 9: met. Audit #45648 checked 59d1062, whose notes recorded the preview observation of conversation #78's toast and one failure row. The retaken `desktop-failure.png` shows one failure row and its pane for conversation #140, and the failure item path in `open.ts` and `items.tsx` did not change after 59d1062.
+- Criterion 10: met. Audit #45648 checked 59d1062. `extensions/inbox/test/web/rows.test.ts` > 'lists questions, notices, failures and provided rows in one list, oldest first', 'tags and titles each row by its kind' and the static renders are present at the tip and ran in commit 3ffbb0f9's 26 passing inbox tests.
+- Criterion 11: met. Commit 3ffbb0f9 retook the screenshots: `desktop-notice.png` shows the three tabs `All · 3`, `Questions · 1`, `Alerts · 2`, Dismiss all and the notice's reading pane with **Dismiss**; `phone-notice.png` shows the same pane at phone width; `desktop-failure.png` shows a failed run with **Dismiss** and **Open in branch #140**. The notice `Unknown extension: nope` is the manager's diagnostic on the settings file, and the failed run reads `Provider is not configured: openai-codex`. The user approved these files as criterion 11 evidence in the notes' card #218 section.
+- Criterion 12: met. Audit #45648 checked 59d1062. `rows.test.ts` > 'shows only the question rows on the questions tab, and only the server rows on the alerts tab' is present at the tip and ran in commit 3ffbb0f9's 26 passing inbox tests.
+- Criterion 13: met. Audit #45648 checked 59d1062. `extensions/inbox/test/web/command.test.ts` > 'shows the Inbox on the questions view from the palette command' is present and ran in commit 50875d57's 115 passing tests across `extensions/inbox/` and `extensions/questions/`; the new review records the cold-open part as open evidence, but the criterion's own check passes.
+- Criterion 14: met. Audit #45648 checked 59d1062, whose notes recorded the preview: Dismiss on a notice left it and the count fell 5 to 4, and `⇧D` on a failed run left it and the count fell 4 to 3. The two new commits change `dismissList` and the `inbox:show` handler in `extensions/inbox/web.tsx`, not the Dismiss button or the `⇧D` handler.
+- Criterion 15: met. Audit #45648 checked 59d1062. `rows.test.ts` > 'counts every row and takes the oldest wait for the sidebar' and 'draws the sidebar row with the count of every row and the oldest wait' are present and ran in commit 3ffbb0f9's 26 passing inbox tests.
+- Criterion 16: met. Audit #45648 checked 59d1062. `extensions/inbox/test/web/inbox.test.ts` is unchanged at the tip and ran in commit 3ffbb0f9's 26 passing inbox tests; the notes record the preview opening `?inbox=1` at `question:1`.
+- Criterion 17: unmet. The last review section is 'Review, #44359, range fac5d05e..50875d577'. Commit 3ffbb0f954 follows it and changes `server/extensions.ts` and the screenshots, and no review section covers it. That section also leaves P2 findings at 'Open:' with no fix, reason or user decision (cold palette tab, pagination mark, Watchdog single commit, failed reactor startup visibility) and says they are not approved before the landing.
+
+---
+
+author: landing-audit
+created: 2026-12-14T15:13:48Z
+
+---
+
+Landing audit #45648 checked 42733d5: passed.
+- Criterion 1: met. My audit of the previous tip 3ffbb0f marked this met. `extensions/inbox/test/inbox.test.ts` > 'adds one item per notice, once per open text, and again after a dismissal' is present, and commit 3ffbb0f9 records `pnpm test --run extensions/inbox/` 26 passed. The only new commit changes the README example, not the test or `server.ts`.
+- Criterion 2: met. My audit of 3ffbb0f marked this met. The same test covers two same-text events leaving one item and a new item after a dismissal, and `open.ts` is unchanged by 42733d50.
+- Criterion 3: met. My audit of 3ffbb0f marked this met. `inbox.test.ts` > 'adds the reported failed run with its branch, error and conversation' is present and ran in commit 3ffbb0f9's 26 passing inbox tests.
+- Criterion 4: met. My audit of 3ffbb0f marked this met. `inbox.test.ts` > 'dismisses an item from the document' and 'refuses a dismiss without a key' are present and ran in commit 3ffbb0f9's 26 passing inbox tests.
+- Criterion 5: met. My audit of 3ffbb0f marked this met. `extensions/inbox/test/open.test.ts` > 'keeps the first 300 characters of a long notice and a long error' is present and ran in commit 3ffbb0f9's 26 passing inbox tests.
+- Criterion 6: met. My audit of 3ffbb0f marked this met. `open.test.ts` > 'keeps at most 200 items and drops the oldest notice first' and 'drops the oldest item when no notice is left to drop' are present and ran in commit 3ffbb0f9's 26 passing inbox tests.
+- Criterion 7: met. My audit of 3ffbb0f marked this met. `extensions/watchdog/test/watchdog.test.ts` > 'recovers an ownerless failure without a default and records it without waking anyone' is unchanged and asserts one `watchdog.run-failed` event plus `{record: false}` on the notice; commit 50875d57 records 115 tests passing across the named folders.
+- Criterion 8: met. My audit of 3ffbb0f marked this met. `test/events.test.ts` > 'records the manager notice raised during load and a facet notice once, and no toast-only notice' is unchanged and passed in commit 50875d57's 115-test run; 42733d50 changes only the Inbox README.
+- Criterion 9: met. My audit of 3ffbb0f marked this met. The notes record the preview's toast and one failure row, `desktop-failure.png` shows the single failure row for conversation #140, and the failure item path did not change after 59d1062.
+- Criterion 10: met. My audit of 3ffbb0f marked this met. `extensions/inbox/test/web/rows.test.ts` > 'lists questions, notices, failures and provided rows in one list, oldest first', 'tags and titles each row by its kind' and the static renders are present and ran in commit 3ffbb0f9's 26 passing inbox tests.
+- Criterion 11: met. My audit of 3ffbb0f marked this met. Commit 3ffbb0f9 retook the screenshots: `desktop-notice.png` shows the three tabs, Dismiss all and the notice pane with Dismiss, `phone-notice.png` shows the same pane at phone width, and `desktop-failure.png` shows the failed run with Dismiss and Open in branch #140. The user approved these files as criterion 11 evidence in the notes' card #218 section, and the review's latest round confirms it.
+- Criterion 12: met. My audit of 3ffbb0f marked this met. `rows.test.ts` > 'shows only the question rows on the questions tab, and only the server rows on the alerts tab' is present and ran in commit 3ffbb0f9's 26 passing inbox tests.
+- Criterion 13: met. My audit of 3ffbb0f marked this met. `extensions/inbox/test/web/command.test.ts` > 'shows the Inbox on the questions view from the palette command' is present and ran in commit 50875d57's 115-test run; the review lists the unmounted-Inbox case as an accepted gap, which is a different case from the criterion's check.
+- Criterion 14: met. My audit of 3ffbb0f marked this met. The notes record the preview: Dismiss on a notice left it and the count fell 5 to 4, and `⇧D` on a failed run left it and the count fell 4 to 3. Commits after that observation change the view filter and Dismiss all, not the Dismiss button or the `⇧D` handler.
+- Criterion 15: met. My audit of 3ffbb0f marked this met. `rows.test.ts` > 'counts every row and takes the oldest wait for the sidebar' and 'draws the sidebar row with the count of every row and the oldest wait' are present and ran in commit 3ffbb0f9's 26 passing inbox tests.
+- Criterion 16: met. My audit of 3ffbb0f marked this met. `extensions/inbox/test/web/inbox.test.ts` is unchanged in the whole range and ran in commit 3ffbb0f9's 26 passing inbox tests; the notes record the preview opening `?inbox=1` at `question:1`.
+- Criterion 17: met. The last review section is 'Review, #44359, range fac5d05e..42733d50a', which ends at the submitted tip and covers commit 42733d50. Each P1 and P2 finding has a result: the three P1s and the P2s for question navigation, the header count and the dedupe are recorded fixed, the facet-notice and reactor-cursor tests are the accepted gap, and the provided-key finding is documented with the example corrected in 42733d50a. The remaining gaps are settled by the user's decision in the notes' card #221 section ('The user decided to land ULT-95.5 with these review findings recorded as known gaps rather than fixed first'), and the startup order and the stopped mutation run by card #216.
+
+---
+<!-- COMMENTS:END -->

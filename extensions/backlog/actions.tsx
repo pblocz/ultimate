@@ -21,8 +21,8 @@ import {
   BranchDefaultsAction,
   BranchFoldersAction,
   StartBranchAction,
-} from '@ultimate/ext/coding-workflow/ui.tsx'
-import type { BranchDefaults, BranchFolder } from '@ultimate/ext/coding-workflow/ui.tsx'
+} from '@ultimate/ext/lineage/ui.tsx'
+import type { BranchDefaults, BranchFolder } from '@ultimate/ext/lineage/ui.tsx'
 import {
   FamilyDot,
   familyOf,

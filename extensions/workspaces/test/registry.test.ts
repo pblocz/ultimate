@@ -21,6 +21,7 @@ it('registers no setupGit action and no setupGit service member', () => {
     want: () => undefined,
     resource: (_key: string, create: () => unknown) => create(),
     implement: (api: { name: string }, service: object) => implemented.set(api.name, service),
+    react: () => undefined,
     onOpen: () => undefined,
     onClose: () => undefined,
     onRelease: () => undefined,

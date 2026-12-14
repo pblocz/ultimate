@@ -100,3 +100,8 @@ provider that throws is left out behind its inline error card.
   a quiet `Inbox` at zero; a click opens the surface. `N` counts the questions, the notices, the failed runs and every
   provided row. @ultimate's own row says `waits on you` only for a card it asked itself.
 - ⌘K **Open Inbox**, and **Show open questions** for the questions view.
+- **App icon**: an installed app shows the count as a badge on its Dock, taskbar or home-screen icon
+  (`navigator.setAppBadge`), on every surface and not only the Inbox. The badge is cleared at zero and left alone until
+  the messages arrive, so a page load does not blank a count another window set; a browser without the Badging API
+  shows nothing, and iOS shows it only once notifications are allowed. Only an open page updates it, so the last count
+  stays after the last window closes; with this extension disabled the updates stop and the count stays.

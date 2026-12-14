@@ -1,10 +1,10 @@
 ---
 id: ULT-70
 title: Add an attachment action to the backlog tool for task images
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-08T21:32:05Z'
-updated_date: '2026-12-09T20:04:22Z'
+updated_date: '2026-12-14T00:34:53Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -22,6 +22,24 @@ From the ULT-34.7 refinement (#62703, message 1163). The user's words: "For now,
 Context from ULT-34.7: task note images live in `backlog/assets/<task id>/` in the ledger, linked relatively (decision 29). Until this task lands, a branch copies the image there and commits it by name, as an exception in `/workspace/AGENTS.md` (decisions 30 and 31). The `backlog` tool commits only task files today.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 `attach` copies a file from outside the checkout into the ledger's `assets/<task folder>/<name>` and commits it there: the commit holds only that file, its subject names the operation, the task and the file, and a ledger change that was already pending stays pending. Check: a fast test in `extensions/backlog/`, run from a linked worktree, on a temporary git checkout with a scripted CLI and one pending ledger change: the file holds the source bytes, `HEAD` moved, the commit holds that one path, and the pending change is still uncommitted.
+- [ ] #2 `attach` with `name` uses that name, and a folder that matches the task ID ignoring case keeps its case. Check: a fast test: a ledger that holds `assets/work-1.2/` takes `name: 'board.png'` as `assets/work-1.2/board.png`, and no folder with another case appears.
+- [ ] #3 `attach` and `replace` answer with the stored file's path relative to the ledger's `tasks` folder, as a Markdown link. Check: a fast test: the answer holds `../assets/work-1.2/board.png`, and that path resolves to the stored file from the `tasks` folder.
+- [ ] #4 Each operation refuses the wrong name, changes no file and makes no commit: `attach` of a name that the folder holds, and `detach` and `replace` of a name that it does not hold. Check: a fast test that runs the three calls and asserts each message, that the existing file keeps its bytes, and that `HEAD` did not move.
+- [ ] #5 `detach` deletes one file and commits the deletion, and its subject names the operation, the task and the file. Check: a fast test: the file is gone from the folder and from the index, and the commit holds that one path.
+- [ ] #6 `replace` writes a new source over an existing name and commits it, so the folder holds one file with the new bytes. Check: a fast test: the folder holds one file, its bytes are the new source, and the commit holds that one path.
+- [ ] #7 A write that cannot commit changes nothing: a `replace` with the same bytes, a target that already has an uncommitted change, and a git commit that fails. Check: a fast test for each case: the message names the reason, the assets folder matches its earlier state, and no commit is added.
+- [ ] #8 Every operation fails for an unknown task and for an archived task, and copies no file. Check: a fast test that runs the three operations against both task states and asserts each message and the unchanged ledger.
+- [ ] #9 A `name` that holds a path separator or `..` fails, and no file is written outside the ledger's `assets/` folder. Check: a fast test: each name fails with its message, and a folder outside the checkout keeps its files.
+- [ ] #10 The tool accepts `attach`, `detach` and `replace`, with `id`, `file` and `name` as each one needs them, and its help names the three actions with their fields. Check: a fast test through the tool: each action runs, and the help holds the three action names and the fields.
+- [ ] #11 `extensions/backlog/README.md` and `extensions/backlog/skills/ledger/SKILL.md` describe the three operations, the folder rule and the returned link, and the README tells an attachment file write from a CLI task write. Check: read both files; each names `attach`, `detach`, `replace`, `assets/<task id>/` and the relative link, the image step of the skill names `attach`, and the README's account of a write holds both kinds.
+- [ ] #12 The rule at line 153 of `/workspace/AGENTS.md` and the step for an approved visual in both copies of `refine-task/references/ledger-write.md` and `visuals.md` tell an agent to use `attach` and no longer tell it to copy a file by hand. Check: read `/repo/data/agents/server/workspace/AGENTS.md`, `/repo/data/shared/skills/refine-task/references/ledger-write.md`, `/repo/data/shared/skills/refine-task/references/visuals.md`, `extensions/backlog/skills/refine-task/references/ledger-write.md` and `extensions/backlog/skills/refine-task/references/visuals.md`; each names `attach` and none tells an agent to copy a file by hand.
+- [ ] #13 A create from a linked worktree still commits in the main checkout. Check: the existing test that asserts it passes on the branch as it does on the base revision.
+- [ ] #14 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -29,6 +47,77 @@ Context from ULT-34.7: task note images live in `backlog/assets/<task id>/` in t
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+An agent that puts a task note image in the ledger edits the ledger by hand. It copies the file to `backlog/assets/<task id>/`, adds it with `git add`, and commits it by name in the ledger checkout. `/workspace/AGENTS.md` allows this as an exception to "Never edit a file under `backlog/` by hand", because the `backlog` tool has no attachment action. The copy is easy to get wrong: the folder name, the checkout and the commit are three separate steps, and the commit is not the tool's.
+
+**Why:** "For now, what I would do is allow copy to the assets folder and then create a follow-up task to create the proper attachment action. Because attachment action is more complicated, you need to create, delete, rename, etc." (the user, in the ULT-34.7 refinement). Success: an agent puts a screenshot on a task and links it with tool calls, and the ledger rule names that action instead of a hand copy.
+
+### Outcome
+
+The `backlog` tool attaches, detaches and replaces a task note file, commits the change in the checkout that holds the ledger, and answers `attach` and `replace` with the Markdown link for the note.
+
+```
+backlog {action: 'attach', id: 'ULT-86', file: '/tmp/playwright-cli/c203710-board.png', name: 'board-desktop.png'}
+→ Ledger: attach ULT-86 - board-desktop.png in /repo/src/backlog; committed 1a2b3c4 in /repo/src on ulti-agent-main.
+  Link: ../assets/ult-86/board-desktop.png
+
+backlog {action: 'replace', id: 'ULT-86', file: '/tmp/playwright-cli/c203710-board-2.png', name: 'board-desktop.png'}
+→ Ledger: replace ULT-86 - board-desktop.png in ...; committed 5d6e7f8 ...
+  Link: ../assets/ult-86/board-desktop.png
+
+backlog {action: 'detach', id: 'ULT-86', name: 'board-desktop.png'}
+→ Ledger: detach ULT-86 - board-desktop.png in ...; committed 9a0b1c2 ...
+```
+
+### Approach
+
+The three operations join the actions of the `backlog` tool, beside `create`, `edit` and `close`. Each one reuses the write path that every other write uses: it finds the ledger, runs one write at a time for that checkout, and commits only the paths that the write names. It fails for an unknown or an archived task, as the other writes fail. It writes the file in the ledger's `assets/<task folder>/`, where the folder is the task ID and an existing folder with the same letters in another case keeps its case. The ledger folder belongs to the checkout that the write commits, so no CLI option is needed.
+
+### Scope
+
+**Size:** one branch.
+
+**Non-goals:**
+
+- Do not show a task note image in the Backlog surface. Nothing serves the ledger's `assets/` folder to the page, so an image in a note stays out of the surface. A file endpoint for the surface is separate work.
+- Do not add an attachment control to the board or to the task view.
+- Do not add a rename operation. A wrong name is detached and attached again; `replace` keeps the name.
+- Do not change how a note links its image: a relative Markdown link stays.
+- Do not rename the asset folders that exist today with another case.
+
+**Files:**
+
+- `extensions/backlog/`: `server.ts` (the three actions and the tool help), `README.md` (the operations, the folder rule, and how an attachment write differs from a CLI task write), `skills/ledger/SKILL.md` (the action list and the step that links an image), `skills/refine-task/references/ledger-write.md` and `skills/refine-task/references/visuals.md` (the Visuals step), `test/server.test.ts` (the tests).
+- `/repo` (the parent repository; the branch commits each file there by name, as ULT-34.7 did): `data/agents/server/workspace/AGENTS.md` (the rule that the user reads as `/workspace/AGENTS.md`), `data/shared/skills/refine-task/references/ledger-write.md` and `data/shared/skills/refine-task/references/visuals.md` (the user's copy of the same skill).
+
+**Related tasks:**
+
+- ULT-30 Extend the backlog tool with the read actions: it changes the same tool schema and the same README. Either task can go first, and neither decides anything for the other.
+
+### Decisions
+
+1. The operation set is add, remove and replace. Rename is out. [user]
+2. An add of a name that the task's folder already holds fails and names the existing file; it never replaces it. Replace is its own operation. [user]
+3. The rule in `/workspace/AGENTS.md` that allows the hand copy changes in this task, to name the attachment action. [user]
+
+### Choices I made
+
+- The action names are `attach`, `detach` and `replace`, one verb each, as `create`, `edit` and `close` are.
+- An attachment name is one file name: a path separator or `..` fails the call.
+- The source is an existing file, at an absolute path or at a path relative to the project root. Screenshots arrive from `/tmp`, outside the checkout.
+- The default name is the source file's own name.
+- Any file type is accepted and there is no size limit: the ledger already holds an HTML mockup beside its images.
+- A new folder is named with the task ID as the ledger reports it. An existing folder with the same letters in another case keeps its case, so one task's files never split in two folders.
+- The commit subjects keep the `edit` shape: `Ledger: attach <task> - <name>`, `Ledger: detach <task> - <name>`, `Ledger: replace <task> - <name>`.
+- `attach` and `replace` answer with a second line, `Link: <path>`, where the path is the stored file relative to the ledger's `tasks` folder. `detach` answers without a link.
+- A write that cannot commit puts the assets folder back as it was, as the record of a landing audit already restores its file.
+- A target file that already has an uncommitted change fails before the tool writes, as the audit record does.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -64,4 +153,50 @@ Questions for the user:
 - Does the copy rule in `/workspace/AGENTS.md` stay after the action lands? The description calls it a stopgap until this task lands, and the file holds it today.
 
 Not checked: the user message 1163 in #62703 was not read, because the description names the conversation and quotes the message; the board's UI (`actions.tsx`, `web.tsx`) was not read for a place to add an image control; the create, delete and rename operations were not designed or tested.
+
+## Refinement in progress, #203710
+
+Decision (user, message 2184): the attachment action offers add, remove and replace. The user first chose "Add and remove" over add only, and added replace in a note: "So fail would be the best, but we should also have maybe an axiom for replace that replaces a name, so that way we have add, remove and replace." Rename is not in the set.
+
+Decision (user, message 2184): an add of a name that already exists in the task's folder fails and names the existing file. It never replaces. A replace is its own operation.
+
+Decision (user, message 2191): the rule in `/workspace/AGENTS.md` that allows the hand copy changes in this task, and the task records it in its Files list as usual instead of asking a question. The user's words: "Just mention it in the task as usual and the task will get dealt with." The file is `data/agents/server/workspace/AGENTS.md` in the parent repository.
+
+Draft choices (my choice, no question): the action names `attach`, `detach` and `replace`; an attachment name is one bare file name; the source is an existing file at an absolute path or a path relative to the project root; the default name is the source file's name; any file type is accepted with no size limit; a new folder is named with the task ID as the ledger reports it, and an existing folder that matches the ID ignoring case keeps its case; the answer gives the relative link `../assets/<task folder>/<name>`.
+
+Approved by the user on 2026-12-14 in #203710.
+
+Rejected: add only, with no remove operation: a wrong or a stale image would have no way out through the tool. Rejected: a rename operation: a wrong name is detached and attached again, and `replace` covers the case that the origin called rename. Rejected: an add that replaces an existing name: it replaces a file without the caller choosing that name.
+
+## Refinement review
+
+One independent review, by the `refinement-review` agent, against this draft and the code. Every finding has a result.
+
+Answered by the project:
+1. Where the parent repository edit is recorded. Fixed: the Files list says the branch commits each parent file by name in `/repo`, and criterion 12 reads the text of each file.
+2. `backlog/assets` means the configured ledger, not a project path. Fixed: the Approach and criteria 1, 3, 9 and 11 say "the ledger's `assets/` folder".
+3. A task lookup alone does not prove the task is active. No change: criterion 8 already requires an archived task to fail.
+4. A target with a pending change, and a replace with the same bytes. Fixed: both are cases of criterion 7, and the choices state the pending-change rule.
+5. Criterion 13 must run on the base revision too. Fixed: it names the base revision.
+
+Minor:
+1. A diff path does not prove the commit content. Fixed: criterion 1 checks the bytes, that `HEAD` moved, and that the run is from a linked worktree.
+2. A name equal to the source name hides a naming bug. Fixed: criterion 2 uses `name: 'board.png'` over `c203710-board.png`, and criterion 3 checks that the link resolves.
+3. A refusal could hide an overwrite. Fixed: criterion 4 checks the bytes of the existing file and that `HEAD` did not move.
+4. One operation per task state leaves the others unchecked. Fixed: criterion 8 runs all three against both states.
+5. An unchanged checkout does not prove containment. Fixed: criterion 9 checks a folder outside the checkout.
+6. Words in the help do not prove the schema accepts the fields. Fixed: criterion 10 runs each action through the tool.
+
+The user:
+1. The refine-task skill also tells agents to copy visuals by hand, in the bundled copy and in the user's copy. Fixed: both copies of `ledger-write.md` and `visuals.md` are in the Files list, and criterion 12 reads them.
+2. The README describes every write as a CLI write. Fixed: criterion 11 requires the README to tell an attachment file write from a CLI task write.
+3. A failed commit after the file changed. Fixed: the choices restore the folder as the audit record restores its file, and criterion 7's third case proves it.
+4. Only `attach` was checked for the link, and a `detach` link would point at a deleted file. Fixed: the Outcome and criterion 3 give the link to `attach` and `replace` only.
+
+Too much:
+1. The Approach named the CLI task view. Fixed: it states only the requirements.
+2. The exact commit subjects were repeated in the criteria. Fixed: the subjects stay in one line of the choices, and the criteria require the subject to name the operation, the task and the file.
+3. A fixed count of one test per criterion. Fixed: each check reads "a fast test", which may share a fixture or a run.
+
+Documentation check: the lasting decision is that an image enters the ledger through the tool's `attach` action, never by hand. It lands in the extension README, the ledger skill, the refine-task skill references and `/workspace/AGENTS.md`, each in the Files list with a criterion. No page under `src/docs/` describes the backlog tool's write surface, so no design document is missing. No milestone or dependency change.
 <!-- SECTION:NOTES:END -->

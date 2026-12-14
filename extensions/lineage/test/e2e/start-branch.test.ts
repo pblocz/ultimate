@@ -87,7 +87,7 @@ async function fixture({
   // Without @ultimate, calls come from the root, as from a page with no conversation shown.
   const main = (opened?.data.result as number | undefined) ?? ROOT_CONVERSATION_ID
   const action = (name: string, args: unknown, conversationId = main) =>
-    post(server, `/api/extensions/coding-workflow/actions/${name}`, { args, conversationId })
+    post(server, `/api/extensions/lineage/actions/${name}`, { args, conversationId })
   const users = (id: number) =>
     server.harness.commit(
       async (tx) =>

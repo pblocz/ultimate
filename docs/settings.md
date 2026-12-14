@@ -46,7 +46,8 @@ In this container, built-in skills live below `/opt/ultimate/extensions/<owner>/
 Personal skills live in `data/.ultimate/skills/`, mounted at `/home/node/.ultimate/skills/`.
 Workspace skills live in `data/workspace/.ultimate/skills/`, mounted at `/workspace/.ultimate/skills/`.
 These are separate folders; the loader does not copy files between them.
-The existing bundled skills belong to `coding-workflow` and `self`, and follow those extensions' enabled state.
+The existing bundled skills belong to `backlog`, `coding-workflow`, `lineage`, `messages` and `self`, and follow those
+extensions' enabled state.
 
 Built-ins are on by default, including `web` (the browser channel and its loopback listener; off, nothing listens), `messages` (durable agent messages and @ultimate's messages to you), `questions` (answer cards for @ultimate's questions to the user), `lineage` (branches, notes between conversations, and the project memory) and `update` (tells you when the Ultimate clone is behind `origin`, checked hourly). The ones that need something of their own ship installed but off (`defaultOff` in `shared/extension-api.ts`): `cloud` (backups; your own backup Worker), `parallel` (web tools; a Parallel API key), `tailscale` (remote access; Tailscale on this machine), `classify` (Jev typed judgments; a Jev key), `sounds` (notification sounds), `push`, and `wire` (keeps each conversation's raw model requests and responses on disk; System's Wire tab). `recall` (project memories recalled for @ultimate's messages) is on but idle until `classify` is. The **Extensions** section of the Settings page turns them on in user settings (`⌘K` → **Extensions…**). Settings layer defaults, `~/.ultimate/settings.json`, then `<project>/.ultimate/settings.json`:
 `extensions.enable` and `extensions.disable` are name arrays, later layers win, and changes apply live without a
@@ -73,7 +74,7 @@ agent in a preview (`instance start`) runs on, fast tier included; see `extensio
 }
 ```
 
-Use the name of an existing resident definition, a conversation ID such as `12`, or `"#12"`. This setting does not select a model or change a conversation's persona. Without the setting, `coding-workflow` supplies its coordinator when enabled. An invalid setting reports a notice without falling back to another recipient. An automation that already has its recipients keeps them when the default changes.
+Use the name of an existing resident definition, a conversation ID such as `12`, or `"#12"`. This setting does not select a model or change a conversation's persona. Without the setting, `supercoordinator` supplies its standing coordinator when enabled. An invalid setting reports a notice without falling back to another recipient. An automation that already has its recipients keeps them when the default changes.
 
 Compaction thresholds come from Pi's settings (`~/.pi/agent/settings.json`, then `<project>/.pi/settings.json`,
 key `compaction`: `enabled`, `reserveTokens`, `keepRecentTokens`) over Pi Durable's defaults (reserve 16k, keep 20k,
@@ -119,6 +120,16 @@ so no check runs again; a commit that conflicts with the submission leaves the t
 
 This repository's `.ultimate/settings.json` holds its isolate setup,
 lander checks and preview model.
+
+A project can name the app it installs as and give it its own icon. `app.name` (a string, for example
+`"Ultimate - my-app"`) is the web manifest's `name` and `short_name` and the page's home-screen title; the browser tab
+still says `Ultimate`. `app.icon` is a string, the PNG's path inside the project (`512×512` suits a home screen; the
+page and the manifest use the size read from the file), served as the manifest's only icon, the favicon and the
+apple-touch icon. Each key is unset or unusable on its own: an absent or blank name, an absent, missing, non-PNG or
+outside-the-project icon, and an icon path that a link leads out of the project each keep the stock value, while the
+other key still applies. Both keys go through the gated `host.projectSettings()`, so they apply only once the project
+is chosen. Chrome reads them at install and at its daily manifest update check, so a change reaches an installation
+that already exists only after that check and the person's acceptance. `extensions/web/README.md` holds the details.
 
 A project's `.ultimate/` applies only once it is chosen: its `extensions/`, the project `extensions` settings layer,
 `agents/`, and `skills/` load only when the project decision is local. Decisions are kept per project path with Pi's

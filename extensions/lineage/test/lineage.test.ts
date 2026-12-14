@@ -2,10 +2,8 @@ import { LiveDoc, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
 import type { ConversationId } from '@earendil-works/pi-durable'
 import { expect, it } from 'vitest'
-import { compareLinks, leaveNote } from '../server.ts'
 import { applyMemoryOps } from '../memory.ts'
 import { Branch, Branched } from '../api.ts'
-import { SubmissionLanded } from '@ultimate/ext/workspaces/api.ts'
 import { Summaries } from '@ultimate/ext/conversations/summary.ts'
 import { Compacted } from '@ultimate/ext/conversations/refs.ts'
 import { Started as AgentStarted } from '@ultimate/ext/subagents/api.ts'
@@ -25,12 +23,8 @@ import {
 } from './lineage-fixture.ts'
 import type { Server } from './lineage-fixture.ts'
 
-it.concurrent("lists the project's newest landings, notes and branches, and compacts a conversation", async () => {
+it.concurrent('compacts a conversation and announces it once', async () => {
   const { server } = await echoFixture()
-  const call = (name: string, args: unknown) => server.call('lineage', name, args)
-  const plain = (
-    await server.harness.createConversation({ ownership: { kind: 'ownerless' } }, context)
-  ).id
   await seedHead(server.harness)
   // Enough older context that a compaction has something to summarize besides the recent entries it keeps.
   await server.harness.commit(async (tx) => {
@@ -42,56 +36,12 @@ it.concurrent("lists the project's newest landings, notes and branches, and comp
   }, context)
   const branch = await branchFrom(server, { from: 1, prompt: 'Polish the sidebar' })
   await settled(server, branch)
-  await leaveNote({ harness: () => server.harness }, 1, 'Keep it quiet.', { from: branch })
-  await leaveNote({ harness: () => server.harness }, 1, 'Landed abc1234', {
-    from: branch,
-    source: 'lander',
-    data: {
-      sha: 'abc1234def',
-      base: '0123456789',
-      feature: 'Sidebar',
-      title: 'Project bar',
-      // The lander conversation that landed it: its own row lists what it landed.
-      lander: plain,
-      commits: [
-        { sha: 'abc1234', subject: 'Merge def5678 from #2 into main' },
-        { sha: 'def5678', subject: 'feat(lineage): give the project its own bar' },
-      ],
-      more: 3,
-    },
-  })
-  const landing = {
-    type: 'landed',
-    sha: 'abc1234def',
-    base: '0123456789',
-    commits: 5,
-    feature: 'Sidebar',
-    title: 'Project bar',
-    from: branch,
-    lander: plain,
-  }
-  // The fixture's project has no GitHub origin: landings carry no compare link.
-  const recent = (await call('recent', {})).result as { type: string; compare?: string }[]
-  expect(recent).toMatchObject([
-    landing,
-    { type: 'note', from: branch, text: 'Keep it quiet.' },
-    { type: 'branched', branch, intent: 'Polish the sidebar' },
-  ])
-  expect(recent[0].compare).toBeUndefined()
-  expect((await call('recent', { limit: 1 })).result).toHaveLength(1)
-  expect((await call('recent', { types: ['landed'] })).result).toMatchObject([landing])
-  expect((await call('recent', { types: 'landed' })).error).toBe(
-    'types must be a list of event types',
-  )
 
   await server.root.compact(undefined, context)
-  await until(
-    async () =>
-      ((await call('recent', { limit: 1 })).result as { type: string }[])[0]?.type === 'compacted',
-  )
-
-  // The branch started as an agent, and the compaction was announced once, after Pi's commit.
   const log = eventHost(() => server.harness, 'test').eventLog
+  // The compaction ended in the commit that records it.
+  await until(async () => (await log.recent({ events: [Compacted] })).length > 0)
+
   expect((await log.recent({ events: [AgentStarted] })).map((event) => event.data)).toEqual([
     {
       id: branch,
@@ -109,36 +59,6 @@ it.concurrent("lists the project's newest landings, notes and branches, and comp
   expect(first.data).toEqual({ conversation: 1, entry: expect.any(Number), reason: 'manual' })
   await server.harness.waitForIdle(context)
   expect(await compacted()).toHaveLength(1)
-})
-
-const landed = (entry: number, sha: string, base?: string) =>
-  ({ entry, type: 'landed', sha, commits: 1, ...(base ? { base } : {}) }) as const
-
-it('links each landing to its DiffsHub compare range, from its base or the landing before it', () => {
-  const links = compareLinks(
-    'github.com/hazat/ultimate',
-    [
-      landed(9, 'ccc', 'bbb'),
-      { entry: 8, type: 'compacted' },
-      landed(7, 'bbb'),
-      landed(5, 'aaa'),
-      landed(3, 'zzz'),
-    ],
-    undefined,
-  ).map((event) => (event.type === 'landed' ? event.compare : event.type))
-  expect(links).toEqual([
-    'https://diffshub.com/hazat/ultimate/compare/bbb...ccc',
-    'compacted',
-    'https://diffshub.com/hazat/ultimate/compare/aaa...bbb',
-    'https://diffshub.com/hazat/ultimate/compare/zzz...aaa',
-    // The oldest listed landing without a base and no older one known: a count without a link.
-    undefined,
-  ])
-  expect(
-    compareLinks('github.com/hazat/ultimate', [landed(3, 'zzz')], 'yyy').map(
-      (event) => event.type === 'landed' && event.compare,
-    ),
-  ).toEqual(['https://diffshub.com/hazat/ultimate/compare/yyy...zzz'])
 })
 
 it.concurrent('a late branched reaction leaves the title a branch chose since', async () => {
@@ -388,7 +308,7 @@ it.concurrent('does not inherit an old tally into a branch of a project without 
   ])
 })
 
-it.concurrent('writes neither lineage.roots nor lineage.tally when a branch starts or lands', async () => {
+it.concurrent('writes neither lineage.roots nor lineage.tally when a branch starts', async () => {
   const { server } = await echoFixture()
   const rootsDoc = server.host.doc('lineage.roots')!
   const tallyDoc = server.host.doc('lineage.tally')!
@@ -410,31 +330,6 @@ it.concurrent('writes neither lineage.roots nor lineage.tally when a branch star
   const started = await read()
   expect(started.roots).toBe(before.roots)
   expect(started.tally).toBe(before.tally)
-  // A landing writes neither document either: its note arrives in conversation 1.
-  await server.harness.commit(
-    (tx) =>
-      emit(tx, SubmissionLanded, {
-        submission: 'scope-probe',
-        conversationId: branch,
-        at: 3,
-        sha: 'abcdef0123',
-        base: '0123456789',
-        target: 'main',
-        lander: 2,
-        divergence: 'None',
-        title: 'Land me',
-        commits: [{ sha: 'abcdef0', subject: 'feat: land me' }],
-        commitCount: 1,
-        paths: ['landed.txt'],
-      }),
-    context,
-  )
-  await until(async () =>
-    (await server.root.context(context)).entries.some((entry) => entry.kind === 'lineage.note'),
-  )
-  const afterLanding = await read()
-  expect(afterLanding.roots).toBe(before.roots)
-  expect(afterLanding.tally).toBe(before.tally)
 })
 
 it.concurrent('forks a branch tool call before the message that made it and marks only its source', async () => {
@@ -462,7 +357,7 @@ it.concurrent('forks a branch tool call before the message that made it and mark
   )
   const tool = server.host.registry
     .snapshot()
-    .extension('coding-workflow')!
+    .extension('lineage')!
     .tools!.find((candidate) => candidate.name === 'branch')!
   // A live task of its own, as the run that called the tool has: the tool records its receipts under it.
   const holding = Promise.withResolvers<void>()
