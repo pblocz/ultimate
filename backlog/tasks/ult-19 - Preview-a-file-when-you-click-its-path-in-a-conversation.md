@@ -4,7 +4,7 @@ title: Preview a file when you click its path in a conversation
 status: To refine
 assignee: []
 created_date: '2026-12-05T23:31:41Z'
-updated_date: '2026-12-14T00:25:41Z'
+updated_date: '2026-12-14T00:36:33Z'
 labels:
   - feature
   - ui
@@ -94,4 +94,18 @@ Decision (user): the preview opens in a dialog over the conversation, not in a t
 Finding that changes the build: the row of a tool card is one toggle button (`ToolTrigger` in `web/src/components/ai/tool.tsx`), and a button cannot hold another button. So `ToolHeader` gains a `titleControl` prop that sits beside the toggle in the row; the card's tool renderers pass the path as that control. The click on the path must not fold or unfold the card.
 
 Draft of the task: `/home/node/refine/ult-19/draft.md`.
+
+Refinement in progress, #203345.
+
+Decision (user): a path-shaped code span always looks clickable, and the app decides whether the file is text by its content, not its extension. The user's words: "I would do when you try to open a file if it is decodable as text, I would just open it. Like not by file extension, but by actual content." Rejected: a list of text extensions, because it misses a text file with an unknown or absent extension and needs maintenance.
+
+Review finding, resolved (file access): the read action answers only the UI. It is registered as a user action, as `extensions` registers `decide` and `setExtension`, so no agent calls it. It reads any path the agent can read, because the reader may click an absolute path outside the conversation's folder; a relative path resolves against the conversation's working directory.
+
+Review finding, resolved (scope of the control): the inline code renderer runs in every Markdown body. A skill body shown in a user turn is a Markdown body, so a path there is a control too. The text the user types stays plain, because a user message is not Markdown.
+
+Review finding, resolved (folded runs): the one-line steps of a folded run are drawn inside one button (`StepLines` in `web/src/app/transcript.tsx`), so they get no control. This is a non-goal, and the preview check opens the run first.
+
+Review finding, resolved (cap): the outcome, the choices and criterion 3 name the 256 KB cap and the note with the full size.
+
+Review findings, resolved (detail): the draft no longer names a private helper, the `overlay` slot, the new prop of the shared header, or the byte probe that decides text. The header file stays in scope, and the criteria state what the reader sees.
 <!-- SECTION:NOTES:END -->
