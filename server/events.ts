@@ -245,6 +245,10 @@ export function eventLog(
         if (!active) return
         let attempted: number | undefined
         try {
+          // A cursor that was lost (a restored or deleted document) is seeded in its own commit first, so a handler
+          // that throws rolls back nothing of it and the event is retried rather than skipped by a newer mark.
+          const seen = await harness().snapshot(EventLog, ROOT_CONVERSATION_ID, context)
+          if (seen?.cursors[name] === undefined) await seed(name, active.from)
           const handled = await harness().commit(async (tx) => {
             const index = await tx.doc(EventLog, ROOT_CONVERSATION_ID)
             if (
