@@ -1,35 +1,28 @@
 /**
- * An icon that another writer replaces between the containment check and the open: the opened file must still be the
- * file its path names, or the stock icons stay. `fs.stat` answers for the path here; the open file is real.
+ * An icon whose open file is not where its path leads, such as a directory swapped for a link between the check and
+ * the open: the kernel's path for the open file decides, and the stock icons stay. `fs.readlink` answers for the open
+ * file here; the open, its metadata and its bytes are real.
  */
-import { statSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
 const named = vi.hoisted(() => ({
-  stat: async () => ({ ino: 0, dev: 0 }),
-  swap: false,
-  seen: new Map<string, number>(),
+  /** The answer to give instead of the real link, and `null` for the real one. */
+  readlink: null as null | ((link: string) => Promise<string | undefined>),
 }))
 
 vi.mock('node:fs/promises', async (original) => {
   const fs = await original<typeof import('node:fs/promises')>()
-  return {
-    ...fs,
-    stat: () => named.stat(),
-    realpath: async (path: string) => {
-      const found = await fs.realpath(path)
-      const seen = (named.seen.get(found) ?? 0) + 1
-      named.seen.set(found, seen)
-      // The second resolving of the icon is the one after the open: answer as a parent directory swapped for a link.
-      return named.swap && seen > 1 ? '/elsewhere/icon.png' : found
-    },
-  }
+  return { ...fs, readlink: (link: string) => named.readlink?.(link) ?? fs.readlink(link) }
 })
 
 const { appIdentity } = await import('../identity.ts')
+
+afterEach(() => {
+  named.readlink = null
+})
 
 /** A project holding the stock icon, which the containment check accepts and the process opens. */
 async function project() {
@@ -42,40 +35,38 @@ async function project() {
   return root
 }
 
-beforeEach(() => {
-  named.seen.clear()
-  named.swap = false
-  named.stat = async () => ({ ino: 0, dev: 0 })
-})
-
-it('keeps the stock icons when another file took the icon path', async () => {
-  // The same device as the file the process opened, and a different inode.
+it('serves an icon whose open file the kernel puts inside the project', async () => {
   const root = await project()
-  const file = statSync(join(root, '.ultimate/icon.png'))
-  named.stat = async () => ({ ino: 1, dev: file.dev })
-  expect(await appIdentity(root, { app: { icon: '.ultimate/icon.png' } })).toEqual({})
+  // The real `/proc/self/fd` link: no double is needed for the case that must work.
+  expect((await appIdentity(root, { app: { icon: '.ultimate/icon.png' } })).icon?.bytes).toEqual(
+    await readFile(new URL('../../../web/public/icons/icon-180.png', import.meta.url)),
+  )
 })
 
-it('keeps the stock icons when the icon path names another device', async () => {
-  // The same inode as the file the process opened, and a different device.
-  const root = await project()
-  const file = statSync(join(root, '.ultimate/icon.png'))
-  named.stat = async () => ({ ino: file.ino, dev: 1 })
-  expect(await appIdentity(root, { app: { icon: '.ultimate/icon.png' } })).toEqual({})
+it('keeps the stock icons when the open file is outside the project', async () => {
+  // The open followed a directory that another writer swapped for a link to an outside file.
+  named.readlink = async () => '/elsewhere/icon.png'
+  expect(await appIdentity(await project(), { app: { icon: '.ultimate/icon.png' } })).toEqual({})
 })
 
-it('keeps the stock icons when a directory above the icon became a link', async () => {
-  // The opened file's device and inode match what the path names; only the path no longer resolves to itself.
-  const root = await project()
-  const file = statSync(join(root, '.ultimate/icon.png'))
-  named.stat = async () => ({ ino: file.ino, dev: file.dev })
-  named.swap = true
-  expect(await appIdentity(root, { app: { icon: '.ultimate/icon.png' } })).toEqual({})
-})
-
-it('keeps the stock icons when the icon path is gone after the open', async () => {
-  named.stat = async () => {
-    throw new Error('ENOENT')
+it('keeps the stock icons where the platform publishes no path for the open file', async () => {
+  // Neither `/proc/self/fd` nor `/dev/fd` answers: containment cannot be proven.
+  const tried: string[] = []
+  named.readlink = async (link) => {
+    tried.push(link)
+    return undefined
   }
   expect(await appIdentity(await project(), { app: { icon: '.ultimate/icon.png' } })).toEqual({})
+  expect(tried).toEqual([
+    expect.stringMatching(/^\/proc\/self\/fd\/\d+$/),
+    expect.stringMatching(/^\/dev\/fd\/\d+$/),
+  ])
+})
+
+it('reads the second link where the platform has no first one', async () => {
+  // macOS publishes `/dev/fd` only, so a missing `/proc/self/fd` must not end the search.
+  const root = await project()
+  named.readlink = async (link) =>
+    link.startsWith('/dev/fd') ? join(root, '.ultimate/icon.png') : undefined
+  expect((await appIdentity(root, { app: { icon: '.ultimate/icon.png' } })).icon).toBeDefined()
 })

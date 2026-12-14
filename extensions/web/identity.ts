@@ -4,7 +4,7 @@
  * through these; a setting that is unset or unusable keeps the stock one.
  */
 import { constants } from 'node:fs'
-import { open, realpath, stat } from 'node:fs/promises'
+import { open, readlink, realpath } from 'node:fs/promises'
 import { extname, isAbsolute, relative, resolve } from 'node:path'
 import type { JsonObject } from '@earendil-works/pi-durable'
 
@@ -61,6 +61,19 @@ function pngSize(data: Buffer) {
 }
 
 /**
+ * The path of the open file, as the kernel names it: `/proc/self/fd` on Linux, `/dev/fd` on macOS. Undefined where the
+ * platform publishes neither, and then nothing can prove that an icon is inside the project.
+ */
+async function openedPath(fd: number) {
+  for (const link of [`/proc/self/fd/${fd}`, `/dev/fd/${fd}`]) {
+    // The other platform's link does not exist.
+    const found = await readlink(link).catch(() => undefined)
+    if (found) return found
+  }
+  return undefined
+}
+
+/**
  * The PNG at `file`, relative to the project, or undefined when it is missing, no PNG, or outside the project: the
  * extension publishes no file from anywhere on disk, and a link does not reach outside it either.
  */
@@ -71,24 +84,22 @@ async function readIcon(projectRoot: string, file: string) {
   if (!path) return undefined
   const inside = relative(root, path)
   if (inside.startsWith('..') || isAbsolute(inside)) return undefined
-  // The canonical path, opened without following a link. The file it opened must still be the file that path names:
-  // the path resolves to itself again, and names the same device and inode, so a directory swapped for a link, a link,
-  // or another file put in place after the check publishes nothing.
+  // The canonical path, opened without following a link.
   const icon = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW).catch(() => undefined)
   if (!icon) return undefined
   try {
     // A file whose metadata cannot be read is no icon either: the stock icons stay.
     const opened = await icon.stat().catch(() => undefined)
-    // The path gone since the open: nothing names what is open here, so it stays unpublished.
-    const again = await realpath(path).catch(() => undefined)
-    // The same for the file's own metadata.
-    const named = await stat(path).catch(() => undefined)
+    // Where the kernel says the open file is, not where its path now leads: a directory swapped for a link shows.
+    // A platform that publishes no such path cannot prove containment, so it keeps the stock icons.
+    const actual = await openedPath(icon.fd)
+    const fromRoot = actual && relative(root, actual)
     if (
       !opened?.isFile() ||
-      again !== path ||
-      !named ||
-      opened.ino !== named.ino ||
-      opened.dev !== named.dev
+      !actual ||
+      !fromRoot ||
+      fromRoot.startsWith('..') ||
+      isAbsolute(fromRoot)
     )
       return undefined
     // A read that fails leaves the stock icons too.
