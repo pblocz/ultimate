@@ -4,7 +4,7 @@ title: Let @ultimate inherit every tool and deny only the workflow tools
 status: In progress
 assignee: []
 created_date: '2026-12-14T12:30:34Z'
-updated_date: '2026-12-14T14:16:09Z'
+updated_date: '2026-12-14T14:18:13Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -130,4 +130,9 @@ Review follow-up, #215269, range 8416073d2..8f46f37d2: NEEDS CHANGES
 - [P3] The docs still contradict the overlay rules, `docs/extensions/server.md:14-17`, `extensions/subagents/README.md:93-95`: fixed in 471c8821a. Both name `deferredTools` and an overlay's `addTools` together.
 - [P3] A generic session open or extension reload does not refresh @ultimate, task notes: fixed above, with the reliable triggers named.
 Decisions: none new. The empty list now survives on the overlay path.
+
+Review follow-up, #215269, range 8f46f37d2..471c8821a: APPROVED, no blocking findings.
+- [P3] The server docs still named only `deferredTools` for a definition without a `tools` list, `docs/extensions/server.md:16-17`: fixed in b89c3abcb. The redundant sentence is deleted; the paragraph names `deferredTools`, `tools` when it has that list, and an overlay's `addTools` or `deferredTools`.
+
+Final rounds: #215269 approved f2fa1e333..471c8821a after the second follow-up, and the last commit b89c3abcb only removes the redundant doc sentence. Evidence in the commit messages: 119 fast tests and `pnpm check` pass; mutation 8 killed, 0 survived, 0 without coverage on `lib/agents.ts:765-768`, with 0 survivors on the other changed lines.
 <!-- SECTION:NOTES:END -->
