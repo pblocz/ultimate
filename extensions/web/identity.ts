@@ -4,8 +4,9 @@
  * through these; a setting that is unset or unusable keeps the stock one.
  */
 import { constants } from 'node:fs'
-import { open, readlink, realpath } from 'node:fs/promises'
-import { extname, isAbsolute, relative, resolve } from 'node:path'
+import type { Stats } from 'node:fs'
+import { open, readlink, realpath, stat } from 'node:fs/promises'
+import { extname, isAbsolute, relative, resolve, sep } from 'node:path'
 import type { JsonObject } from '@earendil-works/pi-durable'
 
 /** Where the project's own icon is served, as the manifest and the page point at it. */
@@ -61,16 +62,48 @@ function pngSize(data: Buffer) {
 }
 
 /**
- * The path of the open file, as the kernel names it: `/proc/self/fd` on Linux, `/dev/fd` on macOS. Undefined where the
- * platform publishes neither, and then nothing can prove that an icon is inside the project.
+ * The path of the open file, as the kernel names it, in its own bytes: `/proc/self/fd` on Linux, `/dev/fd` elsewhere.
+ * Comparing bytes, not text, keeps two names apart that decode alike. Undefined where the platform publishes neither.
  */
 async function openedPath(fd: number) {
   for (const link of [`/proc/self/fd/${fd}`, `/dev/fd/${fd}`]) {
     // The other platform's link does not exist.
-    const found = await readlink(link).catch(() => undefined)
+    const found = await readlink(link, { encoding: 'buffer' }).catch(() => undefined)
     if (found) return found
   }
   return undefined
+}
+
+/** Whether `file`, as the kernel names a path, sits under `root`, byte for byte. */
+const under = (root: Buffer, file: Buffer) =>
+  file.length > root.length &&
+  file.subarray(0, root.length).equals(root) &&
+  file[root.length] === sep.charCodeAt(0)
+
+/**
+ * Whether the open file sits inside `root`: by the kernel's own path for its descriptor when the platform publishes
+ * one, else by the canonical path still naming the file, its device and its inode. No platform path means the weakest
+ * check a local writer who controls the project folder could win; the icon path comes from that folder's own settings.
+ */
+async function unswapped(
+  path: string,
+  opened: Stats | undefined,
+  root: string,
+  actual: Buffer | undefined,
+) {
+  if (actual) return under(Buffer.from(root), actual)
+  // No kernel path: the canonical path must still name the file that was opened.
+  // Gone since the open: nothing names what is open here.
+  const named = await stat(path).catch(() => undefined)
+  // And the same when the path itself no longer resolves.
+  const again = await realpath(path).catch(() => undefined)
+  return (
+    again === path &&
+    opened !== undefined &&
+    named !== undefined &&
+    named.ino === opened.ino &&
+    named.dev === opened.dev
+  )
 }
 
 /**
@@ -91,17 +124,8 @@ async function readIcon(projectRoot: string, file: string) {
     // A file whose metadata cannot be read is no icon either: the stock icons stay.
     const opened = await icon.stat().catch(() => undefined)
     // Where the kernel says the open file is, not where its path now leads: a directory swapped for a link shows.
-    // A platform that publishes no such path cannot prove containment, so it keeps the stock icons.
     const actual = await openedPath(icon.fd)
-    const fromRoot = actual && relative(root, actual)
-    if (
-      !opened?.isFile() ||
-      !actual ||
-      !fromRoot ||
-      fromRoot.startsWith('..') ||
-      isAbsolute(fromRoot)
-    )
-      return undefined
+    if (!opened?.isFile() || !(await unswapped(path, opened, root, actual))) return undefined
     // A read that fails leaves the stock icons too.
     const bytes = await icon.readFile().catch(() => undefined)
     const size = bytes && pngSize(bytes)
