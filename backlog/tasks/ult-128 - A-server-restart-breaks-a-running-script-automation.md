@@ -1,10 +1,10 @@
 ---
 id: ULT-128
 title: A server restart breaks a running script automation
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-14T17:24:26Z'
-updated_date: '2026-12-14T18:50:18Z'
+updated_date: '2026-12-14T19:05:31Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -25,6 +25,20 @@ Found on 2026-12-14 in conversation #216429, with the nightly mutation automatio
 The mutation script now writes its own log file in the state folder, so it does not depend on the pipe.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A script command writes its stdout and stderr to the run's `output.log` while it runs, with no pipe to the server. Check: one fast test in `extensions/automations/` with a fake process launcher: the launcher receives the run's `output.log` as the child's stdout and stderr, and writes to both streams reach `output.log` before the child ends.
+- [ ] #2 A run still going when the server starts again stays `running`, a second open starts and stops nothing, and the next server records its real end. Check: one fast test in `extensions/automations/` over the extension open path with temporary files, a fake process and a fake clock: `recover` leaves a run with a matching live pid and no `exit` file `running`; a second open starts and stops nothing; when the command writes `exit` with `5` and its output, the run settles `done` with exit code 5 and that output.
+- [ ] #3 A run whose command wrote its `exit` file before the server started again keeps its exit code and output, and its command does not start again. Check: regression fast test in `extensions/automations/`: `recover` with an `exit` file holding `4` and an `output.log` returns `done` with exit code 4 and that output, and starts no command. The test passes after the change and before it when it runs unchanged on the base revision.
+- [ ] #4 A run whose process is gone when the server starts again records its real exit code if the command wrote `exit`, and otherwise records `failed` with the reason `the command ended without an exit code`; a gone pid or a different start time signals nothing. Check: one fast test in `extensions/automations/` with a fake process and a fake clock: for a gone pid and for a pid whose start time differs, `recover` settles `failed` with that reason and calls no stop; when `exit` appears after the liveness check, it settles `done` with that code.
+- [ ] #5 A run keeps its first end result; a second settle cannot overwrite it or add a stale exit code. Check: one fast test in `extensions/automations/` over `settleRun`: after a running run settles `failed` with `stopped` and no exit code, a second settle with `done` and exit code 4 changes neither the outcome nor adds an exit code.
+- [ ] #6 Stopping a command stops every descendant, including a descendant in its own process group such as the command GNU `timeout` starts, and leaves unrelated groups alone. Check: one fast test in `test/` with a fake process table and a fake clock: the wrapper leads group 10, `timeout` leads group 11 under it, a grandchild is in group 12, and an unrelated group 20 exists; the process-tree stop signals groups 10, 11 and 12, does not signal group 20, and returns after those groups are gone.
+- [ ] #7 `pause` stops the command of a run this server adopted and records the run `failed` with the reason `stopped`; `delete` stops the adopted command and removes the automation record. Check: one fast test in `extensions/automations/` with an adopted run: `pause` calls the recorded stop and the run settles `failed` with reason `stopped`; `delete` calls the recorded stop and the record is gone.
+- [ ] #8 A command this server started still stops on `pause` and `delete`; `pause` records `failed` with the reason `stopped` and `delete` removes the automation record. Check: regression fast test in `extensions/automations/` over a fake live group: the stop signals the group, the run records `failed` with reason `stopped` after `pause`, and the record is gone after `delete`. The test passes after the change and before it when it runs unchanged on the base revision.
+- [ ] #9 The `Commands` section of `extensions/automations/README.md` states the rules and their reasons: a command writes directly to `output.log`, so its output does not depend on the server that started it; it continues when the server restarts and the next server adopts it, so long-running work is not lost; `pause` and `delete` stop the whole command. The provider contract describes `recover` as adopting or settling a run a restart left. Check: read the section and the contract; they state these rules and reasons, and no line says that a server restart stops a running command.
+- [ ] #10 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -32,6 +46,81 @@ The mutation script now writes its own log file in the state folder, so it does 
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+A server restart breaks a running `script` automation. In automation A5, run R7 (a 30-minute mutation run), the record said `failed` with exit 128 and the reason `stopped when the server restarted`. But `timeout`, Stryker and its test runners kept running for 8 more minutes. The run's output stopped at 17:00. Stryker saved no results when `timeout` ended it at 17:19.
+
+**Why:** "automations are for more long running tasks", and "the Logging should also be durable". Success: a script run that is still going at a server restart continues, the next server adopts it and records its real exit code and output, and the command writes its output to a durable file during the run.
+
+### Outcome
+
+A script command writes its output straight to `output.log`, continues when the server restarts, and the next server records its real end. `pause` and `delete` stop the whole command, including descendants in their own process groups.
+
+### Approach
+
+The runner gives the command's stdout and stderr the run's `output.log` file, not a pipe to the server. The command's shell writes its exit code to `exit` on every end, including a command that ends the shell with `exit`. The `pid` and `pid.start` files still identify the group leader.
+
+When the extension opens, it handles a run still marked `running` in one of three ways:
+
+- If `exit` exists, it settles the run `done` with the code and output, as today.
+- If the recorded pid still names the same process (its start time matches), it leaves the run `running` and adopts it. The run settles when the command ends. This follows Hermes Agent's practice of adopting a live process after a restart.
+- Otherwise, it settles the run `failed` with no exit code and signals nothing.
+
+A further restart adopts the run again from the same files. A run keeps its first end result; a later handler changes nothing.
+
+`pause` and `delete` stop the recorded command even when this server did not start it. They stop the leader's group and every descendant group, because GNU `timeout` puts its command into a new group. `pause` records the run `failed` with the reason `stopped`. `delete` removes the automation record, as it does today.
+
+Extra integration check before submission: an e2e test with a real server process starts a command that ends with `exit 5`, and restarts the server while a command runs. It asserts that the adopted run ends `done` with its code and its output.
+
+### Scope
+
+**Size:** one branch, `extensions/automations` and the process-group helper.
+
+**Follow-up tasks:**
+- Show live output of a running script automation in the Automations panel: the panel reads the tail of `output.log` while a run is running and refreshes it. This task makes the log durable first.
+
+**Non-goals:**
+- Do not change the Automations panel. A running run still shows no output, and a finished run still shows `run.output`.
+- Do not change the `process` tool or the processes extension. Their commands still stop at a server restart.
+- Do not adopt commands of other action kinds.
+- Do not start a second copy of a command after a restart.
+- Do not stop a command when the server restarts.
+- Do not change what `delete` does with the automation record and its runs: it removes them.
+- Do not change how a command that ended before the restart is recorded.
+
+**Files:**
+- `extensions/automations/runner.ts`: output to `output.log`, adoption, stop of a recorded command and its descendants.
+- `extensions/automations/providers/script.ts`: `recover` adopts a live run instead of stopping it.
+- `extensions/automations/ledger.ts`: a run keeps its first end result.
+- `extensions/automations/types.ts`: the `recover` contract comment.
+- `extensions/automations/README.md`: the command rules and their reasons, and the `recover` contract.
+- `extensions/automations/test/`: the fast tests and the updated command e2e test.
+- `lib/process-group.ts`: stop a recorded process and every descendant group.
+- `test/process-group.test.ts`: the fast test for the process-tree stop.
+
+**Related tasks:**
+- ULT-95.4 Make automations a generic trigger and action extension: its approved rule says a restart stops a running command. This task replaces that rule by user decision.
+- ULT-127 A script automation records exit code 0 for every command: it set the wrapper's exit code handling, which this change keeps.
+
+### Decisions
+
+1. A script run that is still going when the server restarts: it continues, the next server adopts it and records its real end. Reason: automations serve long-running work, and Hermes Agent has this precedent. Rejected: stopping the command, because a restart would waste the run. [user]
+2. Live output in the Automations panel: a follow-up task. Durable output stays in this task: the command writes straight to `output.log`. [user]
+
+### Choices I made
+
+- A run whose process is gone at startup, or ends while no server runs without an `exit` file, records `failed` with the reason `the command ended without an exit code`, the reason the runner already uses for a command that leaves no exit code.
+- An adopted run stopped by `pause` records `failed` with the reason `stopped`, the same as a run this server started.
+- The first end result of a run stands; a later settle changes nothing.
+- The command's shell writes the exit code on every end, including an explicit `exit` in the command, so an adopted run keeps its code when the old server is gone.
+- `delete` keeps its current behavior: it removes the automation record and its runs.
+- The process-tree stop stays in the automations path and does not change the processes extension.
+- The runner takes the process launcher and the adoption clock as parameters, so fast tests use fakes. The real file output is checked by the extra e2e integration check.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -58,4 +147,20 @@ Refinement review findings and draft fixes (draft fixes, not user decisions):
 6. Criterion 9, document reasons: fixed. Criterion 9 requires the README to state why: direct `output.log` writes do not depend on the old server, and adoption preserves long-running work.
 7. Criteria 7 and 8, `delete` and the run record: fixed from `extensions/automations/engine.ts`, which removes the record before it stops the command. This keeps the current behavior, so no user decision is needed. Criterion 7 checks `failed` `stopped` after `pause` and process stop plus record removal after `delete`. Criterion 8 checks the same rules for a command this server started, as a regression test that passes on the base revision.
 8. Approach too long: fixed. The draft removes the Hermes function name, the file-watch sequence and the `settleRun` mechanics. It keeps the precedent, direct `output.log` writes and the rule that the first end result stands.
+
+Approved by the user on 2026-12-14 in #221342.
+
+Rejected: stopping the command at a server restart, because a restart would waste a long-running run.
+
+Refinement review report shown with the approved draft (independent refinement-review subagent):
+1. Explicit `exit` in the command and reopening: fixed in Approach and criterion 2; the plan adds an e2e integration check with a real server process because `fauxServer()` shares the OS process.
+2. `exit` written during recovery: fixed in criterion 4; it reads `exit` again after the liveness check and tests a gone pid and a reused pid separately.
+3. Fake launcher in criterion 1: fixed; the check uses a fake process launcher that receives `output.log` as stdout and stderr, and the real file output is in the extra e2e check.
+4. Late exit code in criterion 5: fixed; the check settles `failed` with `stopped` and no code first, then `done` with exit code 4, and asserts nothing changes.
+5. Tree stop in criterion 6: fixed; the check uses a fake process table and clock with a grandchild group and an unrelated group, and asserts the target groups stop and the unrelated group is not signalled.
+6. Document reasons in criterion 9: fixed; the README criterion requires the reasons.
+7. `delete` and the run record: fixed from `extensions/automations/engine.ts`, which removes the record before it stops the command; criteria 7 and 8 keep that behavior, with criterion 8 as the regression check for a command this server started.
+8. Approach length: fixed; the draft keeps the precedent, direct `output.log` writes and the rule that the first end result stands.
+
+Documentation check: the lasting decision is that script commands write directly to `output.log` and continue across a server restart, with adoption by the next server. `extensions/automations/README.md` is in the Files list and criterion 9 checks that it holds the rules and their reasons.
 <!-- SECTION:NOTES:END -->
