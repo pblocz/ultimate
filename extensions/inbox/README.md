@@ -80,7 +80,7 @@ Watchdog raises that one as a toast only.
 
 ```ts
 type ProvidedItem = {
-  key: string // unique among the provider's rows
+  key: string // unique among every provided row the Inbox lists
   at: number // when it started waiting: the list is oldest first
   conversation?: number // drawn as the row's chip
   tag: string // the row's tag, like `review`
