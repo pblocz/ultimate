@@ -4,7 +4,7 @@ title: A script automation records exit code 0 for every command
 status: In progress
 assignee: []
 created_date: '2026-12-14T15:48:03Z'
-updated_date: '2026-12-14T17:03:54Z'
+updated_date: '2026-12-14T17:04:25Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -144,3 +144,19 @@ Review follow-up, #220573, range 0b957f93da1896f2f23c3c648827d826945684ab..66baa
 Decisions: none
 Whole range covered by the reviews: c840b87ba81a6f68234e7d278c96f4e58a293a16..66baa8b8b927f71177391360562c9a9053e7398a
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-14T17:04:25Z
+
+---
+
+Landing audit #220765 checked 66baa8b: passed.
+- Criterion 1: met. The task notes record the test 'keeps the code the wrapper wrote when the shell itself ends with 0' in extensions/automations/test/runner.test.ts: it writes 124 to the run's exit file over a fake process group that ends with code 0, and asserts `done` with exitCode 124 and the file holding '124'. The notes record that it failed on base c840b87 (got exitCode 0) and `pnpm test --run extensions/automations/` passed 26 tests on tip 66baa8b8b.
+- Criterion 2: met. The task notes record the test 'keeps the shell code when the shell ends before the wrapper writes the exit file' in the same file: the fake group ends with code 3 and writes no exit file, and the test asserts `done` with exitCode 3 and the file holding '3'. It passed on base c840b87 and on tip 66baa8b8b.
+- Criterion 3: met. The Review section, #220573, range c840b87ba..0b957f93d, and the Review follow-up, #220573, range 0b957f93d..66baa8b8b, together end at the tip 66baa8b8b. The single P2 finding is `fixed in 66baa8b8b`, a commit in the range from the target to the tip.
+
+---
+<!-- COMMENTS:END -->
