@@ -4,7 +4,7 @@ title: A server restart breaks a running script automation
 status: In progress
 assignee: []
 created_date: '2026-12-14T17:24:26Z'
-updated_date: '2026-12-14T21:20:06Z'
+updated_date: '2026-12-14T21:43:54Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -208,4 +208,14 @@ Review round 1, #226124, range 33114c833..cc6801def: NEEDS CHANGES
 - Decision not approved (pid without start time): resolved in 18603e822 by requiring a matching pid.start for adoption and recorded stops; "adopts a command with no recorded start time" becomes "does not adopt a command with no recorded start time".
 
 Drift added in 18603e822: the real two-process integration check lives in test/e2e/automations-command.test.ts, outside the task Files list, because the task's e2e fixture (fauxServer) shares the OS process and cannot prove a real restart; the extension command e2e test keeps its other three cases. No scope change.
+
+Review follow-up round 2, #226124, range 18603e822..fb0a1d111 (whole range reviewed 33114c833..fb0a1d111): NEEDS CHANGES on 18603e822, fixed in fb0a1d111.
+- [P1] macOS scan trusted retained pids without identity: fixed in fb0a1d111 (Darwin processTable carries ps lstart; fallback membership requires the recorded start time; root start from pid file or first scan; tests "does not signal a reused pid whose start time differs, without sessions", "does not accept a reused root pid with another start time", "does not accept a root row with another start time when the first scan missed it", "keeps a known descendant after its parent exits while its start time matches", "does not accept a root row from another session").
+- [P1] stop could skip a fresh scan and miss a new-session child: fixed in fb0a1d111 (any row with a parent in the tree is included even with another session; after groups look empty the scan repeats before returning; tests "stops a worker that starts in the session after its parent exits", "stops a worker found by the re-scan that ignores SIGTERM", "stops a descendant that started its own session while its parent is in the tree").
+- [P2] attempted signal counted as delivered: fixed in fb0a1d111 (send returns whether process.kill succeeded; sent only on delivery; the emptied-group test now expects false).
+- [P2] two-process test could pass without live adoption: fixed in fb0a1d111 (command waits for $AUTOMATION_STATE/go; test checks command pid alive after first exit, second server sees the run running, then releases and checks done exit 5 + output; alive() replaces negated toThrow with message).
+- [P2] wrapper depended on PATH for mv: fixed in fb0a1d111 (/bin/mv by absolute path; e2e test "keeps the exit code when the server PATH has no mv command").
+- [P2] static mutant names and watcher cleanup evidence: fixed in fb0a1d111 (commit message names the covering test for each ignored static mutant; test "watches an adopted run again after its watcher fails").
+- Final-tip mutation: runner.ts 97.71% (120 killed, 8 timeout, 3 survived, 0 no coverage); process-group.ts 97.90% (228 killed, 5 timeout, 5 survived, 0 no coverage); 8 survivors applied by hand with passing fast tests; timeouts triaged.
+Drift: none beyond the real-process e2e file already recorded.
 <!-- SECTION:NOTES:END -->
