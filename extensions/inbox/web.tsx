@@ -467,6 +467,8 @@ function InboxSurface({ provided }: { provided: readonly ProvidedItem[] }) {
   // What the user picked, and where it stood: when it leaves (answered, dismissed), the one now at that place shows.
   const [picked, setPicked] = useState<string | null>(() => wanted.row ?? null)
   const [index, setIndex] = useState(0)
+  // A link's row that the log has not delivered yet: the selection must wait for it, not take the first row.
+  const [pending, setPending] = useState<string | undefined>(() => wanted.row)
   // On a phone the list comes first; a row opens full screen only once tapped or linked.
   const [open, setOpen] = useState(() => wanted.row !== undefined)
   useEffect(() => {
@@ -480,9 +482,13 @@ function InboxSurface({ provided }: { provided: readonly ProvidedItem[] }) {
   // Hold on to the row shown, also one that took a dismissed row's place, so a later change elsewhere in the list does
   // not move the selection (and drop a half-answered card).
   useEffect(() => {
+    if (pending !== undefined) {
+      if (listed.some((each) => each.key === pending)) setPending(undefined)
+      return
+    }
     if (at >= 0) setIndex(at)
     if (selected !== undefined && selected !== picked) setPicked(selected)
-  }, [at, selected, picked])
+  }, [at, selected, picked, pending, listed])
   const select = (key: string) => {
     setPicked(key)
     setOpen(true)
@@ -539,7 +545,10 @@ function InboxSurface({ provided }: { provided: readonly ProvidedItem[] }) {
                 : undefined
         if (typeof conversation !== 'number') return
         event.preventDefault()
-        current.openBranch(conversation)
+        current.openBranch(
+          conversation,
+          current.row.kind === 'question' ? current.row.message.id : undefined,
+        )
       } else if ((event.key === 'j' || event.key === 'k') && current.listed.length) {
         event.preventDefault()
         const step = event.key === 'j' ? 1 : -1
