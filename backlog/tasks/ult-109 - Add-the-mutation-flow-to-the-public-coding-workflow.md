@@ -4,7 +4,7 @@ title: Add the mutation flow to the public coding workflow
 status: To refine
 assignee: []
 created_date: '2026-12-13T13:32:21Z'
-updated_date: '2026-12-14T19:23:35Z'
+updated_date: '2026-12-14T19:28:48Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -54,4 +54,6 @@ Pitfalls for `docs/testing.md`, with the config change:
 - A mutated `api.ts` or `refs.ts` changes text that Ultimate reads (the core tier line, the summary comment, the event names); see the separate task for that fix.
 - A run stopped by `timeout` saves its partial results only on one `SIGINT`: start `node_modules/.bin/stryker` directly, not through `pnpm exec`, and use `timeout --foreground`. A second signal while Stryker saves makes it exit with nothing saved ("Forced exit. Received signal again while shutting down.").
 - A partial report lists NoCoverage first (decided without a test run) and leaves out mutants that wait; a file that shows only NoCoverage may still have covered mutants.
+
+2026-12-14, conversation #216429: `docs/testing.md` now has the section "Read a mutation report" (commit 08ca08aaf): what a mutant is, each status and what to do, equivalent mutants and how to record them, and branch, module and partial reports. The public skills of this task can point to that section and not repeat the triage list.
 <!-- SECTION:NOTES:END -->
