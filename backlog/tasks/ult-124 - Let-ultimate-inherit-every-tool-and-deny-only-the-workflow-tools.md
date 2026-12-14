@@ -4,7 +4,7 @@ title: Let @ultimate inherit every tool and deny only the workflow tools
 status: In progress
 assignee: []
 created_date: '2026-12-14T12:30:34Z'
-updated_date: '2026-12-14T13:44:14Z'
+updated_date: '2026-12-14T13:44:34Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -104,4 +104,14 @@ When the running @ultimate conversation receives the new tool set: at the next c
 - `extensions/subagents/refs.ts` gained `deferredTools` in the `Definition` read type only, not in the web save type: the panel has no control for it and the server carries it from discovery, so no panel field was added (a non-goal).
 - `extensions/subagents/definitions.tsx` is unchanged for the same reason.
 - The new tests live in `extensions/subagents/test/` (deferred-tools.test.ts, standing.test.ts) instead of a new file under the top-level `test/`, matching the Files list and `agents-deny-tools.test.ts`'s precedent for lib/agents.ts tests.
+
+### Review
+
+Review, #215269, range f2fa1e333..8416073d2: NEEDS CHANGES
+- [P2] A panel save can drop a valid list, `extensions/subagents/server.ts:605`, `lib/agents.ts:643,768-770`: fixed in 8f46f37d2. A named list is kept when empty, and the save test shows `deferredTools: []` in the file and on the reread.
+- [P2] The `lib/agents.ts:385` survivor is not equivalent, `lib/agents.ts:385,544-560`: fixed in 8f46f37d2. A base with `deferredTools: [branch]` and an overlay that names none is a discovery case; the mutant is killed in the new mutation run.
+- [P2] The record does not prove the expected failures for criteria 1, 2 and 4, `test/deferred-tools.test.ts`, `test/ultimate.test.ts`: fixed in 8f46f37d2. The failing-run record separates the two `definitionAgent` cases from the overlay and parse cases, and two captured base failures are quoted.
+- [P2] Two files are outside the approved Files list, `test/deferred-tools.test.ts`, `docs/extensions/server.md`: fixed in 8f46f37d2 for the test, moved to `extensions/subagents/test/deferred-tools.test.ts`; user decision for `docs/extensions/server.md`, approved in #207312 and recorded under Drift.
+- [P3] Tests and docs mix enabled and offered tools, `test/deferred-tools.test.ts`, `test/ultimate.test.ts`, `extensions/subagents/README.md`: fixed in 8f46f37d2. The helpers are `enabled` and `loaded`, the offered set is proven at a real agent, and the documents say an overlay's `addTools` and `deferredTools` both load a deferred tool.
+Decisions: the user approved `docs/extensions/server.md` as a changed file in #207312.
 <!-- SECTION:NOTES:END -->
