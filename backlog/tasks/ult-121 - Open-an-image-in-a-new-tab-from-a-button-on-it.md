@@ -4,7 +4,7 @@ title: Open an image in a new tab from a button on it
 status: In progress
 assignee: []
 created_date: '2026-12-13T23:44:47Z'
-updated_date: '2026-12-14T01:32:08Z'
+updated_date: '2026-12-14T01:32:16Z'
 labels:
   - ui
   - conversations
@@ -182,4 +182,6 @@ Review, #207026, range 49871c4aa..576a051a8: APPROVED (first round NEEDS CHANGES
 - [P3] Two assertion gaps (buttons not nested, opened URL equals the made URL). Fixed in 576a051a8.
 
 Decisions: none beyond the plan.
+
+Correction to the criteria notes: the preview viewport was 1280x800, not 1279x800.
 <!-- SECTION:NOTES:END -->
