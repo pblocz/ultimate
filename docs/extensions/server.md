@@ -13,9 +13,8 @@ the previous version installed. Besides the extension it may export `docs` ([doc
 
 A tool registered with `deferred: true` is not offered to the model by default. An agent gets it only when its
 [definition](../../extensions/subagents/README.md) names it: in `deferredTools`, in `tools` when it has that list, or in
-an overlay's `addTools` or `deferredTools`. A definition that lists no tool loads a deferred one only when
-`deferredTools` names it, its own or an overlay's. Other tools can still call a deferred tool. Use `deferred: true` for
-a tool that only some agents need, such as `branch` or `remember`.
+an overlay's `addTools` or `deferredTools`. Other tools can still call a deferred tool. Use `deferred: true` for a tool
+that only some agents need, such as `branch` or `remember`.
 
 ## Order and prompt sections
 
