@@ -1,10 +1,10 @@
 ---
 id: ULT-19
 title: Preview a file when you click its path in a conversation
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-05T23:31:41Z'
-updated_date: '2026-12-14T13:52:47Z'
+updated_date: '2026-12-14T13:53:59Z'
 labels:
   - feature
   - ui
@@ -29,19 +29,19 @@ Starting point: `web/src/components/ai/message.tsx` renders message text and inl
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A relative path resolves against the conversation's working directory, and an absolute path or one that starts with `~/` is read as written. Check: one fast test with two temporary folders that hold different text at `src/a.ts`: the read for a conversation in the second folder returns that text, and the read of an absolute path and of a `~/` path returns their files' text.
-- [ ] #2 The read says why it has no text: the file is gone, or its bytes do not decode as text. Check: one fast test with a missing path and with a file of bytes that are not text: each returns its own state and the path.
-- [ ] #3 A file above 256 KB returns its first 256 KB, the cut state and its full size. Check: one fast test with a file whose bytes differ across the cap: the returned text is exactly the first 256 KB and the size is the full one.
-- [ ] #4 A path-shaped code span becomes a clickable path, a code span that is not path-shaped keeps its code, and a task ID still becomes the task chip. Check: one fast render test of the inline code contribution with `web/src/a.ts`, `application/json` and `ULT-19`.
-- [ ] #5 The dialog shows a file's text with line numbers, its path, its line count, its size, and a copy control. Check: one fast render test of the dialog with a fixture whose text, path, line count and size are known.
-- [ ] #6 The dialog shows one line instead of text when the read has none: `No file at <path>` for a file that is gone, and `Not a text file · <size>` for bytes that are not text. Check: one fast render test of the dialog with each state.
-- [ ] #7 The dialog shows the note that names the full size of a text that is cut. Check: one fast render test of the dialog with a cut read: the note holds the full size.
-- [ ] #8 The read, write and edit cards show the path on the header as a control of its own beside the toggle when an extension provides the preview, and their header stays as it is today when none does. The control carries the file's real path, not its shortened label. Check: fast render tests of the three cards with the point provided by extension records, as `test/web/points.test.ts` does, and without it: with a provider, the control is outside the toggle, the tool name and the facts are still there and the handler gets the real path; without one, the path stays inside the toggle and no preview control appears.
-- [ ] #9 A click on a path in an agent's message opens the dialog with that file's text. Check: in a preview of this branch, click `web/src/app/user-turn.tsx` in an agent's message; the dialog shows the file's text, the appearance matches the approved mock, its copy control puts the whole text on the clipboard, and the page console holds no error.
-- [ ] #10 A click on the path of a read card opens the whole file, and the card keeps its open state. Check: in a preview of this branch, open a read call whose card shows an excerpt, then click the path on the card; the dialog shows text that lies outside the excerpt, and the card is still open.
-- [ ] #11 A click on the rest of a card's row still folds and unfolds it. Check: in the same preview, click the row of a read card away from its path and its chevron; the card folds, and a second click unfolds it.
-- [ ] #12 The three documents record the new point and what the read action reads, and `extensions/coding-tools/README.md` says why the three cards keep a header of their own and what they show without a provider. Check: the observation of `extensions/files/README.md`, `extensions/coding-tools/README.md` and `docs/extensions/core-tier.md`.
-- [ ] #13 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 A relative path resolves against the conversation's working directory, and an absolute path or one that starts with `~/` is read as written. Check: one fast test with two temporary folders that hold different text at `src/a.ts`: the read for a conversation in the second folder returns that text, and the read of an absolute path and of a `~/` path returns their files' text.
+- [x] #2 The read says why it has no text: the file is gone, or its bytes do not decode as text. Check: one fast test with a missing path and with a file of bytes that are not text: each returns its own state and the path.
+- [x] #3 A file above 256 KB returns its first 256 KB, the cut state and its full size. Check: one fast test with a file whose bytes differ across the cap: the returned text is exactly the first 256 KB and the size is the full one.
+- [x] #4 A path-shaped code span becomes a clickable path, a code span that is not path-shaped keeps its code, and a task ID still becomes the task chip. Check: one fast render test of the inline code contribution with `web/src/a.ts`, `application/json` and `ULT-19`.
+- [x] #5 The dialog shows a file's text with line numbers, its path, its line count, its size, and a copy control. Check: one fast render test of the dialog with a fixture whose text, path, line count and size are known.
+- [x] #6 The dialog shows one line instead of text when the read has none: `No file at <path>` for a file that is gone, and `Not a text file · <size>` for bytes that are not text. Check: one fast render test of the dialog with each state.
+- [x] #7 The dialog shows the note that names the full size of a text that is cut. Check: one fast render test of the dialog with a cut read: the note holds the full size.
+- [x] #8 The read, write and edit cards show the path on the header as a control of its own beside the toggle when an extension provides the preview, and their header stays as it is today when none does. The control carries the file's real path, not its shortened label. Check: fast render tests of the three cards with the point provided by extension records, as `test/web/points.test.ts` does, and without it: with a provider, the control is outside the toggle, the tool name and the facts are still there and the handler gets the real path; without one, the path stays inside the toggle and no preview control appears.
+- [x] #9 A click on a path in an agent's message opens the dialog with that file's text. Check: in a preview of this branch, click `web/src/app/user-turn.tsx` in an agent's message; the dialog shows the file's text, the appearance matches the approved mock, its copy control puts the whole text on the clipboard, and the page console holds no error.
+- [x] #10 A click on the path of a read card opens the whole file, and the card keeps its open state. Check: in a preview of this branch, open a read call whose card shows an excerpt, then click the path on the card; the dialog shows text that lies outside the excerpt, and the card is still open.
+- [x] #11 A click on the rest of a card's row still folds and unfolds it. Check: in the same preview, click the row of a read card away from its path and its chevron; the card folds, and a second click unfolds it.
+- [x] #12 The three documents record the new point and what the read action reads, and `extensions/coding-tools/README.md` says why the three cards keep a header of their own and what they show without a provider. Check: the observation of `extensions/files/README.md`, `extensions/coding-tools/README.md` and `docs/extensions/core-tier.md`.
+- [x] #13 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -457,3 +457,11 @@ Landing audit #215705 checked 144649c: blocked.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 2e5d36ee8d2e38c074c3c69b25205366ae9c8f03 on main (#30170), 3 commits.
+
+A path in an agent's message, or the path of a read, write or edit card, opens a preview dialog with the file's whole text up to 256 KB, its line numbers, path, line count, size and a copy control, or one line that says why there is no text. Criteria 1 to 8 rest on fast tests in the merged tree, criteria 9 to 11 on the recorded preview rounds and the user's approval of them, and criterion 12 on the three updated documents. The review now covers the merge to the submitted source tip `e53c40d9` and approves it with no finding, and the earlier findings stay settled by commits in the range and by the user's decisions 2243 and 2262. The change has not landed yet; the lander runs the full checks after this audit.
+<!-- SECTION:FINAL_SUMMARY:END -->
