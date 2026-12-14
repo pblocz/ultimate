@@ -4,7 +4,7 @@ title: Open an image in a new tab from a button on it
 status: To refine
 assignee: []
 created_date: '2026-12-13T23:44:47Z'
-updated_date: '2026-12-14T00:22:12Z'
+updated_date: '2026-12-14T00:22:16Z'
 labels:
   - ui
   - conversations
@@ -43,4 +43,6 @@ Refinement review resolved, #204056, evidence findings. The review asked whether
 - The mock path in the plan points to `backlog/assets/ult-121/`, which holds the image after the user approves this task. No change.
 
 Refinement review resolved, #204056, image types. The review found that `ImageContent.mimeType` is a plain string in `@earendil-works/pi-ai` (`node_modules/@earendil-works/pi-ai/dist/types.d.ts:280`), so a tool can return a type that the app does not accept. Result, my choice, not a user decision: the button shows only for the four types in `imageMimeTypes` (`shared/protocol.ts:13`: PNG, JPEG, WebP, GIF). A blob URL carries the origin of the page that made it, so an SVG or an HTML type opened as a top-level document would run script in the app's origin; `noopener` does not stop that. Criterion 2 checks it, and criterion 8 puts the rule in `docs/extensions/renderers.md`. This changes nothing the user sees today: Pi's read tool sniffs only raster types (`node_modules/@earendil-works/pi-coding-agent/dist/utils/mime.js`), and the composer and the channels accept the same four.
+
+Refinement review resolved, #204056, post-landing check. The review asked whether the Safari check can move before submission, because a preview can publish a tailnet address. Answer: no. The check needs a real tap on the user's phone, and the branch cannot make it. It stays a post-landing check in the plan, and no acceptance criterion includes it.
 <!-- SECTION:NOTES:END -->
