@@ -4,7 +4,7 @@ title: Keep server notices and failed runs in Inbox
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:53:35Z'
-updated_date: '2026-12-14T11:54:09Z'
+updated_date: '2026-12-14T13:19:45Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -286,4 +286,19 @@ Reviewed whole range: `fac5d05e..705ce372d`.
 - Mutation evidence predates the tip; the user asked to stop that run (their message "stop the mutation, it has been going for hours"). Record it as a gap, do not restart it.
 
 State: the branch is implemented and its checks pass, and it is NOT submitted: the look approval (card #212) is still open, and this round is not approved. Remaining work is the list above.
+
+## Decisions after the follow-up review (user, card #216)
+
+1a. Startup notices keep the time they were written; the order of two notices raised during one startup is the write order, and the Inbox README says the order is the event's. No code change.
+2a. A notice repeated while its item is open is compared on its whole text: the item keeps its first 300 characters for display and a 16-character digest of the whole text (`extensions/inbox/open.ts`). Two notices that differ only after character 300 stay two items. Tests: `extensions/inbox/test/open.test.ts`.
+3a. The mutation gap is recorded, not rerun: the report predates the final tip, and the user asked to stop that run ("stop the mutation, it has been going for hours").
+
+Also fixed after the follow-up: a facet notice may name its level and the web build or listener failure is recorded at `error` again; `⇧O` passes a question's message id; a `?inbox=` target is held until the Messages log delivers that row.
+
+Still open from the follow-up review, with the reason:
+- A facet that raises a notice during setup and then throws loses it on disposal (`server/extensions.ts`, the `facetNotices.delete` in dispose). A pending-notice list outside facet state fixes it; not done yet.
+- The Watchdog fixture cannot prove that the report and its event share one commit; the event is emitted inside the report's `runtime.commit`, which the fixture's `emit` stub cannot observe.
+- The committed screenshots still show the two-tab header; the `Questions` tab and the phone notice pane need a new round before the submit.
+
+Tip: fbe614916. Checks: `pnpm test --run extensions/inbox/ extensions/questions/ test/events.test.ts extensions/watchdog/` 114 passed; `vp check` and `vp lint` pass on the changed folders.
 <!-- SECTION:NOTES:END -->
