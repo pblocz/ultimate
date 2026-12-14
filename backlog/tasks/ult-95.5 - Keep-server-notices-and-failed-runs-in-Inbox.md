@@ -4,7 +4,7 @@ title: Keep server notices and failed runs in Inbox
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:53:35Z'
-updated_date: '2026-12-14T16:40:24Z'
+updated_date: '2026-12-14T16:44:37Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -401,6 +401,10 @@ extensions/subagents/test/subagents.test.ts is part of ULT-95.5: its stub watchd
 ## Review, #44359, range fac5d05e..3ba5a062d: APPROVED
 
 The final round (83b771409..3ba5a062d) adds only the stub emit and its comment; no production code changed. Across the rounds every finding is fixed or accepted by the user's decisions: cards #216 (write order, mutation stopped), #218 (files and screenshots), #221 (the test-evidence gaps and the startup/commit/pagination gaps recorded), #224 (the subagents test file).
+
+## Lander check failure fixed: workspaces landing-notes
+
+The workspaces landing-notes test deletes a running reactor's cursor mid-run and expects it to start after the newest event. My refactor moved the seeding into `start`, so a cursor that vanished later left the drain reading from the start of the log (3 past notes). Fixed in c7ad436cc: the drain seeds a missing cursor from its mark again, as before, and `start` seeds it in its own commit first. Whole range now fac5d05e..c7ad436cc; the reviewer approved up to 3ba5a062d and this commit restores behaviour that existed before the refactor (it reverts a regression of this branch, not new surface).
 <!-- SECTION:NOTES:END -->
 
 ## Comments
