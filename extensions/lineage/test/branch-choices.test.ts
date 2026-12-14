@@ -34,6 +34,19 @@ it('answers what a branch started with a family and a thinking level would run o
   })
 })
 
+it('runs the branch on the thinking level the action asked for', async () => {
+  const { server } = await fixture({ userSettings: families, models })
+  const { result } = await server.call('lineage', 'startBranch', {
+    text: 'Work it',
+    family: 'lead',
+    thinkingLevel: 'high',
+  })
+  const id = (result as { id: ConversationId }).id
+  const agent = await (await server.harness.conversation(id, context))!.agent(context)
+  expect(agent.thinkingLevel).toBe('high')
+  expect(agent.model).toEqual({ provider: 'faux', modelId: 'faux-1' })
+})
+
 it('lists the project root first, then each existing folder the setting names', async () => {
   // The folders a branch can start in are read when the list is asked for, so they can exist before the harness opens.
   const home = await temp('ultimate-branch-folders-')

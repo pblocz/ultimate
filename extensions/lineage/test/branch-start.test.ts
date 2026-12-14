@@ -101,6 +101,13 @@ it('starts a branch from the `branch` tool: its fork point, its marker, its firs
   expect(await labelOf(server, id)).toBe('coordinator')
   const sent = (await messagesOf(server))!.messages.filter((message) => message.to === id)
   expect(sent).toMatchObject([{ from: source, to: id, text: 'Do the work', reply: false }])
+  // The tool delivers no prompt of its own: the branch waits for the message above, which this harness does not
+  // deliver, and a prompt task of its own would have put the text here already.
+  await (await server.harness.conversation(id as ConversationId, context))!.waitForIdle(context)
+  const inputs = (
+    await (await server.harness.conversation(id as ConversationId, context))!.context(context)
+  ).entries.filter((entry) => entry.kind === 'pi.user')
+  expect(inputs).toEqual([])
 })
 
 it('starts a branch from `startBranch`: the fork source, the label, the starter and its first input', async () => {
