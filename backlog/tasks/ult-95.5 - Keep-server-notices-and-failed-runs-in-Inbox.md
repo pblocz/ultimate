@@ -4,7 +4,7 @@ title: Keep server notices and failed runs in Inbox
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:53:35Z'
-updated_date: '2026-12-14T15:38:10Z'
+updated_date: '2026-12-14T15:44:53Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -388,6 +388,11 @@ Whole range reviewed: fac5d05e..83b771409.
 - Card #221 covers the remaining known gaps; card #216 the write order and the stopped mutation run.
 
 Checks: pnpm test --run extensions/inbox/ 33 passed in 7 files; vp check and vp lint pass. Tip 83b771409.
+
+## Lander check failures after the merge, and their causes
+
+- extensions/subagents/test/subagents.test.ts > provider error recovery > sends one watchdog card to the actual parent ... gives the action up: caused by this branch. Its stub watchdog host had no emit, so the failure event emitted in the report commit threw (TypeError: host.emit is not a function) and the commit rolled back. Fixed in 3ba5a062d by giving the stub an emit that writes nothing; the subagents and watchdog suites pass, 115 tests.
+- extensions/workspaces/test/landing-notes.test.ts > leaves landings from before its first start alone, and handles a new one: not from this branch. With server/events.ts taken from the base commit fac5d05e the same failures reproduce; the workspaces landing-notes tests fail on this checkout independently of ULT-95.5.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
