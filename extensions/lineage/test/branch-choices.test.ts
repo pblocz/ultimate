@@ -37,14 +37,15 @@ it('answers what a branch started with a family and a thinking level would run o
 
 it('runs the branch on the thinking level the action asked for', async () => {
   const { server } = await fixture({ userSettings: families, models })
+  // A level the default does not use, so a start that drops it cannot pass for one that keeps it.
   const { result } = await server.call('lineage', 'startBranch', {
     text: 'Work it',
     family: 'lead',
-    thinkingLevel: 'high',
+    thinkingLevel: 'low',
   })
   const id = (result as { id: ConversationId }).id
   const agent = await (await server.harness.conversation(id, context))!.agent(context)
-  expect(agent.thinkingLevel).toBe('high')
+  expect(agent.thinkingLevel).toBe('low')
   expect(agent.model).toEqual({ provider: 'faux', modelId: 'faux-1' })
 })
 
