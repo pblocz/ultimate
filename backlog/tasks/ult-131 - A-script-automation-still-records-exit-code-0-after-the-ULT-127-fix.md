@@ -4,7 +4,7 @@ title: A script automation still records exit code 0 after the ULT-127 fix
 status: To refine
 assignee: []
 created_date: '2026-12-14T19:43:54Z'
-updated_date: '2026-12-14T20:01:47Z'
+updated_date: '2026-12-14T20:08:37Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -47,4 +47,10 @@ Evidence:
 - The server did not swap again until 19:47:11 UTC (supervisor.log).
 - Runs R8, R9, R10, R11, R12 and R13 recorded 0, and each `exit` file holds 0. The fixed `runner.ts` keeps the code that the wrapper writes (124 from nightly.sh, 7 from `bash -c 'exit 7'`), so the old `runner.ts` ran.
 - The server swapped at 19:47:11 UTC. The current server therefore holds the built-in providers of the fixed code. The defect remains for the next reload of the automations extension, which again keeps the previous providers until a server swap.
+
+Refinement in progress, #223751
+
+Decision (user, card 2331, answer 1c): ULT-131 covers two changes.
+1. A reload of the automations extension must use the built-in kinds of the new code. The registry keeps the kinds that other extensions registered through the service.
+2. The public registration contract of kinds and its text change: the registering extension calls the returned function in its own `onClose`, so its reload registers the kind again.
 <!-- SECTION:NOTES:END -->
