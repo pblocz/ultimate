@@ -66,7 +66,12 @@ export type ExtensionHost = Pick<
   | 'restart'
 > & {
   access: Pick<Access, 'allow'>
-  notice(message: string, options?: { untilSecretSet?: string }): void
+  /**
+   * Show a notice. The host records it as one `ultimate.notice` event, which the Inbox lists, unless `record` is false:
+   * a notice the caller also reports as an item of its own. `untilSecretSet` hides it from diagnostics once that secret
+   * exists.
+   */
+  notice(message: string, options?: { untilSecretSet?: string; record?: boolean }): void
   /**
    * Provide the service of `api`. Facet scope only: staged until the facet installs, replaced on reload, kept when a
    * reload fails, and removed when the facet is disabled, removed or closed.
@@ -187,7 +192,8 @@ export async function loadExtensions(
     | 'watchWebEndpoint'
   >,
   watch: Watch,
-  notice: (message: string) => void = () => {},
+  /** Report a notice: the extension manager's own, or a facet's, whose name it carries. */
+  notice: (message: string, options?: { extension?: string; record?: boolean }) => void = () => {},
   /** Bring the web bundle up to date with the settings just applied. */
   rebuildWeb: () => Promise<void> = async () => {},
   /** Receive the manager's list before the first load, for the server's Vite and the web channel. */
@@ -239,8 +245,8 @@ export async function loadExtensions(
   let activation = 0
   let open = false
   let ready = false
-  /** Each facet's distinct notice messages, and whether each is recorded as an event yet. */
-  type FacetNotice = { recorded: boolean; untilSecretSet?: string }
+  /** Each facet's distinct notice messages: whether each is recorded as an event yet, and whether it records one. */
+  type FacetNotice = { recorded: boolean; record: boolean; untilSecretSet?: string }
   const facetNotices = new Map<ExtensionHost, Map<string, FacetNotice>>()
   let closed = false
   const extensionOf = (facetHost: ExtensionHost) =>
@@ -517,10 +523,12 @@ export async function loadExtensions(
         // Pending facet work can finish after reload or shutdown; it must not revive a disposed facet's notices.
         if (!messages) return
         if (!messages.has(message)) {
-          messages.set(message, { recorded: open, ...options })
-          if (open) log.notice(name, message)
+          const record = options?.record !== false
+          messages.set(message, { recorded: open || !record, record, ...options })
+          if (open && record) log.notice(name, message)
         }
-        notice(message)
+        // The facet's own notice is recorded above under its name, so the host's path is the toast alone.
+        notice(message, { record: false })
         void Promise.resolve(changed()).catch((error: unknown) =>
           console.error('Publishing extension changes failed:', error),
         )
@@ -1353,7 +1361,7 @@ export async function loadExtensions(
       for (const [name, facetHost] of facetHosts) {
         openState(facetHost, generation)
         for (const [message, item] of facetNotices.get(facetHost) ?? [])
-          if (!item.recorded) {
+          if (!item.recorded && item.record) {
             log.notice(name, message)
             item.recorded = true
           }

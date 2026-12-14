@@ -132,6 +132,23 @@ export async function emit<D extends JsonValue>(tx: Tx, event: EventToken<D>, da
   return emitted
 }
 
+/**
+ * Record notice `message` of `extension` as one `ultimate.notice` event, `core` for the host's own. A failed write only
+ * logs: a notice that raised another would loop.
+ */
+export function recordNotice(
+  harness: () => Harness,
+  extension: string,
+  message: string,
+  level = 'warning',
+) {
+  Promise.resolve()
+    .then(() =>
+      harness().commit((tx) => emit(tx, NoticeEvent, { extension, message, level }), context),
+    )
+    .catch((error: unknown) => console.error('Recording a notice failed:', error))
+}
+
 /** Scan the log after entry `after`, oldest first, until `visit` returns true. */
 async function scan(
   tx: Tx,
@@ -243,14 +260,7 @@ export function eventLog(
     },
     /** Record a notice of `extension` as an event; failures only log, so they cannot raise more notices. */
     notice(extension: string, message: string) {
-      Promise.resolve()
-        .then(() =>
-          harness().commit(
-            (tx) => emit(tx, NoticeEvent, { extension, message, level: 'warning' }),
-            context,
-          ),
-        )
-        .catch((error: unknown) => console.error('Recording a notice failed:', error))
+      recordNotice(harness, extension, message)
     },
     /** A reactor `name` for `events`: `start` on each harness open, `stop` on release and facet disposal. */
     reactor<T extends EventToken>(

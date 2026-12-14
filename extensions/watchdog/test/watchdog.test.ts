@@ -107,6 +107,7 @@ async function fixture(
   const onOpen: (() => Promise<void>)[] = []
   const onClose: (() => Promise<void>)[] = []
   const notices: string[] = []
+  const emitted: { name: string; data: unknown }[] = []
   let service: WatchdogService | undefined
   let configured = true
   let messages: MessagesService
@@ -119,13 +120,15 @@ async function fixture(
     userHome,
     metadata: Metadata,
     notice: (text: string) => notices.push(text),
+    emit: async (_tx: Tx, event: { name: string; is(event: unknown): boolean }, data: unknown) => {
+      emitted.push({ name: event.name, data })
+    },
     onOpen: (callback: () => Promise<void>) => onOpen.push(callback),
     onClose: (callback: () => Promise<void>) => onClose.push(callback),
     onRelease: () => {},
     scanSubmissions: (...args: Parameters<MemoryStorage['scanSubmissions']>) =>
       storage.scanSubmissions(...args),
     doc: () => undefined,
-    emit: async () => {},
     need: (api: { name: string }) => {
       if (api.name === MessagesApi.name) return messages
       if (api.name === SubagentsApi.name)
@@ -310,6 +313,7 @@ async function fixture(
     },
     ultimate,
     notices,
+    emitted,
     conversation,
     entries,
     tasks,
@@ -434,9 +438,24 @@ it('recovers an ownerless failure without a default and records it without wakin
   expect(f.notices).toEqual([expect.stringContaining('invalid model configuration')])
   expect(await f.entries()).toEqual([])
   expect(await f.entries(chat)).toEqual([])
+  // The report emits one failure event, which is where the Inbox lists the run from.
+  expect(f.emitted).toEqual([
+    {
+      name: 'watchdog.run-failed',
+      data: {
+        conversation: chat,
+        title: 'Ordinary chat',
+        error: 'invalid model configuration',
+        step: 'model request',
+        retried: false,
+        at: 1_000_000,
+      },
+    },
+  ])
   await f.reopen()
   expect(await f.tasks()).toHaveLength(1)
   expect(f.notices).toHaveLength(1)
+  expect(f.emitted).toHaveLength(1)
 })
 
 it('routes an owned child failure only to its parent', async () => {

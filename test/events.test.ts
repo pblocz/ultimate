@@ -32,7 +32,7 @@ const Shipped = doc('test.shipped')
 const Seen = doc('test.seen')
 
 /** A project with one extension, `probe`, whose actions hand out its facet host and raise a notice; `setup` runs at load. */
-async function project(setup = '') {
+async function project(setup = '', settings?: string) {
   const root = await temp()
   await linkDependencies(root)
   await linkWeb(root)
@@ -52,12 +52,18 @@ async function project(setup = '') {
 export const actions = {
   host: async (_, { host }) => host,
   notice: async (message, { host }) => host.notice(message),
+  toast: async (message, { host }) => host.notice(message, { record: false }),
   version: async () => ${version},
 }`,
     )
   await mkdir(join(root, 'extensions/probe'), { recursive: true })
   await write(1)
-  return { root, home: await temp(), write }
+  const home = await temp()
+  if (settings !== undefined) {
+    await mkdir(join(home, '.ultimate'), { recursive: true })
+    await writeFile(join(home, '.ultimate/settings.json'), settings)
+  }
+  return { root, home, write }
 }
 async function start({ root, home }: { root: string; home: string }) {
   const server = await fauxServer({ ultimateRoot: root, home, userHome: home })
@@ -205,6 +211,26 @@ it('records a notice raised during facet setup, before storage opens, once it op
   expect(
     (await host.eventLog.recent({ events: [NoticeEvent] })).map((event) => event.data),
   ).toEqual([{ extension: 'probe', message: 'Probe set up without storage', level: 'warning' }])
+})
+
+it('records the manager notice raised during load and a facet notice once, and no toast-only notice', async () => {
+  // Broken user settings: the extension manager reports them while it loads, before storage opens.
+  const probe = await start(await project('', '{ "extensions": '))
+  const host = await probe.host()
+  const notices = () => host.eventLog.recent({ events: [NoticeEvent], limit: 10 })
+  await until(async () => (await notices()).length === 1)
+  const [manager] = await notices()
+  expect(manager.data).toMatchObject({ extension: 'core', level: 'warning' })
+  expect((manager.data as { message: string }).message).toContain('.ultimate/settings.json')
+
+  await probe.call('notice', 'Probe broke')
+  await probe.call('notice', 'Probe broke')
+  await probe.call('toast', 'Toast only')
+  await probe.land('a1')
+  expect((await notices()).map((event) => event.data)).toEqual([
+    { extension: 'probe', message: 'Probe broke', level: 'warning' },
+    expect.objectContaining({ extension: 'core' }),
+  ])
 })
 
 it('leaves the log conversation out of conversation lists but serves it by id', async () => {

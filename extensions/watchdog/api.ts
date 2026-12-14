@@ -1,9 +1,6 @@
 /** Watchdog: the failed runs it reported, newest first, for other extensions to summarize. */
 import { defineApi } from '@ultimate/shared/extension-api.ts'
-import type { Failure } from './refs.ts'
-
-/** A reported failure and when its run failed (epoch ms). */
-export type ReportedFailure = Failure & { at: number }
+import type { ReportedFailure } from './refs.ts'
 
 export interface WatchdogService {
   /** The last 20 reported failures whose run failed at or after `since` (epoch ms), newest first. */
@@ -11,3 +8,5 @@ export interface WatchdogService {
 }
 /** Reported failures; `want` it, since watchdog is optional. */
 export const WatchdogApi = defineApi<WatchdogService>()('watchdog')
+export type { Failure, ReportedFailure } from './refs.ts'
+export { RunFailed } from './refs.ts'
