@@ -4,7 +4,7 @@ title: Keep server notices and failed runs in Inbox
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:53:35Z'
-updated_date: '2026-12-14T14:53:28Z'
+updated_date: '2026-12-14T14:54:36Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -321,6 +321,26 @@ Rounds: fac5d05e..1274bf8cc, 1274bf8cc..705ce372d, 705ce372d..59d106230, 59d1062
 - Open by decision: startup notices keep write order (card #216 1a); the mutation run stays stopped (#216 3a); a provided key must be unique among every provided row, now documented in the README.
 
 Not approved before this landing: the test-evidence gaps above and the three documented gaps. They are the next round.
+
+## Review follow-up, #44359, range 50875d577..3ffbb0f95: NEEDS CHANGES (test evidence only)
+
+Whole range reviewed: fac5d05e..3ffbb0f95.
+
+Fixed and confirmed by this round: a notice from a facet that fails during setup is kept and recorded once after storage opens (the name is captured before setup); criterion 11 is met by the retaken desktop and phone screenshots (notice pane with Dismiss, failed run with Dismiss and Open in branch, the Questions tab counting one in the header and three in the sidebar); web notices keep the error level; dismissAll removes only the submitted keys; question links and Shift+O select the question; the initial cursor, whole-text dedupe and display limits are fixed in code.
+
+Open and blocking, all test evidence:
+- test/events.test.ts: the setup-notice test never makes setup throw; add one that raises a notice, throws during setup, and checks the event records once after storage opens.
+- server/events.ts:223: test the initial cursor with an empty log and after a throwing first handler.
+- extensions/inbox/test/open.test.ts:73: two real notice events that differ only after character 300.
+- extensions/inbox/test/web/command.test.ts:62: the palette command selecting Questions when it opens an unmounted Inbox.
+
+Open by decision: startup notices keep the order they were written (card #216 1a); the mutation run stays stopped (#216 3a); a provided key must be unique among every provided row.
+
+Known gaps by decision: a failed reactor startup is not visible or retryable; the Watchdog fixture cannot prove one commit; the pagination test marks the newest landing. The user was asked on card #220 whether to land with these recorded or fix them first.
+
+P3, not fixed: extensions/inbox/README.md:83, the example still says keys are unique only within one provider.
+
+Screenshots: retaken on 3ffbb0f95 and committed under backlog/assets/ult-95.5/checks/ (desktop notice, desktop failed run, desktop questions, desktop light, phone list, phone notice, phone failed run).
 <!-- SECTION:NOTES:END -->
 
 ## Comments
