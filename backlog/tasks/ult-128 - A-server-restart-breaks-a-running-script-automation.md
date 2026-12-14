@@ -4,6 +4,7 @@ title: A server restart breaks a running script automation
 status: To refine
 assignee: []
 created_date: '2026-12-14T17:24:26Z'
+updated_date: '2026-12-14T18:31:14Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -31,3 +32,13 @@ The mutation script now writes its own log file in the state folder, so it does 
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #221342
+
+User decision: a script run that is still going when the server restarts does not stop. The command continues, the new server adopts the run, and the run records its real end. Reason: automations serve long-running work, and Hermes Agent has this precedent (a pid start-time check, an output log file and an exit file). This replaces the rule in `extensions/automations/README.md` and the approach of ULT-95.4 that a restart stops a running command.
+
+Cause found: GNU `timeout` starts its command in a new process group, so `stopGroup` on the wrapper's pid stopped only the wrapper shell. `pause` and `delete` have the same defect. Two settle paths also wrote to the same run with `Object.assign`, so the run kept exit 128 from the old path beside the `failed` outcome and restart reason from `recover`. The output pipe to the server breaks when the server dies, so a later write can end the command.
+<!-- SECTION:NOTES:END -->
