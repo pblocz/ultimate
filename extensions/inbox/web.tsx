@@ -39,6 +39,7 @@ import type { Message } from '@ultimate/ext/messages/refs.ts'
 import { MessageQuestions } from '@ultimate/ext/questions/ui.tsx'
 import { UnderUltimate } from '@ultimate/ext/sidebar/ui.tsx'
 import { openDefaultConversation, useDefaultConversation } from '@ultimate/ext/subagents/ui.tsx'
+import { AppBadge } from './badge.tsx'
 import { answeredToday, inboxItems, lead, previewUrl, selection } from './items.tsx'
 
 const SURFACE = 'inbox'
@@ -512,7 +513,7 @@ function useInboxRow(): ReactNode {
 }
 
 export default defineWebExtension({
-  slots: { overlay: [InboxLink] },
+  slots: { overlay: [InboxLink, AppBadge] },
   surfaces: [
     {
       id: SURFACE,

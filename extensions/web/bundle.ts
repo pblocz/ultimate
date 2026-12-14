@@ -18,6 +18,7 @@ import type {
   Watch,
 } from '@ultimate/server/extensions.ts'
 import type { WebBuildRequest, WebBuildResult } from '@ultimate/server/web-build.ts'
+import { type AppIdentity, carriesIdentity, manifestOf, pageOf } from './identity.ts'
 
 interface Manifest {
   id: string
@@ -61,6 +62,8 @@ export async function createWeb(options: {
   before: () => Promise<unknown>
   /** Open browser pages: with none, a change only marks the bundle stale. */
   pages: () => number
+  /** The project's own name and icon for the installed app; the stock files when it sets neither. */
+  identity: () => Promise<AppIdentity>
   /** A new bundle is current, or a build started or ended. */
   changed: () => void
   notice: (message: string) => void
@@ -329,6 +332,26 @@ export async function createWeb(options: {
         return
       }
       const path = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname)
+      // The identity of the installed app: the manifest, its icon, and the home-screen title and links of the page.
+      const identity = carriesIdentity(path) ? await options.identity() : {}
+      if (identity.icon && path === identity.icon.url) {
+        response.writeHead(200, { 'Content-Type': identity.icon.type, 'Cache-Control': 'no-cache' })
+        response.end(identity.icon.bytes)
+        return
+      }
+      if (path === '/manifest.webmanifest' && (identity.name || identity.icon)) {
+        response.writeHead(200, {
+          'Content-Type': types['.webmanifest'],
+          'Cache-Control': 'no-cache',
+        })
+        response.end(
+          manifestOf(
+            await readFile(join(folder, current.id, 'manifest.webmanifest'), 'utf8'),
+            identity,
+          ),
+        )
+        return
+      }
       let found: string | undefined
       if (path !== '/' && path !== '/index.html')
         for (const id of [current.id, ...retired.keys()]) {
@@ -342,9 +365,12 @@ export async function createWeb(options: {
           return
         }
         // The app, for every route: it names its bundle, so the page knows when a new one is current.
-        const html = (await readFile(join(folder, current.id, 'index.html'), 'utf8')).replace(
-          '<head>',
-          `<head><meta name="ultimate-web" content="${current.id}">`,
+        const html = pageOf(
+          (await readFile(join(folder, current.id, 'index.html'), 'utf8')).replace(
+            '<head>',
+            `<head><meta name="ultimate-web" content="${current.id}">`,
+          ),
+          identity,
         )
         response.writeHead(200, {
           'Content-Type': types['.html'],

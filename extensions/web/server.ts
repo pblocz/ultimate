@@ -6,6 +6,7 @@ import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 // oxlint-disable-next-line no-restricted-imports -- the web channel admits its requests with the core's access rules
 import { admit } from '@ultimate/server/request-security.ts'
 import { createWeb } from './bundle.ts'
+import { appIdentity } from './identity.ts'
 import { createRoutes } from './routes.ts'
 
 /**
@@ -79,6 +80,8 @@ export default async function web(host: ExtensionHost) {
     extensions: runtime.extensionList(),
     before: () => runtime.extensions().preparedToLoad(),
     pages: () => routes?.pages() ?? 0,
+    // The project's own name and icon for the installed app; `projectSettings()` is empty until the project is chosen.
+    identity: async () => appIdentity(host.projectRoot, await host.projectSettings()),
     changed: () => {
       if (publishing) runtime.bundle(published)
     },

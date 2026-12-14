@@ -30,3 +30,8 @@ does the same at runtime (a push notification's tap, `extensions/push`).
   itself; the row below carries the count of every open question.
 - **To-dos**: the panel's "For you" keeps one `Inbox · N` row that opens it.
 - ⌘K **Open Inbox**.
+- **App icon**: an installed app shows the same count as a badge on its Dock, taskbar or home-screen icon
+  (`navigator.setAppBadge`), on every surface and not only the Inbox. The badge is cleared at zero and left alone until
+  the messages arrive, so a page load does not blank a count another window set; a browser without the Badging API
+  shows nothing, and iOS shows it only once notifications are allowed. Only an open page updates it, so the last count
+  stays after the last window closes; with this extension disabled the updates stop and the count stays.
