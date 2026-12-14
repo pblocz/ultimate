@@ -224,10 +224,74 @@ it('starts a reactor after its mark, so it handles neither the older events nor 
   void host
 })
 
-it('records a notice raised during facet setup, before storage opens, once it opens', async () => {  const probe = await start(await project("host.notice('Probe set up without storage')"))
+it('starts a reactor after the newest event with `now`, so past events are not handled', async () => {
+  const probe = await start(await project())
+  await probe.land('a1')
+  await probe.land('b2')
+  ;(await probe.host()).react(
+    'fresh',
+    [Landed],
+    async (tx: Tx, event: EventRecord<{ sha: string }>) => {
+      ;(await tx.doc(Seen, ROOT)).shas.push(event.data.sha)
+    },
+    { from: 'now' },
+  )
+  await probe.land('c3')
+  await until(async () => (await probe.read(Seen)).length === 1)
+  expect(await probe.read(Seen)).toEqual(['c3'])
+})
+
+it('starts a reactor after the newest event when the log holds none of its mark', async () => {
+  const probe = await start(await project())
+  await probe.land('a1')
+  // No branched event was ever recorded, so the mark is the newest event, a landing.
+  ;(await probe.host()).react(
+    'unmarked',
+    [Landed],
+    async (tx: Tx, event: EventRecord<{ sha: string }>) => {
+      ;(await tx.doc(Seen, ROOT)).shas.push(event.data.sha)
+    },
+    { from: { after: Branched } },
+  )
+  await probe.land('b2')
+  await until(async () => (await probe.read(Seen)).length === 1)
+  expect(await probe.read(Seen)).toEqual(['b2'])
+})
+
+it('finds a mark further back than one page of the log', async () => {
+  const probe = await start(await project())
+  // A page holds 256 entries: the mark must be found past it, oldest first.
+  for (let index = 0; index < 130; index++) await probe.land(`old${index}`)
+  ;(await probe.host()).react(
+    'paged',
+    [Landed],
+    async (tx: Tx, event: EventRecord<{ sha: string }>) => {
+      ;(await tx.doc(Seen, ROOT)).shas.push(event.data.sha)
+    },
+    { from: { after: Landed } },
+  )
+  await probe.land('newest')
+  await until(async () => (await probe.read(Seen)).length === 1)
+  expect(await probe.read(Seen)).toEqual(['newest'])
+})
+
+it('records a notice raised during facet setup, before storage opens, once it opens', async () => {
+  const probe = await start(await project("host.notice('Probe set up without storage')"))
   const host = await probe.host()
   await until(async () => (await host.eventLog.recent({ events: [NoticeEvent] })).length > 0)
   await probe.land('a1')
+  expect(
+    (await host.eventLog.recent({ events: [NoticeEvent] })).map((event) => event.data),
+  ).toEqual([{ extension: 'probe', message: 'Probe set up without storage', level: 'warning' }])
+
+  // A second open of the same facets records none of them again.
+  await probe.server.release()
+  await probe.server.go()
+  const again = await probe.host()
+  await again.harness().commit(async (tx) => {
+    ;(await tx.doc(Shipped, ROOT)).shas.push('b2')
+    await again.emit(tx, Landed, { sha: 'b2' })
+  }, context)
   expect(
     (await host.eventLog.recent({ events: [NoticeEvent] })).map((event) => event.data),
   ).toEqual([{ extension: 'probe', message: 'Probe set up without storage', level: 'warning' }])

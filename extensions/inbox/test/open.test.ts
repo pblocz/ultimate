@@ -35,11 +35,47 @@ const failure = (at: number): InboxItem => ({
   error: 'invalid model configuration',
 })
 
+it('names an item by its event, with when it was reported or failed', () => {
+  expect(noticeItem(noticeEvent(7, 'Disk full'))).toEqual({
+    key: 'notice:7',
+    kind: 'notice',
+    at: 1_000,
+    extension: 'core',
+    text: 'Disk full',
+  })
+  expect(failureItem(failedEvent(8, 5_000))).toEqual({
+    key: 'failure:8',
+    kind: 'failure',
+    at: 5_000,
+    conversation: 3,
+    text: 'Long task failed',
+    error: 'invalid model configuration',
+  })
+})
+
 it('keeps the first 300 characters of a long notice and a long error', () => {
   expect(noticeItem(noticeEvent(1, 'n'.repeat(500)))).toMatchObject({ text: 'n'.repeat(KEEP) })
   expect(failureItem({ ...failedEvent(2, 2_000), data: { ...failedEvent(2, 2_000).data, error: 'e'.repeat(500) } })).toMatchObject({
     error: 'e'.repeat(KEEP),
   })
+})
+
+it('adds nothing when the text of a notice is already open, and keeps the list oldest first', () => {
+  const items: InboxItem[] = [{ key: 'failure:2', kind: 'failure', at: 200, conversation: 3, text: 'Long task failed', error: 'x' }]
+  addItem(items, { key: 'notice:3', kind: 'notice', at: 300, extension: 'core', text: 'Disk full' })
+  expect(items.map((item) => item.key)).toEqual(['failure:2', 'notice:3'])
+  // A later copy of the same text, an earlier report of another notice: the new one takes its place in order.
+  addItem(items, { key: 'notice:4', kind: 'notice', at: 400, extension: 'web', text: 'Disk full' })
+  addItem(items, { key: 'notice:5', kind: 'notice', at: 100, extension: 'core', text: 'First thing' })
+  expect(items.map((item) => item.key)).toEqual(['notice:5', 'failure:2', 'notice:3'])
+})
+
+it('drops the oldest item when no notice is left to drop', () => {
+  const items: InboxItem[] = Array.from({ length: LIMIT }, (_, index) => failure(10 + index))
+  addItem(items, failure(1_000))
+  expect(items).toHaveLength(LIMIT)
+  expect(items.some((item) => item.key === 'failure:10')).toBe(false)
+  expect(items.some((item) => item.key === 'failure:1000')).toBe(true)
 })
 
 it('keeps at most 200 items and drops the oldest notice first', () => {

@@ -103,6 +103,19 @@ it('adds the reported failed run with its branch, error and conversation', async
   })
 })
 
+it('refuses a dismiss without a key, and leaves a key no item has alone', async () => {
+  const at = new AbortController().signal
+  await expect(inbox.server.extensions.invoke('inbox', 'dismiss', {}, at)).rejects.toThrow(
+    'Expected { key }',
+  )
+  await expect(inbox.server.extensions.invoke('inbox', 'dismiss', null, at)).rejects.toThrow(
+    'Expected { key }',
+  )
+  const before = (await inbox.items()).map((item) => item.key)
+  await inbox.dismiss('notice:no-such-event')
+  expect((await inbox.items()).map((item) => item.key)).toEqual(before)
+})
+
 it('dismisses an item from the document', async () => {
   await inbox.notice('Landing failed')
   await until(async () => (await text('Landing failed')()).length === 1)

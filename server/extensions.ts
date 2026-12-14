@@ -523,9 +523,11 @@ export async function loadExtensions(
         // Pending facet work can finish after reload or shutdown; it must not revive a disposed facet's notices.
         if (!messages) return
         if (!messages.has(message)) {
+          // Recorded now when storage is open, else by `opened()`; a toast-only notice is recorded by neither.
           const record = options?.record !== false
-          messages.set(message, { recorded: open || !record, record, ...options })
-          if (open && record) log.notice(name, message)
+          const recorded = record && open
+          messages.set(message, { recorded, record, ...options })
+          if (recorded) log.notice(name, message)
         }
         // The facet's own notice is recorded above under its name, so the host's path is the toast alone.
         notice(message, { record: false })
