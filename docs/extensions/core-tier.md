@@ -3,11 +3,12 @@
 Part of the [extension guide](../../extensions/README.md).
 
 The core tier is the fixed heart of Ultimate that every other extension may rely on. An extension joins it with one
-line in its `api.ts`, `export const tier = 'core'` (`coreTier` in `shared/extension-api.ts`); nothing in `server/`
-names them. A user or project folder is core only when it replaces a core built-in of the same name. Discovery reads
-the line: a core-tier extension stays enabled whatever `extensions.disable` says (the
-ignored entry becomes an extension diagnostic), and `ExtensionInfo.core` marks it, so the Extensions section of Settings
-shows it as
+line in its `api.ts`, `export const tier = 'core'`; the line may end with a semicolon (`export const tier = 'core';`),
+which Stryker's printer adds when it reprints a mutated `api.ts`. `coreTier` in `shared/extension-api.ts` reads it;
+nothing in `server/` names the extensions. A user or project folder is core only when it replaces a core built-in of
+the same name. Discovery reads the line: a core-tier extension stays enabled whatever `extensions.disable` says (the
+ignored entry becomes an extension diagnostic), and `ExtensionInfo.core` marks it, so the Extensions section of
+Settings shows it as
 `core` with a locked switch. Being always on, a core-tier service is there for every extension: consumers `need` it.
 `want` is for optional extensions' services and for extension points, which another extension fills. An optional
 extension can still be a required provider for another optional extension. If the provider is disabled and its
