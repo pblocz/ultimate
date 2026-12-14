@@ -1,10 +1,10 @@
 ---
 id: ULT-127
 title: A script automation records exit code 0 for every command
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-14T15:48:03Z'
-updated_date: '2026-12-14T17:04:25Z'
+updated_date: '2026-12-14T17:11:07Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -24,9 +24,9 @@ Cause, in `extensions/automations/runner.ts`: the wrapper shell runs the command
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A command that ends with a non-zero code after its wrapper wrote that code is recorded `done` with that code. Check: one fast test in `extensions/automations/` that starts a command over a fake process group: the group writes `124` to the run's `exit` file and ends with code 0; the run settles `done` with exit code 124, and the `exit` file holds `124`.
-- [ ] #2 A command that ends its shell before the wrapper writes the file keeps the shell's code. Check: one fast test in `extensions/automations/` over a fake process group that ends with code 3 and writes no `exit` file: the run settles `done` with exit code 3, and the `exit` file holds `3`.
-- [ ] #3 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 A command that ends with a non-zero code after its wrapper wrote that code is recorded `done` with that code. Check: one fast test in `extensions/automations/` that starts a command over a fake process group: the group writes `124` to the run's `exit` file and ends with code 0; the run settles `done` with exit code 124, and the `exit` file holds `124`.
+- [x] #2 A command that ends its shell before the wrapper writes the file keeps the shell's code. Check: one fast test in `extensions/automations/` over a fake process group that ends with code 3 and writes no `exit` file: the run settles `done` with exit code 3, and the `exit` file holds `3`.
+- [x] #3 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -160,3 +160,11 @@ Landing audit #220765 checked 66baa8b: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as de935816ea2949b83aed96e1f8f3a02369f8c899 on ulti-agent-main (#24069), 3 commits.
+
+The runner now keeps the exit code that the command's wrapper wrote to the run's `exit` file when the shell ends with its own code, and falls back to the shell's code when the file is missing. A shell ended by a signal still records 128. The task notes record failing-then-passing fast tests for both criteria on the fake process group, and the review records cover the full range to the tip with the P2 finding fixed. The change is ready to land; the landing checks run after this audit.
+<!-- SECTION:FINAL_SUMMARY:END -->
