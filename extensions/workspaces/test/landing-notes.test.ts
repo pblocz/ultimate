@@ -121,9 +121,11 @@ it.concurrent('leaves landings from before its first start alone, and handles a 
     delete (await tx.doc(EventLog, ROOT_CONVERSATION_ID)).cursors['workspaces/landings']
     return newest
   }, context)
-  // The reactor of whichever revision is loaded read them, and left them alone.
+  // The reactor of whichever revision is loaded read them, and left them alone: no note, no note task, no update.
   await handled(server, past)
+  await server.harness.waitForIdle(context)
   expect(await notes(server)).toHaveLength(0)
+  expect(await noteTasks(server)).toHaveLength(0)
   expect(await updates(server)).toHaveLength(0)
   // A landing after it started is noted and updates the memory.
   await land(server, landing('new', chat.id))
