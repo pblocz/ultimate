@@ -1,10 +1,10 @@
 ---
 id: ULT-131
 title: A script automation still records exit code 0 after the ULT-127 fix
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-14T19:43:54Z'
-updated_date: '2026-12-14T20:22:02Z'
+updated_date: '2026-12-14T20:36:53Z'
 labels: []
 milestone: m-7
 dependencies: []
