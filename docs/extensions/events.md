@@ -30,8 +30,9 @@ Each distinct `host.notice` message of a facet is also recorded as an `ultimate.
 Keep events few and small: they are history.
 
 The events today: `lineage.branched` (a branch started: lineage has conversations mark the intent title as
-generated), `lineage.noted` (a landing note reached conversation 1, `{ submission }`), `workspaces.landed` (lineage
-leaves a landing note in conversation 1), `models.login-changed` (limits clears
+generated), `workspaces.landed` (`workspaces` writes a landing note in conversation 1 for every landing but its own),
+`workspaces.landing-noted` (that note reached conversation 1, `{ submission }`: the sidebar reads the landings again),
+`models.login-changed` (limits clears
 the provider's record), and `coding-workflow.branch-question-asked` and `coding-workflow.branch-question-resolved`
 (`supercoordinator` writes passive notes; IDs and an outcome, never the text; tokens in `shared/branch-questions.ts`),
 and `coding-workflow.branch-started` (a branch started with settings: its id and the parsed settings, in the forking

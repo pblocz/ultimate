@@ -16,7 +16,13 @@ import {
   parseMemoryOps,
 } from '../memory.ts'
 import { seedHead, until } from '@ultimate/test/helpers.ts'
-import { anchor, branchFrom, fixture as hostFixture, landingMemory, textOf } from './lineage-fixture.ts'
+import {
+  anchor,
+  branchFrom,
+  fixture as hostFixture,
+  landingMemory,
+  textOf,
+} from './lineage-fixture.ts'
 import type { Server } from './lineage-fixture.ts'
 import { Standing } from '@ultimate/ext/subagents/api.ts'
 import { Summaries } from '@ultimate/ext/conversations/summary.ts'

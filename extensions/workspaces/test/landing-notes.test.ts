@@ -9,7 +9,17 @@ import { SubmissionLanded } from '@ultimate/ext/workspaces/api.ts'
 import { emit, EventLog } from '@ultimate/server/events.ts'
 import { context } from '@ultimate/server/harness.ts'
 import { until } from '@ultimate/test/helpers.ts'
-import { cursor, fixture, handled, land, landing, noted, notes, submitter, updates } from './landings-fixture.ts'
+import {
+  cursor,
+  fixture,
+  handled,
+  land,
+  landing,
+  noted,
+  notes,
+  submitter,
+  updates,
+} from './landings-fixture.ts'
 
 it.concurrent('notes a landing of another conversation once, with its text and data', async () => {
   const { server } = await fixture()

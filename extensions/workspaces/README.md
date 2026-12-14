@@ -94,8 +94,10 @@ statistics over every checkout, read-only: landing goes through agents. Its stat
 and the queue's step in `text-success` while a submission lands; a queued submission keeps the brand colour.
 Concluding a conversation can release its clean, landed checkout.
 `isolation` says why the project cannot be isolated, if it cannot; `info {id}` reads the record and current tips; `create {cwd?, title?}` returns a new conversation ID.
-`github` returns `https://github.com/<owner>/<repo>` of the project's `origin`, or null off GitHub; landing cards and
-the sidebar's Landed rows link commit ranges with it.
+`github` returns `https://github.com/<owner>/<repo>` of the project's `origin`, or null off GitHub; landing cards link
+commit ranges with it.
+`landings {limit?}` returns the project's landings, newest first (default 3, at most 20), with the
+DiffsHub compare link of each range; the sidebar's Landed rows read it.
 The service's `land(id)` fast-forwards a worker's source (its owner's checkout) to the worker's clean tip, for
 `subagent land`; it refuses moved or diverged targets and never rebases or pushes. A top-level submodule the worker
 moved is fast-forwarded first, in the owner's submodule (clean, on a branch, the worker's commits fetched into its
@@ -189,13 +191,22 @@ eight paths, `pushed` and `landedAt` (when the lander recorded the landing, in m
 `workspaces.landing-failed` (`SubmissionFailed`): submission,
 submitter, target and `reason`; it `fails` `workspaces.landed`, so a browser `until` on a landing ends with it. Each check run, a rerun included, emits `workspaces.check`
 (`CheckRan`): submission, command, `passed`, `failed`, `flaky` or `timeout` (a watchdog stopped it) and its `ms`, in the
-commit that logs its result. Lineage reacts to it with a landing note in conversation 1, exactly once, unless the
-submitter is conversation 1 itself; the lander itself calls no lineage service. Its
-data includes `divergence`, `at` and `landedAt` alongside `from`, `sha`, `target`,
-`commits` and `paths`; model text cites `#<from>/<at>` and always includes `Diverged: …`, even for "None". The
-submit-time summary stays in the data and on the card but not in the model text, because it is often stale.
-The shared landing card in conversation 1 and in the submitter shows a quiet Diverged line and the breadcrumb.
+commit that logs its result.
+
+**The landing history.** `workspaces` owns it. A reactor on `workspaces.landed` writes one note in conversation 1 for
+each landing that is not conversation 1's own, through a `workspaces.landing-note` task and `LineageApi.leaveNote`. The
+note has `source: 'lander'`, with `at`, `sha`, `base`, `target`, `commits`, `paths`, `divergence`, `lander`, and the
+submit-time `summary`, `feature` and `title` when the landing has them. Its text names the `#N/at` breadcrumb and
+`Diverged: …` (also "None"), and leaves the submit-time summary out because that summary is often stale. Its request
+id names the submission, so a landing notes itself once. Once the note is there the task emits
+`workspaces.landing-noted` `{ submission }`, which is when the sidebar reads the landings again. The same reactor asks
+`LineageApi.landingMemory` once per landing for the project memory update; `lineage` stays optional, and without it a
+landing writes no note and updates no memory. A first start of the reactor leaves the landings already in the log
+alone: it begins after the newest event.
+The shared landing card in conversation 1 and in the submitter shows a quiet Diverged line and the breadcrumb; the
+note's card shows the landing's time at the right end of its landed line.
 Failed submissions leave no note in conversation 1; a note never wakes its reader.
+`lineage.noted` is gone: `workspaces.landing-noted` replaced it.
 
 ### Landing gates and overrides
 

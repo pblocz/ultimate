@@ -69,7 +69,13 @@ export type WorkspaceService = {
 /** Worktrees and landing. Use `need` when required, `want` when optional. */
 export const WorkspacesApi = defineApi<WorkspaceService>()('workspaces')
 
-export { CheckRan, LandingNoted, LandingsAction, SubmissionFailed, SubmissionLanded } from './refs.ts'
+export {
+  CheckRan,
+  LandingNoted,
+  LandingsAction,
+  SubmissionFailed,
+  SubmissionLanded,
+} from './refs.ts'
 export type { LandedData } from './refs.ts'
 export type { Landing } from './types.ts'
 export type BranchesService = {

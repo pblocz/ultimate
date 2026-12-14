@@ -75,7 +75,7 @@ export function landingOf(entry: EntryRecord): Landing | undefined {
   const from = typeof data.from === 'number' ? data.from : undefined
   const listed = Array.isArray(data.commits) ? data.commits.length : 0
   return {
-    entry: entry.id as number,
+    entry: entry.id,
     ...(at === undefined ? {} : { at }),
     sha: data.sha,
     ...(typeof data.base === 'string' ? { base: data.base } : {}),

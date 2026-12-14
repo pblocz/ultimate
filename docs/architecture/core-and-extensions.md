@@ -31,9 +31,13 @@ Each extension has one concern. If an extension holds two concerns, move one of 
 
 Current exceptions, removed by [ULT-116](../../backlog/tasks/ult-116%20-%20Give-each-extension-one-concern-split-the-agentic-flow-from-the-coding-flow.md):
 
-- `lineage` imports `SubmissionLanded` from `workspaces` and `githubRepo` from the `project-git` support package (ULT-116.2).
 - `supercoordinator` imports `BranchStarter` from `coding-workflow` (ULT-116.3).
 - `watchdog` reads the lander queue and the `workspaces.branches` point (ULT-116.4).
+
+One optional extension may still call another's extension point without depending on it. `workspaces` owns the landing
+history: it writes the landing note in conversation 1, emits the event that says the note arrived, and serves the
+`landings` action. It calls the optional `LineageApi` for that note and for the project memory update of each landing,
+so `lineage` imports no coding code (ULT-116.2).
 
 ### Inside one flow
 

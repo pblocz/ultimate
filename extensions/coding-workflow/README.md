@@ -227,16 +227,17 @@ section of the `sidebar.top` slot draws the same heading. Top to bottom:
   cleared or concluded from the bar.
 - **@ultimate**, then the **Agents** group: the landers first, each with what it landed folding under its row, then
   other standing agents.
-- **Landed**, under each lander row: the landings that lander made (lineage's
-  `recent {types: ['landed'], limit: 20}`, read from conversation 1), newest first, all landings of one feature folded
+- **Landed**, under each lander row: the landings that lander made (workspaces'
+  `landings {limit: 20}`, read from conversation 1's landing notes), newest first, all landings of one feature folded
   into one row: its feature tag (its title when it has none), `×N` when it landed more than once, the commits summed,
   and the age of the newest. A landing's note records its lander (`lander` on the `landed` event), so each list holds
   only that lander's landings, and a landing that recorded none is in no list. Clicking the row opens the branch that
   landed it (the landing's `from`). The commit count opens the range in Review when the
   group's landings follow each other on the target (else plain), with the DiffsHub compare as a small ↗ for a single
   landing (`CommitCount` from workspaces). The first five show; `+N more` unfolds the rest
-  (`ext.conversations.landedAll`, keyed by the lander). The sidebar reads the landings again when `lineage.noted`
-  arrives, which is when a landing note reached conversation 1. A lander that landed nothing has no toggle and no
+  (`ext.conversations.landedAll`, keyed by the lander). The sidebar reads the landings again when
+  `workspaces.landing-noted` arrives, which is when a landing note reached conversation 1. A lander that landed nothing
+  has no toggle and no
   list. The toggle sits on the row's second line, beside
   the conversation button rather than inside it, so a click folds the list without opening the conversation; the fold
   is `landed:<id>` in `ext.conversations.closedSections`, so two landers fold apart.

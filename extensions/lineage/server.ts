@@ -34,7 +34,6 @@ import { implementAction } from '@ultimate/lib/actions.ts'
 
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { Branch, Branched, LineageApi } from './api.ts'
-import type { LandingMemory } from './api.ts'
 import { ConversationsApi } from '@ultimate/ext/conversations/api.ts'
 import { Started, SubagentsApi } from '@ultimate/ext/subagents/api.ts'
 import { randomUUID } from 'node:crypto'
@@ -669,12 +668,12 @@ export default function lineageExtension(host: ExtensionHost) {
       (await host.harness().snapshot(Memory, ROOT_CONVERSATION_ID, ctx))?.memories ?? {},
     // Every landing distils the project memory once, in a background task of conversation 1 that picks the summary
     // model; a receipt per submission, kept for good, makes a repeated call a no-op.
-    landingMemory: async ({ submission, from, at, note }, tx) => {
+    landingMemory: async ({ submission, from, at, note: text }, tx) => {
       const receipt = await tx.doc(Memorized, ROOT_CONVERSATION_ID, submission, null)
       if (receipt.task !== undefined) return
       receipt.task = await tx.createTask(
         Memorize,
-        { root: ROOT_CONVERSATION_ID, submission, from, at, note },
+        { root: ROOT_CONVERSATION_ID, submission, from, at, note: text },
         {
           conversationId: ROOT_CONVERSATION_ID,
           ownership: { kind: 'conversation' },

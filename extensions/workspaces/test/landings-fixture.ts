@@ -98,7 +98,9 @@ export const handled = (server: Server, id: number) =>
   until(async () => {
     const cursors =
       (await server.harness.snapshot(EventLog, ROOT_CONVERSATION_ID, context))?.cursors ?? {}
-    return Math.max(cursors['workspaces/landings'] ?? 0, cursors['lineage/landing-notes'] ?? 0) >= id
+    return (
+      Math.max(cursors['workspaces/landings'] ?? 0, cursors['lineage/landing-notes'] ?? 0) >= id
+    )
   })
 
 /** The landing notes conversation 1 holds, oldest first. */

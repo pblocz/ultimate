@@ -7,7 +7,6 @@ import type { JsonValue } from '@earendil-works/chord/json'
 import type { JsonObject } from '@earendil-works/pi-durable'
 import { LandingNoted } from '@ultimate/ext/workspaces/api.ts'
 import { leaveNote } from '@ultimate/ext/lineage/server.ts'
-import { context } from '@ultimate/server/harness.ts'
 import { eventHost, until } from '@ultimate/test/helpers.ts'
 import { fixture, land, landing, noted, submitter } from './landings-fixture.ts'
 
@@ -28,11 +27,12 @@ const note = (
   from: number,
   body: JsonObject,
 ) =>
-  leaveNote({ harness: () => server.harness }, 1, `Landed ${String(body.sha)} on main`, {
-    from,
-    source: 'lander',
-    data: body,
-  })
+  leaveNote(
+    { harness: () => server.harness },
+    1,
+    `Landed ${typeof body.sha === 'string' ? body.sha : 'a commit'} on main`,
+    { from, source: 'lander', data: body },
+  )
 
 it.concurrent('lists the landings newest first, each with the compare link of its range', async () => {
   const { server } = await fixture()

@@ -15,14 +15,9 @@ in conversation 1 and outlives every branch.
   A branch does not need a worktree or a Git repository: lineage only forks. A caller that wants its branch isolated
   gives it a worktree in the forking transaction through `ultimate.persona-application`
   (`extensions/coding-workflow/README.md`).
-- **Landings.** Each `workspaces.landed` event leaves one note in conversation 1, through a `lineage.landing-note`
-  task. The task emits `lineage.noted` when the note is there. The note has `source: 'lander'`, with `at`, `sha`,
-  `base`, `target`, `commits`, `paths`, `divergence`, `lander`, and the submit-time `summary`, `feature` and `title`
-  when the landing has them. Its text names the `#N/at` breadcrumb and `Diverged: …` (also "None"). It leaves the
-  submit-time summary out of the model text, because that summary is often stale. A landing that conversation 1
-  submits itself gets no note. Its card shows the landing's time, `18:07`, at the right end of the landed line, with
-  the full date and time in its tooltip. Concluding the branch and waking its starter is the lander's
-  (`extensions/workspaces/README.md`).
+- **Landings.** `lineage` owns the memory update of a landing, not the landing note: `workspaces` writes the note in
+  conversation 1 and emits `workspaces.landing-noted` (`extensions/workspaces/README.md`), and it asks
+  `LineageApi.landingMemory` for the memory update. `lineage` imports nothing of the coding flow.
 - **Notes.** `note { to, text }` writes a `lineage.note` in conversation `to` without waking it; its model reads
   `Note from #N: …` with its next input. Note cards use the `--note` theme token.
 - **Notify.** `notify { id, wake? }` waits until the target and its subagents are idle, then delivers `#id finished ·
@@ -56,7 +51,8 @@ the project reads this one memory.
   task of conversation 1, and asks the summary model for memory ops: the landing note, the submitter's summary
   (`conversations.subject`) and every memory. It defaults to no ops, prefers updates to near-duplicates, deletes or
   rewrites what the landing replaced, and merges at the cap. Without a summary model nothing happens; a refused
-  answer is asked once more, then left as a notice. The landing itself never fails on it.
+  answer is asked once more, then left as a notice. The landing itself never fails on it. `workspaces` asks for it
+  through `landingMemory`, and one submission is one update: a second call for it starts no second task.
 
 Record durable decisions, facts, and lessons with `remember`, not with a `note` to @ultimate. Do not copy live settings or catalogue data into memory. If `codemode` is offered, use `ultimate.entries(id)` and `ultimate.search(text)` to read a conversation when you need its history.
 
@@ -80,11 +76,6 @@ date. It never writes memory. It lists the add, update and delete ops, each with
 
 ## Actions
 
-- `recent {limit?, types?}` → `ProjectEvent[]` (`types.ts`): the newest events of conversation 1, newest first
-  (default 3, at most 20), only of `types` when given: landings
-  `{ sha, base?, commits, feature?, title?, from?, compare? }`, other notes, new branches and compactions, each with
-  `entry` and `at`. With a GitHub `origin`, `compare` is the DiffsHub URL of `<base>...<sha>`. The sidebar's Landed
-  section shows the landings.
 - `forget {slug}` (above).
 
 ## Service and events
@@ -99,9 +90,10 @@ date. It never writes memory. It lists the add, update and delete ops, each with
   forks and knows nothing about worktrees.
 - `leaveNote(to, text, source?)` writes a note in conversation `to` without waking it.
 - `remember(ops, ctx, now?)`: one memory batch, written in conversation 1; `memoriesOf(ctx)` reads the project memory.
+- `landingMemory({ submission, from, at, note }, tx)`: inside the caller's transaction, one background task that
+  distils the landing into the project memory, once per `submission`.
 
-The forking commit emits `lineage.branched` `{ id, from, at, intent, title? }` (`Branched` in `api.ts`); a landing
-note that reached conversation 1 emits `lineage.noted` `{ submission }` (`Noted`).
+The forking commit emits `lineage.branched` `{ id, from, at, intent, title? }` (`Branched` in `api.ts`).
 
 ## UI
 
