@@ -6,7 +6,7 @@ title: >-
 status: In progress
 assignee: []
 created_date: '2026-12-14T19:23:34Z'
-updated_date: '2026-12-14T20:47:32Z'
+updated_date: '2026-12-14T21:04:01Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -185,4 +185,20 @@ Checks:
 - `pnpm exec vp check --no-fmt shared/extension-api.ts test/contract-text.test.ts stryker-contract-ignorer.d.mts`: no warnings, lint or type errors.
 - `node scripts/deps.ts`: 59 extensions, 125 edges, no cycles, core tier depends only on itself.
 - Branch mutation run: `pnpm test:mutation --mutate shared/extension-api.ts:52-56 --testFiles test/contract-text.test.ts --ignoreStatic`: all 3 Regex mutants on line 56 `Ignored` (static); the covering test is `test/contract-text.test.ts` "matches the core tier line with or without the semicolon Stryker adds when it reprints the file". The new `.mjs` plugin is tooling outside the repository mutation scope (the mutation command and nightly `MUTATE` select `.ts` files only).
+
+Review, #227150, range 6644b6f2..ffc182fe (src 08ca08aaf..013138bca): NEEDS CHANGES
+- [P2] Plugin mutation results omitted, src/stryker-contract-ignorer.mjs:62: fixed in a783565e2. The plugin now matches only named `export const` declarations, and the test covers the boundary shapes. Final mutation run `pnpm test:mutation --mutate stryker-contract-ignorer.mjs:1-64,shared/extension-api.ts:52-56 --testFiles test/contract-text.test.ts --ignoreStatic --force`: `stryker-contract-ignorer.mjs` 84 Killed, 8 Ignored static, 0 Survived, 0 NoCoverage. Ignored static cover: reason strings on lines 6-7 asserted by the criterion 3 test; line 38 arrow function by its event-import cases; plugin registration lines 58-62 by "registers the contract-text ignore plugin with Stryker". `shared/extension-api.ts`: 3 Regex mutants on line 56 Ignored static, covered by "matches the core tier line with or without the semicolon Stryker adds when it reprints the file".
+- [P2] Criterion 3 had no recorded assertion failure, src/test/contract-text.test.ts:37: fixed in a783565e2 evidence. With a callable `shouldIgnore` stub that returned `undefined` (temporary tree state), `pnpm test -- test/contract-text.test.ts -t "ignores only the exported"` failed at line 44: expected `Ultimate reads the core tier line as text`, got `undefined`. The restored plugin passes the test.
+- [P2] coreTier test missed two line-anchor static mutants, src/test/contract-text.test.ts:9-12: fixed in a783565e2. Added `// export const tier = 'core'` and `export const tier = 'core' // trailing` negatives. On the base pattern `/^export const tier = 'core'$/m` the same test failed only at the semicolon assertion (line 15); the two negatives passed before it. Final pattern passes all five assertions.
+- [P2] Unapproved declaration file, src/stryker-contract-ignorer.d.mts:1: fixed in a783565e2 by deleting it. The test imports the plain ESM plugin with `// @ts-expect-error`; `vp check --no-fmt` passes.
+Decisions: none
+
+Review follow-up evidence on src tip a783565e2 (parent 87db92de):
+- Criterion 1: test "matches the core tier line with or without the semicolon Stryker adds when it reprints the file" passes both positive lines and rejects optional, commented and trailing-text lines. Base pattern run recorded above.
+- Criterion 2: unchanged regression test passed on base 08ca08aaf and on a783565e2.
+- Criterion 3: test "ignores only the exported core tier line and the defineEvent name of an importing file" has the recorded callable-stub failure and the pass on a783565e2.
+- Criterion 4: `pnpm test:mutation --mutate extensions/messages/api.ts,extensions/messages/refs.ts,shared/events.ts --testFiles test/api-files.test.ts --ignoreStatic --force`: messages/api.ts:173 StringLiteral Ignored `Ultimate reads the core tier line as text`; messages/refs.ts:109 StringLiteral Ignored `Ultimate reads the contract event names as text`; shared/events.ts 17 mutants, 0 Ignored; only those two mutants in the report have either reason.
+- Criterion 5: temporary forks-pool config dry run over `extensions/**/*.ts,!**/test/**,!**/e2e/**,!**/*.d.ts` with the three tests: `Initial test run succeeded. Ran 24 tests in 1 minute and 27 seconds`; `The dry-run has been completed successfully.` Temporary config removed.
+- Checks on a783565e2: `pnpm test -- test/contract-text.test.ts test/api-files.test.ts test/lint-api.test.ts test/extension-enablement.test.ts`: 4 files, 27 tests passed. `pnpm exec vp lint shared/extension-api.ts stryker-contract-ignorer.mjs stryker.config.mjs test/contract-text.test.ts`: 0 warnings, 0 errors. `pnpm exec vp check --no-fmt shared/extension-api.ts test/contract-text.test.ts`: no warnings, lint or type errors.
+- Criterion 9: follow-up review of a783565e2 pending.
 <!-- SECTION:NOTES:END -->
