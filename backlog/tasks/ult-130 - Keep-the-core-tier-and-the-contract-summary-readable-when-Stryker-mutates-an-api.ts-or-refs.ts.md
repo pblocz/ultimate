@@ -6,7 +6,7 @@ title: >-
 status: To refine
 assignee: []
 created_date: '2026-12-14T19:23:34Z'
-updated_date: '2026-12-14T20:13:09Z'
+updated_date: '2026-12-14T20:22:49Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -56,4 +56,10 @@ Refinement in progress, #222778.
 Decision (event names): the user chose to ignore the event names in the plugin too. [user]
 The plugin marks the first string argument of an exported top-level `defineEvent(...)` call in a file that imports `defineEvent` (the `refs.ts` files). `shared/events.ts` declares `defineEvent` itself, so its core event names stay mutable. `lib/api-files.ts` stays unchanged.
 Rejected: the event-name reader accepting Stryker's wrapped text, because `lib/api-files.ts` would carry Stryker's generated shape and the tests use the token object, so a changed name rarely fails a test.
+
+Refinement in progress, #222778. Refinement review findings resolved:
+- Ignorer behavior needed a fast test at the plugin boundary. Fixed: criterion 3 calls `shouldIgnore` with path shapes, and criterion 4 keeps the Stryker run as the integration check. `@stryker-mutator/instrumenter` is not a direct dependency, so a fast test cannot run the instrumenter in process.
+- Parent diff and completion boundary. Fixed by the user's decision to keep the parent files in ULT-130: the plan records the parent diff with the source change, includes it in the code review, and lists the live nightly run as a post-landing check.
+- Doc gap: the core tier guide. Fixed: `docs/extensions/core-tier.md` joins Files and criterion 7.
+- Doc gap: the limit of the ignorer. Fixed: criterion 8 requires `docs/testing.md` to state the protected lines, the mutable core events, and that the readers stay free of Stryker's generated code.
 <!-- SECTION:NOTES:END -->
