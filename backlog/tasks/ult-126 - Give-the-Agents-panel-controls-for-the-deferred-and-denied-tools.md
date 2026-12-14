@@ -4,7 +4,7 @@ title: Give the Agents panel controls for the deferred and denied tools
 status: To refine
 assignee: []
 created_date: '2026-12-14T14:45:21Z'
-updated_date: '2026-12-14T15:47:27Z'
+updated_date: '2026-12-14T16:01:54Z'
 labels:
   - ui
   - agents
@@ -82,4 +82,17 @@ Refinement review (subagent `refinement-review`, openai-codex/gpt-6.2-sol, on th
 - `inherit all` switched off while a deny list is in effect: the draft did not say what happens. Fixed in the draft: the deny list stays in the draft across the switch; a denied tool shows unticked in Tools and ticking it there removes the deny entry (draft fix).
 - Deferred tools via an overlay's `addTools`: the mock's hint said Deferred tools is the only way to load a deferred tool without a `tools` list, which is false for an overlay's `addTools`. Fixed in the mock's hint and in the draft: the checkboxes hold the `deferredTools` field, not every deferred tool the model can receive; `addTools` stays as it is.
 - Open question to the user (see the next note): the overlay refusal for a dropped base deferred entry needs a change in `lib/agents.ts`, which is outside the draft's Files list.
+
+Refinement in progress, #217576.
+
+Draft fixes after the refinement review, final draft:
+- Criterion 1 to 3: the checks assert the complete rows, and criterion 3 turns the `inherit all` switch.
+- Criterion 4: a form test reads the Save request, and a save test shows that an unticked last deferred tool clears the list while an omitted field keeps it.
+- Criterion 5: a form test changes the description and reads `denyTools` in the Save request while its control is hidden.
+- Criterion 6 and 7: the overlay tests start with an overlay without `deferredTools`, and the deferred and denied refusals are separate cases.
+- Criterion 8: the unknown name starts ticked, stays in the Save request after another edit, and leaves it when unticked.
+- Criterion 9: the README must say that a hidden deny list still applies and that Save keeps it.
+- Criterion 10: the approved look is `backlog/assets/ult-126/tools-controls.png`, two states: `ultimate` with `inherit all` on, and a definition with a `tools` list. The Deferred tools hint in the mock no longer says that the checkboxes are the only way to load a deferred tool: an overlay's `addTools` also loads one.
+- Choices: the deferred name in a `tools` list stays in `tools`; a deny list stays when the `inherit all` switch goes off and on; a denied tool in list mode can be ticked in Tools to remove its deny entry.
+- Scope question (the `lib/agents.ts` refusal) was asked in #217576 and got no answer. The draft adds `lib/agents.ts` to the Files list as a choice I made, with its reason; the approval card shows the Files list.
 <!-- SECTION:NOTES:END -->
