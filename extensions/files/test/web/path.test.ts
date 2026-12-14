@@ -106,6 +106,9 @@ it('shows a file with line numbers, its path, its line count, its size and a cop
   expect(html).toContain('3 lines')
   expect(html).toContain('1.5 KB')
   expect(html).toContain('aria-label="Copy the file"')
+  expect(html).toContain('Copy the whole file')
+  // A text within the cap shows no cut note.
+  expect(html).not.toContain('Showing the first 256 KB')
 })
 
 it('counts the lines of a file: one line is a line, and an empty file has none', () => {
@@ -133,10 +136,12 @@ it('shows the failure instead of the text a read returned before it failed', () 
 it('shows one line instead of text when the read has none', () => {
   const missing = panel({ state: 'missing', path: '/repo/src/a.ts' })
   expect(missing).toContain('No file at /repo/src/a.ts')
-  // A file that is not there has no size to name.
+  // A file that is not there has no size, no line count and nothing to copy.
   expect(missing).not.toContain('KB')
+  expect(missing).not.toContain('Copy the file')
   const binary = panel({ state: 'binary', path: '/repo/src/a.ts', size: 493_568 })
   expect(binary).toContain('Not a text file · 482.0 KB')
+  expect(binary).not.toContain('Copy the file')
 })
 
 it('names the path the card draws while it reads the path the tool call holds', () => {
@@ -148,7 +153,12 @@ it('names the path the card draws while it reads the path the tool call holds', 
   expect(html).not.toContain('>/repo/src/a.ts<')
 })
 
-it('names the full size of a text it cut', () => {
+it('names the full size of a text it cut, and copies only what it shows', () => {
   const html = panel({ state: 'cut', path: '/repo/src/a.ts', text: 'one\n', size: 4_832_870 })
   expect(html).toContain('Showing the first 256 KB of 4.6 MB')
+  // The count continues past the cut, and the copy control names what it copies: the preview, not the whole file.
+  expect(html).toContain('>1 line+<')
+  expect(html).toContain('aria-label="Copy the preview"')
+  expect(html).toContain('Copy the 256 KB the preview shows')
+  expect(html).not.toContain('Copy the whole file')
 })

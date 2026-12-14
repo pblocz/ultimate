@@ -11,6 +11,8 @@ const state = vi.hoisted(() => ({
   records: [] as Element[],
   hooks: { index: 0, values: new Map<number, unknown>() },
   asked: [] as { path?: string }[],
+  copied: [] as string[],
+  read: undefined as { state: 'text'; path: string; text: string; size: number } | undefined,
 }))
 
 function record(type: unknown, props: unknown) {
@@ -66,9 +68,14 @@ vi.mock('@/sdk', async () => ({
   formatBytes: (await import('@/sdk/format.ts')).formatBytes,
   useAction: (_ref: unknown, args: { path: string }) => {
     state.asked.push(args)
-    return { data: undefined, error: undefined, loading: true }
+    return { data: state.read, error: undefined, loading: state.read === undefined }
   },
-  useCopy: () => ({ copied: false, copy: () => {} }),
+  useCopy: () => ({
+    copied: false,
+    copy: (text: string) => {
+      state.copied.push(text)
+    },
+  }),
 }))
 vi.mock('@/components/ui/dialog', () => ({
   Dialog: ({ children, open }: { children: unknown; open: boolean }) => (open ? children : null),
@@ -84,11 +91,14 @@ beforeEach(() => {
   state.hooks.index = 0
   state.records.length = 0
   state.asked = []
+  state.copied = []
+  state.read = undefined
 })
 
 const render = () => {
   state.records.length = 0
   state.hooks.index = 0
+  state.asked = []
   renderToStaticMarkup(h(PathControl, { label: 'a.ts', path: '/repo/src/a.ts' }))
 }
 
@@ -109,6 +119,49 @@ it('opens the preview of the real path, not of the shortened label', () => {
   expect(state.asked).toEqual([{ path: '/repo/src/a.ts' }])
 })
 
+it('closes the preview again from its own close control and its dialog', () => {
+  render()
+  const control = state.records.find((item) => item.props.title === 'Preview /repo/src/a.ts')
+  ;(control!.props.onClick as () => void)()
+  render()
+  expect(state.asked).toHaveLength(1)
+
+  // The close control of the dialog asks the control to close it.
+  const close = state.records.find((item) => item.props['aria-label'] === 'Close the preview')
+  expect(close, 'close control').toBeDefined()
+  ;(close!.props.onClick as () => void)()
+  render()
+  expect(state.asked).toEqual([])
+
+  // So does the dialog itself, as Escape and a click outside it do.
+  ;(
+    state.records.find((item) => item.props.title === 'Preview /repo/src/a.ts')!.props
+      .onClick as () => void
+  )()
+  render()
+  expect(state.asked).toHaveLength(1)
+  const dialog = state.records.find((item) => item.props.open === true)
+  expect(dialog, 'open dialog').toBeDefined()
+  ;(dialog!.props.onOpenChange as (open: boolean) => void)(false)
+  render()
+  expect(state.asked).toEqual([])
+
+  // Opening keeps it open, and the copy control hands over the text the dialog shows.
+  state.read = { state: 'text', path: '/repo/src/a.ts', text: 'one\n', size: 4 }
+  ;(
+    state.records.find((item) => item.props.title === 'Preview /repo/src/a.ts')!.props
+      .onClick as () => void
+  )()
+  render()
+  const dialogOpen = state.records.find((item) => item.props.open === true)
+  ;(dialogOpen!.props.onOpenChange as (open: boolean) => void)(true)
+  render()
+  const copy = state.records.find((item) => item.props['aria-label'] === 'Copy the file')
+  expect(copy, 'copy control').toBeDefined()
+  ;(copy!.props.onClick as () => void)()
+  expect(state.copied).toEqual(['one\n'])
+})
+
 it('opens the preview of the path a code span names, and leaves an unrelated span its code', () => {
   const renderCode = (code: string) => {
     state.records.length = 0
@@ -119,10 +172,18 @@ it('opens the preview of the path a code span names, and leaves an unrelated spa
   renderCode('/repo/src/a.ts')
   const control = state.records.find((item) => item.props['data-file-path'] === '/repo/src/a.ts')
   expect(control, 'control for /repo/src/a.ts').toBeDefined()
+  expect(control!.props.title).toBe('Preview /repo/src/a.ts')
   expect(state.asked).toEqual([])
   ;(control!.props.onClick as () => void)()
   renderCode('/repo/src/a.ts')
   expect(state.asked).toEqual([{ path: '/repo/src/a.ts' }])
+
+  // Its own close control closes it again.
+  const close = state.records.find((item) => item.props['aria-label'] === 'Close the preview')
+  expect(close, 'close control of the span').toBeDefined()
+  ;(close!.props.onClick as () => void)()
+  renderCode('/repo/src/a.ts')
+  expect(state.asked).toEqual([])
 
   // A span that does not name a file keeps the code another renderer made.
   renderCode('application/json')
