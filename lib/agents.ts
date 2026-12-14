@@ -640,9 +640,7 @@ export function serializeDefinition(
     ...(frontmatter.thinking ? [`thinking: ${scalar(frontmatter.thinking)}`] : []),
     ...(frontmatter.family ? [`family: ${scalar(frontmatter.family)}`] : []),
     ...(frontmatter.tools ? [`tools: ${toolList(frontmatter.tools)}`] : []),
-    ...(frontmatter.deferredTools?.length
-      ? [`deferredTools: ${toolList(frontmatter.deferredTools)}`]
-      : []),
+    ...(frontmatter.deferredTools ? [`deferredTools: ${toolList(frontmatter.deferredTools)}`] : []),
     ...(frontmatter.denyTools?.length ? [`denyTools: ${toolList(frontmatter.denyTools)}`] : []),
     ...(frontmatter.skills ? [`skills: ${toolList(frontmatter.skills)}`] : []),
     ...(frontmatter.isolate === 'worktree' ? ['isolate: worktree'] : []),

@@ -194,11 +194,15 @@ it.concurrent('ships a resident Ultimate definition that inherits every tool but
   // The deferred tools it loads by name, and the tool it missed while its list named each one.
   for (const name of ['backlog', 'branch', 'compact', 'remember']) expect(offered).toContain(name)
   // The workflow tools it denies: a branch or a subagent it starts would not be its work.
-  for (const name of ['workspace', 'conclude', 'subagent']) expect(offered).not.toContain(name)
+  const denied = ['workspace', 'conclude', 'subagent']
+  for (const name of denied) expect(offered).not.toContain(name)
+  // Every tool the root offers, plus the deferred ones the definition names, minus what it denies. A later deferred
+  // tool another extension adds is left out until this definition names or denies it.
   const root = await f.server.root.agent(context)
-  const inherited = [...root.tools, ...root.deferred].map((tool) => tool.name)
   expect(offered.toSorted()).toEqual(
-    inherited.filter((name) => !['workspace', 'conclude', 'subagent'].includes(name)).toSorted(),
+    [...root.tools.map((tool) => tool.name), ...definition.deferredTools!]
+      .filter((name, index, all) => all.indexOf(name) === index && !denied.includes(name))
+      .toSorted(),
   )
   // A deferred tool such as `branch`: @ultimate loads it, the root agent does not.
   const rootTools = root.tools.map((tool) => tool.name)

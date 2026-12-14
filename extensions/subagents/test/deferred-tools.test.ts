@@ -4,9 +4,14 @@ import type { Agent } from '@earendil-works/pi-durable'
 import { ModelRuntime } from '@earendil-works/pi-coding-agent'
 import type { ModelRuntime as Runtime } from '@earendil-works/pi-coding-agent'
 import { afterEach, expect, it } from 'vitest'
-import { definitionAgent, discoverAgents, parseDefinition, parseOverlay } from '../lib/agents.ts'
-import type { AgentDefinition } from '../lib/agents.ts'
-import { removeTemp, temp } from './helpers.ts'
+import {
+  definitionAgent,
+  discoverAgents,
+  parseDefinition,
+  parseOverlay,
+} from '@ultimate/lib/agents.ts'
+import type { AgentDefinition } from '@ultimate/lib/agents.ts'
+import { removeTemp, temp } from '@ultimate/test/helpers.ts'
 
 const runtime = {
   getAvailableSnapshot: () => [],
@@ -29,18 +34,18 @@ const change = (fields: Partial<AgentDefinition>) =>
     runtime,
   )
 const names = (tools: readonly { name: string }[]) => tools.map((tool) => tool.name)
-/** The tools a request offers the model. */
-const offered = (fields: Partial<AgentDefinition>) =>
+/** The tools it is enabled to use: a deferred one that it does not load stays callable by other tools, unoffered. */
+const enabled = (fields: Partial<AgentDefinition>) =>
   names(change(fields).tools as readonly { name: string }[])
-/** The deferred tools loaded for the conversation, from the filter's `add` list. */
+/** The deferred tools it loads, from the filter's `add` list: the ones the model is offered. */
 const loaded = (fields: Partial<AgentDefinition>) => {
   const filter = change(fields).modelTools
   return names(filter && 'add' in filter ? (filter.add ?? []) : [])
 }
 
-it('offers every inherited tool and loads only the deferred tools a definition without a tools list names', () => {
+it('enables every inherited tool and loads only the deferred tools a definition without a tools list names', () => {
   const fields = { deferredTools: ['branch'], denyTools: ['conclude', 'subagent', 'workspace'] }
-  expect(offered(fields)).toEqual([
+  expect(enabled(fields)).toEqual([
     'read',
     'edit',
     'agent_message',
@@ -49,9 +54,9 @@ it('offers every inherited tool and loads only the deferred tools a definition w
     'remember',
   ])
   expect(loaded(fields)).toEqual(['branch'])
-  // Without the field no deferred tool loads, though every one is offered.
+  // Without the field no deferred tool loads, though every one is enabled.
   expect(loaded({})).toEqual([])
-  expect(offered({})).toEqual([
+  expect(enabled({})).toEqual([
     'read',
     'edit',
     'agent_message',
@@ -64,12 +69,12 @@ it('offers every inherited tool and loads only the deferred tools a definition w
   ])
 })
 
-it('offers and loads a named deferred tool with a tools list, as listing it there does', () => {
+it('enables and loads a named deferred tool with a tools list, as listing it there does', () => {
   const named = { tools: ['read'], deferredTools: ['remember'] }
-  expect(offered(named)).toEqual(['read', 'remember'])
+  expect(enabled(named)).toEqual(['read', 'remember'])
   expect(loaded(named)).toEqual(['remember'])
   // The same tool named in the list behaves the same way, grant included.
-  expect(offered({ tools: ['read', 'branch'] })).toEqual(['read', 'agent_message', 'branch'])
+  expect(enabled({ tools: ['read', 'branch'] })).toEqual(['read', 'agent_message', 'branch'])
   expect(loaded({ tools: ['read', 'branch'] })).toEqual(['branch'])
 })
 
@@ -108,6 +113,10 @@ it('adds an overlay deferred tool to the base list', async () => {
   // A base that names none keeps only what the overlay adds.
   const added = await discover('', 'deferredTools: [remember]')
   expect(added.definitions).toMatchObject([{ name: 'helper', deferredTools: ['remember'] }])
+  // An overlay that names none, such as one that only changes a description, leaves the base's list alone.
+  const untouched = await discover('deferredTools: [branch]', 'description: Helps more')
+  expect(untouched.errors).toEqual([])
+  expect(untouched.definitions).toMatchObject([{ name: 'helper', deferredTools: ['branch'] }])
   // A base with a tools list keeps it, and the overlay's names join the deferred list all the same.
   const listed = await discover(
     'tools: [read]\ndeferredTools: [branch]',

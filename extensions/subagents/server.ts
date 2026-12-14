@@ -601,8 +601,8 @@ export const actions = {
       ...(resident !== undefined ? { resident } : {}),
       ...(fast ? { fast } : {}),
       ...(!summaries ? { summaries } : {}),
-      // The form has no control for these: a save keeps them as discovery read them.
-      ...(existing?.deferredTools?.length ? { deferredTools: existing.deferredTools } : {}),
+      // The form has no control for these: a save keeps them as discovery read them, an empty list included.
+      ...(existing?.deferredTools ? { deferredTools: existing.deferredTools } : {}),
       ...(existing?.title ? { title: existing.title } : {}),
       ...(existing?.icon ? { icon: existing.icon } : {}),
       ...(existing?.tint ? { tint: existing.tint } : {}),

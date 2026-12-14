@@ -2090,6 +2090,27 @@ describe('subagents', () => {
     expect(await actions.definition({ name: 'helper' }, ctx)).toMatchObject({
       definition: { deferredTools: ['branch', 'remember'], overlays: [expect.any(String)] },
     })
+    // An empty list is a value too: it comes back as the same list, not as a missing field.
+    await actions.deleteDefinition({ name: 'helper', scope: 'user' }, ctx)
+    await writeFile(
+      join(ultimateRoot, 'agents/helper.md'),
+      '---\nname: helper\ndescription: Helps\ndeferredTools: []\n---\nHelp.\n',
+    )
+    await actions.saveDefinition(
+      {
+        name: 'helper',
+        scope: 'user',
+        frontmatter: { description: 'Helps more' },
+        instructions: 'Help.',
+      },
+      ctx,
+    )
+    expect(await readFile(join(userHome, '.ultimate/agents/helper.md'), 'utf8')).toBe(
+      '---\nname: helper\ndescription: Helps more\ndeferredTools: []\n---\n\nHelp.\n',
+    )
+    expect(await actions.definition({ name: 'helper' }, ctx)).toMatchObject({
+      definition: { deferredTools: [] },
+    })
   })
   it('foreground returns the answer, exposes child details, inherits the parent and rereads scout on next start', async () => {
     const { opened, ultimateRoot } = await fixture()

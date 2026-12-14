@@ -90,8 +90,9 @@ Fields (others are errors):
 - `tools`: a YAML list, a subset of the parent's. Omitted: the parent's tools minus `subagent`. `[read, bash,
   subagent]` opts into bounded delegation. Tool lists select tools; they are not a shell sandbox. A child of the
   `subagent` tool, and a definition whose tools include `branch` or `subagent`, also get `agent_message`.
-- `deferredTools`: the deferred tools it loads, offered as any other tool. With a `tools` list, a name here is offered
-  as if the list named it; without one, it is the only way a deferred tool loads.
+- `deferredTools`: the deferred tools it loads: a deferred tool is not offered to the model until a definition names
+  it. With a `tools` list, a name here is offered as if the list named it; without one, it is the only way a deferred
+  tool loads.
 - `denyTools`: tool names removed from `tools` or the inherited ones; unknown names are ignored.
 - `skills`: skill names to list in the prompt. Omit the field for all available skills, or set `skills: []` for none.
   An overlay replaces the list. The field does not restrict direct file access or `/skill:` commands.
@@ -108,9 +109,9 @@ Fields (others are errors):
 name instead of replacing it: its settings override, its `addTools`, `deferredTools` and `denyTools` join the earlier
 lists, and its body is appended under `## User additions` or `## Project additions`. An overlay that sets `tools`, or
 has no earlier definition, fails to parse. So `addTools: []` with `title: Atlas` renames @ultimate in one project, and
-`addTools: []` with `model` pins one agent, the exception to families. On a definition without a `tools` list, which
-already has every tool that is not deferred, the overlay's `addTools` names the deferred tools that load; with a `tools`
-list, its `deferredTools` does. The setup check warns about user or project files that replace a built-in whole.
+`addTools: []` with `model` pins one agent, the exception to families. Its `addTools` and `deferredTools` both name the
+deferred tools that load, whether the base has a `tools` list or not. The setup check warns about user or project
+files that replace a built-in whole.
 
 **Shipped definitions:** `scout` stays in the global `agents/` folder. `supercoordinator/agents/` ships `ultimate`.
 `lineage/agents/` ships `coordinator`, and its `branch-work` skill lives in `lineage/skills/`. `coding-workflow/agents/`
