@@ -7,10 +7,12 @@ import {
   CircleDashedIcon,
   LoaderCircleIcon,
   MinusCircleIcon,
+  SquareArrowOutUpRightIcon,
   XIcon,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
+import { imageMimeTypes } from '../../../../shared/protocol.ts'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { AnsiOutput } from './ansi-output.tsx'
@@ -179,30 +181,65 @@ export const ToolDiagnostics = ({
     </ToolSection>
   ) : null
 
-/** An image of a tool result as a thumbnail; a click opens it full size. */
+/**
+ * Show `image` in a new tab, alone at its own size. Chrome refuses a top-level `data:` URL, so the image travels as a
+ * blob of its own type; the browser's image view then gives zoom and save. The URL lives as long as this page does.
+ */
+export function openImageInNewTab(image: { data: string; mimeType: string }): void {
+  const bytes = Uint8Array.from(atob(image.data), (char) => char.charCodeAt(0))
+  const url = URL.createObjectURL(new Blob([bytes], { type: image.mimeType }))
+  window.open(url, '_blank', 'noopener')
+}
+
+/** The corner control shows while the image is hovered or focused, and always on a narrow block or a touch screen. */
+const CONTROLS =
+  'absolute top-1.5 right-1.5 flex items-center rounded-md bg-terminal/80 text-muted-foreground opacity-0 transition-opacity group-hover/image:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 max-sm:opacity-100'
+
+/**
+ * An image of a tool result as a thumbnail; a click opens it full size, and a control on its corner opens it in a new
+ * tab.
+ */
 export const ToolImage = ({
   image,
   className,
   alt = 'Tool result image',
+  openInNewTab = true,
 }: {
   image: { data: string; mimeType: string }
   className?: string
   alt?: string
+  /** The control that opens the image in a new tab; the composer's draft thumbnail leaves it out. */
+  openInNewTab?: boolean
 }) => {
   const src = `data:${image.mimeType};base64,${image.data}`
   return (
     <Dialog>
-      <DialogTrigger asChild>
-        <button
-          className={cn(
-            'block cursor-zoom-in overflow-hidden rounded-sm border border-border/80 bg-terminal transition-colors hover:border-brand/60',
-            className,
-          )}
-          type="button"
-        >
-          <img alt={alt} className="max-h-48 max-w-full object-contain" src={src} />
-        </button>
-      </DialogTrigger>
+      <div
+        className={cn(
+          'group/image relative flex items-center justify-center overflow-hidden rounded-sm border border-border/80 bg-terminal transition-colors hover:border-brand/60',
+          className,
+        )}
+      >
+        <DialogTrigger asChild>
+          <button className="block cursor-zoom-in" type="button">
+            <img alt={alt} className="max-h-48 max-w-full object-contain" src={src} />
+          </button>
+        </DialogTrigger>
+        {/* A type that can run script is left plain: a blob URL carries the app's origin. */}
+        {openInNewTab && imageMimeTypes.includes(image.mimeType) && (
+          <div className={CONTROLS}>
+            <button
+              aria-label="Open the image in a new tab"
+              className="cursor-pointer rounded-sm p-1 transition-colors hover:text-foreground [&_svg]:size-3.5 pointer-coarse:p-2 pointer-coarse:[&_svg]:size-4"
+              onClick={() => openImageInNewTab(image)}
+              title="Open the image in a new tab"
+              type="button"
+            >
+              <SquareArrowOutUpRightIcon />
+            </button>
+          </div>
+        )}
+      </div>
       <DialogContent
         className="w-auto max-w-[94vw] border-border/80 bg-terminal p-2 sm:max-w-[94vw]"
         showCloseButton={false}
