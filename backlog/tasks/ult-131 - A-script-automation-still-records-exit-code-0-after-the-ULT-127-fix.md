@@ -4,7 +4,7 @@ title: A script automation still records exit code 0 after the ULT-127 fix
 status: To refine
 assignee: []
 created_date: '2026-12-14T19:43:54Z'
-updated_date: '2026-12-14T20:08:37Z'
+updated_date: '2026-12-14T20:11:44Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -53,4 +53,14 @@ Refinement in progress, #223751
 Decision (user, card 2331, answer 1c): ULT-131 covers two changes.
 1. A reload of the automations extension must use the built-in kinds of the new code. The registry keeps the kinds that other extensions registered through the service.
 2. The public registration contract of kinds and its text change: the registering extension calls the returned function in its own `onClose`, so its reload registers the kind again.
+
+Refinement in progress, #223751
+
+Independent refinement review (subagent refinement-review) on the draft. Results:
+
+1. Minor, criterion 1 (reload order): fixed in the draft. Criterion 1 now follows the order of the extension manager: the first load closes and its cleanup leaves no built-in kind registered; the second load opens after that. The test asserts that no built-in kind stays after the close and that a `script` run uses the second load's folder.
+2. Minor, criterion 4 (registering extension reload): fixed in the draft. Criterion 4 keeps the automations extension open, removes the kind in the registering extension's close, asserts that the record does not fire while the kind is absent, and asserts that it fires on provider B after the registration.
+3. Minor, criterion 2 (three maps): fixed in the draft. Criterion 2 now registers a custom trigger, a custom condition and a custom action, and the record names all three.
+5. Answered, criterion 3 (harness release): the registry empties on a harness release (`registry.ts`). Criterion 3 now requires the contract and the provider guide to state that a release empties the registry and each extension registers again in `onOpen`, and to show both callbacks in the README example.
+4. User decision, documentation: `docs/extensions/server.md` says to never capture facet functions in a resource; the approved design keeps the provider callbacks of loaded extensions in `automations.kinds`, as the landing gates already do. Question to the user is open.
 <!-- SECTION:NOTES:END -->
