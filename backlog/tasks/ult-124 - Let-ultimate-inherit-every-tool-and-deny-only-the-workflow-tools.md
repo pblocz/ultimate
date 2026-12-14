@@ -1,10 +1,10 @@
 ---
 id: ULT-124
 title: Let @ultimate inherit every tool and deny only the workflow tools
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-14T12:30:34Z'
-updated_date: '2026-12-14T13:44:34Z'
+updated_date: '2026-12-14T14:38:15Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -55,12 +55,12 @@ This task replaces ULT-17, "Let an agent be open or closed to extension tools", 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A definition with no `tools` list and `deferredTools: [x]` offers every parent tool that `denyTools` does not remove, loads the deferred tool `x`, and does not load a deferred tool that it does not name. Check: a fast test of `definitionAgent`.
-- [ ] #2 With a `tools` list, a name in `deferredTools` is offered and loaded, as when `tools` names it. An overlay's `deferredTools` joins the base's list. Check: fast tests.
-- [ ] #3 A `deferredTools` value that is not a list of names fails to parse, with a message that names the field. Check: a fast test.
-- [ ] #4 The shipped `@ultimate` file has no `tools` list. The standing `@ultimate` offers `backlog`, `branch`, `compact` and `remember`, and does not offer `workspace`, `conclude` or `subagent`. Check: `pnpm test --run test/ultimate.test.ts`, with the assertion changed to match.
-- [ ] #5 A save from the Agents panel keeps `deferredTools`, and a reread shows the same list. Check: a fast test under `extensions/subagents/test/`.
-- [ ] #6 `extensions/subagents/README.md` and `docs/subagents.md` describe `deferredTools`. Check: read both documents.
+- [x] #1 A definition with no `tools` list and `deferredTools: [x]` offers every parent tool that `denyTools` does not remove, loads the deferred tool `x`, and does not load a deferred tool that it does not name. Check: a fast test of `definitionAgent`.
+- [x] #2 With a `tools` list, a name in `deferredTools` is offered and loaded, as when `tools` names it. An overlay's `deferredTools` joins the base's list. Check: fast tests.
+- [x] #3 A `deferredTools` value that is not a list of names fails to parse, with a message that names the field. Check: a fast test.
+- [x] #4 The shipped `@ultimate` file has no `tools` list. The standing `@ultimate` offers `backlog`, `branch`, `compact` and `remember`, and does not offer `workspace`, `conclude` or `subagent`. Check: `pnpm test --run test/ultimate.test.ts`, with the assertion changed to match.
+- [x] #5 A save from the Agents panel keeps `deferredTools`, and a reread shows the same list. Check: a fast test under `extensions/subagents/test/`.
+- [x] #6 `extensions/subagents/README.md` and `docs/subagents.md` describe `deferredTools`. Check: read both documents.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -114,4 +114,82 @@ Review, #215269, range f2fa1e333..8416073d2: NEEDS CHANGES
 - [P2] Two files are outside the approved Files list, `test/deferred-tools.test.ts`, `docs/extensions/server.md`: fixed in 8f46f37d2 for the test, moved to `extensions/subagents/test/deferred-tools.test.ts`; user decision for `docs/extensions/server.md`, approved in #207312 and recorded under Drift.
 - [P3] Tests and docs mix enabled and offered tools, `test/deferred-tools.test.ts`, `test/ultimate.test.ts`, `extensions/subagents/README.md`: fixed in 8f46f37d2. The helpers are `enabled` and `loaded`, the offered set is proven at a real agent, and the documents say an overlay's `addTools` and `deferredTools` both load a deferred tool.
 Decisions: the user approved `docs/extensions/server.md` as a changed file in #207312.
+
+### Corrections to the evidence above
+
+This replaces the earlier sentence about when the running @ultimate conversation receives the new tool set. A session open or extension reload does NOT reconfigure it: @ultimate is an on-demand resident (`onDemand: (resident) => resident === name` in `extensions/supercoordinator/server.ts:26`), the extension open skips on-demand residents (`extensions/subagents/server.ts:1006`), and the supercoordinator's open and close only call `refreshStanding`, which is `pruneRetired`. The reliable triggers are a call to the standing service: the `standing` or `openCoordinator` action (**Talk to @ultimate**, the sidebar entry), or an `@ultimate` message delivery (`extensions/messages/delivery.ts`, `addresses.ts`).
+
+The mutation totals of the middle round (65 killed, 5 without coverage) describe the body before 471c8821a. Its five uncovered mutants sat in a `readFile` ENOENT handler that 471c8821a deletes, so they no longer exist; the current run of `lib/agents.ts:765-768` is 8 killed, 0 survived, 0 without coverage.
+
+### Review follow-up
+
+Review follow-up, #215269, range 8416073d2..8f46f37d2: NEEDS CHANGES
+- [P2] An overlay still loses an explicit empty list, `lib/agents.ts:766-768`: fixed in 471c8821a. saveOverlay names the form's list minus the base's, an empty list included, and the save test now has four overlay cases: base `[branch]` with `[remember]`, base none with `[remember]`, base none with `[]`, and a new overlay over a base that names names one, which writes `deferredTools: []`.
+- [P2] The four surviving mutations are not equivalent, `lib/agents.ts:248-250,766`: fixed in 471c8821a. `definitionAgent` checks membership per name with no fallback arrays, and the save uses no fallback list; the run of `lib/agents.ts:765-768` is 8 killed, 0 survived, and the `names` checks kept 0 survivors.
+- [P2] Criterion 2 lacks a failing result for the overlay merge assertion, `extensions/subagents/test/deferred-tools.test.ts:107-112`: fixed in 471c8821a's record. With the merge block removed and both files parsing, the case failed on the merged list (`['branch']` instead of `['branch', 'remember']`).
+- [P3] The docs still contradict the overlay rules, `docs/extensions/server.md:14-17`, `extensions/subagents/README.md:93-95`: fixed in 471c8821a. Both name `deferredTools` and an overlay's `addTools` together.
+- [P3] A generic session open or extension reload does not refresh @ultimate, task notes: fixed above, with the reliable triggers named.
+Decisions: none new. The empty list now survives on the overlay path.
+
+Review follow-up, #215269, range 8f46f37d2..471c8821a: APPROVED, no blocking findings.
+- [P3] The server docs still named only `deferredTools` for a definition without a `tools` list, `docs/extensions/server.md:16-17`: fixed in b89c3abcb. The redundant sentence is deleted; the paragraph names `deferredTools`, `tools` when it has that list, and an overlay's `addTools` or `deferredTools`.
+
+Final rounds: #215269 approved f2fa1e333..471c8821a after the second follow-up, and the last commit b89c3abcb only removes the redundant doc sentence. Evidence in the commit messages: 119 fast tests and `pnpm check` pass; mutation 8 killed, 0 survived, 0 without coverage on `lib/agents.ts:765-768`, with 0 survivors on the other changed lines.
+
+Review follow-up, #215269, range 471c8821a..b89c3abcb: APPROVED. Total reviewed: f2fa1e333..b89c3abcb, which is the submitted tip. The [P3] finding of the previous round is fixed in b89c3abcb; no blocking or non-blocking findings remain, and no unapproved decisions appeared.
+
+### Landing failures
+
+- Audit #216886: passed with one finding, `extensions/subagents/definitions.tsx` listed but unchanged. That is the recorded drift: the panel needs no change, because the server carries `deferredTools` from discovery.
+- Lander check 1, `pnpm test --maxWorkers 4 --hookTimeout 15000`: `test/profile-prompt.test.ts` > "gives the standing agent no setup tool and the host no coding onboarding skills" failed, because the assertion read the `tools` list that this task removes. Fixed in 68489856c: the test now checks that the definition names no `setup` tool and that the root agent offers none to inherit, the stronger claim the old assertion stood for. `test/profile-prompt.test.ts` is outside the Files list; the definition change is what breaks it. Failing run and passing run are in the commit message.
+
+The last reviewed tip before these commits is b89c3abcb (APPROVED, #215269). 68489856c changes a test only, which follows from the approved definition change; the code under test does not change.
+
+User decision, answer to message 2272 in #214237: the branch may change `test/profile-prompt.test.ts`, which is outside this task's Files list, to read a definition that has no `tools` list. The change is one assertion block (commit 68489856c): it checks that the shipped definition names no `setup` tool and that the root agent has no `setup` tool to inherit.
+
+Review follow-up, #215269, range b89c3abcb..68489856c: APPROVED after the recorded user decision, total reviewed f2fa1e333..68489856c. Its P2 scope finding on `test/profile-prompt.test.ts` is cleared by the user's approval (message 2272, #214237), recorded above. No findings remain.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-14T14:20:35Z
+
+---
+
+Landing audit #216886 checked b89c3ab: blocked.
+- Criterion 1: met. extensions/subagents/test/deferred-tools.test.ts, case 'enables every inherited tool and loads only the deferred tools a definition without a tools list names': every parent tool the deny list keeps, `branch` alone loaded, and nothing loaded without the field. Commit 8f46f37d2 quotes the failing run of the two definitionAgent cases.
+- Criterion 2: met. The same file, cases 'enables and loads a named deferred tool with a tools list, as listing it there does' and 'adds an overlay deferred tool to the base list'. Commit 471c8821a quotes the failing merge assertion and the passing run of 119 tests.
+- Criterion 3: met. The case 'refuses a deferredTools value that is not a list of names' throws `deferredTools must be a list of tool names` for parseDefinition and for parseOverlay.
+- Criterion 4: met. extensions/supercoordinator/agents/ultimate.md has no `tools` list, and test/ultimate.test.ts asserts `backlog`, `branch`, `compact` and `remember` are offered and `workspace`, `conclude` and `subagent` are not. Commit 8f46f37d2 quotes the failing run against the old ultimate.md.
+- Criterion 5: met. extensions/subagents/test/subagents.test.ts, case 'keeps the deferred tools a definition or an overlay names when its form is saved': the save keeps the list in the file and on the reread, `deferredTools: []` included.
+- Criterion 6: met. extensions/subagents/README.md has a `deferredTools` bullet with the join with `tools` and an overlay's `addTools` or `deferredTools`. docs/subagents.md states the same rules.
+- Criterion 7 (not in the task): unmet. The reviewed ranges end at 471c8821a, and commit b89c3abcb changes docs/extensions/server.md after that tip. No Review section covers the submitted tip b89c3abc.
+
+---
+
+author: landing-audit
+created: 2026-12-14T14:34:17Z
+
+---
+
+Landing audit #216886 checked 6848985: passed.
+- Criterion 1: met. My verdict on commit b89c3ab: extensions/subagents/test/deferred-tools.test.ts, case 'enables every inherited tool and loads only the deferred tools a definition without a tools list names', with the failing run quoted in 8f46f37d2. The only commit since, 68489856c, touches test/profile-prompt.test.ts alone.
+- Criterion 2: met. My verdict on commit b89c3ab: the cases 'enables and loads a named deferred tool with a tools list, as listing it there does' and 'adds an overlay deferred tool to the base list', with the failing merge assertion quoted in 471c8821a. 68489856c does not change those tests.
+- Criterion 3: met. My verdict on commit b89c3ab: the case 'refuses a deferredTools value that is not a list of names' throws `deferredTools must be a list of tool names`. 68489856c does not change that test.
+- Criterion 4: met. My verdict on commit b89c3ab: ultimate.md has no `tools` list, and test/ultimate.test.ts asserts the offered and denied names. 68489856c leaves both files alone.
+- Criterion 5: met. My verdict on commit b89c3ab: extensions/subagents/test/subagents.test.ts, case 'keeps the deferred tools a definition or an overlay names when its form is saved', keeps the list in the file and on the reread. 68489856c does not change that test.
+- Criterion 6: met. My verdict on commit b89c3ab: extensions/subagents/README.md and docs/subagents.md describe `deferredTools`, its join with `tools`, and an overlay's `addTools` or `deferredTools`. 68489856c changes neither document.
+- Criterion 7 (not in the task): met. Checked again: a new commit and a new Review section change what it rests on. 'Review follow-up, #215269, range b89c3abcb..68489856c: APPROVED after the recorded user decision, total reviewed f2fa1e333..68489856c', which is the submitted tip. Its one P2, the file outside the Files list, carries the user decision recorded in the notes: the user's answer to message 2272 in #214237.
+
+---
+<!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 34b1865f73af4a53e6b3a0c35e33d1eb055a6811 on ulti-agent-main (#24069), 6 commits.
+
+The branch adds the `deferredTools` field: a definition without a `tools` list loads the deferred tools it names, an overlay's list joins the base's, and an Agent save keeps the list, an explicit empty list included. The shipped `@ultimate` file drops its `tools` list, loads `branch`, `compact` and `remember`, and denies `workspace`, `conclude` and `subagent`, so it now offers `backlog`. The lander's full fast suite caught one test that read the removed list, and commit 68489856c fixes it with the user's approval. Fast tests and `pnpm check` pass, and code review #215269 approved the full range up to the submitted tip. The landing has not happened yet, and the running `@ultimate` conversation receives the new tool set only at its next call to the standing service.
+<!-- SECTION:FINAL_SUMMARY:END -->

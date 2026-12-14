@@ -179,21 +179,33 @@ it.concurrent('refreshes primary instructions without resetting a chosen model o
   expect(refreshed.tools.map((tool) => tool.name)).toEqual(['read'])
 })
 
-it.concurrent('ships a resident Ultimate definition with valid tools; standing addresses create recipients and name both sides', async () => {
+it.concurrent('ships a resident Ultimate definition that inherits every tool but the workflow ones; standing addresses create recipients and name both sides', async () => {
   const f = await fixture()
   const definition = parseDefinition(
     await readFile(resolve('extensions/supercoordinator/agents/ultimate.md'), 'utf8'),
     'ultimate',
   )
   expect(definition.resident).toBe(true)
+  // No tools list: a tool a new extension adds reaches @ultimate without an edit to this file.
+  expect(definition.tools).toBeUndefined()
   const ultimate = await f.subagents.standing('ultimate', context)
   const agent = await (await f.server.harness.conversation(ultimate, context))!.agent(context)
-  // mcp exists only while mcpServers names a server; the fixture configures none.
-  expect(agent.tools.map((tool) => tool.name).toSorted()).toEqual(
-    definition.tools!.filter((name) => name !== 'mcp').toSorted(),
+  const offered = agent.tools.map((tool) => tool.name)
+  // The deferred tools it loads by name, and the tool it missed while its list named each one.
+  for (const name of ['backlog', 'branch', 'compact', 'remember']) expect(offered).toContain(name)
+  // The workflow tools it denies: a branch or a subagent it starts would not be its work.
+  const denied = ['workspace', 'conclude', 'subagent']
+  for (const name of denied) expect(offered).not.toContain(name)
+  // Every tool the root offers, plus the deferred ones the definition names, minus what it denies. A later deferred
+  // tool another extension adds is left out until this definition names or denies it.
+  const root = await f.server.root.agent(context)
+  expect(offered.toSorted()).toEqual(
+    [...root.tools.map((tool) => tool.name), ...definition.deferredTools!]
+      .filter((name, index, all) => all.indexOf(name) === index && !denied.includes(name))
+      .toSorted(),
   )
-  // A deferred tool such as `branch`: @ultimate names it, the root agent does not get it.
-  const rootTools = (await f.server.root.agent(context)).tools.map((tool) => tool.name)
+  // A deferred tool such as `branch`: @ultimate loads it, the root agent does not.
+  const rootTools = root.tools.map((tool) => tool.name)
   expect(rootTools).not.toContain('branch')
   // A resident definition has its conversation from the open, before anything addresses it.
   const opened = (await f.server.harness.snapshot(Standing, ROOT_CONVERSATION_ID, context))?.dice
