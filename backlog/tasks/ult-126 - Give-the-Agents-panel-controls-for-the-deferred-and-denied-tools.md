@@ -4,7 +4,7 @@ title: Give the Agents panel controls for the deferred and denied tools
 status: To refine
 assignee: []
 created_date: '2026-12-14T14:45:21Z'
-updated_date: '2026-12-14T16:01:54Z'
+updated_date: '2026-12-14T16:07:20Z'
 labels:
   - ui
   - agents
@@ -95,4 +95,23 @@ Draft fixes after the refinement review, final draft:
 - Criterion 10: the approved look is `backlog/assets/ult-126/tools-controls.png`, two states: `ultimate` with `inherit all` on, and a definition with a `tools` list. The Deferred tools hint in the mock no longer says that the checkboxes are the only way to load a deferred tool: an overlay's `addTools` also loads one.
 - Choices: the deferred name in a `tools` list stays in `tools`; a deny list stays when the `inherit all` switch goes off and on; a denied tool in list mode can be ticked in Tools to remove its deny entry.
 - Scope question (the `lib/agents.ts` refusal) was asked in #217576 and got no answer. The draft adds `lib/agents.ts` to the Files list as a choice I made, with its reason; the approval card shows the Files list.
+
+Refinement in progress, #217576.
+
+Decision [user], answer to message 2287 on the approval card (not an approval): the Tools checklist and Denied tools never show together.
+- With `inherit all` on (no `tools` list in the file), the Tools checklist is hidden; the definition inherits the main conversation's ordinary tools except the denied ones. Denied tools shows, with every tool of the main conversation.
+- With `inherit all` off, Denied tools is hidden; the Tools checklist shows the ordinary tools of the main conversation and names the tools the agent gets.
+- Deferred tools always shows.
+
+This replaces the earlier rule (answer to message 2280) that the Tools checklist stayed visible and disabled while `inherit all` is on, with denied rows unticked in it.
+
+Draft changes from this decision:
+- The mock is rebuilt: state 1 (`ultimate`, `inherit all` on) has the Tools field with the switch and a hint, and no grid; state 2 (`helper`, `tools: [read, bash]`) has the Tools grid and Deferred tools.
+- Problem, Outcome and Approach describe the two positions.
+- Decision 2 names the new rule and the rejected rule.
+- Criteria 1 to 4 describe each position and the switch; old criteria 1 and 2 are split, and the old criterion 2 (the `ultimate` state) drops the Tools rows that are now hidden.
+- Criterion 11 (the look) describes both states.
+- A choice is added: with `inherit all` off, a tool that has a deny entry shows unticked in the Tools checklist, and ticking it there removes the deny entry.
+
+Pre-approval note done before these edits: the approval card is sent again with the revised draft.
 <!-- SECTION:NOTES:END -->
