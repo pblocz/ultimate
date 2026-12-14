@@ -4,7 +4,7 @@ title: Preview a file when you click its path in a conversation
 status: In progress
 assignee: []
 created_date: '2026-12-05T23:31:41Z'
-updated_date: '2026-12-14T09:24:48Z'
+updated_date: '2026-12-14T13:05:09Z'
 labels:
   - feature
   - ui
@@ -315,4 +315,41 @@ No follow-up task is filed. A second iteration that shows images and PDFs, and r
 - `pnpm test extensions/files extensions/coding-tools test/web`: 588 tests pass.
 - The failing run before the code: the three new test files failed on import of `preview.tsx`, `limits.ts` and `server.ts`, and `FilePreview` was undefined in `coding-tools/ui.tsx`.
 - Preview: scratch server of this worktree's `src` (`ULTIMATE_HOME=/tmp/ult19-preview.GasU`, port 4799), `playwright-cli` session c208653. The user approved the round on the screenshots (message 2232).
+
+## Review round 1, #213057, range 8601a5d8b..d4ba9a7ca: NEEDS CHANGES
+
+- [P1] The call trace keeps the previewed file's text and path, which an agent reads in codemode (`extensions/files/server.ts`). **No change: user decision.** The user's words: "agents already can use bash to read any file in the system that they want. So this seems to be overengineering the solution. ... I would leave that for a follow-up task when I decide to work on hardening the system as a whole." I checked the preview's trace: the row holds the path and the first ~300 characters of every previewed file. No follow-up task is filed; the user decides when to file the hardening task.
+- [P2] A read that failed after its size check left the dialog on "reading the file…". Fixed in `e6e98a92c`: `answer` reads the type and the size from the open handle, returns `missing` for a folder or a file it may not open, and any other failure rejects; `PreviewPanel` shows `Could not read <path> · <message>`.
+- [P2] The byte cap could hide invalid text: the retry dropped up to 3 bytes after any failure. Fixed: `partialTail` reads the lead byte and its length, so only a character the cut split falls off; 0xff at the cap keeps the file not text. Tests: 2-, 3- and 4-byte characters at each included length, a whole character at the cap, and 0xff exactly at the cap.
+- [P2] The padding and the range of a card's row no longer toggled it. Fixed: the first toggle holds the state mark, the name and `before`; the second holds `after`, the facts and the chevron; only the path control sits between them. Tests assert two triggers and that the control and the range match no toggle's content.
+- [P2] The read header without a provider changed (a ` · ` separator, a range on a skill read, a shimmer for an empty path). Fixed: `FileHeader` takes `title`, the exact title each card drew before, and renders `ToolHeader` with it. Tests: a plain read, a ranged read, a skill read with a range (which shows none), a write, an edit, and a write or edit with no path (its shimmering verb).
+- [P2] The fast tests did not prove all of criteria 4 and 8. Fixed: the task ID case passes a chip another renderer made and asserts it comes back unchanged; all three cards are covered with and without a provider.
+- [P2] The preview record did not complete criteria 9 and 10. Re-observed on this tip, below.
+- [P2] The `finally` handle closure is not an equivalent mutant. Fixed: `answer` closes the handle it was given, and a fake-handle test asserts the close for text, folder and binary answers.
+- [P2] The cap test derived its expected limit from `MAX_BYTES`. Fixed: the test holds `CAP = 262_144` and asserts `MAX_BYTES` equals it.
+- [P3] The dialog did not restore focus to its opener. Fixed: `PreviewDialog` takes the opener's ref and `onCloseAutoFocus` focuses it. Observed on the preview: Escape returns the focus to the card's path.
+- [P3] The copy control promised the whole file when the text is cut. Fixed: its `aria-label` and `title` say `Copy the preview` in the cut state.
+
+**Decisions.** User, message 2243: the trace exposure is not a new hole, because agents already read files with bash; no core change, and hardening the system is a later task of the user's. User, message 2246: the Files list adds `tsconfig.web.json` with the one line `extensions/files/path.ts`; without it the web type-check fails, as `extensions/attachments/limits.ts` shows.
+
+**Choices recorded, not user decisions** (each is in `extensions/files/README.md`):
+- A call that names no conversation the harness lists resolves a relative path against the project folder. The UI always sends the shown conversation, so the fallback only keeps the action total.
+- Text is UTF-8 only: a UTF-16 file is not text here and answers `Not a text file`. The approved decision leaves the set of encodings open, and the criterion is about bytes that do not decode as text.
+
+### Round 2 preview, `<src tip e6e98a92c>`
+
+Scratch server of this worktree's `src` (`ULTIMATE_HOME=/tmp/ult19-preview.GasU`, port 4799), conversation #1, Chromium through `playwright-cli`. I asked the agent to read `web/src/app/user-turn.tsx` with `offset 1, limit 5`, so its card asked for 5 lines:
+- The card header read `read web/src/app/user-turn.tsx:1-5   5 lines 17ms`, with two triggers.
+- A click on its path opened the dialog with the whole file: 5822 characters, 149 lines and `5.5 KB`, including `skillInput` at line 26, which the card's 5-line excerpt does not show. The card's `data-state` stayed `open`.
+- Escape closed the dialog and the focus moved back to the card's path control (`inCard: true`, its `title` is that path).
+- A click on the range `:1-5` moved the card `open` → `closed`, a second click back to `open`; a click on `read` closed it.
+- The page console held 0 messages (errors and warnings alike).
+- Screenshots at 1440x900 (dark, dialog over the ranged card) and 390x844 (light, the dialog), and the light card with its range. Saved at `/tmp/playwright-cli/c208653-r2-*.png` for the round; the user approved the round (message 2246).
+
+### Mutation, final ranges (after the review fixes)
+
+- `--mutate 'extensions/files/server.ts:1-99' --testFiles 'extensions/files/test/files.test.ts'`: 116 killed, 5 survived, 0 no coverage. Survivors, all equivalent: `decode`'s `catch` returns `undefined` either way; a cut buffer is always the cap, so `Math.max(3, …)` cannot change the loop bound; `size > MAX_BYTES` at the cut argument cannot drop a byte of a file of exactly the cap; `typeof args === 'object'` answers the same for JSON arguments without a `path`.
+- `--mutate 'extensions/files/path.ts:1-11'`: 21 killed, 1 no coverage (`?? ''` on a span that holds `/` is a dead branch).
+- `--mutate 'extensions/coding-tools/web.tsx:77-88,extensions/coding-tools/web.tsx:146-201' --testFiles 'extensions/coding-tools/test/web/file-header.test.ts,extensions/coding-tools/test/web/coding-tools-streaming.test.ts' --ignoreStatic --force`: 10 killed, 0 survived.
+- `--mutate 'extensions/files/preview.tsx:1-204'`: 60 killed, 32 survived, 18 no coverage. All in three groups: the Radix dialog shell and the two click handlers, which the static-markup suite cannot press (criteria 9 to 11 check them on the preview); Tailwind class names, which no fast test asserts and criterion 9 judges on the preview; and guards the `FileRead` union makes always true (`text` exists only on `text` and `cut`, `size` on every state but `missing`, `open` false at first render).
 <!-- SECTION:NOTES:END -->
