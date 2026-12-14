@@ -16,13 +16,12 @@ function badging(badge: AppBadge): badge is Required<AppBadge> {
 }
 
 /**
- * Shows the Inbox's count on the installed app's icon: the number while items wait, cleared at zero. Nothing happens
- * before the messages arrive (`undefined`), so a page load does not blank a count another window set, and nothing
+ * Shows the Inbox's count on the installed app's icon: the number while rows wait, cleared at zero. Nothing happens
+ * before the rows are known (`undefined`), so a page load does not blank a count another window set, and nothing
  * happens in a browser without the Badging API.
  */
-export function showOnAppIcon(messages: readonly Message[] | undefined, badge: AppBadge) {
-  if (messages === undefined || !badging(badge)) return
-  const count = inboxItems(messages).length
+export function showOnAppIcon(count: number | undefined, badge: AppBadge) {
+  if (count === undefined || !badging(badge)) return
   const shown = count > 0 ? badge.setAppBadge(count) : badge.clearAppBadge()
   // The icon is a hint: a browser that denies the badge (iOS before notifications are allowed) needs no notice.
   shown.catch((error: unknown) => console.warn('App icon badge', error))

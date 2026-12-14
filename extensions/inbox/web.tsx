@@ -60,8 +60,11 @@ import { ProvidedItems } from './ui.tsx'
 import { AppBadge } from './badge.tsx'
 import type { ProvidedItem } from './ui.tsx'
 
-/** An action failure shows as a notice from the page's own handler; the console keeps the detail. */
-const reported = (error: unknown) => console.warn('Inbox action', error)
+/** The console keeps the detail, and the rejection still reaches the page's handler, which shows the notice. */
+const reported = (error: unknown) => {
+  console.warn('Inbox action', error)
+  throw error
+}
 
 const SURFACE = 'inbox'
 
