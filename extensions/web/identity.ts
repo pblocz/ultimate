@@ -3,7 +3,8 @@
  * (`projectSettings()`, so only once the project is chosen). `bundle.ts` serves the manifest, the icon and the page
  * through these; a setting that is unset or unusable keeps the stock one.
  */
-import { readFile, realpath } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { open, realpath } from 'node:fs/promises'
 import { extname, isAbsolute, relative, resolve } from 'node:path'
 import type { JsonObject } from '@earendil-works/pi-durable'
 
@@ -28,14 +29,30 @@ export interface AppIdentity {
   icon?: AppIcon
 }
 
+/** The eight bytes that start every PNG (https://www.w3.org/TR/png/#5PNG-file-signature). */
+const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+
 /**
- * The PNG's width and height, from its IHDR chunk; undefined when it is no PNG: a signature, then the IHDR chunk's
- * type and its two 32-bit sizes, need 24 bytes of header before the chunk's data.
+ * The width and height of a whole PNG, read from its IHDR chunk: undefined when the file is no PNG. A PNG is its
+ * signature and its chunks, each a length, a type, its bytes and a CRC; an icon needs an IHDR of its own size, image
+ * data, and the IEND chunk that ends it, so a header alone, or a file cut before its end, is no icon.
  */
 function pngSize(data: Buffer) {
-  if (data.length < 24 || data.toString('latin1', 1, 4) !== 'PNG') return undefined
-  if (data.toString('latin1', 12, 16) !== 'IHDR') return undefined
-  return { width: data.readUInt32BE(16), height: data.readUInt32BE(20) }
+  if (!data.subarray(0, 8).equals(signature)) return undefined
+  let size: { width: number; height: number } | undefined
+  let image = false
+  for (let at = 8; at + 12 <= data.length; at += data.readUInt32BE(at) + 12) {
+    const length = data.readUInt32BE(at)
+    // Cut inside a chunk, or a last chunk without the IEND that ends a PNG.
+    if (at + length + 12 > data.length) return undefined
+    const type = data.toString('latin1', at + 4, at + 8)
+    if (type === 'IHDR') {
+      if (length !== 13) return undefined
+      size = { width: data.readUInt32BE(at + 8), height: data.readUInt32BE(at + 12) }
+    } else if (type === 'IDAT') image = true
+    else if (type === 'IEND') return size && image ? size : undefined
+  }
+  return undefined
 }
 
 /**
@@ -44,13 +61,17 @@ function pngSize(data: Buffer) {
  */
 async function readIcon(projectRoot: string, file: string) {
   const root = await realpath(projectRoot)
-  // A missing or unreadable icon, a link that leads nowhere, and a folder: each keeps the stock icons.
+  // A missing icon, a link that leads nowhere, and a folder: each keeps the stock icons.
   const path = await realpath(resolve(projectRoot, file)).catch(() => undefined)
   if (!path) return undefined
   const inside = relative(root, path)
   if (inside.startsWith('..') || isAbsolute(inside)) return undefined
-  // Gone or unreadable since the link check: the stock icons stay.
-  const bytes = await readFile(path).catch(() => undefined)
+  // The canonical path, opened without following a link: a file swapped in after the check publishes no outside bytes.
+  const icon = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW).catch(() => undefined)
+  if (!icon) return undefined
+  // A read that fails leaves the stock icons too.
+  const bytes = await icon.readFile().catch(() => undefined)
+  await icon.close()
   const size = bytes && pngSize(bytes)
   return size && { bytes, size }
 }

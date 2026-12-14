@@ -105,6 +105,10 @@ it('shows the waiting count on the app icon with the Inbox closed, and clears it
   state.log = { messages: [ask(1), ask(2), ask(3, { state: 'answered' })] }
   draw()
   expect(icon.setAppBadge).toHaveBeenLastCalledWith(2)
+  // Answering one of two: the icon counts the one that waits.
+  state.log = { messages: [ask(1, { state: 'answered' }), ask(2), ask(3, { state: 'answered' })] }
+  draw()
+  expect(icon.setAppBadge).toHaveBeenLastCalledWith(1)
   state.log = { messages: [ask(1, { state: 'answered' }), ask(2, { state: 'answered' })] }
   draw()
   expect(icon.clearAppBadge).toHaveBeenCalledOnce()

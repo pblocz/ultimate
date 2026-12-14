@@ -90,6 +90,10 @@ it('keeps the one setting that is unusable stock, beside the one that works', as
   // The same PNG with its signature broken: an IHDR chunk alone is no PNG.
   const corrupt = Buffer.from(png)
   corrupt[1] = 0
+  // A chunk of a PNG: its length, its type, its bytes and a CRC this check does not verify.
+  const chunk = (type: string, bytes: Buffer) =>
+    Buffer.concat([Buffer.from([0, 0, 0, bytes.length]), Buffer.from(type), bytes, Buffer.alloc(4)])
+  const head = png.subarray(0, 8)
   const root = await project({
     '.ultimate/icon.png': png,
     'corrupt.png': corrupt,
@@ -98,6 +102,21 @@ it('keeps the one setting that is unusable stock, beside the one that works', as
     'signature.png': Buffer.from([0x89, 0x50, 0x4e, 0x47]),
     'empty.png': Buffer.alloc(40),
     'truncated.png': png.subarray(0, 20),
+    // Cut right after the dimensions, and cut before the IEND chunk that ends a PNG.
+    'cut.png': png.subarray(0, 24),
+    'unfinished.png': png.subarray(0, png.length - 12),
+    // A header and an end but no image data, and a header whose own length is wrong.
+    'no-image.png': Buffer.concat([
+      head,
+      chunk('IHDR', Buffer.alloc(13)),
+      chunk('IEND', Buffer.alloc(0)),
+    ]),
+    'long-header.png': Buffer.concat([
+      head,
+      chunk('IHDR', Buffer.alloc(15)),
+      chunk('IDAT', Buffer.alloc(1)),
+      chunk('IEND', Buffer.alloc(0)),
+    ]),
     // A signature and a chunk that is no IHDR: the size cannot be read from it.
     'other-chunk.png': Buffer.concat([
       png.subarray(0, 8),
@@ -122,6 +141,10 @@ it('keeps the one setting that is unusable stock, beside the one that works', as
     'signature.png',
     'empty.png',
     'truncated.png',
+    'cut.png',
+    'unfinished.png',
+    'no-image.png',
+    'long-header.png',
     'other-chunk.png',
     'corrupt.png',
     '.',
