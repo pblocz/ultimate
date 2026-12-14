@@ -52,14 +52,14 @@ it('reads the Darwin process table from ps', () => {
   const inspect = vi
     .spyOn(childProcess, 'execFileSync')
     .mockReturnValue(
-      '   10     1    10\n   11    10    11\n    0     1     1\n   12\n   13   1\n   14   abc   14\n',
+      '   10     1    10 Mon Dec 15 10:00:00 2025\n   11    10    11 Mon Dec 15 10:01:00 2025\n    0     1     1 Mon Dec 15 09:00:00 2025\n   12\n   13   1\n   14   abc   14 Mon Dec 15 10:02:00 2025\n',
     )
   syncBuiltinESMExports()
   expect(processTable()).toEqual([
-    { pid: 10, ppid: 1, pgid: 10 },
-    { pid: 11, ppid: 10, pgid: 11 },
+    { pid: 10, ppid: 1, pgid: 10, start: 'Mon Dec 15 10:00:00 2025' },
+    { pid: 11, ppid: 10, pgid: 11, start: 'Mon Dec 15 10:01:00 2025' },
   ])
-  expect(inspect).toHaveBeenCalledWith('ps', ['-A', '-o', 'pid=,ppid=,pgid='], {
+  expect(inspect).toHaveBeenCalledWith('ps', ['-A', '-o', 'pid=,ppid=,pgid=,lstart='], {
     encoding: 'utf8',
   })
 })

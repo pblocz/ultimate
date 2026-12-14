@@ -158,6 +158,26 @@ function alive(pid: number) {
     return false
   }
 }
+it('keeps the exit code when the server PATH has no mv command', async () => {
+  const f = await fixture()
+  const created = (await f.invoke('create', {
+    name: 'Restricted path',
+    trigger: { kind: 'schedule', every: '1d' },
+    action: { kind: 'script', command: 'echo done; exit 5' },
+  })) as Automation
+  const path = process.env.PATH
+  process.env.PATH = '/nonexistent'
+  try {
+    await f.invoke('run', { id: created.id })
+    await until(async () => last(await f.record(created.id)).outcome !== 'running', 10_000)
+    const finished = last(await f.record(created.id))
+    expect(finished).toMatchObject({ outcome: 'done', exitCode: 5 })
+    expect(finished.output).toContain('done')
+  } finally {
+    process.env.PATH = path
+  }
+})
+
 function pidOf(text: string) {
   return Number(text.trim())
 }

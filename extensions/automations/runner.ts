@@ -198,7 +198,7 @@ export async function startCommand(
   // server that dies mid-command leaves the code behind. The code goes to a temporary file and is renamed, so a
   // reader never sees an empty exit file as exit code 0.
   const pending = `${exitFile}.tmp`
-  const script = `(\n${input.command}\n)\ncode=$?\nprintf '%s' "$code" > ${JSON.stringify(pending)} && mv ${JSON.stringify(pending)} ${JSON.stringify(exitFile)}\n`
+  const script = `(\n${input.command}\n)\ncode=$?\nprintf '%s' "$code" > ${JSON.stringify(pending)} && /bin/mv ${JSON.stringify(pending)} ${JSON.stringify(exitFile)}\n`
   const env = await environment(host, automation, input)
   if (entry.stopped) return
   const group = runner.launch({

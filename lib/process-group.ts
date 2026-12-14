@@ -41,8 +41,8 @@ export function groupTarget(pid: number) {
   return -pid
 }
 
-/** One process of the host's table: its pid, its parent, its process group and its session (when the table has it). */
-export type ProcessRow = { pid: number; ppid: number; pgid: number; sid?: number }
+/** One process of the host's table: its pid, its parent, its process group, and its session and start time if known. */
+export type ProcessRow = { pid: number; ppid: number; pgid: number; sid?: number; start?: string }
 
 /**
  * Every process of this host: `/proc` on Linux, `ps` on Darwin. A process that ends while the table is read is left
@@ -50,12 +50,17 @@ export type ProcessRow = { pid: number; ppid: number; pgid: number; sid?: number
  */
 export function processTable(): ProcessRow[] {
   if (process.platform === 'darwin') {
-    const output = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,pgid='], { encoding: 'utf8' })
+    const output = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,pgid=,lstart='], { encoding: 'utf8' })
     const rows: ProcessRow[] = []
     for (const line of output.split('\n')) {
       const [pid, ppid, pgid] = line.trim().split(/\s+/).map(Number)
       if (!pid || !Number.isFinite(ppid) || !Number.isFinite(pgid)) continue
-      rows.push({ pid, ppid, pgid })
+      const start = line
+        .trim()
+        .split(/\s+/)
+        .slice(3)
+        .join(' ')
+      rows.push({ pid, ppid, pgid, ...(start ? { start } : {}) })
     }
     return rows
   }
@@ -159,9 +164,11 @@ function send(pid: number, name: NodeJS.Signals) {
   const target = groupTarget(pid)
   try {
     process.kill(target, name)
+    return true
   } catch (error) {
     // The group may empty between the check and the signal.
     if ((error as NodeJS.ErrnoException).code !== 'ESRCH' && !darwinEnded(pid, error)) throw error
+    return false
   }
 }
 
@@ -371,6 +378,8 @@ export async function stopTree(
   } = {},
 ): Promise<boolean> {
   const { pidFile, leader, grace = 3000, table = processTable, clock = realClock } = options
+  let rootStart: string | undefined
+  let rootKnown = false
   if (leader) {
     // The group of a leader this process started is ours while that leader is unreaped; its exit drains its group.
     if (!(leader.child.exitCode === null && leader.child.signalCode === null)) {
@@ -382,56 +391,80 @@ export async function stopTree(
     const recorded = pidFile !== undefined && (await readPidFile(pidFile)) === pid
     const start = recorded ? await text(`${pidFile}.start`) : undefined
     if (!recorded || start === undefined || identify(pid) !== start) return false
+    rootStart = start
+    rootKnown = true
   }
-  // The groups the tree leads now: its own group and every group a descendant leads. Groups are derived from the
-  // current table on every scan, so a group that emptied is never signalled again even if its id was reused.
-  const members = new Set<number>([pid])
+  // The groups the tree leads now: its own group and every group a descendant leads. Every scan derives membership
+  // from the current table: descendants of a known member, and session members on Linux, with known start times
+  // verifying a pid that left the tree's parent chain. A group with no live member drops out, so a reused group id is
+  // never signalled.
+  const members = new Map<number, string | undefined>()
   let groups = new Set<number>()
   const signalled = new Map<number, NodeJS.Signals>()
   let sent = false
   const scan = () => {
     const rows = table()
-    const ours = (row: ProcessRow) =>
-      row.sid === undefined ? members.has(row.pid) || members.has(row.ppid) : row.sid === pid
+    if (!rootKnown) {
+      const root = rows.find((row) => row.pid === pid)
+      if (root?.start !== undefined) {
+        rootStart = root.start
+        rootKnown = true
+      }
+    }
+    const current = new Map(rows.map((row) => [row.pid, row]))
+    const anchored = (row: ProcessRow) => {
+      if (row.sid === pid) return true
+      if (row.sid !== undefined) return false
+      if (row.pid === pid) return !rootKnown || row.start === rootStart
+      const known = members.get(row.pid)
+      return known !== undefined && row.start === known
+    }
+    const oursPids = new Set<number>()
     let grew = true
     while (grew) {
       grew = false
       for (const row of rows) {
-        if (members.has(row.pid) || !ours(row)) continue
-        members.add(row.pid)
+        if (oursPids.has(row.pid)) continue
+        const parent = current.get(row.ppid)
+        if (!anchored(row) && !(parent && oursPids.has(parent.pid))) continue
+        oursPids.add(row.pid)
+        members.set(row.pid, row.start)
         grew = true
       }
     }
     groups = new Set<number>()
     for (const row of rows) {
-      if (!ours(row)) continue
-      if (row.pgid > 1) groups.add(row.pgid)
+      if (!oursPids.has(row.pid) || row.pgid <= 1) continue
+      groups.add(row.pgid)
     }
   }
   const emptied = () => [...groups].every((group) => !probe(group))
   const signal = (name: NodeJS.Signals) => {
     for (const group of groups) {
       if (signalled.get(group) === name) continue
-      send(group, name)
       signalled.set(group, name)
-      sent = true
+      if (send(group, name)) sent = true
     }
   }
-  scan()
-  signal('SIGTERM')
-  const termUntil = Date.now() + grace
-  while (Date.now() < termUntil && !emptied()) {
-    await clock.sleep(STOP_POLL_MS)
-    scan()
-    signal('SIGTERM')
+  const settleUntil = async (until: number, name: NodeJS.Signals) => {
+    for (;;) {
+      scan()
+      signal(name)
+      if (emptied()) {
+        // A process that ended after its signal may have started a worker in the same session: scan again before
+        // deciding the tree has emptied.
+        scan()
+        signal(name)
+        if (emptied()) return true
+      }
+      if (Date.now() >= until) return false
+      await clock.sleep(STOP_POLL_MS)
+    }
   }
-  if (!emptied()) {
-    scan()
-    signal('SIGKILL')
-    const killUntil = Date.now() + 3000
-    while (Date.now() < killUntil && !emptied()) await clock.sleep(STOP_POLL_MS)
+  const termsDone = await settleUntil(Date.now() + grace, 'SIGTERM')
+  if (!termsDone && !(await settleUntil(Date.now() + 3000, 'SIGKILL'))) {
+    throw new Error(`Process group ${pid} did not exit`)
   }
-  if (!emptied()) throw new Error(`Process group ${pid} did not exit`)
   if (pidFile && (await readPidFile(pidFile)) === pid) {
     await rm(`${pidFile}.start`, { force: true })
     await rm(pidFile, { force: true })

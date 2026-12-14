@@ -214,7 +214,7 @@ it('starts a wrapper subshell that writes the exit code and sends output straigh
     () => Promise.resolve(),
   )
   const pending = `${exitFile}.tmp`
-  const script = `(\necho hi\n)\ncode=$?\nprintf '%s' "$code" > ${JSON.stringify(pending)} && mv ${JSON.stringify(pending)} ${JSON.stringify(exitFile)}\n`
+  const script = `(\necho hi\n)\ncode=$?\nprintf '%s' "$code" > ${JSON.stringify(pending)} && /bin/mv ${JSON.stringify(pending)} ${JSON.stringify(exitFile)}\n`
   expect(spawnOutputGroup).toHaveBeenCalledWith('/bin/sh', ['-c', script], {
     cwd: automationFolder(host, 'A1'),
     env: expect.objectContaining({
@@ -439,6 +439,68 @@ it('starts nothing when its run is stopped while its files are prepared', async 
   expect(launches).toBe(0)
   expect(stops).toEqual([])
   expect(patches).toEqual([{ outcome: 'failed', reason: 'stopped' }])
+})
+
+it('watches an adopted run again after its watcher fails', async () => {
+  const root = await temp('ultimate-automations-runner-')
+  const resources = new Map<string, unknown>()
+  const host = {
+    userHome: join(root, 'user'),
+    home: join(root, 'home'),
+    resource: (key: string, create: () => unknown) => {
+      if (!resources.has(key)) resources.set(key, create())
+      return resources.get(key)
+    },
+    onClose: () => {},
+  } as unknown as ExtensionHost
+  const folder = runFolder(host, 'A1', 'R1')
+  await mkdir(folder, { recursive: true })
+  await writeFile(join(folder, 'pid'), '999999\n')
+  await writeFile(join(folder, 'pid.start'), 'boot:1\n')
+  let fail = false
+  let failed = false
+  let wake: (() => void) | undefined
+  let sleeps = 0
+  const runner: Runner = {
+    launch: () => {
+      throw new Error('recover must not start a command')
+    },
+    stop: () => Promise.resolve(false),
+    identify: (pid) => {
+      if (fail) {
+        failed = true
+        throw new Error('identify failed')
+      }
+      return pid === 999_999 ? 'boot:1' : undefined
+    },
+    clock: {
+      sleep: () => {
+        sleeps++
+        return new Promise<void>((resolve) => {
+          wake = resolve
+        })
+      },
+    },
+  }
+  expect(await recoverCommand(host, 'A1', 'R1', () => Promise.resolve(), runner)).toBeUndefined()
+  await until(() => sleeps >= 1, 1000, () => yieldIO())
+  // The watcher's next check fails, so it ends.
+  fail = true
+  wake?.()
+  await until(() => failed, 1000, () => yieldIO())
+  for (let index = 0; index < 20; index++) await yieldIO()
+  fail = false
+  let settled: RunPatch | undefined
+  expect(
+    await recoverCommand(host, 'A1', 'R1', async (patch) => {
+      settled = patch
+    }, runner),
+  ).toBeUndefined()
+  await until(() => sleeps >= 2, 1000, () => yieldIO())
+  await writeFile(join(folder, 'exit'), '5')
+  wake?.()
+  await until(() => settled !== undefined, 1000, () => yieldIO())
+  expect(settled).toMatchObject({ outcome: 'done', exitCode: 5 })
 })
 
 it('keeps its state out of the old process map a reload left in the resources', async () => {
