@@ -4,7 +4,7 @@ title: Keep server notices and failed runs in Inbox
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:53:35Z'
-updated_date: '2026-12-14T15:35:56Z'
+updated_date: '2026-12-14T15:37:39Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -379,6 +379,15 @@ Whole range reviewed: fac5d05e..3e5078c28.
 - Card #216: startup notices keep the order they were written; the mutation run stays stopped.
 
 Checks: pnpm test --run extensions/inbox/ 33 passed in 7 files; vp check and vp lint pass on the folder. Tip: 3e5078c28.
+
+## Review follow-up, #44359, range e58e2005e..83b771409: formatting confirmed, badge test fixed
+
+Whole range reviewed: fac5d05e..83b771409.
+- Formatting commit e58e2005e: confirmed formatting only (line breaks, punctuation, JSX space).
+- [P2] extensions/inbox/test/web/app-badge-overlay.test.ts: fixed in 83b771409; the test reads the Messages log and the notices document apart and checks that the icon stays unchanged until both arrive, and that an alert alone counts.
+- Card #221 covers the remaining known gaps; card #216 the write order and the stopped mutation run.
+
+Checks: pnpm test --run extensions/inbox/ 33 passed in 7 files; vp check and vp lint pass. Tip 83b771409.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
