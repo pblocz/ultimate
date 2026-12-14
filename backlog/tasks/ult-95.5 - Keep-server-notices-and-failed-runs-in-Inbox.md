@@ -4,7 +4,7 @@ title: Keep server notices and failed runs in Inbox
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:53:35Z'
-updated_date: '2026-12-14T15:17:40Z'
+updated_date: '2026-12-14T15:18:56Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -358,6 +358,16 @@ The user decided to land ULT-95.5 with these review findings recorded as known g
 - [P3] Inbox README example: fixed in 42733d50a.
 - Open by the user decision in card #221: the four test-evidence gaps, the failed reactor startup visibility, the Watchdog single-commit assertion and the pagination mark.
 - Open by the user decision in card #216: startup notices keep the order they were written; the mutation run stays stopped.
+
+## Review of the merge, #44359, range 42733d50a..6ac6dd26f: NEEDS CHANGES
+
+Whole range reviewed: fac5d05e..6ac6dd26f. The merge keeps the Inbox rows and mounts the app badge on every surface, with no unrelated source edits.
+
+Open, not covered by card #221:
+- [P2] extensions/inbox/badge.tsx:12 and extensions/inbox/items.tsx:25: the badge counts only questions, so an Inbox that holds alerts or provided rows but no question clears the badge while the sidebar shows a count. ULT-120 asks for the same count as the sidebar. Fix: give showOnAppIcon a count taken from rows(messages, items, provided) and test an Inbox with only alerts.
+- [P2] extensions/inbox/web.tsx:64, :277, :506, :545: the .catch(reported) handlers consume a rejected Dismiss action, so the page's unhandled-rejection notice never shows. Fix: log and rethrow, and test that a rejected Dismiss shows a notice.
+
+Lander note: the first submit was rejected for a conflict with ulti-agent-main in extensions/inbox (the app icon badge landed there while this branch rebuilt the surface); the merge at 6ac6dd26f keeps both. The submit after the merge was blocked only on criterion 17, which this review round answers.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
