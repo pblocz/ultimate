@@ -4,7 +4,7 @@ title: Open an image in a new tab from a button on it
 status: In progress
 assignee: []
 created_date: '2026-12-13T23:44:47Z'
-updated_date: '2026-12-14T01:32:16Z'
+updated_date: '2026-12-14T01:33:42Z'
 labels:
   - ui
   - conversations
@@ -185,3 +185,25 @@ Decisions: none beyond the plan.
 
 Correction to the criteria notes: the preview viewport was 1280x800, not 1279x800.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-14T01:33:42Z
+
+---
+
+Landing audit #207708 checked 576a051: passed.
+- Criterion 1: met. `test/web/tool-image.test.ts` finds the control's `aria-label="Open the image in a new tab"` and the thumbnail's `data:` source, and the commits record 6 passing cases after the change and 4 of 6 failing at 49871c4aa.
+- Criterion 2: met. The test renders PNG, JPEG, WebP and GIF and finds the control for each, and renders `image/svg+xml` and finds none.
+- Criterion 3: met. The task notes record the preview at 1280 idle, hovered and focused, at 390 with a fine pointer, and at 1280 with a coarse pointer, with 32x32 and a 16 px icon on the touch pointer and the control 6 px inside the image's corner, compared with `backlog/assets/ult-121/mock.png`.
+- Criterion 4: met. The test calls the labelled button's `onClick`, and asserts one `createObjectURL` call with a Blob of the image's type and bytes, the opened URL equal to the made `blob:` URL, `_blank` and `noopener`; the commit records it passing.
+- Criterion 5: met. The task notes record the preview: the tab's body holds one IMG at natural and rendered 320x200, alone in a 1280x800 window.
+- Criterion 6: met. The test finds the dialog trigger button with `cursor-zoom-in` and the same `data:` source, and the commits record it passing unchanged at 49871c4aa; the notes also record the preview click on the thumbnail.
+- Criterion 7: met. The test renders `ImagePreviews` and finds the thumbnail's source and `aria-label="Remove image 1"`, and no open control; `image-paste.tsx` passes `openInNewTab={false}`.
+- Criterion 8: met. `docs/extensions/renderers.md` now names the control and its label, the new tab, the four types from `imageMimeTypes`, and why a `data:` image needs a blob.
+- Criterion 9: met. `Review, #207026, range 49871c4aa..576a051a8` ends at the tip, each P0 to P2 finding gives `fixed in 5921fe555` or `fixed in 576a051a8`, both in `ulti-agent-main..576a051a8`, and conversation #207026 approves that range.
+
+---
+<!-- COMMENTS:END -->
