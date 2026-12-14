@@ -4,7 +4,7 @@ title: A server restart breaks a running script automation
 status: In progress
 assignee: []
 created_date: '2026-12-14T17:24:26Z'
-updated_date: '2026-12-14T21:58:16Z'
+updated_date: '2026-12-14T22:16:20Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -225,4 +225,9 @@ Review follow-up round 3, #226124, range fb0a1d111..f73702016 (whole range 33114
 - [P2] detached command could wait forever on failed test: fixed in f73702016 (bounded 75 x 0.2 s wait; test releases in finally).
 - [P2] deadline >= mutation not equivalent: fixed in f73702016 (tests "escalates to SIGKILL at the exact TERM deadline" and "sends no SIGTERM to a worker announced after the TERM deadline"; also "keeps the root pid when the table gives its start time only on a later scan").
 Evidence: fast 142 tests, check pass, e2e 5 tests; mutation runner.ts 97.71% (3 survivors, 8 timeout), process-group.ts 98.44% (4 survivors, 7 timeout, 0 no coverage); 7 survivors hand-applied with passing tests (runner 148/258/263, process-group 57 regex two variants, 473 force two variants).
+
+Review follow-up round 4, #226124, range f73702016..78db9b067 (whole range 33114c833..78db9b067): NEEDS CHANGES on f73702016, fixed in 78db9b067.
+- [P1] session id alone accepted a reused session: fixed in 78db9b067 (Linux processTable start uses identify format boot:ticks; a session row requires a verified root or known member anchoring session pid in the same scan, or a parent in the tree; new session reuse rejected; tests "does not accept an unverified session when the root row is from another session", "does not accept a new session that reuses the session id while the descendant lives", "keeps waiting for a worker found by the re-scan that ignores SIGTERM", "keeps the root pid when the table has no row for it on the first scan").
+- [P2] e2e checkpoint expiry indistinguishable and short: fixed in 78db9b067 (wait up to 350 x 0.2 s; expiry exits 9 with "expired" vs release exit 5 "done"; release reports errors on normal path and is best-effort in finally).
+Evidence: fast 145 tests, check pass, e2e 5 tests; mutation runner.ts 97.71% (3 survivors, 8 timeout), process-group.ts 98.53% (4 survivors, 7 timeout, 0 no coverage); 7 survivors hand-applied with passing tests (runner 148/258/263; process-group 57 regex two variants, 484 force two variants).
 <!-- SECTION:NOTES:END -->
