@@ -4,7 +4,7 @@ title: Preview a file when you click its path in a conversation
 status: To refine
 assignee: []
 created_date: '2026-12-05T23:31:41Z'
-updated_date: '2026-12-14T00:36:33Z'
+updated_date: '2026-12-14T00:58:38Z'
 labels:
   - feature
   - ui
@@ -108,4 +108,10 @@ Review finding, resolved (folded runs): the one-line steps of a folded run are d
 Review finding, resolved (cap): the outcome, the choices and criterion 3 name the 256 KB cap and the note with the full size.
 
 Review findings, resolved (detail): the draft no longer names a private helper, the `overlay` slot, the new prop of the shared header, or the byte probe that decides text. The header file stays in scope, and the criteria state what the reader sees.
+
+Refinement in progress, #203345.
+
+Decision (user): no change to the core. The read, write and edit cards draw their own header row, as the `processes` extension does (`CardHeader` in `extensions/processes/web.tsx`: a toggle of its own plus a separate trigger for the chevron, so its link and its button are not buttons inside a button). The user's words: "we have for example process extension that can add its own cards with custom markers and buttons without core chages, why do we need to do this tehn?" Rejected: the `titleControl` prop in `web/src/components/ai/tool.tsx`, because an extension can already draw its own header row from core components, so the core change is not needed. `web/src/components/ai/tool.tsx` and `test/web/` are out of the Files list.
+
+Cost recorded in the draft: the row's layout then has a third private copy (core `ToolHeader`, `processes`, `coding-tools`), so a later change to the header's look is made in each copy.
 <!-- SECTION:NOTES:END -->
