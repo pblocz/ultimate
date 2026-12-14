@@ -53,8 +53,19 @@ minimumReleaseAgeExclude:
 # Pi upstream: @earendil-works/pi-claude-code@0.1.0 src/claude-cli.ts — the replay rewrite counts the user messages Claude Code puts first instead of assuming one: since 2.1.319 a prompt that mentions an existing path with "@" gets a "Called the Read tool" user message in front, and the second request then carried a system message between two user messages, which the API refuses with a 400 (#566809). Drop when upstream places system messages after every leading user message.
 # Pi upstream: @earendil-works/pi-claude-code@0.1.0 src/claude-cli.ts — turns run with CLAUDE_CODE_DISABLE_FILE_MENTIONS=1: prompts address agents as "@name", and Claude Code 2.1.319 and newer put the content of a file or the listing of a folder with that name into the request unasked (#566809). Drop when the pin reaches upstream 799943e, which sets it.
 # Dependabot GHSA-587h-7wmj-h5pm and siblings: @tailwindcss/vite and @vitejs/plugin-react resolve vite 8.3.1 on their own. Drop when they peer on >= 8.3.3.
+# The npm proxy of this installation does not mirror these releases yet (403 on the tarball). Drop when the proxy serves them.
 overrides:
   vite: 8.3.5
+  '@babel/compat-data@8.1.7': 8.1.5
+  '@babel/generator@8.1.7': 8.1.5
+  '@babel/helper-globals@8.1.7': 8.1.5
+  '@babel/helpers@8.1.7': 8.1.5
+  '@babel/parser@8.1.7': 8.1.5
+  '@babel/plugin-transform-typescript@8.1.7': 8.1.5
+  '@babel/traverse@8.1.7': 8.1.5
+  baseline-browser-mapping@2.11.44: 2.11.43
+  electron-to-chromium@1.5.506: 1.5.505
+  node-releases@2.0.69: 2.0.68
 patchedDependencies:
   '@earendil-works/chord@1.7.0': patches/@earendil-works__chord@1.7.0.patch
   '@earendil-works/pi-claude-code@0.1.0': patches/@earendil-works__pi-claude-code@0.1.0.patch
