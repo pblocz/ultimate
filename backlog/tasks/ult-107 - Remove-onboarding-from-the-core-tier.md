@@ -4,7 +4,7 @@ title: Remove onboarding from the core tier
 status: To refine
 assignee: []
 created_date: '2026-12-13T12:22:59Z'
-updated_date: '2026-12-14T21:56:44Z'
+updated_date: '2026-12-14T22:02:09Z'
 labels: []
 milestone: m-7
 dependencies:
@@ -50,4 +50,20 @@ Refinement in progress, #229278.
 Decision 1 (user): keep the `"onboarding": false` setting in user settings. The extension switch and `extensions.disable` turn the whole first-run extension off, while the setting hides only the automatic Get ready dialog and keeps ⌘K **Get ready…** available. Rejected: removing the setting in favor of the extension switch only.
 
 Scope fact (agent, from the code): after ULT-95.7 and ULT-95.10, `extensions/onboarding/` holds only the first run: `pages.tsx` (Get ready), `web.tsx` (`onboarding.choice` renderer, `Get ready…` command, overlay), `refs.ts`, `server.ts` (`status`, `firstRunDone`, `userActions`), and `api.ts` with one line, `export const tier = 'core'`. No extension imports it, it provides no service, and it has no dependents in the ledger. ULT-95.10 is Done.
+
+Refinement in progress, #229278.
+
+Refinement review of the draft (subagent #230062). Each finding and its result:
+
+- Evidence gap 1, the Extensions switch could stay locked: no change. The locked switch comes from the one `core` flag that criterion 1 removes. The existing tests in `extensions/extensions/` cover a locked core row and a switchable optional row, and the switch action is existing behavior.
+- Evidence gap 2, a disabled host could still load Get ready or record a load error: fixed in criterion 3. It now requires no server error, no extension diagnostic, and no web facet loaded from `extensions/onboarding/`. Removed the separate catalogue assertion: `extensionDiagnostics` already includes a missing provider.
+- Evidence gap 3, the first run with the extension on: no change. The change touches no overlay or command code (`pages.tsx`, `web.tsx`). The existing tests in `extensions/onboarding/test/` stay as the regression check of `status` and `firstRunDone`.
+- Evidence gap 4, `"onboarding": false` and Cmd+K Get ready: no change. The overlay reads `status.firstRun` and the facet registers the command; neither file changes, and the existing tests assert the status value and the command.
+- Documentation gap 1, `AGENTS.md` and `README.md`: no change to scope. Both statements stay true: they describe the default first start and the effect of `"onboarding": false` while the extension is on, and neither claims the extension is always enabled.
+- Documentation gap 2, the reason for the tier boundary: fixed in the document criteria. `docs/extensions/core-tier.md` must explain why `onboarding` is not core, and `extensions/onboarding/README.md` must say it is on by default.
+- Gap 1, a trusted project overriding a user-level disable: answered by `docs/settings.md` and `server/discovery.ts`. Added a line in the Approach: the settings layering stays as for any optional extension.
+- Gap 2, old `onboarding.choice` entries with the extension off: answered by `docs/extensions/renderers.md`. Added a non-goal: the stored entries render as stored, as with any disabled extension.
+- Gap 3, the repository of the implementation branch: fixed. The draft names `/repo/src`.
+- Too much 1, repeated assertions in criterion 3: fixed, see evidence gap 2.
+- Too much 2, exact source edit, test helpers and test file placement: fixed. The Approach names the core tier declaration only, the criteria name the boundary (extension discovery, the extension manager without a full server), and the Files list names the folder and the documents.
 <!-- SECTION:NOTES:END -->
