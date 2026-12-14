@@ -53,7 +53,7 @@ import {
   titleOf,
 } from './items.tsx'
 import type { Row } from './items.tsx'
-import { DismissItem, OpenItems } from './refs.ts'
+import { DismissAll, DismissItem, OpenItems } from './refs.ts'
 import { showQuestions, wanted } from './show.ts'
 import type { InboxView } from './show.ts'
 import { ProvidedItems } from './ui.tsx'
@@ -144,6 +144,7 @@ const Key = ({ children }: { children: string }) => (
 function List({
   rows: listed,
   counts,
+  server,
   view,
   onView,
   now,
@@ -153,6 +154,8 @@ function List({
 }: {
   rows: readonly Row[]
   counts: { all: number; questions: number }
+  /** How many notices and failed runs the list holds: what **Dismiss all** closes. */
+  server: number
   view: InboxView
   onView: (view: InboxView) => void
   now: number
@@ -192,6 +195,16 @@ function List({
             {each === 'all' ? 'All' : 'Questions'} · {counts[each]}
           </button>
         ))}
+        {server > 0 && (
+          <button
+            className="ml-auto cursor-pointer rounded px-1.5 font-mono text-[10px] leading-4 text-muted-foreground outline-none hover:bg-accent/40 focus-visible:ring-1 focus-visible:ring-ring"
+            data-inbox-dismiss-all
+            onClick={() => void api.action(DismissAll, null).catch(notifyError)}
+            type="button"
+          >
+            Dismiss all · {server}
+          </button>
+        )}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4" data-inbox-list>
         {listed.map((row) => (
@@ -550,6 +563,7 @@ function InboxSurface({ provided }: { provided: readonly ProvidedItem[] }) {
   const list = (
     <List
       counts={counts}
+      server={all.filter((each) => each.kind === 'notice' || each.kind === 'failure').length}
       now={now}
       onSelect={select}
       onView={setView}

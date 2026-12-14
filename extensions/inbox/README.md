@@ -20,7 +20,9 @@ dismisses one, and a reload, a restart or another browser shows them again.
   message's bold lead or first line, the notice's, the failed run's (`<branch> failed`) or the provided title; the gist
   under it is the message's first question or the provider's gist. How long it has waited is amber past an hour.
 - **Views**: `All · N` and `Questions · N` in the list header filter the list. ⌘K **Show open questions** opens the
-  questions view, and so does a mounted Inbox when a command asks for it.
+  questions view, and so does a mounted Inbox when a command asks for it. **Dismiss all** closes every notice and every
+  failed run at once (`dismissAll`), not the questions, whose answer cards are each its sender's, and not the provided
+  rows, whose own pane owns their buttons.
 - **Reading pane** for the selected row:
   - a question: the title, the rest of the text (messages' `Body`), its forwarded images (`MessageImages`), **Open
     preview** (a new tab) when it links one, **Open in branch #id** (messages' `messages:open {conversation, message}`),
@@ -64,7 +66,8 @@ Rules, all in `open.ts`:
 - **200 open items** and no more: the document is copied to every page, so a chatty extension must not grow it without a
   bound. It drops the oldest notice first, then the oldest item, so repeated notices cannot push the questions and
   failures the user still has to act on out of it.
-- **`dismiss { key }`** removes one item; an item another surface dismissed first is not an error.
+- **`dismiss { key }`** removes one item; an item another surface dismissed first is not an error. **`dismissAll`**
+  removes every item in one commit.
 
 The host records an extension's notice once per distinct message per facet load (`server/extensions.ts`), so a dismissed
 extension notice returns only when its facet reloads. A notice that also describes a failed run records none itself:

@@ -5,7 +5,7 @@ import { implementAction } from '@ultimate/lib/actions.ts'
 import { RunFailed } from '@ultimate/ext/watchdog/api.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { addItem, failureItem, noticeItem, Open } from './open.ts'
-import { DismissItem } from './refs.ts'
+import { DismissAll, DismissItem } from './refs.ts'
 
 export const actions = {
   /** Dismiss one open item: a notice or a failed run the user has seen the last of. */
@@ -15,6 +15,14 @@ export const actions = {
     await host.harness().commit(async (tx) => {
       const doc = await tx.doc(Open, ROOT_CONVERSATION_ID)
       doc.items = doc.items.filter((item) => item.key !== key)
+    }, context)
+    return null
+  }),
+  /** Dismiss every notice and failed run at once; the questions and the provided rows are not the Inbox's to close. */
+  dismissAll: implementAction(DismissAll, async (_args, { host }) => {
+    await host.harness().commit(async (tx) => {
+      const doc = await tx.doc(Open, ROOT_CONVERSATION_ID)
+      doc.items = []
     }, context)
     return null
   }),

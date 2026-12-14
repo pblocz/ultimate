@@ -41,3 +41,6 @@ export const OpenItems = docRef<{ items: InboxItem[] }>('inbox.open')
  * `{ key }` → `null`: dismiss the open item with that key. An item another surface dismisses first is not an error.
  */
 export const DismissItem = actionRef<{ key: string }, null>('inbox', 'dismiss')
+
+/** `null` → `null`: dismiss every open notice and failed run at once. The questions keep their own cards. */
+export const DismissAll = actionRef<null, null>('inbox', 'dismissAll')

@@ -44,7 +44,9 @@ async function start() {
     )
   const dismiss = (key: string) =>
     server.extensions.invoke('inbox', 'dismiss', { key }, new AbortController().signal)
-  return { server, items, notice, failed, dismiss }
+  const dismissAll = () =>
+    server.extensions.invoke('inbox', 'dismissAll', null, new AbortController().signal)
+  return { server, items, notice, failed, dismiss, dismissAll }
 }
 
 const inbox = await start()
@@ -103,6 +105,19 @@ it('adds the reported failed run with its branch, error and conversation', async
   })
 })
 
+it('dismisses every notice and failed run at once', async () => {
+  await inbox.notice('Disk full')
+  await inbox.notice('Disk full of logs')
+  await inbox.failed({ conversation: 9, title: 'Long task', error: 'invalid model configuration' })
+  await until(async () => (await text('Disk full')()).length === 1)
+  await until(async () =>
+    (await inbox.items()).some((item) => item.kind === 'failure' && item.conversation === 9),
+  )
+  await inbox.dismissAll()
+  await until(async () => (await inbox.items()).length === 0)
+  expect(await inbox.items()).toEqual([])
+})
+
 it('refuses a dismiss without a key, and leaves a key no item has alone', async () => {
   const at = new AbortController().signal
   await expect(inbox.server.extensions.invoke('inbox', 'dismiss', {}, at)).rejects.toThrow(
@@ -111,6 +126,8 @@ it('refuses a dismiss without a key, and leaves a key no item has alone', async 
   await expect(inbox.server.extensions.invoke('inbox', 'dismiss', null, at)).rejects.toThrow(
     'Expected { key }',
   )
+  await inbox.notice('Landing history moved')
+  await until(async () => (await text('Landing history moved')()).length === 1)
   const before = (await inbox.items()).map((item) => item.key)
   await inbox.dismiss('notice:no-such-event')
   expect((await inbox.items()).map((item) => item.key)).toEqual(before)
