@@ -26,6 +26,7 @@ const stat = (
 it('reads the Linux process table from /proc', () => {
   Object.defineProperty(process, 'platform', { value: 'linux' })
   const files = new Map<string, string>([
+    ['/proc/sys/kernel/random/boot_id', 'boot\n'],
     ['/proc/42/stat', stat(42, 'odd ) name', 1, 10, 42, 111)],
     ['/proc/42abc/stat', stat(999, 'prefix', 1, 1)],
     ['/proc/x42/stat', stat(998, 'suffix', 1, 1)],
@@ -42,10 +43,11 @@ it('reads the Linux process table from /proc', () => {
   }) as never)
   syncBuiltinESMExports()
   expect(processTable()).toEqual([
-    { pid: 42, ppid: 1, pgid: 10, sid: 42, start: '111' },
-    { pid: 99, ppid: 42, pgid: 99, sid: 42, start: '222' },
+    { pid: 42, ppid: 1, pgid: 10, sid: 42, start: 'boot:111' },
+    { pid: 99, ppid: 42, pgid: 99, sid: 42, start: 'boot:222' },
   ])
   expect(readdir).toHaveBeenCalledWith('/proc')
+  expect(read).toHaveBeenCalledWith('/proc/sys/kernel/random/boot_id', 'utf8')
   expect(read).toHaveBeenCalledWith('/proc/42/stat', 'utf8')
 })
 

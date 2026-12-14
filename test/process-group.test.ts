@@ -511,8 +511,8 @@ it('never sends KILL to a group another process took after the group exited', as
   vi.useFakeTimers()
   // Group 10 exits on TERM. Before the grace ends, an unrelated process takes group id 10; group 12 ignores TERM.
   const rows: ProcessRow[] = [
-    { pid: 10, ppid: 1, pgid: 10, sid: 10 },
-    { pid: 12, ppid: 10, pgid: 12, sid: 10 },
+    { pid: 10, ppid: 1, pgid: 10, sid: 10, start: '10' },
+    { pid: 12, ppid: 10, pgid: 12, sid: 10, start: '12' },
   ]
   const alive = new Set([10, 12])
   const attempts: Signal[] = []
@@ -522,7 +522,7 @@ it('never sends KILL to a group another process took after the group exited', as
         setTimeout(() => {
           alive.delete(10)
           const index = rows.findIndex((row) => row.pid === 10)
-          rows.splice(index, 1, { pid: 50, ppid: 1, pgid: 10, sid: 50 })
+          rows.splice(index, 1, { pid: 50, ppid: 1, pgid: 10, sid: 50, start: '50' })
           alive.add(10)
         }, 20)
       }
@@ -569,21 +569,71 @@ it('finds a deep descendant in the first scan, before its tree exits', async () 
   expect(alive.size).toBe(0)
 })
 
-it('stops a worker that starts in the session after its parent exits', async () => {
+it('keeps waiting for a worker found by the re-scan that ignores SIGTERM', async () => {
   vi.useFakeTimers()
-  const rows: ProcessRow[] = [{ pid: 10, ppid: 1, pgid: 10, sid: 10 }]
-  const alive = new Set([10])
+  const rows: ProcessRow[] = [
+    { pid: 10, ppid: 1, pgid: 10, sid: 10, start: '10' },
+    { pid: 11, ppid: 10, pgid: 11, sid: 10, start: '11' },
+  ]
+  const alive = new Set([10, 11])
   const attempts: Signal[] = []
   vi.spyOn(process, 'kill').mockImplementation(
     recorder(alive, attempts, ({ group, signal }) => {
       if (group === 10 && signal === 'SIGTERM') {
-        // The wrapper starts a worker and exits before the next scan.
         alive.delete(10)
-        rows.splice(0, rows.length, { pid: 11, ppid: 1, pgid: 11, sid: 10 })
-        alive.add(11)
-      } else {
-        setTimeout(() => alive.delete(group), 20)
+        alive.delete(11)
+        rows.splice(
+          rows.findIndex((row) => row.pid === 10),
+          1,
+        )
+        rows.push({ pid: 12, ppid: 11, pgid: 12, sid: 10, start: '12' })
+        alive.add(12)
       }
+      if (group === 12 && signal === 'SIGKILL') setTimeout(() => alive.delete(12), 20)
+    }),
+  )
+  const stopping = stopTree(10, {
+    leader: leaderOf(10, { exitCode: null, signalCode: null }),
+    table: () => rows,
+    grace: 50,
+    clock,
+  })
+  await vi.advanceTimersByTimeAsync(500)
+  await expect(stopping).resolves.toBe(true)
+  expect(attempts).toContainEqual({ group: 12, signal: 'SIGKILL' })
+  expect(alive.has(12)).toBe(false)
+})
+
+it('stops a worker that starts in the session after its parent exits', async () => {
+  vi.useFakeTimers()
+  const rows: ProcessRow[] = [
+    { pid: 10, ppid: 1, pgid: 10, sid: 10, start: '10' },
+    { pid: 11, ppid: 10, pgid: 11, sid: 10, start: '11' },
+  ]
+  const alive = new Set([10, 11])
+  const attempts: Signal[] = []
+  vi.spyOn(process, 'kill').mockImplementation(
+    recorder(alive, attempts, ({ group, signal }) => {
+      if (signal !== 'SIGTERM') return
+      if (group === 10) {
+        // The wrapper exits on TERM; its handler leaves a worker in the session, with the handler row still seen.
+        alive.delete(10)
+        alive.delete(11)
+        rows.splice(
+          rows.findIndex((row) => row.pid === 10),
+          1,
+        )
+        rows.splice(rows.findIndex((row) => row.pid === 11), 1, {
+          pid: 11,
+          ppid: 1,
+          pgid: 11,
+          sid: 10,
+          start: '11',
+        })
+        rows.push({ pid: 12, ppid: 11, pgid: 12, sid: 10, start: '12' })
+        alive.add(12)
+      }
+      if (group === 12) setTimeout(() => alive.delete(12), 20)
     }),
   )
   const stopping = stopTree(10, {
@@ -594,24 +644,30 @@ it('stops a worker that starts in the session after its parent exits', async () 
   })
   await vi.advanceTimersByTimeAsync(200)
   await expect(stopping).resolves.toBe(true)
-  expect(attempts).toContainEqual({ group: 11, signal: 'SIGTERM' })
-  expect(alive.has(11)).toBe(false)
+  expect(attempts).toContainEqual({ group: 12, signal: 'SIGTERM' })
+  expect(alive.has(12)).toBe(false)
 })
 
 it('stops a worker found by the re-scan that ignores SIGTERM', async () => {
   vi.useFakeTimers()
-  const rows: ProcessRow[] = [{ pid: 10, ppid: 1, pgid: 10, sid: 10 }]
-  const alive = new Set([10])
+  const rows: ProcessRow[] = [
+    { pid: 10, ppid: 1, pgid: 10, sid: 10, start: '10' },
+    { pid: 11, ppid: 10, pgid: 11, sid: 10, start: '11' },
+  ]
+  const alive = new Set([10, 11])
   const attempts: Signal[] = []
   vi.spyOn(process, 'kill').mockImplementation(
     recorder(alive, attempts, ({ group, signal }) => {
-      if (group === 10 && signal === 'SIGTERM') {
-        alive.delete(10)
-        rows.splice(0, rows.length, { pid: 11, ppid: 1, pgid: 11, sid: 10 })
-        alive.add(11)
-      } else if (signal === 'SIGKILL') {
-        setTimeout(() => alive.delete(group), 20)
+      if (group === 11 && signal === 'SIGTERM') {
+        alive.delete(11)
+        rows.splice(
+          rows.findIndex((row) => row.pid === 11),
+          1,
+          { pid: 12, ppid: 10, pgid: 12, sid: 10, start: '12' },
+        )
+        alive.add(12)
       }
+      if (signal === 'SIGKILL') setTimeout(() => alive.delete(group), 20)
     }),
   )
   const stopping = stopTree(10, {
@@ -622,11 +678,11 @@ it('stops a worker found by the re-scan that ignores SIGTERM', async () => {
   })
   await vi.advanceTimersByTimeAsync(500)
   await expect(stopping).resolves.toBe(true)
-  expect(attempts).toContainEqual({ group: 11, signal: 'SIGKILL' })
-  expect(alive.has(11)).toBe(false)
+  expect(attempts).toContainEqual({ group: 12, signal: 'SIGKILL' })
+  expect(alive.has(12)).toBe(false)
 })
 
-it('does not accept a root row from another session', async () => {
+it('does not accept an unverified session when the root row is from another session', async () => {
   vi.useFakeTimers()
   const rows: ProcessRow[] = [
     { pid: 10, ppid: 1, pgid: 10, sid: 99 },
@@ -644,9 +700,71 @@ it('does not accept a root row from another session', async () => {
     clock,
   })
   await vi.advanceTimersByTimeAsync(200)
-  await expect(stopping).resolves.toBe(true)
-  expect(attempts.map((item) => item.group)).toEqual([11])
+  await expect(stopping).resolves.toBe(false)
+  expect(attempts).toEqual([])
   expect(alive.has(10)).toBe(true)
+  expect(alive.has(11)).toBe(true)
+})
+
+it('does not accept a new session that reuses the session id while the descendant lives', async () => {
+  vi.useFakeTimers()
+  const rows: ProcessRow[] = [
+    { pid: 10, ppid: 1, pgid: 10, sid: 10, start: '10' },
+    { pid: 11, ppid: 10, pgid: 11, sid: 11, start: '11' },
+  ]
+  const alive = new Set([10, 11])
+  const attempts: Signal[] = []
+  vi.spyOn(process, 'kill').mockImplementation(
+    recorder(alive, attempts, ({ group, signal }) => {
+      if (group === 10 && signal === 'SIGTERM') {
+        // The wrapper session ends; another process takes the old session id while descendant 11 lives.
+        alive.delete(10)
+        rows.splice(
+          rows.findIndex((row) => row.pid === 10),
+          1,
+          { pid: 20, ppid: 1, pgid: 20, sid: 10, start: '20' },
+        )
+        alive.add(20)
+      }
+      if (group === 11 && signal === 'SIGKILL') setTimeout(() => alive.delete(11), 20)
+    }),
+  )
+  const stopping = stopTree(10, {
+    leader: leaderOf(10, { exitCode: null, signalCode: null }),
+    table: () => rows,
+    grace: 50,
+    clock,
+  })
+  await vi.advanceTimersByTimeAsync(500)
+  await expect(stopping).resolves.toBe(true)
+  expect(attempts.filter((item) => item.signal === 'SIGKILL')).toEqual([
+    { group: 11, signal: 'SIGKILL' },
+  ])
+  expect(alive.has(20)).toBe(true)
+})
+
+it('keeps the root pid when the table has no row for it on the first scan', async () => {
+  vi.useFakeTimers()
+  const alive = new Set([10])
+  const attempts: Signal[] = []
+  vi.spyOn(process, 'kill').mockImplementation(
+    recorder(alive, attempts, ({ group, signal }) => {
+      if (signal === 'SIGKILL') setTimeout(() => alive.delete(group), 20)
+    }),
+  )
+  let scans = 0
+  const stopping = stopTree(10, {
+    leader: leaderOf(10, { exitCode: null, signalCode: null }),
+    table: () => {
+      scans++
+      return scans === 1 ? [] : [{ pid: 10, ppid: 1, pgid: 10, start: 'a' }]
+    },
+    grace: 0,
+    clock,
+  })
+  await vi.advanceTimersByTimeAsync(300)
+  await expect(stopping).resolves.toBe(true)
+  expect(attempts).toContainEqual({ group: 10, signal: 'SIGTERM' })
 })
 
 it('does not accept a root row with another start time when the first scan missed it', async () => {

@@ -33,9 +33,9 @@ it('adopts a running script command in the next server process after the first o
         trigger: { kind: 'schedule', every: '1d' },
         action: {
           kind: 'script',
-          // The wait is bounded, and the test releases it from the checkpoint below.
+          // The wait is bounded and the test releases it from the checkpoint below. Expiry has its own result.
           command:
-            'echo started; i=0; while [ ! -e "$AUTOMATION_STATE/go" ] && [ "$i" -lt 75 ]; do sleep 0.2; i=$((i+1)); done; echo done; exit 5',
+            'echo started; i=0; while [ ! -e "$AUTOMATION_STATE/go" ] && [ "$i" -lt 350 ]; do sleep 0.2; i=$((i+1)); done; if [ -e "$AUTOMATION_STATE/go" ]; then echo done; exit 5; else echo expired; exit 9; fi',
         },
       },
     })
@@ -43,8 +43,8 @@ it('adopts a running script command in the next server process after the first o
     const id = created.data.result.id as string
     const state = join(automations, id, 'state')
     release = async () => {
-      await mkdir(state, { recursive: true }).catch(() => undefined)
-      await writeFile(join(state, 'go'), '').catch(() => undefined)
+      await mkdir(state, { recursive: true })
+      await writeFile(join(state, 'go'), '')
     }
     const ran = await post(url, '/api/extensions/automations/actions/run', { args: { id } })
     expect(ran.status).toBe(200)
@@ -89,6 +89,6 @@ it('adopts a running script command in the next server process after the first o
     expect(last.output).toContain('done')
   } finally {
     // Release the bounded command even when a check failed before its checkpoint.
-    await release()
+    await release().catch(() => undefined)
   }
 }, 120_000)

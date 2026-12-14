@@ -64,6 +64,8 @@ export function processTable(): ProcessRow[] {
     return rows
   }
   const rows: ProcessRow[] = []
+  // The start time shares the format of `identify` (boot id and ticks), so a verified start time matches the table.
+  const boot = readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim()
   for (const name of readdirSync('/proc')) {
     if (!/^\d+$/.test(name)) continue
     let stat: string
@@ -81,7 +83,13 @@ export function processTable(): ProcessRow[] {
     const sid = Number(rest[3])
     const start = rest[19]
     if (Number.isFinite(ppid) && Number.isFinite(pgid) && Number.isFinite(sid))
-      rows.push({ pid: Number(name), ppid, pgid, sid, ...(start ? { start } : {}) })
+      rows.push({
+        pid: Number(name),
+        ppid,
+        pgid,
+        sid,
+        ...(start ? { start: `${boot}:${start}` } : {}),
+      })
   }
   return rows
 }
@@ -414,24 +422,27 @@ export async function stopTree(
     }
     const current = new Map(rows.map((row) => [row.pid, row]))
     const anchored = (row: ProcessRow) => {
-      if (row.sid === pid) return true
       if (row.pid === pid) {
-        if (row.sid !== undefined) return false
+        if (row.sid !== undefined && row.sid !== pid) return false
         return !rootKnown || row.start === rootStart
       }
       const known = members.get(row.pid)
       return known !== undefined && row.start === known
     }
     const oursPids = new Set<number>()
+    let session = false
     let grew = true
     while (grew) {
       grew = false
       for (const row of rows) {
         if (oursPids.has(row.pid)) continue
         const parent = current.get(row.ppid)
-        if (!anchored(row) && !(parent && oursPids.has(parent.pid))) continue
+        const oursRow =
+          anchored(row) || (parent !== undefined && oursPids.has(parent.pid)) || (session && row.sid === pid)
+        if (!oursRow) continue
         oursPids.add(row.pid)
         members.set(row.pid, row.start)
+        if (row.sid === pid) session = true
         grew = true
       }
     }
