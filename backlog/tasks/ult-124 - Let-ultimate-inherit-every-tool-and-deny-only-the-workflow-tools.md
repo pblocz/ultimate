@@ -4,7 +4,7 @@ title: Let @ultimate inherit every tool and deny only the workflow tools
 status: In progress
 assignee: []
 created_date: '2026-12-14T12:30:34Z'
-updated_date: '2026-12-14T14:20:35Z'
+updated_date: '2026-12-14T14:20:58Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -135,6 +135,8 @@ Review follow-up, #215269, range 8f46f37d2..471c8821a: APPROVED, no blocking fin
 - [P3] The server docs still named only `deferredTools` for a definition without a `tools` list, `docs/extensions/server.md:16-17`: fixed in b89c3abcb. The redundant sentence is deleted; the paragraph names `deferredTools`, `tools` when it has that list, and an overlay's `addTools` or `deferredTools`.
 
 Final rounds: #215269 approved f2fa1e333..471c8821a after the second follow-up, and the last commit b89c3abcb only removes the redundant doc sentence. Evidence in the commit messages: 119 fast tests and `pnpm check` pass; mutation 8 killed, 0 survived, 0 without coverage on `lib/agents.ts:765-768`, with 0 survivors on the other changed lines.
+
+Review follow-up, #215269, range 471c8821a..b89c3abcb: APPROVED. Total reviewed: f2fa1e333..b89c3abcb, which is the submitted tip. The [P3] finding of the previous round is fixed in b89c3abcb; no blocking or non-blocking findings remain, and no unapproved decisions appeared.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
