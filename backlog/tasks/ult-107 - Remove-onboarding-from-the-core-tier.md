@@ -4,7 +4,7 @@ title: Remove onboarding from the core tier
 status: In progress
 assignee: []
 created_date: '2026-12-13T12:22:59Z'
-updated_date: '2026-12-14T22:21:44Z'
+updated_date: '2026-12-14T22:28:01Z'
 labels: []
 milestone: m-7
 dependencies:
@@ -183,6 +183,15 @@ Review follow-up, #231013, range b85e2d152..04890023f: APPROVED
 Review follow-up, #231013, range 04890023f..5e445552b: APPROVED
 - [P3] fixed in 5e445552b
 Whole reviewed range: fe4444d55..5e445552b. No P0 to P2 finding remains.
+
+Landing failure and scope change: the first submit of 5e445552b failed `pnpm check` formatting in `docs/testing.md` and `test/contract-text.test.ts`, two files ULT-130 landed on main and ULT-107 did not change. `pnpm check` runs on the merged tree, so it blocked the landing.
+user decision: fix the formatting of `docs/testing.md` and `test/contract-text.test.ts` in ULT-107 (question card 1a). Commit a16ba4079 applies `vp check --fix` to those two files only, with no content change. This adds two files outside the task's Files list, with the user's approval.
+
+Review follow-up, #231013, range 5e445552b..a16ba4079: APPROVED
+- No findings. The range only formats the two files above.
+Whole reviewed range: fe4444d55..a16ba4079, approved at a16ba4079.
+
+Checks at a16ba4079: `pnpm check` passed (vp check, deps, pi-upstream); `pnpm test --run test/contract-text.test.ts` 4 tests passed. Earlier at 5e445552b: `pnpm test --run extensions/onboarding/` 4 files, 12 tests passed.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
