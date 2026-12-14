@@ -10,6 +10,8 @@ import type { Message } from '@ultimate/ext/messages/refs.ts'
 
 const state = vi.hoisted(() => ({
   log: undefined as { messages: Message[] } | undefined,
+  /** The notices document, read apart from the log: `undefined` until it arrives. */
+  open: undefined as { items: { key: string }[] } | undefined,
   deps: undefined as unknown[] | undefined,
 }))
 
@@ -40,7 +42,8 @@ vi.mock('@/sdk', () => ({
   PhonePaletteButton: () => null,
   provide: () => ({}),
   Sidebar: () => null,
-  useDocOf: () => state.log,
+  useDocOf: (_conversation: number, ref: { kind: string }) =>
+    ref.kind === 'messages' ? state.log : state.open,
   useEvent: () => {},
   useNow: () => 0,
   useUltimate: () => ({}),
@@ -81,6 +84,7 @@ const ask = (id: number, fields: Partial<Message> = {}): Message => ({
 
 afterEach(() => {
   state.log = undefined
+  state.open = undefined
   state.deps = undefined
   vi.unstubAllGlobals()
 })
@@ -105,14 +109,22 @@ it('shows the waiting count on the app icon with the Inbox closed, and clears it
   draw()
   expect(icon.setAppBadge).not.toHaveBeenCalled()
   expect(icon.clearAppBadge).not.toHaveBeenCalled()
+  // A page that loads the messages before the alerts keeps the icon as it was: an alert may still arrive.
+  state.log = { messages: [] }
+  draw()
+  expect(icon.clearAppBadge).not.toHaveBeenCalled()
+  state.open = { items: [] }
   state.log = { messages: [ask(1), ask(2), ask(3, { state: 'answered' })] }
   draw()
   expect(icon.setAppBadge).toHaveBeenLastCalledWith(2)
-  // Answering one of two: the icon counts the one that waits.
-  state.log = { messages: [ask(1, { state: 'answered' }), ask(2), ask(3, { state: 'answered' })] }
+  // An alert alone counts too: the badge is the sidebar row's count, not only the questions'.
+  state.log = { messages: [ask(1, { state: 'answered' }), ask(2, { state: 'answered' })] }
+  state.open = { items: [{ key: 'notice:1' }] }
   draw()
   expect(icon.setAppBadge).toHaveBeenLastCalledWith(1)
+  // Answering one of two: the icon counts the one that waits.
   state.log = { messages: [ask(1, { state: 'answered' }), ask(2, { state: 'answered' })] }
+  state.open = { items: [] }
   draw()
   expect(icon.clearAppBadge).toHaveBeenCalledOnce()
 })
