@@ -53,22 +53,18 @@ const previewer: ExtensionRecord = {
   },
 }
 
-const render = (name: string, args: ToolCallView['args']) =>
+const render = (
+  name: string,
+  args: ToolCallView['args'],
+  status: ToolCallView['status'] = 'done',
+) =>
   renderToStaticMarkup(
     createElement(tools[name] as never, {
-      call: {
-        id: 'c1',
-        name,
-        args,
-        status: 'done',
-        output: 'one\ntwo\n',
-        images: [],
-        diagnostics: [],
-      },
+      call: { id: 'c1', name, args, status, output: 'one\ntwo\n', images: [], diagnostics: [] },
     }),
   )
 
-/** The card's header row: a toggle, then the path's own control, then a toggle with the facts and the chevron. */
+/** The card's header row: a toggle, then the path's own control, then a toggle with the rest of the row. */
 const TOGGLE = /data-slot="collapsible-trigger"[^>]*>(?:(?!<\/button>)[\s\S])*/
 
 it('shows the path as a control of its own on the read, write and edit cards', () => {
@@ -90,15 +86,64 @@ it('shows the path as a control of its own on the read, write and edit cards', (
     expect(html).toContain(fact)
     // A button cannot hold another button: the control never sits inside a toggle.
     expect(html).not.toMatch(new RegExp(`${TOGGLE.source}data-preview`))
+    // The rest of the row still folds the card: two toggles, and the facts sit in the second one.
+    expect(html.match(/data-slot="collapsible-trigger"/g)).toHaveLength(2)
+    expect(html).toMatch(new RegExp(`${TOGGLE.source}${fact.replace(/[+]/g, '\\+')}`))
   }
+})
+
+it('keeps the range of a read beside the path, in the row', () => {
+  state.records = [previewer]
+  const html = render('read', { path: '/repo/src/a.ts', limit: 3, offset: 2 })
+  expect(html).toContain('data-preview="/repo/src/a.ts"')
+  expect(html).toContain(':2-4')
+  // The range is not part of the path control: a click on it folds the card instead.
+  expect(html).not.toMatch(new RegExp('data-preview="[^"]*"[^>]*>(?:(?!</button>)[\\s\\S])*:2-4'))
+})
+
+it('shows the skill a read loads beside the path, both as controls of the row', () => {
+  state.records = [previewer]
+  state.seen = []
+  // A skill read with a range shows the skill and the path, and never the range the tool asked for.
+  const html = render('read', { path: '/repo/src/branch-work/SKILL.md', limit: 3, offset: 2 })
+  expect(state.seen).toEqual([{ path: '/repo/src/branch-work/SKILL.md', label: 'SKILL.md' }])
+  expect(html).toContain('>skill<')
+  expect(html).toContain('>branch-work<')
+  expect(html).toContain('data-preview="/repo/src/branch-work/SKILL.md"')
+  expect(html).not.toContain(':2-4')
 })
 
 it('keeps the header it has today while no extension previews a file', () => {
   state.records = []
-  const html = render('read', { path: '/repo/src/a.ts' })
-  expect(html).not.toContain('data-preview')
-  // The path stays inside the one toggle, with the name and the facts.
-  expect(html).toMatch(new RegExp(`${TOGGLE.source}a\\.ts`))
-  expect(html).toContain('>read<')
-  expect(html).toContain('2 lines')
+  // A read: its path and its range in the one toggle.
+  const read = render('read', { path: '/repo/src/a.ts', limit: 3, offset: 2 })
+  expect(read).not.toContain('data-preview')
+  expect(read.match(/data-slot="collapsible-trigger"/g)).toHaveLength(1)
+  expect(read).toMatch(new RegExp(`${TOGGLE.source}a\\.ts`))
+  expect(read).toContain(':2-4')
+  expect(read).toContain('>read<')
+  expect(read).toContain('2 lines')
+
+  // A skill read: the skill in brand before its path, with no range.
+  const skill = render('read', { path: '/repo/src/branch-work/SKILL.md', limit: 3 })
+  expect(skill).toContain('text-brand')
+  expect(skill).toContain(' · SKILL.md')
+  expect(skill).not.toContain(':1-3')
+
+  // A write and an edit: the name, the path and the facts in one toggle.
+  for (const name of ['write', 'edit']) {
+    const html = render(name, { path: '/repo/src/a.ts', content: 'one\ntwo\n' })
+    expect(html).not.toContain('data-preview')
+    expect(html).toMatch(new RegExp(`${TOGGLE.source}a\\.ts`))
+    expect(html).toContain(`>${name}<`)
+  }
+  expect(
+    render('edit', { path: '/repo/src/a.ts', edits: [{ oldText: 'a', newText: 'b' }] }),
+  ).toContain('+1')
+})
+
+it('keeps the shimmering verb of a file card that has no path yet', () => {
+  state.records = []
+  for (const name of ['write', 'edit'])
+    expect(render(name, {}, 'streaming')).toContain(`${name === 'write' ? 'writing' : 'editing'}…`)
 })

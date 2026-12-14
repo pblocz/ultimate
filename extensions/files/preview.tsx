@@ -1,11 +1,11 @@
 /** The preview of a file: the path on a tool card and a path in a message open it, and the dialog shows the file. */
 import { CheckIcon, CopyIcon, FileTextIcon, XIcon } from 'lucide-react'
-import { useState } from 'react'
-import type { ReactNode } from 'react'
+import { useRef, useState } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { CodeBlock, languageFromPath } from '@/components/ai/code-block'
 import { Shimmer } from '@/components/ai/shimmer'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { formatBytes, useAction, useCopy } from '@/sdk'
+import { errorMessage, formatBytes, useAction, useCopy } from '@/sdk'
 import { isFilePath } from './path.ts'
 import { ReadAction } from './refs.ts'
 
@@ -34,9 +34,11 @@ export function PreviewPanel({
   shown?: string
   onClose: () => void
 }) {
-  const read = useAction(ReadAction, { path }).data
+  const read = useAction(ReadAction, { path })
+  const value = read.data
   const { copied, copy } = useCopy()
-  const text = read && (read.state === 'text' || read.state === 'cut') ? read.text : undefined
+  const text = value && (value.state === 'text' || value.state === 'cut') ? value.text : undefined
+  const cut = value?.state === 'cut'
   return (
     <div className="flex min-h-0 flex-col">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border/80 px-3 py-2 text-[12px]">
@@ -47,20 +49,20 @@ export function PreviewPanel({
         {text !== undefined && (
           <span className="shrink-0 text-muted-foreground tabular-nums">
             {lines(lineCount(text))}
-            {read?.state === 'cut' ? '+' : ''}
+            {cut ? '+' : ''}
           </span>
         )}
-        {read && read.state !== 'missing' && (
+        {value && value.state !== 'missing' && (
           <span className="shrink-0 text-muted-foreground tabular-nums">
-            {formatBytes(read.size)}
+            {formatBytes(value.size)}
           </span>
         )}
         {text !== undefined && (
           <button
-            aria-label="Copy the file"
+            aria-label={cut ? 'Copy the preview' : 'Copy the file'}
             className={CONTROL}
             onClick={() => copy(text)}
-            title="Copy the whole file"
+            title={cut ? 'Copy the 256 KB the preview shows' : 'Copy the whole file'}
             type="button"
           >
             {copied ? (
@@ -81,24 +83,30 @@ export function PreviewPanel({
         </button>
       </div>
       <div className="min-h-0 overflow-auto">
-        {!read ? (
-          <div className="px-3 py-2">
-            <Shimmer>reading the file…</Shimmer>
-          </div>
-        ) : read.state === 'missing' ? (
+        {!value ? (
+          read.error ? (
+            <p className="px-3 py-2 text-muted-foreground">
+              {`Could not read ${shown} · ${errorMessage(read.error)}`}
+            </p>
+          ) : (
+            <div className="px-3 py-2">
+              <Shimmer>reading the file…</Shimmer>
+            </div>
+          )
+        ) : value.state === 'missing' ? (
           <p className="px-3 py-2 text-muted-foreground">{`No file at ${shown}`}</p>
-        ) : read.state === 'binary' ? (
-          <p className="px-3 py-2 text-muted-foreground">{`Not a text file · ${formatBytes(read.size)}`}</p>
+        ) : value.state === 'binary' ? (
+          <p className="px-3 py-2 text-muted-foreground">{`Not a text file · ${formatBytes(value.size)}`}</p>
         ) : (
           <>
-            {read.state === 'cut' && (
+            {value.state === 'cut' && (
               <p className="border-b border-border/80 px-3 py-1.5 text-[11px] text-muted-foreground">
-                {`Showing the first 256 KB of ${formatBytes(read.size)}`}
+                {`Showing the first 256 KB of ${formatBytes(value.size)}`}
               </p>
             )}
             <CodeBlock
               className="rounded-none border-none"
-              code={read.text}
+              code={value.text}
               language={languageFromPath(path)}
               showLineNumbers
             />
@@ -109,14 +117,20 @@ export function PreviewPanel({
   )
 }
 
-/** The preview of `path` over the conversation: Escape, a click outside it and its close control leave it. */
+/**
+ * The preview of `path` over the conversation: Escape, a click outside it and its close control leave it, and focus
+ * goes back to the control that opened it.
+ */
 export function PreviewDialog({
   path,
   shown,
+  opener,
   onClose,
 }: {
   path: string
   shown?: string
+  /** The control the dialog opened from, which takes the focus again when the dialog closes. */
+  opener?: RefObject<HTMLButtonElement | null>
   onClose: () => void
 }) {
   return (
@@ -128,6 +142,10 @@ export function PreviewDialog({
     >
       <DialogContent
         className="flex max-h-[85vh] w-[94vw] flex-col gap-0 overflow-hidden p-0 sm:w-[80vw] sm:max-w-[72rem]"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          opener?.current?.focus()
+        }}
         showCloseButton={false}
       >
         <DialogTitle className="sr-only">{path}</DialogTitle>
@@ -141,17 +159,21 @@ export function PreviewDialog({
 /** The path of a tool card as a control of its own: a click opens its preview and leaves the card as it is. */
 export function PathControl({ path, label }: { path: string; label: string }) {
   const [open, setOpen] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
   return (
     <>
       <button
         className="min-w-0 cursor-pointer truncate rounded-sm font-mono text-muted-foreground outline-none hover:text-foreground hover:underline hover:decoration-dotted hover:underline-offset-2 focus-visible:ring-1 focus-visible:ring-ring"
         onClick={() => setOpen(true)}
+        ref={button}
         title={`Preview ${path}`}
         type="button"
       >
         {label}
       </button>
-      {open && <PreviewDialog onClose={() => setOpen(false)} path={path} shown={label} />}
+      {open && (
+        <PreviewDialog onClose={() => setOpen(false)} opener={button} path={path} shown={label} />
+      )}
     </>
   )
 }
@@ -162,6 +184,7 @@ export function PathControl({ path, label }: { path: string; label: string }) {
  */
 export function PathInlineCode({ code, core }: { code: string; core: ReactNode }) {
   const [open, setOpen] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
   if (!isFilePath(code)) return core
   return (
     <>
@@ -169,12 +192,13 @@ export function PathInlineCode({ code, core }: { code: string; core: ReactNode }
         className="inline cursor-pointer rounded-sm underline decoration-dotted underline-offset-2 outline-none hover:decoration-solid focus-visible:ring-1 focus-visible:ring-ring"
         data-file-path={code}
         onClick={() => setOpen(true)}
+        ref={button}
         title={`Preview ${code}`}
         type="button"
       >
         {core}
       </button>
-      {open && <PreviewDialog onClose={() => setOpen(false)} path={code} />}
+      {open && <PreviewDialog onClose={() => setOpen(false)} opener={button} path={code} />}
     </>
   )
 }

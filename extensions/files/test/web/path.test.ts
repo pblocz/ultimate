@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import { isFilePath } from '../../path.ts'
@@ -47,10 +47,8 @@ it('names a file only for a span shaped like a path', () => {
     expect(isFilePath(other)).toBe(false)
 })
 
-const renderCode = (text: string) =>
-  renderToStaticMarkup(
-    createElement(PathInlineCode, { code: text, core: createElement('code', null, text) }),
-  )
+const renderCode = (text: string, core: ReactNode = createElement('code', null, text)) =>
+  renderToStaticMarkup(createElement(PathInlineCode, { code: text, core }))
 
 it('makes a path-shaped code span a file path, and leaves every other span its code', () => {
   const path = renderCode('web/src/a.ts')
@@ -58,8 +56,10 @@ it('makes a path-shaped code span a file path, and leaves every other span its c
   // The span keeps the code it was written with, underlined with dots as a clickable path.
   expect(path).toContain('<code>web/src/a.ts</code>')
   expect(path).toContain('decoration-dotted')
-  for (const other of ['application/json', 'ULT-19'])
-    expect(renderCode(other)).toBe(`<code>${other}</code>`)
+  expect(renderCode('application/json')).toBe('<code>application/json</code>')
+  // A task ID keeps the chip the earlier renderer drew for it.
+  const chip = createElement('a', { 'data-task-mention': 'ULT-19', href: 'ULT-19' }, 'ULT-19')
+  expect(renderCode('ULT-19', chip)).toBe(renderToStaticMarkup(chip))
 })
 
 it('fills the coding-tools point with the control of a card, and renders paths in messages', () => {

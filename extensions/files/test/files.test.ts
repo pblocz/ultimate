@@ -1,11 +1,15 @@
-import { mkdir, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import { MAX_BYTES } from '../limits.ts'
-import { absolutePath, actions } from '../server.ts'
+import { absolutePath, actions, answer } from '../server.ts'
+import type { Opened } from '../server.ts'
 import type { JsonValue } from '@earendil-works/chord/json'
 import type { ActionContext } from '@ultimate/server/actions.ts'
 import { removeTemp, temp } from '@ultimate/test/helpers.ts'
+
+/** The cap the task fixes: a longer text shows its first 256 KB. */
+const CAP = 262_144
 
 const cleanup: string[] = []
 afterEach(async () => {
@@ -81,6 +85,15 @@ it('says why it has no text: the file is gone, or its bytes are not text', async
   // A folder is no file to preview.
   expect(await actions.read({ path: 'src' }, ctx)).toMatchObject({ state: 'missing' })
 
+  // A file the process may not read is no file to preview either.
+  const locked = join(base, 'src/locked.ts')
+  await writeFile(locked, 'one\n')
+  await chmod(locked, 0o000)
+  expect(await actions.read({ path: 'src/locked.ts' }, ctx)).toMatchObject({ state: 'missing' })
+
+  // Any other refusal of the open is not swallowed: a path with a NUL byte in it cannot be opened.
+  await expect(actions.read({ path: 'src/a\u0000b.ts' }, ctx)).rejects.toThrow(/null bytes/)
+
   const picture = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0xff])
   await writeFile(join(base, 'src/shot.png'), picture)
   expect(await actions.read({ path: 'src/shot.png' }, ctx)).toEqual({
@@ -101,16 +114,17 @@ it('says why it has no text: the file is gone, or its bytes are not text', async
 })
 
 it('returns the first 256 KB of a longer text, as cut, with its full size', async () => {
+  expect(MAX_BYTES).toBe(CAP)
   const base = await root('one\n')
   const ctx = context(base, 7)
-  const first = 'a'.repeat(MAX_BYTES)
+  const first = 'a'.repeat(CAP)
   await writeFile(join(base, 'src/big.txt'), `${first}${'z'.repeat(1000)}`)
 
   const read = await actions.read({ path: 'src/big.txt' }, ctx)
 
-  expect(read).toMatchObject({ state: 'cut', size: MAX_BYTES + 1000 })
+  expect(read).toMatchObject({ state: 'cut', size: CAP + 1000 })
   expect(read.state === 'cut' && read.text).toBe(first)
-  expect(read.state === 'cut' && read.text.length).toBe(MAX_BYTES)
+  expect(read.state === 'cut' && read.text.length).toBe(CAP)
 
   // A text of exactly the cap is whole, not cut.
   await writeFile(join(base, 'src/exact.txt'), first)
@@ -118,16 +132,93 @@ it('returns the first 256 KB of a longer text, as cut, with its full size', asyn
     state: 'text',
     path: 'src/exact.txt',
     text: first,
-    size: MAX_BYTES,
+    size: CAP,
   })
 
   // A cut that splits a character returns the text before it, not the character's first bytes.
-  const head = 'a'.repeat(MAX_BYTES - 2)
+  const head = 'a'.repeat(CAP - 2)
   await writeFile(join(base, 'src/split.txt'), `${head}€`)
   expect(await actions.read({ path: 'src/split.txt' }, ctx)).toMatchObject({
     state: 'cut',
     text: head,
   })
+
+  // A byte that is not UTF-8 at the cut keeps the file not text, though three bytes could fall off its end.
+  const broken = Buffer.concat([
+    Buffer.alloc(CAP - 1, 0x61),
+    Buffer.from([0xff]),
+    Buffer.from('tail'),
+  ])
+  await writeFile(join(base, 'src/broken.txt'), broken)
+  expect(await actions.read({ path: 'src/broken.txt' }, ctx)).toMatchObject({ state: 'binary' })
+})
+
+/** A file the answer reads through: its bytes, the type and size it reports, and whether it was closed. */
+function opened(bytes: Buffer, options: { isFile?: boolean; size?: number } = {}) {
+  const state = { closed: false }
+  const file = {
+    handle: {
+      read: async (buffer: Buffer, offset: number, length: number) => {
+        const count = Math.min(length, bytes.length)
+        bytes.copy(buffer, offset, 0, count)
+        return { buffer, bytesRead: count }
+      },
+      stat: async () => ({
+        isFile: () => options.isFile ?? true,
+        size: options.size ?? bytes.length,
+      }),
+      close: async () => {
+        state.closed = true
+      },
+    },
+  } as unknown as Opened
+  return { file, state }
+}
+
+it('cuts a character only where the cut splits it', async () => {
+  const base = await root('one\n')
+  const ctx = context(base, 7)
+  // The text, then a character of each UTF-8 length the cut can land in, at each byte it can include.
+  const cases: [string, string][] = [
+    ['a'.repeat(CAP - 1), '¢'],
+    ['a'.repeat(CAP - 2), '\u0800'],
+    ['a'.repeat(CAP - 3), '😀'],
+    ['a'.repeat(CAP - 1), '😀'],
+    ['a'.repeat(CAP - 2), '\u{10000}'],
+    ['a'.repeat(CAP - 2), '\u{10FFFF}'],
+    ['a'.repeat(CAP - 2), '¢'],
+  ]
+  for (const [head, character] of cases) {
+    const whole = head + character
+    await writeFile(join(base, 'src/cut.txt'), Buffer.from(`${whole}tail`))
+    const read = await actions.read({ path: 'src/cut.txt' }, ctx)
+    expect(read).toMatchObject({ state: 'cut' })
+    const expected = Buffer.byteLength(whole) <= CAP ? whole : head
+    expect([head, character, read.state === 'cut' && read.text]).toEqual([
+      head,
+      character,
+      expected,
+    ])
+  }
+})
+
+it('closes the file it read, also when it has no text to answer', async () => {
+  const text = opened(Buffer.from('one\n'))
+  expect(await answer(text.file, 'a.ts')).toEqual({
+    state: 'text',
+    path: 'a.ts',
+    text: 'one\n',
+    size: 4,
+  })
+  expect(text.state.closed).toBe(true)
+
+  const folder = opened(Buffer.alloc(0), { isFile: false })
+  expect(await answer(folder.file, 'src')).toEqual({ state: 'missing', path: 'src' })
+  expect(folder.state.closed).toBe(true)
+
+  const binary = opened(Buffer.from([0xff]))
+  expect(await answer(binary.file, 'b.bin')).toMatchObject({ state: 'binary' })
+  expect(binary.state.closed).toBe(true)
 })
 
 it('refuses an argument that does not name a path', async () => {

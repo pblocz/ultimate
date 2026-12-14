@@ -12,15 +12,19 @@ File previews: a path in a message, or the path of a read, write or edit tool ca
   card keeps the header it has.
 - **The read.** The user-only action `read { path }` (`refs.ts`) answers `{ state: 'text' | 'cut', path, text, size }`,
   `{ state: 'missing', path }` or `{ state: 'binary', path, size }`. A relative path resolves against the shown
-  conversation's working directory; an absolute path and one that starts with `~/` are read as written. It is
-  user-only because a person clicks a path and the card shows what its own call read; no agent tool reaches it. It
-  reads any path the agent can read, because the reader may click a path outside the conversation's folder.
+  conversation's working directory, or the project's when the call names a conversation the harness does not list; an
+  absolute path and one that starts with `~/` are read as written. It is user-only because a person clicks a path and
+  the card shows what its own call read; no agent tool reaches it. It reads any path the agent can read, because the
+  reader may click a path outside the conversation's folder. A path with no readable file, a folder, and a file that
+  went away before it opened all answer `missing`; any other failure rejects, and the dialog says it could not read the
+  file.
 - **Text by content, not by name.** The bytes decide: a NUL byte, or bytes that are not UTF-8, mean a file that is not
   text, whatever its extension. So a text file with an unknown or absent extension opens, and a picture, an archive or
-  a PDF answers `Not a text file` with its size.
+  a PDF answers `Not a text file` with its size. A file in another encoding, such as UTF-16, is not text here.
 - **The dialog.** The path, its line count and size, a copy control, and the text with line numbers, colored by the
-  file's extension. A file above 256 KB (`limits.ts`) shows its first 256 KB with a note that names its full size. A
-  click outside the dialog and Escape close it.
+  file's extension. A file above 256 KB (`limits.ts`) shows its first 256 KB with a note that names its full size, and
+  its copy control copies that first 256 KB, named `Copy the preview`; text within the cap copies whole. A click
+  outside the dialog and Escape close it, and the control that opened it takes the focus again.
 - **A code span names a file** (`path.ts`) when it holds no space, a `/`, and a last segment with a `.`, or when it
   starts with `/` or `~/`. Every such span looks clickable, so the reader learns on the click whether the file is
   there and is text.

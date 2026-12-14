@@ -75,12 +75,14 @@ function Read({ call }: { call: ToolCallView }) {
   return (
     <Tool defaultOpen={failed || !!image}>
       <FileHeader
-        after={range ? <span className="text-muted-foreground/60">{range}</span> : undefined}
+        after={
+          !skill && range ? <span className="text-muted-foreground/60">{range}</span> : undefined
+        }
         before={
           skill ? (
             <>
               <span className="text-brand">{skill}</span>
-              <span className="text-muted-foreground/60">·</span>
+              <span className="text-muted-foreground/60"> ·</span>
             </>
           ) : undefined
         }
@@ -93,7 +95,19 @@ function Read({ call }: { call: ToolCallView }) {
         name={skill ? 'skill' : 'read'}
         path={path}
         state={call.status}
-        verb="reading"
+        title={
+          skill ? (
+            <>
+              <span className="text-brand">{skill}</span>
+              <span className="text-muted-foreground/60"> · {shown}</span>
+            </>
+          ) : (
+            <>
+              {shown}
+              <span className="text-muted-foreground/60">{range}</span>
+            </>
+          )
+        }
       />
       <ToolContent>
         {failed ? (
@@ -130,9 +144,11 @@ function useFollow<T extends HTMLElement>(following: boolean, content: unknown) 
 }
 
 /**
- * A read, write or edit card's header row. While an extension previews a file, the path is a control of its own beside
- * the toggle, and the facts and the chevron keep a toggle of their own, because a button cannot hold another button.
- * Without one, the card keeps the one toggle it has: the path, the name and the facts in a row.
+ * A read, write or edit card's header row. While an extension previews a file, the path is a control of its own between
+ * two toggles, because a button cannot hold another button: the first holds the state mark, the name and what comes
+ * before the path, and the second the rest of the row with the range, the facts and the chevron. So a click anywhere
+ * but on the path folds or unfolds the card. Without a provider, the card keeps the header it has: `title`, one toggle
+ * that holds the path with the name and the facts.
  */
 function FileHeader({
   after,
@@ -141,18 +157,18 @@ function FileHeader({
   name,
   path,
   state,
-  verb,
+  title,
 }: {
   path: string
   name: string
   state: ToolState
   meta: ReactNode
-  /** What the card shows before the path, such as the skill a read loads. */
+  /** The title the card draws while no extension previews a file. */
+  title: ReactNode
+  /** What the row shows before the path, such as the skill a read loads. */
   before?: ReactNode
   /** What it shows after the path, such as the range a read asked for. */
   after?: ReactNode
-  /** What the title shows until the model has written the path. */
-  verb: string
 }) {
   const shown = usePath(path)
   return (
@@ -160,16 +176,14 @@ function FileHeader({
       {(control) =>
         control && path ? (
           <div className="flex h-8 items-center">
-            <CollapsibleTrigger className="flex h-8 shrink-0 items-center gap-2 pl-2.5 text-left transition-colors hover:bg-accent/40">
+            <CollapsibleTrigger className="flex h-8 shrink-0 items-center gap-2 pr-2 pl-2.5 text-left transition-colors hover:bg-accent/40">
               <ToolStatusIcon state={state} />
               <span className="shrink-0 font-medium text-foreground">{name}</span>
-            </CollapsibleTrigger>
-            <span className="flex min-w-0 items-center gap-1.5 pr-1 pl-2">
               {before}
-              {control}
-              {after}
-            </span>
-            <CollapsibleTrigger className="flex h-8 min-w-0 flex-1 items-center justify-end gap-2 pr-2.5 text-left transition-colors hover:bg-accent/40">
+            </CollapsibleTrigger>
+            {control}
+            <CollapsibleTrigger className="flex h-8 min-w-0 flex-1 items-center gap-2 pr-2.5 text-left transition-colors hover:bg-accent/40">
+              <span className="min-w-0 flex-1 truncate text-muted-foreground/60">{after}</span>
               <span className="flex shrink-0 items-center gap-2 text-[11px] text-muted-foreground tabular-nums">
                 {meta}
               </span>
@@ -177,22 +191,17 @@ function FileHeader({
             </CollapsibleTrigger>
           </div>
         ) : (
-          <ToolHeader
-            meta={meta}
-            name={name}
-            state={state}
-            title={
-              <>
-                {before}
-                {path ? shown : <Shimmer>{`${verb}…`}</Shimmer>}
-                {after}
-              </>
-            }
-          />
+          <ToolHeader meta={meta} name={name} state={state} title={title} />
         )
       }
     </Provided>
   )
+}
+
+/** A file call's title while nothing previews files: its path, or a shimmering verb until the model has written it. */
+function FileTitle({ path, verb }: { path: string; verb: string }) {
+  const shown = usePath(path)
+  return path ? shown : <Shimmer>{`${verb}…`}</Shimmer>
 }
 
 function Write({ call }: { call: ToolCallView }) {
@@ -224,7 +233,7 @@ function Write({ call }: { call: ToolCallView }) {
         name="write"
         path={path}
         state={call.status}
-        verb="writing"
+        title={<FileTitle path={path} verb="writing" />}
       />
       <ToolContent>
         {content && (
@@ -283,7 +292,7 @@ function Edit({ call }: { call: ToolCallView }) {
         name="edit"
         path={path}
         state={call.status}
-        verb="editing"
+        title={<FileTitle path={path} verb="editing" />}
       />
       <ToolContent>
         {failed ? (
