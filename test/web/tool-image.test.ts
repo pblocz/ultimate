@@ -42,9 +42,17 @@ it('puts a control that opens the image in a new tab beside the thumbnail of the
   // (`relative`) and reveals it on hover (`group/image`, the group the control's own rule names).
   expect(html.startsWith('<div')).toBe(true)
   expect(html.endsWith('</div>')).toBe(true)
+  const trigger = element(html, html.indexOf('data-slot="dialog-trigger"'), 'button')
+  // A button cannot hold another button: the control is a sibling of the thumbnail, never inside it.
+  expect(trigger).not.toContain('Open the image in a new tab')
   const wrapper = html.slice(0, html.indexOf('>') + 1)
   expect(wrapper).toContain('group/image')
   expect(wrapper).toContain('relative')
+  // A frame too small for the control would put it over a neighbouring image, and a frame stretched by a row would
+  // move the control off its own image's corner.
+  expect(wrapper).toContain('self-start')
+  expect(wrapper).toContain('min-w-10')
+  expect(wrapper).toContain('min-h-10')
 })
 
 it('shows the control only for the four image types the app accepts', () => {
@@ -102,13 +110,15 @@ it('opens the image from the control in a new tab, as a blob of its own type and
   const jpeg = { data: '/9j/4AAQSkZJRg==', mimeType: 'image/jpeg' }
   const opened: { url: string; target?: string; features?: string }[] = []
   let created = 0
+  let made = ''
   let blob: Blob | undefined
   // The browser's own `createObjectURL` answers, so the URL the tab gets is a real one and a non-Blob argument throws.
   const create = URL.createObjectURL.bind(URL)
   const spy = vi.spyOn(URL, 'createObjectURL').mockImplementation((value) => {
     created++
     blob = value as Blob
-    return create(value)
+    made = create(value)
+    return made
   })
   vi.stubGlobal('window', {
     open: (url: string, target?: string, features?: string) => {
@@ -123,7 +133,9 @@ it('opens the image from the control in a new tab, as a blob of its own type and
   }
   expect(created).toBe(1)
   expect(opened).toHaveLength(1)
-  expect(opened[0].url).toMatch(/^blob:/)
+  // The tab gets the URL made for this image's blob, not another one.
+  expect(made).toMatch(/^blob:/)
+  expect(opened[0].url).toBe(made)
   expect(opened[0].target).toBe('_blank')
   expect(opened[0].features).toContain('noopener')
   expect(blob?.type).toBe('image/jpeg')

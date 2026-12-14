@@ -196,6 +196,14 @@ const CONTROLS =
   'absolute top-1.5 right-1.5 flex items-center rounded-md bg-terminal/80 text-muted-foreground opacity-0 transition-opacity group-hover/image:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 max-sm:opacity-100'
 
 /**
+ * The frame of one thumbnail: it hugs the image, and it is never smaller than the space the corner control needs (32 px
+ * on a touch screen, 6 px inset), so a tiny image cannot put that control over a neighbouring image. The image sits at
+ * the frame's top, where the control sits.
+ */
+const FRAME =
+  'group/image relative flex min-h-10 min-w-10 w-fit max-w-full self-start items-start justify-center rounded-sm border border-border/80 bg-terminal transition-colors hover:border-brand/60'
+
+/**
  * An image of a tool result as a thumbnail; a click opens it full size, and a control on its corner opens it in a new
  * tab.
  */
@@ -214,12 +222,7 @@ export const ToolImage = ({
   const src = `data:${image.mimeType};base64,${image.data}`
   return (
     <Dialog>
-      <div
-        className={cn(
-          'group/image relative flex w-fit max-w-full items-center justify-center rounded-sm border border-border/80 bg-terminal transition-colors hover:border-brand/60',
-          className,
-        )}
-      >
+      <div className={cn(FRAME, className)}>
         <DialogTrigger asChild>
           <button
             className="flex h-full w-full cursor-zoom-in items-center justify-center overflow-hidden rounded-sm"
