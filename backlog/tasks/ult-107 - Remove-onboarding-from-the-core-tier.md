@@ -4,7 +4,7 @@ title: Remove onboarding from the core tier
 status: In progress
 assignee: []
 created_date: '2026-12-13T12:22:59Z'
-updated_date: '2026-12-14T22:21:06Z'
+updated_date: '2026-12-14T22:21:44Z'
 labels: []
 milestone: m-7
 dependencies:
@@ -184,3 +184,24 @@ Review follow-up, #231013, range 04890023f..5e445552b: APPROVED
 - [P3] fixed in 5e445552b
 Whole reviewed range: fe4444d55..5e445552b. No P0 to P2 finding remains.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-14T22:21:44Z
+
+---
+
+Landing audit #231223 checked 5e44555: passed.
+- Criterion 1: met. The new test `ships as a built-in, on by default, outside the core tier` in `extensions/onboarding/test/enablement.test.ts` calls `discoverExtensions` with no settings and asserts `source: 'builtin'`, `enabled: true` and `core` undefined. Commit b85e2d152 and the commit message of 04890023f report `pnpm test --run extensions/onboarding/test/enablement.test.ts` passed with 3 tests at the change.
+- Criterion 2: met. The new test `turns off from extensions.disable in the user settings` writes `{"extensions":{"disable":["onboarding"]}}` to `~/.ultimate/settings.json` and asserts `enabled: false` and `core` undefined. Commit b85e2d152 reports the file passed with 3 tests after the change.
+- Criterion 3: met. The new test `loads no onboarding action or web facet on a host with it off` uses `extensionHarness`; the task notes at 04890023f show the host test reported all four failed checks when `extensions/onboarding/api.ts` was restored, and 3 tests passed at the tip. The disabled entry, empty `extensionDiagnostics`, absent `status` and `firstRunDone` actions and no `/extensions/onboarding/` facet are all checked.
+- Criterion 4: met. `extensions/onboarding/test/onboarding.test.ts` is unchanged in `git diff ulti-agent-main...5e445552b`, and commit b85e2d152 reports 5 tests passed at base fe4444d55 and 5 passed after the change. The file asserts `{ firstRun: true, off: false }`, `firstRunDone`, and the marker written.
+- Criterion 5: met. The unchanged test `"onboarding": false in the user settings skips the first run with no marker` asserts `{ firstRun: false, off: true }` with the setting and `{ firstRun: true, off: false }` after removing it. Commit b85e2d152 reports the file passed at the base and after the change.
+- Criterion 6: met. The diff of `docs/extensions/core-tier.md` removes `onboarding` from the core list and the layer list and adds the paragraph that gives the reason (it supplies the first-run UI, no extension relies on it, the controls stay in core-tier `extensions`). The diff of `docs/settings.md` names `subagents`, `messages` and `conversations` as core-tier examples and describes the switch, `extensions.disable` and the `"onboarding": false` setting. A search for `onboarding` in both files shows no stale core tier claim.
+- Criterion 7: met. The diff of `extensions/onboarding/README.md` says the extension is a built-in, on by default; the Extensions switch or `extensions.disable: ["onboarding"]` turns it off with no Get ready dialog, no ⌘K **Get ready…** command and no `status` or `firstRunDone` action; `"onboarding": false` skips only the automatic dialog and keeps ⌘K **Get ready…**.
+- Criterion 8: met. The Review sections in the task notes start at `Review, #231013, range fe4444d55..b85e2d152` and end with `Review follow-up, #231013, range 04890023f..5e445552b`, which covers the submitted tip. The one P2 finding is `fixed in 04890023f`, a commit in the range. The P3 findings need no result and are also resolved.
+
+---
+<!-- COMMENTS:END -->
