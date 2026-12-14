@@ -1,6 +1,6 @@
 The first run: the prerequisites no conversation starts without. These are generic settings. They depend only on `models`
 and `secrets`, and they work in an ordinary chat and on the empty new-chat screen without `@ultimate` or a model turn. The
-extension is in the core tier and implements no service: nothing here starts an agent.
+extension is a built-in, on by default, and implements no service: nothing here starts an agent.
 
 The extension list, its switches and the project's setup decision are not here: they are the **Extensions** section of the
 Settings page, in `extensions/extensions/` (`⌘K` → **Extensions…**). This extension keeps the first run, and the
@@ -34,10 +34,14 @@ do not remove it, and do not bring back the setup cards to render old entries.
 
 ## Turning it off
 
-The extension is core tier, so `extensions.disable` ignores it. A machine whose user knows Ultimate sets
-`"onboarding": false` in `~/.ultimate/settings.json` (user settings only; a project cannot turn it off for its users).
-`status` then reports `off: true` and `firstRun: false`, so no Get ready appears, and ⌘K **Get ready…** still works on
-demand. The status line's **project setup** reminder is not this extension's, and this setting does not hide it.
+The extension is outside the core tier, so the Extensions switch in the Settings page or
+`extensions.disable: ["onboarding"]` in `~/.ultimate/settings.json` turns it off. With it off there is no Get ready
+dialog, no ⌘K **Get ready…** command and no `status` or `firstRunDone` action.
+
+A machine whose user knows Ultimate can instead keep the extension on and set `"onboarding": false` in
+`~/.ultimate/settings.json` (user settings only; a project cannot turn it off for its users). The automatic dialog
+then does not open, while ⌘K **Get ready…** still works on demand. `status` reports `off: true` and `firstRun: false`.
+The status line's **project setup** reminder is not this extension's, and it follows the project decision alone.
 
 ## Actions
 
