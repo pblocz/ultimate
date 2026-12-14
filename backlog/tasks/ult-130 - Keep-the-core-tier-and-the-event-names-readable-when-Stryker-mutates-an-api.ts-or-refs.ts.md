@@ -3,10 +3,10 @@ id: ULT-130
 title: >-
   Keep the core tier and the event names readable when Stryker mutates an api.ts
   or refs.ts
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-14T19:23:34Z'
-updated_date: '2026-12-14T20:28:48Z'
+updated_date: '2026-12-14T20:36:17Z'
 labels: []
 milestone: m-4
 dependencies: []
