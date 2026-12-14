@@ -53,13 +53,12 @@ export function processTable(): ProcessRow[] {
     const output = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,pgid=,lstart='], { encoding: 'utf8' })
     const rows: ProcessRow[] = []
     for (const line of output.split('\n')) {
-      const [pid, ppid, pgid] = line.trim().split(/\s+/).map(Number)
+      // The start time keeps its own spacing (a padded day such as `Dec  7`), as `identify` reads it.
+      const match = /^\s*(\d+)\s+(\d+)\s+(\d+)(?:\s+(.*))?$/.exec(line)
+      if (!match) continue
+      const [pid, ppid, pgid] = [Number(match[1]), Number(match[2]), Number(match[3])]
       if (!pid || !Number.isFinite(ppid) || !Number.isFinite(pgid)) continue
-      const start = line
-        .trim()
-        .split(/\s+/)
-        .slice(3)
-        .join(' ')
+      const start = match[4]?.trim()
       rows.push({ pid, ppid, pgid, ...(start ? { start } : {}) })
     }
     return rows
@@ -74,13 +73,15 @@ export function processTable(): ProcessRow[] {
       // The process ended between the listing and the read.
       continue
     }
-    // Field 2 is the name, in parentheses and possibly with spaces; fields 3 to 6 are the state, ppid, pgid and session.
+    // Field 2 is the name, in parentheses and possibly with spaces; fields 3 to 6 are the state, ppid, pgid and session,
+    // and field 22 is the start time in ticks since boot.
     const rest = stat.slice(stat.lastIndexOf(')') + 2).split(' ')
     const ppid = Number(rest[1])
     const pgid = Number(rest[2])
     const sid = Number(rest[3])
+    const start = rest[19]
     if (Number.isFinite(ppid) && Number.isFinite(pgid) && Number.isFinite(sid))
-      rows.push({ pid: Number(name), ppid, pgid, sid })
+      rows.push({ pid: Number(name), ppid, pgid, sid, ...(start ? { start } : {}) })
   }
   return rows
 }
@@ -414,8 +415,10 @@ export async function stopTree(
     const current = new Map(rows.map((row) => [row.pid, row]))
     const anchored = (row: ProcessRow) => {
       if (row.sid === pid) return true
-      if (row.sid !== undefined) return false
-      if (row.pid === pid) return !rootKnown || row.start === rootStart
+      if (row.pid === pid) {
+        if (row.sid !== undefined) return false
+        return !rootKnown || row.start === rootStart
+      }
       const known = members.get(row.pid)
       return known !== undefined && row.start === known
     }

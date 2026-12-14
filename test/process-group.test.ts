@@ -815,6 +815,112 @@ it('keeps a known descendant after its parent exits while its start time matches
   expect(alive.has(11)).toBe(false)
 })
 
+it('keeps a descendant in another session after its parent exits and it ignores SIGTERM', async () => {
+  vi.useFakeTimers()
+  const rows: ProcessRow[] = [
+    { pid: 10, ppid: 1, pgid: 10, sid: 10, start: '10' },
+    { pid: 11, ppid: 10, pgid: 11, sid: 11, start: '11' },
+  ]
+  const alive = new Set([10, 11])
+  const attempts: Signal[] = []
+  vi.spyOn(process, 'kill').mockImplementation(
+    recorder(alive, attempts, ({ group, signal }) => {
+      if (group === 10 && signal === 'SIGTERM') {
+        alive.delete(10)
+        rows.splice(
+          rows.findIndex((row) => row.pid === 10),
+          1,
+        )
+      }
+      if (group === 11 && signal === 'SIGKILL') setTimeout(() => alive.delete(11), 20)
+    }),
+  )
+  const stopping = stopTree(10, {
+    leader: leaderOf(10, { exitCode: null, signalCode: null }),
+    table: () => rows,
+    grace: 50,
+    clock,
+  })
+  await vi.advanceTimersByTimeAsync(500)
+  await expect(stopping).resolves.toBe(true)
+  expect(attempts.filter((item) => item.signal === 'SIGKILL')).toEqual([
+    { group: 11, signal: 'SIGKILL' },
+  ])
+  expect(alive.has(11)).toBe(false)
+})
+
+it('escalates to SIGKILL at the exact TERM deadline', async () => {
+  vi.useFakeTimers()
+  const rows: ProcessRow[] = [{ pid: 10, ppid: 1, pgid: 10, sid: 10 }]
+  const alive = new Set([10])
+  const attempts: Signal[] = []
+  vi.spyOn(process, 'kill').mockImplementation(
+    recorder(alive, attempts, ({ group, signal }) => {
+      // The command ignores TERM and ends by itself during the poll after the deadline.
+      if (signal === 'SIGTERM') setTimeout(() => alive.delete(group), 50)
+      if (signal === 'SIGKILL') setTimeout(() => alive.delete(group), 20)
+    }),
+  )
+  const stopping = stopTree(10, {
+    leader: leaderOf(10, { exitCode: null, signalCode: null }),
+    table: () => rows,
+    grace: 40,
+    clock,
+  })
+  await vi.advanceTimersByTimeAsync(300)
+  await expect(stopping).resolves.toBe(true)
+  expect(attempts).toContainEqual({ group: 10, signal: 'SIGKILL' })
+})
+
+it('sends no SIGTERM to a worker announced after the TERM deadline', async () => {
+  vi.useFakeTimers()
+  const rows: ProcessRow[] = [{ pid: 10, ppid: 1, pgid: 10, sid: 10 }]
+  const alive = new Set([10])
+  const attempts: Signal[] = []
+  vi.spyOn(process, 'kill').mockImplementation(
+    recorder(alive, attempts, ({ group, signal }) => {
+      if (group === 10 && signal === 'SIGTERM') {
+        // A handler adds a worker while the tree is still alive, after the deadline reached by grace 0.
+        rows.push({ pid: 11, ppid: 1, pgid: 11, sid: 10 })
+        alive.add(11)
+      }
+      if (signal === 'SIGKILL') setTimeout(() => alive.delete(group), 20)
+    }),
+  )
+  const stopping = stopTree(10, {
+    leader: leaderOf(10, { exitCode: null, signalCode: null }),
+    table: () => rows,
+    grace: 0,
+    clock,
+  })
+  await vi.advanceTimersByTimeAsync(300)
+  await expect(stopping).resolves.toBe(true)
+  expect(attempts.some((item) => item.group === 11 && item.signal === 'SIGTERM')).toBe(false)
+  expect(attempts).toContainEqual({ group: 11, signal: 'SIGKILL' })
+})
+
+it('keeps the root pid when the table gives its start time only on a later scan', async () => {
+  vi.useFakeTimers()
+  const rows: ProcessRow[] = [{ pid: 10, ppid: 1, pgid: 10 }]
+  const alive = new Set([10])
+  const attempts: Signal[] = []
+  vi.spyOn(process, 'kill').mockImplementation(
+    recorder(alive, attempts, ({ group, signal }) => {
+      if (signal === 'SIGTERM') rows.splice(0, rows.length, { pid: 10, ppid: 1, pgid: 10, start: 'a' })
+      if (signal === 'SIGKILL') setTimeout(() => alive.delete(group), 20)
+    }),
+  )
+  const stopping = stopTree(10, {
+    leader: leaderOf(10, { exitCode: null, signalCode: null }),
+    table: () => rows,
+    grace: 0,
+    clock,
+  })
+  await vi.advanceTimersByTimeAsync(300)
+  await expect(stopping).resolves.toBe(true)
+  expect(attempts).toContainEqual({ group: 10, signal: 'SIGKILL' })
+})
+
 it('stops a descendant that changed parent between scans, through the session it kept', async () => {
   vi.useFakeTimers()
   // Handler 11 leads group 11. After it takes TERM it starts a worker that leads group 12 and exits; the worker is
