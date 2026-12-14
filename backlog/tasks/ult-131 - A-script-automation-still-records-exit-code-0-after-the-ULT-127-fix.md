@@ -1,10 +1,10 @@
 ---
 id: ULT-131
 title: A script automation still records exit code 0 after the ULT-127 fix
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-14T19:43:54Z'
-updated_date: '2026-12-14T20:17:42Z'
+updated_date: '2026-12-14T20:22:02Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -24,6 +24,15 @@ Found in conversation #216429 on 2026-12-14. The ULT-127 fix landed at 17:02 UTC
 Not known yet: whether the running server still uses the code from before the fix (the extension reloaded, but a reload-stable resource or the server may keep the old `startCommand`), or whether the fix does not cover the wrapper as the server runs it.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 When the automations extension loads again in the same process, as a file change makes it do, a `script` automation run uses the provider of the new load, not the provider of the previous load. Check: one fast test in `extensions/automations/`: two loads of the extension share one host resource and have different `home` folders. The first load closes, and the test asserts that no built-in kind stays registered after that close. The second load then opens, and a `script` automation run uses the run folder under the second load's `home`; on the base revision the run uses the first load's folder.
+- [ ] #2 A kind that another extension registers through the automations service stays registered when the automations extension loads again, and a record that names it still fires. Check: one fast regression test in `extensions/automations/`: register a custom trigger, a custom condition and a custom action through the service; create a record that names all three; close the first load and open the second over the same resource; the record fires. The test also passes on the base revision.
+- [ ] #3 The contract in `extensions/automations/api.ts` and the provider section of `extensions/automations/README.md` state the lifetime of a registered kind: register it in `onOpen`; call the returned function in `onClose`, so a reload registers the kind again; a harness release empties the registry and each extension registers its kinds again in `onOpen`; a duplicate kind throws. The README example shows both callbacks. Check: read `extensions/automations/api.ts` and the provider section of `extensions/automations/README.md`; they state these rules, and the example shows `onOpen` and `onClose`.
+- [ ] #4 A registering extension removes its kind in its `onClose` and registers the kind again after its own reload, while the automations extension stays open; the record fires on the new provider. Check: one fast regression test in `extensions/automations/`: register a trigger kind with provider A through the service; create a record with a wake action; remove the kind with the returned function, as the registering extension's close does; the record does not fire while the kind is absent; register the same kind with provider B; the record fires and its row words come from provider B. The test also passes on the base revision.
+- [ ] #5 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -31,6 +40,49 @@ Not known yet: whether the running server still uses the code from before the fi
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+A `script` automation still recorded exit code 0 after the ULT-127 fix. The automations extension keeps the providers of its kinds in a host resource, `automations.kinds`, and that registry stays while the extension loads again. On each load, the extension adds a built-in kind only when its name is not in the registry. So the reload that the lander caused at 17:11 UTC kept the `script` provider of the previous load, and with it the old `runner.ts`. Runs R8 to R13 ran that old code and recorded 0.
+
+**Why:** the user asked for a task on the exit code that stayed 0 after the ULT-127 fix. Success: a landed change to the automations extension takes effect when the extension reloads, without a server swap. Also, the registration of a kind lasts while the registering extension is loaded.
+
+### Outcome
+
+A reload of the automations extension uses the built-in kinds of the new code. The provider contract tells an extension to remove its kind in `onClose`, so its own reload registers the kind again.
+
+### Scope
+
+**Size:** small change.
+
+**Non-goals:**
+- Do not change the `script` runner, the command wrapper or the way a run records its exit code. ULT-127 did that; this task makes the new code run after a reload.
+- Do not change what happens to a running command on a server restart or on an extension reload. ULT-128 owns that.
+
+**Files:**
+- `extensions/automations/server.ts`: the built-in kinds of each loaded instance.
+- `extensions/automations/registry.ts`: the comment on the kind registry, if the code there changes or the comment no longer holds.
+- `extensions/automations/api.ts`: the contract comments of `registerTrigger`, `registerCondition` and `registerAction`.
+- `extensions/automations/README.md`: the provider section.
+- `extensions/automations/test/`: the new fast tests.
+
+**Related tasks:**
+- ULT-128 A server restart breaks a running script automation: it changes `runner.ts`, `providers/script.ts` and the recovery in `open()` in the same extension. Neither task waits for the other.
+- ULT-129 Show live output of a running script automation in the Automations panel: it follows ULT-128.
+
+### Decisions
+
+1. ULT-131 covers both the built-in kinds on reload and the public registration contract with its text. [user]
+2. The clarification of the resource rule in `docs/extensions/server.md` lands from this refinement branch (commit `4a769cfd1`). [user]
+
+### Choices I made
+
+- The built-in kinds that a load registers are removed when that extension facet closes, like the backlog extension does with its landing gate. So a reload registers them again, and a disabled extension leaves no stale providers.
+- The test that proves the new provider runs uses a fake process group in place of a real shell, as the ULT-127 tests do.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -67,4 +119,22 @@ Independent refinement review (subagent refinement-review) on the draft. Results
 Refinement in progress, #223751
 
 Finding 4 resolved (user, card 2343, answer 1a): the clarification of the resource rule lands from this refinement branch in `docs/extensions/server.md`, commit 4a769cfd1 on ultimate/2d418b-223751. The text allows a shared registry to hold a facet callback from a loaded facet when its owner removes it in `onClose` and each install registers it again, as the landing gates do. The landing gates of `extensions/workspaces/gates.ts` and the audit gate of `extensions/backlog/server.ts` follow the rule today.
+
+Approved by the user on 2026-12-14 in #223751.
+
+Rejected: split the public registration contract into a follow-up task and keep ULT-131 to the built-in kinds: the user chose to include the contract and its text in ULT-131 (card 2331, answer 1c).
+Rejected: put the `docs/extensions/server.md` clarification in ULT-131, or keep the current rule: the user chose to land the clarification from this refinement branch (card 2343, answer 1a).
+
+Refinement review report, shown with the approved draft:
+
+Independent review (`refinement-review` subagent): five findings, all resolved.
+- Finding 1, minor, fixed: criterion 1 now follows the extension manager's reload order (the first load closes before the second opens) and asserts that no built-in kind stays registered after that close.
+- Finding 2, minor, fixed: criterion 4 keeps the automations extension open, asserts that the record does not fire while the kind is absent, and asserts that it fires on provider B after the registration.
+- Finding 3, minor, fixed: criterion 2 registers a custom trigger, a custom condition and a custom action, and the record names all three.
+- Finding 4, user decision: `docs/extensions/server.md` forbade facet functions in a shared resource. The user chose that this branch lands the clarification (card 2343, answer 1a), commit 4a769cfd1.
+- Finding 5, answered, fixed: the registry empties on a harness release (`registry.ts`); criterion 3 now requires the release rule, and the README example shows both callbacks.
+
+Criteria check: criterion 1 fails on the base revision and passes after the change. Criteria 2 and 4 are regression checks and pass on the base revision and after the change. Criterion 3 is an observation of the two documents. Criterion 5 is the standard review criterion. Every check runs before submission; there are no post-landing checks.
+
+Documentation check: `docs/extensions/server.md` lands from this branch in commit 4a769cfd1. `extensions/automations/api.ts` and `extensions/automations/README.md` are in Files with criterion 3. `extensions/automations/registry.ts` is in Files. No other document becomes false.
 <!-- SECTION:NOTES:END -->
