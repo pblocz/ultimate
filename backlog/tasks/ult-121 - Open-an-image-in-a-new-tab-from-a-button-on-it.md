@@ -1,10 +1,10 @@
 ---
 id: ULT-121
 title: Open an image in a new tab from a button on it
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-13T23:44:47Z'
-updated_date: '2026-12-14T01:35:07Z'
+updated_date: '2026-12-14T01:38:14Z'
 labels:
   - ui
   - conversations
@@ -22,15 +22,15 @@ The user's words: "Create a task to add a button on images to open in a new tab,
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 An image of a conversation shows the control labelled "Open the image in a new tab", beside the thumbnail of the same image. Check: one fast test in `test/web/` renders `ToolImage` and finds the control's label and the thumbnail's `data:` source.
-- [ ] #2 The control shows for PNG, JPEG, WebP and GIF, and it shows for no other image type. Check: one fast test renders `ToolImage` with an `image/svg+xml` image and with an `image/png` image, and finds the control for the PNG only.
-- [ ] #3 The control sits at the top right of the image, muted over a patch of the terminal colour. At desktop width it is hidden until the image is hovered or the control has focus; at 390 px with a mouse, and on a touch pointer, it shows without a hover. On a touch pointer it measures 32 px square with a 16 px icon. Check: observe a preview at 1280 px idle, hovered and focused, at 390 px with a mouse, and at 1280 px with a touch pointer, and read the control's computed size, next to `backlog/assets/ult-121/mock.png`.
-- [ ] #4 A click on the control opens a new tab with a `blob:` URL, and the blob carries the image's own mime type and bytes, opened with `noopener`. Check: one fast test on the open that the control names: the URL starts with `blob:`, the blob's type is the image's mime type, its bytes equal the decoded data, and the window opens with `noopener`.
-- [ ] #5 The new tab shows the image alone, at its own size, with no frame of the app around it. Check: observe a preview: with a screenshot smaller than the window, a click on the control shows that screenshot alone at 1:1.
-- [ ] #6 A click on the thumbnail itself still opens the dialog with the larger image. Check: a fast regression test renders `ToolImage` and finds the thumbnail as the dialog trigger that carries the same image; it passes unchanged on the base revision too.
-- [ ] #7 The composer's draft thumbnail keeps its thumbnail and its remove cross, and shows no open control. Check: one fast test renders the composer's image preview and finds the thumbnail's source and the remove cross, and no open control.
-- [ ] #8 `docs/extensions/renderers.md` describes the control, the new tab, the four image types it opens and why a `data:` image needs a blob. Check: read the page; it names the control, the new tab, the four types and the blob reason.
-- [ ] #9 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 An image of a conversation shows the control labelled "Open the image in a new tab", beside the thumbnail of the same image. Check: one fast test in `test/web/` renders `ToolImage` and finds the control's label and the thumbnail's `data:` source.
+- [x] #2 The control shows for PNG, JPEG, WebP and GIF, and it shows for no other image type. Check: one fast test renders `ToolImage` with an `image/svg+xml` image and with an `image/png` image, and finds the control for the PNG only.
+- [x] #3 The control sits at the top right of the image, muted over a patch of the terminal colour. At desktop width it is hidden until the image is hovered or the control has focus; at 390 px with a mouse, and on a touch pointer, it shows without a hover. On a touch pointer it measures 32 px square with a 16 px icon. Check: observe a preview at 1280 px idle, hovered and focused, at 390 px with a mouse, and at 1280 px with a touch pointer, and read the control's computed size, next to `backlog/assets/ult-121/mock.png`.
+- [x] #4 A click on the control opens a new tab with a `blob:` URL, and the blob carries the image's own mime type and bytes, opened with `noopener`. Check: one fast test on the open that the control names: the URL starts with `blob:`, the blob's type is the image's mime type, its bytes equal the decoded data, and the window opens with `noopener`.
+- [x] #5 The new tab shows the image alone, at its own size, with no frame of the app around it. Check: observe a preview: with a screenshot smaller than the window, a click on the control shows that screenshot alone at 1:1.
+- [x] #6 A click on the thumbnail itself still opens the dialog with the larger image. Check: a fast regression test renders `ToolImage` and finds the thumbnail as the dialog trigger that carries the same image; it passes unchanged on the base revision too.
+- [x] #7 The composer's draft thumbnail keeps its thumbnail and its remove cross, and shows no open control. Check: one fast test renders the composer's image preview and finds the thumbnail's source and the remove cross, and no open control.
+- [x] #8 `docs/extensions/renderers.md` describes the control, the new tab, the four image types it opens and why a `data:` image needs a blob. Check: read the page; it names the control, the new tab, the four types and the blob reason.
+- [x] #9 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -227,3 +227,11 @@ Landing audit #207708 checked a9e699c: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as b959d236cb60bf6daf2b576a7b0b4cc29243edb3 on ulti-agent-main (#24069), 5 commits.
+
+The submit puts a corner control on every conversation image that opens the image in a new tab, from a blob of its own type and bytes. It appears only for PNG, JPEG, WebP and GIF, shows on hover or focus and always at phone width or on a touch pointer, keeps the dialog on the thumbnail, and leaves the composer's draft thumbnail without a control. The fast test file proves the label, the four types, the reveal classes, the click's blob and URL, the dialog trigger and the draft, and the tip's own commit records its 6 cases passing. Previews recorded in the task notes prove the look at 1280, at 390 and on a coarse pointer, and the new tab at 1:1. The last commit only re-wraps a helper in the test file, and review #207026 approves the whole range up to the submitted tip with no open finding. The phone check on the live app stays a post-landing check.
+<!-- SECTION:FINAL_SUMMARY:END -->
