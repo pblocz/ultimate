@@ -4,7 +4,7 @@ title: Investigate and add the app icon feature from upstream
 status: In progress
 assignee: []
 created_date: '2026-12-13T22:37:52Z'
-updated_date: '2026-12-13T23:38:28Z'
+updated_date: '2026-12-14T01:50:39Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -135,4 +135,56 @@ Rejected: the `port` key in this task, because a fixed port already exists here 
 Refinement review (independent, `refinement-review`): no finding needed the user. Criterion 1 now counts the Inbox's own list, with an answered question excluded, on a surface other than the Inbox. Criterion 2 clears from a shown count of 1 when the last item leaves. Criterion 3 checks both badge methods before the messages arrive. Criterion 4 proves no call and no error with both methods absent. Criterion 5 asserts the served manifest and page, not parsed settings. Criterion 6 adds that the icon links and the page title stay stock. Criterion 7 uses a 180×180 PNG and asserts the icon URL serves the file's bytes as `image/png`. Criterion 8 sets each unusable value beside a valid one. Criterion 9 names the four facts `docs/settings.md` states and the two READMEs. Two lines were too much: the Approach no longer requires a second overlay contribution, and criterion 7 no longer fixes the URL name. Settled as agent choices, with reasons in the plan: an icon path outside the project keeps the stock icons (the extension must not publish a file from anywhere on disk), and disabling the Inbox extension stops badge updates without clearing the last count. The two post-landing checks are optional manual checks, not submission evidence.
 
 Documentation check: `docs/settings.md`, `extensions/inbox/README.md` and `extensions/web/README.md` are in the Files list and criterion 9; no architecture document becomes false, and no lasting decision needs a separate document.
+
+Implementation, #37649, tip 191a28400, cut from 82f92685b.
+
+Acceptance criteria and their evidence:
+1. Badge count. `extensions/inbox/test/web/app-badge.test.ts`, "shows how many items wait on the icon, and the smaller count after one is answered": two open questions and one answered give `setAppBadge(2)`, then `setAppBadge(1)`. `extensions/inbox/test/web/app-badge-overlay.test.ts`, "shows the waiting count on the app icon with the Inbox closed, and clears it at zero": renders the registered `overlay` component, so the count comes from the badge App.tsx draws beside every surface, not from the Inbox surface; it asserts 2, then 1. "draws the badge beside every surface" asserts the overlay list holds `AppBadge`.
+2. Clear at zero. `app-badge.test.ts`, "clears the icon when the last item leaves" (from a shown 1, the answer clears it once) and "clears a count another window set when the first list arrives empty".
+3. Nothing before the messages arrive. `app-badge.test.ts`, "leaves the icon alone until the messages arrive": neither method before `undefined`, `setAppBadge(2)` after; the overlay test asserts the same through the component.
+4. No Badging API. `app-badge.test.ts`, "sets nothing and raises nothing in a browser without the Badging API" (a proxy with neither method records nothing and raises nothing) and "clears nothing on an icon that cannot be cleared".
+5. Stock name and icons. `extensions/web/test/served-identity.test.ts`, "serves the stock name and icons for a project with no app settings": the served page has the home-screen title `Ultimate`, `/favicon.svg` and `/icons/icon-180.png`, the manifest body equals `web/public/manifest.webmanifest` byte for byte, and `/app-icon.png` is 404. `app-identity.test.ts`, "serves the stock name and icons for a project with no app settings".
+6. `app.name` alone. `served-identity.test.ts`, "serves app.name alone in the manifest and the page, with the stock icons": `name` and `short_name` are `Ultimate - my-app`, the page's home-screen title is too, the icon links stay `/favicon.svg` and `/icons/icon-180.png`, and the manifest keeps three icons. `app-identity.test.ts`, "serves app.name as the installed app name, and changes nothing else" adds that the page's `<title>` stays `Ultimate`.
+7. `app.icon` alone. `served-identity.test.ts`, "serves app.icon alone as the manifest icon, the icon file and both page links": the manifest lists one icon at `180x180` at `/app-icon.png`, that URL answers `image/png` with the file's bytes, and the page's favicon and apple-touch links point there. `app-identity.test.ts`, "serves app.icon as the only icon, with the PNG size read from the file" (the stock `icon-180.png` gives `180x180`, so a hardcoded size cannot pass).
+8. Only the unusable setting falls back. `app-identity.test.ts`, "keeps the one setting that is unusable stock, beside the one that works": a blank name beside a valid icon keeps the stock name; a missing file, a text file, a 3-byte signature, a 4-byte signature, a 40-byte non-PNG, a PNG cut after its dimensions, one cut before IEND, one with an empty IDAT, one with bytes after IEND, one with an IEND declaring bytes, one with no image data, one whose IHDR length is wrong, a chunk that is no IHDR, a folder, a path outside the project, and a link that leads outside it each keep the stock icons beside the valid name. Also "trims the name and the icon path", "escapes the name in the page attribute" and "keeps a $1 in the name literal in the page attribute".
+9. Documentation. `docs/settings.md` states `app.name` and `app.icon` as strings, that both go through the gated `host.projectSettings()` so they apply only once the project is chosen, that the icon path is inside the project, and what unset or unusable values do; `extensions/inbox/README.md` states when the badge updates; `extensions/web/README.md` states that Chrome reads the manifest at install and at its next manifest update check.
+10. Review. The Review sections below.
+
+Checks: `pnpm test --run extensions/web/ extensions/inbox/` passes 25 tests in 6 files; `pnpm exec vp check --no-fmt extensions/web extensions/inbox` and `pnpm check` report no warnings, lint errors or type errors. Mutation with `--force` over the branch's changed lines and the five test files: 186 killed, 0 timeout, 1 survived, 0 with no coverage; `extensions/web/identity.ts` is at 100 per cent. The survivor is `bundle.ts:349`'s `'utf8'`, which returns a Buffer of the same bytes, so `JSON.parse` reads the same manifest.
+
+Drift from the approved plan:
+- The badge component is in a new `extensions/inbox/badge.tsx` rather than inside `web.tsx`, so a fast test can render it. Same behaviour and same slot.
+- `extensions/web/identity.ts` is a new module in the extension the plan names; the plan named the extension, not the file.
+- New test files the plan did not name: `extensions/inbox/test/web/app-badge-overlay.test.ts`, `extensions/web/test/served-identity.test.ts` and `extensions/web/test/facet-identity.test.ts` (the facet's `host.projectSettings()` connection, which the plan's Approach describes). All are inside the two extensions the plan lists.
+- The PNG check validates the whole PNG (signature, IHDR of length 13, image data, IEND ending the file) rather than only reading the size. Same outcome for every real PNG; it makes "a file that is not a PNG keeps the stock icons" true.
+- `/app-icon.png` is the URL the icon is served at. The plan left the URL name free.
+- Race hardening on the icon path was built over five review rounds and removed at the user's decision. The icon path is still resolved with `realpath` and must sit inside the canonical project root, so a link that leads outside the project keeps the stock icons.
+
+Review, #39504, range 82f92685b..e512a0171: NEEDS CHANGES
+- [P1] an icon could come from outside the project through a link, `extensions/web/identity.ts`: fixed in 9c6724097 by resolving the file and the project with `realpath`.
+- [P2] a non-PNG file could replace the stock icons: fixed in 9c6724097 and c9c468b1c (IHDR check, then the chunk walk).
+- [P2] a `$1` in `app.name` changed the page markup: fixed in 9c6724097 with a replacer function.
+- [P2] the badge tests did not render the overlay: fixed in 9c6724097 by moving the component to `badge.tsx` and adding the overlay test.
+- [P2] the served tests missed the icon-only case and the `host.projectSettings()` connection: fixed in c9c468b1c (icon-only served test) and 309f1d96f (`facet-identity.test.ts`).
+- [P2] the recorded failing runs were imports rather than assertions: fixed in c9c468b1c and 95102b263 by recording assertion failures.
+- [P3] a shared temporary path in the test: fixed in 9c6724097. [P3] the docs implied a size limit: fixed in 9c6724097.
+Review follow-up, #39504, range e512a0171..9c6724097: NEEDS CHANGES
+- [P1] the read after the link check could be swapped: partly fixed in c9c468b1c, 95102b263, 2d26a5a2f and 6374bb718, then removed by the user's decision see below.
+- [P2] the PNG check still accepted a truncated file: fixed in c9c468b1c and 95102b263.
+- [P2] the badge test missed the step from two items to one: fixed in c9c468b1c. [P2] the settings connection untested: fixed in 309f1d96f.
+Review follow-up, #39504, range 9c6724097..c9c468b1c: NEEDS CHANGES
+- [P1] parent-directory swap: answered in 95102b263 to 6374bb718, then removed by the user's decision below.
+- [P2] an empty IDAT and a nonzero IEND accepted: fixed in 95102b263. [P2] a metadata error skipped the close: fixed in 309f1d96f.
+Review follow-up, #39504, range c9c468b1c..95102b263: NEEDS CHANGES
+- [P1] the open and the `stat` can follow one swapped parent: answered in 2d26a5a2f with the descriptor's own path, then removed by the user's decision below. [P2] a metadata error skipped the close: fixed in 2d26a5a2f.
+Review follow-up, #39504, range 95102b263..2d26a5a2f: NEEDS CHANGES
+- [P1] the descriptor path decoded as UTF-8: fixed in 6374bb718 (bytes). [P2] macOS publishes no `/proc/self/fd`: fixed in 6374bb718 with a path and inode fallback. [P2] three guard mutants not equivalent: addressed in 6374bb718 with tests for the open, the metadata failure and the unopened outside path.
+Review follow-up, #39504, range 2d26a5a2f..6374bb718: NEEDS CHANGES
+- [P1] containment still not proven against a directory swap: user decision, see Decisions: simplify and accept it.
+- [P2] macOS `/dev/fd` may not support `readlink`: user decision, the same.
+Review, #39504, range 82f92685b..191a28400: APPROVED
+- No blocking or non-blocking findings. The review records that the remaining risk is accepted by the user.
+Decisions:
+- The user decided, in #37649, to simplify the icon checks and to accept that a local writer who swaps a directory inside the project between the path check and the read is out of scope for now, in these words: "simplify it, we do not care about that level of hardening for an icon right now". 191a28400 keeps the canonical-path containment and the PNG checks and removes the descriptor-path checks, the device and inode fallback, the open-file guards and their two test files.
+- The user's plan decisions (both upstream app-icon features; the `port` key left out; `app.name` and `app.icon` in the project's `.ultimate/settings.json` with no Settings page section) are unchanged.
 <!-- SECTION:NOTES:END -->
