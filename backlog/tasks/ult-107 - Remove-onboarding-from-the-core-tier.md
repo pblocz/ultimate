@@ -1,10 +1,10 @@
 ---
 id: ULT-107
 title: Remove onboarding from the core tier
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-13T12:22:59Z'
-updated_date: '2026-12-14T22:28:31Z'
+updated_date: '2026-12-14T22:41:17Z'
 labels: []
 milestone: m-7
 dependencies:
@@ -22,14 +22,14 @@ Take `onboarding` out of the core tier, so a machine can run without it. ULT-95.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `onboarding` is not a core extension and is enabled by default. Check: one fast test in `extensions/onboarding/` over the host's extension discovery of this checkout with no settings: the `onboarding` entry has no `core` flag and is enabled.
-- [ ] #2 User settings can turn the extension off. Check: one fast test in `extensions/onboarding/` over the host's extension discovery with `extensions.disable: ["onboarding"]` in `~/.ultimate/settings.json`: the `onboarding` entry is disabled.
-- [ ] #3 A host with `onboarding` turned off runs without it. Check: one fast test in `extensions/onboarding/` over the extension manager without a full server, with `extensions.disable: ["onboarding"]` in `~/.ultimate/settings.json`: the extension is disabled, no extension reports a server error, `extensionDiagnostics` holds no notice, the extension registers no `status` or `firstRunDone` action, and no web facet is loaded from `extensions/onboarding/`.
-- [ ] #4 A fresh machine keeps the first run while the extension is on. Check: the existing fast test in `extensions/onboarding/` passes unchanged before and after the change: `status` reports `{ firstRun: true, off: false }`, and `firstRunDone` writes the marker and stops the first run.
-- [ ] #5 `"onboarding": false` still skips the automatic first run with no marker. Check: the existing fast test in `extensions/onboarding/` passes unchanged before and after the change: `status` reports `{ firstRun: false, off: true }`, and without the setting it reports `{ firstRun: true, off: false }`.
-- [ ] #6 `docs/extensions/core-tier.md` and `docs/settings.md` state the new boundary with no stale claim. Check: read both pages: the core list and the layer list omit `onboarding`, and `core-tier.md` explains why (it supplies the first-run UI and no extension relies on it, while the extension controls stay in core-tier `extensions`); `settings.md` names another core-tier example and describes the switch and the setting.
-- [ ] #7 `extensions/onboarding/README.md` describes the extension's state and controls. Check: read the README: it says the extension is a built-in, on by default; the Extensions switch or `extensions.disable` turns it off, with no Get ready dialog, no ⌘K **Get ready…** command and no `status` or `firstRunDone` action; `"onboarding": false` skips only the automatic dialog and keeps ⌘K **Get ready…**.
-- [ ] #8 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 `onboarding` is not a core extension and is enabled by default. Check: one fast test in `extensions/onboarding/` over the host's extension discovery of this checkout with no settings: the `onboarding` entry has no `core` flag and is enabled.
+- [x] #2 User settings can turn the extension off. Check: one fast test in `extensions/onboarding/` over the host's extension discovery with `extensions.disable: ["onboarding"]` in `~/.ultimate/settings.json`: the `onboarding` entry is disabled.
+- [x] #3 A host with `onboarding` turned off runs without it. Check: one fast test in `extensions/onboarding/` over the extension manager without a full server, with `extensions.disable: ["onboarding"]` in `~/.ultimate/settings.json`: the extension is disabled, no extension reports a server error, `extensionDiagnostics` holds no notice, the extension registers no `status` or `firstRunDone` action, and no web facet is loaded from `extensions/onboarding/`.
+- [x] #4 A fresh machine keeps the first run while the extension is on. Check: the existing fast test in `extensions/onboarding/` passes unchanged before and after the change: `status` reports `{ firstRun: true, off: false }`, and `firstRunDone` writes the marker and stops the first run.
+- [x] #5 `"onboarding": false` still skips the automatic first run with no marker. Check: the existing fast test in `extensions/onboarding/` passes unchanged before and after the change: `status` reports `{ firstRun: false, off: true }`, and without the setting it reports `{ firstRun: true, off: false }`.
+- [x] #6 `docs/extensions/core-tier.md` and `docs/settings.md` state the new boundary with no stale claim. Check: read both pages: the core list and the layer list omit `onboarding`, and `core-tier.md` explains why (it supplies the first-run UI and no extension relies on it, while the extension controls stay in core-tier `extensions`); `settings.md` names another core-tier example and describes the switch and the setting.
+- [x] #7 `extensions/onboarding/README.md` describes the extension's state and controls. Check: read the README: it says the extension is a built-in, on by default; the Extensions switch or `extensions.disable` turns it off, with no Get ready dialog, no ⌘K **Get ready…** command and no `status` or `firstRunDone` action; `"onboarding": false` skips only the automatic dialog and keeps ⌘K **Get ready…**.
+- [x] #8 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -231,3 +231,11 @@ Landing audit #231223 checked a16ba40: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 4994f8b015cc179f10dca60c69e919afdc7b5a8c on ulti-agent-main (#24069), 5 commits.
+
+The branch removes the core tier declaration of `onboarding`, so the extension is a built-in optional extension, on by default and switchable from user settings. Fast tests in `extensions/onboarding/` cover discovery without settings, discovery with `extensions.disable: ["onboarding"]`, and a host without the extension; the existing first-run and `"onboarding": false` tests pass unchanged. The two documents and the README state the new boundary. The last commit formats `docs/testing.md` and `test/contract-text.test.ts` with the user's approval, which adds two files outside the task's Files list. The recorded review covers the submitted tip. The lander runs the full checks and tests after this audit.
+<!-- SECTION:FINAL_SUMMARY:END -->
