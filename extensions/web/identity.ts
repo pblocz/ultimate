@@ -4,7 +4,7 @@
  * through these; a setting that is unset or unusable keeps the stock one.
  */
 import { constants } from 'node:fs'
-import { open, realpath } from 'node:fs/promises'
+import { open, realpath, stat } from 'node:fs/promises'
 import { extname, isAbsolute, relative, resolve } from 'node:path'
 import type { JsonObject } from '@earendil-works/pi-durable'
 
@@ -49,8 +49,13 @@ function pngSize(data: Buffer) {
     if (type === 'IHDR') {
       if (length !== 13) return undefined
       size = { width: data.readUInt32BE(at + 8), height: data.readUInt32BE(at + 12) }
-    } else if (type === 'IDAT') image = true
-    else if (type === 'IEND') return size && image ? size : undefined
+    } else if (type === 'IDAT') {
+      if (length > 0) image = true
+    } else if (type === 'IEND') {
+      // The IEND chunk ends the file: a chunk after it, or the space its own bytes would need, is no whole PNG.
+      if (at + 12 !== data.length) return undefined
+      return size && image ? size : undefined
+    }
   }
   return undefined
 }
@@ -66,9 +71,17 @@ async function readIcon(projectRoot: string, file: string) {
   if (!path) return undefined
   const inside = relative(root, path)
   if (inside.startsWith('..') || isAbsolute(inside)) return undefined
-  // The canonical path, opened without following a link: a file swapped in after the check publishes no outside bytes.
+  // The canonical path, opened without following a link, and the file it opened must still be the file that path
+  // names, so a link or another file put in place after the check publishes nothing.
   const icon = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW).catch(() => undefined)
   if (!icon) return undefined
+  const opened = await icon.stat()
+  // Gone since it was opened: nothing names the file that is open here, so it stays unpublished.
+  const named = await stat(path).catch(() => undefined)
+  if (!opened.isFile() || !named || opened.ino !== named.ino || opened.dev !== named.dev) {
+    await icon.close()
+    return undefined
+  }
   // A read that fails leaves the stock icons too.
   const bytes = await icon.readFile().catch(() => undefined)
   await icon.close()

@@ -117,6 +117,20 @@ it('keeps the one setting that is unusable stock, beside the one that works', as
       chunk('IDAT', Buffer.alloc(1)),
       chunk('IEND', Buffer.alloc(0)),
     ]),
+    // An empty IDAT, a chunk after IEND, and an IEND that carries bytes: no image data, and no end.
+    'empty-image.png': Buffer.concat([
+      head,
+      chunk('IHDR', Buffer.alloc(13)),
+      chunk('IDAT', Buffer.alloc(0)),
+      chunk('IEND', Buffer.alloc(0)),
+    ]),
+    'after-end.png': Buffer.concat([png, Buffer.alloc(4)]),
+    'long-end.png': Buffer.concat([
+      head,
+      chunk('IHDR', Buffer.alloc(13)),
+      chunk('IDAT', Buffer.alloc(1)),
+      chunk('IEND', Buffer.alloc(1)),
+    ]),
     // A signature and a chunk that is no IHDR: the size cannot be read from it.
     'other-chunk.png': Buffer.concat([
       png.subarray(0, 8),
@@ -145,6 +159,9 @@ it('keeps the one setting that is unusable stock, beside the one that works', as
     'unfinished.png',
     'no-image.png',
     'long-header.png',
+    'empty-image.png',
+    'after-end.png',
+    'long-end.png',
     'other-chunk.png',
     'corrupt.png',
     '.',
