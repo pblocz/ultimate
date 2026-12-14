@@ -4,7 +4,7 @@ title: Remove onboarding from the core tier
 status: In progress
 assignee: []
 created_date: '2026-12-13T12:22:59Z'
-updated_date: '2026-12-14T22:12:34Z'
+updated_date: '2026-12-14T22:17:29Z'
 labels: []
 milestone: m-7
 dependencies:
@@ -149,4 +149,23 @@ Refinement review report (independent review, #230062):
 - The repository of the implementation branch is not named. Result: fixed; the draft names `/repo/src`.
 - Criterion 3 repeats the core flag and the catalogue missing check. Result: fixed; criterion 1 covers the tier, and `extensionDiagnostics` already includes a missing provider.
 - The Approach, Choices and checks name the exact edit, test helpers and test file placement. Result: fixed; the Approach names the core tier declaration, the criteria name the boundary, and the Files list names the folder and the documents.
+
+Implementation, commit b85e2d152 on ultimate/2d418b-230633 (base fe4444d55).
+
+Change: deleted `extensions/onboarding/api.ts` (it held only `export const tier = 'core'` and its doc comment), updated `docs/extensions/core-tier.md`, `docs/settings.md` and `extensions/onboarding/README.md`, and added `extensions/onboarding/test/enablement.test.ts`.
+
+Drift: `api.ts` is deleted instead of edited. After the tier line is gone the file holds only a comment, and lint `unicorn(no-empty-file)` rejects it. The extension's summary in the Extensions section now comes from `refs.ts` ("Onboarding in the browser: the first run."). No behavior outside the criteria changes.
+
+Evidence by criterion (commit message holds the commands):
+
+1. `ships as a built-in, on by default, outside the core tier` (`extensions/onboarding/test/enablement.test.ts`, `discoverExtensions(resolve('.'), ...)` with no settings): asserts `{ source: 'builtin', enabled: true }` and `core` undefined. At fe4444d55 it failed: "expected true to be undefined" on `entry.core`. At b85e2d152 it passes.
+2. `turns off from extensions.disable in the user settings` (`enablement.test.ts`, user settings `{"extensions":{"disable":["onboarding"]}}`): asserts `enabled: false` and `core` undefined. At fe4444d55 it failed: received `enabled: true`. At b85e2d152 it passes.
+3. `loads no onboarding action or web facet on a host with it off` (`enablement.test.ts`, `extensionHarness` with `extensions.disable: ['onboarding']` in user settings, and `web`/`update` off in the project's fixture settings): asserts the `onboarding` entry is disabled, every extension has no `server.error`, `system().extensionDiagnostics` is `[]`, `extensions.action('onboarding', 'status')` and `('firstRunDone')` are undefined, and no web facet path contains `/extensions/onboarding/`. At fe4444d55 it failed: received `enabled: true`. At b85e2d152 it passes.
+4. Existing `extensions/onboarding/test/onboarding.test.ts` unchanged, tests `takes the first run from the settings and the marker` and `writes the marker where a fresh reader finds it`: 5 tests passed at fe4444d55 (`pnpm test --run extensions/onboarding/test/onboarding.test.ts`) and 5 passed at b85e2d152. The assertions cover `{ firstRun: true, off: false }`, `firstRunDone`, the marker `{ firstRunDone: true }`, and `status` then `firstRun: false`.
+5. Same unchanged file, test `"onboarding": false in the user settings skips the first run with no marker`: passed at fe4444d55 and at b85e2d152; it asserts `{ firstRun: false, off: true }` with the setting and `{ firstRun: true, off: false }` after removing it.
+6. Docs read at b85e2d152: `docs/extensions/core-tier.md` removes `onboarding` from "Today's core tier" and from layer 7 (now sidebar alone), and says: "`onboarding` is optional and on by default: it supplies the first-run UI (Get ready) and no extension relies on it, so a machine can run without it. The extension controls stay in core-tier `extensions`, which turns it back on from the Extensions section or with `extensions.enable`." `docs/settings.md` replaces the core-tier example with `subagents`, `messages`, `conversations` and states the switch (`extensions.disable: ["onboarding"]` or the Extensions switch) and `"onboarding": false`, including that the setting skips only the automatic dialog and keeps ⌘K **Get ready…**.
+7. `extensions/onboarding/README.md` read at b85e2d152: first paragraph says "a built-in, on by default"; "Turning it off" says the Extensions switch or `extensions.disable: ["onboarding"]` turns it off with no Get ready dialog, no ⌘K **Get ready…** command and no `status` or `firstRunDone` action; `"onboarding": false` skips only the automatic dialog while ⌘K **Get ready…** still works on demand.
+8. Pending code review.
+
+Checks: `pnpm test --run extensions/onboarding/` passed (4 files, 12 tests); `pnpm exec vp lint extensions/onboarding` 0 errors; `pnpm exec vp check --no-fmt extensions/onboarding` passed; `pnpm deps` 59 extensions, 125 edges, no cycles. Mutation: not run, the source diff only deletes `extensions/onboarding/api.ts` and adds no source line (the changed-line range command prints no range).
 <!-- SECTION:NOTES:END -->
