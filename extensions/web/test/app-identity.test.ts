@@ -2,7 +2,7 @@
  * The installed app's own name and icon from the project's `app` settings, over the stock files the bundle serves:
  * what `bundle.ts` answers for `/manifest.webmanifest`, `/app-icon.png` and the page. No listener, no build.
  */
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
@@ -19,9 +19,13 @@ async function stock() {
   }
 }
 
-/** A project folder holding `files`, as one a person has chosen. */
+/**
+ * A project folder in a temporary directory of its own, as one a person has chosen; its parent holds what sits beside
+ * it, such as a file an icon path tries to reach.
+ */
 async function project(files: Record<string, string | Buffer> = {}) {
-  const root = await mkdtemp(join(tmpdir(), 'ultimate-app-'))
+  const root = join(await mkdtemp(join(tmpdir(), 'ultimate-app-')), 'project')
+  await mkdir(root, { recursive: true })
   for (const [name, content] of Object.entries(files)) {
     await mkdir(join(root, name, '..'), { recursive: true })
     await writeFile(join(root, name), content)
@@ -83,12 +87,24 @@ it('serves app.icon as the only icon, with the PNG size read from the file', asy
 it('keeps the one setting that is unusable stock, beside the one that works', async () => {
   const files = await stock()
   const png = await stockIcon()
+  // The same PNG with its signature broken: an IHDR chunk alone is no PNG.
+  const corrupt = Buffer.from(png)
+  corrupt[1] = 0
   const root = await project({
     '.ultimate/icon.png': png,
+    'corrupt.png': corrupt,
     'notes.txt': 'not a png',
     'short.png': 'PNG',
     'signature.png': Buffer.from([0x89, 0x50, 0x4e, 0x47]),
     'empty.png': Buffer.alloc(40),
+    'truncated.png': png.subarray(0, 20),
+    // A signature and a chunk that is no IHDR: the size cannot be read from it.
+    'other-chunk.png': Buffer.concat([
+      png.subarray(0, 8),
+      Buffer.from([0, 0, 0, 13]),
+      Buffer.from('IDAT'),
+      Buffer.alloc(16),
+    ]),
   })
   // A blank name falls back; the icon beside it applies.
   const blankName = await appIdentity(root, { app: { name: '   ', icon: '.ultimate/icon.png' } })
@@ -98,14 +114,19 @@ it('keeps the one setting that is unusable stock, beside the one that works', as
   // name beside them applies.
   const outside = join(root, '..', 'outside.png')
   await writeFile(outside, png)
+  await symlink(outside, join(root, '.ultimate/link.png'))
   for (const icon of [
     'missing.png',
     'notes.txt',
     'short.png',
     'signature.png',
     'empty.png',
+    'truncated.png',
+    'other-chunk.png',
+    'corrupt.png',
     '.',
     '../outside.png',
+    '.ultimate/link.png',
   ]) {
     const identity = await appIdentity(root, { app: { name: 'Ultimate - my-app', icon } })
     expect(identity.name).toBe('Ultimate - my-app')
@@ -133,6 +154,11 @@ it('escapes the name in the page attribute', async () => {
   expect(pageOf((await stock()).page, identity)).toContain(
     'content="Ultimate &amp; &quot;me&quot; &lt;app>"',
   )
+})
+
+it('keeps a $1 in the name literal in the page attribute', async () => {
+  const identity = await appIdentity(await project(), { app: { name: 'Ultimate $1 my-app' } })
+  expect(pageOf((await stock()).page, identity)).toContain('content="Ultimate $1 my-app"')
 })
 
 it('reads the identity only for the manifest, the icon and the app', () => {

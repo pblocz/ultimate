@@ -39,7 +39,8 @@ import type { Message } from '@ultimate/ext/messages/refs.ts'
 import { MessageQuestions } from '@ultimate/ext/questions/ui.tsx'
 import { UnderUltimate } from '@ultimate/ext/sidebar/ui.tsx'
 import { openDefaultConversation, useDefaultConversation } from '@ultimate/ext/subagents/ui.tsx'
-import { answeredToday, inboxItems, lead, previewUrl, selection, showOnAppIcon } from './items.tsx'
+import { AppBadge } from './badge.tsx'
+import { answeredToday, inboxItems, lead, previewUrl, selection } from './items.tsx'
 
 const SURFACE = 'inbox'
 const HOUR = 60 * 60_000
@@ -509,13 +510,6 @@ function useInboxRow(): ReactNode {
       <ChevronRightIcon className="size-3 shrink-0 text-muted-foreground/60" />
     </button>
   )
-}
-
-/** The Inbox's count on the installed app's icon, on every surface: `App.tsx` draws the `overlay` slot beside all. */
-function AppBadge() {
-  const log = useDocOf(1, MessagesDoc)
-  useEffect(() => showOnAppIcon(log?.messages, navigator), [log])
-  return null
 }
 
 export default defineWebExtension({

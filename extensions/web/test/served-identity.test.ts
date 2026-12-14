@@ -111,6 +111,24 @@ it('serves app.name alone in the manifest and the page, with the stock icons', a
   expect(parsed.icons).toHaveLength(3)
 })
 
+it('serves app.icon alone as the manifest icon, the icon file and both page links', async () => {
+  const png = await stockIcon
+  const root = await project({ '.ultimate/icon.png': png })
+  const get = await served(await appIdentity(root, { app: { icon: '.ultimate/icon.png' } }))
+  const page = (await get('/')).body.toString('utf8')
+  expect(/<meta name="apple-mobile-web-app-title" content="([^"]*)"/.exec(page)?.[1]).toBe(
+    'Ultimate',
+  )
+  expect(/<link rel="icon" href="([^"]*)"/.exec(page)?.[1]).toBe('/app-icon.png')
+  expect(/<link rel="apple-touch-icon" href="([^"]*)"/.exec(page)?.[1]).toBe('/app-icon.png')
+  const parsed = JSON.parse((await get('/manifest.webmanifest')).body.toString('utf8'))
+  expect(parsed.name).toBe('Ultimate')
+  expect(parsed.icons).toEqual([{ src: '/app-icon.png', sizes: '180x180', type: 'image/png' }])
+  const icon = await get('/app-icon.png')
+  expect(icon.headers['Content-Type']).toBe('image/png')
+  expect(icon.body.equals(png)).toBe(true)
+})
+
 it("serves the project's name in the page and the manifest, and its icon at one URL", async () => {
   const png = await stockIcon
   const root = await project({ '.ultimate/icon.png': png })

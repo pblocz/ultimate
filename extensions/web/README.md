@@ -36,7 +36,7 @@ A project's `.ultimate/settings.json` can name the app it installs as and give i
 `app.icon` (`docs/settings.md`). The facet reads them with `host.projectSettings()`, so they apply only once the project
 is chosen. `identity.ts` turns them into what this extension serves: the manifest's `name`, `short_name` and only icon,
 and the page's home-screen title, favicon and apple-touch icon. The icon is served at `/app-icon.png` from the project,
-listed at the size read from the PNG. A value that is unset or unusable, and an icon path that resolves outside the
-project, keep the stock file, so the extension publishes no file from anywhere on disk. Chrome reads the manifest at
-install and at its next manifest update check, so a change reaches an installation that already exists only after that
-check and the person's acceptance.
+listed at the size read from the PNG. A value that is unset or unusable, an icon that is no PNG, and an icon path that
+resolves outside the project, also through a link, keep the stock file, so the extension publishes no file from
+anywhere on disk. Chrome reads the manifest at install and at its next manifest update check, so a change reaches an
+installation that already exists only after that check and the person's acceptance.

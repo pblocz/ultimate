@@ -3,7 +3,7 @@
  * (`projectSettings()`, so only once the project is chosen). `bundle.ts` serves the manifest, the icon and the page
  * through these; a setting that is unset or unusable keeps the stock one.
  */
-import { readFile } from 'node:fs/promises'
+import { readFile, realpath } from 'node:fs/promises'
 import { extname, isAbsolute, relative, resolve } from 'node:path'
 import type { JsonObject } from '@earendil-works/pi-durable'
 
@@ -28,22 +28,28 @@ export interface AppIdentity {
   icon?: AppIcon
 }
 
-/** The PNG's width and height, from its IHDR chunk; undefined when it is no PNG. */
+/**
+ * The PNG's width and height, from its IHDR chunk; undefined when it is no PNG: a signature, then the IHDR chunk's
+ * type and its two 32-bit sizes, need 24 bytes of header before the chunk's data.
+ */
 function pngSize(data: Buffer) {
   if (data.length < 24 || data.toString('latin1', 1, 4) !== 'PNG') return undefined
+  if (data.toString('latin1', 12, 16) !== 'IHDR') return undefined
   return { width: data.readUInt32BE(16), height: data.readUInt32BE(20) }
 }
 
 /**
  * The PNG at `file`, relative to the project, or undefined when it is missing, no PNG, or outside the project: the
- * extension publishes no file from anywhere on disk.
+ * extension publishes no file from anywhere on disk, and a link does not reach outside it either.
  */
 async function readIcon(projectRoot: string, file: string) {
-  const path = resolve(projectRoot, file)
-  const inside = relative(projectRoot, path)
-  // Reading a folder, the project root included, fails like a missing file.
+  const root = await realpath(projectRoot)
+  // A missing or unreadable icon, a link that leads nowhere, and a folder: each keeps the stock icons.
+  const path = await realpath(resolve(projectRoot, file)).catch(() => undefined)
+  if (!path) return undefined
+  const inside = relative(root, path)
   if (inside.startsWith('..') || isAbsolute(inside)) return undefined
-  // A missing or unreadable icon keeps the stock icons.
+  // Gone or unreadable since the link check: the stock icons stay.
   const bytes = await readFile(path).catch(() => undefined)
   const size = bytes && pngSize(bytes)
   return size && { bytes, size }
@@ -86,22 +92,24 @@ export function manifestOf(stock: string, identity: AppIdentity) {
 const escapeAttribute = (text: string) =>
   text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;')
 
+/** `html` with the quoted attribute of `pattern` set to `value`, which the replacer keeps out of a `$` pattern. */
+const setAttribute = (html: string, pattern: RegExp, value: string) =>
+  html.replace(pattern, (_match, before: string) => `${before}${value}"`)
+
 /** The page with the project's home-screen title and icon links; its browser tab title stays `Ultimate`. */
 export function pageOf(html: string, identity: AppIdentity) {
+  const { name, icon } = identity
   let page = html
-  if (identity.name)
-    page = page.replace(
+  if (name)
+    page = setAttribute(
+      page,
       /(<meta name="apple-mobile-web-app-title" content=")[^"]*"/,
-      `$1${escapeAttribute(identity.name)}"`,
+      escapeAttribute(name),
     )
-  if (identity.icon) {
-    const { url, type } = identity.icon
-    page = page
-      .replace(/(<link rel="apple-touch-icon" href=")[^"]*"/, `$1${url}"`)
-      .replace(
-        /<link rel="icon" href="[^"]*" type="[^"]*"/,
-        `<link rel="icon" href="${url}" type="${type}"`,
-      )
-  }
+  if (icon)
+    page = setAttribute(page, /(<link rel="apple-touch-icon" href=")[^"]*"/, icon.url).replace(
+      /<link rel="icon" href="[^"]*" type="[^"]*"/,
+      `<link rel="icon" href="${icon.url}" type="${icon.type}"`,
+    )
   return page
 }

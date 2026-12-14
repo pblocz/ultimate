@@ -9,8 +9,9 @@ export const inboxItems = (messages: readonly Message[]) => waiting(messages).to
 export type AppBadge = Partial<Pick<Navigator, 'setAppBadge' | 'clearAppBadge'>>
 
 /** A browser's Badging API: its two methods arrive together, so one of them stands for both. */
-const badging = (badge: AppBadge): badge is Required<AppBadge> =>
-  'setAppBadge' in badge && 'clearAppBadge' in badge
+function badging(badge: AppBadge): badge is Required<AppBadge> {
+  return 'setAppBadge' in badge && 'clearAppBadge' in badge
+}
 
 /**
  * Shows the Inbox's count on the installed app's icon: the number while items wait, cleared at zero. Nothing happens
