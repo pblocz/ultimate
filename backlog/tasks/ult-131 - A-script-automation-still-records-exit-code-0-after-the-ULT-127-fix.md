@@ -4,7 +4,7 @@ title: A script automation still records exit code 0 after the ULT-127 fix
 status: In progress
 assignee: []
 created_date: '2026-12-14T19:43:54Z'
-updated_date: '2026-12-14T20:53:08Z'
+updated_date: '2026-12-14T21:12:59Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -157,4 +157,23 @@ Checks:
 - `pnpm test:mutation --mutate extensions/automations/server.ts:112-129,extensions/automations/server.ts:143-143,extensions/automations/server.ts:151-155 --testFiles extensions/automations/test/reload.test.ts,extensions/automations/test/automations.test.ts --ignoreStatic`: 10 mutants, all killed, 0 survived, 0 no coverage.
 
 Drift: none. `engine.ts` did not change. `extensions/automations/test/fixture.ts` now models the extension manager lifecycle: each load has its own host, `onOpen`, `onClose` and `onRelease` over shared resources, and its harness close runs `onRelease`.
+
+Review round 1 finding P1 (first live upgrade keeps old providers): fixed in src commit 37b357a02. The base version left its built-in kinds in the shared `automations.kinds` resource with no cleanup; a new load now replaces the six built-in names before it registers. Test: `reload.test.ts` > "replaces the built-in kinds left in the registry by the version before the fix" (failed on 3ceae2f39 with `Trigger schedule is already registered`, passes after).
+
+Review round 1 finding P2 (unopened replacement clears kinds.changed): fixed in src commit 37b357a02. onClose clears `kinds.changed` only when `kinds.changed === arming`, the callback this load captured after open; onOpen assigns a fresh removals list. Test: `reload.test.ts` > "keeps arming records whose kind registers after an unopened replacement closes". Failing run on 3ceae2f39: the record did not fire (timeout). Recorded run of the exact final test on the pre-fix onClose code: failed with `expected undefined to be defined` at reload.test.ts:169.
+
+Review round 1 finding P2 (provider contract wording): fixed in src commit 37b357a02. `api.ts` and the README provider section state that the cleanup permits the next registration, and that without cleanup the old provider stays and the next registration throws.
+
+Review round 1 finding P3 (removal callbacks accumulate): fixed in src commit 37b357a02. Each open assigns a fresh removals list.
+
+Review round 2 finding P2 (name collision): user decision in this conversation, answer card 2366, option a. The six built-in kind names (`schedule`, `event`, `rate`, `wake`, `conversation`, `script`) are reserved for the automations extension. Its open replaces any provider under them, whether an older version left it or another extension registered it; kinds under other names keep their places. Recorded in src commit df771f2f2: the `api.ts` contract, the README provider section and the `server.ts` comment state the rule. New test: `reload.test.ts` > "reserves the built-in kind names when another extension registered one": another extension registers `script` and a kind under another name; after the automations extension opens, the built-in `script` replaces the other provider, the other name stays, and the record's script run uses the new load's run folder.
+
+Review round 2 finding P3 (record the failing run of the exact final test): recorded in src commit df771f2f2. On the code before the unopened-replacement fix, the final test fails at `expect(kindsOf(f.host).changed).toBeDefined()` (reload.test.ts:169: expected undefined to be defined).
+
+Checks after round 2 changes:
+- `pnpm test --run extensions/automations/test`: 4 files, 32 tests passed.
+- `pnpm exec vp check --no-fmt extensions/automations`: no warnings, lint errors or type errors.
+- `pnpm test:mutation --mutate extensions/automations/server.ts:112-112,extensions/automations/server.ts:116-137,extensions/automations/server.ts:151-151,extensions/automations/server.ts:154-168 --testFiles extensions/automations/test/reload.test.ts,extensions/automations/test/automations.test.ts --ignoreStatic`: 21 mutants, all killed, 0 survived, 0 no coverage.
+
+Commits: src 3ceae2f39, 37b357a02, df771f2f2; root pointer 4db15913, ce13af54, 83aaec00.
 <!-- SECTION:NOTES:END -->
