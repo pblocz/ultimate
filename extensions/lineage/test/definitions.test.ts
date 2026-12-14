@@ -135,3 +135,23 @@ it('lets a project definition replace an extension-owned definition', async () =
   })
   expect(found.replaced).toContainEqual({ name: 'worker', path: file, source: 'project' })
 })
+
+it('discovers the coordinator from lineage, whatever the coding workflow does', async () => {
+  const f = await fixture()
+  const settings = join(f.userHome, '.ultimate/settings.json')
+  await writeFile(settings, JSON.stringify({ extensions: { disable: ['coding-workflow'] } }))
+  const withoutCoding = await f.discover()
+  expect(withoutCoding.errors).toEqual([])
+  const coordinator = withoutCoding.definitions.find(
+    (definition) => definition.name === 'coordinator',
+  )
+  expect(coordinator).toMatchObject({
+    path: resolve('extensions/lineage/agents/coordinator.md'),
+    family: 'default',
+  })
+  // With lineage off, nobody supplies it: no other extension defines a coordinator.
+  await writeFile(settings, JSON.stringify({ extensions: { disable: ['lineage'] } }))
+  expect(
+    (await f.discover()).definitions.find((definition) => definition.name === 'coordinator'),
+  ).toBeUndefined()
+})

@@ -184,6 +184,11 @@ it('keeps the folder through model changes and a failed send, then clears it on 
     },
     { conversationId: coordinator },
   )
+  // The composer starts the branch through its one owner.
+  expect(state.action.mock.lastCall?.[0]).toMatchObject({
+    extension: 'lineage',
+    name: 'startBranch',
+  })
   expect(render()).toContain('Branch folder: src')
   sendFailure = undefined
   await branch().mode.send('draft')

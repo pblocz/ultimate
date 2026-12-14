@@ -14,6 +14,7 @@ import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { ConversationId, EntryRecord } from '@earendil-works/pi-durable'
 import { afterAll, expect, it } from 'vitest'
 import { Branch } from '@ultimate/ext/lineage/api.ts'
+import { userActions } from '../server.ts'
 import { Started } from '@ultimate/ext/messages/api.ts'
 import { Standing } from '@ultimate/ext/subagents/api.ts'
 import { context } from '@ultimate/server/harness.ts'
@@ -180,4 +181,8 @@ it('refuses a title and an isolation flag that are not what they say, starting n
     'Expected isolated to be true or false',
   )
   expect(await conversations(opened)).toBe(before)
+})
+
+it('offers the start to the user alone: agents have the `branch` tool', () => {
+  expect(userActions).toEqual(['startBranch', 'forget'])
 })
