@@ -4,7 +4,7 @@ title: Keep server notices and failed runs in Inbox
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:53:35Z'
-updated_date: '2026-12-13T23:37:33Z'
+updated_date: '2026-12-14T11:47:56Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -207,4 +207,48 @@ The review ran as an independent agent over the first draft. Each finding and it
 12. Post-landing checks: none; no criterion mixes a pre-submit and a post-landing check. The restart the `server/` change needs is landing work, and no criterion depends on it.
 
 Final criteria check: every criterion names a fast test, a static render, a screenshot, the preview or the recorded review; none needs a landing.
+
+## Evidence
+
+Tip: 3128cc69 (`Record the Inbox's preview screenshots beside the approved mock`). Range `fac5d05e..3128cc69`.
+
+Checks: `pnpm test --run extensions/inbox/ extensions/watchdog/ test/events.test.ts test/refs.test.ts` 100 passed in 8 files (inbox alone: 22 passed in 5 files, about 1.5 s); `pnpm exec vp check --no-fmt server/ test/ extensions/inbox/ extensions/watchdog/` passes; `pnpm exec vp lint` passes on the same paths; `pnpm deps` reports 58 extensions and no cycle (inbox → conversations messages questions sidebar subagents watchdog).
+
+Preview: the project's `instance` extension is off in the user's settings, so the preview is the scratch supervised server of `docs/running.md`, on this branch: `HOME=<tmp>/fakehome ULTIMATE_HOME=<tmp> ULTIMATE_USER_HOME=<tmp>/user node bin/ultimate.ts --port 4811 --no-open`. The empty `HOME` leaves no provider logged in, so a conversation runs on its own unconfigured provider, which is criterion 11's fixture. Screenshots in `backlog/assets/ult-95.5/checks/` beside `backlog/assets/ult-95.5/inbox-mock.png`.
+
+### Criteria
+
+1. `extensions/inbox/test/inbox.test.ts` > "adds one item per notice, once per open text, and again after a dismissal": a notice event with extension `secrets` leaves one item `{kind: 'notice', extension: 'secrets', text}`. Passes.
+2. The same test: two events of one text leave one item; after `inbox.dismiss` the next event adds a new item with a new key. Passes.
+3. The same file > "adds the reported failed run with its branch, error and conversation": the `watchdog.run-failed` event leaves `{kind: 'failure', conversation: 7, text: 'Refine ULT-108 failed', error}`. Passes.
+4. The same file > "dismisses an item from the document" and "refuses a dismiss without a key, and leaves a key no item has alone": the key is gone. Passes.
+5. `extensions/inbox/test/open.test.ts` > "keeps the first 300 characters of a long notice and a long error": 500 characters store 300. Passes.
+6. The same file > "keeps at most 200 items and drops the oldest notice first" and "drops the oldest item when no notice is left to drop": the 201st item leaves 200 and the oldest notice goes first. Passes.
+7. `extensions/watchdog/test/watchdog.test.ts` > "recovers an ownerless failure without a default and records it without waking anyone": the fixture's `emit` records one `watchdog.run-failed` event with the conversation, title, error, step and `at`, and the notice it raises carries `{record: false}`. Passes.
+8. `test/events.test.ts` > "records the manager notice raised during load and a facet notice once, and no toast-only notice": an invalid user `.ultimate/settings.json` leaves one `core` notice event; one `host.notice` twice leaves one; `host.notice(message, {record: false})` leaves none. Passes.
+9. Preview: conversation #78, on the unconfigured `openai-codex` provider, showed its toast and one `failure` row for it (`desktop-failure.png`). Observed.
+10. `extensions/inbox/test/web/rows.test.ts` > "lists questions, notices, failures and provided rows in one list, oldest first", "tags and titles each row by its kind", and the static render of a notice, a failed run, a question and a provided row. Passes.
+11. Screenshots beside the mock: `desktop-notice.png` and `phone-list.png` (the notice from the invalid `.ultimate/settings.json`), `desktop-failure.png` and `phone-failure.png` (the failed run, with **Dismiss** and **Open in branch #78**), `desktop-light.png`. Observed.
+12. The same file > "shows only the question rows on the questions view". Passes. Preview: `Questions · 1` and one row (`desktop-questions.png`).
+13. `extensions/inbox/test/web/command.test.ts` > "shows the Inbox on the questions view from the palette command": the command asks for the `inbox` surface and emits `inbox:view` `questions`. Passes; the preview's ⌘K "Show open questions" switched an open Inbox to that view.
+14. Preview: **Dismiss** on a notice left it and the sidebar count fell 5 → 4; `⇧D` on a selected failed run left it and the count fell 4 → 3. Observed.
+15. `rows.test.ts` > "counts every row and takes the oldest wait for the sidebar" (one of each kind: 4 rows, oldest 100) and "draws the sidebar row with the count of every row and the oldest wait" (`Inbox · 4`, `oldest 2h`, amber past an hour, quiet at zero). Passes.
+16. `extensions/inbox/test/web/inbox.test.ts` passes unchanged, as do the questions tests; preview: `?inbox=1` opened the Inbox at `question:1` and removed the parameter from the address. Observed.
+17. The Review section below, against the submitted tip.
+
+### Drift from the plan
+
+- The document's kind is `inbox.open` (`extensions/inbox/refs.ts`), so the `inbox.items` point and the document never share a name; the plan named the point only.
+- The plan did not name watchdog's event; it is `watchdog.run-failed` (`extensions/watchdog/refs.ts`).
+- `react` gained `{ from: { after: Event } }` (`server/events.ts`, `docs/extensions/events.md`): "from now on" is read as "from this run's `ultimate.started`", so the notices the extensions raise while they load are listed and nothing older is. The plan's Files list did not name `docs/extensions/events.md`.
+- The seed of a skipped reactor also handles the matching events the log already holds after its mark (`server/events.ts`), which criterion 8's path into the Inbox needs.
+- `extensions/inbox` gains `items.tsx` (rows, tags, titles, selection), `row.tsx` (the list and sidebar rows, presentational), `show.ts` (the questions view a command asks for) and `ui.tsx` (the point), so the pure parts are fast-tested and the surface keeps the app's own components.
+- `tsconfig.web.json` lists `extensions/inbox/show.ts`, as it lists every browser module a `web.tsx` imports.
+- The plan's Files list named `extensions/notices/README.md` and `extensions/questions/README.md`; both changed, and so did `extensions/watchdog/README.md` and `extensions/inbox/README.md`.
+- No `instance start`: that extension is off in the user's settings, so the scratch supervised server above stands in, as `docs/running.md` describes. The failed run's error reads "Provider is not configured: openai-codex" where the mock shows a rate limit: the content differs, the look is the mock's.
+- The branch adds six screenshots under `backlog/assets/ult-95.5/checks/`; the approved mock is unchanged.
+
+### Mutation
+
+Run on the changed line ranges with `--ignoreStatic`; the budget was exceeded (7m50s, then 7m55s for a narrowed set). Dispositions kept: `extensions/inbox/web.tsx` is the surface, reached only by the browser (its rows, counts, tags and selection are tested through `items.tsx` and `row.tsx`, and its states are the criterion 11 screenshots); `server/main.ts:265` (the refresh error) and `server/main.ts:69`'s `if (opened)` need a failing refresh or a live settings reload; `server/extensions.ts:1363`'s `openState` reset shows only in a facet that opens twice with an on-open failure. The rest got assertions in f8ba534a and 1274bf8c: items.tsx reached 98.5 % and the server 85 % covered on the rerun.
 <!-- SECTION:NOTES:END -->
