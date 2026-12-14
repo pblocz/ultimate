@@ -22,9 +22,18 @@ const CONTROL =
 
 /**
  * The dialog's content: the path, its line count and size, a copy control, and the text with its line numbers; or the
- * one line that says why there is no text.
+ * one line that says why there is no text. `shown` is how the header names the path: the shortened one a card draws,
+ * while the read uses the path itself.
  */
-export function PreviewPanel({ path, onClose }: { path: string; onClose: () => void }) {
+export function PreviewPanel({
+  path,
+  shown = path,
+  onClose,
+}: {
+  path: string
+  shown?: string
+  onClose: () => void
+}) {
   const read = useAction(ReadAction, { path }).data
   const { copied, copy } = useCopy()
   const text = read && (read.state === 'text' || read.state === 'cut') ? read.text : undefined
@@ -33,7 +42,7 @@ export function PreviewPanel({ path, onClose }: { path: string; onClose: () => v
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border/80 px-3 py-2 text-[12px]">
         <FileTextIcon className="size-3.5 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate font-mono text-foreground" title={path}>
-          {path}
+          {shown}
         </span>
         {text !== undefined && (
           <span className="shrink-0 text-muted-foreground tabular-nums">
@@ -77,7 +86,7 @@ export function PreviewPanel({ path, onClose }: { path: string; onClose: () => v
             <Shimmer>reading the file…</Shimmer>
           </div>
         ) : read.state === 'missing' ? (
-          <p className="px-3 py-2 text-muted-foreground">{`No file at ${path}`}</p>
+          <p className="px-3 py-2 text-muted-foreground">{`No file at ${shown}`}</p>
         ) : read.state === 'binary' ? (
           <p className="px-3 py-2 text-muted-foreground">{`Not a text file · ${formatBytes(read.size)}`}</p>
         ) : (
@@ -101,7 +110,15 @@ export function PreviewPanel({ path, onClose }: { path: string; onClose: () => v
 }
 
 /** The preview of `path` over the conversation: Escape, a click outside it and its close control leave it. */
-export function PreviewDialog({ path, onClose }: { path: string; onClose: () => void }) {
+export function PreviewDialog({
+  path,
+  shown,
+  onClose,
+}: {
+  path: string
+  shown?: string
+  onClose: () => void
+}) {
   return (
     <Dialog
       onOpenChange={(open) => {
@@ -110,12 +127,12 @@ export function PreviewDialog({ path, onClose }: { path: string; onClose: () => 
       open
     >
       <DialogContent
-        className="flex max-h-[85vh] w-[min(94vw,48rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[48rem]"
+        className="flex max-h-[85vh] w-[94vw] flex-col gap-0 overflow-hidden p-0 sm:w-[80vw] sm:max-w-[72rem]"
         showCloseButton={false}
       >
         <DialogTitle className="sr-only">{path}</DialogTitle>
         <DialogDescription className="sr-only">The text of this file.</DialogDescription>
-        <PreviewPanel onClose={onClose} path={path} />
+        <PreviewPanel onClose={onClose} path={path} shown={shown} />
       </DialogContent>
     </Dialog>
   )
@@ -134,7 +151,7 @@ export function PathControl({ path, label }: { path: string; label: string }) {
       >
         {label}
       </button>
-      {open && <PreviewDialog onClose={() => setOpen(false)} path={path} />}
+      {open && <PreviewDialog onClose={() => setOpen(false)} path={path} shown={label} />}
     </>
   )
 }

@@ -115,6 +115,15 @@ it('shows one line instead of text when the read has none', () => {
   expect(binary).toContain('Not a text file · 482.0 KB')
 })
 
+it('names the path the card draws while it reads the path the tool call holds', () => {
+  state.read = { state: 'text', path: '/repo/src/a.ts', text: 'one\n', size: 4 }
+  const html = renderToStaticMarkup(
+    createElement(PreviewPanel, { onClose: () => {}, path: '/repo/src/a.ts', shown: 'src/a.ts' }),
+  )
+  expect(html).toContain('>src/a.ts<')
+  expect(html).not.toContain('>/repo/src/a.ts<')
+})
+
 it('names the full size of a text it cut', () => {
   const html = panel({ state: 'cut', path: '/repo/src/a.ts', text: 'one\n', size: 4_832_870 })
   expect(html).toContain('Showing the first 256 KB of 4.6 MB')
