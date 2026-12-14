@@ -8,6 +8,13 @@ config and records no commits.
 
 Pi's coding tools and how the transcript shows them: `read` as a numbered, highlighted excerpt; `write` with its size and content; `edit` as a unified diff with old and new line numbers; `bash` as a terminal with streamed output, exit status, and duration. `bash-command.tsx` parses the command with [unbash](https://github.com/webpro-nl/unbash) (display only): the card stays collapsed once finished (open while running or failed) and its header condenses the command to its programs: pipes as arrows, list operators between steps, repeats folded (`sed ×2 · rg → head`), a heredoc's target file, and a literal leading `cd` as the directory on the right. Expanded, each step gets a highlighted row and every heredoc body is highlighted by its target file or interpreter. Unparsable commands stay raw.
 
+The read, write and edit cards draw their own header row (`FileHeader` in `web.tsx`), as `processes` does for its
+cards, instead of the core `ToolHeader`. The path is a control of its own beside the toggle, so a click on it never
+folds the card, and a button never holds another button. `ui.tsx` declares the web point `coding-tools.file-preview`
+(`FilePreview`) for that control; the optional `files` extension fills it and opens the preview of a path, as
+[files](../files/README.md) describes. Without a provider, a card keeps the header it has: one toggle that holds the
+path with the tool's name and the facts, and no preview control appears.
+
 Bash calls without `timeout` have a 600-second tripwire ceiling. `ULTIMATE_BASH_TIMEOUT` overrides that default
 in seconds and is read at each call; it must be positive and finite. A tripwire timeout stops the process and reports
 how to request a longer explicit timeout. Explicit timeouts retain Pi's ordinary timeout error.

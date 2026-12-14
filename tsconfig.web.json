@@ -58,6 +58,7 @@
     "extensions/instance/links.ts",
     "extensions/update/item.ts",
     "extensions/attachments/limits.ts",
+    "extensions/files/path.ts",
     "extensions/pause/lasted.ts",
     "extensions/pause/parked.ts",
     "extensions/coding-workflow/work.ts",

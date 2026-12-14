@@ -1,0 +1,121 @@
+import { createElement } from 'react'
+import type { ReactElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { expect, it, vi } from 'vitest'
+import { isFilePath } from '../../path.ts'
+import type { FileRead } from '../../refs.ts'
+
+/** What the read action answers, and what the panel asked for it; the panel reads it through `useAction`. */
+const state = vi.hoisted(() => ({
+  read: undefined as FileRead | undefined,
+  asked: undefined as unknown,
+}))
+
+vi.mock('@/sdk', async () => {
+  const types = await import('@/sdk/types.ts')
+  return {
+    cn: (await import('cn')).cn,
+    definePoint: types.definePoint,
+    defineWebExtension: types.defineWebExtension,
+    formatBytes: (await import('@/sdk/format.ts')).formatBytes,
+    provide: types.provide,
+    useAction: (_ref: unknown, args: unknown) => {
+      state.asked = args
+      return { data: state.read, loading: state.read === undefined }
+    },
+    useCopy: () => ({ copied: false, copy: () => {} }),
+  }
+})
+
+const { PathInlineCode, PreviewPanel } = await import('../../preview.tsx')
+const { default: files } = await import('../../web.tsx')
+
+it('names a file only for a span shaped like a path', () => {
+  for (const path of ['web/src/a.ts', '/etc/hosts', '~/notes', 'src/a.tsx'])
+    expect(isFilePath(path)).toBe(true)
+  for (const other of [
+    'application/json',
+    'ULT-19',
+    '',
+    'a.ts',
+    'pnpm test',
+    'a b/c.ts',
+    'web/src/',
+    'src/~/',
+    'a.b/c',
+  ])
+    expect(isFilePath(other)).toBe(false)
+})
+
+const renderCode = (text: string) =>
+  renderToStaticMarkup(
+    createElement(PathInlineCode, { code: text, core: createElement('code', null, text) }),
+  )
+
+it('makes a path-shaped code span a file path, and leaves every other span its code', () => {
+  const path = renderCode('web/src/a.ts')
+  expect(path).toContain('data-file-path="web/src/a.ts"')
+  // The span keeps the code it was written with, underlined with dots as a clickable path.
+  expect(path).toContain('<code>web/src/a.ts</code>')
+  expect(path).toContain('decoration-dotted')
+  for (const other of ['application/json', 'ULT-19'])
+    expect(renderCode(other)).toBe(`<code>${other}</code>`)
+})
+
+it('fills the coding-tools point with the control of a card, and renders paths in messages', () => {
+  expect(files.inlineCode).toBe(PathInlineCode)
+  const [provision] = files.provides ?? []
+  expect(provision?.point).toBe('coding-tools.file-preview')
+  const use = provision?.use as (input: { label: string; path: string }) => ReactElement
+  const control = renderToStaticMarkup(use({ label: 'a.ts', path: '/repo/src/a.ts' }))
+  expect(control).toContain('a.ts')
+  expect(control).toContain('title="Preview /repo/src/a.ts"')
+})
+
+const panel = (read: FileRead) => {
+  state.read = read
+  return renderToStaticMarkup(createElement(PreviewPanel, { onClose: () => {}, path: read.path }))
+}
+
+it('shows a file with line numbers, its path, its line count, its size and a copy control', () => {
+  const html = panel({
+    state: 'text',
+    path: '/repo/src/a.ts',
+    text: 'one\ntwo\nthree\n',
+    size: 1536,
+  })
+  // The panel reads the path it was opened for.
+  expect(state.asked).toEqual({ path: '/repo/src/a.ts' })
+  expect(html).toContain('/repo/src/a.ts')
+  expect(html).toContain('one')
+  expect(html).toContain('three')
+  for (const number of [1, 2, 3]) expect(html).toContain(`>${number}</span>`)
+  expect(html).toContain('3 lines')
+  expect(html).toContain('1.5 KB')
+  expect(html).toContain('aria-label="Copy the file"')
+})
+
+it('counts the lines of a file: one line is a line, and an empty file has none', () => {
+  expect(panel({ state: 'text', path: '/repo/src/a.ts', text: 'one\n', size: 4 })).toContain(
+    '>1 line<',
+  )
+  // A last line without its newline still counts.
+  expect(panel({ state: 'text', path: '/repo/src/a.ts', text: 'one\ntwo', size: 7 })).toContain(
+    '>2 lines<',
+  )
+  expect(panel({ state: 'text', path: '/repo/src/a.ts', text: '', size: 0 })).toContain('>0 lines<')
+})
+
+it('shows one line instead of text when the read has none', () => {
+  const missing = panel({ state: 'missing', path: '/repo/src/a.ts' })
+  expect(missing).toContain('No file at /repo/src/a.ts')
+  // A file that is not there has no size to name.
+  expect(missing).not.toContain('KB')
+  const binary = panel({ state: 'binary', path: '/repo/src/a.ts', size: 493_568 })
+  expect(binary).toContain('Not a text file · 482.0 KB')
+})
+
+it('names the full size of a text it cut', () => {
+  const html = panel({ state: 'cut', path: '/repo/src/a.ts', text: 'one\n', size: 4_832_870 })
+  expect(html).toContain('Showing the first 256 KB of 4.6 MB')
+})

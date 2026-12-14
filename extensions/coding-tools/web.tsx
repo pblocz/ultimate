@@ -1,6 +1,7 @@
 // Pi upstream: @earendil-works/pi-durable@1.7.0 src/tools/bash.ts and src/tools/edit.ts — internal bash exit_code diagnostic message drives exitOf and untyped details.patch/details.diff drive Edit. Drop when Pi exports structured bash outcomes and structured diff rows for rendering.
-import { XIcon } from 'lucide-react'
+import { ChevronRightIcon, XIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { AnsiOutput } from '@/components/ai/ansi-output'
 import { Shimmer } from '@/components/ai/shimmer'
 import { CodeBlock, languageFromPath } from '@/components/ai/code-block'
@@ -12,12 +13,16 @@ import {
   ToolImage,
   ToolOutput,
   ToolSection,
+  ToolStatusIcon,
 } from '@/components/ai/tool'
+import type { ToolState } from '@/components/ai/tool'
+import { CollapsibleTrigger } from '@/components/ui/collapsible'
 import {
   api,
   cn,
   defineWebExtension,
   formatBytes,
+  Provided,
   shortenPath,
   useConversation,
   useStore,
@@ -27,6 +32,7 @@ import type { ToolCallView } from '@/sdk'
 import { type BashStep, formatBashCommand } from './bash-command.tsx'
 import { countChanges, Diff, editRows, parseDisplayDiff, parsePatch } from './diff.tsx'
 import { CancelAction } from './refs.ts'
+import { FilePreview } from './ui.tsx'
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
 
@@ -68,7 +74,16 @@ function Read({ call }: { call: ToolCallView }) {
     : call.diagnostics
   return (
     <Tool defaultOpen={failed || !!image}>
-      <ToolHeader
+      <FileHeader
+        after={range ? <span className="text-muted-foreground/60">{range}</span> : undefined}
+        before={
+          skill ? (
+            <>
+              <span className="text-brand">{skill}</span>
+              <span className="text-muted-foreground/60">·</span>
+            </>
+          ) : undefined
+        }
         meta={
           <>
             {count > 0 && <span>{lines(count)}</span>}
@@ -76,20 +91,9 @@ function Read({ call }: { call: ToolCallView }) {
           </>
         }
         name={skill ? 'skill' : 'read'}
+        path={path}
         state={call.status}
-        title={
-          skill ? (
-            <>
-              <span className="text-brand">{skill}</span>
-              <span className="text-muted-foreground/60"> · {shown}</span>
-            </>
-          ) : (
-            <>
-              {shown}
-              <span className="text-muted-foreground/60">{range}</span>
-            </>
-          )
-        }
+        verb="reading"
       />
       <ToolContent>
         {failed ? (
@@ -125,10 +129,70 @@ function useFollow<T extends HTMLElement>(following: boolean, content: unknown) 
   return ref
 }
 
-/** A file call's title: its path, or a shimmering verb until the model has written the path. */
-function FileTitle({ path, verb }: { path: string; verb: string }) {
+/**
+ * A read, write or edit card's header row. While an extension previews a file, the path is a control of its own beside
+ * the toggle, and the facts and the chevron keep a toggle of their own, because a button cannot hold another button.
+ * Without one, the card keeps the one toggle it has: the path, the name and the facts in a row.
+ */
+function FileHeader({
+  after,
+  before,
+  meta,
+  name,
+  path,
+  state,
+  verb,
+}: {
+  path: string
+  name: string
+  state: ToolState
+  meta: ReactNode
+  /** What the card shows before the path, such as the skill a read loads. */
+  before?: ReactNode
+  /** What it shows after the path, such as the range a read asked for. */
+  after?: ReactNode
+  /** What the title shows until the model has written the path. */
+  verb: string
+}) {
   const shown = usePath(path)
-  return path ? shown : <Shimmer>{`${verb}…`}</Shimmer>
+  return (
+    <Provided input={{ label: shown, path }} point={FilePreview}>
+      {(control) =>
+        control && path ? (
+          <div className="flex h-8 items-center">
+            <CollapsibleTrigger className="flex h-8 shrink-0 items-center gap-2 pl-2.5 text-left transition-colors hover:bg-accent/40">
+              <ToolStatusIcon state={state} />
+              <span className="shrink-0 font-medium text-foreground">{name}</span>
+            </CollapsibleTrigger>
+            <span className="flex min-w-0 items-center gap-1.5 pr-1 pl-2">
+              {before}
+              {control}
+              {after}
+            </span>
+            <CollapsibleTrigger className="flex h-8 min-w-0 flex-1 items-center justify-end gap-2 pr-2.5 text-left transition-colors hover:bg-accent/40">
+              <span className="flex shrink-0 items-center gap-2 text-[11px] text-muted-foreground tabular-nums">
+                {meta}
+              </span>
+              <ChevronRightIcon className="size-3 shrink-0 text-muted-foreground/70 transition-transform group-data-[state=open]/tool:rotate-90" />
+            </CollapsibleTrigger>
+          </div>
+        ) : (
+          <ToolHeader
+            meta={meta}
+            name={name}
+            state={state}
+            title={
+              <>
+                {before}
+                {path ? shown : <Shimmer>{`${verb}…`}</Shimmer>}
+                {after}
+              </>
+            }
+          />
+        )
+      }
+    </Provided>
+  )
 }
 
 function Write({ call }: { call: ToolCallView }) {
@@ -145,7 +209,7 @@ function Write({ call }: { call: ToolCallView }) {
   const scroller = useFollow<HTMLDivElement>(streaming, content)
   return (
     <Tool onOpenChange={setToggled} open={open}>
-      <ToolHeader
+      <FileHeader
         meta={
           <>
             {content && (
@@ -158,8 +222,9 @@ function Write({ call }: { call: ToolCallView }) {
           </>
         }
         name="write"
+        path={path}
         state={call.status}
-        title={<FileTitle path={path} verb="writing" />}
+        verb="writing"
       />
       <ToolContent>
         {content && (
@@ -203,7 +268,7 @@ function Edit({ call }: { call: ToolCallView }) {
   const scroller = useFollow<HTMLDivElement>(streaming, rows.length)
   return (
     <Tool defaultOpen>
-      <ToolHeader
+      <FileHeader
         meta={
           <>
             {added + removed > 0 && (
@@ -216,8 +281,9 @@ function Edit({ call }: { call: ToolCallView }) {
           </>
         }
         name="edit"
+        path={path}
         state={call.status}
-        title={<FileTitle path={path} verb="editing" />}
+        verb="editing"
       />
       <ToolContent>
         {failed ? (
