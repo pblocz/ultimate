@@ -8,7 +8,6 @@ import { setImmediate as yieldIO } from 'node:timers/promises'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { Group } from '@ultimate/lib/process-group.ts'
 import {
-  groupAlive,
   spawnGroup,
   spawnOutputGroup,
   stopGroup,
@@ -16,7 +15,15 @@ import {
 } from '@ultimate/lib/process-group.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { temp, until } from '@ultimate/test/helpers.ts'
-import { automationFolder, recoverCommand, runFolder, runnerOf, startCommand, stopCommand } from '../runner.ts'
+import {
+  automationFolder,
+  outcomeOf,
+  recoverCommand,
+  runFolder,
+  runnerOf,
+  startCommand,
+  stopCommand,
+} from '../runner.ts'
 import type { Runner } from '../runner.ts'
 import type { RunPatch } from '../types.ts'
 
@@ -28,7 +35,6 @@ vi.mock('@ultimate/lib/process-group.ts', async (importOriginal) => {
     spawnOutputGroup: vi.fn<typeof spawnOutputGroup>(),
     stopGroup: vi.fn<typeof stopGroup>(),
     stopTree: vi.fn<typeof stopTree>(),
-    groupAlive: vi.fn<typeof groupAlive>(() => false),
   }
 })
 
@@ -158,9 +164,8 @@ it('gives the command its run output.log for stdout and stderr, with no pipe to 
       queueMicrotask(() => child.emit('exit', 0, null))
       return group
     },
-    stop: () => Promise.resolve(),
+    stop: () => Promise.resolve(true),
     identify: () => undefined,
-    alive: () => false,
     clock: { sleep: () => Promise.resolve() },
   } as Runner
   const settled = Promise.withResolvers<RunPatch>()
@@ -208,7 +213,8 @@ it('starts a wrapper subshell that writes the exit code and sends output straigh
     { automation: { id: 'A1' }, run: { id: 'r1' }, command: 'echo hi' },
     () => Promise.resolve(),
   )
-  const script = `(\necho hi\n)\ncode=$?\nprintf '%s' "$code" > ${JSON.stringify(exitFile)}\n`
+  const pending = `${exitFile}.tmp`
+  const script = `(\necho hi\n)\ncode=$?\nprintf '%s' "$code" > ${JSON.stringify(pending)} && mv ${JSON.stringify(pending)} ${JSON.stringify(exitFile)}\n`
   expect(spawnOutputGroup).toHaveBeenCalledWith('/bin/sh', ['-c', script], {
     cwd: automationFolder(host, 'A1'),
     env: expect.objectContaining({
@@ -220,26 +226,14 @@ it('starts a wrapper subshell that writes the exit code and sends output straigh
   })
 })
 
-it('treats a group this user may not probe as alive, and stops a pid through the tree stop', async () => {
+it('passes a stop to the tree stop and returns whether it signalled', async () => {
   const host = {
     resource: (_key: string, create: () => unknown) => create(),
     onClose: () => {},
   } as unknown as ExtensionHost
   const runner = runnerOf(host)
-  vi.mocked(groupAlive).mockReturnValueOnce(true)
-  expect(runner.alive(42)).toBe(true)
-  vi.mocked(groupAlive).mockReturnValueOnce(false)
-  expect(runner.alive(42)).toBe(false)
-  vi.mocked(groupAlive).mockImplementationOnce(() => {
-    throw Object.assign(new Error('EPERM'), { code: 'EPERM' })
-  })
-  expect(runner.alive(42)).toBe(true)
-  vi.mocked(groupAlive).mockImplementationOnce(() => {
-    throw new Error('other')
-  })
-  expect(() => runner.alive(42)).toThrow('other')
-  vi.mocked(stopTree).mockResolvedValueOnce(undefined)
-  await runner.stop(7, { pidFile: 'the-pid-file' })
+  vi.mocked(stopTree).mockResolvedValueOnce(true)
+  await expect(runner.stop(7, { pidFile: 'the-pid-file' })).resolves.toBe(true)
   expect(stopTree).toHaveBeenCalledWith(7, { pidFile: 'the-pid-file' })
 })
 
@@ -270,9 +264,9 @@ it('stops a live run through its group once and settles it stopped', async () =>
     launch: () => group,
     stop: async (pid, options) => {
       stops.push({ pid, options })
+      return true
     },
     identify: () => undefined,
-    alive: () => false,
     clock: { sleep: () => Promise.resolve() },
   }
   const patches: RunPatch[] = []
@@ -314,9 +308,9 @@ it('stops a live run with no pid without calling the process stop, and forgets a
     launch: () => ({ child: child as unknown as Group['child'], ended: Promise.resolve(true), closed: Promise.resolve() }),
     stop: async (pid) => {
       stops.push(pid)
+      return true
     },
     identify: () => undefined,
-    alive: () => false,
     clock: { sleep: () => Promise.resolve() },
   }
   const patches: RunPatch[] = []
@@ -360,9 +354,8 @@ it('watches an adopted run once when recover runs again while it watches', async
     launch: () => {
       throw new Error('recover must not start a command')
     },
-    stop: () => Promise.resolve(),
+    stop: () => Promise.resolve(false),
     identify: () => 'boot:1',
-    alive: () => true,
     clock: {
       sleep: () => {
         sleeps++
@@ -378,4 +371,114 @@ it('watches an adopted run once when recover runs again while it watches', async
   // No second watcher starts, so no second sleep is asked for while the first one waits.
   await until(() => sleeps >= 2, 30, () => yieldIO()).catch(() => undefined)
   expect(sleeps).toBe(1)
+})
+
+it('reads only a complete integer exit file as an exit code', async () => {
+  const root = await temp('ultimate-automations-runner-')
+  const host = {
+    userHome: join(root, 'user'),
+    home: join(root, 'home'),
+    resource: (_key: string, create: () => unknown) => create(),
+    onClose: () => {},
+  } as unknown as ExtensionHost
+  const folder = runFolder(host, 'A1', 'r1')
+  await mkdir(folder, { recursive: true })
+  const exitFile = join(folder, 'exit')
+  for (const partial of ['', '  \n', 'abc', '5.5']) {
+    await writeFile(exitFile, partial)
+    expect(await outcomeOf(host, 'A1', 'r1')).toBeUndefined()
+  }
+  await writeFile(exitFile, '5\n')
+  expect(await outcomeOf(host, 'A1', 'r1')).toMatchObject({ outcome: 'done', exitCode: 5 })
+})
+
+it('starts nothing when its run is stopped while its files are prepared', async () => {
+  const root = await temp('ultimate-automations-runner-')
+  const resources = new Map<string, unknown>()
+  const host = {
+    userHome: join(root, 'user'),
+    home: join(root, 'home'),
+    resource: (key: string, create: () => unknown) => {
+      if (!resources.has(key)) resources.set(key, create())
+      return resources.get(key)
+    },
+    onClose: () => {},
+  } as unknown as ExtensionHost
+  const child = Object.assign(new EventEmitter(), { pid: 4321, stdout: new PassThrough(), stderr: new PassThrough() })
+  const group: Group = {
+    child: child as unknown as Group['child'],
+    ended: Promise.resolve(true),
+    closed: Promise.resolve(),
+  }
+  let launches = 0
+  const stops: number[] = []
+  const launcher: Runner = {
+    launch: () => {
+      launches++
+      return group
+    },
+    stop: async (pid) => {
+      stops.push(pid)
+      return true
+    },
+    identify: () => undefined,
+    clock: { sleep: () => Promise.resolve() },
+  }
+  const patches: RunPatch[] = []
+  const settle = async (patch: RunPatch) => {
+    patches.push(patch)
+  }
+  const starting = startCommand(
+    host,
+    { automation: { id: 'A1' }, run: { id: 'r1' }, command: 'sleep 60' },
+    settle,
+    launcher,
+  )
+  await stopCommand(host, 'A1', 'r1', settle, launcher)
+  await starting
+  expect(launches).toBe(0)
+  expect(stops).toEqual([])
+  expect(patches).toEqual([{ outcome: 'failed', reason: 'stopped' }])
+})
+
+it('keeps its state out of the old process map a reload left in the resources', async () => {
+  const root = await temp('ultimate-automations-runner-')
+  const old = new Map()
+  const resources = new Map<string, unknown>([['automations.processes', old]])
+  const host = {
+    userHome: join(root, 'user'),
+    home: join(root, 'home'),
+    resource: (key: string, create: () => unknown) => {
+      if (!resources.has(key)) resources.set(key, create())
+      return resources.get(key)
+    },
+    onClose: () => {},
+  } as unknown as ExtensionHost
+  const child = Object.assign(new EventEmitter(), { pid: 4321, stdout: new PassThrough(), stderr: new PassThrough() })
+  const group: Group = {
+    child: child as unknown as Group['child'],
+    ended: Promise.resolve(true),
+    closed: Promise.resolve(),
+  }
+  const stops: number[] = []
+  const launcher: Runner = {
+    launch: () => group,
+    stop: async (pid) => {
+      stops.push(pid)
+      return true
+    },
+    identify: () => undefined,
+    clock: { sleep: () => Promise.resolve() },
+  }
+  await startCommand(
+    host,
+    { automation: { id: 'A1' }, run: { id: 'r1' }, command: 'sleep 60' },
+    () => Promise.resolve(),
+    launcher,
+  )
+  await stopCommand(host, 'A1', 'r1', () => Promise.resolve(), launcher)
+  expect(stops).toEqual([4321])
+  expect(resources.get('automations.processes')).toBe(old)
+  expect(old.size).toBe(0)
+  expect(resources.has('automations.runtime')).toBe(true)
 })

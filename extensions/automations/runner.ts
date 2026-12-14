@@ -3,16 +3,10 @@
  * files that let a restart adopt or settle what it left. Nothing pipes output through this server, and `pause` and
  * `delete` stop the whole command, descendants in their own groups included.
  */
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
-import {
-  groupAlive,
-  identify,
-  realClock,
-  spawnOutputGroup,
-  stopTree,
-} from '@ultimate/lib/process-group.ts'
+import { identify, realClock, spawnOutputGroup, stopTree } from '@ultimate/lib/process-group.ts'
 import type { Clock, StartedGroup } from '@ultimate/lib/process-group.ts'
 import { readStore, validateName } from '@ultimate/lib/secrets.ts'
 import type { RunPatch } from './types.ts'
@@ -35,12 +29,10 @@ export type Runner = {
     stdout: string
     stderr: string
   }): StartedGroup
-  /** Stop process `pid` and every descendant group it leads, when its pid file says it is still ours. */
-  stop(pid: number, options: { pidFile?: string; leader?: StartedGroup }): Promise<void>
+  /** Stop process `pid` and every descendant group it leads, when its pid file says it is still ours. Returns whether a group was signalled. */
+  stop(pid: number, options: { pidFile?: string; leader?: StartedGroup }): Promise<boolean>
   /** Who process `pid` is now (its start time), or undefined when it is gone. */
   identify(pid: number): string | undefined
-  /** Whether group `pid` still exists. */
-  alive(pid: number): boolean
   /** Paces the checks of a run this server adopted. */
   clock: Clock
 }
@@ -55,15 +47,6 @@ const realRunner: Runner = {
     }),
   stop: (pid, options) => stopTree(pid, options),
   identify,
-  alive: (pid) => {
-    try {
-      return groupAlive(pid)
-    } catch (error) {
-      // A member of another user survives: the group is still there.
-      if ((error as NodeJS.ErrnoException).code === 'EPERM') return true
-      throw error
-    }
-  },
   clock: realClock,
 }
 
@@ -71,15 +54,15 @@ const realRunner: Runner = {
 export const runnerOf = (host: Pick<ExtensionHost, 'resource'>): Runner =>
   host.resource('automations.runner', () => realRunner)
 
-/** A command this process started, so pause and delete can stop its tree. */
-type Live = { group: StartedGroup; pidFile: string; stopped: boolean }
+/** A command this process started or is preparing to start, so pause and delete can stop it. */
+type Live = { group?: StartedGroup; pidFile: string; stopped: boolean }
 /** A run a restart left: watched from its own files, or being stopped by this server. */
-type Watch = { stopped: boolean; closed: boolean }
+type Watch = { stopping: boolean; closed: boolean }
 type Runtime = { live: Map<string, Live>; watches: Map<string, Watch> }
 
 /** What is running in this process and what it watches, so pause, delete and close can reach it. */
 const runtimeOf = (host: Pick<ExtensionHost, 'resource' | 'onClose'>): Runtime =>
-  host.resource('automations.processes', () => {
+  host.resource('automations.runtime', () => {
     const runtime: Runtime = { live: new Map(), watches: new Map() }
     host.onClose(async () => {
       for (const watch of runtime.watches.values()) watch.closed = true
@@ -130,11 +113,15 @@ export async function outcomeOf(
   const folder = runFolder(host, automationId, runId)
   const exit = await text(join(folder, 'exit'))
   if (exit === undefined) return undefined
+  // An empty or unreadable exit file is not an exit code: the wrapper may still be writing it.
+  const written = exit.trim()
+  if (written === '') return undefined
+  const code = Number(written)
+  if (!Number.isInteger(code)) return undefined
   const output = await text(join(folder, 'output.log'))
-  const code = Number(exit.trim())
   return {
     outcome: 'done',
-    exitCode: Number.isFinite(code) ? code : null,
+    exitCode: code,
     ...(output ? { output: trimLog(output) } : {}),
   }
 }
@@ -159,10 +146,9 @@ async function leaderAlive(
 ) {
   const pid = await pidOf(host, automationId, runId)
   if (pid === undefined) return false
+  // Only the recorded process itself counts: a pid without its recorded start time is not verified.
   const start = (await text(join(runFolder(host, automationId, runId), 'pid.start')))?.trim()
-  if (start !== undefined) return runner.identify(pid) === start
-  // A pid file without its start time counts while its pid runs and leads a group.
-  return runner.identify(pid) !== undefined && runner.alive(pid)
+  return start !== undefined && runner.identify(pid) === start
 }
 
 /** The environment a command starts with: its automation, its state folder, and only the secrets it names. */
@@ -196,28 +182,34 @@ export async function startCommand(
   const { automation, run } = input
   const folder = automationFolder(host, automation.id)
   const dir = runFolder(host, automation.id, run.id)
+  const id = key(automation.id, run.id)
+  const runtime = runtimeOf(host)
+  const pidFile = join(dir, 'pid')
+  // Registered before any file work: a pause or delete that comes now must see the run and stop it from starting.
+  const entry: Live = { pidFile, stopped: false }
+  runtime.live.set(id, entry)
   await mkdir(dir, { recursive: true })
   await mkdir(join(folder, 'state'), { recursive: true })
   const exitFile = join(dir, 'exit')
   await rm(exitFile, { force: true })
   const log = join(dir, 'output.log')
   await writeFile(log, '')
-  const pidFile = join(dir, 'pid')
   // The command runs in a subshell so that its own `exit` still lets the wrapper write its code to `exit`, and a
-  // server that dies mid-command leaves the code behind.
-  const script = `(\n${input.command}\n)\ncode=$?\nprintf '%s' "$code" > ${JSON.stringify(exitFile)}\n`
+  // server that dies mid-command leaves the code behind. The code goes to a temporary file and is renamed, so a
+  // reader never sees an empty exit file as exit code 0.
+  const pending = `${exitFile}.tmp`
+  const script = `(\n${input.command}\n)\ncode=$?\nprintf '%s' "$code" > ${JSON.stringify(pending)} && mv ${JSON.stringify(pending)} ${JSON.stringify(exitFile)}\n`
+  const env = await environment(host, automation, input)
+  if (entry.stopped) return
   const group = runner.launch({
     script,
     cwd: folder,
-    env: await environment(host, automation, input),
+    env,
     pidFile,
     stdout: log,
     stderr: log,
   })
-  const id = key(automation.id, run.id)
-  const runtime = runtimeOf(host)
-  const entry: Live = { group, pidFile, stopped: false }
-  runtime.live.set(id, entry)
+  entry.group = group
   const finish = async (code: number | null, signal: NodeJS.Signals | null = null) => {
     runtime.live.delete(id)
     // A stopped command ends because we stopped it, whatever its shell wrote.
@@ -230,7 +222,8 @@ export async function startCommand(
     const written = await text(exitFile)
     const shellCode = code ?? (signal ? 128 : null)
     if ((signal !== null || written === undefined) && shellCode !== null) {
-      await writeFile(exitFile, String(shellCode))
+      await writeFile(pending, String(shellCode))
+      await rename(pending, exitFile)
     }
     const patch = (await outcomeOf(host, automation.id, run.id)) ?? { outcome: 'failed' as const }
     await settle({
@@ -262,19 +255,25 @@ async function watchAdopted(
   const runtime = runtimeOf(host)
   const id = key(automationId, runId)
   if (runtime.watches.has(id)) return
-  const watch: Watch = { stopped: false, closed: false }
+  const watch: Watch = { stopping: false, closed: false }
   runtime.watches.set(id, watch)
   try {
     while (!watch.closed) {
       const finished = await outcomeOf(host, automationId, runId)
+      const alive = finished ? true : await leaderAlive(host, automationId, runId, runner)
+      // A stop in flight decides the run's end; the watcher does not settle until the stop has finished.
+      if (watch.stopping) {
+        await runner.clock.sleep(WATCH_POLL_MS)
+        continue
+      }
       if (finished) {
         await settle(finished)
         return
       }
-      if (!(await leaderAlive(host, automationId, runId, runner))) {
+      if (!alive) {
         // The command may have written its exit file between the read and the liveness check.
         const late = await outcomeOf(host, automationId, runId)
-        await settle(late ?? { outcome: 'failed', reason: watch.stopped ? 'stopped' : NO_EXIT })
+        await settle(late ?? { outcome: 'failed', reason: NO_EXIT })
         return
       }
       await runner.clock.sleep(WATCH_POLL_MS)
@@ -325,22 +324,35 @@ export async function stopCommand(
   if (live) {
     live.stopped = true
     runtime.live.delete(id)
-    const pid = live.group.child.pid
-    if (pid !== undefined) await runner.stop(pid, { leader: live.group, pidFile: live.pidFile })
+    const pid = live.group?.child.pid
+    if (live.group && pid !== undefined)
+      await runner.stop(pid, { leader: live.group, pidFile: live.pidFile })
     await settle({ outcome: 'failed', reason: 'stopped' })
     return
   }
-  // A run this server adopted: stop the recorded tree, then record how the run ended.
+  // A run this server adopted: stop the recorded tree, and record why the run ended when the stop took effect.
   const pid = await pidOf(host, automationId, runId)
   const watch = runtime.watches.get(id)
-  if (watch) watch.stopped = true
+  if (watch) watch.stopping = true
+  let signalled = false
   try {
     if (pid !== undefined)
-      await runner.stop(pid, { pidFile: join(runFolder(host, automationId, runId), 'pid') })
+      signalled = await runner.stop(pid, {
+        pidFile: join(runFolder(host, automationId, runId), 'pid'),
+      })
   } catch (error) {
-    if (watch) watch.stopped = false
+    if (watch) watch.stopping = false
     throw error
   }
-  const finished = await outcomeOf(host, automationId, runId)
-  await settle(finished ?? { outcome: 'failed', reason: 'stopped' })
+  try {
+    if (signalled) {
+      await settle({ outcome: 'failed', reason: 'stopped' })
+      return
+    }
+    // The command had already ended on its own: its own exit code and output stand.
+    const finished = await outcomeOf(host, automationId, runId)
+    await settle(finished ?? { outcome: 'failed', reason: 'stopped' })
+  } finally {
+    if (watch) watch.stopping = false
+  }
 }

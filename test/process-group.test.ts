@@ -1,7 +1,7 @@
 // fast-test-reason: child_process inspection is mocked; no subprocesses are started.
 import childProcess from 'node:child_process'
 import { EventEmitter } from 'node:events'
-import { existsSync, fstatSync, readFileSync, writeFileSync, writeSync } from 'node:fs'
+import { existsSync, fstatSync, readFileSync, unlinkSync, writeFileSync, writeSync } from 'node:fs'
 import { rm, writeFile } from 'node:fs/promises'
 import { syncBuiltinESMExports } from 'node:module'
 import { join } from 'node:path'
@@ -165,13 +165,13 @@ it('stops every group a command tree leads and leaves unrelated groups alone', a
   // The wrapper leads group 10; `timeout` leads group 11 under it; a grandchild is in group 12; a second child
   // leads group 13; group 15 has no group of its own; group 20 is unrelated.
   const rows: ProcessRow[] = [
-    { pid: 10, ppid: 1, pgid: 10 },
-    { pid: 11, ppid: 10, pgid: 11 },
-    { pid: 12, ppid: 11, pgid: 12 },
-    { pid: 13, ppid: 10, pgid: 13 },
-    { pid: 15, ppid: 10, pgid: 0 },
-    { pid: 16, ppid: 10, pgid: 1 },
-    { pid: 20, ppid: 1, pgid: 20 },
+    { pid: 10, ppid: 1, pgid: 10, sid: 10 },
+    { pid: 11, ppid: 10, pgid: 11, sid: 10 },
+    { pid: 12, ppid: 11, pgid: 12, sid: 10 },
+    { pid: 13, ppid: 10, pgid: 13, sid: 10 },
+    { pid: 15, ppid: 10, pgid: 0, sid: 10 },
+    { pid: 16, ppid: 10, pgid: 1, sid: 10 },
+    { pid: 20, ppid: 1, pgid: 20, sid: 20 },
   ]
   const alive = new Set([10, 11, 12, 13, 20])
   const attempts: Signal[] = []
@@ -193,7 +193,7 @@ it('stops every group a command tree leads and leaves unrelated groups alone', a
       scans++
       // A descendant starts after the first scan: a later scan must find it and stop its group too.
       if (scans === 3 && !rows.some((row) => row.pid === 14)) {
-        rows.push({ pid: 14, ppid: 10, pgid: 14 })
+        rows.push({ pid: 14, ppid: 10, pgid: 14, sid: 10 })
         alive.add(14)
       }
       return rows
@@ -228,8 +228,8 @@ it('sends SIGKILL to a group that ignores SIGTERM, and rejects when a group surv
     }),
   )
   const rows: ProcessRow[] = [
-    { pid: 10, ppid: 1, pgid: 10 },
-    { pid: 11, ppid: 10, pgid: 11 },
+    { pid: 10, ppid: 1, pgid: 10, sid: 10 },
+    { pid: 11, ppid: 10, pgid: 11, sid: 10 },
   ]
   const leader = leaderOf(10, { exitCode: null, signalCode: null })
   let settled: string | undefined
@@ -255,7 +255,7 @@ it('sends SIGKILL to a group that ignores SIGTERM, and rejects when a group surv
   stubborn = true
   const stubbornStop = stopTree(10, {
     leader,
-    table: () => [{ pid: 10, ppid: 1, pgid: 10 }],
+    table: () => [{ pid: 10, ppid: 1, pgid: 10, sid: 10 }],
     grace: 50,
     clock,
   }).then(
@@ -272,8 +272,8 @@ it('sends SIGKILL to a group that ignores SIGTERM, and rejects when a group surv
 it('scans the tree again before KILL, for a descendant a late scan finds', async () => {
   vi.useFakeTimers()
   const rows: ProcessRow[] = [
-    { pid: 10, ppid: 1, pgid: 10 },
-    { pid: 11, ppid: 10, pgid: 11 },
+    { pid: 10, ppid: 1, pgid: 10, sid: 10 },
+    { pid: 11, ppid: 10, pgid: 11, sid: 10 },
   ]
   const alive = new Set([10, 11])
   const attempts: Signal[] = []
@@ -291,7 +291,7 @@ it('scans the tree again before KILL, for a descendant a late scan finds', async
     table: () => {
       scans++
       if (scans === 2) {
-        rows.push({ pid: 12, ppid: 10, pgid: 12 })
+        rows.push({ pid: 12, ppid: 10, pgid: 12, sid: 10 })
         alive.add(12)
       }
       return rows
@@ -307,18 +307,20 @@ it('returns without signalling when the leader it started is already reaped', as
   const attempts: Signal[] = []
   vi.spyOn(process, 'kill').mockImplementation(recorder(new Set(), attempts))
   const rows: ProcessRow[] = [
-    { pid: 10, ppid: 1, pgid: 10 },
-    { pid: 11, ppid: 10, pgid: 11 },
+    { pid: 10, ppid: 1, pgid: 10, sid: 10 },
+    { pid: 11, ppid: 10, pgid: 11, sid: 10 },
   ]
   for (const status of [
     { exitCode: 0, signalCode: null },
     { exitCode: null, signalCode: 'SIGTERM' as const },
   ]) {
-    await stopTree(10, {
-      leader: leaderOf(10, status),
-      table: () => rows,
-      grace: 10,
-    })
+    await expect(
+      stopTree(10, {
+        leader: leaderOf(10, status),
+        table: () => rows,
+        grace: 10,
+      }),
+    ).resolves.toBe(false)
   }
   expect(attempts).toEqual([])
 })
@@ -333,12 +335,14 @@ it('awaits a reaped leader group and reports one left behind', async () => {
     stopTree(10, { leader: reaped(Promise.resolve(false)), table: () => [], grace: 10, clock }),
   ).rejects.toThrow('Process group 10 did not exit')
   alive.delete(10)
-  await stopTree(10, {
-    leader: reaped(Promise.resolve(false)),
-    table: () => [],
-    grace: 10,
-    clock,
-  })
+  await expect(
+    stopTree(10, {
+      leader: reaped(Promise.resolve(false)),
+      table: () => [],
+      grace: 10,
+      clock,
+    }),
+  ).resolves.toBe(false)
 
   // A group whose `ended` never settles: the wait uses the grace, then reports what remains.
   alive.add(10)
@@ -389,20 +393,30 @@ it('stops a recorded tree only when its pid file names that same live process', 
     const alive = new Set<number>()
     let rewrite = false
     let rewriteFile = ''
+    let unlink: string | undefined
     vi.spyOn(process, 'kill').mockImplementation(
       recorder(alive, attempts, ({ group, signal }) => {
         if (signal === 'SIGTERM') {
           if (rewrite) writeFileSync(rewriteFile, '54321\n')
+          if (unlink !== undefined) unlinkSync(unlink)
           setTimeout(() => alive.delete(group), 20)
         }
       }),
     )
-    const rows: ProcessRow[] = [{ pid: process.pid, ppid: 1, pgid: process.pid }]
+    // No session in this table: the tree is the known pids and their children. The grandchild row comes before its
+    // parent, and an unrelated row is present to check the tree is not widened.
+    const rows: ProcessRow[] = [
+      { pid: process.pid, ppid: 1, pgid: process.pid },
+      { pid: 97, ppid: 98, pgid: 97 },
+      { pid: 98, ppid: 99, pgid: 98 },
+      { pid: 99, ppid: process.pid, pgid: 99 },
+      { pid: 50, ppid: 1, pgid: 50 },
+    ]
     const pidFile = join(dir, 'pid')
     const startFile = `${pidFile}.start`
     const grace = 100
     // Without a pid file, the tree is not ours.
-    await stopTree(process.pid, { table: () => rows, grace, clock })
+    expect(await stopTree(process.pid, { table: () => rows, grace, clock })).toBe(false)
     // A pid file that names another pid, a missing file, or another start time: nothing is signalled.
     await writeFile(pidFile, '12345\n')
     await writeFile(startFile, `${identify(process.pid)}\n`)
@@ -413,25 +427,35 @@ it('stops a recorded tree only when its pid file names that same live process', 
     await rm(pidFile)
     await stopTree(process.pid, { pidFile, table: () => rows, grace, clock })
     await rm(startFile)
-    // A pid file without its start time counts only while its pid leads a living group.
+    // A pid file without the recorded start time is not verified, whether or not its pid runs.
+    alive.add(process.pid)
     await writeFile(pidFile, `${process.pid}\n`)
-    await stopTree(process.pid, { pidFile, table: () => rows, grace, clock })
+    expect(await stopTree(process.pid, { pidFile, table: () => rows, grace, clock })).toBe(false)
     alive.add(999_999)
     await writeFile(pidFile, '999999\n')
-    await stopTree(999_999, { pidFile, table: () => rows, grace, clock })
+    expect(await stopTree(999_999, { pidFile, table: () => rows, grace, clock })).toBe(false)
+    // A gone pid with a live session, with no pid file or with no recorded start time, is not ours.
+    const gone = 2_147_483_600
+    const session: ProcessRow[] = [{ pid: 77, ppid: 1, pgid: 77, sid: gone }]
+    await rm(pidFile)
+    expect(await stopTree(gone, { table: () => session, grace, clock })).toBe(false)
+    await writeFile(pidFile, `${gone}\n`)
+    expect(await stopTree(gone, { pidFile, table: () => session, grace, clock })).toBe(false)
     expect(attempts).toEqual([])
 
-    // The pid file names our pid with no start time and the group lives: the tree is ours.
+    // The pid file names our pid and the recorded start time matches: the whole tree is ours.
     alive.add(process.pid)
     alive.add(99)
-    rows.push({ pid: 99, ppid: process.pid, pgid: 99 })
+    alive.add(98)
+    alive.add(97)
     await writeFile(pidFile, `${process.pid}\n`)
-    const fallback = stopTree(process.pid, { pidFile, table: () => rows, grace, clock })
-    await settleWithClock(fallback)
-    expect(attempts).toEqual([
-      { group: process.pid, signal: 'SIGTERM' },
-      { group: 99, signal: 'SIGTERM' },
-    ])
+    await writeFile(startFile, `${identify(process.pid)}\n`)
+    const stopped = stopTree(process.pid, { pidFile, table: () => rows, grace, clock })
+    expect(await settleWithClock(stopped)).toBe(true)
+    expect(attempts.map((item) => item.group).toSorted((a, b) => a - b)).toEqual(
+      [97, 98, 99, process.pid].toSorted((a, b) => a - b),
+    )
+    expect(attempts.every((item) => item.group !== 50 && item.signal === 'SIGTERM')).toBe(true)
     expect(existsSync(pidFile)).toBe(false)
     expect(existsSync(startFile)).toBe(false)
 
@@ -441,23 +465,143 @@ it('stops a recorded tree only when its pid file names that same live process', 
     rows.splice(1)
     await writeFile(pidFile, `${process.pid}\n`)
     await writeFile(startFile, `${identify(process.pid)}\n`)
-    await stopTree(process.pid, { pidFile, table: () => rows, grace, clock })
+    expect(await stopTree(process.pid, { pidFile, table: () => rows, grace, clock })).toBe(true)
     expect(attempts).toEqual([{ group: process.pid, signal: 'SIGTERM' }])
     expect(existsSync(pidFile)).toBe(false)
     expect(existsSync(startFile)).toBe(false)
 
+    // Nothing in the table: the stop sent nothing, and says so.
+    attempts.length = 0
+    await writeFile(pidFile, `${process.pid}\n`)
+    await writeFile(startFile, `${identify(process.pid)}\n`)
+    expect(
+      await stopTree(process.pid, { pidFile, table: () => [], grace, clock }),
+    ).toBe(false)
+    expect(attempts).toEqual([])
+    expect(existsSync(pidFile)).toBe(false)
+
+    // A start file above a pid file is removed even if another process took it while the tree stopped.
+    alive.add(process.pid)
+    rows.push({ pid: process.pid, ppid: 1, pgid: process.pid })
+    await writeFile(pidFile, `${process.pid}\n`)
+    await writeFile(startFile, `${identify(process.pid)}\n`)
+    unlink = startFile
+    const lost = stopTree(process.pid, { pidFile, table: () => rows, grace, clock })
+    expect(await settleWithClock(lost)).toBe(true)
+    expect(existsSync(pidFile)).toBe(false)
+
     // A pid file another process rewrote while this one stopped the tree is left alone.
     attempts.length = 0
+    unlink = undefined
     alive.add(process.pid)
     await writeFile(pidFile, `${process.pid}\n`)
     await writeFile(startFile, `${identify(process.pid)}\n`)
     rewrite = true
     rewriteFile = pidFile
     const rewritten = stopTree(process.pid, { pidFile, table: () => rows, grace, clock })
-    await settleWithClock(rewritten)
+    expect(await settleWithClock(rewritten)).toBe(true)
     expect(readFileSync(pidFile, 'utf8')).toBe('54321\n')
     expect(existsSync(startFile)).toBe(true)
   } finally {
     await removeTemp(dir)
   }
+})
+
+it('never sends KILL to a group another process took after the group exited', async () => {
+  vi.useFakeTimers()
+  // Group 10 exits on TERM. Before the grace ends, an unrelated process takes group id 10; group 12 ignores TERM.
+  const rows: ProcessRow[] = [
+    { pid: 10, ppid: 1, pgid: 10, sid: 10 },
+    { pid: 12, ppid: 10, pgid: 12, sid: 10 },
+  ]
+  const alive = new Set([10, 12])
+  const attempts: Signal[] = []
+  vi.spyOn(process, 'kill').mockImplementation(
+    recorder(alive, attempts, ({ group, signal }) => {
+      if (group === 10 && signal === 'SIGTERM') {
+        setTimeout(() => {
+          alive.delete(10)
+          const index = rows.findIndex((row) => row.pid === 10)
+          rows.splice(index, 1, { pid: 50, ppid: 1, pgid: 10, sid: 50 })
+          alive.add(10)
+        }, 20)
+      }
+      if (group === 12 && signal === 'SIGKILL') setTimeout(() => alive.delete(12), 40)
+    }),
+  )
+  const stopping = stopTree(10, {
+    leader: leaderOf(10, { exitCode: null, signalCode: null }),
+    table: () => rows,
+    grace: 100,
+    clock,
+  })
+  await vi.advanceTimersByTimeAsync(300)
+  await stopping
+  expect(attempts.filter((item) => item.signal === 'SIGKILL')).toEqual([
+    { group: 12, signal: 'SIGKILL' },
+  ])
+  expect(alive.has(10)).toBe(true)
+  expect(rows.some((row) => row.pid === 50)).toBe(true)
+})
+
+it('finds a deep descendant in the first scan, before its tree exits', async () => {
+  const rows: ProcessRow[] = [
+    { pid: 10, ppid: 1, pgid: 10 },
+    { pid: 12, ppid: 13, pgid: 12 },
+    { pid: 13, ppid: 14, pgid: 13 },
+    { pid: 14, ppid: 10, pgid: 14 },
+  ]
+  const alive = new Set([10, 12, 13, 14])
+  const attempts: Signal[] = []
+  vi.spyOn(process, 'kill').mockImplementation(
+    recorder(alive, attempts, ({ group }) => alive.delete(group)),
+  )
+  await expect(
+    stopTree(10, {
+      leader: leaderOf(10, { exitCode: null, signalCode: null }),
+      table: () => rows,
+      grace: 1000,
+      clock,
+    }),
+  ).resolves.toBe(true)
+  expect(attempts.map((item) => item.group).toSorted((a, b) => a - b)).toEqual([10, 12, 13, 14])
+  expect(alive.size).toBe(0)
+})
+
+it('stops a descendant that changed parent between scans, through the session it kept', async () => {
+  vi.useFakeTimers()
+  // Handler 11 leads group 11. After it takes TERM it starts a worker that leads group 12 and exits; the worker is
+  // reparented to 1 before the next scan, but keeps the wrapper's session 10.
+  const rows: ProcessRow[] = [
+    { pid: 10, ppid: 1, pgid: 10, sid: 10 },
+    { pid: 11, ppid: 10, pgid: 11, sid: 10 },
+  ]
+  const alive = new Set([10, 11])
+  const attempts: Signal[] = []
+  vi.spyOn(process, 'kill').mockImplementation(
+    recorder(alive, attempts, ({ group, signal }) => {
+      if (group === 11 && signal === 'SIGTERM') {
+        setTimeout(() => {
+          alive.delete(11)
+          rows.splice(rows.findIndex((row) => row.pid === 11), 1)
+          rows.push({ pid: 12, ppid: 1, pgid: 12, sid: 10 })
+          alive.add(12)
+        }, 10)
+      } else if (signal === 'SIGTERM' || signal === 'SIGKILL') {
+        setTimeout(() => alive.delete(group), 40)
+      }
+    }),
+  )
+  const stopping = stopTree(10, {
+    leader: leaderOf(10, { exitCode: null, signalCode: null }),
+    table: () => rows,
+    grace: 1000,
+    clock,
+  })
+  await vi.advanceTimersByTimeAsync(500)
+  await stopping
+  expect(attempts.some((item) => item.group === 12)).toBe(true)
+  expect(alive.has(12)).toBe(false)
+  expect(alive.has(10)).toBe(false)
+  expect(alive.has(11)).toBe(false)
 })

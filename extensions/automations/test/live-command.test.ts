@@ -51,8 +51,11 @@ it('stops a command this server started on pause and on delete', async () => {
       stops.push({ pid: target, ...options })
       child.exitCode = 0
       child.emit('exit', 0, null)
+      return true
     }
-    vi.mocked(groups.stopGroup).mockImplementation(stop)
+    vi.mocked(groups.stopGroup).mockImplementation(async (target, options) => {
+      await stop(target, options)
+    })
     vi.mocked(groups.stopTree).mockImplementation(stop)
   }
   const f = await fixture()

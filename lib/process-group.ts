@@ -41,8 +41,8 @@ export function groupTarget(pid: number) {
   return -pid
 }
 
-/** One process of the host's table: its pid, its parent and the process group it belongs to. */
-export type ProcessRow = { pid: number; ppid: number; pgid: number }
+/** One process of the host's table: its pid, its parent, its process group and its session (when the table has it). */
+export type ProcessRow = { pid: number; ppid: number; pgid: number; sid?: number }
 
 /**
  * Every process of this host: `/proc` on Linux, `ps` on Darwin. A process that ends while the table is read is left
@@ -69,12 +69,13 @@ export function processTable(): ProcessRow[] {
       // The process ended between the listing and the read.
       continue
     }
-    // Field 2 is the name, in parentheses and possibly with spaces; fields 3 to 5 are the state, ppid and pgid.
+    // Field 2 is the name, in parentheses and possibly with spaces; fields 3 to 6 are the state, ppid, pgid and session.
     const rest = stat.slice(stat.lastIndexOf(')') + 2).split(' ')
     const ppid = Number(rest[1])
     const pgid = Number(rest[2])
-    if (Number.isFinite(ppid) && Number.isFinite(pgid))
-      rows.push({ pid: Number(name), ppid, pgid })
+    const sid = Number(rest[3])
+    if (Number.isFinite(ppid) && Number.isFinite(pgid) && Number.isFinite(sid))
+      rows.push({ pid: Number(name), ppid, pgid, sid })
   }
   return rows
 }
@@ -226,8 +227,10 @@ export function spawnOutputGroup(
   },
 ): StartedGroup {
   const { output, ...rest } = options
-  const files = [openSync(output.stdout, 'a'), openSync(output.stderr, 'a')]
+  const files: number[] = []
   try {
+    files.push(openSync(output.stdout, 'a'))
+    files.push(openSync(output.stderr, 'a'))
     return startGroup(program, args, rest, ['pipe', files[0], files[1]])
   } finally {
     for (const fd of files) closeSync(fd)
@@ -349,10 +352,12 @@ const STOP_POLL_MS = 20
 /**
  * Stop the process tree `pid` leads: its own group and the group of every descendant, however deep. A descendant in its
  * own group, such as the command GNU `timeout` starts, is stopped with its tree. Groups unrelated to the tree are never
- * signalled. The call returns once every group of the tree is gone; it rejects when a group survives KILL.
+ * signalled. The call returns once every group of the tree is gone; it rejects when a group survives KILL. It returns
+ * whether it signalled a group it verified as the tree's.
  *
  * The tree is `pid`'s, verified as `stopGroup` verifies it: a leader this process still holds unreaped, or a `pidFile`
- * that names `pid` and records its leader's start time.
+ * that names `pid` and records its leader's start time. On Linux a descendant keeps the session the wrapper leads, so
+ * it stays in the tree after its parent exits; a process table without sessions keeps known pids and their children.
  */
 export async function stopTree(
   pid: number,
@@ -364,50 +369,52 @@ export async function stopTree(
     /** Paces the checks: the real timer by default, a fake clock in tests. */
     clock?: Clock
   } = {},
-) {
+): Promise<boolean> {
   const { pidFile, leader, grace = 3000, table = processTable, clock = realClock } = options
   if (leader) {
     // The group of a leader this process started is ours while that leader is unreaped; its exit drains its group.
     if (!(leader.child.exitCode === null && leader.child.signalCode === null)) {
       if (!(await within(leader.ended, grace + 3500, clock)) && probe(pid))
         throw new Error(`Process group ${pid} did not exit`)
-      return
+      return false
     }
   } else {
     const recorded = pidFile !== undefined && (await readPidFile(pidFile)) === pid
     const start = recorded ? await text(`${pidFile}.start`) : undefined
-    const ours =
-      recorded &&
-      (start === undefined
-        ? identify(pid) !== undefined && groupAlive(pid)
-        : identify(pid) === start)
-    if (!ours) return
+    if (!recorded || start === undefined || identify(pid) !== start) return false
   }
-  // The leader's own group, and every group a descendant leads. A group stays a target once found: when its parent
-  // ends, the kernel reparents the child and a later scan no longer reaches it.
-  const targets = new Set<number>([pid])
+  // The groups the tree leads now: its own group and every group a descendant leads. Groups are derived from the
+  // current table on every scan, so a group that emptied is never signalled again even if its id was reused.
+  const members = new Set<number>([pid])
+  let groups = new Set<number>()
   const signalled = new Map<number, NodeJS.Signals>()
+  let sent = false
   const scan = () => {
-    const children = new Map<number, ProcessRow[]>()
-    for (const row of table()) {
-      const list = children.get(row.ppid)
-      if (list) list.push(row)
-      else children.set(row.ppid, [row])
-    }
-    const queue = [pid]
-    for (let index = 0; index < queue.length; index++) {
-      for (const row of children.get(queue[index]) ?? []) {
-        if (row.pgid > 1) targets.add(row.pgid)
-        queue.push(row.pid)
+    const rows = table()
+    const ours = (row: ProcessRow) =>
+      row.sid === undefined ? members.has(row.pid) || members.has(row.ppid) : row.sid === pid
+    let grew = true
+    while (grew) {
+      grew = false
+      for (const row of rows) {
+        if (members.has(row.pid) || !ours(row)) continue
+        members.add(row.pid)
+        grew = true
       }
     }
+    groups = new Set<number>()
+    for (const row of rows) {
+      if (!ours(row)) continue
+      if (row.pgid > 1) groups.add(row.pgid)
+    }
   }
-  const emptied = () => [...targets].every((group) => !probe(group))
+  const emptied = () => [...groups].every((group) => !probe(group))
   const signal = (name: NodeJS.Signals) => {
-    for (const group of targets) {
+    for (const group of groups) {
       if (signalled.get(group) === name) continue
       send(group, name)
       signalled.set(group, name)
+      sent = true
     }
   }
   scan()
@@ -429,6 +436,7 @@ export async function stopTree(
     await rm(`${pidFile}.start`, { force: true })
     await rm(pidFile, { force: true })
   }
+  return sent
 }
 
 /**

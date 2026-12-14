@@ -32,12 +32,12 @@ function fakeRunner(
     async stop(pid, stopOptions) {
       stopped.push({ pid, pidFile: stopOptions.pidFile })
       alive.delete(pid)
+      return true
     },
     identify(pid) {
       identifies++
       return options.identify ? options.identify(pid) : alive.get(pid)
     },
-    alive: (pid) => alive.has(pid),
     clock: {
       sleep: (ms) => {
         sleeps++
@@ -142,14 +142,14 @@ it('adopts a command whose recorded start time matches, even when its group has 
   expect((await f.records())[0].runs[0]).toMatchObject({ outcome: 'done', exitCode: 6 })
 })
 
-it('adopts a command with no recorded start time while its pid leads a living group', async () => {
+it('does not adopt a command with no recorded start time', async () => {
   const fake = fakeRunner()
   fake.alive.set(999_999, 'boot:1')
   const f = await fixture({ resources: { 'automations.runner': fake.runner } })
   await stored(f, 'A1', 'R1', 1_000)
   await writeFile(join(runFolder(f.host, 'A1', 'R1'), 'pid'), '999999\n')
   await f.reopen()
-  expect((await f.records())[0].runs[0]).toMatchObject({ outcome: 'running' })
+  expect((await f.records())[0].runs[0]).toMatchObject({ outcome: 'failed', reason: NO_EXIT })
   expect(fake.launched).toEqual([])
   expect(fake.stopped).toEqual([])
 })
@@ -260,28 +260,17 @@ it('keeps the first end result of a run and ignores a later settle', async () =>
 })
 
 it('stops an adopted run on pause and on delete', async () => {
-  const paused = Promise.withResolvers<void>()
   const fake = fakeRunner()
   fake.alive.set(111_111, 'boot:1')
   fake.alive.set(222_222, 'boot:1')
-  fake.runner.stop = async (pid, stopOptions) => {
-    fake.stopped.push({ pid, pidFile: stopOptions.pidFile })
-    fake.alive.delete(pid)
-    // Let the watcher see the stopped command before the stop returns.
-    if (pid === 111_111) await paused.promise
-  }
   const f = await fixture({ resources: { 'automations.runner': fake.runner } })
   await stored(f, 'A1', 'R1', 1_000)
   await stored(f, 'A2', 'R1', 2_000)
   await pidFiles(f, 'A1', 'R1', 111_111, 'boot:1')
   await pidFiles(f, 'A2', 'R1', 222_222, 'boot:1')
   await f.reopen()
-  // Pause stops the adopted command and records why the run ended, even when the watcher sees the end first.
-  const pausing = f.action('pause', { id: 'A1' })
-  await until(async () => fake.stopped.length === 1)
-  await until(async () => (await f.records())[0].runs[0].outcome === 'failed')
-  paused.resolve()
-  await pausing
+  // Pause stops the adopted command and records why the run ended.
+  await f.action('pause', { id: 'A1' })
   expect(fake.stopped).toContainEqual({
     pid: 111_111,
     pidFile: join(runFolder(f.host, 'A1', 'R1'), 'pid'),
@@ -297,6 +286,53 @@ it('stops an adopted run on pause and on delete', async () => {
     pidFile: join(runFolder(f.host, 'A2', 'R1'), 'pid'),
   })
   expect((await f.records()).map((record) => record.id)).toEqual(['A1'])
+})
+
+it('records a stopped adopted run as stopped even when its command wrote its exit code', async () => {
+  let target: Fixture | undefined
+  const fake = fakeRunner()
+  fake.alive.set(999_999, 'boot:1')
+  fake.runner.stop = async (pid, stopOptions) => {
+    fake.stopped.push({ pid, pidFile: stopOptions.pidFile })
+    fake.alive.delete(pid)
+    // The command ends while the stop is running and leaves its exit file behind.
+    if (target) await writeFile(join(runFolder(target.host, 'A1', 'R1'), 'exit'), '6')
+    // Let the watcher wake while the stop is still in flight: it must wait and not settle.
+    await until(() => fake.sleeps() >= 2, 1000)
+    return true
+  }
+  const f = await fixture({ resources: { 'automations.runner': fake.runner } })
+  target = f
+  await stored(f, 'A1', 'R1', 1_000)
+  await pidFiles(f, 'A1', 'R1', 999_999, 'boot:1')
+  await f.reopen()
+  await until(() => fake.sleeps() >= 1)
+  await f.action('pause', { id: 'A1' })
+  expect((await f.records())[0].runs[0]).toMatchObject({ outcome: 'failed', reason: 'stopped' })
+  // The watcher ends once the stop has finished and cleared its stop mark.
+  const sleeps = fake.sleeps()
+  await vi.advanceTimersByTimeAsync(500)
+  for (let index = 0; index < 50; index++) await yieldIO()
+  expect(fake.sleeps()).toBe(sleeps)
+})
+
+it('keeps the exit code of an adopted command that ended before its stop signalled anything', async () => {
+  let target: Fixture | undefined
+  const fake = fakeRunner()
+  fake.alive.set(999_999, 'boot:1')
+  fake.runner.stop = async (pid, stopOptions) => {
+    fake.stopped.push({ pid, pidFile: stopOptions.pidFile })
+    fake.alive.delete(pid)
+    if (target) await writeFile(join(runFolder(target.host, 'A1', 'R1'), 'exit'), '7')
+    return false
+  }
+  const f = await fixture({ resources: { 'automations.runner': fake.runner } })
+  target = f
+  await stored(f, 'A1', 'R1', 1_000)
+  await pidFiles(f, 'A1', 'R1', 999_999, 'boot:1')
+  await f.reopen()
+  await f.action('pause', { id: 'A1' })
+  expect((await f.records())[0].runs[0]).toMatchObject({ outcome: 'done', exitCode: 7 })
 })
 
 it('keeps watching an adopted run when stopping it fails, and settles it as gone', async () => {
@@ -316,6 +352,16 @@ it('keeps watching an adopted run when stopping it fails, and settles it as gone
   fake.alive.delete(999_999)
   await until(async () => (await f.records())[0].runs[0].outcome !== 'running')
   expect((await f.records())[0].runs[0]).toMatchObject({ outcome: 'failed', reason: NO_EXIT })
+})
+
+it('keeps the exit code of a paused run with no pid file when its exit file exists', async () => {
+  const fake = fakeRunner()
+  const f = await fixture({ resources: { 'automations.runner': fake.runner } })
+  await stored(f, 'A1', 'R1', 1_000)
+  await writeFile(join(runFolder(f.host, 'A1', 'R1'), 'exit'), '4')
+  await f.action('pause', { id: 'A1' })
+  expect(fake.stopped).toEqual([])
+  expect((await f.records())[0].runs[0]).toMatchObject({ outcome: 'done', exitCode: 4 })
 })
 
 it('settles a paused run with no pid file as stopped without stopping anything', async () => {
