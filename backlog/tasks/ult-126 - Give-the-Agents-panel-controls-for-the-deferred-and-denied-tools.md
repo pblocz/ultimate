@@ -1,10 +1,10 @@
 ---
 id: ULT-126
 title: Give the Agents panel controls for the deferred and denied tools
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-14T14:45:21Z'
-updated_date: '2026-12-14T16:11:21Z'
+updated_date: '2026-12-14T22:43:04Z'
 labels:
   - ui
   - agents
