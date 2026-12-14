@@ -6,7 +6,7 @@ title: >-
 status: To refine
 assignee: []
 created_date: '2026-12-14T19:23:34Z'
-updated_date: '2026-12-14T20:05:47Z'
+updated_date: '2026-12-14T20:09:38Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -44,4 +44,10 @@ Refinement in progress, #222778. Findings verified with Stryker 10.1.1 in the wo
 - Stryker reprints every mutated file and adds a semicolon: the tier line becomes `export const tier = 'core';` even when its mutant is not placed. The `coreTier` pattern needs to accept the trailing semicolon in every option.
 - The 70 contract files (`extensions/*/api.ts` and `extensions/*/refs.ts`) hold 437 mutants. Only the 15 tier lines and the 30 event names are read as text.
 - A Stryker dry run in the worktree over `extensions/messages/api.ts` and `extensions/messages/refs.ts` fails the onboarding-flow test, as the description says.
+
+Refinement in progress, #222778.
+
+Decision (approach): the user chose approach C, a Stryker ignorer plugin. [user]
+Rejected: A (readers accept Stryker's generated text, because production readers would carry the shape and the 15 tier mutants survive in every run), and B (`// Stryker disable` comments in 26 contract files, because agents and the Extensions details panel read those files as contract text).
+The plugin is one new file next to `stryker.config.mjs`, loaded with `appendPlugins` and `ignorers` (verified in Stryker 10.1.1: the config schema has both keys, and the instrumenter drops ignored mutants before placement). It marks read lines as Ignored with a reason. `coreTier` in `shared/extension-api.ts` must accept the trailing semicolon that Stryker's printer adds (`export const tier = 'core';`).
 <!-- SECTION:NOTES:END -->
