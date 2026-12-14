@@ -6,70 +6,53 @@
 const coreTierReason = 'Ultimate reads the core tier line as text'
 const eventNamesReason = 'Ultimate reads the contract event names as text'
 
-const stringValue = (node, value) =>
-  node?.type === 'StringLiteral' && (value === undefined || node.value === value)
-
-const programOf = (path) => {
-  for (let current = path; current; current = current.parentPath)
-    if (current.node?.type === 'Program') return current
-  return undefined
+/** The exported top-level `const` declaration that `declaratorPath` belongs to, or `undefined`. */
+const exportedConst = (declaratorPath) => {
+  const declaration = declaratorPath.parentPath
+  if (declaration.node.kind !== 'const') return undefined
+  const exported = declaration.parentPath
+  if (exported.node.type !== 'ExportNamedDeclaration') return undefined
+  if (exported.parentPath.node.type !== 'Program') return undefined
+  return exported
 }
 
-const exportsConst = (declarationPath) =>
-  declarationPath?.node?.type === 'VariableDeclaration' &&
-  declarationPath.node.kind === 'const' &&
-  declarationPath.parentPath?.node?.type === 'ExportNamedDeclaration' &&
-  declarationPath.parentPath.parentPath?.node?.type === 'Program'
-
-const isCoreTier = (path) =>
-  path.node?.type === 'VariableDeclarator' &&
-  path.node.id?.type === 'Identifier' &&
-  path.node.id.name === 'tier' &&
-  stringValue(path.node.init, 'core') &&
-  exportsConst(path.parentPath)
-
-const importedDefineEvent = (program) =>
-  Boolean(
-    program.node.body?.some(
-      (statement) =>
-        statement.type === 'ImportDeclaration' &&
-        statement.specifiers?.some(
-          (specifier) =>
-            specifier.type === 'ImportSpecifier' &&
-            specifier.imported?.name === 'defineEvent' &&
-            specifier.local?.name === 'defineEvent',
-        ),
-    ),
-  )
-
-const exportsTopLevel = (callPath) => {
-  const parent = callPath.parentPath
-  if (parent?.node?.type === 'ExportDefaultDeclaration')
-    return parent.parentPath?.node?.type === 'Program'
-  return (
-    parent?.node?.type === 'VariableDeclarator' &&
-    parent.parentPath?.node?.type === 'VariableDeclaration' &&
-    parent.parentPath.parentPath?.node?.type === 'ExportNamedDeclaration' &&
-    parent.parentPath.parentPath.parentPath?.node?.type === 'Program'
-  )
+/** Whether `path` is a declarator of a top-level `export const <name> = '<value>'`. */
+const exportedConstValue = (path, name, value) => {
+  if (path.node.type !== 'VariableDeclarator') return false
+  if (exportedConst(path) === undefined) return false
+  if (path.node.init?.type !== 'StringLiteral') return false
+  return path.node.id.name === name && path.node.init.value === value
 }
 
-const isEventName = (path) => {
-  if (!stringValue(path.node)) return false
+/** The exported top-level call that `path` is the first string argument of, or `undefined`. */
+const exportedCallOf = (path, callee) => {
+  if (path.node.type !== 'StringLiteral') return undefined
   const call = path.parentPath
-  if (call?.node?.type !== 'CallExpression') return false
-  if (call.node.callee?.type !== 'Identifier' || call.node.callee.name !== 'defineEvent') return false
-  if (call.node.arguments?.[0] !== path.node) return false
-  if (!exportsTopLevel(call)) return false
-  const program = programOf(call)
-  return Boolean(program && importedDefineEvent(program))
+  if (call.node.type !== 'CallExpression') return undefined
+  if (call.node.callee.name !== callee) return undefined
+  if (call.node.arguments[0] !== path.node) return undefined
+  return exportedConst(call.parentPath)
 }
+
+/** Whether the top-level program `program` imports `defineEvent` by its own name. */
+const importsDefineEvent = (program) =>
+  program.body.some(
+    (statement) =>
+      statement.type === 'ImportDeclaration' &&
+      statement.specifiers.some(
+        (specifier) =>
+          specifier.type === 'ImportSpecifier' &&
+          specifier.imported.name === 'defineEvent' &&
+          specifier.local.name === 'defineEvent',
+      ),
+  )
 
 /** The ignore reason for `path`, or `undefined` when the node stays mutable. */
 export function shouldIgnore(path) {
-  if (isCoreTier(path)) return coreTierReason
-  if (isEventName(path)) return eventNamesReason
-  return undefined
+  if (exportedConstValue(path, 'tier', 'core')) return coreTierReason
+  const exported = exportedCallOf(path, 'defineEvent')
+  if (exported === undefined) return undefined
+  return importsDefineEvent(exported.parentPath.node) ? eventNamesReason : undefined
 }
 
 export const strykerPlugins = [
