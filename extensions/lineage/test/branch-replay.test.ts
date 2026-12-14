@@ -220,6 +220,9 @@ it('answers a retried call before it checks anything again: a folder gone since 
   release()
   // The retry names the branch it made, its mode, and the message it already sent.
   expect(textOf(retried.output)).toContain(`Branch #${one.id} started ${one.mode}`)
+  expect(/message (\d+) sent/.exec(textOf(retried.output))![1]).toBe(
+    /message (\d+) sent/.exec(textOf(first.output))![1],
+  )
   const sent = (await server.harness.snapshot(Messages, 1 as ConversationId, context))!.messages
   expect(sent.filter((message) => message.to === one.id)).toHaveLength(1)
 })

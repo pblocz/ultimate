@@ -209,11 +209,9 @@ it('records the standing conversation as the starter of a start without one, and
   expect(await startedBy(server, id)).toBe(standing)
 })
 
-it('records no starter for a start without one when no point names it', async () => {
-  // Without supercoordinator, nothing names a starter: the action records none.
-  const { server } = await fixture({
-    settings: { summaryModel: 'unavailable/test', extensions: { disable: ['supercoordinator'] } },
-  })
+it('records no starter for a start without one when the point has no conversation to name', async () => {
+  // supercoordinator is enabled, and the project has no standing conversation bound yet: the point answers none.
+  const { server } = await fixture({ settings })
   const { result } = await server.call('lineage', 'startBranch', { text: 'Merge upstream' })
   const { id } = result as { id: ConversationId }
   expect((await branchOf(server, id))?.branch?.from).toBe(1)

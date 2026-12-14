@@ -32,7 +32,9 @@ const settings = {
   summaryModel: 'unavailable/test',
 }
 /** A family that is not the default, on the model the faux provider serves. */
-const families = { modelFamilies: { families: { lead: { model: 'faux/faux-1' } } } }
+const families = { modelFamilies: { families: { lead: { model: 'faux/faux-2' } } } }
+/** A second model, so a branch on `lead` cannot pass for the default one. */
+const models = [{ id: 'faux-1' }, { id: 'faux-2' }]
 
 const branchOf = (server: Server, id: number) =>
   server.harness.snapshot(Branch, id as ConversationId, context)
@@ -52,7 +54,7 @@ async function start(server: Server) {
 }
 
 it('configures the coordinator from lineage alone, on the family the start chose', async () => {
-  const { server } = await fixture({ settings, userSettings: families })
+  const { server } = await fixture({ settings, userSettings: families, models })
   const { result } = await server.call('lineage', 'startBranch', {
     text: 'Investigate the report',
     family: 'lead',
@@ -61,7 +63,7 @@ it('configures the coordinator from lineage alone, on the family the start chose
   // The one coordinator definition is lineage's: its text is the branch's instructions.
   const agent = await (await server.harness.conversation(id, context))!.agent(context)
   expect(agent.instructions).toContain('You coordinate one branch')
-  expect(agent.model).toEqual({ provider: 'faux', modelId: 'faux-1' })
+  expect(agent.model).toEqual({ provider: 'faux', modelId: 'faux-2' })
   expect((await familyOf(server, id))?.name).toBe('lead')
   expect((await branchOf(server, id))?.branch?.from).toBe(1)
 })

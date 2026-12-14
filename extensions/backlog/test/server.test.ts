@@ -2,17 +2,19 @@
 import { execFile } from 'node:child_process'
 import type { ExecFileOptions } from 'node:child_process'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { join, relative } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import type { Context } from '@earendil-works/chord/context'
 import type { ToolExecutionApi, Tx } from '@earendil-works/pi-durable'
-import { BranchSettings, BranchStarted } from '@ultimate/ext/lineage/api.ts'
+import { BranchSettings, BranchSettingsDoc, BranchStarted } from '@ultimate/ext/lineage/api.ts'
 import type { BranchSetting } from '@ultimate/ext/lineage/api.ts'
 import { exec } from '@ultimate/lib/exec.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
-import { temp } from '@ultimate/test/helpers.ts'
-import { describe, expect, it, vi } from 'vitest'
+import { fauxAssistantMessage } from '@earendil-works/pi-ai/providers/faux'
+import { eventHost, temp } from '@ultimate/test/helpers.ts'
+import { extensionHarness } from '@ultimate/test/extension-harness.ts'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { auditGate, blockMessage, decide, FIX, noteText, parseAudit } from '../audit.ts'
 import backlogExtension, {
   actions,
@@ -21,6 +23,11 @@ import backlogExtension, {
   workflowOf,
 } from '../server.ts'
 import type { WriteResult } from '../refs.ts'
+
+const servers: Awaited<ReturnType<typeof extensionHarness>>[] = []
+afterAll(async () => {
+  await Promise.all(servers.splice(0).map((server) => server.close()))
+})
 
 vi.mock('@ultimate/lib/exec.ts', async (original) => ({
   ...(await original<typeof import('@ultimate/lib/exec.ts')>()),
@@ -1221,5 +1228,67 @@ describe('Backlog landing audit', () => {
       result: 'blocked',
       message: 'Task TASK-1 has status Done. The audit needs In progress.',
     })
+  })
+})
+
+describe('Backlog task on a real branch start', () => {
+  it('records the task it checked and emits it with the branch, through lineage', async () => {
+    const root = await repository()
+    const ledger = await ledgerIn(root)
+    // The CLI is scripted: the task view is the one this ledger holds, and the edit moves it.
+    const setStatus = (next: string) => writeFile(join(ledger, 'tasks', 'work-2.md'), next)
+    await setStatus('To implement')
+    await git(root, 'add', '--', join(ledger, 'tasks'))
+    await git(root, 'commit', '-qm', 'Implementation task')
+    vi.mocked(exec).mockImplementation(
+      runner(async (args) => {
+        if (args[1] === 'view')
+          return JSON.stringify({
+            kind: 'task-view',
+            task: {
+              id: 'WORK-2',
+              status: await readFile(join(ledger, 'tasks', 'work-2.md'), 'utf8'),
+              path: relative(root, join(ledger, 'tasks', 'work-2.md')),
+              archived: false,
+            },
+          })
+        if (args[1] === 'edit') {
+          await setStatus('In progress')
+          return 'Updated task WORK-2'
+        }
+        throw new Error(`Unexpected CLI command: ${args.join(' ')}`)
+      }),
+    )
+    const home = await temp()
+    await mkdir(join(root, '.ultimate'), { recursive: true })
+    await writeFile(
+      join(root, '.ultimate/settings.json'),
+      JSON.stringify({
+        // `web` needs a bundle and `update` the network: neither is a subject of this file.
+        extensions: { disable: ['web', 'update', 'workspaces'] },
+        summaryModel: 'unavailable/test',
+        backlog: { root: 'backlog' },
+      }),
+    )
+    const server = await extensionHarness(
+      { ultimateRoot: resolve('.'), projectRoot: root, userHome: home, home: join(home, 'state') },
+      (prepared) => prepared.faux!.setResponses([() => fauxAssistantMessage('ok')]),
+    )
+    servers.push(server)
+    const events = eventHost(() => server.harness, 'backlog-start').eventLog
+    const started = await server.extensions.invoke(
+      'lineage',
+      'startBranch',
+      { text: 'Work on WORK-2', isolated: false, settings: { task: 'WORK-2' } },
+      new AbortController().signal,
+    )
+    const id = (started as { id: number }).id
+    // The branch holds what the setting's own parser returned for the task.
+    expect(await server.harness.snapshot(BranchSettingsDoc, id as never, BACKGROUND_CONTEXT)).toEqual(
+      { task: { id: 'WORK-2', kind: 'implementation' } },
+    )
+    expect(
+      (await events.recent({ events: [BranchStarted], limit: 5 })).map((event) => event.data),
+    ).toEqual([{ branch: id, settings: { task: { id: 'WORK-2', kind: 'implementation' } } }])
   })
 })

@@ -100,8 +100,8 @@ async function fixture(filled = true) {
   await writeFile(
     join(projectRoot, '.ultimate/settings.json'),
     JSON.stringify({
-      // `web` needs a bundle and `update` the network: neither is a subject of this file.
-      extensions: { disable: ['web', 'update'] },
+      // `web` needs a bundle, `update` the network and `lineage` fills the point: none is a subject of this file.
+      extensions: { disable: ['web', 'update', 'lineage'] },
       summaryModel: 'unavailable/test',
     }),
   )

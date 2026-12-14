@@ -76,7 +76,8 @@ comes from, in order:
 the shared folder with the note `Shared folder: <reason>`. An explicit `worktree` never falls back: without a provider it
 fails with `Worktree isolation is not available` before anything is written, and in a folder that cannot be isolated it
 fails with that reason. `isolated: false` keeps a branch in the shared folder, also in a Git project. The outcome is
-the branch document's `mode`: `{ isolated, reason?, folder? }`.
+the branch document's `mode`: `{ isolated, reason?, folder? }`. It is the decision of the forking commit: a checkout
+that the provider cannot prepare afterwards changes neither the record nor what a retried call reports.
 
 `path` names the folder a branch works in, resolved against the project root (`~/` and absolute paths too); without it,
 the project root. The branch forks with that folder as its `cwd`, and the persona point receives that folder, so
@@ -118,6 +119,14 @@ the tool; without entries it says that no settings are available. A start runs i
 A start without settings writes no document and emits no event. The result names the raw values after the mode,
 `Branch #12 started in a worktree; settings: task ULT-1; message 5 sent.`: a string as it is, another value as compact
 JSON, several keys separated by `, `. The branch card shows them on one muted line under its header.
+
+### Conclude
+
+`conclude {text?, wake?}` ends the calling branch's turn and stops its work, including subagents, reporters and
+previews. `text` goes to the branch's starter: with `wake: true` as a message that resumes it, and without it as a
+note that waits for its next input. A branch with no starter sends nothing, and the call only ends the work. A later
+message resumes a concluded branch. To follow up on a concluded branch's work, its starter messages it instead of
+starting a new one.
 
 ### Branches without a starter
 
