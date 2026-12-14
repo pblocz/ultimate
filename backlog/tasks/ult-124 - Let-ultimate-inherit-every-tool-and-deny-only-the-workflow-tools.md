@@ -1,10 +1,10 @@
 ---
 id: ULT-124
 title: Let @ultimate inherit every tool and deny only the workflow tools
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-14T12:30:34Z'
-updated_date: '2026-12-14T14:34:17Z'
+updated_date: '2026-12-14T14:38:15Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -55,12 +55,12 @@ This task replaces ULT-17, "Let an agent be open or closed to extension tools", 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A definition with no `tools` list and `deferredTools: [x]` offers every parent tool that `denyTools` does not remove, loads the deferred tool `x`, and does not load a deferred tool that it does not name. Check: a fast test of `definitionAgent`.
-- [ ] #2 With a `tools` list, a name in `deferredTools` is offered and loaded, as when `tools` names it. An overlay's `deferredTools` joins the base's list. Check: fast tests.
-- [ ] #3 A `deferredTools` value that is not a list of names fails to parse, with a message that names the field. Check: a fast test.
-- [ ] #4 The shipped `@ultimate` file has no `tools` list. The standing `@ultimate` offers `backlog`, `branch`, `compact` and `remember`, and does not offer `workspace`, `conclude` or `subagent`. Check: `pnpm test --run test/ultimate.test.ts`, with the assertion changed to match.
-- [ ] #5 A save from the Agents panel keeps `deferredTools`, and a reread shows the same list. Check: a fast test under `extensions/subagents/test/`.
-- [ ] #6 `extensions/subagents/README.md` and `docs/subagents.md` describe `deferredTools`. Check: read both documents.
+- [x] #1 A definition with no `tools` list and `deferredTools: [x]` offers every parent tool that `denyTools` does not remove, loads the deferred tool `x`, and does not load a deferred tool that it does not name. Check: a fast test of `definitionAgent`.
+- [x] #2 With a `tools` list, a name in `deferredTools` is offered and loaded, as when `tools` names it. An overlay's `deferredTools` joins the base's list. Check: fast tests.
+- [x] #3 A `deferredTools` value that is not a list of names fails to parse, with a message that names the field. Check: a fast test.
+- [x] #4 The shipped `@ultimate` file has no `tools` list. The standing `@ultimate` offers `backlog`, `branch`, `compact` and `remember`, and does not offer `workspace`, `conclude` or `subagent`. Check: `pnpm test --run test/ultimate.test.ts`, with the assertion changed to match.
+- [x] #5 A save from the Agents panel keeps `deferredTools`, and a reread shows the same list. Check: a fast test under `extensions/subagents/test/`.
+- [x] #6 `extensions/subagents/README.md` and `docs/subagents.md` describe `deferredTools`. Check: read both documents.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -185,3 +185,11 @@ Landing audit #216886 checked 6848985: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 34b1865f73af4a53e6b3a0c35e33d1eb055a6811 on ulti-agent-main (#24069), 6 commits.
+
+The branch adds the `deferredTools` field: a definition without a `tools` list loads the deferred tools it names, an overlay's list joins the base's, and an Agent save keeps the list, an explicit empty list included. The shipped `@ultimate` file drops its `tools` list, loads `branch`, `compact` and `remember`, and denies `workspace`, `conclude` and `subagent`, so it now offers `backlog`. The lander's full fast suite caught one test that read the removed list, and commit 68489856c fixes it with the user's approval. Fast tests and `pnpm check` pass, and code review #215269 approved the full range up to the submitted tip. The landing has not happened yet, and the running `@ultimate` conversation receives the new tool set only at its next call to the standing service.
+<!-- SECTION:FINAL_SUMMARY:END -->
