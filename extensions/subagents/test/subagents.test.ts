@@ -2041,6 +2041,147 @@ describe('subagents', () => {
       definition: { description: 'Helps more', addTools: ['todo'] },
     })
   })
+  it('keeps the deferred tools a definition or an overlay names when its form is saved', async () => {
+    const { prepared, opened, userHome, ultimateRoot } = await fixture()
+    const ctx = {
+      host: { ...prepared, harness: () => opened.harness, agentFolders: () => [] },
+    } as unknown as ActionContext
+    await writeFile(
+      join(ultimateRoot, 'agents/helper.md'),
+      '---\nname: helper\ndescription: Helps\ndeferredTools: [branch, remember]\n---\nHelp.\n',
+    )
+    // The form has no control for the list, so it sends none; the saved override keeps it all the same.
+    await actions.saveDefinition(
+      {
+        name: 'helper',
+        scope: 'user',
+        frontmatter: { description: 'Helps more' },
+        instructions: 'Help.',
+      },
+      ctx,
+    )
+    expect(await readFile(join(userHome, '.ultimate/agents/helper.md'), 'utf8')).toBe(
+      '---\nname: helper\ndescription: Helps more\ndeferredTools: [branch, remember]\n---\n\nHelp.\n',
+    )
+    expect(await actions.definition({ name: 'helper' }, ctx)).toMatchObject({
+      definition: { description: 'Helps more', deferredTools: ['branch', 'remember'] },
+    })
+    // An overlay keeps its own names only: the base's list stays in the base.
+    await writeFile(
+      join(ultimateRoot, 'agents/helper.md'),
+      '---\nname: helper\ndescription: Helps\ndeferredTools: [branch]\n---\nHelp.\n',
+    )
+    await writeFile(
+      join(userHome, '.ultimate/agents/helper.md'),
+      '---\nname: helper\naddTools: []\ndeferredTools: [remember]\n---\n',
+    )
+    await actions.saveDefinition(
+      {
+        name: 'helper',
+        scope: 'user',
+        frontmatter: { description: 'Helps more' },
+        instructions: 'Help.',
+      },
+      ctx,
+    )
+    expect(await readFile(join(userHome, '.ultimate/agents/helper.md'), 'utf8')).toBe(
+      '---\nname: helper\naddTools: []\ndescription: Helps more\ndeferredTools: [remember]\n---\n',
+    )
+    expect(await actions.definition({ name: 'helper' }, ctx)).toMatchObject({
+      definition: { deferredTools: ['branch', 'remember'], overlays: [expect.any(String)] },
+    })
+    // An overlay over a base that names none keeps the empty list it names.
+    await writeFile(
+      join(ultimateRoot, 'agents/helper.md'),
+      '---\nname: helper\ndescription: Helps\n---\nHelp.\n',
+    )
+    await writeFile(
+      join(userHome, '.ultimate/agents/helper.md'),
+      '---\nname: helper\naddTools: []\ndeferredTools: []\n---\n',
+    )
+    await actions.saveDefinition(
+      {
+        name: 'helper',
+        scope: 'user',
+        frontmatter: { description: 'Helps more' },
+        instructions: 'Help.',
+      },
+      ctx,
+    )
+    expect(await readFile(join(userHome, '.ultimate/agents/helper.md'), 'utf8')).toBe(
+      '---\nname: helper\naddTools: []\ndescription: Helps more\ndeferredTools: []\n---\n',
+    )
+    expect(await actions.definition({ name: 'helper' }, ctx)).toMatchObject({
+      definition: { deferredTools: [] },
+    })
+    // An empty list is a value too: it comes back as the same list, not as a missing field.
+    await actions.deleteDefinition({ name: 'helper', scope: 'user' }, ctx)
+    await writeFile(
+      join(ultimateRoot, 'agents/helper.md'),
+      '---\nname: helper\ndescription: Helps\ndeferredTools: []\n---\nHelp.\n',
+    )
+    await actions.saveDefinition(
+      {
+        name: 'helper',
+        scope: 'user',
+        frontmatter: { description: 'Helps more' },
+        instructions: 'Help.',
+      },
+      ctx,
+    )
+    expect(await readFile(join(userHome, '.ultimate/agents/helper.md'), 'utf8')).toBe(
+      '---\nname: helper\ndescription: Helps more\ndeferredTools: []\n---\n\nHelp.\n',
+    )
+    expect(await actions.definition({ name: 'helper' }, ctx)).toMatchObject({
+      definition: { deferredTools: [] },
+    })
+    // An overlay over a base that names none keeps the names it adds.
+    await writeFile(
+      join(ultimateRoot, 'agents/helper.md'),
+      '---\nname: helper\ndescription: Helps\n---\nHelp.\n',
+    )
+    await writeFile(
+      join(userHome, '.ultimate/agents/helper.md'),
+      '---\nname: helper\naddTools: []\ndeferredTools: [remember]\n---\n',
+    )
+    await actions.saveDefinition(
+      {
+        name: 'helper',
+        scope: 'user',
+        frontmatter: { description: 'Helps more' },
+        instructions: 'Help.',
+      },
+      ctx,
+    )
+    expect(await readFile(join(userHome, '.ultimate/agents/helper.md'), 'utf8')).toBe(
+      '---\nname: helper\naddTools: []\ndescription: Helps more\ndeferredTools: [remember]\n---\n',
+    )
+    expect(await actions.definition({ name: 'helper' }, ctx)).toMatchObject({
+      definition: { deferredTools: ['remember'] },
+    })
+    // A new overlay that adds no deferred tool says so with an empty list.
+    await writeFile(
+      join(ultimateRoot, 'agents/helper.md'),
+      '---\nname: helper\ndescription: Helps\ndeferredTools: [branch]\n---\nHelp.\n',
+    )
+    await actions.deleteDefinition({ name: 'helper', scope: 'user' }, ctx)
+    await actions.saveDefinition(
+      {
+        name: 'helper',
+        scope: 'user',
+        frontmatter: { description: 'Helps' },
+        instructions: 'Help.',
+        overlay: true,
+      },
+      ctx,
+    )
+    expect(await readFile(join(userHome, '.ultimate/agents/helper.md'), 'utf8')).toBe(
+      '---\nname: helper\naddTools: []\ndeferredTools: []\n---\n',
+    )
+    expect(await actions.definition({ name: 'helper' }, ctx)).toMatchObject({
+      definition: { deferredTools: ['branch'] },
+    })
+  })
   it('foreground returns the answer, exposes child details, inherits the parent and rereads scout on next start', async () => {
     const { opened, ultimateRoot } = await fixture()
     const result = await call(opened, { action: 'start', agent: 'scout', task: 'facts' })

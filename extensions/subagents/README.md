@@ -88,10 +88,11 @@ Fields (others are errors):
   go in Pi's `models.json`). Unknown models are errors; a pin whose provider has no login here is skipped.
 - `thinking`: a Pi thinking level; overrides a model suffix.
 - `tools`: a YAML list, a subset of the parent's. Omitted: the parent's tools minus `subagent`. `[read, bash,
-  subagent]` opts into bounded delegation. A deferred tool named here is loaded for that conversation. A definition
-  without a `tools` list loads no deferred tool, unless an overlay names it in `addTools` (below). Tool lists
-  select tools; they are not a shell sandbox. A child of the `subagent` tool, and a definition whose tools include
-  `branch` or `subagent`, also get `agent_message`.
+  subagent]` opts into bounded delegation. Tool lists select tools; they are not a shell sandbox. A child of the
+  `subagent` tool, and a definition whose tools include `branch` or `subagent`, also get `agent_message`.
+- `deferredTools`: the deferred tools it loads: a deferred tool is not offered to the model until a definition names
+  it. With a `tools` list, a name here is offered as if the list named it; without one, it is the definition's only way
+  to load a deferred tool, apart from an overlay's `addTools`.
 - `denyTools`: tool names removed from `tools` or the inherited ones; unknown names are ignored.
 - `skills`: skill names to list in the prompt. Omit the field for all available skills, or set `skills: []` for none.
   An overlay replaces the list. The field does not restrict direct file access or `/skill:` commands.
@@ -105,12 +106,12 @@ Fields (others are errors):
 - `addTools` marks an **overlay** (below).
 
 **Overlays.** A later file with `addTools` (`[]` when it only changes settings) extends the earlier definition of its
-name instead of replacing it: its settings override, its `addTools` and `denyTools` join the earlier lists, and its body
-is appended under `## User additions` or `## Project additions`. An overlay that sets `tools`, or has no earlier
-definition, fails to parse. So `addTools: []` with `title: Atlas` renames @ultimate in one project, and `addTools: []`
-with `model` pins one agent, the exception to families. On a definition without a `tools` list, which already has
-every tool that is not deferred, the overlay's `addTools` names the deferred tools that load. The setup check warns
-about user or project files that replace a built-in whole.
+name instead of replacing it: its settings override, its `addTools`, `deferredTools` and `denyTools` join the earlier
+lists, and its body is appended under `## User additions` or `## Project additions`. An overlay that sets `tools`, or
+has no earlier definition, fails to parse. So `addTools: []` with `title: Atlas` renames @ultimate in one project, and
+`addTools: []` with `model` pins one agent, the exception to families. Its `addTools` and `deferredTools` both name the
+deferred tools that load, whether the base has a `tools` list or not. The setup check warns about user or project
+files that replace a built-in whole.
 
 **Shipped definitions:** `scout` stays in the global `agents/` folder. `supercoordinator/agents/` ships `ultimate`.
 `lineage/agents/` ships `coordinator`, and its `branch-work` skill lives in `lineage/skills/`. `coding-workflow/agents/`
