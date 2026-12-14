@@ -36,13 +36,16 @@ const failure = (at: number): InboxItem => ({
 })
 
 it('names an item by its event, with when it was reported or failed', () => {
-  expect(noticeItem(noticeEvent(7, 'Disk full'))).toEqual({
+  const item = noticeItem(noticeEvent(7, 'Disk full'))
+  expect(item).toMatchObject({
     key: 'notice:7',
     kind: 'notice',
     at: 1_000,
     extension: 'core',
     text: 'Disk full',
   })
+  // The digest is the whole text, the item keeps 300 characters of it.
+  expect(item.kind === 'notice' && item.digest).toHaveLength(16)
   expect(failureItem(failedEvent(8, 5_000))).toEqual({
     key: 'failure:8',
     kind: 'failure',
@@ -64,13 +67,31 @@ it('keeps the first 300 characters of a long notice and a long error', () => {
 })
 
 it('adds nothing when the text of a notice is already open, and keeps the list oldest first', () => {
-  const items: InboxItem[] = [{ key: 'failure:2', kind: 'failure', at: 200, conversation: 3, text: 'Long task failed', error: 'x' }]
-  addItem(items, { key: 'notice:3', kind: 'notice', at: 300, extension: 'core', text: 'Disk full' })
+  const items: InboxItem[] = [
+    { key: 'failure:2', kind: 'failure', at: 200, conversation: 3, text: 'Long task failed', error: 'x' },
+  ]
+  const notice = (key: string, at: number, text: string, digest: string): InboxItem => ({
+    key,
+    kind: 'notice',
+    at,
+    extension: 'core',
+    text,
+    digest,
+  })
+  addItem(items, notice('notice:3', 300, 'Disk full', 'a'))
   expect(items.map((item) => item.key)).toEqual(['failure:2', 'notice:3'])
-  // A later copy of the same text, an earlier report of another notice: the new one takes its place in order.
-  addItem(items, { key: 'notice:4', kind: 'notice', at: 400, extension: 'web', text: 'Disk full' })
-  addItem(items, { key: 'notice:5', kind: 'notice', at: 100, extension: 'core', text: 'First thing' })
-  expect(items.map((item) => item.key)).toEqual(['notice:5', 'failure:2', 'notice:3'])
+  // One whole text reported twice is one item, though the copy comes later and from another extension.
+  addItem(items, notice('notice:4', 400, 'Disk full', 'a'))
+  // Two texts that share their first 300 characters are two items.
+  addItem(items, notice('notice:6', 500, 'Disk full', 'b'))
+  // An earlier report takes its place in order.
+  addItem(items, notice('notice:5', 100, 'First thing', 'c'))
+  expect(items.map((item) => item.key)).toEqual([
+    'notice:5',
+    'failure:2',
+    'notice:3',
+    'notice:6',
+  ])
 })
 
 it('drops the oldest item when no notice is left to drop', () => {
@@ -83,8 +104,8 @@ it('drops the oldest item when no notice is left to drop', () => {
 
 it('keeps at most 200 items and drops the oldest notice first', () => {
   const items: InboxItem[] = [
-    { key: 'notice:1', kind: 'notice', at: 1, extension: 'core', text: 'First' },
-    { key: 'notice:2', kind: 'notice', at: 2, extension: 'core', text: 'Second' },
+    { key: 'notice:1', kind: 'notice', at: 1, extension: 'core', text: 'First', digest: 'a' },
+    { key: 'notice:2', kind: 'notice', at: 2, extension: 'core', text: 'Second', digest: 'b' },
     ...Array.from({ length: LIMIT - 2 }, (_, index) => failure(10 + index)),
   ]
   expect(items).toHaveLength(200)

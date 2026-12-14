@@ -52,6 +52,7 @@ const notice = {
   at: 200,
   extension: 'web',
   text: 'Facet web.tsx did not build\nThe rest of the app kept running.',
+  digest: 'facet-web',
 }
 const failure = {
   key: 'failure:10',

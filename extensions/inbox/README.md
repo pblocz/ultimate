@@ -60,9 +60,10 @@ Rules, all in `open.ts`:
 
 - **From now on.** The reactor reads the event log from the moment it starts, so a fresh Inbox imports none of the
   notices the project recorded before. A facet reload keeps its cursor and continues.
-- **One item per distinct notice text while it is open.** The same text reported twice is one problem to read. After a
-  dismissal, the next event with that text adds a new item. Two failed runs of one branch are two items: each report is
-  its own event.
+- **One item per distinct notice text while it is open.** The whole text decides: an item keeps its first 300 characters
+  and a short digest of the rest, so two notices that differ only after character 300 stay two items. After a dismissal,
+  the next event with that text adds a new item. Two failed runs of one branch are two items: each report is its own
+  event.
 - **300 characters** of a notice's text and of an error are kept; the event log and the transcript keep the whole text.
 - **200 open items** and no more: the document is copied to every page, so a chatty extension must not grow it without a
   bound. It drops the oldest notice first, then the oldest item, so repeated notices cannot push the questions and

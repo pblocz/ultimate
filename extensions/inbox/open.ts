@@ -1,4 +1,5 @@
 /** The Inbox's server items: the document that holds them and the rules that keep it small and free of repeats. */
+import { createHash } from 'node:crypto'
 import { defineDoc } from '@earendil-works/pi-durable'
 import { NoticeEvent } from '@ultimate/shared/events.ts'
 import type { EventData, EventRecord } from '@ultimate/shared/events.ts'
@@ -23,6 +24,8 @@ export const Open = defineDoc<{ items: InboxItem[] }>({
 })
 
 const kept = (text: string) => text.slice(0, KEEP)
+/** What tells two notices apart: the whole text, which the item keeps only in part. */
+const digest = (text: string) => createHash('sha256').update(text).digest('base64url').slice(0, 16)
 
 /** One notice as an item, named by the event that reported it. */
 export const noticeItem = (event: EventRecord<EventData<typeof NoticeEvent>>): InboxItem => ({
@@ -31,6 +34,7 @@ export const noticeItem = (event: EventRecord<EventData<typeof NoticeEvent>>): I
   at: Date.parse(event.at),
   extension: event.data.extension,
   text: kept(event.data.message),
+  digest: digest(event.data.message),
 })
 
 /** One reported failed run as an item, named by the event that reported it. */
@@ -44,14 +48,14 @@ export const failureItem = (event: EventRecord<EventData<typeof RunFailed>>): In
 })
 
 /**
- * Add `item` to `items`, oldest first: a notice whose text is already open adds nothing, since one condition reported
- * twice is one thing to read. The document keeps at most `LIMIT` items and drops the oldest notice first, then the
- * oldest item: repeated notices must not push the questions and failures the user still has to act on out of it.
+ * Add `item` to `items`, oldest first: a notice whose whole text is already open adds nothing, since one condition
+ * reported twice is one thing to read. The document keeps at most `LIMIT` items and drops the oldest notice first, then
+ * the oldest item: repeated notices must not push the questions and failures the user still has to act on out of it.
  */
 export function addItem(items: InboxItem[], item: InboxItem) {
   if (
     item.kind === 'notice' &&
-    items.some((open) => open.kind === 'notice' && open.text === item.text)
+    items.some((open) => open.kind === 'notice' && open.digest === item.digest)
   )
     return items
   items.push(item)

@@ -15,6 +15,8 @@ export type NoticeItem = {
   extension: string
   /** Its text, at most 300 characters. */
   text: string
+  /** A short digest of the whole text: two notices that share their first 300 characters stay two items. */
+  digest: string
 }
 
 /** A run that watchdog reported as failed: one open item until the user dismisses it. */

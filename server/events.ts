@@ -288,8 +288,8 @@ export function eventLog(
       return emit(tx, event, data)
     },
     /** Record a notice of `extension` as an event; failures only log, so they cannot raise more notices. */
-    notice(extension: string, message: string) {
-      recordNotice(harness, extension, message)
+    notice(extension: string, message: string, level?: string) {
+      recordNotice(harness, extension, message, level)
     },
     /** A reactor `name` for `events`: `start` on each harness open, `stop` on release and facet disposal. */
     reactor<T extends EventToken>(

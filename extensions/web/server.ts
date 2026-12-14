@@ -71,7 +71,7 @@ export default async function web(host: ExtensionHost) {
   // A build or listener failure is a server notice: the host records it, so the Inbox lists it too.
   const notice = (message: string) => {
     console.error(message)
-    host.notice(message)
+    host.notice(message, { level: 'error' })
   }
   const bundle = await createWeb({
     ultimateRoot: host.ultimateRoot,

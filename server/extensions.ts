@@ -71,7 +71,10 @@ export type ExtensionHost = Pick<
    * a notice the caller also reports as an item of its own. `untilSecretSet` hides it from diagnostics once that secret
    * exists.
    */
-  notice(message: string, options?: { untilSecretSet?: string; record?: boolean }): void
+  notice(
+    message: string,
+    options?: { untilSecretSet?: string; record?: boolean; level?: 'info' | 'warning' | 'error' },
+  ): void
   /**
    * Provide the service of `api`. Facet scope only: staged until the facet installs, replaced on reload, kept when a
    * reload fails, and removed when the facet is disabled, removed or closed.
@@ -526,10 +529,10 @@ export async function loadExtensions(
         if (options?.record !== false && !messages.has(message)) {
           // Recorded now when storage is open, else by `opened()`.
           messages.set(message, { recorded: open, ...options })
-          if (open) log.notice(name, message)
+          if (open) log.notice(name, message, options?.level)
         }
         // The facet's own notice is recorded above under its name, so the host's path is the toast alone.
-        notice(message, { record: false })
+        notice(message, { record: false, ...(options?.level ? { level: options.level } : {}) })
         void Promise.resolve(changed()).catch((error: unknown) =>
           console.error('Publishing extension changes failed:', error),
         )
