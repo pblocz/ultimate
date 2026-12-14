@@ -4,7 +4,7 @@ title: Keep server notices and failed runs in Inbox
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:53:35Z'
-updated_date: '2026-12-14T11:51:00Z'
+updated_date: '2026-12-14T11:54:09Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -268,4 +268,22 @@ Findings and dispositions (this section is completed at the submit; a follow-up 
 - [P2] the mutation report predates the tip; the user asked to stop the mutation run (message "stop the mutation").
 
 Next steps, in order: the P1s, then the cheap P2s, then checks and a follow-up review of the new range, then `workspace submit` once the user's look approval (card #212) is in.
+
+## Review follow-up, #44359, range 1274bf8cc..705ce372d: NEEDS CHANGES
+
+Reviewed whole range: `fac5d05e..705ce372d`.
+
+- [P1] web build/listener notices changed level from `error` to `warning`: partly fixed, `extensions/web/server.ts:74`. Open: pass the level through the recorder.
+- [P1] reactor cursor seed in its own commit: fixed in code, `server/events.ts:223`. Open: a regression test for a throwing first handler and for an empty log.
+- [P2] toast-only notice no longer reserves its text: partly fixed, `server/extensions.ts:526`. Open: a facet that raises a notice and then throws during setup still loses it on disposal.
+- [P2] startup order and time: not fixed, `server/extensions.ts:1363`, `server/main.ts:271`. Open: keep the arrival order and time across the startup flush.
+- [P2] notices sharing their first 300 characters: not fixed, `extensions/inbox/open.ts:33`. Open: dedupe on a fingerprint of the full text, keep 300 characters for display.
+- [P2] provided keys: contract only, `extensions/inbox/ui.tsx:7`, `items.tsx:39`, and the README still promises provider-local keys. Open: qualify each key by provider, test two providers with one local key.
+- [P2] a question's message id: fixed for the button, open for `⇧O`; an early provided row can still replace a pending `?inbox=` target. `extensions/inbox/web.tsx:301,471,521`.
+- [P2] header count: fixed, `extensions/inbox/web.tsx:539`. Open: the committed Questions screenshot predates the fix, and no phone notice pane is committed. Re-shoot both.
+- [P2] tests: limits fixed; the pagination test still uses the newest landing as its mark (put another kind beyond the first page); the Watchdog fixture cannot prove one commit. `extensions/inbox/test/open.test.ts:56`, `test/events.test.ts:283`, `extensions/watchdog/test/watchdog.test.ts:128`.
+- [P2] new: a reactor marks itself active before it awaits the cursor commit, so a failed commit leaves status `running` with no listener and no retry. `server/events.ts:318`. Open: make a startup failure visible and retryable, and check a stop during that commit.
+- Mutation evidence predates the tip; the user asked to stop that run (their message "stop the mutation, it has been going for hours"). Record it as a gap, do not restart it.
+
+State: the branch is implemented and its checks pass, and it is NOT submitted: the look approval (card #212) is still open, and this round is not approved. Remaining work is the list above.
 <!-- SECTION:NOTES:END -->
