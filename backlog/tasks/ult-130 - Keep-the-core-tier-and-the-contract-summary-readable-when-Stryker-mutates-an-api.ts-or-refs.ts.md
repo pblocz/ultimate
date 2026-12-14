@@ -6,7 +6,7 @@ title: >-
 status: To refine
 assignee: []
 created_date: '2026-12-14T19:23:34Z'
-updated_date: '2026-12-14T20:09:38Z'
+updated_date: '2026-12-14T20:13:09Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -50,4 +50,10 @@ Refinement in progress, #222778.
 Decision (approach): the user chose approach C, a Stryker ignorer plugin. [user]
 Rejected: A (readers accept Stryker's generated text, because production readers would carry the shape and the 15 tier mutants survive in every run), and B (`// Stryker disable` comments in 26 contract files, because agents and the Extensions details panel read those files as contract text).
 The plugin is one new file next to `stryker.config.mjs`, loaded with `appendPlugins` and `ignorers` (verified in Stryker 10.1.1: the config schema has both keys, and the instrumenter drops ignored mutants before placement). It marks read lines as Ignored with a reason. `coreTier` in `shared/extension-api.ts` must accept the trailing semicolon that Stryker's printer adds (`export const tier = 'core';`).
+
+Refinement in progress, #222778.
+
+Decision (event names): the user chose to ignore the event names in the plugin too. [user]
+The plugin marks the first string argument of an exported top-level `defineEvent(...)` call in a file that imports `defineEvent` (the `refs.ts` files). `shared/events.ts` declares `defineEvent` itself, so its core event names stay mutable. `lib/api-files.ts` stays unchanged.
+Rejected: the event-name reader accepting Stryker's wrapped text, because `lib/api-files.ts` would carry Stryker's generated shape and the tests use the token object, so a changed name rarely fails a test.
 <!-- SECTION:NOTES:END -->
