@@ -244,6 +244,7 @@ export function eventLog(
         const active = state.active
         if (!active) return
         let attempted: number | undefined
+        let again = false
         try {
           // A cursor that was lost (a restored or deleted document) is seeded in its own commit first, so a handler
           // that throws rolls back nothing of it and the event is retried rather than skipped by a newer mark.
@@ -251,9 +252,12 @@ export function eventLog(
           if (seen?.cursors[name] === undefined) await seed(name, active.from)
           const handled = await harness().commit(async (tx) => {
             const index = await tx.doc(EventLog, ROOT_CONVERSATION_ID)
-            // A cursor that another commit deleted after the seed above leaves this iteration to the next one, which
-            // seeds it again before calling the handler.
-            if (index.cursors[name] === undefined && active.from !== 'start') return false
+            // A cursor that another commit deleted after the seed above: start the next iteration, which seeds it in
+            // its own commit before calling the handler.
+            if (index.cursors[name] === undefined && active.from !== 'start') {
+              again = true
+              return false
+            }
             if (index.conversation === undefined) return false
             const after = index.cursors[name] ?? 0
             let pending: EntryRecord | undefined
@@ -283,6 +287,7 @@ export function eventLog(
             return pending !== undefined
           }, context)
           state.failure = undefined
+          if (again) continue
           if (!handled) return
         } catch (error) {
           // The transaction rolled back the handler's writes and the cursor: the event stays pending.
