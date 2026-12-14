@@ -251,15 +251,9 @@ export function eventLog(
           if (seen?.cursors[name] === undefined) await seed(name, active.from)
           const handled = await harness().commit(async (tx) => {
             const index = await tx.doc(EventLog, ROOT_CONVERSATION_ID)
-            if (
-              index.cursors[name] === undefined &&
-              active.from !== 'start' &&
-              index.conversation
-            ) {
-              // A cursor that is gone (a restored document, a deleted one) is seeded again from its mark.
-              index.cursors[name] =
-                (await mark(tx, index.conversation as ConversationId, active.from)) ?? 0
-            }
+            // A cursor that another commit deleted after the seed above leaves this iteration to the next one, which
+            // seeds it again before calling the handler.
+            if (index.cursors[name] === undefined && active.from !== 'start') return false
             if (index.conversation === undefined) return false
             const after = index.cursors[name] ?? 0
             let pending: EntryRecord | undefined
