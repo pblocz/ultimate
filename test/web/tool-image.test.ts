@@ -10,7 +10,8 @@ const png = {
   mimeType: 'image/png',
 }
 
-const source = (image: { data: string; mimeType: string }) => `data:${image.mimeType};base64,${image.data}`
+const source = (image: { data: string; mimeType: string }) =>
+  `data:${image.mimeType};base64,${image.data}`
 
 /** The markup of the `tag` element that holds `at`, from its opening tag to its close. */
 function element(html: string, at: number, tag: string): string {
