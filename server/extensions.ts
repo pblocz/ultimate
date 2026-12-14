@@ -251,6 +251,8 @@ export async function loadExtensions(
   /** Each facet's distinct notice messages, and whether each is recorded as an event yet. */
   type FacetNotice = { recorded: boolean; untilSecretSet?: string }
   const facetNotices = new Map<ExtensionHost, Map<string, FacetNotice>>()
+  /** Notices of a facet that was disposed before storage opened: kept for `opened()`, which the facet cannot be. */
+  const carriedNotices: { name: string; message: string }[] = []
   let closed = false
   const extensionOf = (facetHost: ExtensionHost) =>
     [...facetHosts].find(([, current]) => current === facetHost)?.[0]
@@ -505,6 +507,10 @@ export async function loadExtensions(
       }
     }
     facetCleanups.delete(facetHost)
+    // A notice raised by a facet that then failed would otherwise go with it: the manager keeps it until storage opens.
+    const disposed = extensionOf(facetHost)
+    for (const [message, item] of facetNotices.get(facetHost) ?? [])
+      if (!item.recorded && disposed !== undefined) carriedNotices.push({ name: disposed, message })
     facetNotices.delete(facetHost)
   }
   const scope = (name: string): ExtensionHost => {
@@ -1367,13 +1373,15 @@ export async function loadExtensions(
         ...[...facetHosts.values()].map((facetHost) => runFacetOpeners(facetHost, generation)),
         runProcessOpeners(generation),
       ])
-      // A notice raised while the facets loaded goes into the log once the reactors know where this run starts.
+      // A notice raised while the facets loaded goes into the log once the reactors know where this run starts, also
+      // one whose facet was disposed meanwhile.
       for (const [name, facetHost] of facetHosts)
         for (const [message, item] of facetNotices.get(facetHost) ?? [])
           if (!item.recorded) {
             log.notice(name, message)
             item.recorded = true
           }
+      for (const { name, message } of carriedNotices.splice(0)) log.notice(name, message)
     },
     /** Open public readiness after the backend is admitted; callbacks may use its mutation port. */
     async ready() {
