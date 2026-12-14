@@ -4,7 +4,7 @@ title: Keep server notices and failed runs in Inbox
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:53:35Z'
-updated_date: '2026-12-14T11:47:56Z'
+updated_date: '2026-12-14T11:51:00Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -251,4 +251,21 @@ Preview: the project's `instance` extension is off in the user's settings, so th
 ### Mutation
 
 Run on the changed line ranges with `--ignoreStatic`; the budget was exceeded (7m50s, then 7m55s for a narrowed set). Dispositions kept: `extensions/inbox/web.tsx` is the surface, reached only by the browser (its rows, counts, tags and selection are tested through `items.tsx` and `row.tsx`, and its states are the criterion 11 screenshots); `server/main.ts:265` (the refresh error) and `server/main.ts:69`'s `if (opened)` need a failing refresh or a live settings reload; `server/extensions.ts:1363`'s `openState` reset shows only in a facet that opens twice with an on-open failure. The rest got assertions in f8ba534a and 1274bf8c: items.tsx reached 98.5 % and the server 85 % covered on the rerun.
+
+## Review, #44359, range fac5d05e..1274bf8cc: NEEDS CHANGES
+
+Findings and dispositions (this section is completed at the submit; a follow-up round is sent to #44359 for the new tip):
+
+- [P1] `extensions/web/server.ts:71`: web build and listener notices bypass the recorder. Fix: raise them through `host.notice`.
+- [P1] `server/events.ts:230`: the seed and the first handler share a transaction, so a failing handler plus a restart skips the event; an empty log leaves no cursor. Fix: seed the cursor in its own committed step, including 0.
+- [P2] `server/extensions.ts:525`: a toast-only notice reserves its text and blocks a later recordable one; a facet that throws after a setup notice loses it on disposal. Fix: do not store toast-only text; keep pending records across disposal.
+- [P2] startup order: a pre-open notice gets its timestamp when flushed, so an opener's notice can precede it. Disposition: pending.
+- [P2] `extensions/inbox/open.ts:33`: notices sharing their first 300 characters are one item. Disposition: as the plan chose (one 300-character text per item, "a text is kept at most 300 characters, as upstream does").
+- [P2] `extensions/inbox/items.tsx:39`: two providers can give one key. Fix: the point's contract asks for keys unique among all provided rows.
+- [P2] `extensions/inbox/web.tsx:229,469`: a question no longer passes its message id to `messages:open`, and a provided row arriving early can steal the `?inbox=` target. Fix both.
+- [P2] `extensions/inbox/web.tsx:538`: the header count ignores the view. Fix: the view's count.
+- [P2] tests: the pagination test writes 130 entries (a page is 256), the Watchdog fixture cannot prove one commit, and the limit tests reuse the constants. Fix the page and the literals; the fixture's limit goes in the section.
+- [P2] the mutation report predates the tip; the user asked to stop the mutation run (message "stop the mutation").
+
+Next steps, in order: the P1s, then the cheap P2s, then checks and a follow-up review of the new range, then `workspace submit` once the user's look approval (card #212) is in.
 <!-- SECTION:NOTES:END -->
