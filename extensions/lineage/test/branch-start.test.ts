@@ -224,3 +224,18 @@ it('records no starter for a start without one when the point has no conversatio
   expect((await branchOf(server, id))?.branch?.from).toBe(1)
   expect(await startedBy(server, id)).toBeUndefined()
 })
+
+it('schedules the prompt of a start that leaves delivery to the branch', async () => {
+  const { server } = await fixture({ settings })
+  // The service itself, without `deliver: false`: the branch's prompt is its own first input.
+  const { result, error } = await server.call('lineage-probe', 'start', {
+    from: 1,
+    text: 'Work it alone',
+  })
+  expect(error).toBeUndefined()
+  const id = (result as { id: ConversationId }).id
+  const branch = (await server.harness.conversation(id, context))!
+  await branch.waitForIdle(context)
+  const inputs = (await branch.context(context)).entries.filter((entry) => entry.kind === 'pi.user')
+  expect(inputs.map((entry) => textOf(entry.model?.[0]?.content))).toEqual(['Work it alone'])
+})

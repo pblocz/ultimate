@@ -98,6 +98,7 @@ export const docs = [Roots, Tally]
 
 export const actions = {
   branch: (input, { host }) => host.need(LineageApi).branch(input, BACKGROUND_CONTEXT),
+  start: (input, { host }) => host.need(LineageApi).start(input, BACKGROUND_CONTEXT),
   // The memory update of one landing, as the lander asks for it: inside the caller's transaction.
   landingMemory: (input, { host }) =>
     host.harness().commit((tx) => host.need(LineageApi).landingMemory(input, tx), BACKGROUND_CONTEXT),
