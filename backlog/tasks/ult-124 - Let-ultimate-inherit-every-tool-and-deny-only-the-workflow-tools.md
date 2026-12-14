@@ -4,7 +4,7 @@ title: Let @ultimate inherit every tool and deny only the workflow tools
 status: In progress
 assignee: []
 created_date: '2026-12-14T12:30:34Z'
-updated_date: '2026-12-14T13:44:34Z'
+updated_date: '2026-12-14T14:16:09Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -114,4 +114,20 @@ Review, #215269, range f2fa1e333..8416073d2: NEEDS CHANGES
 - [P2] Two files are outside the approved Files list, `test/deferred-tools.test.ts`, `docs/extensions/server.md`: fixed in 8f46f37d2 for the test, moved to `extensions/subagents/test/deferred-tools.test.ts`; user decision for `docs/extensions/server.md`, approved in #207312 and recorded under Drift.
 - [P3] Tests and docs mix enabled and offered tools, `test/deferred-tools.test.ts`, `test/ultimate.test.ts`, `extensions/subagents/README.md`: fixed in 8f46f37d2. The helpers are `enabled` and `loaded`, the offered set is proven at a real agent, and the documents say an overlay's `addTools` and `deferredTools` both load a deferred tool.
 Decisions: the user approved `docs/extensions/server.md` as a changed file in #207312.
+
+### Corrections to the evidence above
+
+This replaces the earlier sentence about when the running @ultimate conversation receives the new tool set. A session open or extension reload does NOT reconfigure it: @ultimate is an on-demand resident (`onDemand: (resident) => resident === name` in `extensions/supercoordinator/server.ts:26`), the extension open skips on-demand residents (`extensions/subagents/server.ts:1006`), and the supercoordinator's open and close only call `refreshStanding`, which is `pruneRetired`. The reliable triggers are a call to the standing service: the `standing` or `openCoordinator` action (**Talk to @ultimate**, the sidebar entry), or an `@ultimate` message delivery (`extensions/messages/delivery.ts`, `addresses.ts`).
+
+The mutation totals of the middle round (65 killed, 5 without coverage) describe the body before 471c8821a. Its five uncovered mutants sat in a `readFile` ENOENT handler that 471c8821a deletes, so they no longer exist; the current run of `lib/agents.ts:765-768` is 8 killed, 0 survived, 0 without coverage.
+
+### Review follow-up
+
+Review follow-up, #215269, range 8416073d2..8f46f37d2: NEEDS CHANGES
+- [P2] An overlay still loses an explicit empty list, `lib/agents.ts:766-768`: fixed in 471c8821a. saveOverlay names the form's list minus the base's, an empty list included, and the save test now has four overlay cases: base `[branch]` with `[remember]`, base none with `[remember]`, base none with `[]`, and a new overlay over a base that names names one, which writes `deferredTools: []`.
+- [P2] The four surviving mutations are not equivalent, `lib/agents.ts:248-250,766`: fixed in 471c8821a. `definitionAgent` checks membership per name with no fallback arrays, and the save uses no fallback list; the run of `lib/agents.ts:765-768` is 8 killed, 0 survived, and the `names` checks kept 0 survivors.
+- [P2] Criterion 2 lacks a failing result for the overlay merge assertion, `extensions/subagents/test/deferred-tools.test.ts:107-112`: fixed in 471c8821a's record. With the merge block removed and both files parsing, the case failed on the merged list (`['branch']` instead of `['branch', 'remember']`).
+- [P3] The docs still contradict the overlay rules, `docs/extensions/server.md:14-17`, `extensions/subagents/README.md:93-95`: fixed in 471c8821a. Both name `deferredTools` and an overlay's `addTools` together.
+- [P3] A generic session open or extension reload does not refresh @ultimate, task notes: fixed above, with the reliable triggers named.
+Decisions: none new. The empty list now survives on the overlay path.
 <!-- SECTION:NOTES:END -->
