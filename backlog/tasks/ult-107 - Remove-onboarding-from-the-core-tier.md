@@ -4,7 +4,7 @@ title: Remove onboarding from the core tier
 status: In progress
 assignee: []
 created_date: '2026-12-13T12:22:59Z'
-updated_date: '2026-12-14T22:17:29Z'
+updated_date: '2026-12-14T22:21:06Z'
 labels: []
 milestone: m-7
 dependencies:
@@ -168,4 +168,19 @@ Evidence by criterion (commit message holds the commands):
 8. Pending code review.
 
 Checks: `pnpm test --run extensions/onboarding/` passed (4 files, 12 tests); `pnpm exec vp lint extensions/onboarding` 0 errors; `pnpm exec vp check --no-fmt extensions/onboarding` passed; `pnpm deps` 59 extensions, 125 edges, no cycles. Mutation: not run, the source diff only deletes `extensions/onboarding/api.ts` and adds no source line (the changed-line range command prints no range).
+
+Criterion 3 evidence revised in 04890023f: the host test uses `expect.soft` for all six assertions. With `extensions/onboarding/api.ts` restored from fe4444d55, `pnpm test --run extensions/onboarding/test/enablement.test.ts` failed 3 tests and the host test reported every failed check: the entry is enabled, `extensionDiagnostics` holds "onboarding is core and stays enabled; extensions.disable ignores it", `status` and `firstRunDone` are registered functions, and the web facet path contains `/extensions/onboarding/`. At 04890023f the same file passes 3 tests. At the submitted tip 5e445552b: `pnpm test --run extensions/onboarding/` 4 files, 12 tests passed; `pnpm exec vp check --no-fmt extensions/onboarding` passed; `pnpm deps` 59 extensions, 125 edges, no cycles.
+
+Criterion 8 evidence: Review, #231013, range fe4444d55..b85e2d152: NEEDS CHANGES
+- [P2] Criterion 3 base run stopped at the first assertion, extensions/onboarding/test/enablement.test.ts:69: fixed in 04890023f
+- [P3] README wording implied a trusted project cannot disable the extension, extensions/onboarding/README.md:41: fixed in 5e445552b
+Decisions: none
+
+Review follow-up, #231013, range b85e2d152..04890023f: APPROVED
+- [P2] fixed in 04890023f
+- [P3] partly fixed: the clause "so a project cannot skip the first run" was still misleading: fixed in 5e445552b
+
+Review follow-up, #231013, range 04890023f..5e445552b: APPROVED
+- [P3] fixed in 5e445552b
+Whole reviewed range: fe4444d55..5e445552b. No P0 to P2 finding remains.
 <!-- SECTION:NOTES:END -->
