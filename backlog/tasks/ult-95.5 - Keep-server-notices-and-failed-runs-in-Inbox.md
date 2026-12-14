@@ -4,7 +4,7 @@ title: Keep server notices and failed runs in Inbox
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:53:35Z'
-updated_date: '2026-12-14T15:33:08Z'
+updated_date: '2026-12-14T15:33:52Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -495,6 +495,32 @@ Landing audit #45648 checked 6ac6dd2: blocked.
 - Criterion 15: met. My audit of 42733d50 marked this met. `rows.test.ts` > 'counts every row and takes the oldest wait for the sidebar' and 'draws the sidebar row with the count of every row and the oldest wait' are unchanged and ran in commit 6ac6dd26's 35 passing inbox tests.
 - Criterion 16: met. My audit of 42733d50 marked this met. `extensions/inbox/test/web/inbox.test.ts` is unchanged in the range and ran in commit 6ac6dd26's 35 passing inbox tests; the notes record the preview opening `?inbox=1` at `question:1`.
 - Criterion 17: unmet. The last review section is 'Review, #44359, range fac5d05e..42733d50a'. Commit 6ac6dd26 follows it and changes source files relative to the reviewed tip: `extensions/inbox/web.tsx`, `extensions/inbox/items.tsx`, `extensions/inbox/badge.tsx` and both app-badge tests. No review section covers that commit.
+
+---
+
+author: landing-audit
+created: 2026-12-14T15:33:52Z
+
+---
+
+Landing audit #45648 checked 3e5078c: passed.
+- Criterion 1: met. My audit of 6ac6dd2 marked this met. `extensions/inbox/test/inbox.test.ts` > 'adds one item per notice, once per open text, and again after a dismissal' is unchanged by the two new commits, and commit 3e5078c28 records `pnpm test --run extensions/inbox/` 33 passed in 7 files.
+- Criterion 2: met. My audit of 6ac6dd2 marked this met. The same test covers two same-text events leaving one item and a new item after a dismissal, and `open.ts` is unchanged at the tip.
+- Criterion 3: met. My audit of 6ac6dd2 marked this met. `inbox.test.ts` > 'adds the reported failed run with its branch, error and conversation' is present and ran in commit 3e5078c28's 33 passing inbox tests.
+- Criterion 4: met. My audit of 6ac6dd2 marked this met. `inbox.test.ts` > 'dismisses an item from the document' and 'refuses a dismiss without a key' are present and ran in commit 3e5078c28's 33 passing inbox tests.
+- Criterion 5: met. My audit of 6ac6dd2 marked this met. `extensions/inbox/test/open.test.ts` > 'keeps the first 300 characters of a long notice and a long error' is unchanged and ran in commit 3e5078c28's 33 passing inbox tests.
+- Criterion 6: met. My audit of 6ac6dd2 marked this met. `open.test.ts` > 'keeps at most 200 items and drops the oldest notice first' and 'drops the oldest item when no notice is left to drop' are unchanged and ran in commit 3e5078c28's 33 passing inbox tests.
+- Criterion 7: met. My audit of 6ac6dd2 marked this met. `git diff 6ac6dd26..3e5078c28` touches only `extensions/inbox/`, so the watchdog test 'recovers an ownerless failure without a default and records it without waking anyone' and its fixtures are unchanged.
+- Criterion 8: met. My audit of 6ac6dd2 marked this met. `git diff 6ac6dd26..3e5078c28` shows no change to `test/events.test.ts`, `server/events.ts`, `server/extensions.ts` or `server/main.ts`, so the notice recording test and the code it covers are unchanged.
+- Criterion 9: met. My audit of 6ac6dd2 marked this met. The notes record the preview's toast and one failure row, `desktop-failure.png` shows the single failure row for conversation #140, and the two new commits change no failure item code.
+- Criterion 10: met. My audit of 6ac6dd2 marked this met. `extensions/inbox/test/web/rows.test.ts` and its static renders are unchanged by the two new commits and ran in commit 3e5078c28's 33 passing inbox tests.
+- Criterion 11: met. My audit of 6ac6dd2 marked this met. The screenshots taken at 3ffbb0f95 show the three tabs, the notice pane with Dismiss at desktop and phone width and the failed run with Dismiss and Open in branch #140, and the user approved them as criterion 11 evidence in the notes' card #218 section. The new commits change the badge count and the action error handler, not the reading panes.
+- Criterion 12: met. My audit of 6ac6dd2 marked this met. `rows.test.ts` > 'shows only the question rows on the questions tab, and only the server rows on the alerts tab' is unchanged and ran in commit 3e5078c28's 33 passing inbox tests.
+- Criterion 13: met. My audit of 6ac6dd2 marked this met. `extensions/inbox/test/web/command.test.ts` is unchanged by the two new commits and ran in commit 3e5078c28's 33 passing inbox tests.
+- Criterion 14: met. My audit of 6ac6dd2 marked this met. The notes record the preview: Dismiss on a notice left it and the count fell 5 to 4, and `⇧D` on a failed run left it and the count fell 4 to 3. The new commits change only the handler called when a dismiss action rejects, not the successful dismiss path.
+- Criterion 15: met. My audit of 6ac6dd2 marked this met. `rows.test.ts` > 'counts every row and takes the oldest wait for the sidebar' and 'draws the sidebar row with the count of every row and the oldest wait' are unchanged and ran in commit 3e5078c28's 33 passing inbox tests.
+- Criterion 16: met. My audit of 6ac6dd2 marked this met. `extensions/inbox/test/web/inbox.test.ts` is unchanged in the range and ran in commit 3e5078c28's 33 passing inbox tests; the notes record the preview opening `?inbox=1` at `question:1`.
+- Criterion 17: met. The last review section is 'Review follow-up, #44359, range 03b12760e..3e5078c28', which ends at the submitted tip and covers the whole range fac5d05e..3e5078c28; the round before it covers the merge commit 6ac6dd26f. Its two P2 findings have results: the badge count is fixed, and the rejected Dismiss rethrows with its regression test recorded as part of the test gaps the user accepted on card #221. The notes record that card #221 decision, and the remaining gaps and the card #216 items are recorded as open by user decision.
 
 ---
 <!-- COMMENTS:END -->
