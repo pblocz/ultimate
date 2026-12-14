@@ -256,6 +256,8 @@ export async function loadExtensions(
   const facetNotices = new Map<ExtensionHost, Map<string, FacetNotice>>()
   /** Notices of a facet that was disposed before storage opened: kept for `opened()`, which the facet cannot be. */
   const carriedNotices: { name: string; message: string; level?: 'info' | 'warning' | 'error' }[] = []
+  /** Each facet's extension name, from the moment it has one: a facet that fails during setup never enters `facetHosts`. */
+  const facetNames = new WeakMap<ExtensionHost, string>()
   let closed = false
   const extensionOf = (facetHost: ExtensionHost) =>
     [...facetHosts].find(([, current]) => current === facetHost)?.[0]
@@ -511,7 +513,7 @@ export async function loadExtensions(
     }
     facetCleanups.delete(facetHost)
     // A notice raised by a facet that then failed would otherwise go with it: the manager keeps it until storage opens.
-    const disposed = extensionOf(facetHost)
+    const disposed = facetNames.get(facetHost) ?? extensionOf(facetHost)
     for (const [message, item] of facetNotices.get(facetHost) ?? [])
       if (!item.recorded && disposed !== undefined)
         carriedNotices.push({ name: disposed, message, ...(item.level ? { level: item.level } : {}) })
@@ -632,6 +634,7 @@ export async function loadExtensions(
         stops.add(reactor.stop)
       },
     } satisfies ExtensionHost
+    facetNames.set(facetHost, name)
     provided.set(facetHost, new Map())
     subscriptions.set(facetHost, stops)
     facetOpeners.set(facetHost, new Set())

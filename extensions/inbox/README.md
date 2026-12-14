@@ -68,8 +68,9 @@ Rules, all in `open.ts`:
 - **200 open items** and no more: the document is copied to every page, so a chatty extension must not grow it without a
   bound. It drops the oldest notice first, then the oldest item, so repeated notices cannot push the questions and
   failures the user still has to act on out of it.
-- **`dismiss { key }`** removes one item; an item another surface dismissed first is not an error. **`dismissAll`**
-  removes every item in one commit.
+- **`dismiss { key }`** removes one item; an item another surface dismissed first is not an error. **`dismissAll
+  { keys }`** removes the items with those keys in one commit, and only them: an alert raised after the list was read
+  stays, and an empty list removes nothing.
 
 The host records an extension's notice once per distinct message per facet load (`server/extensions.ts`), so a dismissed
 extension notice returns only when its facet reloads. A notice that also describes a failed run records none itself:
@@ -89,8 +90,9 @@ type ProvidedItem = {
 }
 ```
 
-`inbox.items` is a web point: every provider's rows appear, in discovery order, and a provider that throws is left out
-behind its inline error card.
+`key` is unique among every provided row the Inbox lists, not only within one provider's own, because the Inbox keys
+the selection and the row by it. `inbox.items` is a web point: every provider's rows appear, in discovery order, and a
+provider that throws is left out behind its inline error card.
 
 ## Elsewhere
 
