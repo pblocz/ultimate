@@ -191,6 +191,15 @@ it('reserves the built-in kind names when another extension registered one', asy
     },
   }
   service.registerAction('script', other)
+  // The built-in names are reserved in their own group only: a trigger named `script` is another kind.
+  const otherTrigger = {
+    label: 'Script trigger',
+    help: 'Uses a built-in action name as a trigger.',
+    fields: [],
+    check: () => ({}),
+    describe: () => 'on the script trigger',
+  }
+  service.registerTrigger('script', otherTrigger)
   service.registerTrigger('other-trigger', {
     label: 'Other trigger',
     help: 'Uses another name.',
@@ -201,6 +210,7 @@ it('reserves the built-in kind names when another extension registered one', asy
   const reloaded = f.reload()
   await reloaded.open()
   expect(kinds.actions.get('script')).not.toBe(other)
+  expect(kinds.triggers.get('script')).toBe(otherTrigger)
   expect(kinds.triggers.has('other-trigger')).toBe(true)
   const current = reloaded.host.want(AutomationsApi)!
   const created = await current.create({

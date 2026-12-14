@@ -28,7 +28,7 @@ export type AutomationsService = {
    * kind again with the new provider. Without cleanup the old provider stays registered, and the next registration
    * throws. A harness release empties the registry, and each extension registers its kinds again in `onOpen`. A
    * duplicate kind throws. The built-in names `schedule`, `event`, `rate`, `wake`, `conversation` and `script` are
-   * reserved for this extension: its open replaces any provider under them.
+   * reserved for this extension in their groups: its open replaces any provider of the same group under them.
    */
   registerTrigger(kind: string, provider: TriggerProvider): () => void
   /** Register a condition kind, which decides whether a fire runs its action. It has the lifetime of a trigger kind. */

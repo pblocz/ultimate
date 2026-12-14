@@ -54,7 +54,7 @@ The seven kinds are the first providers of their own contracts. The engine uses 
 
 ## Extend it: a provider
 
-Register a kind through the service in `api.ts` from `onOpen`, and call the returned function in `onClose`. The registry outlives a reload of this extension. The cleanup permits the next load to register the kind again with the new provider. Without cleanup the old provider stays registered, and the next registration throws. A harness release empties the registry, and each extension registers its kinds again in `onOpen`. The six built-in kind names (`schedule`, `event`, `rate`, `wake`, `conversation`, `script`) are reserved for this extension: its open replaces any provider registered under them, and another extension must use other names.
+Register a kind through the service in `api.ts` from `onOpen`, and call the returned function in `onClose`. The registry outlives a reload of this extension. The cleanup permits the next load to register the kind again with the new provider. Without cleanup the old provider stays registered, and the next registration throws. A harness release empties the registry, and each extension registers its kinds again in `onOpen`. The six built-in kind names (`schedule`, `event`, `rate`, `wake`, `conversation`, `script`) are reserved for this extension in their groups: its open replaces any provider of the same group registered under them, and another extension must use other names.
 
 ```ts
 let remove: (() => void) | undefined
