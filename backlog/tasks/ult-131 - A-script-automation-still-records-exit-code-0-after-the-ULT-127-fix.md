@@ -4,7 +4,7 @@ title: A script automation still records exit code 0 after the ULT-127 fix
 status: In progress
 assignee: []
 created_date: '2026-12-14T19:43:54Z'
-updated_date: '2026-12-14T21:12:59Z'
+updated_date: '2026-12-14T21:15:36Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -176,4 +176,38 @@ Checks after round 2 changes:
 - `pnpm test:mutation --mutate extensions/automations/server.ts:112-112,extensions/automations/server.ts:116-137,extensions/automations/server.ts:151-151,extensions/automations/server.ts:154-168 --testFiles extensions/automations/test/reload.test.ts,extensions/automations/test/automations.test.ts --ignoreStatic`: 21 mutants, all killed, 0 survived, 0 no coverage.
 
 Commits: src 3ceae2f39, 37b357a02, df771f2f2; root pointer 4db15913, ce13af54, 83aaec00.
+
+Review section (final tip: src 79d4839e83b607faaa3f6c75c7b26aa4858ff9f7, root pointer 67e451f3eff5a34952e3ccc155db2a8fe2d2a2d5).
+
+Criterion 5: passed. Review rounds below; the last APPROVED round covers the submitted src tip 79d4839e8, and every P0 to P2 finding is fixed or resolved by the user's decision.
+
+Review, #227440, range 08ca08aafb5361f0df2511c193ff119fa4eb1a39..3ceae2f3979871a4e5679cdba45ccde9ee66a5a0: NEEDS CHANGES
+- [P1] The first live upgrade keeps the old providers, extensions/automations/server.ts:122: fixed in 37b357a02
+- [P2] A failed replacement can stop the active extension from scheduling records, extensions/automations/server.ts:151: fixed in 37b357a02
+- [P2] The provider contract gives conflicting reload instructions, extensions/automations/api.ts:26-29, extensions/automations/README.md:57: fixed in 37b357a02
+- [P3] Removal callbacks accumulate when the harness reopens, extensions/automations/server.ts:120-127: fixed in 37b357a02
+- [P3] The mutation range named blank line 143 instead of the changed service spread: fixed in 37b357a02; the rerun covers line 151
+Decisions: none
+
+Review follow-up, #227440, range 3ceae2f3979871a4e5679cdba45ccde9ee66a5a0..37b357a02efa1b2ea72c2fe54734c1ab07c9161d: NEEDS CHANGES
+- Earlier findings: fixed (first live upgrade, unopened replacement, provider documentation, removal callbacks, mutation range)
+- [P2] The cleanup deletes entries by name, not by ownership, extensions/automations/server.ts:126-131: user decision (card 2366, option a): the six built-in kind names are reserved for the automations extension; its open replaces any provider under them in the same group. Recorded in df771f2f2
+- [P3] The recorded failure for the unopened replacement was a later timeout, extensions/automations/test/reload.test.ts:169: fixed in df771f2f2; the exact final test fails on the pre-fix code with `expected undefined to be defined` at reload.test.ts:169
+Decisions: user chose to reserve the six built-in names for the automations extension (card 2366, option a)
+
+Review follow-up, #227440, range 37b357a02efa1b2ea72c2fe54734c1ab07c9161d..df771f2f240ba47253b2bc7374a7a52c676f2237: APPROVED
+- Earlier findings: all fixed or resolved by the user's decision
+- [P3] The reserved-name text said the extension replaces any provider under the names, while the code replaces a provider only in the built-in's group, extensions/automations/api.ts:30-31, extensions/automations/README.md:57: fixed in 79d4839e8
+Decisions: none
+
+Review follow-up, #227440, range df771f2f240ba47253b2bc7374a7a52c676f2237..79d4839e83b607faaa3f6c75c7b26aa4858ff9f7: APPROVED
+- P3 fixed in this range; no blocking or non-blocking findings
+Decisions: none
+
+Final checks (tip 79d4839e8):
+- `pnpm test --run extensions/automations/test`: 4 files, 32 tests passed.
+- `pnpm exec vp check --no-fmt extensions/automations`: no warnings, lint errors or type errors.
+- `pnpm test:mutation --mutate extensions/automations/server.ts:112-112,extensions/automations/server.ts:116-137,extensions/automations/server.ts:151-151,extensions/automations/server.ts:154-168 --testFiles extensions/automations/test/reload.test.ts,extensions/automations/test/automations.test.ts --ignoreStatic`: 21 mutants, all killed, 0 survived, 0 no coverage.
+
+Commits: src 3ceae2f39, 37b357a02, df771f2f2, 79d4839e8; root pointer 4db15913, ce13af54, 83aaec00, 67e451f3.
 <!-- SECTION:NOTES:END -->
