@@ -4,7 +4,7 @@ title: Keep server notices and failed runs in Inbox
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:53:35Z'
-updated_date: '2026-12-14T15:37:39Z'
+updated_date: '2026-12-14T15:38:10Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -556,6 +556,32 @@ Landing audit #45648 checked e58e200: blocked.
 - Criterion 15: met. My audit of 3e5078c marked this met. `rows.test.ts` > 'counts every row and takes the oldest wait for the sidebar' and 'draws the sidebar row with the count of every row and the oldest wait' are present and ran in commit e58e2005's 68 passing tests.
 - Criterion 16: met. My audit of 3e5078c marked this met. `extensions/inbox/test/web/inbox.test.ts` is unchanged in the range and ran in commit e58e2005's 68 passing tests; the notes record the preview opening `?inbox=1` at `question:1`.
 - Criterion 17: unmet. The last review section is 'Review follow-up, #44359, range 03b12760e..3e5078c28', with whole range fac5d05e..3e5078c28. Commit e58e2005 follows that tip and changes ten files, including `extensions/inbox/web.tsx`, `server/events.ts`, `server/extensions.ts`, `server/main.ts` and `test/extension-harness.ts`. No review section covers it.
+
+---
+
+author: landing-audit
+created: 2026-12-14T15:38:10Z
+
+---
+
+Landing audit #45648 checked 83b7714: passed.
+- Criterion 1: met. My audit of e58e200 marked this met. `extensions/inbox/test/inbox.test.ts` > 'adds one item per notice, once per open text, and again after a dismissal' is untouched by commit 83b771409, and commit 83b771409 records `pnpm test --run extensions/inbox/` 33 passed in 7 files.
+- Criterion 2: met. My audit of e58e200 marked this met. The same test covers two same-text events leaving one item and a new item after a dismissal, and it ran in commit 83b771409's 33 passing inbox tests.
+- Criterion 3: met. My audit of e58e200 marked this met. `inbox.test.ts` > 'adds the reported failed run with its branch, error and conversation' is present and ran in commit 83b771409's 33 passing inbox tests.
+- Criterion 4: met. My audit of e58e200 marked this met. `inbox.test.ts` > 'dismisses an item from the document' and 'refuses a dismiss without a key' are present and ran in commit 83b771409's 33 passing inbox tests.
+- Criterion 5: met. My audit of e58e200 marked this met. `extensions/inbox/test/open.test.ts` > 'keeps the first 300 characters of a long notice and a long error' is present and ran in commit 83b771409's 33 passing inbox tests.
+- Criterion 6: met. My audit of e58e200 marked this met. `open.test.ts` > 'keeps at most 200 items and drops the oldest notice first' and 'drops the oldest item when no notice is left to drop' are present and ran in commit 83b771409's 33 passing inbox tests.
+- Criterion 7: met. My audit of e58e200 marked this met. Commit 83b771409 changes only `extensions/inbox/test/web/app-badge-overlay.test.ts`, so the watchdog test 'recovers an ownerless failure without a default and records it without waking anyone' and its fixtures are unchanged.
+- Criterion 8: met. My audit of e58e200 marked this met. `test/events.test.ts` and `server/events.ts`, `server/extensions.ts`, `server/main.ts` are unchanged by commit 83b771409, and the latest review confirms the formatting commit changed no behaviour.
+- Criterion 9: met. My audit of e58e200 marked this met. The notes record the preview's toast and one failure row, `desktop-failure.png` shows the single failure row for conversation #140, and commit 83b771409 changes only a badge test.
+- Criterion 10: met. My audit of e58e200 marked this met. `extensions/inbox/test/web/rows.test.ts` and its static renders are present and ran in commit 83b771409's 33 passing inbox tests.
+- Criterion 11: met. My audit of e58e200 marked this met. The screenshots taken at 3ffbb0f95 show the three tabs, the notice pane with Dismiss at desktop and phone width and the failed run with Dismiss and Open in branch #140, and the user approved them as criterion 11 evidence in the notes' card #218 section. Commit 83b771409 changes only a test.
+- Criterion 12: met. My audit of e58e200 marked this met. `rows.test.ts` > 'shows only the question rows on the questions tab, and only the server rows on the alerts tab' is present and ran in commit 83b771409's 33 passing inbox tests.
+- Criterion 13: met. My audit of e58e200 marked this met. `extensions/inbox/test/web/command.test.ts` is present and ran in commit 83b771409's 33 passing inbox tests.
+- Criterion 14: met. My audit of e58e200 marked this met. The notes record the preview: Dismiss on a notice left it and the count fell 5 to 4, and `⇧D` on a failed run left it and the count fell 4 to 3. Commit 83b771409 changes only a badge test.
+- Criterion 15: met. My audit of e58e200 marked this met. `rows.test.ts` > 'counts every row and takes the oldest wait for the sidebar' and 'draws the sidebar row with the count of every row and the oldest wait' are present and ran in commit 83b771409's 33 passing inbox tests.
+- Criterion 16: met. My audit of e58e200 marked this met. `extensions/inbox/test/web/inbox.test.ts` is unchanged in the range and ran in commit 83b771409's 33 passing inbox tests; the notes record the preview opening `?inbox=1` at `question:1`.
+- Criterion 17: met. The last review section is 'Review follow-up, #44359, range e58e2005e..83b771409', with whole range fac5d05e..83b771409, which ends at the submitted tip. It confirms commit e58e2005e as formatting only and records its P2 finding on `extensions/inbox/test/web/app-badge-overlay.test.ts` as fixed in 83b771409, a commit in the range. The earlier P2 findings are fixed or settled by the user's card #221 decision recorded in the notes, and card #216 settles the write order and the stopped mutation run.
 
 ---
 <!-- COMMENTS:END -->
