@@ -4,7 +4,7 @@ title: A script automation still records exit code 0 after the ULT-127 fix
 status: To refine
 assignee: []
 created_date: '2026-12-14T19:43:54Z'
-updated_date: '2026-12-14T20:11:44Z'
+updated_date: '2026-12-14T20:17:42Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -63,4 +63,8 @@ Independent refinement review (subagent refinement-review) on the draft. Results
 3. Minor, criterion 2 (three maps): fixed in the draft. Criterion 2 now registers a custom trigger, a custom condition and a custom action, and the record names all three.
 5. Answered, criterion 3 (harness release): the registry empties on a harness release (`registry.ts`). Criterion 3 now requires the contract and the provider guide to state that a release empties the registry and each extension registers again in `onOpen`, and to show both callbacks in the README example.
 4. User decision, documentation: `docs/extensions/server.md` says to never capture facet functions in a resource; the approved design keeps the provider callbacks of loaded extensions in `automations.kinds`, as the landing gates already do. Question to the user is open.
+
+Refinement in progress, #223751
+
+Finding 4 resolved (user, card 2343, answer 1a): the clarification of the resource rule lands from this refinement branch in `docs/extensions/server.md`, commit 4a769cfd1 on ultimate/2d418b-223751. The text allows a shared registry to hold a facet callback from a loaded facet when its owner removes it in `onClose` and each install registers it again, as the landing gates do. The landing gates of `extensions/workspaces/gates.ts` and the audit gate of `extensions/backlog/server.ts` follow the rule today.
 <!-- SECTION:NOTES:END -->
