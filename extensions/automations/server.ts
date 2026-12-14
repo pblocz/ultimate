@@ -115,9 +115,9 @@ export default function automations(host: ExtensionHost) {
 
   /**
    * Register the kinds this extension ships, with this load's providers. The close removes them again, so the next
-   * load registers its own code, and a disabled extension leaves no stale providers. The built-in kind names belong
-   * to this extension: a load of an older version left its built-ins in the shared registry without cleanup, so this
-   * load replaces them. Kinds other extensions registered keep their places.
+   * load registers its own code, and a disabled extension leaves no stale providers. The built-in kind names are
+   * reserved: this load replaces any provider under them, left by an older version or registered by another
+   * extension. Kinds under other names keep their places.
    */
   let removals: (() => void)[] = []
   function builtins() {

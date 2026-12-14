@@ -172,6 +172,49 @@ it('keeps arming records whose kind registers after an unopened replacement clos
   expect(await fired(f, target)).toHaveLength(1)
 })
 
+it('reserves the built-in kind names when another extension registered one', async () => {
+  const f = await fixture()
+  const calls = fakeShell()
+  const service = f.host.want(AutomationsApi)!
+  let otherRan = false
+  await f.first.close()
+  const kinds = kindsOf(f.host)
+  const other = {
+    label: 'Other script',
+    help: 'Registered by another extension under a built-in name.',
+    fields: [],
+    check: () => ({}),
+    describe: () => 'other script',
+    fire: async () => {
+      otherRan = true
+      return { outcome: 'done' as const }
+    },
+  }
+  service.registerAction('script', other)
+  service.registerTrigger('other-trigger', {
+    label: 'Other trigger',
+    help: 'Uses another name.',
+    fields: [],
+    check: () => ({}),
+    describe: () => 'on the other trigger',
+  })
+  const reloaded = f.reload()
+  await reloaded.open()
+  expect(kinds.actions.get('script')).not.toBe(other)
+  expect(kinds.triggers.has('other-trigger')).toBe(true)
+  const current = reloaded.host.want(AutomationsApi)!
+  const created = await current.create({
+    name: 'Exit code',
+    trigger: { kind: 'schedule', every: '1h' },
+    action: { kind: 'script', command: 'exit 7' },
+  })
+  await current.run(created.id)
+  await until(async () => (await current.status(created.id)).runs[0]?.outcome === 'done')
+  expect(otherRan).toBe(false)
+  expect(calls).toHaveLength(1)
+  expect(calls[0].pidFile).toBe(join(runFolder(reloaded.host, created.id, 'R1'), 'pid'))
+})
+
 it('keeps the kinds another extension registered when the automations extension loads again', async () => {
   const f = await fixture()
   const service = f.host.want(AutomationsApi)!
