@@ -54,7 +54,7 @@ The seven kinds are the first providers of their own contracts. The engine uses 
 
 ## Extend it: a provider
 
-Register a kind through the service in `api.ts` from `onOpen`, and call the returned function in `onClose`. The registry outlives a reload of this extension. A kind that the registering extension does not remove keeps the provider of the previous load. Its reload then registers the kind again with the new provider. A harness release empties the registry, and each extension registers its kinds again in `onOpen`.
+Register a kind through the service in `api.ts` from `onOpen`, and call the returned function in `onClose`. The registry outlives a reload of this extension. The cleanup permits the next load to register the kind again with the new provider. Without cleanup the old provider stays registered, and the next registration throws. A harness release empties the registry, and each extension registers its kinds again in `onOpen`.
 
 ```ts
 let remove: (() => void) | undefined

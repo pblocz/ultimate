@@ -24,9 +24,10 @@ export type AutomationsService = {
   status(id: string): Promise<AutomationListItem>
   /**
    * Register a trigger kind, such as a cron schedule. Call it in `onOpen`, and call the returned function in
-   * `onClose`: the registry outlives a reload of this extension, so a kind that is not removed keeps the provider of
-   * the previous load, and its reload registers the kind again. A harness release empties the registry, and each
-   * extension registers its kinds again in `onOpen`. A duplicate kind throws.
+   * `onClose`: the registry outlives a reload of this extension, so the cleanup permits the next load to register the
+   * kind again with the new provider. Without cleanup the old provider stays registered, and the next registration
+   * throws. A harness release empties the registry, and each extension registers its kinds again in `onOpen`. A
+   * duplicate kind throws.
    */
   registerTrigger(kind: string, provider: TriggerProvider): () => void
   /** Register a condition kind, which decides whether a fire runs its action. It has the lifetime of a trigger kind. */

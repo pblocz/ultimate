@@ -115,16 +115,26 @@ export default function automations(host: ExtensionHost) {
 
   /**
    * Register the kinds this extension ships, with this load's providers. The close removes them again, so the next
-   * load registers its own code, and a disabled extension leaves no stale providers.
+   * load registers its own code, and a disabled extension leaves no stale providers. The built-in kind names belong
+   * to this extension: a load of an older version left its built-ins in the shared registry without cleanup, so this
+   * load replaces them. Kinds other extensions registered keep their places.
    */
-  const removals: (() => void)[] = []
+  let removals: (() => void)[] = []
   function builtins() {
-    removals.push(service.registerTrigger('schedule', scheduleTrigger()))
-    removals.push(service.registerTrigger('event', eventTrigger()))
-    removals.push(service.registerCondition('rate', rateCondition()))
-    removals.push(service.registerAction('wake', wake.provider))
-    removals.push(service.registerAction('conversation', conversation.provider))
-    removals.push(service.registerAction('script', commandAction(host)))
+    const added: (() => void)[] = []
+    removals = added
+    kinds.triggers.delete('schedule')
+    kinds.triggers.delete('event')
+    kinds.conditions.delete('rate')
+    kinds.actions.delete('wake')
+    kinds.actions.delete('conversation')
+    kinds.actions.delete('script')
+    added.push(service.registerTrigger('schedule', scheduleTrigger()))
+    added.push(service.registerTrigger('event', eventTrigger()))
+    added.push(service.registerCondition('rate', rateCondition()))
+    added.push(service.registerAction('wake', wake.provider))
+    added.push(service.registerAction('conversation', conversation.provider))
+    added.push(service.registerAction('script', commandAction(host)))
   }
 
   host.implement(AutomationsApi, {
@@ -141,14 +151,19 @@ export default function automations(host: ExtensionHost) {
     ...service,
   })
 
+  let arming: (() => void) | undefined
   host.onOpen(async () => {
+    // Arming belongs to the load that opens: the callback may be from a version that never cleared it.
+    kinds.changed = undefined
     builtins()
-    await api.open()
+    const opening = api.open()
+    arming = kinds.changed
+    await opening
   })
 
   host.onClose(async () => {
-    // The registry is shared with the next load: stop arming for this one before its providers leave.
-    kinds.changed = undefined
+    // A failed replacement closes while the previous load stays active: clear the callback only when this load owns it.
+    if (kinds.changed === arming) kinds.changed = undefined
     for (const remove of removals.splice(0)) remove()
   })
 
