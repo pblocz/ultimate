@@ -224,6 +224,28 @@ it('starts a reactor after its mark, so it handles neither the older events nor 
   void host
 })
 
+it('starts a reactor after its mark and handles the newer events the log already holds', async () => {
+  const probe = await start(await project())
+  const host = await probe.host()
+  await probe.land('a1')
+  await probe.server.harness.commit((tx) => host.emit(tx, Branched, { id: 7 }), context)
+  await probe.land('b2')
+  ;(await probe.host()).react(
+    'pending',
+    [Landed],
+    async (tx: Tx, event: EventRecord<{ sha: string }>) => {
+      ;(await tx.doc(Seen, ROOT)).shas.push(event.data.sha)
+    },
+    { from: { after: Branched } },
+  )
+  // The mark is the branched event: the landing after it is still pending, the one before it is not.
+  await until(async () => (await probe.read(Seen)).length === 1)
+  expect(await probe.read(Seen)).toEqual(['b2'])
+  await probe.land('c3')
+  await until(async () => (await probe.read(Seen)).length === 2)
+  expect(await probe.read(Seen)).toEqual(['b2', 'c3'])
+})
+
 it('starts a reactor after the newest event with `now`, so past events are not handled', async () => {
   const probe = await start(await project())
   await probe.land('a1')

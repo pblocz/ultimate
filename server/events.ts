@@ -228,10 +228,9 @@ export function eventLog(
           const handled = await harness().commit(async (tx) => {
             const index = await tx.doc(EventLog, ROOT_CONVERSATION_ID)
             if (index.cursors[name] === undefined && active.from !== 'start' && index.conversation) {
-              // A new reactor that skips the past starts after its mark, handling none.
+              // A new reactor that skips the past starts after its mark; what the log holds after it is still pending.
               index.cursors[name] =
                 (await mark(tx, index.conversation as ConversationId, active.from)) ?? 0
-              return false
             }
             if (index.conversation === undefined) return false
             const after = index.cursors[name] ?? 0
