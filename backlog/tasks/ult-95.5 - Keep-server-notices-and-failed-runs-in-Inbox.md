@@ -4,7 +4,7 @@ title: Keep server notices and failed runs in Inbox
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:53:35Z'
-updated_date: '2026-12-14T16:44:37Z'
+updated_date: '2026-12-14T16:49:13Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -405,6 +405,12 @@ The final round (83b771409..3ba5a062d) adds only the stub emit and its comment; 
 ## Lander check failure fixed: workspaces landing-notes
 
 The workspaces landing-notes test deletes a running reactor's cursor mid-run and expects it to start after the newest event. My refactor moved the seeding into `start`, so a cursor that vanished later left the drain reading from the start of the log (3 past notes). Fixed in c7ad436cc: the drain seeds a missing cursor from its mark again, as before, and `start` seeds it in its own commit first. Whole range now fac5d05e..c7ad436cc; the reviewer approved up to 3ba5a062d and this commit restores behaviour that existed before the refactor (it reverts a regression of this branch, not new surface).
+
+## Review, #44359, range fac5d05e..ec6d99c3d: APPROVED
+
+Rounds after the merge: the reactor cursor is seeded in its own commit at start, and a cursor lost while a reactor runs (a restored or deleted document) is seeded again by the drain in its own commit before the handler, with a retry of the iteration when it vanishes between the seed and the handler. Workspaces landing-notes, events, inbox: 48 passed in 9 files; watchdog, subagents, questions, refs: 131 passed in 7 files; vp check passes.
+
+The whole range fac5d05e..ec6d99c3d is approved. Decisions: card #216 (startup notice order kept, mutation stopped), #218 (five files and the screenshots), #221 (the remaining test-evidence gaps and the startup/commit/pagination gaps recorded), #224 (the subagents test file).
 <!-- SECTION:NOTES:END -->
 
 ## Comments
