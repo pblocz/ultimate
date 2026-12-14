@@ -4,7 +4,7 @@ title: Add an attachment action to the backlog tool for task images
 status: To implement
 assignee: []
 created_date: '2026-12-08T21:32:05Z'
-updated_date: '2026-12-14T00:34:09Z'
+updated_date: '2026-12-14T00:34:53Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -35,7 +35,7 @@ Context from ULT-34.7: task note images live in `backlog/assets/<task id>/` in t
 - [ ] #9 A `name` that holds a path separator or `..` fails, and no file is written outside the ledger's `assets/` folder. Check: a fast test: each name fails with its message, and a folder outside the checkout keeps its files.
 - [ ] #10 The tool accepts `attach`, `detach` and `replace`, with `id`, `file` and `name` as each one needs them, and its help names the three actions with their fields. Check: a fast test through the tool: each action runs, and the help holds the three action names and the fields.
 - [ ] #11 `extensions/backlog/README.md` and `extensions/backlog/skills/ledger/SKILL.md` describe the three operations, the folder rule and the returned link, and the README tells an attachment file write from a CLI task write. Check: read both files; each names `attach`, `detach`, `replace`, `assets/<task id>/` and the relative link, the image step of the skill names `attach`, and the README's account of a write holds both kinds.
-- [ ] #12 The rule at line 153 of `/workspace/AGENTS.md` and the Visuals step in the three copies of `refine-task/references/ledger-write.md` and `visuals.md` tell an agent to use `attach` and no longer tell it to copy a file by hand. Check: read `/repo/data/agents/server/workspace/AGENTS.md`, `/repo/data/shared/skills/refine-task/references/ledger-write.md`, `/repo/data/shared/skills/refine-task/references/visuals.md`, `extensions/backlog/skills/refine-task/references/ledger-write.md` and `.../visuals.md`; each step names `attach` and none tells an agent to copy a file by hand.
+- [ ] #12 The rule at line 153 of `/workspace/AGENTS.md` and the step for an approved visual in both copies of `refine-task/references/ledger-write.md` and `visuals.md` tell an agent to use `attach` and no longer tell it to copy a file by hand. Check: read `/repo/data/agents/server/workspace/AGENTS.md`, `/repo/data/shared/skills/refine-task/references/ledger-write.md`, `/repo/data/shared/skills/refine-task/references/visuals.md`, `extensions/backlog/skills/refine-task/references/ledger-write.md` and `extensions/backlog/skills/refine-task/references/visuals.md`; each names `attach` and none tells an agent to copy a file by hand.
 - [ ] #13 A create from a linked worktree still commits in the main checkout. Check: the existing test that asserts it passes on the branch as it does on the base revision.
 - [ ] #14 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
