@@ -4,7 +4,7 @@ title: Preview a file when you click its path in a conversation
 status: In progress
 assignee: []
 created_date: '2026-12-05T23:31:41Z'
-updated_date: '2026-12-14T13:51:33Z'
+updated_date: '2026-12-14T13:52:47Z'
 labels:
   - feature
   - ui
@@ -400,6 +400,14 @@ Five rounds on the same reviewer, each over the new range:
 - `pnpm check`: pass, 59 extensions, 124 edges, no cycles.
 - `pnpm test extensions/files extensions/coding-tools test/web`: 605 tests pass.
 - The `pnpm test` count in the commit messages of the round that said 604 was that round's count; the tip runs 605.
+
+## Review of the merge, #213057, range af9100723..e53c40d9: APPROVED
+
+The first submit conflicted on the `src` submodule pointer, so the branch merged main's `ulti-agent-main` (the lineage split and the ledger commits). The reviewer covered only that resolution and found no blocking or non-blocking finding and no new scope decision. The reviews now cover `8601a5d8b..e53c40d9`, the submitted tip.
+
+- `extensions/files/`, the `coding-tools.file-preview` point and the card header survived. The only task file the merge changed is `docs/extensions/core-tier.md`: line 50 still names `coding-tools.file-preview`, and the rest is main's lineage wording and `messages.posted`. No conflict markers, no duplicated prose, no stale branch references in either README.
+- On the merged tree: `pnpm check` passes (59 extensions, 125 edges) and `pnpm test extensions/files extensions/coding-tools test/web` runs 605 tests, all passing.
+- The earlier findings stay settled as recorded above, including the user's decisions on the trace (2243) and the evidence exception (2262).
 <!-- SECTION:NOTES:END -->
 
 ## Comments
