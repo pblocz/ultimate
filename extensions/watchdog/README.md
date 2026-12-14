@@ -10,6 +10,8 @@ The `watchdog.idle` input note is only for @ultimate and only when its set of br
 
 Watchdog keeps the last 20 reported failures (`watchdog.reported` on the root, written with each report, including @ultimate's own) and serves them through `WatchdogApi.failures(since)`, newest first; the `status` extension reports them.
 
+Every report emits one `watchdog.run-failed` event in the commit that records it, with the conversation, title, error, last step, any hint, the retry outcome and `at` when the run failed. The Inbox (`extensions/inbox`) lists each one until the user dismisses it, so a run is found there also when its card went to a conversation the user does not open. When there is no one to tell, the failure is a notice as before, raised as a toast only: the event is the durable record, so the run appears once.
+
 After a successful run, `watchdog.quiet` waits 30 minutes by default. An ordinary chat only gets this check if it still owes a reply to another agent. If a turn clears that obligation, it cancels the old check without starting another. Reopening a concluded branch also arms a check, starting at the resume time instead of waiting for the first successful run. The check defers while the resumed branch has active work. A successful branch run replaces the previous quiet check.
 The old task stops unless it must finish a committed wake or conclusion. On open, the watchdog also stops
 superseded tasks left from earlier runs. A quiet branch with no pending work, landing,

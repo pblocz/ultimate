@@ -80,10 +80,11 @@ as a note sent on its own or text typed in the transcript, keeps every question 
 
 ## Where open questions wait
 
-The Inbox (`extensions/inbox`) lists every message that waits on the user, oldest first, and shows this card under the
-selected one, so it is answered or dismissed there; the To-dos tab keeps one `Inbox · N` row that opens it. ⌘K “Show
-open questions" opens the To-dos tab; meanwhile the Inbox row under @ultimate's carries the count, and the row of the
-conversation that asked says `waits on you`.
+The Inbox (`extensions/inbox`) lists every message that waits on the user beside the server notices, the failed runs and any
+row another extension provides, oldest first, and shows this card under the selected question, so it is answered or
+dismissed there. ⌘K “Show open questions" opens the Inbox on its questions view, which lists only these rows; meanwhile the
+Inbox row under @ultimate's carries the count of everything that waits, and the row of the conversation that asked says
+`waits on you`.
 
 ## Actions
 
