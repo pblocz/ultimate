@@ -4,7 +4,7 @@ title: Keep server notices and failed runs in Inbox
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:53:35Z'
-updated_date: '2026-12-14T15:13:00Z'
+updated_date: '2026-12-14T15:13:48Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -422,6 +422,32 @@ Landing audit #45648 checked 3ffbb0f: blocked.
 - Criterion 15: met. Audit #45648 checked 59d1062. `rows.test.ts` > 'counts every row and takes the oldest wait for the sidebar' and 'draws the sidebar row with the count of every row and the oldest wait' are present and ran in commit 3ffbb0f9's 26 passing inbox tests.
 - Criterion 16: met. Audit #45648 checked 59d1062. `extensions/inbox/test/web/inbox.test.ts` is unchanged at the tip and ran in commit 3ffbb0f9's 26 passing inbox tests; the notes record the preview opening `?inbox=1` at `question:1`.
 - Criterion 17: unmet. The last review section is 'Review, #44359, range fac5d05e..50875d577'. Commit 3ffbb0f954 follows it and changes `server/extensions.ts` and the screenshots, and no review section covers it. That section also leaves P2 findings at 'Open:' with no fix, reason or user decision (cold palette tab, pagination mark, Watchdog single commit, failed reactor startup visibility) and says they are not approved before the landing.
+
+---
+
+author: landing-audit
+created: 2026-12-14T15:13:48Z
+
+---
+
+Landing audit #45648 checked 42733d5: passed.
+- Criterion 1: met. My audit of the previous tip 3ffbb0f marked this met. `extensions/inbox/test/inbox.test.ts` > 'adds one item per notice, once per open text, and again after a dismissal' is present, and commit 3ffbb0f9 records `pnpm test --run extensions/inbox/` 26 passed. The only new commit changes the README example, not the test or `server.ts`.
+- Criterion 2: met. My audit of 3ffbb0f marked this met. The same test covers two same-text events leaving one item and a new item after a dismissal, and `open.ts` is unchanged by 42733d50.
+- Criterion 3: met. My audit of 3ffbb0f marked this met. `inbox.test.ts` > 'adds the reported failed run with its branch, error and conversation' is present and ran in commit 3ffbb0f9's 26 passing inbox tests.
+- Criterion 4: met. My audit of 3ffbb0f marked this met. `inbox.test.ts` > 'dismisses an item from the document' and 'refuses a dismiss without a key' are present and ran in commit 3ffbb0f9's 26 passing inbox tests.
+- Criterion 5: met. My audit of 3ffbb0f marked this met. `extensions/inbox/test/open.test.ts` > 'keeps the first 300 characters of a long notice and a long error' is present and ran in commit 3ffbb0f9's 26 passing inbox tests.
+- Criterion 6: met. My audit of 3ffbb0f marked this met. `open.test.ts` > 'keeps at most 200 items and drops the oldest notice first' and 'drops the oldest item when no notice is left to drop' are present and ran in commit 3ffbb0f9's 26 passing inbox tests.
+- Criterion 7: met. My audit of 3ffbb0f marked this met. `extensions/watchdog/test/watchdog.test.ts` > 'recovers an ownerless failure without a default and records it without waking anyone' is unchanged and asserts one `watchdog.run-failed` event plus `{record: false}` on the notice; commit 50875d57 records 115 tests passing across the named folders.
+- Criterion 8: met. My audit of 3ffbb0f marked this met. `test/events.test.ts` > 'records the manager notice raised during load and a facet notice once, and no toast-only notice' is unchanged and passed in commit 50875d57's 115-test run; 42733d50 changes only the Inbox README.
+- Criterion 9: met. My audit of 3ffbb0f marked this met. The notes record the preview's toast and one failure row, `desktop-failure.png` shows the single failure row for conversation #140, and the failure item path did not change after 59d1062.
+- Criterion 10: met. My audit of 3ffbb0f marked this met. `extensions/inbox/test/web/rows.test.ts` > 'lists questions, notices, failures and provided rows in one list, oldest first', 'tags and titles each row by its kind' and the static renders are present and ran in commit 3ffbb0f9's 26 passing inbox tests.
+- Criterion 11: met. My audit of 3ffbb0f marked this met. Commit 3ffbb0f9 retook the screenshots: `desktop-notice.png` shows the three tabs, Dismiss all and the notice pane with Dismiss, `phone-notice.png` shows the same pane at phone width, and `desktop-failure.png` shows the failed run with Dismiss and Open in branch #140. The user approved these files as criterion 11 evidence in the notes' card #218 section, and the review's latest round confirms it.
+- Criterion 12: met. My audit of 3ffbb0f marked this met. `rows.test.ts` > 'shows only the question rows on the questions tab, and only the server rows on the alerts tab' is present and ran in commit 3ffbb0f9's 26 passing inbox tests.
+- Criterion 13: met. My audit of 3ffbb0f marked this met. `extensions/inbox/test/web/command.test.ts` > 'shows the Inbox on the questions view from the palette command' is present and ran in commit 50875d57's 115-test run; the review lists the unmounted-Inbox case as an accepted gap, which is a different case from the criterion's check.
+- Criterion 14: met. My audit of 3ffbb0f marked this met. The notes record the preview: Dismiss on a notice left it and the count fell 5 to 4, and `⇧D` on a failed run left it and the count fell 4 to 3. Commits after that observation change the view filter and Dismiss all, not the Dismiss button or the `⇧D` handler.
+- Criterion 15: met. My audit of 3ffbb0f marked this met. `rows.test.ts` > 'counts every row and takes the oldest wait for the sidebar' and 'draws the sidebar row with the count of every row and the oldest wait' are present and ran in commit 3ffbb0f9's 26 passing inbox tests.
+- Criterion 16: met. My audit of 3ffbb0f marked this met. `extensions/inbox/test/web/inbox.test.ts` is unchanged in the whole range and ran in commit 3ffbb0f9's 26 passing inbox tests; the notes record the preview opening `?inbox=1` at `question:1`.
+- Criterion 17: met. The last review section is 'Review, #44359, range fac5d05e..42733d50a', which ends at the submitted tip and covers commit 42733d50. Each P1 and P2 finding has a result: the three P1s and the P2s for question navigation, the header count and the dedupe are recorded fixed, the facet-notice and reactor-cursor tests are the accepted gap, and the provided-key finding is documented with the example corrected in 42733d50a. The remaining gaps are settled by the user's decision in the notes' card #221 section ('The user decided to land ULT-95.5 with these review findings recorded as known gaps rather than fixed first'), and the startup order and the stopped mutation run by card #216.
 
 ---
 <!-- COMMENTS:END -->
