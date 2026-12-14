@@ -4,7 +4,7 @@ title: Investigate and add the app icon feature from upstream
 status: In progress
 assignee: []
 created_date: '2026-12-13T22:37:52Z'
-updated_date: '2026-12-14T01:50:39Z'
+updated_date: '2026-12-14T01:52:18Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -188,3 +188,26 @@ Decisions:
 - The user decided, in #37649, to simplify the icon checks and to accept that a local writer who swaps a directory inside the project between the path check and the read is out of scope for now, in these words: "simplify it, we do not care about that level of hardening for an icon right now". 191a28400 keeps the canonical-path containment and the PNG checks and removes the descriptor-path checks, the device and inode fallback, the open-file guards and their two test files.
 - The user's plan decisions (both upstream app-icon features; the `port` key left out; `app.name` and `app.icon` in the project's `.ultimate/settings.json` with no Settings page section) are unchanged.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-14T01:52:18Z
+
+---
+
+Landing audit #42772 checked 191a284: passed.
+- Criterion 1: met. `extensions/inbox/test/web/app-badge.test.ts` delivers two open questions and one answered question and records `setAppBadge(2)`, then `setAppBadge(1)` after one is answered. `app-badge-overlay.test.ts` renders the registered `overlay` component with the Inbox closed and asserts the same count, and asserts the overlay list holds `AppBadge` beside `InboxLink`, which is the slot `App.tsx` draws on every surface.
+- Criterion 2: met. `app-badge.test.ts`, 'clears the icon when the last item leaves': from a shown count of 1, the answer calls `clearAppBadge` once. 'clears a count another window set when the first list arrives empty': an empty first list calls `clearAppBadge` once and never `setAppBadge`.
+- Criterion 3: met. `app-badge.test.ts`, 'leaves the icon alone until the messages arrive': `undefined` calls neither method, and two items then record `setAppBadge(2)`. `app-badge-overlay.test.ts` asserts the same through the component.
+- Criterion 4: met. `app-badge.test.ts`, 'sets nothing and raises nothing in a browser without the Badging API': a proxy that has neither method records no call and throws nothing for a waiting item and for none. 'clears nothing on an icon that cannot be cleared' covers the half API.
+- Criterion 5: met. `extensions/web/test/served-identity.test.ts`, 'serves the stock name and icons for a project with no app settings': the served page's home-screen title is `Ultimate`, its icon links are `/favicon.svg` and `/icons/icon-180.png`, and the served manifest equals `web/public/manifest.webmanifest`, whose `name` is `Ultimate`, byte for byte. `app-identity.test.ts` asserts the manifest `name` is `Ultimate` directly.
+- Criterion 6: met. `served-identity.test.ts`, 'serves app.name alone in the manifest and the page, with the stock icons': the served manifest's `name` and `short_name` and the page's home-screen title read `Ultimate - my-app`, the favicon link stays `/favicon.svg` and the manifest keeps three icons. `app-identity.test.ts`, 'serves app.name as the installed app name, and changes nothing else' asserts both icon links stay stock and the page's `<title>` stays `Ultimate`, and the served combined test shows the served page's `<title>` stays `Ultimate` with a name set.
+- Criterion 7: met. `served-identity.test.ts`, 'serves app.icon alone as the manifest icon, the icon file and both page links': the manifest lists one icon at `180x180` at `/app-icon.png`, that URL answers `image/png` with the file's bytes, and the favicon and apple-touch links point to that URL.
+- Criterion 8: met. `app-identity.test.ts`, 'keeps the one setting that is unusable stock, beside the one that works': a blank name beside a valid icon keeps the stock name and uses the icon; a missing file and nineteen other unusable icons, a file that is no PNG among them, each keep the stock icons beside a valid name.
+- Criterion 9: met. `docs/settings.md` states both keys as strings, that they go through the gated `host.projectSettings()` and apply only once the project is chosen, that the icon path is inside the project, and what an unset or unusable value does. `extensions/inbox/README.md` states when the badge updates and clears. `extensions/web/README.md` states that Chrome reads the manifest at install and at its next manifest update check.
+- Criterion 10: met. Review #39504's last record covers range `82f92685b..191a28400`, which ends at the tip, and is APPROVED; conversation #39504 confirms the same range. Every earlier P0 to P2 finding names a commit in `ulti-agent-main..191a28400`, or points to the Decisions section, which records the user's decision in #37649 with the user's words: 'simplify it, we do not care about that level of hardening for an icon right now'.
+
+---
+<!-- COMMENTS:END -->
