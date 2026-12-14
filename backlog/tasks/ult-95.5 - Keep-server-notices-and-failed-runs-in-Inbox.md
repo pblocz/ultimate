@@ -4,7 +4,7 @@ title: Keep server notices and failed runs in Inbox
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:53:35Z'
-updated_date: '2026-12-14T15:13:48Z'
+updated_date: '2026-12-14T15:17:40Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -448,6 +448,32 @@ Landing audit #45648 checked 42733d5: passed.
 - Criterion 15: met. My audit of 3ffbb0f marked this met. `rows.test.ts` > 'counts every row and takes the oldest wait for the sidebar' and 'draws the sidebar row with the count of every row and the oldest wait' are present and ran in commit 3ffbb0f9's 26 passing inbox tests.
 - Criterion 16: met. My audit of 3ffbb0f marked this met. `extensions/inbox/test/web/inbox.test.ts` is unchanged in the whole range and ran in commit 3ffbb0f9's 26 passing inbox tests; the notes record the preview opening `?inbox=1` at `question:1`.
 - Criterion 17: met. The last review section is 'Review, #44359, range fac5d05e..42733d50a', which ends at the submitted tip and covers commit 42733d50. Each P1 and P2 finding has a result: the three P1s and the P2s for question navigation, the header count and the dedupe are recorded fixed, the facet-notice and reactor-cursor tests are the accepted gap, and the provided-key finding is documented with the example corrected in 42733d50a. The remaining gaps are settled by the user's decision in the notes' card #221 section ('The user decided to land ULT-95.5 with these review findings recorded as known gaps rather than fixed first'), and the startup order and the stopped mutation run by card #216.
+
+---
+
+author: landing-audit
+created: 2026-12-14T15:17:40Z
+
+---
+
+Landing audit #45648 checked 6ac6dd2: blocked.
+- Criterion 1: met. My audit of 42733d50 marked this met. `extensions/inbox/test/inbox.test.ts` > 'adds one item per notice, once per open text, and again after a dismissal' is unchanged by the merge, and commit 6ac6dd26 records `pnpm test --run extensions/inbox/` 35 passed in 7 files.
+- Criterion 2: met. My audit of 42733d50 marked this met. The same test covers two same-text events leaving one item and a new item after a dismissal, and `open.ts` and the test are unchanged by the merge.
+- Criterion 3: met. My audit of 42733d50 marked this met. `inbox.test.ts` > 'adds the reported failed run with its branch, error and conversation' is present and ran in commit 6ac6dd26's 35 passing inbox tests.
+- Criterion 4: met. My audit of 42733d50 marked this met. `inbox.test.ts` > 'dismisses an item from the document' and 'refuses a dismiss without a key' are present and ran in commit 6ac6dd26's 35 passing inbox tests.
+- Criterion 5: met. My audit of 42733d50 marked this met. `extensions/inbox/test/open.test.ts` > 'keeps the first 300 characters of a long notice and a long error' is unchanged and ran in commit 6ac6dd26's 35 passing inbox tests.
+- Criterion 6: met. My audit of 42733d50 marked this met. `open.test.ts` > 'keeps at most 200 items and drops the oldest notice first' and 'drops the oldest item when no notice is left to drop' are unchanged and ran in commit 6ac6dd26's 35 passing inbox tests.
+- Criterion 7: met. My audit of 42733d50 marked this met. `git diff 42733d50..6ac6dd26` shows no change to `extensions/watchdog/` or `server/`, so the test 'recovers an ownerless failure without a default and records it without waking anyone' and its fixtures are unchanged.
+- Criterion 8: met. My audit of 42733d50 marked this met. `git diff 42733d50..6ac6dd26` shows no change to `test/events.test.ts`, `server/events.ts`, `server/extensions.ts` or `server/main.ts`, so the notice recording test and the code it covers are unchanged.
+- Criterion 9: met. My audit of 42733d50 marked this met. The notes record the preview's toast and one failure row, `desktop-failure.png` shows the single failure row for conversation #140, and the merge changes no failure item code.
+- Criterion 10: met. My audit of 42733d50 marked this met. `extensions/inbox/test/web/rows.test.ts` and its static renders are unchanged by the merge and ran in commit 6ac6dd26's 35 passing inbox tests.
+- Criterion 11: met. My audit of 42733d50 marked this met. The screenshots taken at 3ffbb0f95 show the three tabs, the notice pane with Dismiss at desktop and phone width and the failed run with Dismiss and Open in branch #140, and the user approved them as criterion 11 evidence in the notes' card #218 section. The merge changes the sidebar badge overlay and the action error handler, not the reading panes.
+- Criterion 12: met. My audit of 42733d50 marked this met. `rows.test.ts` > 'shows only the question rows on the questions tab, and only the server rows on the alerts tab' is unchanged and ran in commit 6ac6dd26's 35 passing inbox tests.
+- Criterion 13: met. My audit of 42733d50 marked this met. `extensions/inbox/test/web/command.test.ts` is unchanged by the merge and ran in commit 6ac6dd26's 35 passing inbox tests.
+- Criterion 14: met. My audit of 42733d50 marked this met. The notes record the preview: Dismiss on a notice left it and the count fell 5 to 4, and `⇧D` on a failed run left it and the count fell 4 to 3. The merge changes only the error handler called when a dismiss action fails, not the dismiss handlers.
+- Criterion 15: met. My audit of 42733d50 marked this met. `rows.test.ts` > 'counts every row and takes the oldest wait for the sidebar' and 'draws the sidebar row with the count of every row and the oldest wait' are unchanged and ran in commit 6ac6dd26's 35 passing inbox tests.
+- Criterion 16: met. My audit of 42733d50 marked this met. `extensions/inbox/test/web/inbox.test.ts` is unchanged in the range and ran in commit 6ac6dd26's 35 passing inbox tests; the notes record the preview opening `?inbox=1` at `question:1`.
+- Criterion 17: unmet. The last review section is 'Review, #44359, range fac5d05e..42733d50a'. Commit 6ac6dd26 follows it and changes source files relative to the reviewed tip: `extensions/inbox/web.tsx`, `extensions/inbox/items.tsx`, `extensions/inbox/badge.tsx` and both app-badge tests. No review section covers that commit.
 
 ---
 <!-- COMMENTS:END -->
