@@ -20,7 +20,10 @@ wait on any other name fails at once. `{ fails: '<event>' }` marks an event that
   failure, and retries the event on the next matching commit or harness open. Reactors run while the harness is open
   and stop with their facet; a reloaded facet registering the same name continues from the cursor. Pass
   `{ from: 'now' }` as a fourth argument when past events must not be handled: a reactor without a cursor then starts
-  after the newest event instead of replaying the log.
+  after the newest event instead of replaying the log. `{ from: { after: Event } }` starts after the newest event of that
+  kind instead, for a reactor that handles what this run of the process recorded: the Inbox reads the notices and failed
+  runs from `ultimate.started`, so it lists the notices the extensions raised while they loaded and none the project
+  recorded before.
 - `host.eventLog.recent({ events?, since?, before?, order?, limit })` reads the newest first (oldest first with
   `order: 'ascending'`) as plain copies, `since` and `before` exclusive event ids; `host.eventLog.reactors()`
   shows each reactor's cursor, lag and last failure. In the browser, `useEvents({ events?, limit })` from `@/sdk` streams

@@ -203,8 +203,28 @@ it('reads recent events newest first as copies, feeds the browser and records no
   ).toEqual([{ extension: 'probe', message: 'Probe broke', level: 'warning' }])
 })
 
-it('records a notice raised during facet setup, before storage opens, once it opens', async () => {
-  const probe = await start(await project("host.notice('Probe set up without storage')"))
+it('starts a reactor after its mark, so it handles neither the older events nor the whole log', async () => {
+  const probe = await start(await project())
+  const host = await probe.host()
+  await probe.land('a1')
+  await probe.land('b2')
+  ;(await probe.host()).react(
+    'marked',
+    [Landed],
+    async (tx: Tx, event: EventRecord<{ sha: string }>) => {
+      ;(await tx.doc(Seen, ROOT)).shas.push(event.data.sha)
+    },
+    { from: { after: Landed } },
+  )
+  await probe.land('c3')
+  await until(async () => (await probe.read(Seen)).length === 1)
+  await probe.land('d4')
+  await until(async () => (await probe.read(Seen)).length === 2)
+  expect(await probe.read(Seen)).toEqual(['c3', 'd4'])
+  void host
+})
+
+it('records a notice raised during facet setup, before storage opens, once it opens', async () => {  const probe = await start(await project("host.notice('Probe set up without storage')"))
   const host = await probe.host()
   await until(async () => (await host.eventLog.recent({ events: [NoticeEvent] })).length > 0)
   await probe.land('a1')

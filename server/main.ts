@@ -245,9 +245,6 @@ export async function prepareServer(options: Partial<ServerOptions> = {}) {
   /** Serve the opened harness: shared backend, facet openers, resume, then readiness. */
   const serve = async (harness: OpenHost) => {
     opened = harness
-    // Storage is open: the notices raised while it was closed go into the log now, once each.
-    for (const { extension, entry } of held.splice(0))
-      recordNotice(() => harness.harness, extension, entry.message, entry.level)
     let service: ConversationBackend | undefined
     let callbacksOpened = false
     try {
@@ -269,6 +266,10 @@ export async function prepareServer(options: Partial<ServerOptions> = {}) {
       })
       backend = service
       await loaded.opened()
+      // The notices raised while storage was closed go into the log now, once each: after the start event and the
+      // reactors that read this run's events from it.
+      for (const { extension, entry } of held.splice(0))
+        recordNotice(() => harness.harness, extension, entry.message, entry.level)
       callbacksOpened = true
       await ready.changed()
       harness.harness.resume()

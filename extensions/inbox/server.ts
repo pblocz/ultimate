@@ -1,6 +1,6 @@
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
 import { defineExtension, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
-import { NoticeEvent } from '@ultimate/shared/events.ts'
+import { NoticeEvent, StartedEvent } from '@ultimate/shared/events.ts'
 import { implementAction } from '@ultimate/lib/actions.ts'
 import { RunFailed } from '@ultimate/ext/watchdog/api.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
@@ -24,8 +24,8 @@ export const docs = [Open]
 
 /**
  * The Inbox's server items: every server notice and every reported failed run becomes one item here until the user
- * dismisses it. The reactor reads the log from the moment it starts, so a fresh Inbox does not import the notices the
- * project recorded before.
+ * dismisses it. The reactor reads the log from this run's start, so a fresh Inbox lists the notices the extensions
+ * raised while they loaded and none that the project recorded before.
  */
 export default function inbox(host: ExtensionHost) {
   host.react(
@@ -36,7 +36,7 @@ export default function inbox(host: ExtensionHost) {
       if (NoticeEvent.is(event)) doc.items = addItem(doc.items, noticeItem(event))
       else if (RunFailed.is(event)) doc.items = addItem(doc.items, failureItem(event))
     },
-    { from: 'now' },
+    { from: { after: StartedEvent } },
   )
   return defineExtension({ name: 'inbox' })
 }

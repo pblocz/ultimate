@@ -50,8 +50,12 @@ export interface ReactorStatus {
 }
 
 export interface ReactOptions {
-  /** Where a reactor without a cursor starts: the start of the log (default), or after its newest event. */
-  from?: 'start' | 'now'
+  /**
+   * Where a reactor without a cursor starts: the start of the log (default), after its newest event, or after its newest
+   * event of the kind `after` names. The last one is for a reactor that handles what this run of the process recorded,
+   * such as the notices raised while the extensions load, which start after `ultimate.started`.
+   */
+  from?: 'start' | 'now' | { after: EventToken }
 }
 
 /** What the extension host offers; `react` is facet-scoped and named `<extension>/<name>`. */
@@ -63,7 +67,8 @@ export interface EventHost {
    * started, then each new one, serially per name. Each event commits with the cursor advance in one transaction; a
    * throw rolls both back and the event is retried on the next matching commit or harness open. Runs while the harness
    * is open and the facet installed; a facet reload under the same name continues from the cursor. With `from: 'now'`, a
-   * reactor that has no cursor yet starts after the newest event instead of at the start of the log.
+   * reactor that has no cursor yet starts after the newest event instead of at the start of the log, and with
+   * `from: { after }` after the newest event of that kind (after the newest event when there is none).
    */
   react<T extends EventToken>(
     name: string,
@@ -177,7 +182,7 @@ export function eventLog(
   trace: CallTrace['run'],
   keep: CallTrace['keep'] = () => {},
 ) {
-  type Active = { kinds: Set<string>; handler: Reactor<JsonValue>; from: 'start' | 'now' }
+  type Active = { kinds: Set<string>; handler: Reactor<JsonValue>; from: Exclude<ReactOptions['from'], undefined> }
   const reactors = new Map<
     string,
     {
@@ -188,6 +193,28 @@ export function eventLog(
       failure?: ReactorStatus['failure']
     }
   >()
+
+  /** The log entry a reactor that must skip the past starts after: the newest one, or the newest of `after`'s kind. */
+  async function mark(
+    tx: Tx,
+    log: ConversationId,
+    from: 'now' | { after: EventToken },
+  ): Promise<number | undefined> {
+    let cursor: Parameters<Tx['scanEntries']>[2]
+    let newest: number | undefined
+    do {
+      const page = await tx.scanEntries({ conversationId: log, order: 'descending' }, 256, cursor)
+      const found =
+        typeof from === 'string'
+          ? page.items[0]
+          : page.items.find((entry) => entry.kind === from.after.kind)
+      if (found) return found.id
+      if (typeof from !== 'string') newest ??= page.items[0]?.id
+      cursor = page.next
+    } while (cursor)
+    // Nothing of that kind was ever recorded: the newest event is the mark, as `now` gives it.
+    return newest
+  }
 
   /** Handle the reactor's next pending event, one per transaction, until none is left or one fails. */
   function drain(name: string) {
@@ -200,18 +227,10 @@ export function eventLog(
         try {
           const handled = await harness().commit(async (tx) => {
             const index = await tx.doc(EventLog, ROOT_CONVERSATION_ID)
-            if (index.cursors[name] === undefined && active.from === 'now') {
-              // A new reactor that skips the past starts after the newest event, handling none.
-              const newest =
-                index.conversation === undefined
-                  ? undefined
-                  : (
-                      await tx.scanEntries(
-                        { conversationId: index.conversation as ConversationId },
-                        1,
-                      )
-                    ).items[0]
-              index.cursors[name] = newest?.id ?? 0
+            if (index.cursors[name] === undefined && active.from !== 'start' && index.conversation) {
+              // A new reactor that skips the past starts after its mark, handling none.
+              index.cursors[name] =
+                (await mark(tx, index.conversation as ConversationId, active.from)) ?? 0
               return false
             }
             if (index.conversation === undefined) return false

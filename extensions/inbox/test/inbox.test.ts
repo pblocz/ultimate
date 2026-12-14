@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path'
 import { afterAll, expect, it } from 'vitest'
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import { context } from '@ultimate/server/harness.ts'
-import { emit, EventLog } from '@ultimate/server/events.ts'
+import { emit } from '@ultimate/server/events.ts'
 import { NoticeEvent } from '@ultimate/shared/events.ts'
 import { RunFailed } from '@ultimate/ext/watchdog/api.ts'
 import { temp, until } from '@ultimate/test/helpers.ts'
@@ -18,10 +18,11 @@ async function start() {
   const home = await temp('ultimate-inbox-')
   await mkdir(join(home, 'project/.ultimate'), { recursive: true })
   await mkdir(join(home, '.ultimate'), { recursive: true })
-  // The web extension needs a bundle and a listener, which this check does not read.
+  // `web` needs a bundle and a listener, which this check does not read; `nope` is a name no extension has, so the
+  // manager reports it while it loads, before storage opens.
   await writeFile(
     join(home, '.ultimate/settings.json'),
-    JSON.stringify({ extensions: { disable: ['web', 'update'] } }),
+    JSON.stringify({ extensions: { disable: ['web', 'update'], enable: ['nope'] } }),
   )
   const server = await extensionHarness({
     ultimateRoot: resolve('.'),
@@ -36,56 +37,51 @@ async function start() {
       (tx) => emit(tx, NoticeEvent, { extension, message, level: 'warning' }),
       context,
     )
-  const failed = (data: {
-    conversation: number
-    title: string
-    error: string
-    step?: string
-    at?: number
-  }) =>
+  const failed = (data: { conversation: number; title: string; error: string; at?: number }) =>
     server.harness.commit(
-      (tx) =>
-        emit(tx, RunFailed, { step: 'model request', retried: false, at: 4_000, ...data }),
+      (tx) => emit(tx, RunFailed, { step: 'model request', retried: false, at: 4_000, ...data }),
       context,
     )
   const dismiss = (key: string) =>
     server.extensions.invoke('inbox', 'dismiss', { key }, new AbortController().signal)
-  // The reactor reads the log from the moment it starts: wait for its cursor, so an event here is one it handles.
-  const cursor = async () =>
-    (await server.harness.snapshot(EventLog, ROOT_CONVERSATION_ID, context))?.cursors[
-      'inbox/items'
-    ]
-  await until(async () => (await cursor()) !== undefined)
   return { server, items, notice, failed, dismiss }
 }
 
 const inbox = await start()
 afterAll(() => inbox.server.close())
 
+const text = (message: string) => async () =>
+  (await inbox.items()).filter((item) => item.text === message)
+
+it('lists a manager notice raised while the extensions load, once', async () => {
+  await until(async () => (await text('Unknown extension: nope')()).length === 1)
+  expect((await text('Unknown extension: nope')())[0]).toMatchObject({
+    kind: 'notice',
+    extension: 'core',
+  })
+})
+
 it('adds one item per notice, once per open text, and again after a dismissal', async () => {
-  expect((await inbox.items()).filter((item) => item.text === 'SSH key missing')).toEqual([])
   await inbox.notice('SSH key missing', 'secrets')
-  await until(async () => (await inbox.items()).length === 1)
-  expect((await inbox.items())[0]).toMatchObject({
+  await until(async () => (await text('SSH key missing')()).length === 1)
+  expect((await text('SSH key missing')())[0]).toMatchObject({
     kind: 'notice',
     extension: 'secrets',
-    text: 'SSH key missing',
   })
   // The same text while its item is open is the same problem to read.
   await inbox.notice('SSH key missing', 'secrets')
   await inbox.notice('Another notice')
-  await until(async () => (await inbox.items()).length === 2)
-  expect((await inbox.items()).map((item) => item.text).toSorted()).toEqual([
-    'Another notice',
-    'SSH key missing',
-  ])
+  await until(async () => (await text('Another notice')()).length === 1)
+  await inbox.notice('Yet another notice')
+  await until(async () => (await text('Yet another notice')()).length === 1)
+  expect(await text('SSH key missing')()).toHaveLength(1)
 
-  const [shown] = (await inbox.items()).filter((item) => item.text === 'SSH key missing')
+  const [shown] = await text('SSH key missing')()
   await inbox.dismiss(shown.key)
-  await until(async () => (await inbox.items()).length === 1)
+  await until(async () => (await text('SSH key missing')()).length === 0)
   await inbox.notice('SSH key missing', 'secrets')
-  await until(async () => (await inbox.items()).length === 2)
-  const added = (await inbox.items()).filter((item) => item.text === 'SSH key missing')
+  await until(async () => (await text('SSH key missing')()).length === 1)
+  const added = await text('SSH key missing')()
   expect(added).toHaveLength(1)
   expect(added[0].key).not.toBe(shown.key)
 })
@@ -109,11 +105,9 @@ it('adds the reported failed run with its branch, error and conversation', async
 
 it('dismisses an item from the document', async () => {
   await inbox.notice('Landing failed')
-  const dismissed = async () =>
-    (await inbox.items()).find((item) => item.text === 'Landing failed')
-  await until(async () => (await dismissed()) !== undefined)
-  const key = (await dismissed())!.key
+  await until(async () => (await text('Landing failed')()).length === 1)
+  const key = (await text('Landing failed')())[0].key
   await inbox.dismiss(key)
-  await until(async () => (await dismissed()) === undefined)
+  await until(async () => (await text('Landing failed')()).length === 0)
   expect((await inbox.items()).some((item) => item.key === key)).toBe(false)
 })

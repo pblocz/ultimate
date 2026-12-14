@@ -1358,18 +1358,18 @@ export async function loadExtensions(
       const generation = activation
       processOpenState = undefined
       processReadyState = undefined
-      for (const [name, facetHost] of facetHosts) {
-        openState(facetHost, generation)
+      for (const [, facetHost] of facetHosts) openState(facetHost, generation)
+      await Promise.all([
+        ...[...facetHosts.values()].map((facetHost) => runFacetOpeners(facetHost, generation)),
+        runProcessOpeners(generation),
+      ])
+      // A notice raised while the facets loaded goes into the log once the reactors know where this run starts.
+      for (const [name, facetHost] of facetHosts)
         for (const [message, item] of facetNotices.get(facetHost) ?? [])
           if (!item.recorded && item.record) {
             log.notice(name, message)
             item.recorded = true
           }
-      }
-      await Promise.all([
-        ...[...facetHosts.values()].map((facetHost) => runFacetOpeners(facetHost, generation)),
-        runProcessOpeners(generation),
-      ])
     },
     /** Open public readiness after the backend is admitted; callbacks may use its mutation port. */
     async ready() {

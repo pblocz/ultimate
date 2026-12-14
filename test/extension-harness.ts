@@ -157,9 +157,6 @@ export async function extensionHarness(
   try {
     beforeOpen?.(host, harness)
     opened = await host.open(false)
-    // Storage is open: the notices raised while it was closed go into the log now, once each.
-    for (const { extension, entry } of held.splice(0))
-      recordNotice(() => opened!.harness, extension, entry.message, entry.level)
     await opened.harness.commit(
       (tx) => emit(tx, StartedEvent, { generation: 1, build: host.build().id }),
       context,
@@ -172,6 +169,10 @@ export async function extensionHarness(
       onTasks: (value) => events.emit('tasks', value),
     })
     await extensions.opened()
+    // The notices raised while storage was closed go into the log now, once each: after the start event and the
+    // reactors that read this run's events from it.
+    for (const { extension, entry } of held.splice(0))
+      recordNotice(() => opened!.harness, extension, entry.message, entry.level)
     opened.harness.resume()
     backend.openAdmission()
     await extensions.ready()
