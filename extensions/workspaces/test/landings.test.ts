@@ -149,7 +149,7 @@ it.concurrent('lists the landings newest first, each with the compare link of it
     compare: link('acme/widgets', 'c1', 'd1'),
   })
 
-  // One landing only: the landing before it is outside the limit, and it is still its base.
+  // One landing only: the newest, linked from its own base of another repository.
   expect(await landings({ limit: 1 })).toMatchObject([
     { sha: 'e1', compare: link('acme/other', 'd0', 'e1') },
   ])
