@@ -8,20 +8,22 @@ import type { JsonValue } from '@earendil-works/chord/json'
 import type { JsonObject } from '@earendil-works/pi-durable'
 import { leaveNote } from '@ultimate/ext/lineage/server.ts'
 import { context } from '@ultimate/server/harness.ts'
-import { eventHost, until } from '@ultimate/test/helpers.ts'
+import { eventHost } from '@ultimate/test/helpers.ts'
 import {
   fixture,
   handled,
   land,
   landing,
+  noted,
   notes,
+  notesSettled,
   noteTasks,
   submitter,
   updates,
 } from './landings-fixture.ts'
 
 /** The events `workspaces.landing-noted` emitted, oldest first, read by kind so this file also loads before the move. */
-const noted = async (server: Awaited<ReturnType<typeof fixture>>['server']) =>
+const notedEvents = async (server: Awaited<ReturnType<typeof fixture>>['server']) =>
   (await eventHost(() => server.harness, 'test').eventLog.recent({ limit: 100 })).filter(
     (event) => event.kind === 'event.workspaces.landing-noted',
   )
@@ -29,11 +31,11 @@ const noted = async (server: Awaited<ReturnType<typeof fixture>>['server']) =>
 it.concurrent("emits the noted event once the note is stored, with the landing's submission", async () => {
   const { server } = await fixture()
   const chat = await submitter(server)
-  // The event is awaited first: when it is read, the note it announces is already in conversation 1.
   await land(server, landing('s1', chat.id))
-  await until(async () => (await noted(server)).length > 0)
-  const [notedEvent] = await noted(server)
-  expect(notedEvent.data).toEqual({ submission: 's1' })
+  // The note, then the end of its delivery task: by the time the task is done, the event it emits is stored too.
+  await noted(server, 1)
+  await notesSettled(server)
+  expect((await notedEvents(server)).map((event) => event.data)).toEqual([{ submission: 's1' }])
   expect(await notes(server)).toHaveLength(1)
 })
 
@@ -48,7 +50,7 @@ it.concurrent('emits no noted event without lineage to write the note', async ()
   expect(await notes(server)).toHaveLength(0)
   expect(await noteTasks(server)).toHaveLength(0)
   expect(await updates(server)).toHaveLength(0)
-  expect(await noted(server)).toHaveLength(0)
+  expect(await notedEvents(server)).toHaveLength(0)
 })
 
 /** A landing note conversation 1 holds, written as the lander writes it: `body` is the note's data. */
