@@ -4,7 +4,7 @@ title: Let @ultimate inherit every tool and deny only the workflow tools
 status: In progress
 assignee: []
 created_date: '2026-12-14T12:30:34Z'
-updated_date: '2026-12-14T14:18:13Z'
+updated_date: '2026-12-14T14:20:35Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -136,3 +136,23 @@ Review follow-up, #215269, range 8f46f37d2..471c8821a: APPROVED, no blocking fin
 
 Final rounds: #215269 approved f2fa1e333..471c8821a after the second follow-up, and the last commit b89c3abcb only removes the redundant doc sentence. Evidence in the commit messages: 119 fast tests and `pnpm check` pass; mutation 8 killed, 0 survived, 0 without coverage on `lib/agents.ts:765-768`, with 0 survivors on the other changed lines.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-14T14:20:35Z
+
+---
+
+Landing audit #216886 checked b89c3ab: blocked.
+- Criterion 1: met. extensions/subagents/test/deferred-tools.test.ts, case 'enables every inherited tool and loads only the deferred tools a definition without a tools list names': every parent tool the deny list keeps, `branch` alone loaded, and nothing loaded without the field. Commit 8f46f37d2 quotes the failing run of the two definitionAgent cases.
+- Criterion 2: met. The same file, cases 'enables and loads a named deferred tool with a tools list, as listing it there does' and 'adds an overlay deferred tool to the base list'. Commit 471c8821a quotes the failing merge assertion and the passing run of 119 tests.
+- Criterion 3: met. The case 'refuses a deferredTools value that is not a list of names' throws `deferredTools must be a list of tool names` for parseDefinition and for parseOverlay.
+- Criterion 4: met. extensions/supercoordinator/agents/ultimate.md has no `tools` list, and test/ultimate.test.ts asserts `backlog`, `branch`, `compact` and `remember` are offered and `workspace`, `conclude` and `subagent` are not. Commit 8f46f37d2 quotes the failing run against the old ultimate.md.
+- Criterion 5: met. extensions/subagents/test/subagents.test.ts, case 'keeps the deferred tools a definition or an overlay names when its form is saved': the save keeps the list in the file and on the reread, `deferredTools: []` included.
+- Criterion 6: met. extensions/subagents/README.md has a `deferredTools` bullet with the join with `tools` and an overlay's `addTools` or `deferredTools`. docs/subagents.md states the same rules.
+- Criterion 7 (not in the task): unmet. The reviewed ranges end at 471c8821a, and commit b89c3abcb changes docs/extensions/server.md after that tip. No Review section covers the submitted tip b89c3abc.
+
+---
+<!-- COMMENTS:END -->
