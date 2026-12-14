@@ -1,10 +1,10 @@
 ---
 id: ULT-107
 title: Remove onboarding from the core tier
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-13T12:22:59Z'
-updated_date: '2026-12-14T22:11:57Z'
+updated_date: '2026-12-14T22:12:34Z'
 labels: []
 milestone: m-7
 dependencies:
