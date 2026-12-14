@@ -4,7 +4,7 @@ title: Open an image in a new tab from a button on it
 status: In progress
 assignee: []
 created_date: '2026-12-13T23:44:47Z'
-updated_date: '2026-12-14T00:54:47Z'
+updated_date: '2026-12-14T01:32:08Z'
 labels:
   - ui
   - conversations
@@ -145,4 +145,41 @@ Rejected: a bare icon over the image, as the diagram shows on hover: a bare icon
 - The Safari check could run before submission. Answered: it needs a real tap on the user's phone, so it stays a post-landing check, and no criterion holds it.
 
 Documentation check: `docs/extensions/renderers.md` describes what `ToolImage` shows today, so the change makes it incomplete. It is in the Files list and criterion 8 checks it. No other page describes this behavior.
+
+Implementation, #206148, commits c82534ee4, 5921fe555 and 576a051a8 on ultimate/2d418b-206148, base 49871c4aa.
+
+## Criteria
+
+1. `test/web/tool-image.test.ts`, "puts a control that opens the image in a new tab beside the thumbnail of the same image": the markup holds the thumbnail's `data:` source and the control's `aria-label="Open the image in a new tab"`, the root is one wrapper, and the control is not inside the thumbnail's trigger button. Failed on 49871c4aa (4 of 6 cases failed), passed after the change.
+2. Same file, "shows the control only for the four image types the app accepts": the control exists for PNG, JPEG, WebP and GIF, and not for `image/svg+xml`. Failed on 49871c4aa, passed after.
+3. Preview of the branch's own server at 1279x800 (a scratch home, `/tmp`, deleted after), rendering a tool-result image and a row of two attached images. At 1280 with a fine pointer: idle opacity 0, hover 1, focus 1. At 390 with a fine pointer and no hover: 1, control 22 px. At 1280 with a coarse pointer (`iPad Pro 11 landscape`, resized to 1280x800, `pointer: coarse` true, `hover: none`): 1 without hover, control 32x32, icon 16x16. The control's right edge is 6 px inside the image's right edge and its top 6 px below the image's top, as `backlog/assets/ult-121/mock.png` shows. The row (320x200 and 16x16 side by side, attached in the composer and sent): frames 309x194 and 40x40 with their tops aligned, each control 6 px inside its own image's corner, the tiny image's control at x 783..805 inside its frame at 772..812, clear of the neighbour that ends at 764. The reveal rule's classes are also asserted by "shows the control on hover and on focus, at phone width and on a touch screen". Light theme looked at too.
+4. Same file, "opens the image from the control in a new tab, as a blob of its own type and bytes": it walks the elements `ToolImage` returns, calls the labelled button's `onClick`, and checks that `createObjectURL` was called once with a Blob of the image's type and bytes, that the tab got exactly the URL made for that blob, that the scheme is `blob:`, and that `_blank` with `noopener` was used. Failed on 49871c4aa (`created` 0), passed after.
+5. Preview, final build: a click on the control opened `blob:http://127.0.0.1:4799/...`; the tab's body holds one IMG, natural 320x200, rendered 320x200, so the 320x200 image shows alone at 1:1 inside a 1280x800 window.
+6. Same file, "keeps the thumbnail itself as the dialog trigger, carrying the same image": the trigger button holds `cursor-zoom-in` and the same `data:` source. It passed unchanged on 49871c4aa (recorded in the base worktree) and after the change. Preview: a click on the thumbnail still opens the dialog with the larger image.
+7. Same file, "keeps the composer's draft thumbnail as it was, with no control over the image": the preview renders the thumbnail's source and `aria-label="Remove image 1"`, and no control. Passed on 49871c4aa too. Preview: the draft keeps its thumbnail, its remove cross, no control, and its whole frame (142x96) still opens the dialog, including a click below the image.
+8. `docs/extensions/renderers.md:35-41` names the control and its label, the new tab, the four types in `imageMimeTypes` and why a blob is needed (`Chrome refuses a top-level data: URL`), with the reason a script-running type stays plain.
+9. Review section below: the reviewer approved 576a051a8 with no findings left.
+
+Mutation: `pnpm test:mutation --mutate 'web/src/components/ai/tool.tsx:184-209,web/src/components/ai/tool.tsx:214-214,web/src/components/ai/tool.tsx:219-220,web/src/components/ai/tool.tsx:225-248,web/src/components/image-paste.tsx:174-174' --testFiles 'test/web/tool-image.test.ts' --ignoreStatic`, ranges from `git diff -U0 49871c4aa` without test files: 14 killed, 0 survived, 0 no coverage. The two module-level constants (`FRAME`, `CONTROLS`) are ignored static mutants; tests 1 and 3 assert their values.
+
+## Drift from the plan
+
+- The frame's classes are a module-level `FRAME` constant next to `CONTROLS`, so the two controls read the same way and mutation can treat them alike. `FRAME` is `flex w-fit max-w-full self-start items-start justify-center ...`: `w-fit` hugs the thumbnail, `self-start` keeps it hugging in a row of images of different heights, `items-start` leaves the image at the top where the control sits, and the border, background, rounding and hover moved from the trigger button to it.
+- `min-w-10 min-h-10` (2.5rem) reserves the space the control needs (32 px plus the 6 px inset), so a tiny image cannot put its control over a neighbouring image.
+- The trigger button is `flex h-full w-full ... items-center justify-center`, which keeps the composer draft's whole frame clickable as it was before the wrapper existed; `web/src/components/image-paste.tsx` therefore keeps its `className` instead of moving its layout classes, and it passes `openInNewTab={false}`.
+- One test file with six cases instead of a separate file per behavior; `test/web/open-image.test.ts` existed for one commit and merged into `test/web/tool-image.test.ts` after the first review.
+- The review's findings changed the layout and the tests three times; the evidence above is from the final build.
+
+## Review
+
+Review, #207026, range 49871c4aa..576a051a8: APPROVED (first round NEEDS CHANGES on c82534ee4, second on 5921fe555)
+- [P2] The control could miss the image or disappear: the wrapper filled its block, and a row stretched it, so the control sat at the frame's edge rather than on the image, and a small image could clip it. Fixed in 5921fe555 (`w-fit`, `overflow-hidden` on the trigger) and 576a051a8 (`self-start`, `min-w-10 min-h-10`).
+- [P2] The surviving click mutant was not acceptable. Fixed in 5921fe555: the test calls the labelled button's `onClick` on the elements `ToolImage` returns, which kills it (14 killed, 0 survived).
+- [P2] The mutation evidence was incomplete and the ignored static mutant had no named test. Fixed in 5921fe555: the exact command with a path and a range for every target is in the commit, and a test asserts the reveal rule's classes.
+- [P2] The recorded base failures did not prove criteria 1 and 4. Fixed in 5921fe555: the label assertion now runs first, and the click test needs no helper absent from the base revision.
+- [P2] Second round: a row of unequal images and a very narrow image still put the control off its image or over a neighbour. Fixed in 576a051a8.
+- [P3] The draft preview's click area shrank. Fixed in 5921fe555 (`h-full`), previewed in 576a051a8.
+- [P3] Two assertion gaps (buttons not nested, opened URL equals the made URL). Fixed in 576a051a8.
+
+Decisions: none beyond the plan.
 <!-- SECTION:NOTES:END -->
