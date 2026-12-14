@@ -56,7 +56,8 @@ tier, while a core-tier name (`subagents`, `messages`, `conversations`, …) is 
 produce a notice. `onboarding` is a built-in outside the core tier and on by default: the Extensions switch or
 `extensions.disable: ["onboarding"]` turns the first run off, with no Get ready dialog, no ⌘K **Get ready…** command
 and no `status` or `firstRunDone` action. To skip only the automatic dialog on a machine whose user knows Ultimate,
-set `"onboarding": false` in `~/.ultimate/settings.json` (user settings only): the first run does not open, while ⌘K
+set `"onboarding": false` in `~/.ultimate/settings.json` (the host reads this setting only from the user settings):
+the first run does not open, while ⌘K
 **Get ready…** and the Settings page's **Extensions** section stay available. The status line's **project setup**
 reminder follows the project decision alone, so an undecided project shows it whatever these settings say.
 Model families (⌘K Model families…, which

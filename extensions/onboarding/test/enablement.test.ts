@@ -66,12 +66,14 @@ it('loads no onboarding action or web facet on a host with it off', async () => 
   })
   try {
     const info = server.extensions.info()
-    expect(info.find((entry) => entry.name === 'onboarding')).toMatchObject({ enabled: false })
-    expect(info.every((entry) => !entry.server?.error)).toBe(true)
-    expect(server.system().extensionDiagnostics).toEqual([])
-    expect(server.extensions.action('onboarding', 'status')).toBeUndefined()
-    expect(server.extensions.action('onboarding', 'firstRunDone')).toBeUndefined()
-    expect(facetsOf(server).some((path) => path.includes('/extensions/onboarding/'))).toBe(false)
+    expect.soft(info.find((entry) => entry.name === 'onboarding')).toMatchObject({ enabled: false })
+    expect.soft(info.every((entry) => !entry.server?.error)).toBe(true)
+    expect.soft(server.system().extensionDiagnostics).toEqual([])
+    expect.soft(server.extensions.action('onboarding', 'status')).toBeUndefined()
+    expect.soft(server.extensions.action('onboarding', 'firstRunDone')).toBeUndefined()
+    expect
+      .soft(facetsOf(server).some((path) => path.includes('/extensions/onboarding/')))
+      .toBe(false)
   } finally {
     await server.close()
     await removeTemp(home)

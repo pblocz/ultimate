@@ -39,8 +39,9 @@ The extension is outside the core tier, so the Extensions switch in the Settings
 dialog, no ⌘K **Get ready…** command and no `status` or `firstRunDone` action.
 
 A machine whose user knows Ultimate can instead keep the extension on and set `"onboarding": false` in
-`~/.ultimate/settings.json` (user settings only; a project cannot turn it off for its users). The automatic dialog
-then does not open, while ⌘K **Get ready…** still works on demand. `status` reports `off: true` and `firstRun: false`.
+`~/.ultimate/settings.json`. The host reads this setting only from the user settings, so a project cannot skip the
+first run for its users. The automatic dialog then does not open, while ⌘K **Get ready…** still works on demand.
+`status` reports `off: true` and `firstRun: false`.
 The status line's **project setup** reminder is not this extension's, and it follows the project decision alone.
 
 ## Actions
