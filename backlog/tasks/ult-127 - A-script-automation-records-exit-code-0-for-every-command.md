@@ -1,10 +1,10 @@
 ---
 id: ULT-127
 title: A script automation records exit code 0 for every command
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-14T15:48:03Z'
-updated_date: '2026-12-14T16:11:47Z'
+updated_date: '2026-12-14T16:53:20Z'
 labels: []
 milestone: m-7
 dependencies: []
