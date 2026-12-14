@@ -59,8 +59,10 @@ Server factories receive exactly these `ExtensionHost` fields (import its type o
 - `notice(message, { untilSecretSet }?)`: publish a warning notice and retain it in this facet's system diagnostics until unload or reload. If `untilSecretSet` names a saved secret, hide the notice from current diagnostics. Its event history stays unchanged.
 - `resource(key, create)`, `onOpen(callback)`, `onRelease(callback)`, `onClose(cleanup)`: shared reload-stable resources, async work each
   time the harness opens (at once if it is open; the server serves once it settles; reads work, conversation mutations wait for `onReady`), async work each time before it closes while the process stays (a core swap; drop commit subscriptions there), and async cleanup. Facet-level callbacks are removed on unload/reload, with cleanup run before the replacement opens. Callbacks registered inside a shared resource's creation belong to that reload-stable resource and survive until server shutdown.
-  Keep only process state in a resource (running children, in-flight promises, flags); never capture document or task
-  tokens or facet functions in it, since they go stale on reload. Build those on each install around the shared state.
+  Keep process state in a resource (running children, in-flight promises, flags) and never capture document or task
+  tokens in it. A shared registry may hold a facet function from a loaded facet when the owner removes it in `onClose`
+  and each install registers it again, as the landing gates do. A facet function with no cleanup goes stale on reload:
+  the old install's function stays, and a new registration under the same key throws.
 - `onReady(callback)`: finite async work each time the harness accepts public work, after this facet's `onOpen`
   callbacks succeed; start channel listeners here. See [lifecycle](#lifecycle).
 - `onLoadError(callback)`: run `callback(name, error)` each time an extension's server facet fails to load; facet-scoped.
