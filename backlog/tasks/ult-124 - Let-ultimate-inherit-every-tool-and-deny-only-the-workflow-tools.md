@@ -4,7 +4,7 @@ title: Let @ultimate inherit every tool and deny only the workflow tools
 status: In progress
 assignee: []
 created_date: '2026-12-14T12:30:34Z'
-updated_date: '2026-12-14T14:33:39Z'
+updated_date: '2026-12-14T14:34:17Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -166,6 +166,22 @@ Landing audit #216886 checked b89c3ab: blocked.
 - Criterion 5: met. extensions/subagents/test/subagents.test.ts, case 'keeps the deferred tools a definition or an overlay names when its form is saved': the save keeps the list in the file and on the reread, `deferredTools: []` included.
 - Criterion 6: met. extensions/subagents/README.md has a `deferredTools` bullet with the join with `tools` and an overlay's `addTools` or `deferredTools`. docs/subagents.md states the same rules.
 - Criterion 7 (not in the task): unmet. The reviewed ranges end at 471c8821a, and commit b89c3abcb changes docs/extensions/server.md after that tip. No Review section covers the submitted tip b89c3abc.
+
+---
+
+author: landing-audit
+created: 2026-12-14T14:34:17Z
+
+---
+
+Landing audit #216886 checked 6848985: passed.
+- Criterion 1: met. My verdict on commit b89c3ab: extensions/subagents/test/deferred-tools.test.ts, case 'enables every inherited tool and loads only the deferred tools a definition without a tools list names', with the failing run quoted in 8f46f37d2. The only commit since, 68489856c, touches test/profile-prompt.test.ts alone.
+- Criterion 2: met. My verdict on commit b89c3ab: the cases 'enables and loads a named deferred tool with a tools list, as listing it there does' and 'adds an overlay deferred tool to the base list', with the failing merge assertion quoted in 471c8821a. 68489856c does not change those tests.
+- Criterion 3: met. My verdict on commit b89c3ab: the case 'refuses a deferredTools value that is not a list of names' throws `deferredTools must be a list of tool names`. 68489856c does not change that test.
+- Criterion 4: met. My verdict on commit b89c3ab: ultimate.md has no `tools` list, and test/ultimate.test.ts asserts the offered and denied names. 68489856c leaves both files alone.
+- Criterion 5: met. My verdict on commit b89c3ab: extensions/subagents/test/subagents.test.ts, case 'keeps the deferred tools a definition or an overlay names when its form is saved', keeps the list in the file and on the reread. 68489856c does not change that test.
+- Criterion 6: met. My verdict on commit b89c3ab: extensions/subagents/README.md and docs/subagents.md describe `deferredTools`, its join with `tools`, and an overlay's `addTools` or `deferredTools`. 68489856c changes neither document.
+- Criterion 7 (not in the task): met. Checked again: a new commit and a new Review section change what it rests on. 'Review follow-up, #215269, range b89c3abcb..68489856c: APPROVED after the recorded user decision, total reviewed f2fa1e333..68489856c', which is the submitted tip. Its one P2, the file outside the Files list, carries the user decision recorded in the notes: the user's answer to message 2272 in #214237.
 
 ---
 <!-- COMMENTS:END -->
