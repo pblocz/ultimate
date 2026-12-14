@@ -96,3 +96,19 @@ it('lists a running process in a Processes group between the scheduled and the b
     text: 'pnpm dev',
   })
 })
+
+it('names the chore of a landing note, whichever extension writes it', () => {
+  // The note of a landing is conversation 1's work, named after the extension that leaves it.
+  expect(
+    meaning(task('workspaces.landing-note', { status: 'running', phase: 'deliver' }), undefined),
+  ).toEqual({ group: 'background', text: 'Leaving a landing note in' })
+  expect(
+    meaning(task('workspaces.landing-note', { status: 'running', phase: 'deliver' }), {
+      conversation: 1,
+    }),
+  ).toEqual({ group: 'background', text: 'Leaving a landing note in', who: 1 })
+  // The kind lineage had before the move is no chore any more: it reads as its raw name.
+  expect(
+    meaning(task('lineage.landing-note', { status: 'running', phase: 'deliver' }), undefined),
+  ).toEqual({ group: 'background', text: 'lineage.landing-note' })
+})

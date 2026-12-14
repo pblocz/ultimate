@@ -31,7 +31,9 @@ conversation 1 as the place of the project memory.
 
 Conversation 1 holds the project documents: the project memory, the notes of every landing, and the sidebar's index.
 `workspaces` owns the landing history: it writes each landing note and emits `workspaces.landing-noted`, and the
-sidebar reads its landings through the `landings` action of `workspaces`. Lineage's Memory surface shows the memory.
+sidebar reads its landings through the `landings` action of `workspaces`. The memory update of each landing is
+`LineageApi.landingMemory`, which `workspaces` asks for (`extensions/lineage/README.md#service-and-events`). Lineage's
+Memory surface shows the memory.
 
 ## A thread is not a branch
 

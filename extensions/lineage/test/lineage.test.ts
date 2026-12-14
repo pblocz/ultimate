@@ -4,7 +4,6 @@ import type { ConversationId } from '@earendil-works/pi-durable'
 import { expect, it } from 'vitest'
 import { applyMemoryOps } from '../memory.ts'
 import { Branch, Branched } from '../api.ts'
-import { SubmissionLanded } from '@ultimate/ext/workspaces/api.ts'
 import { Summaries } from '@ultimate/ext/conversations/summary.ts'
 import { Compacted } from '@ultimate/ext/conversations/refs.ts'
 import { Started as AgentStarted } from '@ultimate/ext/subagents/api.ts'
@@ -309,7 +308,7 @@ it.concurrent('does not inherit an old tally into a branch of a project without 
   ])
 })
 
-it.concurrent('writes neither lineage.roots nor lineage.tally when a branch starts or lands', async () => {
+it.concurrent('writes neither lineage.roots nor lineage.tally when a branch starts', async () => {
   const { server } = await echoFixture()
   const rootsDoc = server.host.doc('lineage.roots')!
   const tallyDoc = server.host.doc('lineage.tally')!
@@ -331,31 +330,6 @@ it.concurrent('writes neither lineage.roots nor lineage.tally when a branch star
   const started = await read()
   expect(started.roots).toBe(before.roots)
   expect(started.tally).toBe(before.tally)
-  // A landing writes neither document either: its note arrives in conversation 1.
-  await server.harness.commit(
-    (tx) =>
-      emit(tx, SubmissionLanded, {
-        submission: 'scope-probe',
-        conversationId: branch,
-        at: 3,
-        sha: 'abcdef0123',
-        base: '0123456789',
-        target: 'main',
-        lander: 2,
-        divergence: 'None',
-        title: 'Land me',
-        commits: [{ sha: 'abcdef0', subject: 'feat: land me' }],
-        commitCount: 1,
-        paths: ['landed.txt'],
-      }),
-    context,
-  )
-  await until(async () =>
-    (await server.root.context(context)).entries.some((entry) => entry.kind === 'lineage.note'),
-  )
-  const afterLanding = await read()
-  expect(afterLanding.roots).toBe(before.roots)
-  expect(afterLanding.tally).toBe(before.tally)
 })
 
 it.concurrent('forks a branch tool call before the message that made it and marks only its source', async () => {

@@ -1,28 +1,12 @@
 import { expect, it } from 'vitest'
-import { SubmissionLanded } from '@ultimate/ext/workspaces/api.ts'
-import type { LandedData } from '@ultimate/ext/workspaces/api.ts'
 import { Summaries } from '@ultimate/ext/conversations/summary.ts'
-import { emit } from '@ultimate/server/events.ts'
 import { context } from '@ultimate/server/harness.ts'
 import { until } from '@ultimate/test/helpers.ts'
-import { echoFixture, second } from './lineage-fixture.ts'
+import { echoFixture, landingMemory, second } from './lineage-fixture.ts'
 
-const landing = (submission: string, conversationId: number): LandedData => ({
-  submission,
-  conversationId,
-  at: 3,
-  sha: `${submission}abcdef0`,
-  base: '0000000',
-  target: 'main',
-  lander: 2,
-  divergence: 'None',
-  title: 'Land me',
-  feature: 'Landing',
-  commits: [{ sha: 'abc1234', subject: `feat: ${submission}` }],
-  commitCount: 12,
-  paths: ['landed.txt'],
-  landedAt: Date.parse('2026-12-11T18:07:00Z'),
-})
+/** The note the lander left for a landing of `chat`, as `workspaces` passes it to the memory update. */
+const note = (chat: number) =>
+  `Landed s1abcde on main from #${chat}/3 Land me (Landing):\nDiverged: None\nfeat: s1\nand 11 more\nChanged: landed.txt`
 
 it.concurrent("distils a landing with the submitter's summary in place of the abstract it had", async () => {
   const { server, distilled } = await echoFixture({ settings: { summaryModel: 'faux/faux-1' } })
@@ -31,7 +15,7 @@ it.concurrent("distils a landing with the submitter's summary in place of the ab
     const state = await tx.doc(Summaries, chat.id)
     state.summary = 'It polishes the sidebar.'
   }, context)
-  await server.harness.commit((tx) => emit(tx, SubmissionLanded, landing('s1', chat.id)), context)
+  await landingMemory(server, { submission: 's1', from: chat.id, at: 3, note: note(chat.id) })
   await until(async () => distilled.length === 1)
   expect(distilled[0]).toContain(`Source for new or changed memories: #${chat.id}/3`)
   expect(distilled[0]).toContain('Landed s1abcde on main')

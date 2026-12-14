@@ -75,6 +75,7 @@ export function landingOf(entry: EntryRecord): Landing | undefined {
   const from = typeof data.from === 'number' ? data.from : undefined
   const listed = Array.isArray(data.commits) ? data.commits.length : 0
   return {
+    type: 'landed',
     entry: entry.id,
     ...(at === undefined ? {} : { at }),
     sha: data.sha,
@@ -142,7 +143,9 @@ export async function withCompare(
  * updates the project memory once, and the note's arrival emits `workspaces.landing-noted`.
  */
 export function landingNotes(host: ExtensionHost) {
-  const lineage = host.want(LineageApi)
+  // Resolved at each use: an optional provider that is gone by then must leave the note out, not stop the reactor.
+  const lineage = () => host.want(LineageApi)
+  const done = { status: 'terminal', outcome: { status: 'completed', result: null } } as const
   /**
    * Delivers a landing note to the project's keeper, which may be running a turn; its request id writes it once.
    */
@@ -157,11 +160,13 @@ export function landingNotes(host: ExtensionHost) {
     phases: {
       deliver: async (task, runtime, ctx) => {
         const { to, text, source, submission } = task.input
-        await lineage?.leaveNote(to, text, source)
+        const wrote = await lineage()?.leaveNote(to, text, source)
+        // Without lineage there is no note, so nothing arrived either.
+        if (wrote === undefined) return runtime.commit(() => done, ctx)
         await runtime.commit(async (tx) => {
           // The note is there: a sidebar reading the project's landings reads them again.
           await host.emit(tx, LandingNoted, { submission })
-          return { status: 'terminal', outcome: { status: 'completed', result: null } } as const
+          return done
         }, ctx)
       },
     },
@@ -191,7 +196,7 @@ export function landingNotes(host: ExtensionHost) {
         background: true,
       },
     )
-    await lineage?.landingMemory(
+    await lineage()?.landingMemory(
       { submission: landing.submission, from, at: landing.at, note: text },
       tx,
     )

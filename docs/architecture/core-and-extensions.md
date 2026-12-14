@@ -34,10 +34,11 @@ Current exceptions, removed by [ULT-116](../../backlog/tasks/ult-116%20-%20Give-
 - `supercoordinator` imports `BranchStarter` from `coding-workflow` (ULT-116.3).
 - `watchdog` reads the lander queue and the `workspaces.branches` point (ULT-116.4).
 
-One optional extension may still call another's extension point without depending on it. `workspaces` owns the landing
+One optional extension may still call another's contract without depending on the extension. `workspaces` owns the landing
 history: it writes the landing note in conversation 1, emits the event that says the note arrived, and serves the
-`landings` action. It calls the optional `LineageApi` for that note and for the project memory update of each landing,
-so `lineage` imports no coding code (ULT-116.2).
+`landings` action. It imports `LineageApi`'s contract, the way the coding flow may depend on the agentic flow, and calls
+it as an optional service: one call leaves the note, another asks for the project memory update of one landing. Without
+`lineage`, a landing writes no note and updates no memory, and `lineage` itself imports no coding code (ULT-116.2).
 
 ### Inside one flow
 

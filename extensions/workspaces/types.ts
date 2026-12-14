@@ -65,6 +65,7 @@ export type Landed = {
  * GitHub, the compare link of its range.
  */
 export type Landing = {
+  type: 'landed'
   /** The entry of conversation 1 the landing note is. */
   entry: number
   at?: number

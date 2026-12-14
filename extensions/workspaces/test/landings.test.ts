@@ -8,17 +8,38 @@ import type { JsonObject } from '@earendil-works/pi-durable'
 import { LandingNoted } from '@ultimate/ext/workspaces/api.ts'
 import { leaveNote } from '@ultimate/ext/lineage/server.ts'
 import { eventHost, until } from '@ultimate/test/helpers.ts'
-import { fixture, land, landing, noted, submitter } from './landings-fixture.ts'
+import {
+  fixture,
+  handled,
+  land,
+  landing,
+  notes,
+  notesSettled,
+  submitter,
+} from './landings-fixture.ts'
 
 it.concurrent("emits the noted event once the note is stored, with the landing's submission", async () => {
   const { server } = await fixture()
   const chat = await submitter(server)
   const log = eventHost(() => server.harness, 'test').eventLog
+  // The event is awaited first: when it is read, the note it announces is already in conversation 1.
   await land(server, landing('s1', chat.id))
-  await noted(server, 1)
   await until(async () => (await log.recent({ events: [LandingNoted] })).length > 0)
   const [notedEvent] = await log.recent({ events: [LandingNoted] })
   expect(notedEvent.data).toEqual({ submission: 's1' })
+  expect(await notes(server)).toHaveLength(1)
+})
+
+it.concurrent('emits no noted event without lineage to write the note', async () => {
+  const { server } = await fixture({ lineage: false })
+  const chat = await submitter(server)
+  const log = eventHost(() => server.harness, 'test').eventLog
+  const event = await land(server, landing('s1', chat.id))
+  await handled(server, event)
+  await notesSettled(server)
+  // Handled and finished: neither a note nor the event that says one arrived.
+  expect(await notes(server)).toHaveLength(0)
+  expect(await log.recent({ events: [LandingNoted] })).toHaveLength(0)
 })
 
 /** A landing note conversation 1 holds, written as the lander writes it: `body` is the note's data. */
@@ -95,6 +116,7 @@ it.concurrent('lists the landings newest first, each with the compare link of it
   ])
   // A whole row, so a field a note recorded is neither lost nor invented.
   expect(three[2]).toEqual({
+    type: 'landed',
     entry: expect.any(Number),
     at: expect.any(Number),
     sha: 'c1',
@@ -103,6 +125,7 @@ it.concurrent('lists the landings newest first, each with the compare link of it
     repository: { folder: 'vendor/lib', github: null },
   })
   expect(three[1]).toEqual({
+    type: 'landed',
     entry: expect.any(Number),
     at: expect.any(Number),
     sha: 'd1',
@@ -121,6 +144,7 @@ it.concurrent('lists the landings newest first, each with the compare link of it
   expect(all[3].compare).toBe(link('acme/widgets', 'a1', 'b1'))
   expect(all[4].compare).toBe(link('acme/widgets', 'z0', 'a1'))
   expect(all[4]).toEqual({
+    type: 'landed',
     entry: expect.any(Number),
     at: expect.any(Number),
     sha: 'a1',
@@ -130,4 +154,9 @@ it.concurrent('lists the landings newest first, each with the compare link of it
     from: chat.id,
     compare: link('acme/widgets', 'z0', 'a1'),
   })
+  // No call returns more than 20 landings.
+  for (let index = 0; index < 21; index++)
+    await note(server, chat.id, { sha: `cap-${index}`, commits: [], more: 0 })
+  expect(await landings({ limit: 50 })).toHaveLength(20)
+  expect(await landings()).toHaveLength(3)
 })

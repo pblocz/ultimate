@@ -22,6 +22,8 @@ const state = vi.hoisted(() => ({
   asked: [] as unknown[][],
   /** The events the list watches: `{ events, limit }`. */
   watched: [] as { events?: { name: string }[]; limit?: number }[],
+  /** The answers the next refetches receive, oldest first: a read publishes them as it asks. */
+  answers: [] as { entry: number; sha: string; commits: number; compare?: string }[][],
   refetches: 0,
 }))
 const read = {
@@ -30,6 +32,8 @@ const read = {
   use: () => () => {},
   refetch: async () => {
     state.refetches++
+    const answer = state.answers.shift()
+    if (answer) state.rows = answer
   },
   repoll: () => {},
 }
@@ -66,6 +70,7 @@ vi.mock('@/sdk', async () => ({
 
 /** One landing of the project, as `workspaces` `landings` lists it. */
 const landing = (sha: string, compare: string): Landing => ({
+  type: 'landed',
   entry: sha.length,
   at: 1_000,
   sha,
@@ -95,6 +100,7 @@ beforeEach(() => {
   state.rows = []
   state.asked = []
   state.watched = []
+  state.answers = []
   state.refetches = 0
   state.refs = []
 })
@@ -119,14 +125,18 @@ it('reads the workspaces landings, and reads them again when a landing note arri
   // The same event read again asks nothing.
   expect(state.refetches).toBe(1)
 
-  // A second landing's note arrives: the list reads the landings again, and the newer one is first.
-  state.noted = 2
-  state.rows = [
-    landing('bbbbbbb', 'https://diffshub.com/acme/widgets/compare/aaaaaaa...bbbbbbb'),
-    landing('aaaaaaa', 'https://diffshub.com/acme/widgets/compare/z0...aaaaaaa'),
+  // A second landing's note arrives: the list reads the landings again, and the read publishes the newer one first.
+  state.answers = [
+    [
+      landing('bbbbbbb', 'https://diffshub.com/acme/widgets/compare/aaaaaaa...bbbbbbb'),
+      landing('aaaaaaa', 'https://diffshub.com/acme/widgets/compare/z0...aaaaaaa'),
+    ],
   ]
-  expect(landings()).toHaveLength(2)
+  state.noted = 2
+  // The note arrives: the render asks the read again, and the next render shows what it published.
+  landings()
   expect(state.refetches).toBe(2)
+  expect(landings()).toHaveLength(2)
   expect(state.asked[0]).toEqual(['workspaces', 'landings', { limit: 20 }])
   expect(landings().map((row) => row.compare)).toEqual([
     'https://diffshub.com/acme/widgets/compare/aaaaaaa...bbbbbbb',

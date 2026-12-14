@@ -17,6 +17,7 @@ import {
   landing,
   noted,
   notes,
+  notesSettled,
   submitter,
   updates,
 } from './landings-fixture.ts'
@@ -59,9 +60,10 @@ it.concurrent('notes a landing of another conversation once, with its text and d
     pushed: 'origin/main',
     text: `Landed s2abcde on main in vendor/lib from #${chat.id}/3 Land me (Landing):\nDiverged: None\nfeat: s2\nand 11 more\nChanged: landed.txt`,
   })
-  // The same submission again leaves no second note, even once the second event is handled.
+  // The same submission again leaves no second note, even once its event and delivery are handled.
   const again = await land(server, landing('s1', chat.id))
   await handled(server, again)
+  await notesSettled(server)
   expect(await notes(server)).toHaveLength(2)
 })
 
@@ -70,7 +72,8 @@ it.concurrent('writes no note when lineage is not installed', async () => {
   const chat = await submitter(server)
   const event = await land(server, landing('s1', chat.id))
   await handled(server, event)
-  // The landing itself is handled and leaves nothing behind: no note and no memory update.
+  // The landing itself is handled and leaves nothing behind: no note and no memory update. The event a note's arrival
+  // emits is checked in `landings.test.ts`, which does not run on the revision before this one.
   expect(await notes(server)).toHaveLength(0)
   expect(await updates(server)).toHaveLength(0)
 })

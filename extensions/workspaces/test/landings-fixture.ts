@@ -125,6 +125,19 @@ export const noted = async (server: Server, count: number) => {
   return notes(server)
 }
 
+/** Wait until every landing-note task of the project ended, on either owner of the note. */
+export const notesSettled = (server: Server) =>
+  until(async () => {
+    const tasks = await server.harness.commit(async (tx) => {
+      const kinds = ['workspaces.landing-note', 'lineage.landing-note']
+      const pages = await Promise.all(
+        kinds.map((kind) => tx.scanTasks({ conversationId: ROOT_CONVERSATION_ID, kind }, 100)),
+      )
+      return pages.flatMap((page) => page.items)
+    }, context)
+    return tasks.length > 0 && tasks.every((task) => task.state.status === 'terminal')
+  })
+
 /** The memory updates the landings asked lineage for, oldest first. */
 export const updates = (server: Server) =>
   server.harness.commit(

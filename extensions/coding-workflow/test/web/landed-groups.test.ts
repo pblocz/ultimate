@@ -9,6 +9,7 @@ const landing = (
   title?: string,
   lander?: number,
 ): Landing => ({
+  type: 'landed',
   entry: Number.parseInt(sha, 16),
   sha,
   base,
