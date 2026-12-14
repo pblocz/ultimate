@@ -216,12 +216,15 @@ export const ToolImage = ({
     <Dialog>
       <div
         className={cn(
-          'group/image relative flex items-center justify-center overflow-hidden rounded-sm border border-border/80 bg-terminal transition-colors hover:border-brand/60',
+          'group/image relative flex w-fit max-w-full items-center justify-center rounded-sm border border-border/80 bg-terminal transition-colors hover:border-brand/60',
           className,
         )}
       >
         <DialogTrigger asChild>
-          <button className="block cursor-zoom-in" type="button">
+          <button
+            className="flex h-full w-full cursor-zoom-in items-center justify-center overflow-hidden rounded-sm"
+            type="button"
+          >
             <img alt={alt} className="max-h-48 max-w-full object-contain" src={src} />
           </button>
         </DialogTrigger>
