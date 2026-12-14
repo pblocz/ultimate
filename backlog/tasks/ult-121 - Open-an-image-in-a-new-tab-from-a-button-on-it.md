@@ -1,10 +1,10 @@
 ---
 id: ULT-121
 title: Open an image in a new tab from a button on it
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-13T23:44:47Z'
-updated_date: '2026-12-14T00:22:16Z'
+updated_date: '2026-12-14T00:31:34Z'
 labels:
   - ui
   - conversations
@@ -20,6 +20,19 @@ ordinal: 153000
 The user's words: "Create a task to add a button on images to open in a new tab, similar to how the mermaid diagrams do it right now for the rendered."
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 An image of a conversation shows the control labelled "Open the image in a new tab", beside the thumbnail of the same image. Check: one fast test in `test/web/` renders `ToolImage` and finds the control's label and the thumbnail's `data:` source.
+- [ ] #2 The control shows for PNG, JPEG, WebP and GIF, and it shows for no other image type. Check: one fast test renders `ToolImage` with an `image/svg+xml` image and with an `image/png` image, and finds the control for the PNG only.
+- [ ] #3 The control sits at the top right of the image, muted over a patch of the terminal colour. At desktop width it is hidden until the image is hovered or the control has focus; at 390 px with a mouse, and on a touch pointer, it shows without a hover. On a touch pointer it measures 32 px square with a 16 px icon. Check: observe a preview at 1280 px idle, hovered and focused, at 390 px with a mouse, and at 1280 px with a touch pointer, and read the control's computed size, next to `backlog/assets/ult-121/mock.png`.
+- [ ] #4 A click on the control opens a new tab with a `blob:` URL, and the blob carries the image's own mime type and bytes, opened with `noopener`. Check: one fast test on the open that the control names: the URL starts with `blob:`, the blob's type is the image's mime type, its bytes equal the decoded data, and the window opens with `noopener`.
+- [ ] #5 The new tab shows the image alone, at its own size, with no frame of the app around it. Check: observe a preview: with a screenshot smaller than the window, a click on the control shows that screenshot alone at 1:1.
+- [ ] #6 A click on the thumbnail itself still opens the dialog with the larger image. Check: a fast regression test renders `ToolImage` and finds the thumbnail as the dialog trigger that carries the same image; it passes unchanged on the base revision too.
+- [ ] #7 The composer's draft thumbnail keeps its thumbnail and its remove cross, and shows no open control. Check: one fast test renders the composer's image preview and finds the thumbnail's source and the remove cross, and no open control.
+- [ ] #8 `docs/extensions/renderers.md` describes the control, the new tab, the four image types it opens and why a `data:` image needs a blob. Check: read the page; it names the control, the new tab, the four types and the blob reason.
+- [ ] #9 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -27,6 +40,72 @@ The user's words: "Create a task to add a button on images to open in a new tab,
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+A screenshot that a tool returns, an image the user attaches, and an image that another conversation sends on a card all show in a conversation as a thumbnail. A click opens the image in a dialog, and the dialog is the only way to see it. A rendered mermaid diagram instead has a corner button that opens the drawing in a new tab; an image has none.
+
+**Why:** the user's words: "add a button on images to open in a new tab, similar to how the mermaid diagrams do it right now for the rendered." Success: every image in a conversation opens in a new tab from a button on it, with the control that a rendered diagram shows.
+
+### Outcome
+
+Every image in a conversation carries a corner button that opens the image in a new tab, like a rendered diagram does.
+
+### Approach
+
+Every image of a conversation comes from `ToolImage` in `web/src/components/ai/tool.tsx`, so the control is added there once. It reuses the look of the diagram control in `extensions/diagrams/web.tsx`: top right of the image, a muted icon, shown on hover and on keyboard focus, always shown at phone width and on a touch screen, and 32 px square with a 16 px icon on a touch screen. `web/` cannot import from an extension, so the control is written again in `web/` with the same values.
+
+An image of the app is a `data:` URL, and Chrome refuses to open a `data:` URL in a tab: in the running app `window.open(img.src)` opened no tab, and the same image as a blob URL opened one. The button therefore decodes the image's base64 into a blob and opens a blob URL with `noopener`, inside the click, so no popup blocker stops it. The new tab shows the image alone at its own pixels, in the browser's own image view, which gives zoom and save; the diagram's page on the terminal colour is not needed, because a raster image covers its own background. A patch of the terminal colour sits behind the icon, because an image can be any colour and a bare icon disappears over a bright one.
+
+The button shows for the four image types the app accepts (`imageMimeTypes` in `shared/protocol.ts`: PNG, JPEG, WebP and GIF), and for no other type. A blob URL carries the origin of the page that made it, so a type that can run script, such as SVG, would turn a passive image into a script in the app's origin.
+
+The thumbnail stops being the component's root element: a wrapper holds the thumbnail and the corner button, because a button cannot hold another button. `ToolImage`'s `className` applies to the wrapper, so `extensions/browser/web.tsx` and `extensions/coding-tools/web.tsx` keep their `shrink-0` unchanged, and `web/src/components/image-paste.tsx` moves its layout classes inside.
+
+The dialog stays on the thumbnail's own click, and the branch looks at it once in a preview. The composer's draft thumbnails show no open button, because the remove cross already sits in that corner.
+
+Approved look: `backlog/assets/ult-121/mock.png` (today, then with the button) and `backlog/assets/ult-121/mock-phone.png` at 390 px.
+
+### Scope
+
+**Size:** small change.
+
+**Non-goals:**
+- Do not change how an image is stored, attached or forwarded.
+- Do not add a download button, a zoom, a pan or a full-screen viewer.
+- Do not change the dialog, or the maximum size of a thumbnail.
+- Do not add the button to a Markdown `![](url)` image: Streamdown draws those, and the browser's own menu already opens an `http` one in a new tab. ULT-70 owns the images of task notes.
+- Do not show the button on the composer's draft thumbnails.
+
+**Files:**
+- `web/src/components/ai/tool.tsx`: the wrapper, the corner control, and the open from a blob URL.
+- `web/src/components/image-paste.tsx`: the composer's thumbnail keeps its look with no control.
+- `test/web/`: a new fast test.
+- `docs/extensions/renderers.md`: the page that describes what `ToolImage` shows.
+
+**Related tasks:**
+- ULT-74 Add fit and overflow modes and an open-in-new-tab button to a rendered diagram: it set the control, its reveal rule and the 32 px touch size that this task copies.
+- ULT-19 Preview a file when you click its path in a conversation: the other way to look at what a message points at, in the same milestone.
+
+### Decisions
+
+1. Every image in a conversation gets the button: tool screenshots, images the user attaches, and images another conversation sends on a card. The composer's drafts keep their look. [user]
+
+### Choices I made
+
+- The new tab shows the image alone from a blob URL, not a page like the diagram's: a raster image covers its own background, and the browser's image view gives zoom and save.
+- The button shows only for the four image types the app accepts, and not for a type that can run script such as SVG: a blob URL carries the app's origin.
+- The patch of the terminal colour behind the icon shows on every screen, not only on a touch screen: an image can be any colour.
+- The reveal, the size and the touch values are the diagram's approved ones, so the two controls match.
+- The control's label is "Open the image in a new tab", and it shows on every image of a conversation, whatever its size.
+- `className` applies to the component's root, which becomes a wrapper: the two extensions that pass `shrink-0` then need no change.
+
+### Post-landing check
+
+On the phone, at the tailnet address, tap the control on a screenshot: the image opens in a new tab. The preview runs Chromium and the phone runs iOS Safari, so this is looked at on the live app after the landing.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -45,4 +124,25 @@ Refinement review resolved, #204056, evidence findings. The review asked whether
 Refinement review resolved, #204056, image types. The review found that `ImageContent.mimeType` is a plain string in `@earendil-works/pi-ai` (`node_modules/@earendil-works/pi-ai/dist/types.d.ts:280`), so a tool can return a type that the app does not accept. Result, my choice, not a user decision: the button shows only for the four types in `imageMimeTypes` (`shared/protocol.ts:13`: PNG, JPEG, WebP, GIF). A blob URL carries the origin of the page that made it, so an SVG or an HTML type opened as a top-level document would run script in the app's origin; `noopener` does not stop that. Criterion 2 checks it, and criterion 8 puts the rule in `docs/extensions/renderers.md`. This changes nothing the user sees today: Pi's read tool sniffs only raster types (`node_modules/@earendil-works/pi-coding-agent/dist/utils/mime.js`), and the composer and the channels accept the same four.
 
 Refinement review resolved, #204056, post-landing check. The review asked whether the Safari check can move before submission, because a preview can publish a tailnet address. Answer: no. The check needs a real tap on the user's phone, and the branch cannot make it. It stays a post-landing check in the plan, and no acceptance criterion includes it.
+
+Approved by the user on 2026-12-14 in #204056.
+
+Rejected: only the images of tool results: the user chose every image of a conversation.
+Rejected: also Markdown images and the composer's drafts: the user kept them out of this task.
+Rejected: a page on the terminal colour in the new tab, as the diagram builds one: a raster image covers its own background, and the browser's image view gives zoom and save.
+Rejected: a bare icon over the image, as the diagram shows on hover: a bare icon disappears over a bright image.
+
+## Refinement review, #204056
+
+- The button check does not prove each image source. No change: the tool screenshot, the attached image and the card image all render the same `ToolImage`, so the fast test on it plus one preview observation prove it.
+- The look check names no states or values. Fixed, criterion 3: idle, hovered and focused at 1280 px; a mouse at 390 px; a touch pointer at 1280 px; 32 px square and a 16 px icon.
+- A handler test can pass while the button calls nothing. Fixed, criterion 4: it names the open that the control calls. This project has no DOM in its fast tests, so a real click cannot be simulated there.
+- The tab check does not prove the size. Fixed, criterion 5: an image smaller than the window, compared with the file's own size.
+- The dialog check should click. No change, criterion 6: `docs/testing.md` names a fast regression test for behavior that must not change, and the click path is the component's existing dialog trigger. The plan adds one preview look at the dialog.
+- The composer check can pass if the thumbnail changes. Fixed, criterion 7: it asserts the thumbnail's source and the remove cross, and no open control.
+- The mock was not in the ledger at review time. Fixed: `assets/ult-121/mock.png` and `assets/ult-121/mock-phone.png`, committed as 67eb170ac.
+- A tool can return an image type that can run script. Fixed as my choice, criteria 2 and 8: the button shows only for the four types in `imageMimeTypes`. Nothing the user sees today changes: the read tool sniffs raster types only, and the composer and the channels accept the same four.
+- The Safari check could run before submission. Answered: it needs a real tap on the user's phone, so it stays a post-landing check, and no criterion holds it.
+
+Documentation check: `docs/extensions/renderers.md` describes what `ToolImage` shows today, so the change makes it incomplete. It is in the Files list and criterion 8 checks it. No other page describes this behavior.
 <!-- SECTION:NOTES:END -->
