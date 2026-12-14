@@ -4,7 +4,7 @@ title: A script automation still records exit code 0 after the ULT-127 fix
 status: In progress
 assignee: []
 created_date: '2026-12-14T19:43:54Z'
-updated_date: '2026-12-14T21:15:36Z'
+updated_date: '2026-12-14T21:16:53Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -211,3 +211,21 @@ Final checks (tip 79d4839e8):
 
 Commits: src 3ceae2f39, 37b357a02, df771f2f2, 79d4839e8; root pointer 4db15913, ce13af54, 83aaec00, 67e451f3.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-14T21:16:53Z
+
+---
+
+Landing audit #228425 checked 67e451f: passed.
+- Criterion 1: met. src commit 3ceae2f39 records the failing run on base 08ca08aaf (the registry kept the six built-in kinds and the run used the first load's folder) and a passing run of `pnpm test --run extensions/automations/test`. The test is in extensions/automations/test/reload.test.ts and asserts the registry maps are empty after the first close and the run writes to the second load's folder with exit code 7.
+- Criterion 2: met. extensions/automations/test/reload.test.ts > 'keeps the kinds another extension registered when the automations extension loads again' registers a custom trigger, condition and action, names all three in a record, and fires it after the reload. The task notes record a pass on base 08ca08aaf and after the change, and the final run at 79d4839e8 records 32 tests passed.
+- Criterion 3: met. extensions/automations/api.ts states the rules in the registerTrigger contract (call in onOpen, call the returned function in onClose, the reload registers the kind again, a harness release empties the registry and each extension registers again in onOpen, a duplicate throws). extensions/automations/README.md 'Extend it: a provider' states the same rules, and its example shows host.onOpen and host.onClose.
+- Criterion 4: met. extensions/automations/test/automations.test.ts:264 removes a trigger kind with the returned function, shows the record does not fire in the 2 s window and that missing is 'trigger switched', registers provider B, and asserts the row words are 'on B'. The task notes record the test passed on base 08ca08aaf and after the change.
+- Criterion 5: met. The Review sections for reviewer #227440 run from 08ca08aaf to 79d4839e8, the src tip that root tip 67e451f3 points to. The P1 and both P2 findings are fixed in 37b357a02, inside the range. The name-collision P2 has the user decision from card 2366, option a. The last range df771f2f2..79d4839e8 is APPROVED.
+
+---
+<!-- COMMENTS:END -->
