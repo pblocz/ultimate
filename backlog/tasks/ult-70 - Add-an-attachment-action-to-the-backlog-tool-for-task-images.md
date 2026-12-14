@@ -4,7 +4,7 @@ title: Add an attachment action to the backlog tool for task images
 status: To refine
 assignee: []
 created_date: '2026-12-08T21:32:05Z'
-updated_date: '2026-12-09T20:04:22Z'
+updated_date: '2026-12-14T00:14:59Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -64,4 +64,10 @@ Questions for the user:
 - Does the copy rule in `/workspace/AGENTS.md` stay after the action lands? The description calls it a stopgap until this task lands, and the file holds it today.
 
 Not checked: the user message 1163 in #62703 was not read, because the description names the conversation and quotes the message; the board's UI (`actions.tsx`, `web.tsx`) was not read for a place to add an image control; the create, delete and rename operations were not designed or tested.
+
+## Refinement in progress, #203710
+
+Decision (user, message 2184): the attachment action offers add, remove and replace. The user first chose "Add and remove" over add only, and added replace in a note: "So fail would be the best, but we should also have maybe an axiom for replace that replaces a name, so that way we have add, remove and replace." Rename is not in the set.
+
+Decision (user, message 2184): an add of a name that already exists in the task's folder fails and names the existing file. It never replaces. A replace is its own operation.
 <!-- SECTION:NOTES:END -->
