@@ -136,7 +136,10 @@ export async function startCommand(
       await settle({ outcome: 'failed', reason: 'stopped' })
       return
     }
-    if (code !== null) await writeFile(join(dir, 'exit'), String(code))
+    // The wrapper wrote the command's own code to the exit file. The shell's own code only stands in when the command
+    // ended the shell before the wrapper wrote the file.
+    const written = await text(join(dir, 'exit'))
+    if (written === undefined && code !== null) await writeFile(join(dir, 'exit'), String(code))
     const patch = (await outcomeOf(host, automation.id, run.id)) ?? { outcome: 'failed' as const }
     await settle({
       ...patch,
