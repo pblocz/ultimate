@@ -32,7 +32,7 @@ const Shipped = doc('test.shipped')
 const Seen = doc('test.seen')
 
 /** A project with one extension, `probe`, whose actions hand out its facet host and raise a notice; `setup` runs at load. */
-async function project(setup = '') {
+async function project(setup = '', settings?: string) {
   const root = await temp()
   await linkDependencies(root)
   await linkWeb(root)
@@ -52,12 +52,18 @@ async function project(setup = '') {
 export const actions = {
   host: async (_, { host }) => host,
   notice: async (message, { host }) => host.notice(message),
+  toast: async (message, { host }) => host.notice(message, { record: false }),
   version: async () => ${version},
 }`,
     )
   await mkdir(join(root, 'extensions/probe'), { recursive: true })
   await write(1)
-  return { root, home: await temp(), write }
+  const home = await temp()
+  if (settings !== undefined) {
+    await mkdir(join(home, '.ultimate'), { recursive: true })
+    await writeFile(join(home, '.ultimate/settings.json'), settings)
+  }
+  return { root, home, write }
 }
 async function start({ root, home }: { root: string; home: string }) {
   const server = await fauxServer({ ultimateRoot: root, home, userHome: home })
@@ -197,6 +203,100 @@ it('reads recent events newest first as copies, feeds the browser and records no
   ).toEqual([{ extension: 'probe', message: 'Probe broke', level: 'warning' }])
 })
 
+it('starts a reactor after its mark, so it handles neither the older events nor the whole log', async () => {
+  const probe = await start(await project())
+  const host = await probe.host()
+  await probe.land('a1')
+  await probe.land('b2')
+  ;(await probe.host()).react(
+    'marked',
+    [Landed],
+    async (tx: Tx, event: EventRecord<{ sha: string }>) => {
+      ;(await tx.doc(Seen, ROOT)).shas.push(event.data.sha)
+    },
+    { from: { after: Landed } },
+  )
+  await probe.land('c3')
+  await until(async () => (await probe.read(Seen)).length === 1)
+  await probe.land('d4')
+  await until(async () => (await probe.read(Seen)).length === 2)
+  expect(await probe.read(Seen)).toEqual(['c3', 'd4'])
+  void host
+})
+
+it('starts a reactor after its mark and handles the newer events the log already holds', async () => {
+  const probe = await start(await project())
+  const host = await probe.host()
+  await probe.land('a1')
+  await probe.server.harness.commit((tx) => host.emit(tx, Branched, { id: 7 }), context)
+  await probe.land('b2')
+  ;(await probe.host()).react(
+    'pending',
+    [Landed],
+    async (tx: Tx, event: EventRecord<{ sha: string }>) => {
+      ;(await tx.doc(Seen, ROOT)).shas.push(event.data.sha)
+    },
+    { from: { after: Branched } },
+  )
+  // The mark is the branched event: the landing after it is still pending, the one before it is not.
+  await until(async () => (await probe.read(Seen)).length === 1)
+  expect(await probe.read(Seen)).toEqual(['b2'])
+  await probe.land('c3')
+  await until(async () => (await probe.read(Seen)).length === 2)
+  expect(await probe.read(Seen)).toEqual(['b2', 'c3'])
+})
+
+it('starts a reactor after the newest event with `now`, so past events are not handled', async () => {
+  const probe = await start(await project())
+  await probe.land('a1')
+  await probe.land('b2')
+  ;(await probe.host()).react(
+    'fresh',
+    [Landed],
+    async (tx: Tx, event: EventRecord<{ sha: string }>) => {
+      ;(await tx.doc(Seen, ROOT)).shas.push(event.data.sha)
+    },
+    { from: 'now' },
+  )
+  await probe.land('c3')
+  await until(async () => (await probe.read(Seen)).length === 1)
+  expect(await probe.read(Seen)).toEqual(['c3'])
+})
+
+it('starts a reactor after the newest event when the log holds none of its mark', async () => {
+  const probe = await start(await project())
+  await probe.land('a1')
+  // No branched event was ever recorded, so the mark is the newest event, a landing.
+  ;(await probe.host()).react(
+    'unmarked',
+    [Landed],
+    async (tx: Tx, event: EventRecord<{ sha: string }>) => {
+      ;(await tx.doc(Seen, ROOT)).shas.push(event.data.sha)
+    },
+    { from: { after: Branched } },
+  )
+  await probe.land('b2')
+  await until(async () => (await probe.read(Seen)).length === 1)
+  expect(await probe.read(Seen)).toEqual(['b2'])
+})
+
+it('finds a mark further back than one page of the log', async () => {
+  const probe = await start(await project())
+  // A page holds 256 entries: the mark must be found past it, oldest first.
+  for (let index = 0; index < 300; index++) await probe.land(`old${index}`)
+  ;(await probe.host()).react(
+    'paged',
+    [Landed],
+    async (tx: Tx, event: EventRecord<{ sha: string }>) => {
+      ;(await tx.doc(Seen, ROOT)).shas.push(event.data.sha)
+    },
+    { from: { after: Landed } },
+  )
+  await probe.land('newest')
+  await until(async () => (await probe.read(Seen)).length === 1)
+  expect(await probe.read(Seen)).toEqual(['newest'])
+})
+
 it('records a notice raised during facet setup, before storage opens, once it opens', async () => {
   const probe = await start(await project("host.notice('Probe set up without storage')"))
   const host = await probe.host()
@@ -205,6 +305,38 @@ it('records a notice raised during facet setup, before storage opens, once it op
   expect(
     (await host.eventLog.recent({ events: [NoticeEvent] })).map((event) => event.data),
   ).toEqual([{ extension: 'probe', message: 'Probe set up without storage', level: 'warning' }])
+
+  // A second open of the same facets records none of them again.
+  await probe.server.release()
+  await probe.server.go()
+  const again = await probe.host()
+  await again.harness().commit(async (tx) => {
+    ;(await tx.doc(Shipped, ROOT)).shas.push('b2')
+    await again.emit(tx, Landed, { sha: 'b2' })
+  }, context)
+  expect(
+    (await host.eventLog.recent({ events: [NoticeEvent] })).map((event) => event.data),
+  ).toEqual([{ extension: 'probe', message: 'Probe set up without storage', level: 'warning' }])
+})
+
+it('records the manager notice raised during load and a facet notice once, and no toast-only notice', async () => {
+  // Broken user settings: the extension manager reports them while it loads, before storage opens.
+  const probe = await start(await project('', '{ "extensions": '))
+  const host = await probe.host()
+  const notices = () => host.eventLog.recent({ events: [NoticeEvent], limit: 10 })
+  await until(async () => (await notices()).length === 1)
+  const [manager] = await notices()
+  expect(manager.data).toMatchObject({ extension: 'core', level: 'warning' })
+  expect((manager.data as { message: string }).message).toContain('.ultimate/settings.json')
+
+  await probe.call('notice', 'Probe broke')
+  await probe.call('notice', 'Probe broke')
+  await probe.call('toast', 'Toast only')
+  await probe.land('a1')
+  expect((await notices()).map((event) => event.data)).toEqual([
+    { extension: 'probe', message: 'Probe broke', level: 'warning' },
+    expect.objectContaining({ extension: 'core' }),
+  ])
 })
 
 it('leaves the log conversation out of conversation lists but serves it by id', async () => {

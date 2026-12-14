@@ -34,6 +34,7 @@ import { idleNote } from './idle.ts'
 import { quietWatch } from './quiet.ts'
 import { WatchdogApi } from './api.ts'
 import type { ReportedFailure } from './api.ts'
+import { RunFailed } from './refs.ts'
 import type { Failure } from './refs.ts'
 
 /** The delays of a temporary failure's continuations: up to four, after 1, 5, 15 and 30 minutes. */
@@ -320,8 +321,9 @@ export default function watchdog(host: ExtensionHost) {
             ctx,
           )
         } else if (!target) {
-          // Notices are process-local diagnostics, not submissions; a reopened facet retains no old notice.
-          host.notice(content)
+          // Notices are process-local diagnostics, not submissions; a reopened facet retains no old notice. This one is
+          // also the run's Inbox item, and the event below carries that, so the toast records nothing itself.
+          host.notice(content, { record: false })
         } else {
           await target.submit(
             {
@@ -337,9 +339,13 @@ export default function watchdog(host: ExtensionHost) {
         await runtime.commit(async (tx) => {
           const reported = await tx.doc(Reported, ROOT_CONVERSATION_ID)
           // Newest first by when the run failed: reports of older failures can finish later.
-          reported.failures.push({ ...data, at: task.input.until - retryDelay(retries) })
+          const failure = { ...data, at: task.input.until - retryDelay(retries) }
+          reported.failures.push(failure)
           reported.failures.sort((a, b) => b.at - a.at)
           reported.failures.splice(FAILURE_LIMIT)
+          // The Inbox lists the run from this event, in the commit that records the report, so it never waits on a
+          // report that reached no conversation.
+          await host.emit(tx, RunFailed, failure)
           // Reporting ends the watchdog's hold on a subagent's provider failure: its action has given up.
           if (target) {
             const actions = Object.values((await tx.doc(Subagents, target.id)).actions)

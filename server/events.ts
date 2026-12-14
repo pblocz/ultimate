@@ -50,8 +50,12 @@ export interface ReactorStatus {
 }
 
 export interface ReactOptions {
-  /** Where a reactor without a cursor starts: the start of the log (default), or after its newest event. */
-  from?: 'start' | 'now'
+  /**
+   * Where a reactor without a cursor starts: the start of the log (default), after its newest event, or after its newest
+   * event of the kind `after` names. The last one is for a reactor that handles what this run of the process recorded,
+   * such as the notices raised while the extensions load, which start after `ultimate.started`.
+   */
+  from?: 'start' | 'now' | { after: EventToken }
 }
 
 /** What the extension host offers; `react` is facet-scoped and named `<extension>/<name>`. */
@@ -63,7 +67,8 @@ export interface EventHost {
    * started, then each new one, serially per name. Each event commits with the cursor advance in one transaction; a
    * throw rolls both back and the event is retried on the next matching commit or harness open. Runs while the harness
    * is open and the facet installed; a facet reload under the same name continues from the cursor. With `from: 'now'`, a
-   * reactor that has no cursor yet starts after the newest event instead of at the start of the log.
+   * reactor that has no cursor yet starts after the newest event instead of at the start of the log, and with
+   * `from: { after }` after the newest event of that kind (after the newest event when there is none).
    */
   react<T extends EventToken>(
     name: string,
@@ -132,6 +137,23 @@ export async function emit<D extends JsonValue>(tx: Tx, event: EventToken<D>, da
   return emitted
 }
 
+/**
+ * Record notice `message` of `extension` as one `ultimate.notice` event, `core` for the host's own. A failed write only
+ * logs: a notice that raised another would loop.
+ */
+export function recordNotice(
+  harness: () => Harness,
+  extension: string,
+  message: string,
+  level = 'warning',
+) {
+  Promise.resolve()
+    .then(() =>
+      harness().commit((tx) => emit(tx, NoticeEvent, { extension, message, level }), context),
+    )
+    .catch((error: unknown) => console.error('Recording a notice failed:', error))
+}
+
 /** Scan the log after entry `after`, oldest first, until `visit` returns true. */
 async function scan(
   tx: Tx,
@@ -160,7 +182,11 @@ export function eventLog(
   trace: CallTrace['run'],
   keep: CallTrace['keep'] = () => {},
 ) {
-  type Active = { kinds: Set<string>; handler: Reactor<JsonValue>; from: 'start' | 'now' }
+  type Active = {
+    kinds: Set<string>
+    handler: Reactor<JsonValue>
+    from: Exclude<ReactOptions['from'], undefined>
+  }
   const reactors = new Map<
     string,
     {
@@ -172,6 +198,44 @@ export function eventLog(
     }
   >()
 
+  /** The log entry a reactor that must skip the past starts after: the newest one, or the newest of `after`'s kind. */
+  async function mark(
+    tx: Tx,
+    log: ConversationId,
+    from: 'now' | { after: EventToken },
+  ): Promise<number | undefined> {
+    let cursor: Parameters<Tx['scanEntries']>[2]
+    let newest: number | undefined
+    do {
+      const page = await tx.scanEntries({ conversationId: log, order: 'descending' }, 256, cursor)
+      const found =
+        typeof from === 'string'
+          ? page.items[0]
+          : page.items.find((entry) => entry.kind === from.after.kind)
+      if (found) return found.id
+      if (typeof from !== 'string') newest ??= page.items[0]?.id
+      cursor = page.next
+    } while (cursor)
+    // Nothing of that kind was ever recorded: the newest event is the mark, as `now` gives it.
+    return newest
+  }
+
+  /**
+   * Set the cursor of a reactor that skips the past, once, in its own transaction: the events after it stay pending for
+   * the drain, and a handler that fails cannot move the cursor past them. `0` when there is nothing to start after.
+   */
+  async function seed(name: string, from: Exclude<ReactOptions['from'], undefined>) {
+    if (from === 'start') return
+    await harness().commit(async (tx) => {
+      const index = await tx.doc(EventLog, ROOT_CONVERSATION_ID)
+      if (index.cursors[name] !== undefined) return
+      index.cursors[name] =
+        (index.conversation === undefined
+          ? undefined
+          : await mark(tx, index.conversation as ConversationId, from)) ?? 0
+    }, context)
+  }
+
   /** Handle the reactor's next pending event, one per transaction, until none is left or one fails. */
   function drain(name: string) {
     const state = reactors.get(name)!
@@ -180,21 +244,18 @@ export function eventLog(
         const active = state.active
         if (!active) return
         let attempted: number | undefined
+        let again = false
         try {
+          // A cursor that was lost (a restored or deleted document) is seeded in its own commit first, so a handler
+          // that throws rolls back nothing of it and the event is retried rather than skipped by a newer mark.
+          const seen = await harness().snapshot(EventLog, ROOT_CONVERSATION_ID, context)
+          if (seen?.cursors[name] === undefined) await seed(name, active.from)
           const handled = await harness().commit(async (tx) => {
             const index = await tx.doc(EventLog, ROOT_CONVERSATION_ID)
-            if (index.cursors[name] === undefined && active.from === 'now') {
-              // A new reactor that skips the past starts after the newest event, handling none.
-              const newest =
-                index.conversation === undefined
-                  ? undefined
-                  : (
-                      await tx.scanEntries(
-                        { conversationId: index.conversation as ConversationId },
-                        1,
-                      )
-                    ).items[0]
-              index.cursors[name] = newest?.id ?? 0
+            // A cursor that another commit deleted after the seed above: start the next iteration, which seeds it in
+            // its own commit before calling the handler.
+            if (index.cursors[name] === undefined && active.from !== 'start') {
+              again = true
               return false
             }
             if (index.conversation === undefined) return false
@@ -226,6 +287,7 @@ export function eventLog(
             return pending !== undefined
           }, context)
           state.failure = undefined
+          if (again) continue
           if (!handled) return
         } catch (error) {
           // The transaction rolled back the handler's writes and the cursor: the event stays pending.
@@ -242,15 +304,8 @@ export function eventLog(
       return emit(tx, event, data)
     },
     /** Record a notice of `extension` as an event; failures only log, so they cannot raise more notices. */
-    notice(extension: string, message: string) {
-      Promise.resolve()
-        .then(() =>
-          harness().commit(
-            (tx) => emit(tx, NoticeEvent, { extension, message, level: 'warning' }),
-            context,
-          ),
-        )
-        .catch((error: unknown) => console.error('Recording a notice failed:', error))
+    notice(extension: string, message: string, level?: string) {
+      recordNotice(harness, extension, message, level)
     },
     /** A reactor `name` for `events`: `start` on each harness open, `stop` on release and facet disposal. */
     reactor<T extends EventToken>(
@@ -278,6 +333,8 @@ export function eventLog(
           await stop()
           state.active = active
           state.kinds = active.kinds
+          // Where this reactor starts, in its own commit: a first handler that throws must not move it.
+          await seed(name, active.from)
           unsubscribe = onCommit(harness(), (publication) => {
             if (
               publication.changes.some(
