@@ -4,7 +4,7 @@ title: Preview a file when you click its path in a conversation
 status: To refine
 assignee: []
 created_date: '2026-12-05T23:31:41Z'
-updated_date: '2026-12-09T23:57:50Z'
+updated_date: '2026-12-14T00:12:07Z'
 labels:
   - feature
   - ui
@@ -76,4 +76,14 @@ Questions for the user:
 - Did you choose m-3 for this task, or a file-preview milestone that the ledger does not hold? The m-3 file says you chose it over a file-preview milestone, but the task has no milestone and `backlog/milestones` holds m-0 to m-5.
 
 Not checked: the rendered message and chip in the running host, because I opened no UI, so no screenshot. `backlog task list --search` was not run; the similar tasks come from the shared paths only.
+
+Refinement in progress, #203345.
+
+Decision (user): the click targets are (a) a path in an agent's message and (d) the path on a read, write or edit tool card. The user's words: "I was envisioning this as when the agent writes a path. So for example, on the task, right, that it writes a lot of file paths, I would be able to click it and it will open a preview. And this would be only for text files, for now, at least as a first iteration. Now that you mentioned the path on read, write and edit tool, that's probably also a good candidate for this, as we can reuse the same visualization and then I can see the whole file."
+Rejected: a path in the user's own message (b), because the user did not pick it; it needs a change to the core plain-text renderer.
+Rejected: the chip of an attached file (c), because the user did not pick it; it needs a core point in `web/src/components/file-chip.tsx`.
+
+Scope consequence: text files only. Images, PDFs and other binary files are out of this task, and a path to such a file keeps its plain text.
+
+Finding that shapes the work: `coding-tools` is a core-tier extension, so it cannot import the optional preview extension. The path on a tool card reaches the preview through a web extension point that `coding-tools/ui.tsx` owns and the new extension provides, as `web/src/sdk/types.ts` describes for `FileUpload` (core asks, optional `attachments` provides).
 <!-- SECTION:NOTES:END -->
