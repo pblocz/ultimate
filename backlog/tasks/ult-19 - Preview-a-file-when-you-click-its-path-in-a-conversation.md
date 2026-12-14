@@ -4,7 +4,7 @@ title: Preview a file when you click its path in a conversation
 status: In progress
 assignee: []
 created_date: '2026-12-05T23:31:41Z'
-updated_date: '2026-12-14T13:39:08Z'
+updated_date: '2026-12-14T13:44:33Z'
 labels:
   - feature
   - ui
@@ -401,3 +401,29 @@ Five rounds on the same reviewer, each over the new range:
 - `pnpm test extensions/files extensions/coding-tools test/web`: 605 tests pass.
 - The `pnpm test` count in the commit messages of the round that said 604 was that round's count; the tip runs 605.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-14T13:44:33Z
+
+---
+
+Landing audit #215705 checked 7d8c0a4: passed.
+- Criterion 1: met. `extensions/files/test/files.test.ts`, 'resolves a relative path against the conversation folder, and an absolute or ~/ path as written': two roots hold different text at `src/a.ts`, conversation 7 reads `second\n`, and the absolute and `~/` reads return `first\n` and `home\n`. The task notes record the suite passing on the submitted tip.
+- Criterion 2: met. Same file, 'says why it has no text: the file is gone, or its bytes are not text': `{ state: 'missing', path }` for a gone path and for a folder, and `{ state: 'binary', path, size }` for a PNG and for bytes that are not text, each with the path.
+- Criterion 3: met. Same file, 'returns the first 256 KB of a longer text, as cut, with its full size': the text is exactly the first `262_144` characters, the state is `cut` and the size is `CAP + 1000`; a file of exactly the cap is `text`.
+- Criterion 4: met. `extensions/files/test/web/path.test.ts`, 'makes a path-shaped code span a file path, and leaves every other span its code': `web/src/a.ts` draws `data-file-path`, keeps its code element and gets the dotted underline; `application/json` comes back as its own code; a `ULT-19` chip made by another renderer comes back unchanged.
+- Criterion 5: met. Same file, 'shows a file with line numbers, its path, its line count, its size and a copy control': known text `one\ntwo\nthree\n`, path `/repo/src/a.ts`, the numbers 1 to 3, `3 lines`, `1.5 KB` and the control `aria-label="Copy the file"`; it also asserts the panel asked the action for its path.
+- Criterion 6: met. Same file, 'shows one line instead of text when the read has none': `No file at /repo/src/a.ts` with no size and no copy control, and `Not a text file · 482.0 KB` for the binary state.
+- Criterion 7: met. Same file, 'names the full size of a text it cut, and copies only what it shows': the cut note holds `Showing the first 256 KB of 4.6 MB`, the count continues as `1 line+`, and the copy control is named `Copy the preview`.
+- Criterion 8: met. `extensions/coding-tools/test/web/file-header.test.ts`, 'shows the path as a control of its own on the read, write and edit cards', fills the point from extension records as `test/web/points.test.ts` does. For all three cards the control carries `data-preview="/repo/src/a.ts"` while it draws `a.ts`, the tool name and its facts stay, the control never sits inside a toggle, and the second toggle folds the card. 'keeps the header it has today while no extension previews a file' asserts one toggle with the path inside it and no `data-preview`. The real path reaches the click handler in `extensions/files/test/web/preview-control.test.ts`, 'opens the preview of the real path, not of the shortened label'.
+- Criterion 9: met. The task notes record the click on `web/src/app/user-turn.tsx` in an answer opening the dialog with the file's 149 lines and `5.5 KB` at 1440x900 and 390x844 in dark and light, matching `backlog/assets/ult-19/the-preview-dialog.png`; the copy control handed `navigator.clipboard.writeText` 5626 characters that end with the file's last lines, and the page console held 0 messages. The notes also record the user's approval of the preview rounds on the screenshots (messages 2232, 2246 and 2259).
+- Criterion 10: met. The task notes record a read with `offset 1, limit 5` whose path was clicked: the dialog showed the whole 149-line file, including `skillInput` at line 26, outside the card's 5-line excerpt, and the card's `data-state` stayed `open`.
+- Criterion 11: met. The same preview record shows a click on the range `:1-5`, away from the path and the chevron, moving the card from `open` to `closed`, and a second click back to `open`. The later row-height commit `dcf91e023` keeps the range in the folding toggle, and the review checked that row again.
+- Criterion 12: met. The three documents changed in the tip. New `extensions/files/README.md` names the read action, its states, which paths it reads, the content test, the 256 KB cap and the shape rule. `extensions/coding-tools/README.md` says why the three cards draw their own header row, names `coding-tools.file-preview` and states the header they show without a provider. `docs/extensions/core-tier.md` lists `coding-tools.file-preview` among the web points.
+- Criterion 13: met. The task notes hold 'Review, #213057, range 8601a5d8b..af9100723', which ends at the submitted source tip, and the later review round `684373598..af9100723` adds no code finding. Every P0 to P2 finding has a result: the P1 trace finding is `No change: user decision 2243`, the fixes name commits inside the range (`e6e98a92c`, `765704425`, among others), and the last open P2, the test-evidence exception, is `user decision 2262`.
+
+---
+<!-- COMMENTS:END -->
