@@ -4,7 +4,7 @@ title: Preview a file when you click its path in a conversation
 status: To refine
 assignee: []
 created_date: '2026-12-05T23:31:41Z'
-updated_date: '2026-12-14T00:12:07Z'
+updated_date: '2026-12-14T00:25:41Z'
 labels:
   - feature
   - ui
@@ -86,4 +86,12 @@ Rejected: the chip of an attached file (c), because the user did not pick it; it
 Scope consequence: text files only. Images, PDFs and other binary files are out of this task, and a path to such a file keeps its plain text.
 
 Finding that shapes the work: `coding-tools` is a core-tier extension, so it cannot import the optional preview extension. The path on a tool card reaches the preview through a web extension point that `coding-tools/ui.tsx` owns and the new extension provides, as `web/src/sdk/types.ts` describes for `FileUpload` (core asks, optional `attachments` provides).
+
+Refinement in progress, #203345.
+
+Decision (user): the preview opens in a dialog over the conversation, not in a tab of the right panel. The user picked option A of the mock `/home/node/refine/ult-19/where-the-preview-opens.png` (before approval; it goes to `backlog/assets/ult-19/` after). Rejected: a tab in the right panel, because the user wanted to see the whole file, and the panel is about 330 px wide.
+
+Finding that changes the build: the row of a tool card is one toggle button (`ToolTrigger` in `web/src/components/ai/tool.tsx`), and a button cannot hold another button. So `ToolHeader` gains a `titleControl` prop that sits beside the toggle in the row; the card's tool renderers pass the path as that control. The click on the path must not fold or unfold the card.
+
+Draft of the task: `/home/node/refine/ult-19/draft.md`.
 <!-- SECTION:NOTES:END -->
