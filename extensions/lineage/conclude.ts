@@ -1,7 +1,7 @@
 import { bool, obj, opt, str } from '@earendil-works/pi-schema'
 import { defineTool, GenerationTask } from '@earendil-works/pi-durable'
 import { ConversationsApi } from '@ultimate/ext/conversations/api.ts'
-import { Branch, LineageApi } from '@ultimate/ext/lineage/api.ts'
+import { Branch, LineageApi } from './api.ts'
 import { MessagesApi, Started } from '@ultimate/ext/messages/api.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 

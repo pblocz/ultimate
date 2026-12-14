@@ -1,6 +1,6 @@
 /**
  * The `startBranch` action's shape, read on the extension harness: where the branch forks, the title it is given, the
- * starter the `coding-workflow.branch-starter` point names, and the start it refuses.
+ * starter the `lineage.branch-starter` point names, and the start it refuses.
  *
  * `workspaces` is off in this file, so the start writes no checkout and runs no Git command: where a branch runs is
  * `extensions/workspaces/test/`, and a start that requires a worktree fails here for the reason that has no provider.
@@ -14,6 +14,7 @@ import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { ConversationId, EntryRecord } from '@earendil-works/pi-durable'
 import { afterAll, expect, it } from 'vitest'
 import { Branch } from '@ultimate/ext/lineage/api.ts'
+import { userActions } from '../server.ts'
 import { Started } from '@ultimate/ext/messages/api.ts'
 import { Standing } from '@ultimate/ext/subagents/api.ts'
 import { context } from '@ultimate/server/harness.ts'
@@ -70,7 +71,7 @@ async function openHarness(): Promise<Fixture> {
   )
   const call = (args: Record<string, unknown>) =>
     server.extensions.invoke(
-      'coding-workflow',
+      'lineage',
       'startBranch',
       args as JsonValue,
       // The fixture stands in for the browser: an action that never aborts.
@@ -180,4 +181,8 @@ it('refuses a title and an isolation flag that are not what they say, starting n
     'Expected isolated to be true or false',
   )
   expect(await conversations(opened)).toBe(before)
+})
+
+it('offers the start to the user alone: agents have the `branch` tool', () => {
+  expect(userActions).toEqual(['startBranch', 'forget'])
 })

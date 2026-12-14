@@ -98,7 +98,7 @@ If the branch is ahead after the pull, Sync runs `git -c push.default=simple pus
 its Git error on the row.
 
 If the pull fails, a dialog shows Git's error. **Not now** closes the dialog. **Start a branch** starts a
-coordinator branch through the coding workflow's `startBranch` action, in a worktree of that repository, with the
+coordinator branch through `lineage`'s `startBranch` action, in a worktree of that repository, with the
 merge prompt as its first input. The coordinator can merge the upstream there and ask the user about conflicts. When
 no worktree can be made, the start refuses, leaves no branch behind, and the dialog shows its reason. A checkout whose
 preparation fails after that is the branch's own error, which it retries on its next call.

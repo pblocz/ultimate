@@ -146,6 +146,8 @@ vi.mock('@/sdk', async () => ({
   Header: ({ children }: { children: ReactNode }) => children,
   StatusLine: () => null,
   defineWebExtension: (extension: unknown) => extension,
+  // The point a contract file declares at load; no test renders it.
+  definePoint: (point: string) => ({ point }),
   errorMessage: (error: unknown) =>
     error instanceof Error
       ? error.message
@@ -805,6 +807,10 @@ it('sends the agreed request: the task text, its ID as the task setting, the sho
   button('Start').onClick()
   await settled()
   expect(calls().filter(([ref]) => ref.name === 'startBranch')).toHaveLength(1)
+  // The dialog starts the branch through its one owner.
+  expect(calls().find(([ref]) => ref.name === 'startBranch')![0]).toMatchObject({
+    extension: 'lineage',
+  })
   expect(startCalls()[0]).toEqual({
     text: `Start work on ledger task ${refine.id}.`,
     settings: { task: refine.id },

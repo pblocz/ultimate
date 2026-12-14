@@ -4,14 +4,27 @@
  * conversation 1 and outlives every branch.
  */
 import type { Context } from '@earendil-works/chord/context'
+import type { JsonValue } from '@earendil-works/chord/json'
 import { defineDoc } from '@earendil-works/pi-durable'
-import type { Tx } from '@earendil-works/pi-durable'
+import type { ConversationId, TaskId, Tx } from '@earendil-works/pi-durable'
+import type { ModelThinkingLevel } from '@earendil-works/pi-ai'
 import { defineApi } from '@ultimate/shared/extension-api.ts'
 import type { MemoryItem } from './refs.ts'
-import type { BranchInput, leaveNote, startBranch } from './server.ts'
+import type { BranchInput, forkBranch, leaveNote, startBranch } from './server.ts'
 
-/** A branch's source and prompt, written in its forking commit; absent on conversations made otherwise. */
-export type BranchState = { from: number; at: number; intent: string }
+/**
+ * Where a branch runs: its own checkout, or the shared folder and the reason it has none. `folder` names the folder it
+ * works in when that is not the project root: relative to the project root, absolute outside it.
+ */
+export type BranchMode = ({ isolated: true } | { isolated: false; reason?: string }) & {
+  folder?: string
+}
+
+/**
+ * A branch's source and prompt, written in its forking commit; absent on conversations made otherwise. `mode` is where
+ * it started, recorded in the same commit: a retried start reads it instead of asking the checkout it runs in.
+ */
+export type BranchState = { from: number; at: number; intent: string; mode?: BranchMode }
 /**
  * A branch's origin and prompt, written in its forking commit; absent on conversations made otherwise. Read it to tell
  * a lineage branch from other conversations, before its first run.
@@ -38,7 +51,12 @@ export type LandingMemory = {
 }
 export type LineageService = {
   /** Start a branch from conversation `input.from` with its prompt as first input; returns the new conversation id. */
-  branch: (input: BranchInput, ctx: Context) => ReturnType<typeof startBranch>
+  branch: (input: BranchInput, ctx: Context) => ReturnType<typeof forkBranch>
+  /**
+   * The one start behind the `branch` tool and `startBranch`: a new coordinator branch with `text` as its prompt, in the
+   * folder, on the model and with the settings that `input` asks for. Returns its id and where it runs.
+   */
+  start: (input: BranchStart, ctx: Context) => ReturnType<typeof startBranch>
   /** Leave `text` in conversation `to` for its next turn, without waking it. */
   leaveNote: (
     to: number,
@@ -55,7 +73,97 @@ export type LineageService = {
    */
   landingMemory: (input: LandingMemory, tx: Tx) => Promise<void>
 }
-export { Branched } from './refs.ts'
+export { BranchStarted, Branched, BranchQuestionAsked, BranchQuestionResolved } from './refs.ts'
 
-/** Branches and notes. Use `need` when required, `want` when optional. */
+/** A start's inputs, from the `branch` tool or the `startBranch` action; each is checked before the fork. */
+export type BranchStart = {
+  /** The conversation the branch forks, and the one recorded as its starter unless `starter` names another. */
+  from: number
+  /** What the branch should do: its prompt, its intent, and the fallback for its title. */
+  text: string
+  /** One short line naming the branch until its summary renames it; without it, the prompt's first 80 characters. */
+  title?: string
+  /** A model family the coordinator runs on instead of its own. */
+  family?: string
+  /** The thinking level the branch runs on; its coordinator's model must support it. */
+  thinkingLevel?: ModelThinkingLevel
+  /** The folder the branch works in, as `branch` takes it: relative to the project root, else absolute. */
+  path?: string
+  /** A worktree (`true`) or the shared folder (`false`); without it the coordinator definition decides. */
+  isolated?: boolean
+  /** The conversation recorded as the branch's starter; without it, the `branch-starter` point names one. */
+  starter?: number
+  /** The entry to fork at; without it, `from`'s newest entry. */
+  at?: number
+  /** Branch settings, by key, as the call gave them: each registered entry parses its value before the fork. */
+  settings?: JsonValue
+  /**
+   * The values this call already parsed, when the caller can keep them: a rerun of an interrupted call parses no key
+   * twice, so a `parse` that reads external state keeps the value it read, and a refusal is not asked again.
+   */
+  memo?: {
+    read(): Promise<Record<string, JsonValue> | undefined>
+    write(parsed: Record<string, JsonValue>): Promise<void>
+  }
+  /** `false`: no prompt task for the branch, because the caller sends the prompt as its own first input. */
+  deliver?: false
+  /** The call that asks, so a second run of it finds the branch the first made. */
+  receipt?: { taskId: TaskId; callId: string }
+}
+
+/** Where a start put the branch: its id, and where it runs when its document records an isolation outcome. */
+export type BranchStartResult = { id: ConversationId; mode?: BranchMode }
+
+/**
+ * One optional branch setting: `branch {settings: {[key]: value}}` and `startBranch` take it. `parse` runs once for
+ * each call, before the fork and outside its transaction: it returns the value to record, or throws and the call fails
+ * with its message and writes nothing. `apply` runs in the forking transaction after the record; a throw rolls back
+ * the whole start. `apply` runs after the fork's first table write, so it can only use documents and `emit`: a table
+ * read throws. `parse` can read external state. Put writes to external state in a `host.react` reactor on
+ * `BranchStarted`, after the fork commits. Do not make those writes in `parse` or `apply`.
+ */
+export type BranchSetting = {
+  /** The key in `settings`, unique among the registered entries. */
+  key: string
+  /** What the value means, one line: the `settings` parameter of `branch` shows it as `<key>: <text>`. */
+  text: string
+  /** Check `value` from the call and return the value to record; throw to refuse it. */
+  parse(value: JsonValue, ctx: Context): Promise<JsonValue>
+  /** Write to new branch `id`'s documents in its forking transaction, after `parsed` is recorded. */
+  apply?(tx: Tx, id: ConversationId, parsed: JsonValue, ctx: Context): Promise<void>
+}
+
+export type BranchSettingsService = {
+  /**
+   * Offer `entry` to every branch start until the returned remover runs. Call it in `host.onOpen` and the remover in
+   * `host.onClose`. Throws when its key is already registered. A remover called after `lineage` released its list does
+   * nothing.
+   */
+  register(entry: BranchSetting): () => void
+}
+/** Register branch settings; `lineage` provides it. `want` it: the extension is optional. */
+export const BranchSettings = defineApi<BranchSettingsService>()('lineage.branch-settings')
+
+/** The settings a branch started with, by key, as each entry's `parse` returned them; empty without settings. */
+export const BranchSettingsDoc = defineDoc<Record<string, JsonValue>>({
+  kind: 'coding-workflow.settings',
+  checkpointWhen: () => false,
+  version: 1,
+  scope: 'conversation',
+  history: 'latest',
+  fork: 'initial',
+  initial: () => ({}),
+})
+
+export type BranchStarterService = {
+  /**
+   * The conversation recorded as the starter of a branch that `startBranch` starts without `starter`, or undefined for
+   * none. Runs in the forking transaction after its first table write: read only documents, and open no conversation.
+   */
+  starter(tx: Tx): Promise<number | undefined>
+}
+/** Name the starter of a branch started without one; `supercoordinator` provides it. `want` it: it is optional. */
+export const BranchStarter = defineApi<BranchStarterService>()('lineage.branch-starter')
+
+/** Branches, their starts and notes. Use `need` when required, `want` when optional. */
 export const LineageApi = defineApi<LineageService>()('lineage')

@@ -25,13 +25,12 @@ The same separation applies to channels. A channel owns how it receives and deli
 
 The optional extensions sit in two flows. The agentic flow is how agents work together: conversations, delegation, branches, messages, questions, memory, the standing agent, automations and the watchdog. The coding flow is how agents change code: Git checkouts and landings (`workspaces`), the user's repositories (`project-git`), the ledger (`backlog`) and coding practice (`coding-workflow`).
 
-The coding flow depends on the agentic flow. The agentic flow never depends on the coding flow. This rule keeps branches, messages and memory available in a project without Git. If an agentic extension needs a coding contribution, it declares an extension point, and the coding extension fills it. For example, `lineage` asks for isolation through `ultimate.persona-application`, and `workspaces` fills that point.
+The coding flow depends on the agentic flow. The agentic flow never depends on the coding flow. This rule keeps branches, messages and memory available in a project without Git. If an agentic extension needs a coding contribution, it declares an extension point, and the coding extension fills it. For example, `lineage` owns the branch start and asks for isolation through `ultimate.persona-application`, and `workspaces` fills that point. `supercoordinator` imports `lineage`'s contract for the branch starter and for the branch question events, inside the agentic flow.
 
 Each extension has one concern. If an extension holds two concerns, move one of them to its own owner. If two extensions hold the same concern, fuse them.
 
 Current exceptions, removed by [ULT-116](../../backlog/tasks/ult-116%20-%20Give-each-extension-one-concern-split-the-agentic-flow-from-the-coding-flow.md):
 
-- `supercoordinator` imports `BranchStarter` from `coding-workflow` (ULT-116.3).
 - `watchdog` reads the lander queue and the `workspaces.branches` point (ULT-116.4).
 
 One optional extension may still call another's contract without depending on the extension. `workspaces` owns the landing

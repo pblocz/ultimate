@@ -37,16 +37,21 @@ import codingWorkflow from '@ultimate/ext/coding-workflow/server.ts'
 import codemode from '@ultimate/ext/codemode/server.ts'
 import { subscribeToBranchQuestions } from '@ultimate/ext/supercoordinator/questions.ts'
 import { notice } from '@ultimate/ext/supercoordinator/notice.ts'
-import { BranchQuestionAsked, BranchQuestionResolved } from '@ultimate/shared/branch-questions.ts'
+import { BranchQuestionAsked, BranchQuestionResolved } from '@ultimate/ext/lineage/api.ts'
+import { posted } from '@ultimate/ext/lineage/posted.ts'
+import { branchTool } from '@ultimate/ext/lineage/branch.ts'
+import { concludeTool } from '@ultimate/ext/lineage/conclude.ts'
 import pauseExtension, { actions as pauseActions } from '@ultimate/ext/pause/server.ts'
-import { Messages, MessageSent, Started } from '../api.ts'
+import { Messages, MessagesApi, MessageSent, Started } from '../api.ts'
 import { askUserTool } from '../ask-user.ts'
 import { checkQuestions } from '../questions.ts'
 import { UserInputEvent } from '@ultimate/shared/events.ts'
-import type { MessagesService } from '../api.ts'
+import type { MessagesPostedService, MessagesService } from '../api.ts'
+import { MessagesPosted } from '../api.ts'
 import type { Question } from '../refs.ts'
-import { BranchReceipts, startBranch } from '@ultimate/ext/lineage/server.ts'
+import { BranchReceipts, forkBranch, startBranch } from '@ultimate/ext/lineage/server.ts'
 import type { BranchInput } from '@ultimate/ext/lineage/server.ts'
+import type { BranchStart } from '@ultimate/ext/lineage/api.ts'
 import { Branch } from '@ultimate/ext/lineage/api.ts'
 import { Standing, Subagents } from '@ultimate/ext/subagents/api.ts'
 import { Workspaces } from '@ultimate/ext/workspaces/workspaces.ts'
@@ -87,6 +92,8 @@ async function fixture(
     gate: ReturnType<typeof gate>
     afterMemo: boolean
     entered: boolean
+    /** Wait at the message admission instead of at a tool's memo: the seam a branch's fork leaves before its message. */
+    atDispatch?: boolean
     taskId?: TaskId
     /** Only this conversation's calls wait at the gate. */
     conversation?: () => number
@@ -102,7 +109,7 @@ async function fixture(
   await mkdir(join(home, 'agents'), { recursive: true })
   await writeFile(
     join(home, 'agents/coordinator.md'),
-    await readFile(resolve('extensions/coding-workflow/agents/coordinator.md'), 'utf8'),
+    await readFile(resolve('extensions/lineage/agents/coordinator.md'), 'utf8'),
   )
   const prepared = await prepareHarness({
     home,
@@ -155,7 +162,8 @@ async function fixture(
               }
             : name === 'lineage'
               ? {
-                  branch: (input: BranchInput, ctx: Context) => startBranch(host, input, ctx),
+                  branch: (input: BranchInput, ctx: Context) => forkBranch(host, input, ctx),
+                  start: (input: BranchStart, ctx: Context) => startBranch(host, input, ctx),
                 }
               : undefined
   const host = {
@@ -187,6 +195,23 @@ async function fixture(
     doc: (_kind: string) => undefined,
   } as unknown as ExtensionHost
   let backend = messagesExtension(host)
+  // The facts about each posted message come from lineage in the app; a system card reaches nobody.
+  provided.set(MessagesPosted.name, {
+    posted: (...args: Parameters<MessagesPostedService['posted']>) => posted(host, ...args),
+  })
+  if (sendGate?.atDispatch) {
+    const real = service
+    // A branch's fork commits before its message: a pause here is the crash the replay tests of this file check.
+    provided.set(MessagesApi.name, {
+      ...real,
+      dispatch: async (...args: Parameters<MessagesService['dispatch']>) => {
+        sendGate.taskId = args[3]?.taskId
+        sendGate.entered = true
+        await awaitWithContext(sendGate.gate.promise, args[2])
+        return real.dispatch(...args)
+      },
+    })
+  }
   const workflowBackend = workflow ? codingWorkflow(host) : undefined
   if (subscriber) {
     subscribeToBranchQuestions(host)
@@ -198,10 +223,11 @@ async function fixture(
     )
   }
   const gateTools = (extension: typeof backend): typeof backend => {
-    if (!sendGate) return extension
+    // The coding workflow provides no tool: the branch tools come from lineage.
+    if (!sendGate || !extension.tools) return extension
     return {
       ...extension,
-      tools: extension.tools!.map((tool) => ({
+      tools: extension.tools.map((tool) => ({
         ...tool,
         execute: (...[input, api, ctx]: Parameters<typeof tool.execute>) =>
           tool.execute(
@@ -233,6 +259,14 @@ async function fixture(
   backend = gateTools(backend)
   if (workflowBackend) prepared.registry.install(gateTools(workflowBackend))
   if (withCodemode) prepared.registry.install(codemode(host))
+  // The two tools a branch needs come from lineage: `branch` starts one, `conclude` ends it. Its service is the stub
+  // above, so these files check the messages beside a branch, not the branch start.
+  prepared.registry.install(
+    defineExtension({
+      name: 'lineage',
+      tools: [branchTool(host), concludeTool(host)],
+    }),
+  )
   prepared.registry.install(
     replyGate
       ? {
@@ -1783,70 +1817,68 @@ it('replays interrupted sends once, both before and after memoizing the message 
     expect(JSON.stringify(result)).toContain('Message 1 sent.')
   }
 })
-it.each([false, true])(
-  'replays a branch interrupted around memoization (afterMemo: %s)',
-  async (afterMemo) => {
-    const pause = {
-      gate: gate(),
-      afterMemo,
-      entered: false,
-      taskId: undefined as TaskId | undefined,
-    }
-    const f = await fixture(undefined, pause)
-    const tool = (await f.opened.root.agent(context)).deferred.find(
-      (candidate) => candidate.name === 'branch',
-    )!
-    await f.opened.harness.commit(async (tx) => {
-      await configure(tx, f.opened.root.id, { modelTools: { add: [tool] } })
-    }, context)
-    await f.opened.root.submit(
-      {
-        type: 'input',
-        content: 'BRANCH ' + JSON.stringify({ prompt: 'Explore durably', isolated: false }),
-      },
+it('replays a branch interrupted between its fork and its first message', async () => {
+  const pause = {
+    gate: gate(),
+    afterMemo: false,
+    entered: false,
+    atDispatch: true,
+    taskId: undefined as TaskId | undefined,
+  }
+  const f = await fixture(undefined, pause)
+  const tool = (await f.opened.root.agent(context)).deferred.find(
+    (candidate) => candidate.name === 'branch',
+  )!
+  await f.opened.harness.commit(async (tx) => {
+    await configure(tx, f.opened.root.id, { modelTools: { add: [tool] } })
+  }, context)
+  await f.opened.root.submit(
+    {
+      type: 'input',
+      content: 'BRANCH ' + JSON.stringify({ prompt: 'Explore durably', isolated: false }),
+    },
+    context,
+  )
+  await until(() => pause.entered || f.observed.length > 1)
+  expect(f.observed).toEqual([expect.stringContaining('BRANCH ')])
+  expect(pause.entered).toBe(true)
+  const branches = async () => {
+    const conversations = await f.opened.harness.commit(
+      (tx) => tx.scanConversations({}, 100),
       context,
     )
-    await until(() => pause.entered || f.observed.length > 1)
-    expect(f.observed).toEqual([expect.stringContaining('BRANCH ')])
-    expect(pause.entered).toBe(true)
-    const branches = async () => {
-      const conversations = await f.opened.harness.commit(
-        (tx) => tx.scanConversations({}, 100),
-        context,
+    const ids = []
+    for (const conversation of conversations.items) {
+      if (
+        (await f.opened.harness.snapshot(Branch, conversation.id, context))?.branch?.intent ===
+        'Explore durably'
       )
-      const ids = []
-      for (const conversation of conversations.items) {
-        if (
-          (await f.opened.harness.snapshot(Branch, conversation.id, context))?.branch?.intent ===
-          'Explore durably'
-        )
-          ids.push(conversation.id)
-      }
-      return ids
+        ids.push(conversation.id)
     }
-    const created = await branches()
-    expect(created).toHaveLength(1)
-    expect(pause.taskId).toBeDefined()
-    const receipt = await f.opened.harness.snapshot(BranchReceipts, pause.taskId!, context)
-    expect(Object.values(receipt!.branches)).toEqual(created)
-    expect((await f.log())?.messages ?? []).toHaveLength(0)
-    await f.opened.close()
-    await f.open()
-    pause.gate.release()
-    await placed(f, created[0], 1)
-    expect(await branches()).toEqual(created)
-    await f.opened.root.waitForIdle(context)
-    expect(await f.opened.harness.snapshot(BranchReceipts, pause.taskId!, context)).toBeUndefined()
-    expect((await f.log())!.messages.filter((message) => message.to === created[0])).toMatchObject([
-      { from: 1, text: 'Explore durably' },
-    ])
-    expect(
-      (await f.log())!.messages.filter(
-        (message) => message.from === created[0] && message.re !== undefined,
-      ),
-    ).toHaveLength(0)
-  },
-)
+    return ids
+  }
+  const created = await branches()
+  expect(created).toHaveLength(1)
+  expect(pause.taskId).toBeDefined()
+  const receipt = await f.opened.harness.snapshot(BranchReceipts, pause.taskId!, context)
+  expect(Object.values(receipt!.branches)).toEqual(created)
+  expect((await f.log())?.messages ?? []).toHaveLength(0)
+  await f.opened.close()
+  await f.open()
+  pause.gate.release()
+  await placed(f, created[0], 1)
+  expect(await branches()).toEqual(created)
+  await f.opened.root.waitForIdle(context)
+  expect(await f.opened.harness.snapshot(BranchReceipts, pause.taskId!, context)).toBeUndefined()
+  expect((await f.log())!.messages.filter((message) => message.to === created[0])).toMatchObject([
+    { from: 1, text: 'Explore durably' },
+  ])
+  expect(
+    (await f.log())!.messages.filter(
+      (message) => message.from === created[0] && message.re !== undefined,
+    ),
+  ).toHaveLength(0)
+})
 const png = (n: number) => ({
   type: 'image' as const,
   mimeType: 'image/png',

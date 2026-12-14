@@ -28,7 +28,7 @@ import type { LanderEntry, LanderStep, WorkspaceIndex } from '../../types.ts'
 import { createLander, landerCheckout, landerPath } from '../../lander.ts'
 import { Branches, CheckRan, SubmissionFailed, SubmissionLanded, WorkspacesApi } from '../../api.ts'
 import type { LandingGateContext, LandingGateVerdict } from '../../api.ts'
-import lineage, { leaveNote, startBranch } from '@ultimate/ext/lineage/server.ts'
+import lineage, { forkBranch, leaveNote } from '@ultimate/ext/lineage/server.ts'
 import { Branch, LineageApi } from '@ultimate/ext/lineage/api.ts'
 import {
   default as conversationsExtension,
@@ -183,6 +183,7 @@ async function fixture(
   if (messagesEnabled) {
     prepared.registry.install(messagesExtension(host))
     prepared.registry.install(codingWorkflow(host))
+    prepared.registry.install(lineage(host))
   }
   prepared.registry.install(workspaceExtension(host))
   prepared.registry.install(self(host))
@@ -2922,7 +2923,7 @@ it.concurrent('starts an isolated branch of a tally whose first request sees its
   // Its prompt task delivers the first input.
   f.prepared.registry.install(lineage(f.host))
   await seedHead(f.opened.harness)
-  const { id } = await startBranch(
+  const { id } = await forkBranch(
     f.host,
     {
       from: ROOT_CONVERSATION_ID,

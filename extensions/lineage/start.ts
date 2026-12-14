@@ -6,20 +6,11 @@ import type { ConversationId } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { implementAction } from '@ultimate/lib/actions.ts'
 import { definitionFamily } from '@ultimate/lib/agents.ts'
-import { LineageApi } from '@ultimate/ext/lineage/api.ts'
 import { MessagesApi } from '@ultimate/ext/messages/api.ts'
-import { BranchStarter } from './api.ts'
-import {
-  branchFolder,
-  branchFolders,
-  branchRequirement,
-  configureCoordinator,
-  coordinatorOf,
-  givenSettings,
-} from './branch.ts'
+import { LineageApi } from './api.ts'
+import { branchFolders, coordinatorOf, givenSettings } from './branch.ts'
 import { BranchDefaultsAction, BranchFoldersAction, StartBranchAction } from './refs.ts'
 import type { BranchChoices } from './refs.ts'
-import { parseSettings, recordSettings } from './settings.ts'
 import type { Settings } from './settings.ts'
 
 /** The choices in `args`, checked: each absent or a nonempty string. */
@@ -88,34 +79,18 @@ export const actions = {
     if (isolated !== undefined && typeof isolated !== 'boolean')
       throw new Error('Expected isolated to be true or false')
     const starter = await starterFor(host, given.starter)
-    // A branch the user starts forks the conversation it names as its starter, else the project's keeper.
-    const from = starter ?? ROOT_CONVERSATION_ID
-    const resolved = await coordinatorOf(host, from, context, choices(args))
-    const { model, thinkingLevel } = resolved.change
-    // A folder that is missing or not allowed fails here, before the fork, with the `branch` tool's text.
-    const { cwd } = await branchFolder(host, path ?? undefined)
-    const requirement = branchRequirement(isolated, resolved.coordinator)
     const asked = givenSettings(settings as Settings | undefined)
-    const parsed = asked && (await parseSettings(host, asked, context))
-    // The forking commit makes it a coordinator, gives it its isolation through the persona point, and schedules its
-    // first input. Without `starter`, the branch's starter is the one the optional point names in that commit.
-    const { id } = await host.need(LineageApi).branch(
+    // A branch the user starts forks the conversation it names as its starter, else the project's keeper.
+    const { id } = await host.need(LineageApi).start(
       {
-        from,
-        prompt: text,
-        cwd,
+        from: starter ?? ROOT_CONVERSATION_ID,
+        text,
+        ...(starter === undefined ? {} : { starter }),
         ...(title ? { title } : {}),
-        ...(model ? { model } : {}),
-        ...(thinkingLevel ? { thinkingLevel } : {}),
-        setup: async (tx, forked) => {
-          const by = starter ?? (await host.want(BranchStarter)?.starter(tx))
-          await configureCoordinator(host, tx, forked, resolved, by, {
-            requirement,
-            cwd,
-            ctx: context,
-          })
-          if (parsed) await recordSettings(host, tx, forked, parsed, context)
-        },
+        ...(path == null ? {} : { path }),
+        ...(isolated === undefined ? {} : { isolated }),
+        ...choices(args),
+        ...(asked ? { settings: asked } : {}),
       },
       context,
     )

@@ -9,7 +9,7 @@ import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
 import type { ConversationId } from '@earendil-works/pi-durable'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import { context } from '@ultimate/server/harness.ts'
-import { BranchSettingsDoc } from '@ultimate/ext/coding-workflow/api.ts'
+import { BranchSettingsDoc } from '@ultimate/ext/lineage/api.ts'
 import { fauxServer, post, seedHead, sourceCopy, temp } from '@ultimate/test/helpers.ts'
 
 let ultimateRoot: string
@@ -27,7 +27,7 @@ afterEach(async () => {
  * memo of the branch's id would: the first run's id and mode memos are lost.
  */
 const probe = `import { defineExtension } from '@earendil-works/pi-durable'
-import { BranchSettings, BranchStarted } from '@ultimate/ext/coding-workflow/api.ts'
+import { BranchSettings, BranchStarted } from '@ultimate/ext/lineage/api.ts'
 
 let parses = 0
 export default function settingsProbe(host) {
@@ -159,7 +159,7 @@ async function fixture() {
     settingsOf: (id: number) =>
       server.harness.snapshot(BranchSettingsDoc, id as ConversationId, context),
     startBranch: (args: unknown) =>
-      post(server, '/api/extensions/coding-workflow/actions/startBranch', {
+      post(server, '/api/extensions/lineage/actions/startBranch', {
         args,
         conversationId: ultimate,
       }),

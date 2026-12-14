@@ -111,6 +111,8 @@ vi.mock('@/sdk', async () => ({
   Header: ({ children }: { children: ReactNode }) => children,
   StatusLine: () => null,
   defineWebExtension: (extension: unknown) => extension,
+  // The point a contract file declares at load; no test renders it.
+  definePoint: (point: string) => ({ point }),
   errorMessage: (error: unknown) => String((error as { message?: string })?.message ?? error),
   getState: () => ({ ui: { surface: { id: 'backlog' } }, requested: 1 }),
   // The reads answer at once, so the view has its tasks from the first render.

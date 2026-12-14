@@ -5,30 +5,22 @@ messages, and schedules continue to work when this extension is absent.
 
 ## What it owns
 
-- The `branch` and `conclude` tools and coordinator selection. `conclude {text?, wake?}` ends a branch's turn and stops its work, including subagents, reporters, and previews. Text goes to the starter as a passive note unless `wake: true`. A branch with no starter concludes the same way, and its text goes nowhere. A later input resumes the branch. To follow up on a concluded branch's work, the starter messages it instead of starting a new branch.
-- The `board.route` drain. It finishes old pending tasks without sending text.
-- The branch question events in `shared/branch-questions.ts`. They carry IDs and an outcome, not text.
+- The coding rules a branch reads: the `coding_workflow` section, and the `conduct.ts` principles that the
+  conversations around a branch keep ([Prompt and skills](#prompt-and-skills)).
+- The bundled `worker`, `designer` and `reviewer` definitions in `agents/`. The `coordinator` definition and the
+  `branch-work` skill belong to `lineage`.
 - The `workspaces.branches` extension point that the Lander uses.
-- The `coding-workflow.branch-settings` point, the branch's settings document and the `coding-workflow.branch-started`
-  event ([Branch settings](#branch-settings)).
-- The optional `coding-workflow.branch-starter` point (`BranchStarter` in `api.ts`), which names the starter of a branch
-  that `startBranch` starts without one ([Branches without a starter](#branches-without-a-starter)).
+- The `messages.workflow` point: the conversation that settles the user's questions for them, the branch lines of the
+  agent instructions, and the instructions a conversation that sees every question gets. Its `posted` method is
+  `messages.posted` now, which `lineage` fills ([Branch question events](../lineage/README.md#events)).
 - Permission for the coordinator to settle questions for the user. It reads the role through `SubagentsApi.coordinator`.
-- The bundled `coordinator`, `worker`, `designer`, and `reviewer` definitions in `agents/`.
-- The Branch composer mode (`branchmode.tsx`): in the standing coordinator's own composer, the core's mode switch offers
-  Branch after Normal and Thread. `branchFolders` lists the project root and the existing folders from `folders`.
-  If another folder is available, the toolbar shows a drop-down with Project root selected by default.
-  If the list fails, the drop-down shows the error and Send uses the project root.
-  Enter calls the user-only `startBranch {text, starter, path?, family?, thinkingLevel?, settings?}` (`start.ts`) with
-  the coordinator's conversation as `starter`. It passes `path` only for a folder other than the project root.
-  The action forks the conversation that the call names as `starter`, else conversation 1, as the `branch` tool forks
-  its caller (`coordinatorOf`, `configureCoordinator` in `branch.ts`). It configures the branch in the forking commit
-  through lineage's `setup`, with the text as the user's own first input, and answers once that input is admitted;
-  the composer then opens it. The branch records its starter as `Started.by`, and that starter hears the branch's
-  questions and landing. While Branch is chosen, the model
-  and thinking controls show what `branchDefaults` resolves (the coordinator's family, or the one chosen) and change it
-  for that draft only, through models' `ModelTargetPoint`; @ultimate's own settings stay as they are.
-  `startBranch` and `branchDefaults` do not read the call's conversation: the browser sends one with every call.
+- The `board.route` drain. It finishes old pending tasks without sending text.
+- The Branch composer mode (`branchmode.tsx`), which draws the mode and calls `lineage`'s actions to start the branch.
+
+The branch start itself, its coordinator, its folders, its isolation and its settings belong to `lineage`
+([README](../lineage/README.md)): the `branch` and `conclude` tools, the `startBranch`, `branchDefaults` and
+`branchFolders` actions, the branch settings and starter points, the `coordinator` definition and the `branch-work`
+skill. This extension adds the rules that a branch of this project reads.
 
 The optional `supercoordinator` extension owns the `ultimate` persona, its standing address, the passive question and user input notes,
 and the title-bar entry points. Without it, branches, questions, and explicit messages to the recorded starter still work.
@@ -36,96 +28,29 @@ and the title-bar entry points. Without it, branches, questions, and explicit me
 The `messages` extension keeps the web action names. Its thin handlers call `messages.workflow` only after the current
 permission checks. When the workflow is absent, these actions fail before they change state.
 
-## Branch messages
+## The Branch composer mode
 
-`branch` forks the conversation of its caller at the entry before the assistant message whose tool call starts it, so
-the branch does not store its own start. A plain reset follows the fork, so the branch's model context holds only its
-instructions and its own prompt. `branch` starts the branch with `reply: false`. Final answers stay local. Use `agent_message` to ask for a decision and
-`agent_message {re}` to answer it. Use `note` for progress and for the report before `workspace submit`. The landing
-concludes the branch and wakes its starter with the card. Without a landing, use `conclude {text, wake: true}` to finish
-and wake the starter with the result. The watchdog can wake the starter when a branch goes quiet.
+In the standing coordinator's own composer, the core's mode switch offers Branch after Normal and Thread. Enter calls the
+user-only `lineage.startBranch {text, starter, path?, title?, isolated?, family?, thinkingLevel?, settings?}` with the
+coordinator's conversation as `starter`, and passes `path` only for a folder other than the project root. The composer
+then opens the branch that the action answers with. While Branch is chosen, the model and thinking controls show what
+`lineage.branchDefaults` resolves (the coordinator's family, or the one chosen) and change it for that draft only,
+through models' `ModelTargetPoint`; @ultimate's own settings stay as they are.
 
-## Branches without a starter
+The toolbar's folder drop-down reads `lineage.branchFolders`: the project root and the existing folders from the
+project's `folders` setting. If another folder is available, the toolbar shows the drop-down with Project root selected
+by default. If the list fails, the drop-down shows the error and Send uses the project root.
 
-The lineage `Branch` document marks a branch, not the starter record (`Started.by`): the record only names who gets
-told. A branch with no starter keeps every branch behaviour. It shows in the branches section, `conclude` concludes it,
-its questions to the user put a pointer in @ultimate's conversation through `supercoordinator`, and the watchdog gives
-it the stale card. Its prompt keeps the lines that name nobody: the user decides, the conversation with the user stays
-in the branch, and `conclude` ends it. Only the quiet wake and the lines that name the starter need one.
+## Branches in the coding flow
 
-`startBranch {text, starter?, path?, title?, isolated?, settings?}` takes `starter`, a conversation ID. It can name a
-top-level conversation or a thread, and the branch records it as its starter, as the `branch` tool records its caller.
-A missing conversation and a subagent are refused with an error, before the fork. `title` names the branch until its
-summary renames it, as the `branch` tool's `title` does. `isolated` is the `branch` tool's `isolated`: `true` requires a
-worktree, `false` keeps the branch in the shared folder, and without it the coordinator definition decides. A start
-without either argument behaves as before.
+A branch of a coding project asks for a checkout, lands through `workspaces` and reads the coding rules. The start, the
+isolation and the settings are `lineage`'s ([Where a branch runs](../lineage/README.md#where-a-branch-runs) and
+[Branch settings](../lineage/README.md#branch-settings)).
 
-Without `starter`, the branch forks conversation 1, and the optional
-`coding-workflow.branch-starter` point (`BranchStarter`) names its starter in the forking commit, in lineage's `setup`:
-`starter(tx)` reads only documents, because the fork has already written a table, and opens no conversation.
-`supercoordinator` implements it with @ultimate's bound conversation. Without a provider, or without a bound
-conversation, the branch has no starter. The marker that lineage leaves in the source conversation names no starter:
-`Started.by` names only the starter that the call gave or that the point linked.
-
-## Where a branch runs
-
-Starting a branch is an agent strategy; a checkout is a development strategy. `branch` asks for isolation through
-`ultimate.persona-application` (`shared/persona-application.ts`) with the `branch-start` kind, inside lineage's forking
-transaction: the fork, the coordinator configuration and the checkout commit together, or not at all. The requirement
-comes from, in order:
-
-1. the call's `isolated`: `true` is `worktree`, `false` is `none`;
-2. the coordinator definition's `isolate` setting;
-3. the provider's default.
-
-`workspaces` gives an omitted requirement a worktree when the project can be isolated, and otherwise leaves the branch in
-the shared folder with the note `Shared folder: <reason>`. The tool result says where the branch runs
-(`Branch #12 started in a worktree; …`, or `in the shared folder: Isolation needs a Git repository`), and its card shows
-the same. An explicit `worktree` never falls back: without a provider it fails with `Worktree isolation is not available`
-before anything is written, and in a folder that cannot be isolated it fails with that reason. `isolated: false` keeps a
-branch in the shared folder, also in a Git project.
-
-`path` names the folder a branch works in, resolved against the project root (`~/` and absolute paths too); without it,
-the project root. Lineage forks the branch with that folder as its `cwd`, and the persona point receives that folder, so
-isolation happens in the folder's own repository: a subfolder
-of the project's repository gets a checkout of the project, opened in that subfolder; a submodule or another repository
-gets a checkout of that repository, its own lander and its own landing. The project's settings guide every branch: the
-project's `folders` setting (`docs/settings.md`) lists the folders outside the project root that a branch can name, and
-gives the setup, checks and push of a repository other than the project's. A folder outside the project root that
-`folders` does not hold, or a path that is not a folder, fails before anything is written. The result names the folder
-when it is not the project root: `in a worktree of src`, `in the shared folder src: <reason>`.
-
-This extension does not need `workspaces`: a shared branch has no `workspace` tool, no submit step and no landing, and
-finishes with `conclude`. Without it, `workspaces.branches`' `submitting` answers `false`.
-
-## Branch settings
-
-Other extensions add optional parameters to a branch start through the `coding-workflow.branch-settings` point
-(`BranchSettings` in `api.ts`). Several extensions can register, one entry for each key:
-`register({ key, text, parse, apply? })` returns a remover, and a second registration of a key throws. Register in
-`host.onOpen`, so the entries exist before the harness resumes interrupted calls, and call the remover in `host.onClose`.
-The list lives in a host resource, so a reload of this extension keeps it; a harness release empties it, and each
-`onOpen` registers again. A remover called after that does nothing.
-
-`branch {settings: {task: 'ULT-1'}}` and `startBranch {text, settings}` take the values by key. The `settings`
-parameter's description lists each registered entry as `<key>: <text>`, written on each agent resolution by a wrap of
-the tool; without entries it says that no settings are available. A start runs in this order:
-
-1. A key that no extension registered fails the call with `Unknown branch setting: <key>`, before anything is written.
-2. Each entry's `parse` gets the value from the call, before the fork and outside its transaction. It returns the value
-   to record, or throws and the call fails with its message. The tool memoizes the parsed values, so a rerun of the
-   call after the fork does not parse again.
-3. In the forking transaction, after the coordinator configuration: an entry removed since its `parse` fails the start
-   with `Unknown branch setting: <key>`. Else the parsed values go to the branch's `coding-workflow.settings` document
-   (`BranchSettingsDoc`), each entry's `apply` runs, and `coding-workflow.branch-started` (`BranchStarted`,
-   `{ branch, settings }`) is emitted. A throw from `apply` rolls back the whole start.
-
-`apply` runs after the fork's first table write, so it can use only documents and `emit`: a table read throws.
-`parse` can read external state, such as a task in a ledger. Put writes to external state in a `host.react` reactor on
-`BranchStarted`, after the fork commits. Do not make those writes in `parse` or `apply`.
-A start without settings writes no document and emits no event. The result names the raw values after the mode,
-`Branch #12 started in a worktree; settings: task ULT-1; message 5 sent.`: a string as it is, another value as compact
-JSON, several keys separated by `, `. The branch card shows them on one muted line under its header.
+The landing concludes the branch and wakes its starter with the card. Without a landing, the branch uses
+`conclude {text, wake: true}` to finish and wake the starter with the result. The watchdog can wake the starter when a
+branch goes quiet. Final answers stay in the branch: use `agent_message` to ask the user for a decision and
+`agent_message {re}` to answer one, and `note` for progress and for the report before `workspace submit`.
 
 ## Prompt and skills
 
@@ -134,11 +59,11 @@ It follows the existing `chat` label through ownership and history parents; it a
 Owned children get the principles but not the top-level checkout advice, as before.
 The existing `coding_workflow` section still follows the `branch` tool.
 
-The standing agent and the coding roles use `branch-work`, `coding-execution`, `coding-review`, and `ui-preview-round` on demand.
-They live under `skills/` here. Disabling the extension removes them from later discovery.
-User and trusted project skills can override them by name.
+The standing agent and the coding roles use `coding-execution`, `coding-review` and `ui-preview-round` on demand.
+They live under `skills/` here, with `branch-work`, which belongs to `lineage`. Disabling this extension removes its
+three from later discovery. User and trusted project skills can override them by name.
 
-Use [`branch-work`](skills/branch-work/SKILL.md) for branches for any long or interactive task: briefs, assessment, delegation, and the report. Its code-only steps cover worktree submission and UI preview.
+Use [`branch-work`](../lineage/skills/branch-work/SKILL.md) for branches for any long or interactive task: briefs, assessment, delegation, and the report. Its code-only steps cover worktree submission and UI preview.
 Use [`coding-execution`](skills/coding-execution/SKILL.md) for implementation, design, and verification.
 Use [`coding-review`](skills/coding-review/SKILL.md) for review scope, evidence, and verdicts.
 Use [`ui-preview-round`](skills/ui-preview-round/SKILL.md) for preview checks and approval.

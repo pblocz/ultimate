@@ -12,7 +12,7 @@ import {
   useBranchMode,
   useBranchTarget,
 } from '../../branchmode.tsx'
-import { BranchFoldersAction, StartBranchAction } from '../../refs.ts'
+import { BranchFoldersAction, StartBranchAction } from '@ultimate/ext/lineage/ui.tsx'
 
 const state = vi.hoisted(() => ({
   mode: undefined as string | undefined,
@@ -49,6 +49,8 @@ vi.mock('@/sdk/client.ts', () => ({
 }))
 vi.mock('@/sdk', async () => ({
   useAction: (await import('@/sdk/hooks.ts')).useAction,
+  // The point a contract file declares at load; no test renders it.
+  definePoint: (point: string) => ({ point }),
   api: { action: state.action },
   cn: (...classes: string[]) => classes.filter(Boolean).join(' '),
   getState: () => store.getState(),
@@ -182,6 +184,11 @@ it('keeps the folder through model changes and a failed send, then clears it on 
     },
     { conversationId: coordinator },
   )
+  // The composer starts the branch through its one owner.
+  expect(state.action.mock.lastCall?.[0]).toMatchObject({
+    extension: 'lineage',
+    name: 'startBranch',
+  })
   expect(render()).toContain('Branch folder: src')
   sendFailure = undefined
   await branch().mode.send('draft')

@@ -22,7 +22,7 @@ import type { UltimateActions } from '@/sdk'
 import { chipLabel, repoTally, short } from './label.tsx'
 import { GitPanel } from './panel.tsx'
 import type { PanelState } from './panel.tsx'
-import { StartBranchAction } from '@ultimate/ext/coding-workflow/ui.tsx'
+import { StartBranchAction } from '@ultimate/ext/lineage/ui.tsx'
 import { FetchAction, MergeAction, StateAction, SyncAction } from './refs.ts'
 import type { RepoReading, UpstreamState } from './refs.ts'
 
@@ -303,8 +303,8 @@ export async function syncAll(
 }
 
 /**
- * `Start a branch`: `merge` checks the failed pull and offers its prompt, title and folder, then the coding workflow's
- * start begins that branch in a worktree of that repository, and it opens. A refusal at either call stays in the ask, as
+ * `Start a branch`: `merge` checks the failed pull and offers its prompt, title and folder, then lineage's start
+ * begins that branch in a worktree of that repository, and it opens. A refusal at either call stays in the ask, as
  * its reason, and switches nothing.
  */
 export async function startBranch(

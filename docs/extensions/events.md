@@ -36,9 +36,10 @@ and asks `LineageApi.landingMemory` for the project memory update,
 `workspaces.landing-noted` (that note reached conversation 1, `{ submission }`: the sidebar reads the landings again),
 `models.login-changed` (limits clears
 the provider's record), and `coding-workflow.branch-question-asked` and `coding-workflow.branch-question-resolved`
-(`supercoordinator` writes passive notes; IDs and an outcome, never the text; tokens in `shared/branch-questions.ts`),
-and `coding-workflow.branch-started` (a branch started with settings: its id and the parsed settings, in the forking
-commit; the extensions that registered a setting react to it). Recorded for the history and
+(`lineage` emits them with the questions a branch asks, and `supercoordinator` writes passive notes; IDs and an
+outcome, never the text). Their names keep `coding-workflow.` because every instance already holds them in its event
+log. `coding-workflow.branch-started` (`lineage` emits it: a branch started with settings, its id and the parsed
+settings, in the forking commit; the extensions that registered a setting react to it). Recorded for the history and
 the system stream: `ultimate.started` (storage opened: generation, build), `subagents.started` (a subagent,
 automation run, new standing agent or branch configured: agent, model, thinking, parent), `board.sent` (a message
 posted: ids, `reply`, `steer`, never the text), `workspaces.check` (each lander check run: command, result, ms),

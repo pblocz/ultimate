@@ -1,18 +1,23 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import type { Message } from '@earendil-works/pi-ai'
-import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
+import {
+  fauxAssistantMessage,
+  fauxProvider,
+  fauxToolCall,
+} from '@earendil-works/pi-ai/providers/faux'
 import type { FauxProviderHandle, FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
 import { estimateMessageTokens } from '@earendil-works/pi-ai/utils/estimate'
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
 import type { JsonValue } from '@earendil-works/chord/json'
-import { defineTask, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
+import { defineExtension, defineTask, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { ConversationDocToken, ConversationId, JsonObject } from '@earendil-works/pi-durable'
 import { afterAll } from 'vitest'
 import type { OpenHost, PreparedHost } from '@ultimate/server/harness.ts'
 import type { ConversationSummary } from '@ultimate/shared/protocol.ts'
 import { extensionHarness } from '@ultimate/test/extension-harness.ts'
 import { seedHead, temp } from '@ultimate/test/helpers.ts'
+import { Subagents } from '@ultimate/ext/subagents/api.ts'
 
 /**
  * The lineage tests run on the shared extension harness: the real extension manager loads every built-in extension and
@@ -53,6 +58,10 @@ export type FixtureOptions = {
   userSettings?: Record<string, unknown>
   /** The model answers, set before the harness opens so a resumed task finds them. */
   route?: (faux: FauxProviderHandle) => FauxResponseFactory
+  /** More project extensions, written into `.ultimate/extensions/<name>/server.ts` and so loaded by the harness. */
+  probes?: Record<string, string>
+  /** The faux provider's models: one that reasons supports a thinking level, as a real one does. */
+  models?: { id: string; reasoning?: boolean }[]
 }
 
 /** The project extension that starts a branch through the lineage service, which the harness does not expose: the
@@ -89,6 +98,7 @@ export const docs = [Roots, Tally]
 
 export const actions = {
   branch: (input, { host }) => host.need(LineageApi).branch(input, BACKGROUND_CONTEXT),
+  start: (input, { host }) => host.need(LineageApi).start(input, BACKGROUND_CONTEXT),
   // The memory update of one landing, as the lander asks for it: inside the caller's transaction.
   landingMemory: (input, { host }) =>
     host.harness().commit((tx) => host.need(LineageApi).landingMemory(input, tx), BACKGROUND_CONTEXT),
@@ -109,6 +119,10 @@ export async function fixture(options: FixtureOptions = {}) {
   const projectRoot = join(home, 'project')
   await mkdir(join(projectRoot, '.ultimate/extensions/lineage-probe'), { recursive: true })
   await writeFile(join(projectRoot, '.ultimate/extensions/lineage-probe/server.ts'), branchProbe)
+  for (const [name, source] of Object.entries(options.probes ?? {})) {
+    await mkdir(join(projectRoot, '.ultimate/extensions', name), { recursive: true })
+    await writeFile(join(projectRoot, '.ultimate/extensions', name, 'server.ts'), source)
+  }
   // `web` needs the web channel and its bundle, `update` reaches the network: neither is a subject of these files.
   const settings = { extensions: { disable: ['web', 'update'] }, ...options.settings }
   await writeFile(join(projectRoot, '.ultimate/settings.json'), JSON.stringify(settings))
@@ -117,7 +131,13 @@ export async function fixture(options: FixtureOptions = {}) {
     await writeFile(join(home, '.ultimate/settings.json'), JSON.stringify(options.userSettings))
   }
   const opened = await extensionHarness(
-    { ultimateRoot: resolve('.'), projectRoot, userHome: home, home },
+    {
+      ultimateRoot: resolve('.'),
+      projectRoot,
+      userHome: home,
+      home,
+      ...(options.models ? { faux: fauxProvider({ models: options.models }) } : {}),
+    },
     (prepared) => {
       if (options.route) prepared.faux!.setResponses([options.route(prepared.faux!)])
     },
@@ -357,3 +377,95 @@ export const anchor = defineTask<null, { phase: 'done' }, null>({
   abort: (_task, runtime, caller) =>
     runtime.commit(() => ({ status: 'terminal', outcome: { status: 'aborted' } }), caller),
 })
+
+/** A tool of the delivered extension `extension`, as its folder publishes it. */
+export function toolOf(server: Server, extension: string, name: string) {
+  return server.host.registry
+    .snapshot()
+    .extension(extension)!
+    .tools!.find((candidate) => candidate.name === name)!
+}
+
+/**
+ * The api a run of `conversation` gives its tools: a live task of its own, whose records a second call finds. `callId`
+ * names the call, so a second tool call with the same api is a replay of the first.
+ */
+export async function toolApi(server: Server, conversation: ConversationId, callId = 'call-1') {
+  const release = Promise.withResolvers<void>()
+  const hold = defineTask<null, { phase: 'wait' }, null>({
+    name: 'lineage-test.hold',
+    version: 1,
+    initial: () => ({ phase: 'wait' }),
+    phases: {
+      wait: async (_task, runtime, caller) => {
+        await release.promise
+        return runtime.commit(
+          () => ({ status: 'terminal', outcome: { status: 'completed', result: null } }),
+          caller,
+        )
+      },
+    },
+    abort: (_task, runtime, caller) =>
+      runtime.commit(() => ({ status: 'terminal', outcome: { status: 'aborted' } }), caller),
+  })
+  server.host.registry.install(defineExtension({ name: 'lineage-test-hold', tasks: [hold] }))
+  const task = await server.harness.commit(
+    (tx) =>
+      tx.createTask(hold, null, {
+        conversationId: conversation,
+        ownership: { kind: 'conversation' },
+        background: true,
+      }),
+    context,
+  )
+  const memos = new Map<string, unknown>()
+  const api = {
+    conversationId: conversation,
+    taskId: task,
+    callId,
+    now: () => Date.now(),
+    memo: async (key: string, value?: unknown, caller?: unknown) =>
+      caller === undefined ? memos.get(key) : (memos.set(key, value), value),
+    commit: (change: Parameters<typeof server.harness.commit>[0]) =>
+      server.harness.commit(change, context),
+  } as unknown as Parameters<ReturnType<typeof toolOf>['execute']>[1]
+  return { api, task, release: () => release.resolve() }
+}
+
+/** Run a tool as a run of `conversation` calls it, and answer its result text. */
+export async function runTool(
+  server: Server,
+  conversation: ConversationId,
+  extension: string,
+  name: string,
+  input: unknown,
+  callId = 'call-1',
+) {
+  const { api, release } = await toolApi(server, conversation, callId)
+  const result = await toolOf(server, extension, name).execute(input, api, context)
+  release()
+  return { result, text: textOf((result as { output?: unknown }).output) }
+}
+
+/**
+ * A conversation that a subagent holds, as the subagents extension records one when it spawns: the start refuses it as
+ * a branch's starter. The task and the register entry stand in for that spawn, which no action offers.
+ */
+export async function subagentOf(server: Server) {
+  server.host.registry.install(defineExtension({ name: 'lineage-test-owner', tasks: [anchor] }))
+  return server.harness.commit(async (tx) => {
+    const owner = await tx.createTask(anchor, null, {
+      conversationId: ROOT_CONVERSATION_ID,
+      ownership: { kind: 'conversation' },
+      background: true,
+    })
+    const child = await tx.createConversation({ ownership: { kind: 'task', taskId: owner } })
+    ;(await tx.doc(Subagents, ROOT_CONVERSATION_ID)).agents[String(child.id)] = {
+      conversationId: ROOT_CONVERSATION_ID,
+      agent: 'worker',
+      background: false,
+      reported: [],
+    }
+    return child.id
+  }, context)
+}

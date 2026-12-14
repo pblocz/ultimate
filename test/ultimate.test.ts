@@ -288,7 +288,7 @@ it.concurrent('starts a lineage branch with a one-way task, keeps its answer loc
   const branchConversation = (await f.server.harness.conversation(branch, context))!
   const configured = await branchConversation.agent(context)
   const coordinator = parseDefinition(
-    await readFile(resolve('extensions/coding-workflow/agents/coordinator.md'), 'utf8'),
+    await readFile(resolve('extensions/lineage/agents/coordinator.md'), 'utf8'),
     'coordinator',
   )
   expect(coordinator.resident).not.toBe(true)

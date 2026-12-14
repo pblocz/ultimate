@@ -112,6 +112,13 @@ const definers: Record<'api.ts' | 'refs.ts', Set<string>> = {
   'refs.ts': new Set(['docRef', 'actionRef', 'defineEvent']),
 }
 
+/** The branch event names that `lineage` publishes under the `coding-workflow` prefix they were stored with. */
+const storedBranchEvents = [
+  'coding-workflow.branch-started',
+  'coding-workflow.branch-question-asked',
+  'coding-workflow.branch-question-resolved',
+]
+
 /** The declarator of `export const tier = …`, which declares an extension's tier, if `statement` is one. */
 const tierOf = (statement: Node) =>
   statement.type === 'ExportNamedDeclaration' &&
@@ -638,7 +645,10 @@ export default {
               !(
                 typeof name === 'string' &&
                 ((name.startsWith(`${own}.`) && name.length > own.length + 1) ||
-                  (own === 'messages' && name === 'board.sent'))
+                  (own === 'messages' && name === 'board.sent') ||
+                  // Persisted names: these three live in the event log and the reactors of every instance that upgraded,
+                  // so the extension that publishes them after ULT-116.3 keeps the names they were stored under.
+                  (own === 'lineage' && storedBranchEvents.includes(name)))
               )
             )
               context.report({

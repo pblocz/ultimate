@@ -4,7 +4,7 @@ title: Let an agent be open or closed to extension tools
 status: To implement
 assignee: []
 created_date: '2026-12-05T22:57:49Z'
-updated_date: '2026-12-14T02:11:54Z'
+updated_date: '2026-12-14T12:30:40Z'
 labels:
   - spike
 milestone: m-4
@@ -185,4 +185,6 @@ Rejected: Mark the ddgs tools in this task: they belong to a user extension outs
 Follow-up tasks: ULT-122 (switch in the Agents panel, depends on this task) and ULT-123 (branch start applies the coordinator's tools list). Both in m-4.
 
 Title changed from "Find a better way to give an agent an extension's tools than a hardcoded list" to the recorded title, because the task now implements the approved design. Reported to the user.
+
+User decision in #207312 (answer to message 2243): replaced by ULT-124, "Let @ultimate inherit every tool and deny only the workflow tools". The `@ultimate` definition drops its `tools` list and uses `denyTools` for `workspace`, `conclude` and `subagent`. The tool mark and the `open` field are not built. Archived at the user's request.
 <!-- SECTION:NOTES:END -->

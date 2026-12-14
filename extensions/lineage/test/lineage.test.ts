@@ -357,7 +357,7 @@ it.concurrent('forks a branch tool call before the message that made it and mark
   )
   const tool = server.host.registry
     .snapshot()
-    .extension('coding-workflow')!
+    .extension('lineage')!
     .tools!.find((candidate) => candidate.name === 'branch')!
   // A live task of its own, as the run that called the tool has: the tool records its receipts under it.
   const holding = Promise.withResolvers<void>()
