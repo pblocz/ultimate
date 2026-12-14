@@ -3,10 +3,8 @@
  * (`projectSettings()`, so only once the project is chosen). `bundle.ts` serves the manifest, the icon and the page
  * through these; a setting that is unset or unusable keeps the stock one.
  */
-import { constants } from 'node:fs'
-import type { Stats } from 'node:fs'
-import { open, readlink, realpath, stat } from 'node:fs/promises'
-import { extname, isAbsolute, relative, resolve, sep } from 'node:path'
+import { readFile, realpath } from 'node:fs/promises'
+import { extname, isAbsolute, relative, resolve } from 'node:path'
 import type { JsonObject } from '@earendil-works/pi-durable'
 
 /** Where the project's own icon is served, as the manifest and the page point at it. */
@@ -62,51 +60,6 @@ function pngSize(data: Buffer) {
 }
 
 /**
- * The path of the open file, as the kernel names it, in its own bytes: `/proc/self/fd` on Linux, `/dev/fd` elsewhere.
- * Comparing bytes, not text, keeps two names apart that decode alike. Undefined where the platform publishes neither.
- */
-async function openedPath(fd: number) {
-  for (const link of [`/proc/self/fd/${fd}`, `/dev/fd/${fd}`]) {
-    // The other platform's link does not exist.
-    const found = await readlink(link, { encoding: 'buffer' }).catch(() => undefined)
-    if (found) return found
-  }
-  return undefined
-}
-
-/** Whether `file`, as the kernel names a path, sits under `root`, byte for byte. */
-const under = (root: Buffer, file: Buffer) =>
-  file.length > root.length &&
-  file.subarray(0, root.length).equals(root) &&
-  file[root.length] === sep.charCodeAt(0)
-
-/**
- * Whether the open file sits inside `root`: by the kernel's own path for its descriptor when the platform publishes
- * one, else by the canonical path still naming the file, its device and its inode. No platform path means the weakest
- * check a local writer who controls the project folder could win; the icon path comes from that folder's own settings.
- */
-async function unswapped(
-  path: string,
-  opened: Stats | undefined,
-  root: string,
-  actual: Buffer | undefined,
-) {
-  if (actual) return under(Buffer.from(root), actual)
-  // No kernel path: the canonical path must still name the file that was opened.
-  // Gone since the open: nothing names what is open here.
-  const named = await stat(path).catch(() => undefined)
-  // And the same when the path itself no longer resolves.
-  const again = await realpath(path).catch(() => undefined)
-  return (
-    again === path &&
-    opened !== undefined &&
-    named !== undefined &&
-    named.ino === opened.ino &&
-    named.dev === opened.dev
-  )
-}
-
-/**
  * The PNG at `file`, relative to the project, or undefined when it is missing, no PNG, or outside the project: the
  * extension publishes no file from anywhere on disk, and a link does not reach outside it either.
  */
@@ -115,24 +68,13 @@ async function readIcon(projectRoot: string, file: string) {
   // A missing icon, a link that leads nowhere, and a folder: each keeps the stock icons.
   const path = await realpath(resolve(projectRoot, file)).catch(() => undefined)
   if (!path) return undefined
+  // The canonical path, so a link inside the project publishes no file from outside it.
   const inside = relative(root, path)
   if (inside.startsWith('..') || isAbsolute(inside)) return undefined
-  // The canonical path, opened without following a link.
-  const icon = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW).catch(() => undefined)
-  if (!icon) return undefined
-  try {
-    // A file whose metadata cannot be read is no icon either: the stock icons stay.
-    const opened = await icon.stat().catch(() => undefined)
-    // Where the kernel says the open file is, not where its path now leads: a directory swapped for a link shows.
-    const actual = await openedPath(icon.fd)
-    if (!opened?.isFile() || !(await unswapped(path, opened, root, actual))) return undefined
-    // A read that fails leaves the stock icons too.
-    const bytes = await icon.readFile().catch(() => undefined)
-    const size = bytes && pngSize(bytes)
-    return size && { bytes, size }
-  } finally {
-    await icon.close()
-  }
+  // A read that fails leaves the stock icons too.
+  const bytes = await readFile(path).catch(() => undefined)
+  const size = bytes && pngSize(bytes)
+  return size && { bytes, size }
 }
 
 /** The project's `app` settings applied to the installed app, over the settings `projectSettings()` returns. */
