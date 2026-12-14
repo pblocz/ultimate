@@ -4,7 +4,7 @@ title: A script automation still records exit code 0 after the ULT-127 fix
 status: In progress
 assignee: []
 created_date: '2026-12-14T19:43:54Z'
-updated_date: '2026-12-14T20:36:53Z'
+updated_date: '2026-12-14T20:53:08Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -137,4 +137,24 @@ Independent review (`refinement-review` subagent): five findings, all resolved.
 Criteria check: criterion 1 fails on the base revision and passes after the change. Criteria 2 and 4 are regression checks and pass on the base revision and after the change. Criterion 3 is an observation of the two documents. Criterion 5 is the standard review criterion. Every check runs before submission; there are no post-landing checks.
 
 Documentation check: `docs/extensions/server.md` lands from this branch in commit 4a769cfd1. `extensions/automations/api.ts` and `extensions/automations/README.md` are in Files with criterion 3. `extensions/automations/registry.ts` is in Files. No other document becomes false.
+
+Implementation evidence (branch ultimate/2d418b-226330, src commit 3ceae2f39, root pointer commit 4db15913).
+
+Criterion 1: `extensions/automations/test/reload.test.ts` > "replaces the built-in kinds a closed load registered with the providers of the new load". Two loads of the extension share the `automations.kinds` host resource and have different homes (`home` and `reloaded-home`). After the first load closes, the registry has no trigger, condition or action; the second load opens, and `run` starts the script through the second load's runner at `runFolder(reloaded.host, A1, R1)/pid` and records exit code 7. Base 08ca08aaf: failed (the registry kept schedule, event, rate, wake, conversation and script, and the run folder was under `home`, not `reloaded-home`). After 3ceae2f39: passed.
+
+Criterion 2: `reload.test.ts` > "keeps the kinds another extension registered when the automations extension loads again". A custom trigger, condition and action are registered through the service; a record names all three; the first load closes and the second opens over the same resource; `run` fires the record (the condition was asked, the custom action ran, the row words come from the three providers). Passed on base 08ca08aaf and after 3ceae2f39.
+
+Criterion 3: `extensions/automations/api.ts` states the lifetime of a registered kind in the `registerTrigger` contract (call in `onOpen`, call the returned function in `onClose`, a kind that is not removed keeps the previous provider, a reload registers it again, a harness release empties the registry and each extension registers again in `onOpen`, a duplicate throws) and refers `registerCondition` and `registerAction` to it. `extensions/automations/README.md`, "Extend it: a provider", states the same rules, and its example shows `host.onOpen` and `host.onClose`.
+
+Criterion 4: `extensions/automations/test/automations.test.ts` > "fires on the new provider after the registering extension removes its kind and registers it again". Provider A is registered and a wake record is created; `remove()` is called; after 2 s the record did not fire and the row's missing kind is `trigger switched`; provider B is registered; the record fires and its trigger words are `on B`. Passed on base 08ca08aaf and after 3ceae2f39.
+
+Criterion 5: review pending.
+
+Checks:
+- `pnpm test --run extensions/automations/test`: 4 files, 29 tests passed.
+- `pnpm exec vp check --no-fmt extensions/automations`: no warnings, lint errors or type errors.
+- `pnpm test --run test/agent-core.test.ts test/conversations-reopen.test.ts`: 2 files, 8 tests passed.
+- `pnpm test:mutation --mutate extensions/automations/server.ts:112-129,extensions/automations/server.ts:143-143,extensions/automations/server.ts:151-155 --testFiles extensions/automations/test/reload.test.ts,extensions/automations/test/automations.test.ts --ignoreStatic`: 10 mutants, all killed, 0 survived, 0 no coverage.
+
+Drift: none. `engine.ts` did not change. `extensions/automations/test/fixture.ts` now models the extension manager lifecycle: each load has its own host, `onOpen`, `onClose` and `onRelease` over shared resources, and its harness close runs `onRelease`.
 <!-- SECTION:NOTES:END -->
