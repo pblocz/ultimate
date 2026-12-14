@@ -1,0 +1,42 @@
+import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
+import { defineExtension, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
+import { NoticeEvent } from '@ultimate/shared/events.ts'
+import { implementAction } from '@ultimate/lib/actions.ts'
+import { RunFailed } from '@ultimate/ext/watchdog/api.ts'
+import type { ExtensionHost } from '@ultimate/server/extensions.ts'
+import { addItem, failureItem, noticeItem, Open } from './open.ts'
+import { DismissItem } from './refs.ts'
+
+export const actions = {
+  /** Dismiss one open item: a notice or a failed run the user has seen the last of. */
+  dismiss: implementAction(DismissItem, async (args, { host }) => {
+    const key = (args as { key?: unknown } | null)?.key
+    if (typeof key !== 'string' || !key) throw new Error('Expected { key }')
+    await host.harness().commit(async (tx) => {
+      const doc = await tx.doc(Open, ROOT_CONVERSATION_ID)
+      doc.items = doc.items.filter((item) => item.key !== key)
+    }, context)
+    return null
+  }),
+}
+
+export const docs = [Open]
+
+/**
+ * The Inbox's server items: every server notice and every reported failed run becomes one item here until the user
+ * dismisses it. The reactor reads the log from the moment it starts, so a fresh Inbox does not import the notices the
+ * project recorded before.
+ */
+export default function inbox(host: ExtensionHost) {
+  host.react(
+    'items',
+    [NoticeEvent, RunFailed],
+    async (tx, event) => {
+      const doc = await tx.doc(Open, ROOT_CONVERSATION_ID)
+      if (NoticeEvent.is(event)) doc.items = addItem(doc.items, noticeItem(event))
+      else if (RunFailed.is(event)) doc.items = addItem(doc.items, failureItem(event))
+    },
+    { from: 'now' },
+  )
+  return defineExtension({ name: 'inbox' })
+}
