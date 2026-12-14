@@ -4,7 +4,7 @@ title: Keep server notices and failed runs in Inbox
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:53:35Z'
-updated_date: '2026-12-14T15:18:56Z'
+updated_date: '2026-12-14T15:33:08Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -368,6 +368,17 @@ Open, not covered by card #221:
 - [P2] extensions/inbox/web.tsx:64, :277, :506, :545: the .catch(reported) handlers consume a rejected Dismiss action, so the page's unhandled-rejection notice never shows. Fix: log and rethrow, and test that a rejected Dismiss shows a notice.
 
 Lander note: the first submit was rejected for a conflict with ulti-agent-main in extensions/inbox (the app icon badge landed there while this branch rebuilt the surface); the merge at 6ac6dd26f keeps both. The submit after the merge was blocked only on criterion 17, which this review round answers.
+
+## Review follow-up, #44359, range 03b12760e..3e5078c28 (merge findings): NEEDS CHANGES, one code fix and one test gap
+
+Whole range reviewed: fac5d05e..3e5078c28.
+
+- [P2] Badge count, extensions/inbox/badge.tsx: fixed. It counts questions, notices, failed runs and provided rows and waits for both the Messages log and the notices document, so a page that loads the messages first no longer clears the badge while alerts wait.
+- [P2] A rejected Dismiss shows a notice: fixed in code (web.tsx rethrows after logging, so the page handler shows the notice). Its regression test is part of the test gaps the user accepted on card #221.
+- Card #221 (1a) covers the rest: the test-evidence gaps, the failed reactor startup visibility, the Watchdog single-commit assertion and the pagination mark.
+- Card #216: startup notices keep the order they were written; the mutation run stays stopped.
+
+Checks: pnpm test --run extensions/inbox/ 33 passed in 7 files; vp check and vp lint pass on the folder. Tip: 3e5078c28.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
