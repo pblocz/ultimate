@@ -171,6 +171,7 @@ export function ImagePreviews({
             alt={`Pasted image ${index + 1}`}
             className="flex h-24 w-full items-center justify-center border-0 [&_img]:max-h-24"
             image={image}
+            openInNewTab={false}
           />
           {image.note && (
             <p
