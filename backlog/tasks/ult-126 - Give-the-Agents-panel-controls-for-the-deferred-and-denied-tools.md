@@ -4,7 +4,7 @@ title: Give the Agents panel controls for the deferred and denied tools
 status: To refine
 assignee: []
 created_date: '2026-12-14T14:45:21Z'
-updated_date: '2026-12-14T15:19:07Z'
+updated_date: '2026-12-14T15:40:32Z'
 labels:
   - ui
   - agents
@@ -52,4 +52,19 @@ Decision [user], answer to message 2276 in #217576: the form gets three checklis
 - **Denied tools**: every tool of the main conversation, ticked from `denyTools`.
 
 Rejected: one Tools list that holds the ordinary tools and the deferred tools under a divider, with an unticked box meaning denied. The user chose the separate checklists because each field of the file then has its own control, and an unticked box has one meaning.
+
+Refinement in progress, #217576.
+
+Decision [user], answer to message 2280: the three checklists stay (answer to message 2276), and the Denied tools control depends on `inherit all`:
+- With `inherit all` on (no `tools` list in the file), the agent gets all tools, and Denied tools shows to remove tools from it. Denied tools are unticked in the Tools list.
+- With `inherit all` off, the `tools` list is a closed list that names the tools the agent gets, so Denied tools is hidden.
+- Deferred tools always shows, with the switch on or off: the deferred tools are their own thing.
+
+This replaces the earlier decision (answer to message 2276) where Denied tools was always shown.
+
+The user's question, "does this sound correct?", is right for the normal case. One exception exists: with a `tools` list, `denyTools` still removes a tool that the definition gets without naming it. `definitionAgent` grants `agent_message` to a definition whose list names `branch` or `subagent` (`lib/agents.ts`).
+
+Draft choices (not user decisions):
+- With `inherit all` off, a `denyTools` list that a file already has stays as read, and a save keeps it. The hidden control does not drop the list. The reason is the `agent_message` grant above.
+- The field order under Tools is: Deferred tools, then Denied tools.
 <!-- SECTION:NOTES:END -->
