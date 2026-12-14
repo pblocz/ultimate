@@ -32,6 +32,13 @@ tools: {
 (the result's images, such as screenshots), `details` (the tool's `details()`; cast to its shape), `diagnostics`,
 `dropped`, `startedAt`/`endedAt`, and `result`. `useToolDuration(call)` gives a ticking duration. `ToolImages` (or one
 `ToolImage`) from `@/components/ai/tool` shows images as thumbnails that open full size; the generic card already does.
+A click on the thumbnail opens the image in a dialog, and a control in its top-right corner, labelled "Open the image
+in a new tab", opens it in a new tab. The control shows for the four image types the app accepts (`imageMimeTypes` in
+`shared/protocol.ts`: PNG, JPEG, WebP and GIF) and for no other type: a blob URL carries the origin of the page that
+made it, so a type that can run script, such as SVG, would run it in the app. The new tab shows the image alone at its
+own size, from a blob of the image's own type and bytes, because Chrome refuses a top-level `data:` URL, and the
+browser's image view gives zoom and save. The control shows while the image is hovered or focused, and always at phone
+width and on a touch screen. `openInNewTab={false}` leaves it out, as the composer's draft thumbnail does.
 To put a button beside the header (such as "open"), wrap `ToolHeader` in a flex row inside `Tool`: a button inside the
 header would toggle it.
 
