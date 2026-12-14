@@ -4,7 +4,7 @@ title: Open an image in a new tab from a button on it
 status: In progress
 assignee: []
 created_date: '2026-12-13T23:44:47Z'
-updated_date: '2026-12-14T01:33:42Z'
+updated_date: '2026-12-14T01:34:30Z'
 labels:
   - ui
   - conversations
@@ -184,6 +184,8 @@ Review, #207026, range 49871c4aa..576a051a8: APPROVED (first round NEEDS CHANGES
 Decisions: none beyond the plan.
 
 Correction to the criteria notes: the preview viewport was 1280x800, not 1279x800.
+
+Review follow-up, #207026, range 576a051a8..a9e699c9e: APPROVED, no findings. The range only re-wraps one helper in `test/web/tool-image.test.ts` (formatting that the lander's `pnpm check` requires and `vp check test/...` did not cover). The review now covers 49871c4aa..a9e699c9e, the submitted tip.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
