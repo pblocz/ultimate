@@ -90,6 +90,7 @@ it.concurrent('lists the landings newest first, each with the compare link of it
   await note(server, chat.id, { sha: 'd1', commits: [{ sha: 'ddd', subject: 'feat: d' }], more: 0 })
   await note(server, chat.id, {
     sha: 'e1',
+    base: 'd0',
     repository: { folder: 'other', github: 'github.com/acme/other' },
     commits: [{ sha: 'eee', subject: 'feat: e' }],
     more: 0,
@@ -120,8 +121,8 @@ it.concurrent('lists the landings newest first, each with the compare link of it
   const three = await landings()
   expect(three.map((row) => row.sha)).toEqual(['e1', 'd1', 'c1'])
   expect(three.map((row) => row.compare)).toEqual([
-    // The landing of another repository links its own repository, from the landing before it.
-    link('acme/other', 'd1', 'e1'),
+    // The landing of another repository links its own repository, from its recorded base.
+    link('acme/other', 'd0', 'e1'),
     // No base recorded: the landing before it, inside the limit, is its base.
     link('acme/widgets', 'c1', 'd1'),
     // The base is the landing before the limit, which the action read for this row alone.
@@ -150,7 +151,7 @@ it.concurrent('lists the landings newest first, each with the compare link of it
 
   // One landing only: the landing before it is outside the limit, and it is still its base.
   expect(await landings({ limit: 1 })).toMatchObject([
-    { sha: 'e1', compare: link('acme/other', 'd1', 'e1') },
+    { sha: 'e1', compare: link('acme/other', 'd0', 'e1') },
   ])
   // A limit that is not a whole number is no limit: the default answer stands.
   expect(await landings({ limit: 1.5 })).toHaveLength(3)
