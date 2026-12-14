@@ -37,7 +37,10 @@ export function PreviewPanel({
   const read = useAction(ReadAction, { path })
   const value = read.data
   const { copied, copy } = useCopy()
-  const text = value && (value.state === 'text' || value.state === 'cut') ? value.text : undefined
+  // A read that fails after it answered is shown as the failure: what the file held then may be gone now.
+  const failed = read.error
+  const text =
+    !failed && value && (value.state === 'text' || value.state === 'cut') ? value.text : undefined
   const cut = value?.state === 'cut'
   return (
     <div className="flex min-h-0 flex-col">
@@ -83,16 +86,14 @@ export function PreviewPanel({
         </button>
       </div>
       <div className="min-h-0 overflow-auto">
-        {!value ? (
-          read.error ? (
-            <p className="px-3 py-2 text-muted-foreground">
-              {`Could not read ${shown} · ${errorMessage(read.error)}`}
-            </p>
-          ) : (
-            <div className="px-3 py-2">
-              <Shimmer>reading the file…</Shimmer>
-            </div>
-          )
+        {failed ? (
+          <p className="px-3 py-2 text-muted-foreground">
+            {`Could not read ${shown} · ${errorMessage(failed)}`}
+          </p>
+        ) : !value ? (
+          <div className="px-3 py-2">
+            <Shimmer>reading the file…</Shimmer>
+          </div>
         ) : value.state === 'missing' ? (
           <p className="px-3 py-2 text-muted-foreground">{`No file at ${shown}`}</p>
         ) : value.state === 'binary' ? (

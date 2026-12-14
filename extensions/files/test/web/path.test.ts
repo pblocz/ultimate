@@ -8,6 +8,7 @@ import type { FileRead } from '../../refs.ts'
 /** What the read action answers, and what the panel asked for it; the panel reads it through `useAction`. */
 const state = vi.hoisted(() => ({
   read: undefined as FileRead | undefined,
+  error: undefined as Error | undefined,
   asked: undefined as unknown,
 }))
 
@@ -17,11 +18,12 @@ vi.mock('@/sdk', async () => {
     cn: (await import('cn')).cn,
     definePoint: types.definePoint,
     defineWebExtension: types.defineWebExtension,
+    errorMessage: (await import('@/sdk/format.ts')).errorMessage,
     formatBytes: (await import('@/sdk/format.ts')).formatBytes,
     provide: types.provide,
     useAction: (_ref: unknown, args: unknown) => {
       state.asked = args
-      return { data: state.read, loading: state.read === undefined }
+      return { data: state.read, error: state.error, loading: state.read === undefined }
     },
     useCopy: () => ({ copied: false, copy: () => {} }),
   }
@@ -104,6 +106,17 @@ it('counts the lines of a file: one line is a line, and an empty file has none',
     '>2 lines<',
   )
   expect(panel({ state: 'text', path: '/repo/src/a.ts', text: '', size: 0 })).toContain('>0 lines<')
+})
+
+it('shows the failure instead of the text a read returned before it failed', () => {
+  state.read = { state: 'text', path: '/repo/src/a.ts', text: 'one\n', size: 4 }
+  state.error = new Error('the file went away')
+  const html = renderToStaticMarkup(
+    createElement(PreviewPanel, { onClose: () => {}, path: '/repo/src/a.ts' }),
+  )
+  expect(html).toContain('Could not read /repo/src/a.ts · the file went away')
+  expect(html).not.toContain('aria-label="Copy the file"')
+  state.error = undefined
 })
 
 it('shows one line instead of text when the read has none', () => {

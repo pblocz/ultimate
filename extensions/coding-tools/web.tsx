@@ -182,7 +182,7 @@ function FileHeader({
               {before}
             </CollapsibleTrigger>
             {control}
-            <CollapsibleTrigger className="flex h-8 min-w-0 flex-1 items-center gap-2 pr-2.5 text-left transition-colors hover:bg-accent/40">
+            <CollapsibleTrigger className="flex h-8 min-w-max flex-1 items-center gap-2 pr-2.5 text-left transition-colors hover:bg-accent/40">
               <span className="min-w-0 flex-1 truncate text-muted-foreground/60">{after}</span>
               <span className="flex shrink-0 items-center gap-2 text-[11px] text-muted-foreground tabular-nums">
                 {meta}

@@ -1,4 +1,5 @@
 /** File previews: the read the dialog shows, by path, and the decision about whether a file's bytes are text. */
+import { constants } from 'node:fs'
 import { open } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
@@ -20,48 +21,35 @@ export function absolutePath(path: string, cwd: string, home: string) {
 }
 
 /**
- * The text `bytes` decode to, or undefined when they are not text. A NUL byte and bytes that are not UTF-8 both mean a
- * picture, an archive or another encoding, whatever the file is called.
+ * The text of the bytes read: all of them, or the bytes before a character the cut left incomplete. Streaming decoding
+ * holds that character back and refuses any other byte that is not UTF-8, and a NUL byte means not text.
  */
-function decode(bytes: Uint8Array): string | undefined {
+export function textOf(bytes: Uint8Array, cut: boolean): string | undefined {
   if (bytes.includes(0)) return undefined
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes, { stream: cut })
   } catch {
     // Fatal decoding refuses bytes that are not UTF-8, which is what makes a file not text.
     return undefined
   }
 }
 
-/** How many bytes of a UTF-8 character the end of `bytes` holds, for a character a cut left incomplete; else 0. */
-function partialTail(bytes: Uint8Array) {
-  for (let back = 1; back <= Math.min(3, bytes.length); back += 1) {
-    const byte = bytes[bytes.length - back] ?? 0
-    // A continuation byte belongs to a sequence that starts further back.
-    if ((byte & 0xc0) === 0x80) continue
-    // Only a lead byte starts a character; any other byte here is not UTF-8, so nothing falls off the end.
-    const whole = byte >= 0xf0 ? (byte <= 0xf4 ? 4 : 0) : byte >= 0xe0 ? 3 : byte >= 0xc2 ? 2 : 0
-    return whole > back ? back : 0
-  }
-  return 0
-}
-
-/**
- * The text of the bytes read: all of them, or the bytes before a character that the cut at the cap left incomplete. Any
- * other byte that is not UTF-8 keeps the file a file that is not text.
- */
-export function textOf(bytes: Uint8Array, cut: boolean): string | undefined {
-  const drop = cut ? partialTail(bytes) : 0
-  return decode(drop ? bytes.subarray(0, bytes.length - drop) : bytes)
-}
-
 /** An open file and what its handle says about it. */
 export type Opened = { handle: Pick<FileHandle, 'read' | 'stat' | 'close'> }
 
-/** The file at `path`, or undefined when there is none to read: it is gone, or it cannot be read. */
+/** Whether a failed open with `code` means no file is there to preview; any other code is a failure to report. */
+export function missingCode(code: string | undefined) {
+  return code === 'ENOENT' || code === 'ENOTDIR' || code === 'EACCES'
+}
+
+/**
+ * The file at `path`, or undefined when there is none to read: it is gone, or it cannot be read. The open does not
+ * wait, so a named pipe with no writer answers at once instead of parking a worker; the handle's own type decides.
+ */
 async function openFile(path: string) {
-  return open(path, 'r').catch((error: NodeJS.ErrnoException) => {
-    if (error.code === 'ENOENT' || error.code === 'EACCES') return undefined
+  const flags = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0)
+  return open(path, flags).catch((error: NodeJS.ErrnoException) => {
+    if (missingCode(error.code)) return undefined
     throw error
   })
 }

@@ -15,12 +15,15 @@ File previews: a path in a message, or the path of a read, write or edit tool ca
   conversation's working directory, or the project's when the call names a conversation the harness does not list; an
   absolute path and one that starts with `~/` are read as written. It is user-only because a person clicks a path and
   the card shows what its own call read; no agent tool reaches it. It reads any path the agent can read, because the
-  reader may click a path outside the conversation's folder. A path with no readable file, a folder, and a file that
-  went away before it opened all answer `missing`; any other failure rejects, and the dialog says it could not read the
-  file.
+  reader may click a path outside the conversation's folder. A path with no readable file, a folder, a named pipe, and
+  a file that went away before it opened all answer `missing`; the open does not wait, so a pipe with no writer answers
+  at once. Any other failure rejects, and the dialog says it could not read the file, also when a later read of a file
+  it already showed fails.
 - **Text by content, not by name.** The bytes decide: a NUL byte, or bytes that are not UTF-8, mean a file that is not
-  text, whatever its extension. So a text file with an unknown or absent extension opens, and a picture, an archive or
-  a PDF answers `Not a text file` with its size. A file in another encoding, such as UTF-16, is not text here.
+  text, whatever its extension. A cut decodes in streaming mode, so a character the cap split is held back and every
+  other byte that is not UTF-8 still keeps the file not text. So a text file with an unknown or absent extension opens,
+  and a picture, an archive or a PDF answers `Not a text file` with its size. A file in another encoding, such as
+  UTF-16, is not text here.
 - **The dialog.** The path, its line count and size, a copy control, and the text with line numbers, colored by the
   file's extension. A file above 256 KB (`limits.ts`) shows its first 256 KB with a note that names its full size, and
   its copy control copies that first 256 KB, named `Copy the preview`; text within the cap copies whole. A click

@@ -1,8 +1,11 @@
-import { chmod, mkdir, writeFile } from 'node:fs/promises'
+// fast-test-reason: one test makes a named pipe with mkfifo, which Node has no API for; it is the file type whose open can block, and it answers at once.
+import { execFile } from 'node:child_process'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { promisify } from 'node:util'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import { MAX_BYTES } from '../limits.ts'
-import { absolutePath, actions, answer } from '../server.ts'
+import { absolutePath, actions, answer, missingCode } from '../server.ts'
 import type { Opened } from '../server.ts'
 import type { JsonValue } from '@earendil-works/chord/json'
 import type { ActionContext } from '@ultimate/server/actions.ts'
@@ -85,12 +88,6 @@ it('says why it has no text: the file is gone, or its bytes are not text', async
   // A folder is no file to preview.
   expect(await actions.read({ path: 'src' }, ctx)).toMatchObject({ state: 'missing' })
 
-  // A file the process may not read is no file to preview either.
-  const locked = join(base, 'src/locked.ts')
-  await writeFile(locked, 'one\n')
-  await chmod(locked, 0o000)
-  expect(await actions.read({ path: 'src/locked.ts' }, ctx)).toMatchObject({ state: 'missing' })
-
   // Any other refusal of the open is not swallowed: a path with a NUL byte in it cannot be opened.
   await expect(actions.read({ path: 'src/a\u0000b.ts' }, ctx)).rejects.toThrow(/null bytes/)
 
@@ -143,6 +140,11 @@ it('returns the first 256 KB of a longer text, as cut, with its full size', asyn
     text: head,
   })
 
+  // A file of exactly the cap that ends in half a character is not text: nothing was cut, so nothing falls off.
+  const half = Buffer.concat([Buffer.alloc(CAP - 1, 0x61), Buffer.from([0xe2])])
+  await writeFile(join(base, 'src/half.txt'), half)
+  expect(await actions.read({ path: 'src/half.txt' }, ctx)).toMatchObject({ state: 'binary' })
+
   // A byte that is not UTF-8 at the cut keeps the file not text, though three bytes could fall off its end.
   const broken = Buffer.concat([
     Buffer.alloc(CAP - 1, 0x61),
@@ -175,6 +177,27 @@ function opened(bytes: Buffer, options: { isFile?: boolean; size?: number } = {}
   return { file, state }
 }
 
+it('answers a path that is not a file as missing, and lets every other refusal through', async () => {
+  const base = await root('one\n')
+  const ctx = context(base, 7)
+  for (const code of ['ENOENT', 'ENOTDIR', 'EACCES']) expect(missingCode(code)).toBe(true)
+  for (const code of ['EIO', 'EMFILE', undefined]) expect(missingCode(code)).toBe(false)
+
+  // A file's name used as a folder is no file to preview.
+  expect(await actions.read({ path: 'src/a.ts/x' }, ctx)).toEqual({
+    state: 'missing',
+    path: 'src/a.ts/x',
+  })
+
+  // A named pipe with no writer must answer at once, not block on the open.
+  const pipe = join(base, 'src/pipe')
+  await promisify(execFile)('mkfifo', [pipe])
+  expect(await actions.read({ path: 'src/pipe' }, ctx)).toEqual({
+    state: 'missing',
+    path: 'src/pipe',
+  })
+})
+
 it('cuts a character only where the cut splits it', async () => {
   const base = await root('one\n')
   const ctx = context(base, 7)
@@ -188,6 +211,15 @@ it('cuts a character only where the cut splits it', async () => {
     ['a'.repeat(CAP - 2), '\u{10FFFF}'],
     ['a'.repeat(CAP - 2), '¢'],
   ]
+  // A lead byte whose second byte is out of range starts no character: the bytes are malformed, not incomplete.
+  const malformed = Buffer.concat([
+    Buffer.alloc(CAP - 2, 0x61),
+    Buffer.from([0xe0, 0x80]),
+    Buffer.from('tail'),
+  ])
+  await writeFile(join(base, 'src/malformed.txt'), malformed)
+  expect(await actions.read({ path: 'src/malformed.txt' }, ctx)).toMatchObject({ state: 'binary' })
+
   for (const [head, character] of cases) {
     const whole = head + character
     await writeFile(join(base, 'src/cut.txt'), Buffer.from(`${whole}tail`))

@@ -113,6 +113,18 @@ it('shows the skill a read loads beside the path, both as controls of the row', 
   expect(html).not.toContain(':2-4')
 })
 
+it('keeps the facts and the chevron whole while a long path truncates', () => {
+  state.records = [previewer]
+  state.seen = []
+  const long = `/repo/${'a/'.repeat(120)}file.ts`
+  const html = render(long ? 'read' : 'read', { path: long })
+  expect(state.seen).toEqual([{ path: long, label: 'file.ts' }])
+  // The second toggle keeps at least the width of its facts and chevron, so they never clip out of the card.
+  const second = html.match(/data-slot="collapsible-trigger"[^>]*class="([^"]*)"/g) ?? []
+  expect(second.at(-1)).toContain('min-w-max')
+  expect(html).toContain('lucide-chevron-right')
+})
+
 it('keeps the header it has today while no extension previews a file', () => {
   state.records = []
   // A read: its path and its range in the one toggle.
