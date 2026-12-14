@@ -4,7 +4,7 @@ title: Open an image in a new tab from a button on it
 status: In progress
 assignee: []
 created_date: '2026-12-13T23:44:47Z'
-updated_date: '2026-12-14T01:34:30Z'
+updated_date: '2026-12-14T01:35:07Z'
 labels:
   - ui
   - conversations
@@ -206,6 +206,24 @@ Landing audit #207708 checked 576a051: passed.
 - Criterion 7: met. The test renders `ImagePreviews` and finds the thumbnail's source and `aria-label="Remove image 1"`, and no open control; `image-paste.tsx` passes `openInNewTab={false}`.
 - Criterion 8: met. `docs/extensions/renderers.md` now names the control and its label, the new tab, the four types from `imageMimeTypes`, and why a `data:` image needs a blob.
 - Criterion 9: met. `Review, #207026, range 49871c4aa..576a051a8` ends at the tip, each P0 to P2 finding gives `fixed in 5921fe555` or `fixed in 576a051a8`, both in `ulti-agent-main..576a051a8`, and conversation #207026 approves that range.
+
+---
+
+author: landing-audit
+created: 2026-12-14T01:35:07Z
+
+---
+
+Landing audit #207708 checked a9e699c: passed.
+- Criterion 1: met. Audit #207708 checked commit 576a051. The only commit after it, a9e699c, re-wraps the `source` helper and changes no assertion, and it records `npx vp test test/web/tool-image.test.ts` passing 6 cases. The test still finds the control's `aria-label="Open the image in a new tab"` and the thumbnail's `data:` source.
+- Criterion 2: met. Audit #207708 checked commit 576a051. The commit after it changes only the `source` helper's layout, and the test still finds the control for PNG, JPEG, WebP and GIF and none for `image/svg+xml`.
+- Criterion 3: met. Audit #207708 checked commit 576a051. The commit after it, a9e699c, touches only the test file, so the preview observations in the task notes stand: idle, hover and focus at 1280, 390 with a fine pointer, and a coarse pointer with 32x32 and a 16 px icon, 6 px inside the image's corner, against `backlog/assets/ult-121/mock.png`.
+- Criterion 4: met. Audit #207708 checked commit 576a051. The commit after it changes no assertion, and the test still calls the labelled button's `onClick` and checks the blob's type and bytes, the opened URL against the made `blob:` URL, `_blank` and `noopener`; the tip's commit records the 6 cases passing.
+- Criterion 5: met. Audit #207708 checked commit 576a051. The commit after it touches no source file, so the recorded preview stands: the tab shows one IMG at natural and rendered 320x200, alone in a 1280x800 window.
+- Criterion 6: met. Audit #207708 checked commit 576a051. The commit after it changes no assertion, and the test still finds the dialog trigger with `cursor-zoom-in` and the same `data:` source, as it did at base 49871c4aa.
+- Criterion 7: met. Audit #207708 checked commit 576a051. The commit after it changes no assertion, and the test still renders `ImagePreviews` with the thumbnail's source, `aria-label="Remove image 1"` and no open control.
+- Criterion 8: met. Audit #207708 checked commit 576a051. The commit after it does not touch `docs/extensions/renderers.md`, which names the control, the new tab, the four types from `imageMimeTypes` and the blob reason.
+- Criterion 9: met. `Review follow-up, #207026, range 576a051a8..a9e699c9e` ends at the submitted tip and gives APPROVED with no findings, and conversation #207026 states the total reviewed range ends at a9e699c9e. The earlier P0 to P2 findings are each `fixed in 5921fe555` or `fixed in 576a051a8`, both in `ulti-agent-main..a9e699c9e`.
 
 ---
 <!-- COMMENTS:END -->
