@@ -4,7 +4,7 @@ title: Add the mutation flow to the public coding workflow
 status: To refine
 assignee: []
 created_date: '2026-12-13T13:32:21Z'
-updated_date: '2026-12-13T13:32:36Z'
+updated_date: '2026-12-14T19:23:35Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -42,4 +42,16 @@ What differs in the public repository today:
 
 <!-- SECTION:NOTES:BEGIN -->
 The overlay flow is in parent repository commit 8e731ab0 (`data/shared/skills/coding-execution` and `coding-review`). The `docs/testing.md` flow is in commit 45fb78075 of this repository.
+
+2026-12-14, conversation #216429: the user decided (card 2317) that two more `stryker.config.mjs` settings go into this task, and that the Stryker pitfalls for `docs/testing.md` go with this config change.
+
+Findings from the nightly mutation run (automation A5, script `/workspace/mutation/nightly.sh` in the parent repository):
+- `vitest.pool: 'forks'`. The Vitest runner's default pool is threads. In a worker thread a test's `vi.stubEnv('HOME', ...)` does not reach `os.homedir()`, so 11 fast tests failed in a full dry run, and `extensions/cloud/test/cloud-backup.test.ts` moved files into the real `~/.ultimate/backups` before it failed. With `forks` the same tests pass, and the coverage is the same: `extensions/workspaces/lander.ts` gave 1023 no-coverage mutants in both pools.
+- `disableTypeChecks: false`. By default Stryker adds `// @ts-nocheck` to every TypeScript and HTML file in its copy. `test/web/resume.test.ts` reads `web/index.html` as text and then fails to load. Vitest does not check types, so nothing needs the setting.
+
+Pitfalls for `docs/testing.md`, with the config change:
+- The two settings above, and why.
+- A mutated `api.ts` or `refs.ts` changes text that Ultimate reads (the core tier line, the summary comment, the event names); see the separate task for that fix.
+- A run stopped by `timeout` saves its partial results only on one `SIGINT`: start `node_modules/.bin/stryker` directly, not through `pnpm exec`, and use `timeout --foreground`. A second signal while Stryker saves makes it exit with nothing saved ("Forced exit. Received signal again while shutting down.").
+- A partial report lists NoCoverage first (decided without a test run) and leaves out mutants that wait; a file that shows only NoCoverage may still have covered mutants.
 <!-- SECTION:NOTES:END -->
