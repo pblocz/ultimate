@@ -1,10 +1,10 @@
 ---
 id: ULT-19
 title: Preview a file when you click its path in a conversation
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-05T23:31:41Z'
-updated_date: '2026-12-14T01:17:53Z'
+updated_date: '2026-12-14T09:24:48Z'
 labels:
   - feature
   - ui
@@ -269,4 +269,50 @@ Second review of the revised draft (the scope changed), 3 findings, all resolved
 Documentation check: the new point and its direction go in `extensions/coding-tools/README.md` and `docs/extensions/core-tier.md`; the read action's boundary and the reason for the local header go in `extensions/files/README.md` and `extensions/coding-tools/README.md`. All are in the Files list with criterion 12. No document becomes false, and no settings key is added.
 
 No follow-up task is filed. A second iteration that shows images and PDFs, and renders Markdown, stays out.
+
+## Implementation, 2026-12-14, branch ultimate/2d418b-208653
+
+`src` at `d4ba9a7ca` (two commits: `675bb5e53` the feature, `d4ba9a7ca` the dialog's path and width). Not landed yet.
+
+### Criteria and their evidence
+
+1. **Path resolution.** `extensions/files/test/files.test.ts`, "resolves a relative path against the conversation folder, and an absolute or ~/ path as written". Two roots hold different text at `src/a.ts`, one home holds `notes.md`, and a second conversation works in a different folder: conversation 7 reads `src/a.ts` as `second\n`, the absolute path as `first\n`, `~/notes.md` as `home\n`, and a conversation the harness does not list falls back to the project (`project\n`). The same test asserts `absolutePath('~', …)` and `absolutePath('~/notes', …)`. Pass at `d4ba9a7ca`.
+2. **Why it has no text.** Same file, "says why it has no text: the file is gone, or its bytes are not text": `{state:'missing', path}` for a path that is not there, the same for a folder, `{state:'binary', size:10}` for a PNG, for bytes that hold a NUL, and for bytes that are neither UTF-8 nor a NUL. Pass.
+3. **The 256 KB cap.** Same file, "returns the first 256 KB of a longer text, as cut, with its full size": a file of `MAX_BYTES + 1000` gives state `cut`, `text` of exactly `MAX_BYTES` characters and `size` of the full length; a file of exactly `MAX_BYTES` is `text`, not `cut`; a cut that splits a 3-byte character returns the text before it. Pass.
+4. **The inline code shape.** `extensions/files/test/web/path.test.ts`, "names a file only for a span shaped like a path" (13 spans) and "makes a path-shaped code span a file path, and leaves every other span its code": `web/src/a.ts` renders a button that carries `data-file-path` and holds the code element, with `decoration-dotted`; `application/json` and `ULT-19` return the code element the earlier renderer made, so a task ID keeps the chip `backlog` draws. Pass.
+5. **The dialog's content.** Same file, "shows a file with line numbers, its path, its line count, its size and a copy control": the text, the numbers 1 to 3, `3 lines`, `1.5 KB` and the button `aria-label="Copy the file"`; it also asserts the panel asked the action for the path it was opened for. Pass. `PreviewPanel` is the dialog's content; the Radix portal renders nothing under `renderToStaticMarkup`, so `PreviewDialog`, the 15-line shell, is covered by criterion 9 instead.
+6. **No text, one line.** Same file, "shows one line instead of text when the read has none": `No file at /repo/src/a.ts`, `Not a text file · 482.0 KB`, and a missing file names no size. Pass.
+7. **The cut note.** Same file, "names the full size of a text it cut": `Showing the first 256 KB of 4.6 MB`. Pass.
+8. **The three card headers.** `extensions/coding-tools/test/web/file-header.test.ts`, both cases, with the point filled by extension records as `test/web/points.test.ts` does. For read, write and edit, the provider is asked for `{path: '/repo/src/a.ts', label: 'a.ts'}`; the control carries `data-preview="/repo/src/a.ts"` and draws `a.ts`; the tool's name and its facts stay; the control matches no toggle's content. Without a provider the path stays inside the one toggle and no control appears. Pass.
+9. **A click on a path in an answer.** Observed on a scratch server of this worktree's `src` (home `/tmp/ult19-preview.GasU`, conversation #1 seeded with two prompts, Chromium through `playwright-cli`). A click on `web/src/app/user-turn.tsx` in the answer opened the dialog with the file's 149 lines and `5.5 KB`, the header on one line with the copy and close controls, at 1440x900 and at 390x844, dark and light, matching `backlog/assets/ult-19/the-preview-dialog.png`. Escape closed it. The copy control called `navigator.clipboard.writeText` with 5626 characters that end with the file's last lines, so the whole text is copied. The page console held 0 messages, including warnings, after every step. The clipboard itself could not be read back: Chromium denies `clipboard-read` to this page.
+10. **A click on a card's path.** On the same preview, the read card was opened (`149 lines` in its header), then its path was clicked: the dialog showed the whole file, whose last lines lie outside the card's visible excerpt, and the card's `data-state` stayed `open`. It also showed the shortened path `web/src/app/user-turn.tsx` in its header and the absolute path in its tooltip.
+11. **The rest of the row.** On the same preview, a click on the card's facts `149 lines 20ms`, away from the path and the chevron, moved `data-state` from `open` to `closed`, and a second click back to `open`.
+12. **The documents.** `extensions/files/README.md` is new: what the extension does, the read action and its boundary (user-only, which paths it reads), the content test, the cap, the shape rule, and that files that are not text get one line only. `extensions/coding-tools/README.md` gains the header section: why the three cards draw their own header row, the `coding-tools.file-preview` point, and what they show without a provider. `docs/extensions/core-tier.md` names `coding-tools.file-preview` in the web points. `pnpm check` passes on the documents, and `grep` finds each claim in its file.
+13. **The review.** Recorded below.
+
+### Drift from the approved plan
+
+- `tsconfig.web.json` gains `extensions/files/path.ts`, a file outside the Files list: the web project must list every browser `.ts` (as it lists `extensions/attachments/limits.ts`), and `pnpm check` fails without it.
+- `extensions/coding-tools/test/web/coding-tools-streaming.test.ts` gains `definePoint` and a pass-through `Provided` in its `@/sdk` mock, because `web.tsx` now imports `./ui.tsx` and `Provided`. No assertion changed.
+- `PreviewPanel` and `PreviewDialog` take an optional `shown`: a card's path is absolute in the tool call and shortened on the screen, so the dialog names the shortened path while the read uses the real one. The first version, checked on the preview, showed the absolute path in the header.
+- The dialog is `94vw` wide on a phone and `80vw` (up to 72rem) on a desktop. The approved mock shows a dialog about 80% of the window wide; a 48rem cap made it narrower in the first version.
+- `path.ts` is its own module rather than part of `preview.tsx`, so the shape rule has a fast test at its own boundary.
+
+### Mutation
+
+- `pnpm test:mutation --mutate 'extensions/files/limits.ts:1-2,extensions/files/path.ts:1-12,extensions/files/refs.ts:1-18,extensions/files/server.ts:1-76,extensions/files/web.tsx:1-13,extensions/coding-tools/ui.tsx:15-17' --testFiles 'extensions/files/test/files.test.ts,extensions/files/test/web/path.test.ts,extensions/coding-tools/test/web/file-header.test.ts' --ignoreStatic`: 96 killed, 1 timeout, 5 survived, 3 no coverage.
+  - `path.ts:9` `?? ''` is a dead branch: a string that holds `/` always has a last segment.
+  - `server.ts:29` `catch {}` returns `undefined` either way; `server.ts:37` `drop <= 4` cannot differ, because a UTF-8 character is at most 4 bytes and at most 3 of its bytes fall off a cut; `server.ts:47` the array guard gives the same answer, because an array argument has no `path`; `server.ts:64` `size >= MAX_BYTES` at the cut argument only drops bytes a whole file cannot need; `server.ts:72` `finally {}` leaves a descriptor open, which no read of the API observes (a count of open files is unstable beside other test files).
+  - `web.tsx`'s 3 no-coverage mutants were fixed by the test that imports the facet and reads its `provides` and `inlineCode`.
+  - The timeout is `server.ts:37` `drop -= 1`, an endless loop; it counts as detected.
+- `pnpm test:mutation --mutate 'extensions/files/preview.tsx:1-163' --testFiles 'extensions/files/test/web/path.test.ts,extensions/coding-tools/test/web/file-header.test.ts' --ignoreStatic --force`: 59 killed, 29 survived, 13 no coverage.
+  - No coverage: the Radix shell and the two click handlers. The fast suite renders static markup and has no DOM, so no test can press a button; criteria 9, 10 and 11 check the click on a preview.
+  - Survived: the Tailwind class names of the controls, which no fast test asserts and criterion 9 judges on the preview; and guards that the `FileRead` union makes always true (`text` exists only on `text` and `cut`, `size` on every state but `missing`, `open` false at first render).
+
+### Checks run
+
+- `pnpm check`: pass, 59 extensions, 124 edges, no cycles.
+- `pnpm test extensions/files extensions/coding-tools test/web`: 588 tests pass.
+- The failing run before the code: the three new test files failed on import of `preview.tsx`, `limits.ts` and `server.ts`, and `FilePreview` was undefined in `coding-tools/ui.tsx`.
+- Preview: scratch server of this worktree's `src` (`ULTIMATE_HOME=/tmp/ult19-preview.GasU`, port 4799), `playwright-cli` session c208653. The user approved the round on the screenshots (message 2232).
 <!-- SECTION:NOTES:END -->
