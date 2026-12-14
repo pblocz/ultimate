@@ -4,7 +4,7 @@ title: A script automation still records exit code 0 after the ULT-127 fix
 status: In progress
 assignee: []
 created_date: '2026-12-14T19:43:54Z'
-updated_date: '2026-12-14T21:19:16Z'
+updated_date: '2026-12-14T21:20:01Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -236,6 +236,20 @@ Landing audit #228425 checked 67e451f: passed.
 - Criterion 3: met. extensions/automations/api.ts states the rules in the registerTrigger contract (call in onOpen, call the returned function in onClose, the reload registers the kind again, a harness release empties the registry and each extension registers again in onOpen, a duplicate throws). extensions/automations/README.md 'Extend it: a provider' states the same rules, and its example shows host.onOpen and host.onClose.
 - Criterion 4: met. extensions/automations/test/automations.test.ts:264 removes a trigger kind with the returned function, shows the record does not fire in the 2 s window and that missing is 'trigger switched', registers provider B, and asserts the row words are 'on B'. The task notes record the test passed on base 08ca08aaf and after the change.
 - Criterion 5: met. The Review sections for reviewer #227440 run from 08ca08aaf to 79d4839e8, the src tip that root tip 67e451f3 points to. The P1 and both P2 findings are fixed in 37b357a02, inside the range. The name-collision P2 has the user decision from card 2366, option a. The last range df771f2f2..79d4839e8 is APPROVED.
+
+---
+
+author: landing-audit
+created: 2026-12-14T21:20:01Z
+
+---
+
+Landing audit #228425 checked 35fbdd7: passed.
+- Criterion 1: met. Audit #228425 checked commit 67e451f and met this criterion on the test in extensions/automations/test/reload.test.ts, the failing run on base 08ca08aaf and the passing run recorded in src commit 3ceae2f39. I compared `git log 67e451f..35fbdd7`, `git diff main...35fbdd7` and `git diff 79d4839e8 2f6074b82 -- extensions/automations`: the merge brings only main's changes and leaves the automations files identical.
+- Criterion 2: met. Audit #228425 checked commit 67e451f and met this criterion on the test 'keeps the kinds another extension registered when the automations extension loads again' and the recorded passes on base 08ca08aaf and after the change. The commits since 67e451f change no file under extensions/automations, and the post-merge run records 32 tests passed.
+- Criterion 3: met. Audit #228425 checked commit 67e451f and met this criterion from the registerTrigger contract in extensions/automations/api.ts and the provider section of extensions/automations/README.md. The merge changes neither document: `git diff --stat 79d4839e8 2f6074b82 -- extensions/automations` is empty.
+- Criterion 4: met. Audit #228425 checked commit 67e451f and met this criterion on the test at extensions/automations/test/automations.test.ts:264 and its recorded passes on base 08ca08aaf and after the change. The merge does not touch that file.
+- Criterion 5: met. I checked this criterion again because the task notes add a Review section and the src tip changed. The section 'Review follow-up, #227440, range 79d4839e8..2f6074b82' is APPROVED with no findings, and 2f6074b82 is the src pointer that root tip 35fbdd7 records. The earlier P0 to P2 findings stay fixed in 37b357a02 or settled by the user decision from card 2366, option a.
 
 ---
 <!-- COMMENTS:END -->
