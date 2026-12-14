@@ -1,10 +1,10 @@
 ---
 id: ULT-109
 title: Add the mutation flow to the public coding workflow
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-13T13:32:21Z'
-updated_date: '2026-12-14T20:35:14Z'
+updated_date: '2026-12-14T21:49:43Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -30,6 +30,30 @@ What differs in the public repository today:
 - `package.json` has no command that derives the changed line ranges.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The `coding-execution` skill has the "Prove the test" section: the three evidence kinds, the failing run before the code, the fast-test boundary rule, and the shapes of a test that cannot fail. Check: read `extensions/coding-workflow/skills/coding-execution/SKILL.md`; the section states each rule.
+- [ ] #2 The `coding-execution` skill has the "Mutate the change" section: the check runs on the changed line ranges, not whole files, and names the tests that cover them; a test that reaches the code without importing it is not dropped by an import filter; static mutants are ignored, and the covering test of each ignored static mutant on a changed line is named; incremental mode and a fresh run after a changed dependency, environment variable or snapshot; the report folder and incremental file are kept; the five-minute budget; the hand check of a claimed equivalent mutant; and `Mutation: not run, no repository command`. Check: read the same file; the section states each rule, and the command, options and paths come from the project instructions or testing policy.
+- [ ] #3 The `coding-execution` skill has the task record rules and the review before submit: one `reviewer` on the branch range, a follow-up range to the same reviewer, the Review section shape, and the failing run, passing run and mutation run in the commit message. Check: read the same file; the sections "Keep the task record current" and "Review before submit" state each rule.
+- [ ] #4 The `coding-review` skill has the "Test quality" section (the three evidence checks, the six dimensions, the tests that cannot fail, the mutation check: changed line ranges, ignored static mutants with a named covering test, the disposition of each survivor and the hand check of a claimed equivalent mutant), the follow-up range paragraphs, the team brief line, and the whole covered range in the report. Check: read `extensions/coding-workflow/skills/coding-review/SKILL.md`; the file states each rule.
+- [ ] #5 The `refine-task` skill adds the standard review criterion word for word for a task that changes source, and its template carries it. Check: read `extensions/backlog/skills/refine-task/SKILL.md` and `assets/ready-task.md`; the text is "The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision."
+- [ ] #6 The `refine-task` skill, its template and its references carry the other overlay changes: task notes before approval, the Refinement review report, lasting decisions, the check-by-kind rules, the fast-test boundary rule, the pre-submit and post-landing evidence rule, the review brief questions, and the updated examples. Check: read the four changed files; each change in the overlay README is present.
+- [ ] #7 The `refinement-review` agent reports the four kinds of findings, Evidence gap and Documentation gap before Gaps and Too much, and puts each Evidence gap in `minor` or `the user` and each Documentation gap in `the user`. Check: read `extensions/backlog/agents/refinement-review.md`; the four kinds and the piles appear.
+- [ ] #8 The `landing-audit` agent has the "The review criterion" section: the criterion text, the Review and Review follow-up formats, the four conditions, the no-source-file line, the P3 rule and the reuse of an earlier verdict. It adds the review criterion once when the task omits it, and uses the task's row when it lists it. Check: read `extensions/backlog/agents/landing-audit.md`; the section and the added-criterion rule state each of these.
+- [ ] #9 `extensions/backlog/README.md` describes the review criterion and the four refinement review findings as built-in behavior, states that a user decision or an override cannot waive the review itself, and no longer says that a user overlay adds the review criterion. Check: read the sections "The landing audit" and "The refinement review".
+- [ ] #10 The five built-in workflow files are generic: they name no command, tool option, path, helper, file pattern or landing check of this repository or installation (such as `pnpm test:mutation`, `--ignoreStatic`, `mutate`, `testFiles`, `related: false`, `.ts`, `.tsx`, `test/`, `Vitest`, `reports/`, `/opt/ultimate`, `asd-ste100`). Each rule that needs a project value points to the project instructions or testing policy, and the text covers a project with no mutation command and one with no configured landing checks. Check: read the five files and record each occurrence of a command, option, path or pattern.
+- [ ] #11 `AGENTS.md` names this repository's mutation check command and the range command, and points to `docs/testing.md` for the policy. Check: read `AGENTS.md`; both commands appear with `docs/testing.md`.
+- [ ] #12 `docs/workflow.md` explains how a project makes the generic workflow specific: what its `AGENTS.md` supplies, how to write it, and an example; `README.md` links to the page. Check: read `docs/workflow.md` and the link in `README.md`.
+- [ ] #13 `stryker.config.mjs` sets `ignoreStatic: true`, `disableTypeChecks: false`, and `vitest.pool: 'forks'`. Check: one fast test in `test/stryker-config.test.ts`: the default export of the config has these three values.
+- [ ] #14 The header comment of `stryker.config.mjs` shows a run on changed line ranges and the range command, not a whole file. Check: read the header comment; the example passes ranges and names the range command.
+- [ ] #15 The range function turns the added and changed lines on the tip side of a `git diff -U0` output into comma-separated `file:start-end` ranges, and adds no range for a deleted line. Check: one fast test in `test/mutation-ranges.test.ts`: a sample diff with two hunks, a one-line hunk and a deleted file returns the expected ranges and none for the deleted path.
+- [ ] #16 The `test:mutation:ranges` command prints the ranges of the `.ts` and `.tsx` source files outside `test/` in the given range, from `<base>` to `<tip>`, and uses `HEAD` as the tip when it is omitted. Check: one fast test in `test/mutation-ranges.test.ts`: with a fake git runner that returns a sample diff, the command prints the expected ranges for an explicit tip and for no tip, and no range for a test file.
+- [ ] #17 `package.json` has a `test:mutation:ranges` script that runs the range script. Check: read `package.json`; the script exists and runs `scripts/mutation-ranges.ts`.
+- [ ] #18 `docs/testing.md` names `pnpm test:mutation:ranges <base> <tip>` as the command that prints the changed line ranges, in place of the inline `git diff ... | awk` command, and the mutation command it shows does not carry `--ignoreStatic`. Check: read the section "Test design"; the range command appears, the inline pipeline does not, and the mutation command has no `--ignoreStatic`.
+- [ ] #19 `docs/testing.md` states the three `stryker.config.mjs` settings with their reasons and the Stryker pitfalls: a mutated `api.ts` or `refs.ts` changes text that Ultimate reads, and a run stopped by `timeout` saves only on one `SIGINT` (start `node_modules/.bin/stryker` directly and use `timeout --foreground`). Its paragraph on `ignoreStatic: true` agrees with the shown command, and the partial-report paragraph stays in "Read a mutation report". Check: read the file; each item appears.
+- [ ] #20 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -37,6 +61,84 @@ What differs in the public repository today:
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+The coding workflow that this installation has tested lives in user-scope overrides: the skills `coding-execution`, `coding-review` and `refine-task`, and the agents `landing-audit` and `refinement-review`. Ultimate's built-in files lack those rules, so a fresh installation and other projects do not get the tested flow: the evidence for a test, the mutation check, the task record rules, the review before submit, the review criterion that the landing audit checks, and the evidence and documentation gap findings. The built-in mutation tooling also differs: `stryker.config.mjs` sets neither `ignoreStatic` nor the two settings a branch run needs (`vitest.pool: 'forks'` and `disableTypeChecks: false`). No built-in command prints a branch's changed line ranges.
+
+**Why:** The user said to move the whole tested coding workflow from the overrides into the built-in one. The built-in text must be generic: project-specific commands and names "should be mentioned generic and then we should move the specifics to the agents.md". The user also asked for onboarding documentation on how a project makes the workflow specific for its setup and how to write its `AGENTS.md` for that.
+
+### Outcome
+
+A fresh Ultimate installation has the tested coding workflow built in and written for any project. The commands and names of Ultimate's own repository live in its `AGENTS.md`. `stryker.config.mjs` and a new `pnpm test:mutation:ranges` command support the flow. A public page explains how a project specializes the generic workflow in its `AGENTS.md`.
+
+### Approach
+
+Copy the five overrides into the built-in files and keep the tested wording. Replace each part that names this repository or installation with a generic rule, and put the specifics in `AGENTS.md` and `docs/testing.md`:
+
+- The built-in skills state the rules and let the project instructions and testing policy name the commands, options and paths. The Stryker options (`mutate`, `testFiles`, `related: false`, `--ignoreStatic`), the `*.ts`/`*.tsx` pathspecs and `reports/` leave the skills. `coding-execution` refers to the project's mutation command and keeps `Mutation: not run, no repository command`, and points the triage to the project's testing policy (here, `docs/testing.md`, section "Read a mutation report").
+- `coding-execution` and `coding-review` accept a config setting or a runner flag that ignores static mutants.
+- `refine-task`: replace `/opt/ultimate/extensions/backlog/agents/refinement-review.md` with the installed application's agent file, as `branch-work` does, and drop the reference to the user-only `asd-ste100` skill from `references/ledger-write.md`.
+- `refinement-review`: merge Evidence gap and Documentation gap into the four kinds of findings in the overlay's order.
+- `landing-audit`: add the overlay's "The review criterion" section. `extensions/backlog/README.md` describes the review criterion and the four refinement review findings as built-in behavior.
+- `AGENTS.md` names the repository's mutation check command and the range command. `stryker.config.mjs` sets `ignoreStatic: true`, `disableTypeChecks: false` and `vitest.pool: 'forks'`, with the reason of each, and a header comment that shows a run on changed line ranges. A new `scripts/mutation-ranges.ts` with a script in `package.json` prints the ranges.
+- `docs/testing.md` uses the new range command and tells the settings and pitfalls.
+- `docs/workflow.md` is a new page for users, linked from `README.md`: the generic skills, what the project's `AGENTS.md` supplies, and how to write it, with Ultimate's own `AGENTS.md` as an example.
+
+### Scope
+
+**Size:** one branch, across `extensions/backlog`, `extensions/coding-workflow`, `docs/`, `scripts/`, `test/` and the mutation tooling.
+
+**Repositories:** The implementation branch starts on `/repo/src`. After the source change lands, the parent repository `/repo` removes the five overlays, adds the mutation commands to `data/agents/server/workspace/AGENTS.md`, and updates `docs/nightly-mutation.md`.
+
+**Non-goals:**
+- Do not move the `coordinator` or `ultimate` agent overlays, the `triage-task` or `self-docs` skills, or `shared/AGENTS.md`.
+- Do not change the code of the landing gate or the audit parser. Only the agent, skill and README text changes.
+- Do not change the workflow rules. Keep the tested wording, except for the generic replacements.
+- Do not change the other service stacks or their restarts.
+
+**Files:**
+- `extensions/coding-workflow/skills/coding-execution/SKILL.md`: the generic workflow rules and the mutation step.
+- `extensions/coding-workflow/skills/coding-review/SKILL.md`: the test quality checklist, the follow-up range and the team brief line.
+- `extensions/backlog/skills/refine-task/`: `SKILL.md`, `assets/ready-task.md`, `references/examples.md` and `references/ledger-write.md`, as the overlay has them, with the generic replacements.
+- `extensions/backlog/agents/refinement-review.md`: the Evidence gap and Documentation gap findings.
+- `extensions/backlog/agents/landing-audit.md`: the review criterion section.
+- `extensions/backlog/README.md`: the review criterion and the four refinement review findings as built-in behavior.
+- `AGENTS.md`: this repository's mutation commands.
+- `docs/workflow.md`: the new onboarding page.
+- `README.md`: the link to `docs/workflow.md`.
+- `docs/testing.md`: the range command, the settings and the pitfalls.
+- `stryker.config.mjs`: the three settings and the header comment.
+- `package.json`: the `test:mutation:ranges` script.
+- `scripts/mutation-ranges.ts`: the range command.
+- `test/mutation-ranges.test.ts` and `test/stryker-config.test.ts`: the fast tests.
+
+**Related tasks:**
+- ULT-130 "Keep the core tier and the contract summary readable when Stryker mutates an api.ts or refs.ts": it owns the code fix for the `api.ts`/`refs.ts` pitfall that `docs/testing.md` states.
+
+**Post-landing check:** After the source change lands, in `/repo`: remove `data/shared/skills/coding-execution/`, `coding-review/` and `refine-task/`, and `data/agents/server/ultimate/agents/landing-audit.md` and `refinement-review.md`. Keep the `coordinator.md` and `ultimate.md` overlays. Add the mutation commands to `data/agents/server/workspace/AGENTS.md` and update `docs/nightly-mutation.md`, where `vitest.pool` and `disableTypeChecks` are no longer differences from branch runs. Record the new `src` pointer in the same commit. Inspect: the commit holds only these files, the five overlay files are absent, `/repo/data/agents/server/ultimate/agents/` holds only `coordinator.md` and `ultimate.md`, the `src` pointer is the landed commit, and the other changes in the parent checkout are untouched.
+
+### Decisions
+
+1. Which workflow files move into the built-in workflow: the three skills `coding-execution`, `coding-review` and `refine-task`, and the two agents `landing-audit` and `refinement-review`. The `coordinator` and `ultimate` agent overlays, the `triage-task` and `self-docs` skills, and `shared/AGENTS.md` stay out. [user]
+2. The built-in text is generic. Project-specific commands and names go into the project's `AGENTS.md`. [user]
+3. The task adds a public onboarding page on making the generic workflow specific through `AGENTS.md`. [user]
+4. The cleanup of the five overlays in the parent repository is part of the implementation, not a separate task. [user]
+5. Each criterion needs evidence the branch can obtain before submission; a check after the landing goes in the plan as a post-landing check. [user, the overlay workflow]
+6. Two `stryker.config.mjs` settings, `vitest.pool: 'forks'` and `disableTypeChecks: false`, and the Stryker pitfalls in `docs/testing.md` go into this task. [user, card 2317 in #216429]
+7. The mutation check uses changed line ranges, ignores static mutants, and names the covering test of each ignored static mutant on a changed line. [user, the task description]
+
+### Choices I made
+
+- The range command is `pnpm test:mutation:ranges <base> [tip]`, with a new `scripts/mutation-ranges.ts` and `tip` defaulting to `HEAD`. It replaces the inline `git diff | awk` command in `docs/testing.md`.
+- `stryker.config.mjs` sets `ignoreStatic: true`, so the documented command drops the flag. The skills refer to a config setting or a runner flag without naming it.
+- The onboarding page is `docs/workflow.md`, linked from `README.md`.
+- The status table of a mutation report stays in `docs/testing.md`. The skills point to the project's testing policy and keep only the rules the skill itself states.
+- The branch runs `pnpm test:mutation:ranges <base> <tip>` once on itself and records the output, next to the fast tests.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -75,4 +177,25 @@ Refinement in progress, #222732. Refinement review, #225531, findings resolved:
 - Open for the user: which service restart and owner let stage 2 remove the shared skill overlays without removing them from `ultimate-assist` while it still runs the old build (`docker-compose-server.yml` mounts `/shared` into both stacks).
 
 Refinement in progress, #222732. 2026-12-14, message 2359: the user said to ignore the other stack (`ultimate-assist`) and to stop writing a two-branch handoff. The user will create the implementation branch in the source repository. The draft names the parent repository files as part of the implementation, without a second branch, an owner or a restart. Also updated the draft for the review: the built-in skills state the rules in generic terms. The Stryker options (`mutate`, `testFiles`, `related: false`, `--ignoreStatic`), the `*.ts`/`*.tsx` pathspecs, `reports/` and the command move to `docs/testing.md` and `AGENTS.md`. Criteria 2, 4 and 10 now check the rules without those names.
+
+Approved by the user on 2026-12-14 in #222732.
+
+Rejected: only the mutation flow: the user widened the task to move the whole tested workflow into the built-in files.
+Rejected: moving the `coordinator` and `ultimate` agent overlays, the `triage-task` and `self-docs` skills, or `shared/AGENTS.md`: they are not workflow overrides or belong to this installation.
+Rejected: a separate follow-up task for the parent repository cleanup: the cleanup is part of the implementation.
+Rejected: a two-branch handoff with a service restart: the user said to ignore the other stack and will create the implementation branch.
+
+Refinement review, #225531 (refinement-review):
+- Evidence gap, range command (minor): Fixed in criteria 15 and 16. The fast tests assert the printed output with a fake git runner: changed lines, a one-line hunk, a deleted path, a test file, an explicit tip and no tip. The branch runs the command once on itself.
+- Evidence gap, generic skill (minor): Fixed in criterion 10. It covers file patterns, landing checks, a project with no mutation command and one with no configured landing checks.
+- Evidence gap, refinement rules (minor): Fixed in criterion 6. It adds the pre-submit and post-landing evidence rule.
+- Documentation gap, nightly mutation guide: Fixed. The parent repository files and the post-landing check include `/repo/docs/nightly-mutation.md`.
+- Documentation gap, `--ignoreStatic`: Fixed in criteria 18 and 19. The shown command drops the flag and the paragraph agrees with `ignoreStatic: true` in the config.
+- Documentation gap, backlog review policy: Fixed in criterion 9. The README states that a user decision or an override cannot waive the review, and that the refinement notes are part of the task record.
+- Gap, which branch: Fixed in the Scope "Repositories" line. The implementation branch starts on `/repo/src`; the parent repository files are part of the task.
+- Gap, parent branch completion: User decision (message 2359). No second branch; ULT-109 closes at the source landing.
+- Gap, removal before the assist restart: User decision (message 2359). Ignore the other stack for now; it is in Non-goals.
+- Gap, task that omits the review criterion: Fixed in criterion 8. The audit adds the criterion once when absent and uses the task's row when present.
+- Too much, exact git arguments in criterion 16: Fixed. Criterion 16 checks the revision range, the `HEAD` default and the file scope by their effect.
+Final criteria check and documentation check done before approval; no gaps remained.
 <!-- SECTION:NOTES:END -->
