@@ -4,7 +4,7 @@ title: A server restart breaks a running script automation
 status: In progress
 assignee: []
 created_date: '2026-12-14T17:24:26Z'
-updated_date: '2026-12-14T21:43:54Z'
+updated_date: '2026-12-14T21:58:16Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -218,4 +218,11 @@ Review follow-up round 2, #226124, range 18603e822..fb0a1d111 (whole range revie
 - [P2] static mutant names and watcher cleanup evidence: fixed in fb0a1d111 (commit message names the covering test for each ignored static mutant; test "watches an adopted run again after its watcher fails").
 - Final-tip mutation: runner.ts 97.71% (120 killed, 8 timeout, 3 survived, 0 no coverage); process-group.ts 97.90% (228 killed, 5 timeout, 5 survived, 0 no coverage); 8 survivors applied by hand with passing fast tests; timeouts triaged.
 Drift: none beyond the real-process e2e file already recorded.
+
+Review follow-up round 3, #226124, range fb0a1d111..f73702016 (whole range 33114c833..f73702016): NEEDS CHANGES on fb0a1d111, fixed in f73702016.
+- [P1] Linux child in another session lost after parent exits: fixed in f73702016 (Linux processTable carries start field 22; stopTree anchors known members by start before the session check; test "keeps a descendant in another session after its parent exits and it ignores SIGTERM").
+- [P1] macOS start time format mismatch (Dec  7): fixed in f73702016 (Darwin processTable keeps internal spacing, trims only ends; test "reads the Darwin process table from ps" with padded day, extra spaces, missing start, junk prefix).
+- [P2] detached command could wait forever on failed test: fixed in f73702016 (bounded 75 x 0.2 s wait; test releases in finally).
+- [P2] deadline >= mutation not equivalent: fixed in f73702016 (tests "escalates to SIGKILL at the exact TERM deadline" and "sends no SIGTERM to a worker announced after the TERM deadline"; also "keeps the root pid when the table gives its start time only on a later scan").
+Evidence: fast 142 tests, check pass, e2e 5 tests; mutation runner.ts 97.71% (3 survivors, 8 timeout), process-group.ts 98.44% (4 survivors, 7 timeout, 0 no coverage); 7 survivors hand-applied with passing tests (runner 148/258/263, process-group 57 regex two variants, 473 force two variants).
 <!-- SECTION:NOTES:END -->
