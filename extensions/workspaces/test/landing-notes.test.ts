@@ -18,6 +18,7 @@ import {
   noted,
   notes,
   notesSettled,
+  noteTasks,
   submitter,
   updates,
 } from './landings-fixture.ts'
@@ -45,6 +46,10 @@ it.concurrent('notes a landing of another conversation once, with its text and d
     from: chat.id,
     source: 'lander',
   })
+  // The text the model reads is the note, introduced as the lander's.
+  expect(one.model?.[0]?.content).toBe(
+    `Note from the lander: ${(one.data as { text: string }).text}`,
+  )
   // A landing of another repository names it in the text, and keeps its summary and push in the data.
   await land(server, {
     ...landing('s2', chat.id),
@@ -82,7 +87,9 @@ it.concurrent('leaves the landing conversation 1 makes itself unnoted', async ()
   const { server } = await fixture()
   const event = await land(server, landing('s1', ROOT_CONVERSATION_ID))
   await handled(server, event)
+  // The reactor schedules no note task for it, so no note can arrive later.
   expect(await notes(server)).toHaveLength(0)
+  expect(await noteTasks(server)).toHaveLength(0)
 })
 
 it.concurrent('asks lineage for one memory update per landing, and none for the landing of conversation 1', async () => {

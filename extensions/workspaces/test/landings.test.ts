@@ -7,16 +7,9 @@ import type { JsonValue } from '@earendil-works/chord/json'
 import type { JsonObject } from '@earendil-works/pi-durable'
 import { LandingNoted } from '@ultimate/ext/workspaces/api.ts'
 import { leaveNote } from '@ultimate/ext/lineage/server.ts'
+import { context } from '@ultimate/server/harness.ts'
 import { eventHost, until } from '@ultimate/test/helpers.ts'
-import {
-  fixture,
-  handled,
-  land,
-  landing,
-  notes,
-  notesSettled,
-  submitter,
-} from './landings-fixture.ts'
+import { fixture, handled, land, landing, notes, submitter, updates } from './landings-fixture.ts'
 
 it.concurrent("emits the noted event once the note is stored, with the landing's submission", async () => {
   const { server } = await fixture()
@@ -36,9 +29,11 @@ it.concurrent('emits no noted event without lineage to write the note', async ()
   const log = eventHost(() => server.harness, 'test').eventLog
   const event = await land(server, landing('s1', chat.id))
   await handled(server, event)
-  await notesSettled(server)
-  // Handled and finished: neither a note nor the event that says one arrived.
+  // The reactor schedules nothing without its provider: no task can write the note later.
+  await server.harness.waitForIdle(context)
+  // Handled and finished: no note, no memory update, and no event that would say one arrived.
   expect(await notes(server)).toHaveLength(0)
+  expect(await updates(server)).toHaveLength(0)
   expect(await log.recent({ events: [LandingNoted] })).toHaveLength(0)
 })
 
@@ -138,6 +133,8 @@ it.concurrent('lists the landings newest first, each with the compare link of it
   expect(await landings({ limit: 1 })).toMatchObject([
     { sha: 'e1', compare: link('acme/other', 'd1', 'e1') },
   ])
+  // A limit that is not a whole number is no limit: the default answer stands.
+  expect(await landings({ limit: 1.5 })).toHaveLength(3)
   // Every landing: the oldest takes its own base, and the one before takes the next one's sha.
   const all = await landings({ limit: 20 })
   expect(all.map((row) => row.sha)).toEqual(['e1', 'd1', 'c1', 'b1', 'a1'])

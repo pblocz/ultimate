@@ -105,6 +105,8 @@ export async function latestLandings(tx: Tx, limit: number) {
         break scan
       }
       landings.push(landing)
+      // Each listed landing records its own base: none of them needs the one before it.
+      if (landings.length === limit && landings.every((one) => one.base !== undefined)) break scan
     }
     cursor = page.next
   } while (cursor)
@@ -180,6 +182,8 @@ export function landingNotes(host: ExtensionHost) {
   async function note(tx: Tx, landing: LandedData) {
     const from = landing.conversationId
     if (from === ROOT_CONVERSATION_ID) return
+    // Nothing writes the note nor reads it while its provider is off: a landing of that time stays unnoted for good.
+    if (!lineage()) return
     const { text, data } = landingNote(landing)
     const source = {
       from,

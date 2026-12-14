@@ -125,6 +125,16 @@ export const noted = async (server: Server, count: number) => {
   return notes(server)
 }
 
+/** The landing-note tasks of the project, as the reactor scheduled them. */
+export const noteTasks = (server: Server) =>
+  server.harness.commit(async (tx) => {
+    const kinds = ['workspaces.landing-note', 'lineage.landing-note']
+    const pages = await Promise.all(
+      kinds.map((kind) => tx.scanTasks({ conversationId: ROOT_CONVERSATION_ID, kind }, 100)),
+    )
+    return pages.flatMap((page) => page.items)
+  }, context)
+
 /** Wait until every landing-note task of the project ended, on either owner of the note. */
 export const notesSettled = (server: Server) =>
   until(async () => {
