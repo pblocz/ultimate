@@ -4,7 +4,7 @@ title: Let @ultimate inherit every tool and deny only the workflow tools
 status: In progress
 assignee: []
 created_date: '2026-12-14T12:30:34Z'
-updated_date: '2026-12-14T14:20:58Z'
+updated_date: '2026-12-14T14:31:32Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -137,6 +137,13 @@ Review follow-up, #215269, range 8f46f37d2..471c8821a: APPROVED, no blocking fin
 Final rounds: #215269 approved f2fa1e333..471c8821a after the second follow-up, and the last commit b89c3abcb only removes the redundant doc sentence. Evidence in the commit messages: 119 fast tests and `pnpm check` pass; mutation 8 killed, 0 survived, 0 without coverage on `lib/agents.ts:765-768`, with 0 survivors on the other changed lines.
 
 Review follow-up, #215269, range 471c8821a..b89c3abcb: APPROVED. Total reviewed: f2fa1e333..b89c3abcb, which is the submitted tip. The [P3] finding of the previous round is fixed in b89c3abcb; no blocking or non-blocking findings remain, and no unapproved decisions appeared.
+
+### Landing failures
+
+- Audit #216886: passed with one finding, `extensions/subagents/definitions.tsx` listed but unchanged. That is the recorded drift: the panel needs no change, because the server carries `deferredTools` from discovery.
+- Lander check 1, `pnpm test --maxWorkers 4 --hookTimeout 15000`: `test/profile-prompt.test.ts` > "gives the standing agent no setup tool and the host no coding onboarding skills" failed, because the assertion read the `tools` list that this task removes. Fixed in 68489856c: the test now checks that the definition names no `setup` tool and that the root agent offers none to inherit, the stronger claim the old assertion stood for. `test/profile-prompt.test.ts` is outside the Files list; the definition change is what breaks it. Failing run and passing run are in the commit message.
+
+The last reviewed tip before these commits is b89c3abcb (APPROVED, #215269). 68489856c changes a test only, which follows from the approved definition change; the code under test does not change.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
