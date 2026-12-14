@@ -4,7 +4,7 @@ title: Give the Agents panel controls for the deferred and denied tools
 status: To refine
 assignee: []
 created_date: '2026-12-14T14:45:21Z'
-updated_date: '2026-12-14T15:40:32Z'
+updated_date: '2026-12-14T15:47:27Z'
 labels:
   - ui
   - agents
@@ -67,4 +67,19 @@ The user's question, "does this sound correct?", is right for the normal case. O
 Draft choices (not user decisions):
 - With `inherit all` off, a `denyTools` list that a file already has stays as read, and a save keeps it. The hidden control does not drop the list. The reason is the `agent_message` grant above.
 - The field order under Tools is: Deferred tools, then Denied tools.
+
+Refinement in progress, #217576.
+
+Refinement review (subagent `refinement-review`, openai-codex/gpt-6.2-sol, on the draft in /home/node/refine/ult-126/draft.md). No finding asked for less detail; no criterion needed a post-landing check.
+
+- Criterion 4 (evidence): a save test that hands the lists to the server can pass while the checkboxes do not reach Save. Fixed in the draft: the check now has a form test that changes the checkboxes and reads the Save request, a save-action test over temporary files, and the case of the last deferred tool unticked (`[]` clears the list, an omitted field keeps it).
+- Criteria 1 to 3 (evidence): assert the complete rows of each list, ticked and unticked, and turn the `inherit all` switch to show that Denied tools disappears while Deferred tools stays. Fixed in the draft.
+- Criteria 6 and 7 (evidence): the overlay tests start with an overlay that has no `deferredTools`, and check that neither file changes when a refusal fails. Fixed in the draft; the deferred refusal has its own case beside the existing deny message.
+- Criterion 5 (evidence): the check now drives the form, changes an unrelated field and reads `denyTools` in the Save request while the control is hidden. Fixed in the draft.
+- Criterion 8 (evidence): the check now asserts that the unknown row starts ticked, stays in the Save request after an unrelated edit, and leaves it when unticked. Fixed in the draft.
+- Documentation gap (README): the README criterion did not say that a hidden deny list still applies and Save keeps it. Fixed in the draft criterion 9 (draft fix).
+- Deferred name in a `tools` list: the first draft moved it to `deferredTools` on save, and `saveOverlay` refuses to remove a name from the base's `tools` list, so an overlay save would fail. Fixed in the draft: the name stays in `tools` and shows ticked in Deferred tools; an overlay save still refuses to remove it from the base `tools` list (draft fix).
+- `inherit all` switched off while a deny list is in effect: the draft did not say what happens. Fixed in the draft: the deny list stays in the draft across the switch; a denied tool shows unticked in Tools and ticking it there removes the deny entry (draft fix).
+- Deferred tools via an overlay's `addTools`: the mock's hint said Deferred tools is the only way to load a deferred tool without a `tools` list, which is false for an overlay's `addTools`. Fixed in the mock's hint and in the draft: the checkboxes hold the `deferredTools` field, not every deferred tool the model can receive; `addTools` stays as it is.
+- Open question to the user (see the next note): the overlay refusal for a dropped base deferred entry needs a change in `lib/agents.ts`, which is outside the draft's Files list.
 <!-- SECTION:NOTES:END -->
