@@ -4,7 +4,7 @@ title: Preview a file when you click its path in a conversation
 status: In progress
 assignee: []
 created_date: '2026-12-05T23:31:41Z'
-updated_date: '2026-12-14T13:44:33Z'
+updated_date: '2026-12-14T13:52:47Z'
 labels:
   - feature
   - ui
@@ -400,6 +400,14 @@ Five rounds on the same reviewer, each over the new range:
 - `pnpm check`: pass, 59 extensions, 124 edges, no cycles.
 - `pnpm test extensions/files extensions/coding-tools test/web`: 605 tests pass.
 - The `pnpm test` count in the commit messages of the round that said 604 was that round's count; the tip runs 605.
+
+## Review of the merge, #213057, range af9100723..e53c40d9: APPROVED
+
+The first submit conflicted on the `src` submodule pointer, so the branch merged main's `ulti-agent-main` (the lineage split and the ledger commits). The reviewer covered only that resolution and found no blocking or non-blocking finding and no new scope decision. The reviews now cover `8601a5d8b..e53c40d9`, the submitted tip.
+
+- `extensions/files/`, the `coding-tools.file-preview` point and the card header survived. The only task file the merge changed is `docs/extensions/core-tier.md`: line 50 still names `coding-tools.file-preview`, and the rest is main's lineage wording and `messages.posted`. No conflict markers, no duplicated prose, no stale branch references in either README.
+- On the merged tree: `pnpm check` passes (59 extensions, 125 edges) and `pnpm test extensions/files extensions/coding-tools test/web` runs 605 tests, all passing.
+- The earlier findings stay settled as recorded above, including the user's decisions on the trace (2243) and the evidence exception (2262).
 <!-- SECTION:NOTES:END -->
 
 ## Comments
@@ -424,6 +432,28 @@ Landing audit #215705 checked 7d8c0a4: passed.
 - Criterion 11: met. The same preview record shows a click on the range `:1-5`, away from the path and the chevron, moving the card from `open` to `closed`, and a second click back to `open`. The later row-height commit `dcf91e023` keeps the range in the folding toggle, and the review checked that row again.
 - Criterion 12: met. The three documents changed in the tip. New `extensions/files/README.md` names the read action, its states, which paths it reads, the content test, the 256 KB cap and the shape rule. `extensions/coding-tools/README.md` says why the three cards draw their own header row, names `coding-tools.file-preview` and states the header they show without a provider. `docs/extensions/core-tier.md` lists `coding-tools.file-preview` among the web points.
 - Criterion 13: met. The task notes hold 'Review, #213057, range 8601a5d8b..af9100723', which ends at the submitted source tip, and the later review round `684373598..af9100723` adds no code finding. Every P0 to P2 finding has a result: the P1 trace finding is `No change: user decision 2243`, the fixes name commits inside the range (`e6e98a92c`, `765704425`, among others), and the last open P2, the test-evidence exception, is `user decision 2262`.
+
+---
+
+author: landing-audit
+created: 2026-12-14T13:51:33Z
+
+---
+
+Landing audit #215705 checked 144649c: blocked.
+- Criterion 1: met. Audit #215705 checked commit 7d8c0a4, with `src` at `af9100723`. The merge since it changes no file under `extensions/files/` or `extensions/coding-tools/`: `git diff af9100723 e53c40d9` names neither folder. The task text, the divergence and the override reason (none) change nothing that this criterion rests on, so the earlier verdict holds: `extensions/files/test/files.test.ts` reads `second\n` for the second folder, and `first\n` and `home\n` for the absolute and `~/` paths.
+- Criterion 2: met. Audit #215705 checked commit 7d8c0a4. `extensions/files/test/files.test.ts` is byte-identical in the merged tree, so its two states still hold: `{ state: 'missing', path }` for a gone path and `{ state: 'binary', path, size }` for bytes that are not text.
+- Criterion 3: met. Audit #215705 checked commit 7d8c0a4. The cut test and `extensions/files/limits.ts` are unchanged in the merged tree, so the state `cut`, the exact first `262_144` characters and the full size still hold.
+- Criterion 4: met. Audit #215705 checked commit 7d8c0a4. `extensions/files/test/web/path.test.ts` and `extensions/files/path.ts` are unchanged in the merged tree, so `web/src/a.ts` still becomes a path control, `application/json` keeps its code, and the `ULT-19` chip comes back unchanged.
+- Criterion 5: met. Audit #215705 checked commit 7d8c0a4. `extensions/files/preview.tsx` and its test are unchanged in the merged tree, so the dialog still shows the known text with numbers 1 to 3, the path, `3 lines`, `1.5 KB` and the copy control.
+- Criterion 6: met. Audit #215705 checked commit 7d8c0a4. The panel and its test are unchanged in the merged tree, so `No file at /repo/src/a.ts` and `Not a text file · 482.0 KB` still hold.
+- Criterion 7: met. Audit #215705 checked commit 7d8c0a4. The cut note is unchanged in the merged tree: `Showing the first 256 KB of 4.6 MB`.
+- Criterion 8: met. Audit #215705 checked commit 7d8c0a4. `extensions/coding-tools/test/web/file-header.test.ts`, `extensions/coding-tools/web.tsx` and `extensions/coding-tools/ui.tsx` are unchanged in the merged tree, so the control outside the toggle, the real path reaching the provider, and the header without a provider still hold.
+- Criterion 9: met. Audit #215705 checked commit 7d8c0a4. The recorded preview observation and the user's approval of the rounds (messages 2232, 2246, 2259) still hold, and the preview source files are unchanged in the merged tree.
+- Criterion 10: met. Audit #215705 checked commit 7d8c0a4. The recorded preview still shows the clicked card path opening the whole file with text outside the excerpt, and the card kept open. The merged tree does not change the card or dialog files.
+- Criterion 11: met. Audit #215705 checked commit 7d8c0a4. The recorded preview still shows a click on the range folding and unfolding the card, and the merged tree does not change the card's row.
+- Criterion 12: met. I checked this criterion again because the merge changed `docs/extensions/core-tier.md`, which the earlier verdict rested on. The merged document still lists `coding-tools.file-preview` among the web points (line 50), and `extensions/files/README.md` and `extensions/coding-tools/README.md` are unchanged from the reviewed tip, so all three documents still record the point, the read action and the reason for the card header.
+- Criterion 13: unmet. The last reviewed range ends at the source commit `af9100723`. The submitted source tip is `e53c40d9`, a merge of the local `ulti-agent-main` into the branch, and 38 commits follow the reviewed tip (`git log af9100723..e53c40d9`). The merge resolves a conflict in `docs/extensions/core-tier.md`, a document this task changed. The task notes hold no Review section for the merge, and the branch conversation holds no review round for it.
 
 ---
 <!-- COMMENTS:END -->
