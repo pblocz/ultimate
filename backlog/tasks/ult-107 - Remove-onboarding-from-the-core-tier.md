@@ -4,7 +4,7 @@ title: Remove onboarding from the core tier
 status: To refine
 assignee: []
 created_date: '2026-12-13T12:22:59Z'
-updated_date: '2026-12-13T14:09:21Z'
+updated_date: '2026-12-14T21:56:44Z'
 labels: []
 milestone: m-7
 dependencies:
@@ -44,4 +44,10 @@ Placement, answered by the user: a subtask of ULT-95 "v2 refactor" in milestone 
 Target, answered by the user: not settled. Refinement decides whether the information moves into the Settings page that ULT-95.10 builds, or into a new `manager` extension as upstream has. The note above lists what `onboarding` provides today, so refinement can place each part.
 
 Correction, #180959, on approval of ULT-95.10: the move belongs to ULT-95.10, which creates the `extensions` extension (the user's name for upstream's `manager`) and takes the extension list, the switches, the project trust decision and the project-setup data out of `onboarding`. This task keeps only the part that takes `onboarding` out of the core tier. The dependency on ULT-95.10 stays, because what remains of `onboarding` must be known before the tier change.
+
+Refinement in progress, #229278.
+
+Decision 1 (user): keep the `"onboarding": false` setting in user settings. The extension switch and `extensions.disable` turn the whole first-run extension off, while the setting hides only the automatic Get ready dialog and keeps ⌘K **Get ready…** available. Rejected: removing the setting in favor of the extension switch only.
+
+Scope fact (agent, from the code): after ULT-95.7 and ULT-95.10, `extensions/onboarding/` holds only the first run: `pages.tsx` (Get ready), `web.tsx` (`onboarding.choice` renderer, `Get ready…` command, overlay), `refs.ts`, `server.ts` (`status`, `firstRunDone`, `userActions`), and `api.ts` with one line, `export const tier = 'core'`. No extension imports it, it provides no service, and it has no dependents in the ledger. ULT-95.10 is Done.
 <!-- SECTION:NOTES:END -->
