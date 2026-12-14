@@ -27,18 +27,24 @@ const parent = {
   extensions: [],
 } as unknown as Agent
 
-const change = (fields: Partial<AgentDefinition>) =>
+const change = (fields?: Partial<AgentDefinition>) =>
   definitionAgent(
-    { name: 'helper', description: 'Helps', path: 'helper.md', instructions: '', ...fields },
+    fields && {
+      name: 'helper',
+      description: 'Helps',
+      path: 'helper.md',
+      instructions: '',
+      ...fields,
+    },
     parent,
     runtime,
   )
 const names = (tools: readonly { name: string }[]) => tools.map((tool) => tool.name)
 /** The tools it is enabled to use: a deferred one that it does not load stays callable by other tools, unoffered. */
-const enabled = (fields: Partial<AgentDefinition>) =>
+const enabled = (fields?: Partial<AgentDefinition>) =>
   names(change(fields).tools as readonly { name: string }[])
 /** The deferred tools it loads, from the filter's `add` list: the ones the model is offered. */
-const loaded = (fields: Partial<AgentDefinition>) => {
+const loaded = (fields?: Partial<AgentDefinition>) => {
   const filter = change(fields).modelTools
   return names(filter && 'add' in filter ? (filter.add ?? []) : [])
 }
@@ -73,9 +79,26 @@ it('enables and loads a named deferred tool with a tools list, as listing it the
   const named = { tools: ['read'], deferredTools: ['remember'] }
   expect(enabled(named)).toEqual(['read', 'remember'])
   expect(loaded(named)).toEqual(['remember'])
+  // An overlay's `addTools` loads the same way on a definition without a list.
+  expect(loaded({ addTools: ['remember'] })).toEqual(['remember'])
   // The same tool named in the list behaves the same way, grant included.
   expect(enabled({ tools: ['read', 'branch'] })).toEqual(['read', 'agent_message', 'branch'])
   expect(loaded({ tools: ['read', 'branch'] })).toEqual(['branch'])
+})
+
+it('enables every parent tool and loads no deferred one for a conversation with no definition', () => {
+  expect(enabled()).toEqual([
+    'read',
+    'edit',
+    'agent_message',
+    'subagent',
+    'workspace',
+    'branch',
+    'compact',
+    'remember',
+    'conclude',
+  ])
+  expect(loaded()).toEqual([])
 })
 
 const directories: string[] = []

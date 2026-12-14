@@ -243,15 +243,14 @@ export function definitionAgent(
   const tools = [
     ...new Map([...parent.tools, ...parent.deferred].map((tool) => [tool.name, tool])).values(),
   ]
-  // A deferred tool is offered and loaded only when the definition names it, in `tools` or `deferredTools`.
-  const named = [
-    ...(definition?.tools ?? []),
-    ...(definition?.deferredTools ?? []),
-    ...(definition?.addTools ?? []),
-  ]
+  // A deferred tool is offered and loaded only when the definition names it: in `tools`, in the `deferredTools` it
+  // loads, or in an overlay's `addTools`.
+  const names = (name: string) =>
+    definition?.tools?.includes(name) === true ||
+    definition?.deferredTools?.includes(name) === true ||
+    definition?.addTools?.includes(name) === true
   const offers = (name: string, granted: string[]) =>
-    !excludeTools.includes(name) &&
-    (!definition?.tools || named.includes(name) || granted.includes(name))
+    !excludeTools.includes(name) && (!definition?.tools || names(name) || granted.includes(name))
   const starts = tools.some(
     (tool) => startingTools.includes(tool.name) && offers(tool.name, grantTools),
   )
@@ -259,7 +258,7 @@ export function definitionAgent(
   return {
     modelTools: {
       add: tools.filter(
-        (tool) => tool.deferred && !excludeTools.includes(tool.name) && named.includes(tool.name),
+        (tool) => tool.deferred && !excludeTools.includes(tool.name) && names(tool.name),
       ),
     },
     tools: tools.filter((tool) => offers(tool.name, granted)),
@@ -763,9 +762,10 @@ export async function saveOverlay(
         throw error
       },
     ))
-  const baseDeferred = base.deferredTools ?? []
-  const deferredTools = (form.deferredTools ?? []).filter((tool) => !baseDeferred.includes(tool))
-  if (deferredTools.length) settings.push(`deferredTools: ${toolList(deferredTools)}`)
+  // The form's list holds the base's names too, and an overlay names only what it adds. It names an empty addition as
+  // an empty list, so a definition saved from the form reads back as the form showed it.
+  const addedDeferred = form.deferredTools?.filter((tool) => !base.deferredTools?.includes(tool))
+  if (addedDeferred) settings.push(`deferredTools: ${toolList(addedDeferred)}`)
   const baseDeny = base.denyTools ?? []
   const undenied = baseDeny.filter((tool) => !form.denyTools?.includes(tool))
   if (undenied.length) throw cannot(`allow ${undenied.join(', ')} again`)

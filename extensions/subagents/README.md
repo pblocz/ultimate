@@ -91,8 +91,8 @@ Fields (others are errors):
   subagent]` opts into bounded delegation. Tool lists select tools; they are not a shell sandbox. A child of the
   `subagent` tool, and a definition whose tools include `branch` or `subagent`, also get `agent_message`.
 - `deferredTools`: the deferred tools it loads: a deferred tool is not offered to the model until a definition names
-  it. With a `tools` list, a name here is offered as if the list named it; without one, it is the only way a deferred
-  tool loads.
+  it. With a `tools` list, a name here is offered as if the list named it; without one, it is the definition's only way
+  to load a deferred tool, apart from an overlay's `addTools`.
 - `denyTools`: tool names removed from `tools` or the inherited ones; unknown names are ignored.
 - `skills`: skill names to list in the prompt. Omit the field for all available skills, or set `skills: []` for none.
   An overlay replaces the list. The field does not restrict direct file access or `/skill:` commands.
