@@ -4,7 +4,7 @@ title: Add the mutation flow to the public coding workflow
 status: To refine
 assignee: []
 created_date: '2026-12-13T13:32:21Z'
-updated_date: '2026-12-14T20:17:27Z'
+updated_date: '2026-12-14T20:24:13Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -60,4 +60,6 @@ Pitfalls for `docs/testing.md`, with the config change:
 Refinement in progress, #222732. 2026-12-14, card 2330: the user widened ULT-109. The task moves the whole tested coding workflow from the installation's user-scope overrides into the public built-in workflow, not only the mutation step. It covers the `coding-execution`, `coding-review` and `refine-task` skills and the `refinement-review` and `landing-audit` agents. The built-in text stays generic: project-specific commands and names move to the project's `AGENTS.md`. The task also adds onboarding documentation that explains how a project makes the generic workflow specific for its setup, and how to write an `AGENTS.md` for it. Earlier proposal from this conversation (only the mutation flow) is replaced by this decision.
 
 Refinement in progress, #222732. 2026-12-14, card 2347, answer 1a: ULT-109 moves the five workflow overrides into the public built-in files: the `coding-execution`, `coding-review` and `refine-task` skills, and the `refinement-review` and `landing-audit` agents. It leaves out the `coordinator` and `ultimate` agent overlays, the `triage-task` and `self-docs` skills, and `shared/AGENTS.md`. The built-in files stay generic. The specifics for a project go into its `AGENTS.md`, and a public page explains how a project specializes the workflow. Earlier proposal replaced: only the mutation flow and the three config/ranges items are not the whole task now.
+
+Refinement in progress, #222732. 2026-12-14, message 2351: the cleanup of the five overlays in the parent repository is part of the implementation of this task, not a separate task and not a refinement question. The plan records it after the landing: remove the five overlay folders and files in `/repo`, put the installation's specifics in the project's `AGENTS.md`, and record the new `src` pointer.
 <!-- SECTION:NOTES:END -->
