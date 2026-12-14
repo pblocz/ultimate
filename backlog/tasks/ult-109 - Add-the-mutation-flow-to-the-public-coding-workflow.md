@@ -4,7 +4,7 @@ title: Add the mutation flow to the public coding workflow
 status: To refine
 assignee: []
 created_date: '2026-12-13T13:32:21Z'
-updated_date: '2026-12-14T20:13:29Z'
+updated_date: '2026-12-14T20:17:27Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -58,4 +58,6 @@ Pitfalls for `docs/testing.md`, with the config change:
 2026-12-14, conversation #216429: `docs/testing.md` now has the section "Read a mutation report" (commit 08ca08aaf): what a mutant is, each status and what to do, equivalent mutants and how to record them, and branch, module and partial reports. The public skills of this task can point to that section and not repeat the triage list.
 
 Refinement in progress, #222732. 2026-12-14, card 2330: the user widened ULT-109. The task moves the whole tested coding workflow from the installation's user-scope overrides into the public built-in workflow, not only the mutation step. It covers the `coding-execution`, `coding-review` and `refine-task` skills and the `refinement-review` and `landing-audit` agents. The built-in text stays generic: project-specific commands and names move to the project's `AGENTS.md`. The task also adds onboarding documentation that explains how a project makes the generic workflow specific for its setup, and how to write an `AGENTS.md` for it. Earlier proposal from this conversation (only the mutation flow) is replaced by this decision.
+
+Refinement in progress, #222732. 2026-12-14, card 2347, answer 1a: ULT-109 moves the five workflow overrides into the public built-in files: the `coding-execution`, `coding-review` and `refine-task` skills, and the `refinement-review` and `landing-audit` agents. It leaves out the `coordinator` and `ultimate` agent overlays, the `triage-task` and `self-docs` skills, and `shared/AGENTS.md`. The built-in files stay generic. The specifics for a project go into its `AGENTS.md`, and a public page explains how a project specializes the workflow. Earlier proposal replaced: only the mutation flow and the three config/ranges items are not the whole task now.
 <!-- SECTION:NOTES:END -->
