@@ -54,18 +54,25 @@ The seven kinds are the first providers of their own contracts. The engine uses 
 
 ## Extend it: a provider
 
-Register a kind through the service in `api.ts`, from `onOpen`, so a reload registers it again. The returned function removes the registration.
+Register a kind through the service in `api.ts` from `onOpen`, and call the returned function in `onClose`. The registry outlives a reload of this extension. A kind that the registering extension does not remove keeps the provider of the previous load. Its reload then registers the kind again with the new provider. A harness release empties the registry, and each extension registers its kinds again in `onOpen`.
 
 ```ts
-host.need(AutomationsApi).registerTrigger('webhook', {
-  label: 'From a webhook',
-  help: 'Fires when the webhook answers.',
-  fields: [{ name: 'path', label: 'Path', control: 'text', required: true }],
-  check: (args) => ({ path: String(args.path) }),
-  describe: (args) => `from the webhook at ${String(args.path)}`,
-  next: (args, after) => after + 60_000, // omit for a trigger that waits on a source
-  matches: (args, event) => event.name === 'my.thing', // omit for a clock
-  verify: async (args) => {}, // optional checks that need the host
+let remove: (() => void) | undefined
+host.onOpen(async () => {
+  remove = host.need(AutomationsApi).registerTrigger('webhook', {
+    label: 'From a webhook',
+    help: 'Fires when the webhook answers.',
+    fields: [{ name: 'path', label: 'Path', control: 'text', required: true }],
+    check: (args) => ({ path: String(args.path) }),
+    describe: (args) => `from the webhook at ${String(args.path)}`,
+    next: (args, after) => after + 60_000, // omit for a trigger that waits on a source
+    matches: (args, event) => event.name === 'my.thing', // omit for a clock
+    verify: async (args) => {}, // optional checks that need the host
+  })
+})
+host.onClose(async () => {
+  remove?.()
+  remove = undefined
 })
 ```
 

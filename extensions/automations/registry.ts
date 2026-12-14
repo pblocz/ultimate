@@ -22,8 +22,9 @@ export type Kinds = {
 }
 
 /**
- * The registered kinds, in a host resource so a reload of this extension keeps them. Releasing the harness empties
- * them: on reacquire, each extension's `onOpen` registers again, as the landing gates of `workspaces` do.
+ * The registered kinds, in a host resource so a reload of this extension keeps the kinds that other extensions
+ * registered. Each load registers its own kinds in `onOpen` and removes them in `onClose`. Releasing the harness
+ * empties them: on reacquire, each extension's `onOpen` registers again, as the landing gates of `workspaces` do.
  */
 export const kindsOf = (host: Pick<ExtensionHost, 'resource'>) =>
   host.resource<Kinds>('automations.kinds', () => ({

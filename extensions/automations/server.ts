@@ -109,17 +109,22 @@ export default function automations(host: ExtensionHost) {
   host.need(MessagesApi)
   const api = engine(host)
   const kinds = kindsOf(host)
+  const service = kindsService(host)
   const conversation = conversationAction(host)
   const wake = wakeAction(host)
 
-  /** Register the kinds this extension ships. A release empties the registry, so each open registers them again. */
+  /**
+   * Register the kinds this extension ships, with this load's providers. The close removes them again, so the next
+   * load registers its own code, and a disabled extension leaves no stale providers.
+   */
+  const removals: (() => void)[] = []
   function builtins() {
-    if (!kinds.triggers.has('schedule')) kinds.triggers.set('schedule', scheduleTrigger())
-    if (!kinds.triggers.has('event')) kinds.triggers.set('event', eventTrigger())
-    if (!kinds.conditions.has('rate')) kinds.conditions.set('rate', rateCondition())
-    if (!kinds.actions.has('wake')) kinds.actions.set('wake', wake.provider)
-    if (!kinds.actions.has('conversation')) kinds.actions.set('conversation', conversation.provider)
-    if (!kinds.actions.has('script')) kinds.actions.set('script', commandAction(host))
+    removals.push(service.registerTrigger('schedule', scheduleTrigger()))
+    removals.push(service.registerTrigger('event', eventTrigger()))
+    removals.push(service.registerCondition('rate', rateCondition()))
+    removals.push(service.registerAction('wake', wake.provider))
+    removals.push(service.registerAction('conversation', conversation.provider))
+    removals.push(service.registerAction('script', commandAction(host)))
   }
 
   host.implement(AutomationsApi, {
@@ -133,12 +138,18 @@ export default function automations(host: ExtensionHost) {
       const record = (await tx.doc(Automations)).automations[id]
       return usable(record) ? json(record) : undefined
     },
-    ...kindsService(host),
+    ...service,
   })
 
   host.onOpen(async () => {
     builtins()
     await api.open()
+  })
+
+  host.onClose(async () => {
+    // The registry is shared with the next load: stop arming for this one before its providers leave.
+    kinds.changed = undefined
+    for (const remove of removals.splice(0)) remove()
   })
 
   return defineExtension({

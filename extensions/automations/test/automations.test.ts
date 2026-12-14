@@ -261,6 +261,39 @@ it('never fires a record whose kind is not registered, and fires it once the kin
   expect(await fired(f, target)).toHaveLength(1)
 })
 
+it('fires on the new provider after the registering extension removes its kind and registers it again', async () => {
+  const f = await fixture()
+  const service = f.host.want(AutomationsApi)!
+  const target = await scratch(f)
+  const tick = (words: string): TriggerProvider => ({
+    label: `Tick ${words}`,
+    help: `Fires a second later, as ${words}.`,
+    fields: [],
+    check: () => ({}),
+    describe: () => `on ${words}`,
+    next: (_args, after) => after + 1_000,
+  })
+  const remove = service.registerTrigger('switched', tick('A'))
+  await f.action('create', {
+    name: 'Switched',
+    trigger: { kind: 'switched' },
+    action: { kind: 'wake', to: [`#${target}`] },
+  })
+  // The registering extension closes: its kind is gone, so the due record does not fire.
+  remove()
+  await vi.advanceTimersByTimeAsync(2_000)
+  expect(await fired(f, target)).toEqual([])
+  expect((await f.list())[0]).toMatchObject({
+    missing: 'trigger switched',
+    words: { trigger: 'switched' },
+  })
+  // The registering extension loads again with a new provider: the record fires on it.
+  service.registerTrigger('switched', tick('B'))
+  await until(async () => (await fired(f, target)).length === 1)
+  expect(await fired(f, target)).toHaveLength(1)
+  expect((await f.list())[0].words.trigger).toBe('on B')
+})
+
 it('offers only the events of enabled extensions', async () => {
   const f = await fixture()
   const names = async () => {

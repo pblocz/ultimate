@@ -65,8 +65,9 @@ export async function fixture() {
   ] as ExtensionInfo[]
   let release: (() => void) | undefined
   const notices: string[] = []
-  const onOpens: (() => Promise<void>)[] = []
+  const resources = new Map<string, unknown>()
   const events = eventHost(() => opened.harness, 'automations')
+  const releasers = new Set<() => Promise<void>>()
   prepared.registry.install(
     defineExtension({
       name: 'subagents',
@@ -96,26 +97,52 @@ export async function fixture() {
       ],
     }),
   )
-  const resources = new Map<string, unknown>()
-  const host = {
-    ...prepared,
-    // The temporary clone has no extensions folder.
-    agentFolders: () => [],
-    resource: (key: string, create: () => unknown) => {
-      if (!resources.has(key)) resources.set(key, create())
-      return resources.get(key)
-    },
-    ...events,
-    notice: (message: string) => void notices.push(message),
-    onOpen: (callback: () => Promise<void>) => void onOpens.push(callback),
-    onRelease: () => {},
-    onClose: () => {},
-    projectSetup: async () => ({ decision: false }),
-    harness: () => opened.harness,
-    metadata: Metadata,
-    extensions: () => [...base, { name: 'subagents', enabled, events: [] }] as ExtensionInfo[],
-    ...apis(provided),
+  /** One load of the extension: its host, its lifecycle callbacks and its own `home` folder. */
+  function facet(home: string) {
+    const opens: (() => Promise<void>)[] = []
+    const closes: (() => Promise<void>)[] = []
+    const own = new Set<() => Promise<void>>()
+    const loadHost = {
+      ...prepared,
+      home,
+      // The temporary clone has no extensions folder.
+      agentFolders: () => [],
+      resource: <T>(key: string, create: () => T) => {
+        if (!resources.has(key)) resources.set(key, create())
+        return resources.get(key) as T
+      },
+      ...events,
+      notice: (message: string) => void notices.push(message),
+      onOpen: (callback: () => Promise<void>) => void opens.push(callback),
+      onRelease: (callback: () => Promise<void>) => {
+        own.add(callback)
+        releasers.add(callback)
+      },
+      onClose: (callback: () => Promise<void>) => void closes.push(callback),
+      projectSetup: async () => ({ decision: false }),
+      harness: () => opened.harness,
+      metadata: Metadata,
+      extensions: () => [...base, { name: 'subagents', enabled, events: [] }] as ExtensionInfo[],
+      ...apis(provided),
+    }
+    const extension = automations(loadHost as unknown as Parameters<typeof automations>[0])
+    return {
+      host: loadHost,
+      extension,
+      /** Run this load's `onOpen` callbacks, as the extension manager does. */
+      async open() {
+        for (const callback of opens) await callback()
+      },
+      /** Run this load's `onClose` cleanups, as the extension manager does before a replacement opens. */
+      async close() {
+        for (const callback of closes.splice(0)) await callback()
+        for (const callback of own) releasers.delete(callback)
+      },
+    }
   }
+  const first = facet(join(root, 'home'))
+  const host = first.host
+  const extension = first.extension
   provided.set('subagents', {
     residents: async () => [],
     createChild: (tx, options) => createChild(host, tx, options),
@@ -124,7 +151,6 @@ export async function fixture() {
     },
   } satisfies Partial<SubagentsService>)
   prepared.registry.install(messages(host as unknown as Parameters<typeof messages>[0]))
-  const extension = automations(host as unknown as Parameters<typeof automations>[0])
   prepared.registry.install(extension)
   const route: FauxResponseFactory = (transcript) => {
     prepared.faux!.appendResponses([route])
@@ -142,10 +168,21 @@ export async function fixture() {
       return fauxAssistantMessage([fauxToolCall('hold', {})], { stopReason: 'toolUse' })
     return fauxAssistantMessage([fauxText(`Answer: ${text}\nSecond line`)])
   }
+  /** A harness open host whose close also runs the loaded extensions' `onRelease` callbacks, as the server does. */
+  const track = (open: OpenHost) => {
+    const tracked: OpenHost = {
+      ...open,
+      async close() {
+        for (const callback of releasers) await callback()
+        await open.close()
+      },
+    }
+    hosts.push(tracked)
+    return tracked
+  }
   prepared.faux!.setResponses([route])
-  opened = await prepared.open()
-  hosts.push(opened)
-  for (const callback of onOpens) await callback()
+  opened = track(await prepared.open())
+  await first.open()
   await events.start()
   const action = async (
     name: keyof typeof actions,
@@ -159,6 +196,9 @@ export async function fixture() {
     prepared,
     extension,
     host,
+    first,
+    /** Load the extension again over the same host resource, with its own `home` folder. */
+    reload: (home = join(root, 'reloaded-home')) => facet(home),
     notices,
     get opened() {
       return opened
@@ -187,9 +227,8 @@ export async function fixture() {
         await opened.close()
         hosts.splice(hosts.indexOf(opened), 1)
       }
-      opened = await prepared.open()
-      hosts.push(opened)
-      for (const callback of onOpens) await callback()
+      opened = track(await prepared.open())
+      await first.open()
       await events.start()
     },
     async close() {
