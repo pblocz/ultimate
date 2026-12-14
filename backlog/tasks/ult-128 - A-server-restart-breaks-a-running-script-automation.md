@@ -4,7 +4,7 @@ title: A server restart breaks a running script automation
 status: To implement
 assignee: []
 created_date: '2026-12-14T17:24:26Z'
-updated_date: '2026-12-14T19:05:31Z'
+updated_date: '2026-12-14T19:05:47Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -163,4 +163,6 @@ Refinement review report shown with the approved draft (independent refinement-r
 8. Approach length: fixed; the draft keeps the precedent, direct `output.log` writes and the rule that the first end result stands.
 
 Documentation check: the lasting decision is that script commands write directly to `output.log` and continue across a server restart, with adoption by the next server. `extensions/automations/README.md` is in the Files list and criterion 9 checks that it holds the rules and their reasons.
+
+Follow-up task created: ULT-129 Show live output of a running script automation in the Automations panel.
 <!-- SECTION:NOTES:END -->
