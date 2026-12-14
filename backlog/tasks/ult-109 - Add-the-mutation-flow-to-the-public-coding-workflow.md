@@ -4,7 +4,7 @@ title: Add the mutation flow to the public coding workflow
 status: To refine
 assignee: []
 created_date: '2026-12-13T13:32:21Z'
-updated_date: '2026-12-14T20:30:38Z'
+updated_date: '2026-12-14T20:35:14Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -73,4 +73,6 @@ Refinement in progress, #222732. Refinement review, #225531, findings resolved:
 - Fixed (scope): the task names both stages. Stage 1 is the implementation branch on `/repo/src`. Stage 2 is a branch on `/repo` after stage 1 lands, because a branch on `/repo/src` cannot change `/repo` (`/workspace/AGENTS.md`, "Branches on the two repositories"). Stage 2 removes the five overlays, updates `data/agents/server/workspace/AGENTS.md` and `docs/nightly-mutation.md`, and records the `src` pointer. It verifies the exact files of its commit, the pointer and the retained overlays, not a clean checkout: the parent checkout has unrelated changes. ULT-109 closes at the source landing, so stage 2 names ULT-109 in its commit and reports the commit in the task notes without a task link.
 - Documentation fix (parent stage): `docs/nightly-mutation.md` lists `vitest.pool` and `disableTypeChecks` as differences from branch runs. Stage 2 updates that section, because the settings now apply to branch runs too.
 - Open for the user: which service restart and owner let stage 2 remove the shared skill overlays without removing them from `ultimate-assist` while it still runs the old build (`docker-compose-server.yml` mounts `/shared` into both stacks).
+
+Refinement in progress, #222732. 2026-12-14, message 2359: the user said to ignore the other stack (`ultimate-assist`) and to stop writing a two-branch handoff. The user will create the implementation branch in the source repository. The draft names the parent repository files as part of the implementation, without a second branch, an owner or a restart. Also updated the draft for the review: the built-in skills state the rules in generic terms. The Stryker options (`mutate`, `testFiles`, `related: false`, `--ignoreStatic`), the `*.ts`/`*.tsx` pathspecs, `reports/` and the command move to `docs/testing.md` and `AGENTS.md`. Criteria 2, 4 and 10 now check the rules without those names.
 <!-- SECTION:NOTES:END -->
