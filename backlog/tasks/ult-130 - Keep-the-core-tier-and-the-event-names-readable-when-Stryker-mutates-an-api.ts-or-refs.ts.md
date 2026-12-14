@@ -3,10 +3,10 @@ id: ULT-130
 title: >-
   Keep the core tier and the event names readable when Stryker mutates an api.ts
   or refs.ts
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-14T19:23:34Z'
-updated_date: '2026-12-14T21:05:59Z'
+updated_date: '2026-12-14T21:06:01Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -28,15 +28,15 @@ Possible fixes, for refinement: a `// Stryker disable` comment on the read lines
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The core tier pattern reads the reprinted line with a trailing semicolon, and it still accepts the source line and rejects another tier. Check: one fast test in `test/contract-text.test.ts`: `coreTier` matches `export const tier = 'core';` and `export const tier = 'core'`, and does not match `export const tier = 'optional'`.
-- [ ] #2 The summary and event-name readers read Stryker's instrumented text: the opening doc comment followed by Stryker's helper functions, and an event call reprinted with its name kept. Check: one fast test in `test/contract-text.test.ts`: `apiSummary` returns the first sentence and `contractOutline` returns the summary and the event names; the test passes before and after the change.
-- [ ] #3 The ignorer returns the contract-text reason for the exported top-level `tier = 'core'` declarator and for the first string argument of an exported top-level `defineEvent` call in a file that imports `defineEvent`. It returns nothing for another tier value, an unexported `defineEvent` call, a `defineEvent` call in a file that declares `defineEvent` itself, and another ref call such as `actionRef`. Check: one fast test in `test/contract-text.test.ts` that calls `shouldIgnore` with paths of those shapes.
-- [ ] #4 A Stryker run over `extensions/messages/api.ts`, `extensions/messages/refs.ts` and `shared/events.ts` reports the tier and `board.sent` mutants as `Ignored` with the reasons `Ultimate reads the core tier line as text` and `Ultimate reads the contract event names as text`. No other mutant has those reasons. Check: one Stryker run in the branch with `--testFiles test/api-files.test.ts`; read its JSON report.
-- [ ] #5 With `extensions/**/*.ts` in scope, Stryker's initial test run passes for the five tests that failed: two in `test/extension-enablement.test.ts`, two in `test/lint-api.test.ts`, and one in `extensions/onboarding/test/onboarding-flow.test.ts`. Check: one Stryker dry run in the branch with `--mutate 'extensions/**/*.ts,!**/test/**,!**/e2e/**,!**/*.d.ts'` and those three test files; the output reports that the initial test run succeeded. Use a temporary config that sets `vitest.pool: 'forks'` until ULT-109 lands.
-- [ ] #6 The nightly mutation script's default mutation scope includes `extensions/*/api.ts` and `extensions/*/refs.ts`, and `docs/nightly-mutation.md` describes the contract-text ignorer instead of the exclusion. Check: read the `MUTATE` default in `data/agents/server/workspace/mutation/nightly.sh` and the "Settings that differ from a branch run" section of `docs/nightly-mutation.md`; the two exclusions and the exclusion row are gone, and the doc names the ignorer.
-- [ ] #7 `docs/extensions/core-tier.md` states that the core tier line may end with a semicolon. Check: read the core-tier page; it gives the accepted trailing semicolon.
-- [ ] #8 `docs/testing.md` explains that the contract-text ignorer marks the tier lines of `extensions/*/api.ts` and the event names of `extensions/*/refs.ts` as `Ignored`, leaves the core event names in `shared/events.ts` mutable, keeps Stryker's generated code out of the readers, and names the ignorer plugin in the `Ignored` row. Check: read the `Ignored` row and the mutation check section of `docs/testing.md`; both statements are present.
-- [ ] #9 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 The core tier pattern reads the reprinted line with a trailing semicolon, and it still accepts the source line and rejects another tier. Check: one fast test in `test/contract-text.test.ts`: `coreTier` matches `export const tier = 'core';` and `export const tier = 'core'`, and does not match `export const tier = 'optional'`.
+- [x] #2 The summary and event-name readers read Stryker's instrumented text: the opening doc comment followed by Stryker's helper functions, and an event call reprinted with its name kept. Check: one fast test in `test/contract-text.test.ts`: `apiSummary` returns the first sentence and `contractOutline` returns the summary and the event names; the test passes before and after the change.
+- [x] #3 The ignorer returns the contract-text reason for the exported top-level `tier = 'core'` declarator and for the first string argument of an exported top-level `defineEvent` call in a file that imports `defineEvent`. It returns nothing for another tier value, an unexported `defineEvent` call, a `defineEvent` call in a file that declares `defineEvent` itself, and another ref call such as `actionRef`. Check: one fast test in `test/contract-text.test.ts` that calls `shouldIgnore` with paths of those shapes.
+- [x] #4 A Stryker run over `extensions/messages/api.ts`, `extensions/messages/refs.ts` and `shared/events.ts` reports the tier and `board.sent` mutants as `Ignored` with the reasons `Ultimate reads the core tier line as text` and `Ultimate reads the contract event names as text`. No other mutant has those reasons. Check: one Stryker run in the branch with `--testFiles test/api-files.test.ts`; read its JSON report.
+- [x] #5 With `extensions/**/*.ts` in scope, Stryker's initial test run passes for the five tests that failed: two in `test/extension-enablement.test.ts`, two in `test/lint-api.test.ts`, and one in `extensions/onboarding/test/onboarding-flow.test.ts`. Check: one Stryker dry run in the branch with `--mutate 'extensions/**/*.ts,!**/test/**,!**/e2e/**,!**/*.d.ts'` and those three test files; the output reports that the initial test run succeeded. Use a temporary config that sets `vitest.pool: 'forks'` until ULT-109 lands.
+- [x] #6 The nightly mutation script's default mutation scope includes `extensions/*/api.ts` and `extensions/*/refs.ts`, and `docs/nightly-mutation.md` describes the contract-text ignorer instead of the exclusion. Check: read the `MUTATE` default in `data/agents/server/workspace/mutation/nightly.sh` and the "Settings that differ from a branch run" section of `docs/nightly-mutation.md`; the two exclusions and the exclusion row are gone, and the doc names the ignorer.
+- [x] #7 `docs/extensions/core-tier.md` states that the core tier line may end with a semicolon. Check: read the core-tier page; it gives the accepted trailing semicolon.
+- [x] #8 `docs/testing.md` explains that the contract-text ignorer marks the tier lines of `extensions/*/api.ts` and the event names of `extensions/*/refs.ts` as `Ignored`, leaves the core event names in `shared/events.ts` mutable, keeps Stryker's generated code out of the readers, and names the ignorer plugin in the `Ignored` row. Check: read the `Ignored` row and the mutation check section of `docs/testing.md`; both statements are present.
+- [x] #9 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -232,3 +232,11 @@ Landing audit #227977 checked 87db92d: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 2e74763037ae829e6993d2e767ecf46f0b3b5d79 on main (#30170), 4 commits.
+
+ULT-130 adds the Stryker ignore plugin `stryker-contract-ignorer.mjs` and loads it from `stryker.config.mjs`. The plugin marks the exported core tier declarator and the first string argument of an exported top-level `defineEvent` call in an importing file as `Ignored` with the two contract-text reasons, so the readers in `shared/extension-api.ts` and `lib/api-files.ts` need no Stryker shape except `coreTier` accepting a trailing semicolon. The fast tests in `test/contract-text.test.ts` prove the readers, the two semicolon forms and the plugin boundary shapes, and the Stryker runs in the branch show the two ignore reasons on exactly the tier and `board.sent` mutants, with the core events in `shared/events.ts` still mutable and the dry run over `extensions/**/*.ts` succeeding for 24 tests. The nightly script and both documents now include the contract files and name the ignorer, and the recorded review covers the submitted tip with all P2 findings fixed in `a783565e2`. The live nightly mutation run stays a post-landing check; nothing is landed or pushed yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
