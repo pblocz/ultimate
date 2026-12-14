@@ -19,10 +19,11 @@ dismisses one, and a reload, a restart or another browser shows them again.
   `notice`, `failure`, or a provided row's tag. A notice's row names the extension that raised it. The title is the
   message's bold lead or first line, the notice's, the failed run's (`<branch> failed`) or the provided title; the gist
   under it is the message's first question or the provider's gist. How long it has waited is amber past an hour.
-- **Views**: `All · N` and `Questions · N` in the list header filter the list. ⌘K **Show open questions** opens the
-  questions view, and so does a mounted Inbox when a command asks for it. **Dismiss notices and failures** closes
-  every notice and every failed run at once (`dismissAll`); the questions keep their own answer cards, and a provided
-  row's own pane owns its buttons.
+- **Tabs**: `All · N`, `Questions · N` and `Alerts · N` filter the list; `Alerts` is the server's notices and failed
+  runs. ⌘K **Show open questions** opens the questions tab, and so does a mounted Inbox when a command asks for it.
+- **Dismiss all**, under the tabs, closes every row of the shown tab that the Inbox may close: on `Alerts` the server's
+  items in one commit (`dismissAll`), on `Questions` every open question through questions' `dismiss`, on `All` both.
+  A provided row stays: its own pane owns its buttons.
 - **Reading pane** for the selected row:
   - a question: the title, the rest of the text (messages' `Body`), its forwarded images (`MessageImages`), **Open
     preview** (a new tab) when it links one, **Open in branch #id** (messages' `messages:open {conversation, message}`),

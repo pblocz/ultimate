@@ -37,11 +37,12 @@ import {
   questionLine,
 } from '@ultimate/ext/messages/ui.tsx'
 import type { Message } from '@ultimate/ext/messages/refs.ts'
-import { MessageQuestions } from '@ultimate/ext/questions/ui.tsx'
+import { DismissAction, MessageQuestions } from '@ultimate/ext/questions/ui.tsx'
 import { UnderUltimate } from '@ultimate/ext/sidebar/ui.tsx'
 import { openDefaultConversation, useDefaultConversation } from '@ultimate/ext/subagents/ui.tsx'
 import { amber, InboxSidebarLabel, ItemRow, KindTag, Waited } from './row.tsx'
 import {
+  alertsOnly,
   answeredToday,
   lead,
   oldestWait,
@@ -51,6 +52,7 @@ import {
   rowSelection,
   tagOf,
   titleOf,
+  viewRows,
 } from './items.tsx'
 import type { Row } from './items.tsx'
 import { DismissAll, DismissItem, OpenItems } from './refs.ts'
@@ -144,7 +146,8 @@ const Key = ({ children }: { children: string }) => (
 function List({
   rows: listed,
   counts,
-  server,
+  dismissible,
+  onDismissAll,
   view,
   onView,
   now,
@@ -153,9 +156,10 @@ function List({
   phone,
 }: {
   rows: readonly Row[]
-  counts: { all: number; questions: number }
-  /** How many notices and failed runs the list holds: what **Dismiss all** closes. */
-  server: number
+  counts: { all: number; questions: number; alerts: number }
+  /** How many rows of the shown tab **Dismiss all** closes: the server's items, the open questions, or both. */
+  dismissible: number
+  onDismissAll: () => void
   view: InboxView
   onView: (view: InboxView) => void
   now: number
@@ -167,20 +171,13 @@ function List({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center justify-between px-5 pt-4 pb-2">
         <span className="section-label">
-          {view === 'questions' ? (
-            <>
-              Questions · <span className={amber}>{counts.questions}</span>
-            </>
-          ) : (
-            <>
-              Waiting on you · <span className={amber}>{counts.all}</span>
-            </>
-          )}
+          {view === 'questions' ? 'Questions' : view === 'alerts' ? 'Alerts' : 'Waiting on you'} ·{' '}
+          <span className={amber}>{counts[view]}</span>
         </span>
         <span className="section-label">oldest first</span>
       </div>
       <div className="flex items-center gap-1 px-5 pb-2">
-        {(['all', 'questions'] as const).map((each) => (
+        {(['all', 'questions', 'alerts'] as const).map((each) => (
           <button
             aria-pressed={view === each}
             className={cn(
@@ -192,21 +189,23 @@ function List({
             onClick={() => onView(each)}
             type="button"
           >
-            {each === 'all' ? 'All' : 'Questions'} · {counts[each]}
+            {each === 'all' ? 'All' : each === 'questions' ? 'Questions' : 'Alerts'} · {counts[each]}
           </button>
         ))}
-        {server > 0 && (
+      </div>
+      {dismissible > 0 && (
+        <div className="px-5 pb-2">
           <button
-            className="ml-auto cursor-pointer rounded px-1.5 font-mono text-[10px] leading-4 text-muted-foreground outline-none hover:bg-accent/40 focus-visible:ring-1 focus-visible:ring-ring"
+            className="cursor-pointer rounded border border-border/70 px-2 font-mono text-[10px] leading-5 text-muted-foreground outline-none hover:bg-accent/40 focus-visible:ring-1 focus-visible:ring-ring"
             data-inbox-dismiss-all
-            onClick={() => void api.action(DismissAll, null).catch(notifyError)}
-            title="Close every notice and failed run; the questions keep their own cards"
+            onClick={onDismissAll}
+            title="Close every row this list holds: every notice and failed run, and every open question"
             type="button"
           >
-            Dismiss notices and failures · {server}
+            Dismiss all
           </button>
-        )}
-      </div>
+        </div>
+      )}
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4" data-inbox-list>
         {listed.map((row) => (
           <RowButton
@@ -474,7 +473,7 @@ function InboxSurface({ provided }: { provided: readonly ProvidedItem[] }) {
     wanted.row = undefined
     wanted.view = undefined
   }, [])
-  const listed = view === 'questions' ? questionsOnly(all) : all
+  const listed = viewRows(all, view)
   const selected = rowSelection(listed, picked, index)
   const at = listed.findIndex((row) => row.key === selected)
   const row = listed[at]
@@ -487,6 +486,14 @@ function InboxSurface({ provided }: { provided: readonly ProvidedItem[] }) {
   const select = (key: string) => {
     setPicked(key)
     setOpen(true)
+  }
+  /** **Dismiss all** closes the rows of the shown tab: the server's items at once, and every open question one by one. */
+  const dismissList = (shown: InboxView) => {
+    if (shown !== 'questions') void api.action(DismissAll, null).catch(notifyError)
+    if (shown === 'alerts') return
+    for (const each of listed)
+      if (each.kind === 'question')
+        void api.action(DismissAction, { messageId: each.message.id }).catch(notifyError)
   }
   useEvent('inbox:show', (message) => {
     wanted.row = undefined
@@ -545,15 +552,17 @@ function InboxSurface({ provided }: { provided: readonly ProvidedItem[] }) {
     return () => window.removeEventListener('keydown', key, true)
   }, [phone])
 
-  const counts = { all: all.length, questions: questionsOnly(all).length }
+  const counts = {
+    all: all.length,
+    questions: questionsOnly(all).length,
+    alerts: alertsOnly(all).length,
+  }
   const title = (
     <span className="flex shrink-0 items-center gap-2 text-[13px] font-medium">
       <InboxIcon className="size-4 text-muted-foreground" />
       Inbox
-      {(view === 'questions' ? counts.questions : all.length) > 0 && (
-        <span className={cn('font-mono text-[11px]', amber)}>
-          {view === 'questions' ? counts.questions : all.length}
-        </span>
+      {counts[view] > 0 && (
+        <span className={cn('font-mono text-[11px]', amber)}>{counts[view]}</span>
       )}
     </span>
   )
@@ -564,7 +573,8 @@ function InboxSurface({ provided }: { provided: readonly ProvidedItem[] }) {
   const list = (
     <List
       counts={counts}
-      server={all.filter((each) => each.kind === 'notice' || each.kind === 'failure').length}
+      dismissible={listed.filter((each) => each.kind !== 'provided').length}
+      onDismissAll={() => dismissList(view)}
       now={now}
       onSelect={select}
       onView={setView}

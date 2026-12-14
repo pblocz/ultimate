@@ -1,8 +1,8 @@
 /** What the Inbox's own contributions show: the questions view a command asks for, from any surface. */
 import { events } from '@/sdk'
 
-/** The Inbox list's view: every row, or the open questions alone. */
-export type InboxView = 'all' | 'questions'
+/** The Inbox list's view, one per tab: every row, the open questions, or the notices and failed runs. */
+export type InboxView = 'all' | 'questions' | 'alerts'
 
 /** The row a link or a push wants shown, and the view a command asked for, held until the surface reads them. */
 export const wanted: { row?: string; view?: InboxView } = {}

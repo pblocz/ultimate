@@ -41,8 +41,16 @@ export function rows(
   ].toSorted((a, b) => a.at - b.at)
 }
 
-/** The `Questions` view of the list: what the palette command "Show open questions" opens. */
+/** The `Questions` tab: what the palette command "Show open questions" opens. */
 export const questionsOnly = (all: readonly Row[]) => all.filter((row) => row.kind === 'question')
+
+/** The `Alerts` tab: the server's notices and failed runs, the rows **Dismiss all** closes in one go. */
+export const alertsOnly = (all: readonly Row[]) =>
+  all.filter((row) => row.kind === 'notice' || row.kind === 'failure')
+
+/** The rows a tab lists: all of them, the questions, or the alerts. */
+export const viewRows = (all: readonly Row[], view: 'all' | 'questions' | 'alerts') =>
+  view === 'questions' ? questionsOnly(all) : view === 'alerts' ? alertsOnly(all) : all
 
 /**
  * The item to show: `selected` while it still waits, else the one that took its place (`index`, where it was), so

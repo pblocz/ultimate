@@ -46,6 +46,8 @@ vi.mock('@ultimate/ext/messages/ui.tsx', () => ({
   stateTone: { waits: 'text-waits' },
 }))
 vi.mock('@ultimate/ext/questions/ui.tsx', () => ({
+  AnswerAction: { extension: 'questions', name: 'answer' },
+  DismissAction: { extension: 'questions', name: 'dismiss' },
   MessageQuestions: () => null,
   waiting: () => [],
 }))

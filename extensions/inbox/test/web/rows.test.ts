@@ -20,7 +20,18 @@ vi.mock('@ultimate/ext/questions/card.tsx', () => ({
   MessageAnswered: () => null,
   MessageQuestions: () => null,
 }))
-import { answeredToday, oldestWait, questionsOnly, rows, rowSelection, selection, tagOf, titleOf } from '../../items.tsx'
+import {
+  alertsOnly,
+  answeredToday,
+  oldestWait,
+  questionsOnly,
+  rows,
+  rowSelection,
+  selection,
+  tagOf,
+  titleOf,
+  viewRows,
+} from '../../items.tsx'
 import type { Row } from '../../items.tsx'
 import type { ProvidedItem } from '../../ui.tsx'
 import { ItemRow, InboxSidebarLabel } from '../../row.tsx'
@@ -104,8 +115,12 @@ it('marks a question that links a local preview', () => {
   expect(titleOf(preview[0])).toBe('Look at http://127.0.0.1:5173/ now')
 })
 
-it('shows only the question rows on the questions view', () => {
+it('shows only the question rows on the questions tab, and only the server rows on the alerts tab', () => {
   expect(questionsOnly(listed()).map((row) => row.key)).toEqual(['question:1'])
+  expect(alertsOnly(listed()).map((row) => row.key)).toEqual(['notice:9', 'failure:10'])
+  expect(viewRows(listed(), 'all')).toHaveLength(4)
+  expect(viewRows(listed(), 'questions').map((row) => row.kind)).toEqual(['question'])
+  expect(viewRows(listed(), 'alerts').map((row) => row.kind)).toEqual(['notice', 'failure'])
 })
 
 it('counts the questions settled today for the zero state', () => {
