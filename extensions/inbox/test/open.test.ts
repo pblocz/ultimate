@@ -1,6 +1,6 @@
 /** The rules that keep the Inbox's server items short and small enough to copy to every page. */
 import { expect, it } from 'vitest'
-import { addItem, failureItem, KEEP, LIMIT, noticeItem } from '../open.ts'
+import { addItem, failureItem, LIMIT, noticeItem } from '../open.ts'
 import type { InboxItem } from '../refs.ts'
 
 const noticeEvent = (id: number, message: string) => ({
@@ -54,10 +54,13 @@ it('names an item by its event, with when it was reported or failed', () => {
 })
 
 it('keeps the first 300 characters of a long notice and a long error', () => {
-  expect(noticeItem(noticeEvent(1, 'n'.repeat(500)))).toMatchObject({ text: 'n'.repeat(KEEP) })
-  expect(failureItem({ ...failedEvent(2, 2_000), data: { ...failedEvent(2, 2_000).data, error: 'e'.repeat(500) } })).toMatchObject({
-    error: 'e'.repeat(KEEP),
-  })
+  expect(noticeItem(noticeEvent(1, 'n'.repeat(500)))).toMatchObject({ text: 'n'.repeat(300) })
+  expect(
+    failureItem({
+      ...failedEvent(2, 2_000),
+      data: { ...failedEvent(2, 2_000).data, error: 'e'.repeat(500) },
+    }),
+  ).toMatchObject({ error: 'e'.repeat(300) })
 })
 
 it('adds nothing when the text of a notice is already open, and keeps the list oldest first', () => {
@@ -81,11 +84,14 @@ it('drops the oldest item when no notice is left to drop', () => {
 it('keeps at most 200 items and drops the oldest notice first', () => {
   const items: InboxItem[] = [
     { key: 'notice:1', kind: 'notice', at: 1, extension: 'core', text: 'First' },
-    ...Array.from({ length: LIMIT - 1 }, (_, index) => failure(10 + index)),
+    { key: 'notice:2', kind: 'notice', at: 2, extension: 'core', text: 'Second' },
+    ...Array.from({ length: LIMIT - 2 }, (_, index) => failure(10 + index)),
   ]
-  expect(items).toHaveLength(LIMIT)
+  expect(items).toHaveLength(200)
   addItem(items, failure(1_000))
-  expect(items).toHaveLength(LIMIT)
-  expect(items.some((item) => item.kind === 'notice')).toBe(false)
+  expect(items).toHaveLength(200)
+  expect(items.filter((item) => item.kind === 'notice').map((item) => item.key)).toEqual([
+    'notice:2',
+  ])
   expect(items.some((item) => item.key === 'failure:10')).toBe(true)
 })

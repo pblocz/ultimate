@@ -4,7 +4,7 @@ import { definePoint } from '@/sdk'
 
 /** A row another extension adds to the Inbox list, with the pane the reading column shows for it. */
 export type ProvidedItem = {
-  /** Its key, unique among its provider's rows; the row keys by it. */
+  /** Its key, unique among every provided row the Inbox lists, not only its own provider's: the row keys by it. */
   key: string
   /** Epoch ms it waits from: the list shows the oldest row first. */
   at: number

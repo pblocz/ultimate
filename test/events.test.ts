@@ -283,7 +283,7 @@ it('starts a reactor after the newest event when the log holds none of its mark'
 it('finds a mark further back than one page of the log', async () => {
   const probe = await start(await project())
   // A page holds 256 entries: the mark must be found past it, oldest first.
-  for (let index = 0; index < 130; index++) await probe.land(`old${index}`)
+  for (let index = 0; index < 300; index++) await probe.land(`old${index}`)
   ;(await probe.host()).react(
     'paged',
     [Landed],

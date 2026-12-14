@@ -222,11 +222,11 @@ function List({
   )
 }
 
-/** Opens the asking conversation at the message, as the To-dos rows did: messages scrolls to its card. */
+/** Opens the asking conversation, at its message when there is one: messages scrolls to that card. */
 function useOpenBranch() {
   const { showSurface, switchConversation } = useUltimate()
-  return (conversation: number) => {
-    events.emit('messages:open', { conversation })
+  return (conversation: number, message?: number) => {
+    events.emit('messages:open', { conversation, ...(message === undefined ? {} : { message }) })
     showSurface('agent')
     switchConversation(conversation)
   }
@@ -298,7 +298,7 @@ function QuestionPane({ row, now, phone }: { row: Extract<Row, { kind: 'question
         {typeof message.from === 'number' && (
           <Button
             className="text-muted-foreground"
-            onClick={() => openBranch(message.from as number)}
+            onClick={() => openBranch(message.from as number, message.id)}
             size="sm"
             variant="ghost"
           >
@@ -531,11 +531,16 @@ function InboxSurface({ provided }: { provided: readonly ProvidedItem[] }) {
     return () => window.removeEventListener('keydown', key, true)
   }, [phone])
 
+  const counts = { all: all.length, questions: questionsOnly(all).length }
   const title = (
     <span className="flex shrink-0 items-center gap-2 text-[13px] font-medium">
       <InboxIcon className="size-4 text-muted-foreground" />
       Inbox
-      {all.length > 0 && <span className={cn('font-mono text-[11px]', amber)}>{all.length}</span>}
+      {(view === 'questions' ? counts.questions : all.length) > 0 && (
+        <span className={cn('font-mono text-[11px]', amber)}>
+          {view === 'questions' ? counts.questions : all.length}
+        </span>
+      )}
     </span>
   )
   // Keyed by row: each item starts fresh, its images included.
@@ -544,7 +549,7 @@ function InboxSurface({ provided }: { provided: readonly ProvidedItem[] }) {
   )
   const list = (
     <List
-      counts={{ all: all.length, questions: questionsOnly(all).length }}
+      counts={counts}
       now={now}
       onSelect={select}
       onView={setView}

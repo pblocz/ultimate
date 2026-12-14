@@ -216,6 +216,22 @@ export function eventLog(
     return newest
   }
 
+  /**
+   * Set the cursor of a reactor that skips the past, once, in its own transaction: the events after it stay pending for
+   * the drain, and a handler that fails cannot move the cursor past them. `0` when there is nothing to start after.
+   */
+  async function seed(name: string, from: Exclude<ReactOptions['from'], undefined>) {
+    if (from === 'start') return
+    await harness().commit(async (tx) => {
+      const index = await tx.doc(EventLog, ROOT_CONVERSATION_ID)
+      if (index.cursors[name] !== undefined) return
+      index.cursors[name] =
+        (index.conversation === undefined
+          ? undefined
+          : await mark(tx, index.conversation as ConversationId, from)) ?? 0
+    }, context)
+  }
+
   /** Handle the reactor's next pending event, one per transaction, until none is left or one fails. */
   function drain(name: string) {
     const state = reactors.get(name)!
@@ -227,11 +243,6 @@ export function eventLog(
         try {
           const handled = await harness().commit(async (tx) => {
             const index = await tx.doc(EventLog, ROOT_CONVERSATION_ID)
-            if (index.cursors[name] === undefined && active.from !== 'start' && index.conversation) {
-              // A new reactor that skips the past starts after its mark; what the log holds after it is still pending.
-              index.cursors[name] =
-                (await mark(tx, index.conversation as ConversationId, active.from)) ?? 0
-            }
             if (index.conversation === undefined) return false
             const after = index.cursors[name] ?? 0
             let pending: EntryRecord | undefined
@@ -306,6 +317,8 @@ export function eventLog(
           await stop()
           state.active = active
           state.kinds = active.kinds
+          // Where this reactor starts, in its own commit: a first handler that throws must not move it.
+          await seed(name, active.from)
           unsubscribe = onCommit(harness(), (publication) => {
             if (
               publication.changes.some(

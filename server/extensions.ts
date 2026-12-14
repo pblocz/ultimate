@@ -245,8 +245,8 @@ export async function loadExtensions(
   let activation = 0
   let open = false
   let ready = false
-  /** Each facet's distinct notice messages: whether each is recorded as an event yet, and whether it records one. */
-  type FacetNotice = { recorded: boolean; record: boolean; untilSecretSet?: string }
+  /** Each facet's distinct notice messages, and whether each is recorded as an event yet. */
+  type FacetNotice = { recorded: boolean; untilSecretSet?: string }
   const facetNotices = new Map<ExtensionHost, Map<string, FacetNotice>>()
   let closed = false
   const extensionOf = (facetHost: ExtensionHost) =>
@@ -522,12 +522,11 @@ export async function loadExtensions(
         const messages = facetNotices.get(facetHost)
         // Pending facet work can finish after reload or shutdown; it must not revive a disposed facet's notices.
         if (!messages) return
-        if (!messages.has(message)) {
-          // Recorded now when storage is open, else by `opened()`; a toast-only notice is recorded by neither.
-          const record = options?.record !== false
-          const recorded = record && open
-          messages.set(message, { recorded, record, ...options })
-          if (recorded) log.notice(name, message)
+        // A toast-only notice keeps no place: a later recordable notice with that text still records.
+        if (options?.record !== false && !messages.has(message)) {
+          // Recorded now when storage is open, else by `opened()`.
+          messages.set(message, { recorded: open, ...options })
+          if (open) log.notice(name, message)
         }
         // The facet's own notice is recorded above under its name, so the host's path is the toast alone.
         notice(message, { record: false })
@@ -1368,7 +1367,7 @@ export async function loadExtensions(
       // A notice raised while the facets loaded goes into the log once the reactors know where this run starts.
       for (const [name, facetHost] of facetHosts)
         for (const [message, item] of facetNotices.get(facetHost) ?? [])
-          if (!item.recorded && item.record) {
+          if (!item.recorded) {
             log.notice(name, message)
             item.recorded = true
           }
