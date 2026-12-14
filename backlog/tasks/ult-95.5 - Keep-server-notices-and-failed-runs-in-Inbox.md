@@ -4,7 +4,7 @@ title: Keep server notices and failed runs in Inbox
 status: In progress
 assignee: []
 created_date: '2026-12-12T01:53:35Z'
-updated_date: '2026-12-14T13:19:45Z'
+updated_date: '2026-12-14T13:56:17Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -302,3 +302,43 @@ Still open from the follow-up review, with the reason:
 
 Tip: fbe614916. Checks: `pnpm test --run extensions/inbox/ extensions/questions/ test/events.test.ts extensions/watchdog/` 114 passed; `vp check` and `vp lint` pass on the changed folders.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-14T13:56:17Z
+
+---
+
+Landing audit #45648 checked 59d1062: blocked.
+- Criterion 1: met. `extensions/inbox/test/inbox.test.ts` > 'adds one item per notice, once per open text, and again after a dismissal' exists at the tip and asserts one item with the extension and text; commit 59d1062 records 35 tests passing in `test/events.test.ts` and `extensions/inbox/`.
+- Criterion 2: met. The same test covers two same-text events leaving one item and a new item after a dismissal. Commit bafe986 changed the dedupe to a digest of the whole text, and its run of the inbox tests passed.
+- Criterion 3: met. `inbox.test.ts` > 'adds the reported failed run with its branch, error and conversation' exists at the tip; the inbox tests pass in commit 59d1062's run.
+- Criterion 4: met. `inbox.test.ts` > 'dismisses an item from the document' and 'refuses a dismiss without a key' exist at the tip; the inbox tests pass in commit 59d1062's run.
+- Criterion 5: met. `extensions/inbox/test/open.test.ts` > 'keeps the first 300 characters of a long notice and a long error' exists at the tip; the inbox tests pass in commit 59d1062's run.
+- Criterion 6: met. `open.test.ts` > 'keeps at most 200 items and drops the oldest notice first' and 'drops the oldest item when no notice is left to drop' exist at the tip; the inbox tests pass in commit 59d1062's run.
+- Criterion 7: met. `extensions/watchdog/test/watchdog.test.ts` > 'recovers an ownerless failure without a default and records it without waking anyone' exists at the tip and asserts one `watchdog.run-failed` event from the recording `emit` fixture plus `{record: false}` on the notice; commit bafe986 records the watchdog tests passing, and the file is unchanged after it.
+- Criterion 8: met. `test/events.test.ts` > 'records the manager notice raised during load and a facet notice once, and no toast-only notice' exists at line 322 with the manager notice from an invalid `~/.ultimate/settings.json`, one facet notice recorded once and the toast-only notice absent; commit 59d1062 records 35 tests passing in `test/events.test.ts` and `extensions/inbox/`.
+- Criterion 9: met. The notes' Evidence entry 9 records the preview observation: conversation #78 on the unconfigured `openai-codex` provider showed its toast and one `failure` row. Later commits change the view filter and the notice dedupe only, not the failure item path, and the divergence says the tabbed preview listed each tab's rows.
+- Criterion 10: met. `extensions/inbox/test/web/rows.test.ts` > 'lists questions, notices, failures and provided rows in one list, oldest first', 'tags and titles each row by its kind' and the `renderToStaticMarkup` renders of each row kind exist at the tip; the inbox tests pass in commit 59d1062's run.
+- Criterion 11: unmet. The six committed screenshots come from commit 3128cc69, before commit cec5058 added the three tabs and Dismiss all. The notes' last section says the committed screenshots still show the two-tab header and that the Questions tab and the phone notice pane need a new round before the submit. No screenshot shows the notice's reading pane at phone width.
+- Criterion 12: met. `rows.test.ts` > 'shows only the question rows on the questions tab, and only the server rows on the alerts tab' exists at the tip and asserts the questions view holds only the question row; the inbox tests pass in commit 59d1062's run.
+- Criterion 13: met. `extensions/inbox/test/web/command.test.ts` > 'shows the Inbox on the questions view from the palette command' exists at the tip and asserts the `inbox` surface and the questions view; commit cec5058 records 39 tests passing in `extensions/inbox/` and `extensions/questions/`.
+- Criterion 14: met. The notes' Evidence entry 14 records the preview observation: Dismiss on a notice left it and the sidebar count fell 5 to 4, then `⇧D` on a failed run left it and the count fell 4 to 3. The later commits change the view filter and add Dismiss all; the Dismiss and `⇧D` handlers in `extensions/inbox/web.tsx` are unchanged in the diff from 3128cc69 to the tip.
+- Criterion 15: met. `rows.test.ts` > 'counts every row and takes the oldest wait for the sidebar' and 'draws the sidebar row with the count of every row and the oldest wait' exist at the tip; the inbox tests pass in commit 59d1062's run.
+- Criterion 16: met. `git diff --name-only fac5d05e...59d10623` lists no change to `extensions/inbox/test/web/inbox.test.ts`, and commit fbe614916 records the inbox tests passing at 25 tests; the notes record the preview opening `?inbox=1` at `question:1`. Commit fbe614916 later holds the target until the row arrives, which keeps that behaviour.
+- Criterion 17: unmet. The last review section is 'Review follow-up, #44359, range 1274bf8cc..705ce372d'. Commits 3ebdef384, 81c47d381, cec505807, bafe9860d, fbe614916 and 59d10623 follow that tip, and no review section covers them. That round also leaves its two P1 findings marked 'Open:' and no later section gives them a result.
+- docs/extensions/events.md: extra file. The Files list does not name it; the Drift section states that the plan's Files list did not.
+- extensions/questions/ui.tsx: extra file. The Files list names only extensions/questions/README.md; commit cec5058 re-exports the answer and dismiss actions from it.
+- extensions/web/server.ts: extra file. The Files list does not name it; commits 705ce372 and bafe986 raise the web build and listener notices through host.notice in it.
+- tsconfig.web.json: extra file. The Files list does not name it; the Drift explains that it lists every browser module a web.tsx imports.
+- backlog/assets/ult-95.5/checks/desktop-failure.png: extra file. The Files list names no asset. Criterion 11 asks for screenshots beside the mock and the Drift names them, but the notes record no approved scope change that adds them.
+- backlog/assets/ult-95.5/checks/desktop-light.png: extra file. The Files list names no asset, and the notes record no approved scope change that adds it.
+- backlog/assets/ult-95.5/checks/desktop-notice.png: extra file. The Files list names no asset, and the notes record no approved scope change that adds it.
+- backlog/assets/ult-95.5/checks/desktop-questions.png: extra file. The Files list names no asset, and the notes record no approved scope change that adds it.
+- backlog/assets/ult-95.5/checks/phone-failure.png: extra file. The Files list names no asset, and the notes record no approved scope change that adds it.
+- backlog/assets/ult-95.5/checks/phone-list.png: extra file. The Files list names no asset, and the notes record no approved scope change that adds it.
+
+---
+<!-- COMMENTS:END -->
