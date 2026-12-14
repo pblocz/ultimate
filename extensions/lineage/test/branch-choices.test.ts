@@ -5,6 +5,7 @@
 import { mkdir, realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
+import type { ConversationId } from '@earendil-works/pi-durable'
 import { expect, it } from 'vitest'
 import { temp } from '@ultimate/test/helpers.ts'
 import { fixture, subagentOf } from './lineage-fixture.ts'
