@@ -71,7 +71,9 @@ it.concurrent('lists the landings newest first, each with the compare link of it
     )) as {
       entry: number
       sha: string
+      base?: string
       commits: number
+      from?: number
       title?: string
       compare?: string
     }[]
@@ -91,8 +93,23 @@ it.concurrent('lists the landings newest first, each with the compare link of it
     // A repository that is not on GitHub has no link, though the project's is.
     undefined,
   ])
-  expect(three[1]).toMatchObject({ sha: 'd1', commits: 1 })
-  expect(three[1].entry).toEqual(expect.any(Number))
+  // A whole row, so a field a note recorded is neither lost nor invented.
+  expect(three[2]).toEqual({
+    entry: expect.any(Number),
+    at: expect.any(Number),
+    sha: 'c1',
+    commits: 1,
+    from: chat.id,
+    repository: { folder: 'vendor/lib', github: null },
+  })
+  expect(three[1]).toEqual({
+    entry: expect.any(Number),
+    at: expect.any(Number),
+    sha: 'd1',
+    commits: 1,
+    from: chat.id,
+    compare: link('acme/widgets', 'c1', 'd1'),
+  })
 
   // One landing only: the landing before it is outside the limit, and it is still its base.
   expect(await landings({ limit: 1 })).toMatchObject([
@@ -103,5 +120,14 @@ it.concurrent('lists the landings newest first, each with the compare link of it
   expect(all.map((row) => row.sha)).toEqual(['e1', 'd1', 'c1', 'b1', 'a1'])
   expect(all[3].compare).toBe(link('acme/widgets', 'a1', 'b1'))
   expect(all[4].compare).toBe(link('acme/widgets', 'z0', 'a1'))
-  expect(all[4]).toMatchObject({ commits: 3, title: 'A' })
+  expect(all[4]).toEqual({
+    entry: expect.any(Number),
+    at: expect.any(Number),
+    sha: 'a1',
+    base: 'z0',
+    commits: 3,
+    title: 'A',
+    from: chat.id,
+    compare: link('acme/widgets', 'z0', 'a1'),
+  })
 })

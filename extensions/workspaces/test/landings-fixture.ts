@@ -22,9 +22,10 @@ afterAll(async () => {
 
 /**
  * The extensions over one durable home, as the server opens them, with a project that is a Git repository on GitHub: a
- * landing of it has a compare link, and a landing of another repository can refuse one.
+ * landing of it has a compare link, and a landing of another repository can refuse one. `lineage` is off only where a
+ * test says so: the landing notes are its service's.
  */
-export async function fixture() {
+export async function fixture(options: { lineage?: boolean } = {}) {
   const home = await temp('ultimate-landings-')
   const projectRoot = join(home, 'project')
   await mkdir(projectRoot)
@@ -39,7 +40,9 @@ export async function fixture() {
   // `web` needs the bundle and `update` the network: neither is a subject of these files.
   await writeFile(
     join(projectRoot, '.ultimate/settings.json'),
-    JSON.stringify({ extensions: { disable: ['web', 'update'] } }),
+    JSON.stringify({
+      extensions: { disable: ['web', 'update', ...(options.lineage === false ? ['lineage'] : [])] },
+    }),
   )
   const respond: FauxResponseFactory = async (transcript) => {
     const [system, first] = transcript.messages
@@ -68,7 +71,7 @@ export const landing = (submission: string, conversationId: number): LandedData 
   submission,
   conversationId,
   at: 3,
-  sha: `${submission}a`,
+  sha: `${submission}abcdef0123`,
   base: '0000000',
   target: 'main',
   lander: 2,

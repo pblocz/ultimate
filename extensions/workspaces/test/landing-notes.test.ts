@@ -30,7 +30,7 @@ it.concurrent('notes a landing of another conversation once, with its text and d
   expect(one.data).toEqual({
     at: 3,
     divergence: 'None',
-    sha: 's1a',
+    sha: 's1abcdef0123',
     base: '0000000',
     target: 'main',
     commits: [{ sha: 'abc1234', subject: 'feat: s1' }],
@@ -40,14 +40,39 @@ it.concurrent('notes a landing of another conversation once, with its text and d
     lander: 2,
     feature: 'Landing',
     landedAt: Date.parse('2026-12-11T18:07:00Z'),
-    text: `Landed s1a on main from #${chat.id}/3 Land me (Landing):\nDiverged: None\nfeat: s1\nand 11 more\nChanged: landed.txt`,
+    text: `Landed s1abcde on main from #${chat.id}/3 Land me (Landing):\nDiverged: None\nfeat: s1\nand 11 more\nChanged: landed.txt`,
     from: chat.id,
     source: 'lander',
+  })
+  // A landing of another repository names it in the text, and keeps its summary and push in the data.
+  await land(server, {
+    ...landing('s2', chat.id),
+    repository: { folder: 'vendor/lib', github: 'github.com/acme/lib' },
+    summary: 'It polishes the sidebar.',
+    pushed: 'origin/main',
+  })
+  const [, rich] = await noted(server, 2)
+  expect(rich.data).toMatchObject({
+    sha: 's2abcdef0123',
+    repository: { folder: 'vendor/lib', github: 'github.com/acme/lib' },
+    summary: 'It polishes the sidebar.',
+    pushed: 'origin/main',
+    text: `Landed s2abcde on main in vendor/lib from #${chat.id}/3 Land me (Landing):\nDiverged: None\nfeat: s2\nand 11 more\nChanged: landed.txt`,
   })
   // The same submission again leaves no second note, even once the second event is handled.
   const again = await land(server, landing('s1', chat.id))
   await handled(server, again)
-  expect(await notes(server)).toHaveLength(1)
+  expect(await notes(server)).toHaveLength(2)
+})
+
+it.concurrent('writes no note when lineage is not installed', async () => {
+  const { server } = await fixture({ lineage: false })
+  const chat = await submitter(server)
+  const event = await land(server, landing('s1', chat.id))
+  await handled(server, event)
+  // The landing itself is handled and leaves nothing behind: no note and no memory update.
+  expect(await notes(server)).toHaveLength(0)
+  expect(await updates(server)).toHaveLength(0)
 })
 
 it.concurrent('leaves the landing conversation 1 makes itself unnoted', async () => {
@@ -69,7 +94,7 @@ it.concurrent('asks lineage for one memory update per landing, and none for the 
     submission: 's1',
     from: chat.id,
     at: 3,
-    note: `Landed s1a on main from #${chat.id}/3 Land me (Landing):\nDiverged: None\nfeat: s1\nand 11 more\nChanged: landed.txt`,
+    note: `Landed s1abcde on main from #${chat.id}/3 Land me (Landing):\nDiverged: None\nfeat: s1\nand 11 more\nChanged: landed.txt`,
   })
   const keeper = await land(server, landing('s2', ROOT_CONVERSATION_ID))
   await handled(server, keeper)
@@ -91,7 +116,7 @@ it.concurrent('leaves landings from before its first start alone, and handles a 
   // A landing after it started is noted and updates the memory.
   await land(server, landing('new', chat.id))
   const [note] = await noted(server, 1)
-  expect((note.data as { sha: string }).sha).toBe('newa')
+  expect((note.data as { sha: string }).sha).toBe('newabcdef0123')
   await until(async () => (await updates(server)).length === 1)
   expect((await updates(server))[0].input).toMatchObject({ submission: 'new', from: chat.id })
 })

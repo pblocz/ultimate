@@ -20,6 +20,8 @@ const state = vi.hoisted(() => ({
   refs: [] as { current: unknown }[],
   nextRef: 0,
   asked: [] as unknown[][],
+  /** The events the list watches: `{ events, limit }`. */
+  watched: [] as { events?: { name: string }[]; limit?: number }[],
   refetches: 0,
 }))
 const read = {
@@ -52,7 +54,10 @@ vi.mock('@/sdk', async () => ({
   ...(await import('cn')),
   events: { emit: () => {} },
   definePoint: () => () => null,
-  useEvents: () => (state.noted === undefined ? undefined : [{ id: state.noted }]),
+  useEvents: (options?: { events?: { name: string }[]; limit?: number }) => {
+    state.watched.push(options ?? {})
+    return state.noted === undefined ? undefined : [{ id: state.noted }]
+  },
   useUltimate: () => ({ showSurface: () => {}, switchConversation: () => {} }),
   useUiState: () => [undefined, () => {}],
   useDocOf: () => undefined,
@@ -89,18 +94,30 @@ beforeEach(() => {
   state.noted = 1
   state.rows = []
   state.asked = []
+  state.watched = []
   state.refetches = 0
   state.refs = []
 })
 
 it('reads the workspaces landings, and reads them again when a landing note arrives', async () => {
   state.rows = [landing('aaaaaaa', 'https://diffshub.com/acme/widgets/compare/z0...aaaaaaa')]
+  state.noted = undefined
+  // Before a landing note reached the project, the list reads the landings and watches the noted event.
+  expect(landings()).toEqual(state.rows)
+  expect(state.watched[0]).toMatchObject({
+    events: [expect.objectContaining({ name: 'workspaces.landing-noted' })],
+    limit: 1,
+  })
+
+  state.noted = 1
+  // The note of a landing arrives: the list reads the landings again, once for that event.
+  expect(landings()).toEqual(state.rows)
+  expect(state.refetches).toBe(1)
+  expect(state.asked[0]).toEqual(['workspaces', 'landings', { limit: 20 }])
   // A mount shows the known landing with its compare link, read from the workspaces' landings action.
   expect(landings()).toEqual(state.rows)
-  expect(state.asked[0]).toEqual(['workspaces', 'landings', { limit: 20 }])
   // The same event read again asks nothing.
-  landings()
-  expect(state.refetches).toBe(0)
+  expect(state.refetches).toBe(1)
 
   // A second landing's note arrives: the list reads the landings again, and the newer one is first.
   state.noted = 2
@@ -109,7 +126,7 @@ it('reads the workspaces landings, and reads them again when a landing note arri
     landing('aaaaaaa', 'https://diffshub.com/acme/widgets/compare/z0...aaaaaaa'),
   ]
   expect(landings()).toHaveLength(2)
-  expect(state.refetches).toBe(1)
+  expect(state.refetches).toBe(2)
   expect(state.asked[0]).toEqual(['workspaces', 'landings', { limit: 20 }])
   expect(landings().map((row) => row.compare)).toEqual([
     'https://diffshub.com/acme/widgets/compare/aaaaaaa...bbbbbbb',
