@@ -4,7 +4,7 @@ title: A script automation records exit code 0 for every command
 status: In progress
 assignee: []
 created_date: '2026-12-14T15:48:03Z'
-updated_date: '2026-12-14T16:53:20Z'
+updated_date: '2026-12-14T16:58:45Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -96,4 +96,23 @@ Independent review (`refinement-review` subagent): two minor findings, both fixe
 Criteria check: Criterion 1 fails on the base revision, because the runner writes the shell's code 0 over the file, and passes after the fix. Criterion 2 is the regression check and passes on the base revision too. Criterion 3 is the standard review criterion. Every check runs before submission; there are no post-landing checks.
 
 Documentation check: the two README lines about the wrapper and the non-zero exit stay true, and the fix makes the second line true. No document becomes false, and no lasting decision goes outside this task.
+
+Implementation, #220380, commit 0b957f93da1896f2f23c3c648827d826945684ab (range c840b87ba..0b957f93d).
+
+Acceptance evidence:
+- Criterion 1: `extensions/automations/test/runner.test.ts`, case "keeps the code the wrapper wrote when the shell itself ends with 0". A fake process group writes `124` to the run's `exit` file and ends with code 0. The test asserts the settled patch has `outcome: 'done', exitCode: 124`, and the `exit` file holds `124`. Failing run on base c840b87 with the new test: `pnpm test --run extensions/automations/test/runner.test.ts` gave 1 failed / 2 passed; the case got `exitCode: 0`. Passing run after the fix (commit 0b957f93d): 3 passed.
+- Criterion 2: same file, case "keeps the shell code when the shell ends before the wrapper writes the exit file". A fake process group ends with code 3 and writes no `exit` file. The test asserts the settled patch has `outcome: 'done', exitCode: 3`, and the `exit` file holds `3`. Regression check: passed on base c840b87 (in the same run) and after the fix.
+- Criterion 3: pending review.
+
+Drift from the approved plan: added one more fast test in the same file, "records a command whose process did not start as failed, with no exit file". It covers the `code === null` path that shares the changed line, so the `code !== null` mutant dies. It passes on base and after the fix. No other drift.
+
+Checks on commit 0b957f93d:
+- `pnpm test --run extensions/automations/test/runner.test.ts`: 3 passed.
+- `pnpm test --run extensions/automations/`: 25 passed (3 files).
+- `pnpm test:e2e --run extensions/automations/test/e2e/command.test.ts`: 4 passed (real shell, extra integration check).
+- `pnpm exec vp lint extensions/automations/runner.ts extensions/automations/test/runner.test.ts`: 0 errors.
+- `pnpm exec vp check --no-fmt extensions/automations/runner.ts extensions/automations/test/runner.test.ts`: pass.
+- Mutation: `pnpm test:mutation --mutate extensions/automations/runner.ts:139-142 --testFiles extensions/automations/test/runner.test.ts --ignoreStatic`: 9 mutants, 8 killed, 1 timeout, 0 survived, 0 no coverage. The timeout is the `'exit'` string literal on line 141 replaced by `""`: `readFile` of the run folder throws EISDIR, `finish` rejects into the swallowed catch, and the test waits on `settle` until vitest's 30 s test timeout detects it. The mutant causes the timeout.
+
+Docs: no document change. The README lines about the wrapper writing the exit file and a non-zero exit being recorded `done` with its code stay true.
 <!-- SECTION:NOTES:END -->
