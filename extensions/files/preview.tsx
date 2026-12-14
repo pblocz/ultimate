@@ -164,13 +164,13 @@ export function PathControl({ path, label }: { path: string; label: string }) {
   return (
     <>
       <button
-        className="min-w-0 cursor-pointer truncate rounded-sm font-mono text-muted-foreground outline-none hover:text-foreground hover:underline hover:decoration-dotted hover:underline-offset-2 focus-visible:ring-1 focus-visible:ring-ring"
+        className="flex h-8 min-w-0 cursor-pointer items-center rounded-sm font-mono text-muted-foreground outline-none hover:text-foreground hover:underline hover:decoration-dotted hover:underline-offset-2 focus-visible:ring-1 focus-visible:ring-ring"
         onClick={() => setOpen(true)}
         ref={button}
         title={`Preview ${path}`}
         type="button"
       >
-        {label}
+        <span className="truncate">{label}</span>
       </button>
       {open && (
         <PreviewDialog onClose={() => setOpen(false)} opener={button} path={path} shown={label} />

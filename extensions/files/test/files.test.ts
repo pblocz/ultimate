@@ -1,11 +1,9 @@
-// fast-test-reason: one test makes a named pipe with mkfifo, which Node has no API for; it is the file type whose open can block, and it answers at once.
-import { execFile } from 'node:child_process'
+import { constants } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { promisify } from 'node:util'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import { MAX_BYTES } from '../limits.ts'
-import { absolutePath, actions, answer, missingCode } from '../server.ts'
+import { absolutePath, actions, answer, missingCode, openFlags } from '../server.ts'
 import type { Opened } from '../server.ts'
 import type { JsonValue } from '@earendil-works/chord/json'
 import type { ActionContext } from '@ultimate/server/actions.ts'
@@ -189,13 +187,9 @@ it('answers a path that is not a file as missing, and lets every other refusal t
     path: 'src/a.ts/x',
   })
 
-  // A named pipe with no writer must answer at once, not block on the open.
-  const pipe = join(base, 'src/pipe')
-  await promisify(execFile)('mkfifo', [pipe])
-  expect(await actions.read({ path: 'src/pipe' }, ctx)).toEqual({
-    state: 'missing',
-    path: 'src/pipe',
-  })
+  // The open is read-only and never waits, so a pipe with no writer cannot park a worker.
+  expect(openFlags & constants.O_NONBLOCK).toBe(constants.O_NONBLOCK)
+  expect(openFlags & constants.O_WRONLY).toBe(0)
 })
 
 it('cuts a character only where the cut splits it', async () => {

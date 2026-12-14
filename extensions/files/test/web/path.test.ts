@@ -29,7 +29,7 @@ vi.mock('@/sdk', async () => {
   }
 })
 
-const { PathInlineCode, PreviewPanel } = await import('../../preview.tsx')
+const { PathControl, PathInlineCode, PreviewPanel } = await import('../../preview.tsx')
 const { default: files } = await import('../../web.tsx')
 
 it('names a file only for a span shaped like a path', () => {
@@ -78,6 +78,17 @@ const panel = (read: FileRead) => {
   state.read = read
   return renderToStaticMarkup(createElement(PreviewPanel, { onClose: () => {}, path: read.path }))
 }
+
+it('names the real path on the control of a card while it draws the shortened one', () => {
+  const html = renderToStaticMarkup(
+    createElement(PathControl, { label: 'a.ts', path: '/repo/src/a.ts' }),
+  )
+  expect(html).toContain('title="Preview /repo/src/a.ts"')
+  expect(html).toContain('>a.ts<')
+  expect(html).not.toContain('>/repo/src/a.ts<')
+  // It takes the row's whole height, so no part of its column is dead space for the control.
+  expect(html).toContain('h-8')
+})
 
 it('shows a file with line numbers, its path, its line count, its size and a copy control', () => {
   const html = panel({

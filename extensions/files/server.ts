@@ -43,12 +43,14 @@ export function missingCode(code: string | undefined) {
 }
 
 /**
- * The file at `path`, or undefined when there is none to read: it is gone, or it cannot be read. The open does not
- * wait, so a named pipe with no writer answers at once instead of parking a worker; the handle's own type decides.
+ * How the preview opens a file: read-only and never waiting, so a named pipe with no writer answers at once instead of
+ * parking a worker. The handle's own type decides whether it is a file.
  */
+export const openFlags = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0)
+
+/** The file at `path`, or undefined when there is none to read: it is gone, or it cannot be read. */
 async function openFile(path: string) {
-  const flags = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0)
-  return open(path, flags).catch((error: NodeJS.ErrnoException) => {
+  return open(path, openFlags).catch((error: NodeJS.ErrnoException) => {
     if (missingCode(error.code)) return undefined
     throw error
   })
