@@ -1,10 +1,10 @@
 ---
 id: ULT-19
 title: Preview a file when you click its path in a conversation
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-05T23:31:41Z'
-updated_date: '2026-12-14T09:24:48Z'
+updated_date: '2026-12-14T13:53:59Z'
 labels:
   - feature
   - ui
@@ -29,19 +29,19 @@ Starting point: `web/src/components/ai/message.tsx` renders message text and inl
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A relative path resolves against the conversation's working directory, and an absolute path or one that starts with `~/` is read as written. Check: one fast test with two temporary folders that hold different text at `src/a.ts`: the read for a conversation in the second folder returns that text, and the read of an absolute path and of a `~/` path returns their files' text.
-- [ ] #2 The read says why it has no text: the file is gone, or its bytes do not decode as text. Check: one fast test with a missing path and with a file of bytes that are not text: each returns its own state and the path.
-- [ ] #3 A file above 256 KB returns its first 256 KB, the cut state and its full size. Check: one fast test with a file whose bytes differ across the cap: the returned text is exactly the first 256 KB and the size is the full one.
-- [ ] #4 A path-shaped code span becomes a clickable path, a code span that is not path-shaped keeps its code, and a task ID still becomes the task chip. Check: one fast render test of the inline code contribution with `web/src/a.ts`, `application/json` and `ULT-19`.
-- [ ] #5 The dialog shows a file's text with line numbers, its path, its line count, its size, and a copy control. Check: one fast render test of the dialog with a fixture whose text, path, line count and size are known.
-- [ ] #6 The dialog shows one line instead of text when the read has none: `No file at <path>` for a file that is gone, and `Not a text file · <size>` for bytes that are not text. Check: one fast render test of the dialog with each state.
-- [ ] #7 The dialog shows the note that names the full size of a text that is cut. Check: one fast render test of the dialog with a cut read: the note holds the full size.
-- [ ] #8 The read, write and edit cards show the path on the header as a control of its own beside the toggle when an extension provides the preview, and their header stays as it is today when none does. The control carries the file's real path, not its shortened label. Check: fast render tests of the three cards with the point provided by extension records, as `test/web/points.test.ts` does, and without it: with a provider, the control is outside the toggle, the tool name and the facts are still there and the handler gets the real path; without one, the path stays inside the toggle and no preview control appears.
-- [ ] #9 A click on a path in an agent's message opens the dialog with that file's text. Check: in a preview of this branch, click `web/src/app/user-turn.tsx` in an agent's message; the dialog shows the file's text, the appearance matches the approved mock, its copy control puts the whole text on the clipboard, and the page console holds no error.
-- [ ] #10 A click on the path of a read card opens the whole file, and the card keeps its open state. Check: in a preview of this branch, open a read call whose card shows an excerpt, then click the path on the card; the dialog shows text that lies outside the excerpt, and the card is still open.
-- [ ] #11 A click on the rest of a card's row still folds and unfolds it. Check: in the same preview, click the row of a read card away from its path and its chevron; the card folds, and a second click unfolds it.
-- [ ] #12 The three documents record the new point and what the read action reads, and `extensions/coding-tools/README.md` says why the three cards keep a header of their own and what they show without a provider. Check: the observation of `extensions/files/README.md`, `extensions/coding-tools/README.md` and `docs/extensions/core-tier.md`.
-- [ ] #13 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 A relative path resolves against the conversation's working directory, and an absolute path or one that starts with `~/` is read as written. Check: one fast test with two temporary folders that hold different text at `src/a.ts`: the read for a conversation in the second folder returns that text, and the read of an absolute path and of a `~/` path returns their files' text.
+- [x] #2 The read says why it has no text: the file is gone, or its bytes do not decode as text. Check: one fast test with a missing path and with a file of bytes that are not text: each returns its own state and the path.
+- [x] #3 A file above 256 KB returns its first 256 KB, the cut state and its full size. Check: one fast test with a file whose bytes differ across the cap: the returned text is exactly the first 256 KB and the size is the full one.
+- [x] #4 A path-shaped code span becomes a clickable path, a code span that is not path-shaped keeps its code, and a task ID still becomes the task chip. Check: one fast render test of the inline code contribution with `web/src/a.ts`, `application/json` and `ULT-19`.
+- [x] #5 The dialog shows a file's text with line numbers, its path, its line count, its size, and a copy control. Check: one fast render test of the dialog with a fixture whose text, path, line count and size are known.
+- [x] #6 The dialog shows one line instead of text when the read has none: `No file at <path>` for a file that is gone, and `Not a text file · <size>` for bytes that are not text. Check: one fast render test of the dialog with each state.
+- [x] #7 The dialog shows the note that names the full size of a text that is cut. Check: one fast render test of the dialog with a cut read: the note holds the full size.
+- [x] #8 The read, write and edit cards show the path on the header as a control of its own beside the toggle when an extension provides the preview, and their header stays as it is today when none does. The control carries the file's real path, not its shortened label. Check: fast render tests of the three cards with the point provided by extension records, as `test/web/points.test.ts` does, and without it: with a provider, the control is outside the toggle, the tool name and the facts are still there and the handler gets the real path; without one, the path stays inside the toggle and no preview control appears.
+- [x] #9 A click on a path in an agent's message opens the dialog with that file's text. Check: in a preview of this branch, click `web/src/app/user-turn.tsx` in an agent's message; the dialog shows the file's text, the appearance matches the approved mock, its copy control puts the whole text on the clipboard, and the page console holds no error.
+- [x] #10 A click on the path of a read card opens the whole file, and the card keeps its open state. Check: in a preview of this branch, open a read call whose card shows an excerpt, then click the path on the card; the dialog shows text that lies outside the excerpt, and the card is still open.
+- [x] #11 A click on the rest of a card's row still folds and unfolds it. Check: in the same preview, click the row of a read card away from its path and its chevron; the card folds, and a second click unfolds it.
+- [x] #12 The three documents record the new point and what the read action reads, and `extensions/coding-tools/README.md` says why the three cards keep a header of their own and what they show without a provider. Check: the observation of `extensions/files/README.md`, `extensions/coding-tools/README.md` and `docs/extensions/core-tier.md`.
+- [x] #13 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -315,4 +315,153 @@ No follow-up task is filed. A second iteration that shows images and PDFs, and r
 - `pnpm test extensions/files extensions/coding-tools test/web`: 588 tests pass.
 - The failing run before the code: the three new test files failed on import of `preview.tsx`, `limits.ts` and `server.ts`, and `FilePreview` was undefined in `coding-tools/ui.tsx`.
 - Preview: scratch server of this worktree's `src` (`ULTIMATE_HOME=/tmp/ult19-preview.GasU`, port 4799), `playwright-cli` session c208653. The user approved the round on the screenshots (message 2232).
+
+## Review round 1, #213057, range 8601a5d8b..d4ba9a7ca: NEEDS CHANGES
+
+- [P1] The call trace keeps the previewed file's text and path, which an agent reads in codemode (`extensions/files/server.ts`). **No change: user decision.** The user's words: "agents already can use bash to read any file in the system that they want. So this seems to be overengineering the solution. ... I would leave that for a follow-up task when I decide to work on hardening the system as a whole." I checked the preview's trace: the row holds the path and the first ~300 characters of every previewed file. No follow-up task is filed; the user decides when to file the hardening task.
+- [P2] A read that failed after its size check left the dialog on "reading the file…". Fixed in `e6e98a92c`: `answer` reads the type and the size from the open handle, returns `missing` for a folder or a file it may not open, and any other failure rejects; `PreviewPanel` shows `Could not read <path> · <message>`.
+- [P2] The byte cap could hide invalid text: the retry dropped up to 3 bytes after any failure. Fixed: `partialTail` reads the lead byte and its length, so only a character the cut split falls off; 0xff at the cap keeps the file not text. Tests: 2-, 3- and 4-byte characters at each included length, a whole character at the cap, and 0xff exactly at the cap.
+- [P2] The padding and the range of a card's row no longer toggled it. Fixed: the first toggle holds the state mark, the name and `before`; the second holds `after`, the facts and the chevron; only the path control sits between them. Tests assert two triggers and that the control and the range match no toggle's content.
+- [P2] The read header without a provider changed (a ` · ` separator, a range on a skill read, a shimmer for an empty path). Fixed: `FileHeader` takes `title`, the exact title each card drew before, and renders `ToolHeader` with it. Tests: a plain read, a ranged read, a skill read with a range (which shows none), a write, an edit, and a write or edit with no path (its shimmering verb).
+- [P2] The fast tests did not prove all of criteria 4 and 8. Fixed: the task ID case passes a chip another renderer made and asserts it comes back unchanged; all three cards are covered with and without a provider.
+- [P2] The preview record did not complete criteria 9 and 10. Re-observed on this tip, below.
+- [P2] The `finally` handle closure is not an equivalent mutant. Fixed: `answer` closes the handle it was given, and a fake-handle test asserts the close for text, folder and binary answers.
+- [P2] The cap test derived its expected limit from `MAX_BYTES`. Fixed: the test holds `CAP = 262_144` and asserts `MAX_BYTES` equals it.
+- [P3] The dialog did not restore focus to its opener. Fixed: `PreviewDialog` takes the opener's ref and `onCloseAutoFocus` focuses it. Observed on the preview: Escape returns the focus to the card's path.
+- [P3] The copy control promised the whole file when the text is cut. Fixed: its `aria-label` and `title` say `Copy the preview` in the cut state.
+
+**Decisions.** User, message 2243: the trace exposure is not a new hole, because agents already read files with bash; no core change, and hardening the system is a later task of the user's. User, message 2246: the Files list adds `tsconfig.web.json` with the one line `extensions/files/path.ts`; without it the web type-check fails, as `extensions/attachments/limits.ts` shows.
+
+**Choices recorded, not user decisions** (each is in `extensions/files/README.md`):
+- A call that names no conversation the harness lists resolves a relative path against the project folder. The UI always sends the shown conversation, so the fallback only keeps the action total.
+- Text is UTF-8 only: a UTF-16 file is not text here and answers `Not a text file`. The approved decision leaves the set of encodings open, and the criterion is about bytes that do not decode as text.
+
+### Round 2 preview, `<src tip e6e98a92c>`
+
+Scratch server of this worktree's `src` (`ULTIMATE_HOME=/tmp/ult19-preview.GasU`, port 4799), conversation #1, Chromium through `playwright-cli`. I asked the agent to read `web/src/app/user-turn.tsx` with `offset 1, limit 5`, so its card asked for 5 lines:
+- The card header read `read web/src/app/user-turn.tsx:1-5   5 lines 17ms`, with two triggers.
+- A click on its path opened the dialog with the whole file: 5822 characters, 149 lines and `5.5 KB`, including `skillInput` at line 26, which the card's 5-line excerpt does not show. The card's `data-state` stayed `open`.
+- Escape closed the dialog and the focus moved back to the card's path control (`inCard: true`, its `title` is that path).
+- A click on the range `:1-5` moved the card `open` → `closed`, a second click back to `open`; a click on `read` closed it.
+- The page console held 0 messages (errors and warnings alike).
+- Screenshots at 1440x900 (dark, dialog over the ranged card) and 390x844 (light, the dialog), and the light card with its range. Saved at `/tmp/playwright-cli/c208653-r2-*.png` for the round; the user approved the round (message 2246).
+
+### Mutation, final ranges (after the review fixes)
+
+- `--mutate 'extensions/files/server.ts:1-99' --testFiles 'extensions/files/test/files.test.ts'`: 116 killed, 5 survived, 0 no coverage. Survivors, all equivalent: `decode`'s `catch` returns `undefined` either way; a cut buffer is always the cap, so `Math.max(3, …)` cannot change the loop bound; `size > MAX_BYTES` at the cut argument cannot drop a byte of a file of exactly the cap; `typeof args === 'object'` answers the same for JSON arguments without a `path`.
+- `--mutate 'extensions/files/path.ts:1-11'`: 21 killed, 1 no coverage (`?? ''` on a span that holds `/` is a dead branch).
+- `--mutate 'extensions/coding-tools/web.tsx:77-88,extensions/coding-tools/web.tsx:146-201' --testFiles 'extensions/coding-tools/test/web/file-header.test.ts,extensions/coding-tools/test/web/coding-tools-streaming.test.ts' --ignoreStatic --force`: 10 killed, 0 survived.
+- `--mutate 'extensions/files/preview.tsx:1-204'`: 60 killed, 32 survived, 18 no coverage. All in three groups: the Radix dialog shell and the two click handlers, which the static-markup suite cannot press (criteria 9 to 11 check them on the preview); Tailwind class names, which no fast test asserts and criterion 9 judges on the preview; and guards the `FileRead` union makes always true (`text` exists only on `text` and `cut`, `size` on every state but `missing`, `open` false at first render).
+
+## Review, #213057, range 8601a5d8b..af9100723: NEEDS CHANGES, with the one open finding decided by the user
+
+Five rounds on the same reviewer, each over the new range:
+- round 1 `8601a5d8b..d4ba9a7ca`: NEEDS CHANGES, 1 P1, 8 P2, 2 P3.
+- round 2 `d4ba9a7ca..e6e98a92c`: NEEDS CHANGES, 1 earlier P2 partly open, 3 new P2.
+- round 3 `e6e98a92c..765704425`: NEEDS CHANGES, 1 new P2 (the pipe's blocking open), 1 new P3, the rest fixed.
+- round 4 `765704425..dcf91e023`: NEEDS CHANGES, 1 new P2 (the flag test could pass while the action opened blocking), 2 partly open.
+- round 5 `dcf91e023..684373598` and `684373598..af9100723`: no new code findings; the only open P2 was the test-evidence exception, which the user approved in message 2262.
+
+### Findings and their result
+
+- [P1] The trace keeps the previewed file's text and path, readable by an agent in codemode (`extensions/files/server.ts`). **No change: user decision 2243.** Agents already read any file with bash, so the trace adds no access; hardening the system is a later task of the user's, and no core change (`sealedActions`) is made.
+- [P2] A failed read left the dialog on "reading the file…": fixed (`answer` returns `missing` for a file it may not open or that is gone, other failures reject, the panel shows `Could not read <path> · <message>`).
+- [P2] The cap could hide invalid text: fixed (fatal streaming decode; a cut holds back only the character it split). The follow-up round found the second-byte range was still checked by hand; fixed by the streaming decoder.
+- [P2] Parts of the card row did not toggle: fixed (the name and skill in the first toggle, the range, facts and chevron in the second, only the path control between them).
+- [P2] The read header changed without a provider: fixed (the exact title each card drew is passed to `ToolHeader`).
+- [P2] The fast tests did not prove criteria 4 and 8: fixed (the chip comes back unchanged from a prior renderer; all three cards with and without a provider; the control's title carries the real path).
+- [P2] The preview record did not complete criteria 9 and 10: fixed by the round-2 and round-3 previews (a ranged read, the card kept open, the focus returned, the copy success state and the intercepted text).
+- [P2] The failing run before the change: see the evidence exception below.
+- [P2] The `finally` handle closure was not equivalent: fixed (`answer` closes the handle it was given, asserted with a fake handle for text, folder and binary).
+- [P2] The cap test derived its limit from `MAX_BYTES`: fixed (the literal `262_144`).
+- [P2] A named pipe could block the preview: fixed (the open is non-blocking; the handle's type decides).
+- [P2] `ENOTDIR` showed a read error: fixed (`missingCode` answers for `ENOENT`, `ENOTDIR`, `EACCES`).
+- [P2] The permission test depended on the process's privileges: fixed (the `chmod 000` case is gone; `missingCode` and a NUL path are tested).
+- [P2] A refresh failure hid the error behind stale text: fixed (the error wins, and no copy control then).
+- [P2] A long path clipped the facts and chevron: fixed (`min-w-max` on the second toggle; measured at 390 px, the path 64-254, the facts 292-330, the chevron's edge 380 inside the card).
+- [P2] The named-pipe test could block its own worker: fixed (the test is gone; a fake opener asserts the flags the action passes).
+- [P2] The flag test could pass while the action opened blocking: fixed (`openFile` takes the opener; the fake receives the path and exactly `openFlags`).
+- [P2] The fast test did not press the path handler: fixed (state replay in `extensions/files/test/web/preview-control.test.ts` presses the card's path and the code span, renders again, and asserts the read was asked for the real path; checked against the shortened-label regression, which failed with `[{ path: 'a.ts' }]`).
+- [P2] The mutation record was grouped, or missed changed lines: fixed (per-line dispositions below; the card's changed lines score 100 percent, `server.ts` 97.89 percent, the panel 91.15 percent).
+- [P2] The test-evidence exception: **user decision 2262.** The user accepted the recorded regression checks, the mutation results and the browser checks in place of a run from before the original feature existed and of the fast coverage of the focus return and the shell's close control.
+- [P3] The dialog did not restore focus: fixed (`onCloseAutoFocus` focuses the opener; observed on the preview).
+- [P3] The copy control promised the whole file when cut: fixed (`Copy the preview`, asserted).
+- [P3] The long-path test claimed truncation: fixed (named a markup check; truncation is the browser measurement).
+
+### Mutation, final ranges
+
+- `extensions/files/server.ts:1-115`: 93 killed, 2 survived, 0 no coverage. Equivalent: a fatal decode's `catch` returns `undefined` either way; `typeof args === 'object'` answers the same for JSON without a `path`.
+- `extensions/coding-tools/web.tsx` changed lines (77-88, 96, 146-201, 221, 234, 280, 293): 10 killed, 0 survived.
+- `extensions/files/preview.tsx:1-210`: 104 killed, 5 survived, 4 no coverage, 2 ignored. Survived: the panel's union guards (`FileRead` carries `text` only on `text` and `cut`, `size` on all but `missing`), one class name, and `showCloseButton={false}`, whose mutant adds the shell's own X, checked as a single X on the preview. No coverage: `onCloseAutoFocus`, where a ref does not attach under `renderToStaticMarkup`, and the focus return is a browser check. Ignored static mutants: the `CONTROL` class constant (no test asserts a Tailwind class; the preview checks the control) and the `lines` definition (asserted by the panel's `0 lines`, `1 line`, `2 lines`, `3 lines`).
+- `extensions/files/path.ts:1-11`: 21 killed, 1 no coverage (`?? ''` on a span that holds `/` is a dead branch).
+
+### Final checks on the submitted tip
+
+- `pnpm check`: pass, 59 extensions, 124 edges, no cycles.
+- `pnpm test extensions/files extensions/coding-tools test/web`: 605 tests pass.
+- The `pnpm test` count in the commit messages of the round that said 604 was that round's count; the tip runs 605.
+
+## Review of the merge, #213057, range af9100723..e53c40d9: APPROVED
+
+The first submit conflicted on the `src` submodule pointer, so the branch merged main's `ulti-agent-main` (the lineage split and the ledger commits). The reviewer covered only that resolution and found no blocking or non-blocking finding and no new scope decision. The reviews now cover `8601a5d8b..e53c40d9`, the submitted tip.
+
+- `extensions/files/`, the `coding-tools.file-preview` point and the card header survived. The only task file the merge changed is `docs/extensions/core-tier.md`: line 50 still names `coding-tools.file-preview`, and the rest is main's lineage wording and `messages.posted`. No conflict markers, no duplicated prose, no stale branch references in either README.
+- On the merged tree: `pnpm check` passes (59 extensions, 125 edges) and `pnpm test extensions/files extensions/coding-tools test/web` runs 605 tests, all passing.
+- The earlier findings stay settled as recorded above, including the user's decisions on the trace (2243) and the evidence exception (2262).
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-14T13:44:33Z
+
+---
+
+Landing audit #215705 checked 7d8c0a4: passed.
+- Criterion 1: met. `extensions/files/test/files.test.ts`, 'resolves a relative path against the conversation folder, and an absolute or ~/ path as written': two roots hold different text at `src/a.ts`, conversation 7 reads `second\n`, and the absolute and `~/` reads return `first\n` and `home\n`. The task notes record the suite passing on the submitted tip.
+- Criterion 2: met. Same file, 'says why it has no text: the file is gone, or its bytes are not text': `{ state: 'missing', path }` for a gone path and for a folder, and `{ state: 'binary', path, size }` for a PNG and for bytes that are not text, each with the path.
+- Criterion 3: met. Same file, 'returns the first 256 KB of a longer text, as cut, with its full size': the text is exactly the first `262_144` characters, the state is `cut` and the size is `CAP + 1000`; a file of exactly the cap is `text`.
+- Criterion 4: met. `extensions/files/test/web/path.test.ts`, 'makes a path-shaped code span a file path, and leaves every other span its code': `web/src/a.ts` draws `data-file-path`, keeps its code element and gets the dotted underline; `application/json` comes back as its own code; a `ULT-19` chip made by another renderer comes back unchanged.
+- Criterion 5: met. Same file, 'shows a file with line numbers, its path, its line count, its size and a copy control': known text `one\ntwo\nthree\n`, path `/repo/src/a.ts`, the numbers 1 to 3, `3 lines`, `1.5 KB` and the control `aria-label="Copy the file"`; it also asserts the panel asked the action for its path.
+- Criterion 6: met. Same file, 'shows one line instead of text when the read has none': `No file at /repo/src/a.ts` with no size and no copy control, and `Not a text file · 482.0 KB` for the binary state.
+- Criterion 7: met. Same file, 'names the full size of a text it cut, and copies only what it shows': the cut note holds `Showing the first 256 KB of 4.6 MB`, the count continues as `1 line+`, and the copy control is named `Copy the preview`.
+- Criterion 8: met. `extensions/coding-tools/test/web/file-header.test.ts`, 'shows the path as a control of its own on the read, write and edit cards', fills the point from extension records as `test/web/points.test.ts` does. For all three cards the control carries `data-preview="/repo/src/a.ts"` while it draws `a.ts`, the tool name and its facts stay, the control never sits inside a toggle, and the second toggle folds the card. 'keeps the header it has today while no extension previews a file' asserts one toggle with the path inside it and no `data-preview`. The real path reaches the click handler in `extensions/files/test/web/preview-control.test.ts`, 'opens the preview of the real path, not of the shortened label'.
+- Criterion 9: met. The task notes record the click on `web/src/app/user-turn.tsx` in an answer opening the dialog with the file's 149 lines and `5.5 KB` at 1440x900 and 390x844 in dark and light, matching `backlog/assets/ult-19/the-preview-dialog.png`; the copy control handed `navigator.clipboard.writeText` 5626 characters that end with the file's last lines, and the page console held 0 messages. The notes also record the user's approval of the preview rounds on the screenshots (messages 2232, 2246 and 2259).
+- Criterion 10: met. The task notes record a read with `offset 1, limit 5` whose path was clicked: the dialog showed the whole 149-line file, including `skillInput` at line 26, outside the card's 5-line excerpt, and the card's `data-state` stayed `open`.
+- Criterion 11: met. The same preview record shows a click on the range `:1-5`, away from the path and the chevron, moving the card from `open` to `closed`, and a second click back to `open`. The later row-height commit `dcf91e023` keeps the range in the folding toggle, and the review checked that row again.
+- Criterion 12: met. The three documents changed in the tip. New `extensions/files/README.md` names the read action, its states, which paths it reads, the content test, the 256 KB cap and the shape rule. `extensions/coding-tools/README.md` says why the three cards draw their own header row, names `coding-tools.file-preview` and states the header they show without a provider. `docs/extensions/core-tier.md` lists `coding-tools.file-preview` among the web points.
+- Criterion 13: met. The task notes hold 'Review, #213057, range 8601a5d8b..af9100723', which ends at the submitted source tip, and the later review round `684373598..af9100723` adds no code finding. Every P0 to P2 finding has a result: the P1 trace finding is `No change: user decision 2243`, the fixes name commits inside the range (`e6e98a92c`, `765704425`, among others), and the last open P2, the test-evidence exception, is `user decision 2262`.
+
+---
+
+author: landing-audit
+created: 2026-12-14T13:51:33Z
+
+---
+
+Landing audit #215705 checked 144649c: blocked.
+- Criterion 1: met. Audit #215705 checked commit 7d8c0a4, with `src` at `af9100723`. The merge since it changes no file under `extensions/files/` or `extensions/coding-tools/`: `git diff af9100723 e53c40d9` names neither folder. The task text, the divergence and the override reason (none) change nothing that this criterion rests on, so the earlier verdict holds: `extensions/files/test/files.test.ts` reads `second\n` for the second folder, and `first\n` and `home\n` for the absolute and `~/` paths.
+- Criterion 2: met. Audit #215705 checked commit 7d8c0a4. `extensions/files/test/files.test.ts` is byte-identical in the merged tree, so its two states still hold: `{ state: 'missing', path }` for a gone path and `{ state: 'binary', path, size }` for bytes that are not text.
+- Criterion 3: met. Audit #215705 checked commit 7d8c0a4. The cut test and `extensions/files/limits.ts` are unchanged in the merged tree, so the state `cut`, the exact first `262_144` characters and the full size still hold.
+- Criterion 4: met. Audit #215705 checked commit 7d8c0a4. `extensions/files/test/web/path.test.ts` and `extensions/files/path.ts` are unchanged in the merged tree, so `web/src/a.ts` still becomes a path control, `application/json` keeps its code, and the `ULT-19` chip comes back unchanged.
+- Criterion 5: met. Audit #215705 checked commit 7d8c0a4. `extensions/files/preview.tsx` and its test are unchanged in the merged tree, so the dialog still shows the known text with numbers 1 to 3, the path, `3 lines`, `1.5 KB` and the copy control.
+- Criterion 6: met. Audit #215705 checked commit 7d8c0a4. The panel and its test are unchanged in the merged tree, so `No file at /repo/src/a.ts` and `Not a text file · 482.0 KB` still hold.
+- Criterion 7: met. Audit #215705 checked commit 7d8c0a4. The cut note is unchanged in the merged tree: `Showing the first 256 KB of 4.6 MB`.
+- Criterion 8: met. Audit #215705 checked commit 7d8c0a4. `extensions/coding-tools/test/web/file-header.test.ts`, `extensions/coding-tools/web.tsx` and `extensions/coding-tools/ui.tsx` are unchanged in the merged tree, so the control outside the toggle, the real path reaching the provider, and the header without a provider still hold.
+- Criterion 9: met. Audit #215705 checked commit 7d8c0a4. The recorded preview observation and the user's approval of the rounds (messages 2232, 2246, 2259) still hold, and the preview source files are unchanged in the merged tree.
+- Criterion 10: met. Audit #215705 checked commit 7d8c0a4. The recorded preview still shows the clicked card path opening the whole file with text outside the excerpt, and the card kept open. The merged tree does not change the card or dialog files.
+- Criterion 11: met. Audit #215705 checked commit 7d8c0a4. The recorded preview still shows a click on the range folding and unfolding the card, and the merged tree does not change the card's row.
+- Criterion 12: met. I checked this criterion again because the merge changed `docs/extensions/core-tier.md`, which the earlier verdict rested on. The merged document still lists `coding-tools.file-preview` among the web points (line 50), and `extensions/files/README.md` and `extensions/coding-tools/README.md` are unchanged from the reviewed tip, so all three documents still record the point, the read action and the reason for the card header.
+- Criterion 13: unmet. The last reviewed range ends at the source commit `af9100723`. The submitted source tip is `e53c40d9`, a merge of the local `ulti-agent-main` into the branch, and 38 commits follow the reviewed tip (`git log af9100723..e53c40d9`). The merge resolves a conflict in `docs/extensions/core-tier.md`, a document this task changed. The task notes hold no Review section for the merge, and the branch conversation holds no review round for it.
+
+---
+<!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 2e5d36ee8d2e38c074c3c69b25205366ae9c8f03 on main (#30170), 3 commits.
+
+A path in an agent's message, or the path of a read, write or edit card, opens a preview dialog with the file's whole text up to 256 KB, its line numbers, path, line count, size and a copy control, or one line that says why there is no text. Criteria 1 to 8 rest on fast tests in the merged tree, criteria 9 to 11 on the recorded preview rounds and the user's approval of them, and criterion 12 on the three updated documents. The review now covers the merge to the submitted source tip `e53c40d9` and approves it with no finding, and the earlier findings stay settled by commits in the range and by the user's decisions 2243 and 2262. The change has not landed yet; the lander runs the full checks after this audit.
+<!-- SECTION:FINAL_SUMMARY:END -->

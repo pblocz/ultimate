@@ -1,4 +1,5 @@
 import { createElement } from 'react'
+import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import type { ToolCallView } from '@/sdk/types.ts'
@@ -6,8 +7,11 @@ import type { ToolCallView } from '@/sdk/types.ts'
 vi.mock('@/sdk', async () => ({
   api: { action: () => new Promise(() => {}) },
   cn: (...names: unknown[]) => names.filter(Boolean).join(' '),
+  definePoint: (point: string) => ({ point }),
   defineWebExtension: (extension: unknown) => extension,
   formatBytes: (bytes: number) => `${bytes} B`,
+  // No extension previews a file here: every card keeps the header it has without one.
+  Provided: ({ children }: { children: (value: undefined) => ReactNode }) => children(undefined),
   shortenPath: (path: string) => path,
   useConversation: () => undefined,
   useStore: () => undefined,

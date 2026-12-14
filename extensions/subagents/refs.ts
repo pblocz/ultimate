@@ -35,6 +35,8 @@ export type Definition = {
   /** What it runs on once the families apply: its pin, its family, else the default. */
   runs?: { family?: string; model?: ModelRef; thinking?: string; via: 'pin' | 'family' }
   tools?: string[]
+  /** The deferred tools it loads, offered as any other tool (`lib/agents.ts`). The panel has no control for it. */
+  deferredTools?: string[]
   denyTools?: string[]
   /** The skills it is given by name; absent, every skill. */
   skills?: string[]
