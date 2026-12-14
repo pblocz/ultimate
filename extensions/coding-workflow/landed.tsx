@@ -5,9 +5,10 @@ import { events, formatAgo, useEvents } from '@/sdk'
 import { reads } from '@/sdk/client'
 import type { ReadState } from '@/sdk/reads'
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
-import { Noted, RecentAction } from '@ultimate/ext/lineage/ui.tsx'
+import { LandingNoted, LandingsAction } from '@ultimate/ext/workspaces/ui.tsx'
+import type { Landing } from '@ultimate/ext/workspaces/ui.tsx'
 import { groupLandings, groupRange, landedKeys } from './landings.ts'
-import type { Landing, LandingGroup } from './landings.ts'
+import type { LandingGroup } from './landings.ts'
 import { CommitCount } from '@ultimate/ext/workspaces/ui.tsx'
 import { FeatureTag } from '@ultimate/ext/conversations/ui.tsx'
 import { More } from './section.tsx'
@@ -20,10 +21,10 @@ import type { LanderRowProps } from './lander.tsx'
  * which is when a landing becomes something the sidebar can show.
  */
 export function useLandings() {
-  const noted = useEvents({ events: [Noted], limit: 1 })?.[0]?.id
+  const noted = useEvents({ events: [LandingNoted], limit: 1 })?.[0]?.id
   // The page's shared read (`useAction`'s): a remounted sidebar, such as a phone's, shows it at once.
   const read = useMemo(
-    () => reads.get(RecentAction.extension, RecentAction.name, { types: ['landed'], limit: 20 }),
+    () => reads.get(LandingsAction.extension, LandingsAction.name, { limit: 20 }),
     [],
   )
   useEffect(() => {
