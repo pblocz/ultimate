@@ -2,11 +2,13 @@
  * A retried start, over the extension harness: it names the branch it made and where that branch runs, from the record
  * of the forking commit, without asking the checkout.
  */
-import { resolve } from 'node:path'
+import { mkdir, rm } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
 import type { ConversationId } from '@earendil-works/pi-durable'
 import { expect, it } from 'vitest'
-import { Branch } from '../api.ts'
+import { Messages } from '@ultimate/ext/messages/api.ts'
+import { Branch, BranchSettingsDoc } from '../api.ts'
 import { fixture, toolApi, toolOf, textOf } from './lineage-fixture.ts'
 import type { Server } from './lineage-fixture.ts'
 
@@ -42,6 +44,29 @@ export const actions = {
 
 /** The settings these files share: one checkout provider, the test's own, and no summary model. */
 const settings = { extensions: { disable: ['workspaces'] }, summaryModel: 'unavailable/test' }
+
+/**
+ * A project extension that registers a branch setting: `parse` counts its calls, and the first `apply` fails, as a
+ * crash between a parsed setting and its start leaves the call.
+ */
+const settingsProbe = `import { BranchSettings } from ${JSON.stringify(resolve('extensions/lineage/api.ts'))}
+
+let parses = 0
+let applied = 0
+export default function settingsProbe(host) {
+  host.onOpen(async () => {
+    host.need(BranchSettings).register({
+      key: 'probe',
+      text: 'A value the branch records',
+      parse: async () => ({ count: ++parses }),
+      apply: async () => {
+        if (++applied === 1) throw new Error('Apply failed once')
+      },
+    })
+  })
+  return { name: 'settings-probe' }
+}
+export const actions = { parses: async () => parses }`
 
 const branchOf = (server: Server, id: number) =>
   server.harness.snapshot(Branch, id as ConversationId, context)
@@ -80,8 +105,8 @@ it('names the same branch and mode on a retry, and asks the provider once', asyn
   // The call is retried with the receipt of its first run already committed.
   const second = await tool.execute({ prompt: 'Work it', isolated: true }, api, context)
   release()
-  const one = named(textOf((first as { output?: unknown }).output))
-  const two = named(textOf((second as { output?: unknown }).output))
+  const one = named(textOf(first.output))
+  const two = named(textOf(second.output))
   expect(one.mode).toBe('in a worktree')
   expect(two).toEqual(one)
   expect((await branchOf(server, one.id))?.branch?.mode).toEqual({ isolated: true })
@@ -102,12 +127,13 @@ it('names the shared folder and its reason on a retry, as its first run did', as
   )
   const tool = toolOf(server, 'lineage', 'branch')
   const { api, release } = await toolApi(server, source, 'call-9')
-  const first = await tool.execute({ prompt: 'Work it', isolated: true }, api, context)
-  const second = await tool.execute({ prompt: 'Work it', isolated: true }, api, context)
+  // An omitted requirement is the provider's own: it keeps the shared folder and says why.
+  const first = await tool.execute({ prompt: 'Work it' }, api, context)
+  const second = await tool.execute({ prompt: 'Work it' }, api, context)
   release()
-  const one = named(textOf((first as { output?: unknown }).output))
+  const one = named(textOf(first.output))
   expect(one.mode).toBe('in the shared folder: No repository here')
-  expect(named(textOf((second as { output?: unknown }).output as never))).toEqual(one)
+  expect(named(textOf(second.output))).toEqual(one)
   expect((await branchOf(server, one.id))?.branch?.mode).toEqual({
     isolated: false,
     reason: 'No repository here',
@@ -127,7 +153,7 @@ it('names the branch and no mode for a branch whose record holds no isolation ou
   const tool = toolOf(server, 'lineage', 'branch')
   const { api, release } = await toolApi(server, source, 'call-11')
   const first = await tool.execute({ prompt: 'Work it', isolated: true }, api, context)
-  const id = named(textOf((first as { output?: unknown }).output)).id
+  const id = named(textOf(first.output)).id
   // A branch forked before lineage recorded where it runs: its document has no outcome.
   await server.harness.commit(async (tx) => {
     const state = (await tx.doc(Branch, id as ConversationId)).branch!
@@ -135,6 +161,65 @@ it('names the branch and no mode for a branch whose record holds no isolation ou
   }, context)
   const retried = await tool.execute({ prompt: 'Work it', isolated: true }, api, context)
   release()
-  const text = textOf((retried as { output?: unknown }).output)
+  const text = textOf(retried.output)
   expect(text).toMatch(new RegExp(`^Branch #${id} started; message \\d+ sent\\.$`))
+})
+
+it("parses an interrupted call's settings once, and records the value the first run parsed", async () => {
+  const { server } = await fixture({
+    settings: {
+      extensions: { disable: ['workspaces'] },
+      summaryModel: 'unavailable/test',
+    },
+    probes: { 'settings-probe': settingsProbe },
+  })
+  const source = (
+    await server.harness.createConversation({ ownership: { kind: 'ownerless' } }, context)
+  ).id
+  await server.harness.commit(
+    (tx) => tx.appendEntry(source, { kind: 'test.point', data: {} }),
+    context,
+  )
+  const tool = toolOf(server, 'lineage', 'branch')
+  const { api, release } = await toolApi(server, source, 'call-13')
+  // The first run parses `probe` and then fails in the forking transaction: the receipt is not committed.
+  const failed = tool.execute({ prompt: 'Work it', settings: { probe: 'x' } }, api, context)
+  await expect(failed).rejects.toThrow('Apply failed once')
+  const second = await tool.execute({ prompt: 'Work it', settings: { probe: 'x' } }, api, context)
+  release()
+  const id = named(textOf(second.output)).id
+  // One parse for both runs, and the branch holds what that parse returned.
+  expect((await server.call('settings-probe', 'parses', {})).result).toBe(1)
+  expect(await server.harness.snapshot(BranchSettingsDoc, id as ConversationId, context)).toEqual({
+    probe: { count: 1 },
+  })
+})
+
+it('answers a retried call before it checks anything again: a folder gone since is no error', async () => {
+  const { server } = await fixture({ settings, probes: { 'isolation-probe': isolationProbe } })
+  const source = (
+    await server.harness.createConversation({ ownership: { kind: 'ownerless' } }, context)
+  ).id
+  await server.harness.commit(
+    (tx) => tx.appendEntry(source, { kind: 'test.point', data: {} }),
+    context,
+  )
+  await mkdir(join(server.host.projectRoot, 'sub'))
+  const tool = toolOf(server, 'lineage', 'branch')
+  const { api, release } = await toolApi(server, source, 'call-15')
+  const first = await tool.execute({ prompt: 'Work it', path: 'sub', isolated: true }, api, context)
+  const one = named(textOf(first.output))
+  expect(one.mode).toBe('in a worktree of sub')
+  // The folder is gone, and the settings key is no longer registered: a start that checked again would refuse.
+  await rm(join(server.host.projectRoot, 'sub'), { recursive: true })
+  const retried = await tool.execute(
+    { prompt: 'Work it', path: 'sub', isolated: true, settings: { probe: 'gone' } },
+    api,
+    context,
+  )
+  release()
+  // The retry names the branch it made, its mode, and the message it already sent.
+  expect(textOf(retried.output)).toContain(`Branch #${one.id} started ${one.mode}`)
+  const sent = (await server.harness.snapshot(Messages, 1 as ConversationId, context))!.messages
+  expect(sent.filter((message) => message.to === one.id)).toHaveLength(1)
 })

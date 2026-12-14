@@ -261,6 +261,13 @@ export const branchTool = (host: ExtensionHost) =>
           ...(input.isolated === undefined ? {} : { isolated: input.isolated }),
           ...(at === undefined ? {} : { at }),
           ...(given ? { settings: given } : {}),
+          // A rerun of this call keeps the values it parsed: a setting that reads a ledger is read once.
+          memo: {
+            read: () => api.memo<Settings>('branch-settings', ctx),
+            write: async (parsed) => {
+              await api.memo('branch-settings', parsed, ctx)
+            },
+          },
           deliver: false,
           receipt: { taskId: api.taskId, callId: api.callId },
         },

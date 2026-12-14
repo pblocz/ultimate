@@ -7,6 +7,7 @@ import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
 import type { ConversationId } from '@earendil-works/pi-durable'
 import { expect, it } from 'vitest'
 import { Messages } from '@ultimate/ext/messages/api.ts'
+import { Family } from '@ultimate/ext/models/api.ts'
 import { eventHost } from '@ultimate/test/helpers.ts'
 import { Branch, BranchQuestionAsked, BranchQuestionResolved } from '../api.ts'
 import { fixture, runTool } from './lineage-fixture.ts'
@@ -30,11 +31,16 @@ const settings = {
   extensions: { disable: ['web', 'update', 'coding-workflow'] },
   summaryModel: 'unavailable/test',
 }
+/** A family that is not the default, on the model the faux provider serves. */
+const families = { modelFamilies: { families: { lead: { model: 'faux/faux-1' } } } }
 
 const branchOf = (server: Server, id: number) =>
   server.harness.snapshot(Branch, id as ConversationId, context)
 
 const eventLog = (server: Server) => eventHost(() => server.harness, 'test').eventLog
+
+const familyOf = (server: Server, id: number) =>
+  server.harness.snapshot(Family, id as ConversationId, context)
 
 /** Start a branch of conversation 1, as the child of it, and answer its id. */
 async function start(server: Server) {
@@ -45,20 +51,18 @@ async function start(server: Server) {
   return (result as { id: ConversationId }).id
 }
 
-it('configures the coordinator from lineage alone, on the family it answers for', async () => {
-  const { server } = await fixture({ settings })
-  const defaults = (await server.call('lineage', 'branchDefaults', {})).result as {
-    family: string
-    model?: { provider: string; modelId: string }
-    thinkingLevel?: string
-  }
-  const id = await start(server)
+it('configures the coordinator from lineage alone, on the family the start chose', async () => {
+  const { server } = await fixture({ settings, userSettings: families })
+  const { result } = await server.call('lineage', 'startBranch', {
+    text: 'Investigate the report',
+    family: 'lead',
+  })
+  const id = (result as { id: ConversationId }).id
   // The one coordinator definition is lineage's: its text is the branch's instructions.
   const agent = await (await server.harness.conversation(id, context))!.agent(context)
   expect(agent.instructions).toContain('You coordinate one branch')
-  // It runs the model and family that the same owner answers for a start now.
-  expect(agent.model).toEqual(defaults.model)
-  expect(agent.thinkingLevel).toBe(defaults.thinkingLevel)
+  expect(agent.model).toEqual({ provider: 'faux', modelId: 'faux-1' })
+  expect((await familyOf(server, id))?.name).toBe('lead')
   expect((await branchOf(server, id))?.branch?.from).toBe(1)
 })
 
@@ -96,6 +100,26 @@ it('publishes the questions a branch asks and their answer, and nothing for anot
     },
   ])
 
+  // A second question of the same branch, dismissed, publishes its own outcome and response.
+  await runTool(server, branch, 'messages', 'ask_user', {
+    text: 'And the name?',
+    questions: [{ text: 'And the name?', kind: 'text' }],
+    wait: false,
+  })
+  const second = (await server.harness.snapshot(Messages, 1 as ConversationId, context))!.messages
+    .filter((message) => message.to === 'user')
+    .at(-1)!
+  const dismissal = (await server.call('messages-probe', 'dismiss', { messageId: second.id }))
+    .result
+  const answered = (await resolved()).map((event) => event.data)
+  expect(answered).toHaveLength(2)
+  expect(answered).toEqual(
+    expect.arrayContaining([
+      { branch, question: question.id, response: result, outcome: 'answered' },
+      { branch, question: second.id, response: dismissal, outcome: 'dismissed' },
+    ]),
+  )
+
   // An ordinary conversation asks the same question, and publishes neither fact.
   const ordinary = (
     await server.harness.createConversation({ ownership: { kind: 'ownerless' } }, context)
@@ -110,6 +134,6 @@ it('publishes the questions a branch asks and their answer, and nothing for anot
     .at(-1)!
   expect(other.from).toBe(ordinary)
   await server.call('messages-probe', 'dismiss', { messageId: other.id })
-  expect(await asked()).toHaveLength(1)
-  expect(await resolved()).toHaveLength(1)
+  expect(await asked()).toHaveLength(2)
+  expect(await resolved()).toHaveLength(2)
 })

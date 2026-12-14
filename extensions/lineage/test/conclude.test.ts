@@ -69,6 +69,8 @@ it('wakes the starter with the branch result, and leaves a note there when it sh
   expect(await messages(server)).toMatchObject([
     { from: branch, to: starter, text: 'The report is done', reply: false },
   ])
+  // The turn ended at the call: no answer follows its result.
+  expect((await entries(server, branch)).at(-1)?.kind).toBe('pi.tool-result')
   expect(await concludedIds(server)).toContain(branch)
   const woken = (await entries(server, branch)).filter((entry) => entry.kind === 'pi.tool-result')
   expect(textOfResult(woken.at(-1)!)).toContain('Branch concluded.')
@@ -92,6 +94,8 @@ it('ends a branch with no starter, and sends nothing anywhere', async () => {
   const closing = await conclude(server, branch, { text: 'The result', wake: true })
   expect(closing).toContain('Branch concluded.')
   expect(await concludedIds(server)).toContain(branch)
+  // The turn ended at the call, with nothing to tell.
+  expect((await entries(server, branch)).at(-1)?.kind).toBe('pi.tool-result')
   expect(await messages(server)).toHaveLength(0)
   expect((await entries(server, 1 as ConversationId)).map((entry) => entry.kind)).not.toContain(
     'lineage.note',

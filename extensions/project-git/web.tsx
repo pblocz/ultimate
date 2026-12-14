@@ -303,8 +303,8 @@ export async function syncAll(
 }
 
 /**
- * `Start a branch`: `merge` checks the failed pull and offers its prompt, title and folder, then the coding workflow's
- * start begins that branch in a worktree of that repository, and it opens. A refusal at either call stays in the ask, as
+ * `Start a branch`: `merge` checks the failed pull and offers its prompt, title and folder, then lineage's start
+ * begins that branch in a worktree of that repository, and it opens. A refusal at either call stays in the ask, as
  * its reason, and switches nothing.
  */
 export async function startBranch(

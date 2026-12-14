@@ -8,11 +8,12 @@ import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
 import type { ConversationId } from '@earendil-works/pi-durable'
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
 import { expect, it } from 'vitest'
+import { eventHost } from '@ultimate/test/helpers.ts'
 import { Family } from '@ultimate/ext/models/api.ts'
 import { Messages, Started } from '@ultimate/ext/messages/api.ts'
 import { Standing } from '@ultimate/ext/subagents/api.ts'
 import { Metadata } from '@ultimate/server/metadata.ts'
-import { Branch, BranchSettingsDoc } from '../api.ts'
+import { Branch, BranchSettingsDoc, BranchStarted } from '../api.ts'
 import { fixture, runTool, textOf } from './lineage-fixture.ts'
 import type { Server } from './lineage-fixture.ts'
 
@@ -170,6 +171,19 @@ it('holds the same records for the tool and the action, with the choices each wa
       ),
     ).toBe('A title the caller gave')
   }
+  // The start publishes what it recorded, for the extensions that react to it.
+  const started = await eventHost(() => server.harness, 'test').eventLog.recent({
+    events: [BranchStarted],
+    limit: 10,
+  })
+  expect(started.map((event) => event.data)).toEqual(
+    expect.arrayContaining([
+      { branch: toolId, settings: { probe: { id: 'ULT-1' } } },
+      { branch: actionId, settings: { probe: { id: 'ULT-1' } } },
+    ]),
+  )
+  expect(started).toHaveLength(2)
+
   // They differ only in what they fork and how the prompt arrives.
   expect((await branchOf(server, toolId))?.branch?.from).toBe(source)
   expect((await branchOf(server, actionId))?.branch?.from).toBe(1)
@@ -193,4 +207,15 @@ it('records the standing conversation as the starter of a start without one, and
   const { id } = result as { id: ConversationId }
   expect((await branchOf(server, id))?.branch?.from).toBe(1)
   expect(await startedBy(server, id)).toBe(standing)
+})
+
+it('records no starter for a start without one when no point names it', async () => {
+  // Without supercoordinator, nothing names a starter: the action records none.
+  const { server } = await fixture({
+    settings: { summaryModel: 'unavailable/test', extensions: { disable: ['supercoordinator'] } },
+  })
+  const { result } = await server.call('lineage', 'startBranch', { text: 'Merge upstream' })
+  const { id } = result as { id: ConversationId }
+  expect((await branchOf(server, id))?.branch?.from).toBe(1)
+  expect(await startedBy(server, id)).toBeUndefined()
 })

@@ -97,6 +97,14 @@ export type BranchStart = {
   at?: number
   /** Branch settings, by key, as the call gave them: each registered entry parses its value before the fork. */
   settings?: JsonValue
+  /**
+   * The values this call already parsed, when the caller can keep them: a rerun of an interrupted call parses no key
+   * twice, so a `parse` that reads external state keeps the value it read, and a refusal is not asked again.
+   */
+  memo?: {
+    read(): Promise<Record<string, JsonValue> | undefined>
+    write(parsed: Record<string, JsonValue>): Promise<void>
+  }
   /** `false`: no prompt task for the branch, because the caller sends the prompt as its own first input. */
   deliver?: false
   /** The call that asks, so a second run of it finds the branch the first made. */

@@ -62,6 +62,7 @@ import { concludeTool } from './conclude.ts'
 import { posted } from './posted.ts'
 import { actions as branchActions, userActions as branchUserActions } from './start.ts'
 import { parseSettings, recordSettings, settingsService } from './settings.ts'
+import type { Settings } from './settings.ts'
 import {
   checkPersonaRequirement,
   PersonaApplication,
@@ -612,7 +613,7 @@ export async function startBranch(
   // applied below, inside the forking transaction.
   checkPersonaRequirement(host.want(PersonaApplication), requirement)
   // Parsed once for each call, before the fork: a refused value writes nothing.
-  const parsed = await parsedSettings(host, input.settings, ctx)
+  const parsed = await parsedSettings(host, input.settings, ctx, input.memo)
   const { id } = await forkBranch(
     host,
     {
@@ -651,13 +652,26 @@ async function modeOf(host: Pick<ExtensionHost, 'harness'>, id: ConversationId, 
   return mode === undefined ? {} : { mode }
 }
 
-/** The branch settings of a call, each parsed by its registered entry before the fork; a key nobody registered fails. */
-async function parsedSettings(host: ExtensionHost, given: JsonValue | undefined, ctx: Context) {
+/**
+ * The branch settings of a call, each parsed by its registered entry before the fork; a key nobody registered fails. A
+ * caller that keeps the values it parsed gives them back here, so a rerun parses no key twice.
+ */
+async function parsedSettings(
+  host: ExtensionHost,
+  given: JsonValue | undefined,
+  ctx: Context,
+  memo: BranchStart['memo'],
+) {
   if (given === undefined) return undefined
   if (given === null || typeof given !== 'object' || Array.isArray(given))
     throw new Error('Expected settings to be an object')
   const settings = givenSettings(given)
-  return settings && parseSettings(host, settings, ctx)
+  if (!settings) return undefined
+  const kept = await memo?.read()
+  if (kept) return kept as Settings
+  const parsed = await parseSettings(host, settings, ctx)
+  await memo?.write(parsed)
+  return parsed
 }
 
 type NoteSource = {
