@@ -4,7 +4,7 @@ title: Add an attachment action to the backlog tool for task images
 status: To refine
 assignee: []
 created_date: '2026-12-08T21:32:05Z'
-updated_date: '2026-12-14T00:14:59Z'
+updated_date: '2026-12-14T00:19:07Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -70,4 +70,8 @@ Not checked: the user message 1163 in #62703 was not read, because the descripti
 Decision (user, message 2184): the attachment action offers add, remove and replace. The user first chose "Add and remove" over add only, and added replace in a note: "So fail would be the best, but we should also have maybe an axiom for replace that replaces a name, so that way we have add, remove and replace." Rename is not in the set.
 
 Decision (user, message 2184): an add of a name that already exists in the task's folder fails and names the existing file. It never replaces. A replace is its own operation.
+
+Decision (user, message 2191): the rule in `/workspace/AGENTS.md` that allows the hand copy changes in this task, and the task records it in its Files list as usual instead of asking a question. The user's words: "Just mention it in the task as usual and the task will get dealt with." The file is `data/agents/server/workspace/AGENTS.md` in the parent repository.
+
+Draft choices (my choice, no question): the action names `attach`, `detach` and `replace`; an attachment name is one bare file name; the source is an existing file at an absolute path or a path relative to the project root; the default name is the source file's name; any file type is accepted with no size limit; a new folder is named with the task ID as the ledger reports it, and an existing folder that matches the ID ignoring case keeps its case; the answer gives the relative link `../assets/<task folder>/<name>`.
 <!-- SECTION:NOTES:END -->
