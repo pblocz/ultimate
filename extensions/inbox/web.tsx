@@ -200,9 +200,10 @@ function List({
             className="ml-auto cursor-pointer rounded px-1.5 font-mono text-[10px] leading-4 text-muted-foreground outline-none hover:bg-accent/40 focus-visible:ring-1 focus-visible:ring-ring"
             data-inbox-dismiss-all
             onClick={() => void api.action(DismissAll, null).catch(notifyError)}
+            title="Close every notice and failed run; the questions keep their own cards"
             type="button"
           >
-            Dismiss all · {server}
+            Dismiss notices and failures · {server}
           </button>
         )}
       </div>
