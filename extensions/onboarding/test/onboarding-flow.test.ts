@@ -39,7 +39,7 @@ const call = (name: string, args: JsonObject) =>
 
 /** What @ultimate's definition asks it to do on the first input in a project. */
 const reading =
-  'On the first input in a project, read its `README.md`, its `AGENTS.md` when it has one, and its repository layout, then write one `project-overview` memory with what you learned.'
+  'While project memory is available, on the first input in a project, read its `README.md`, its `AGENTS.md` when it has one, and its repository layout, then write one `project-overview` memory with what you learned.'
 const firstInput = 'What does this project do?'
 
 it('reads the project on the first input, writes one memory, and starts no setup flow', async () => {
