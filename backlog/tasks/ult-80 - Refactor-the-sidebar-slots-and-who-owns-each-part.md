@@ -4,7 +4,7 @@ title: Refactor the sidebar slots and who owns each part
 status: To refine
 assignee: []
 created_date: '2026-12-09T23:35:25Z'
-updated_date: '2026-12-15T20:55:24Z'
+updated_date: '2026-12-15T21:15:23Z'
 labels:
   - ui
   - sidebar
@@ -47,4 +47,8 @@ Refinement in progress, #244765. User decision (message 2419): each sidebar part
 Refinement in progress, #244765. User direction (message 2437): the `subagents` extension must not know that `supercoordinator` exists, and a feature extension must not declare slots or points for another extension's special part. The `sidebar` extension owns the whole column and provides three sections: header, main and footer. Each extension contributes its own module to a section with a priority. The open point is where the default priorities live and who decides the layout, like a parent component decides the layout of its children. The earlier feature-owner map is dropped.
 
 Refinement in progress, #244765. User decision (message 2443): option A, the sidebar layout table, is chosen. The @ultimate row (`supercoordinator`), the Inbox row (`inbox`) and the lander row (`workspaces`) belong in `sidebar.header`, not `sidebar.main`. The header may hold a title section. User requirement: a new, user or project extension must be able to add to or override the layout map without a change to the sidebar extension.
+
+Refinement in progress, #244765. User decision (message 2451): the standing agents group (`subagents.standing`) is the last contribution in `sidebar.header`, so the whole standing area stays together at the top; `sidebar.main` starts with the Automations section.
+
+Refinement in progress, #244765. Draft choices made without a user question (agent choices, for review): the header holds the title row first, with its own `sidebar.title.actions` slot for the memory button; `sidebar.unlisted` is removed and each list filters conversations by its own label (`chat`, `thread`, `coordinator`, `agent` with the `Standing` document, `lander`); rows under a conversation row move to `conversations.under-row`; the seen mark moves to `sidebar`; `subagents` cannot import `sidebar/ui.tsx` (sidebar imports subagents today, so that would be a cycle).
 <!-- SECTION:NOTES:END -->
