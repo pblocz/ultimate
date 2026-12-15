@@ -23,7 +23,7 @@ A project is its keeper conversation (conversation 1), its standing agents, and 
   it is started from. A plain reset follows the fork, so the branch starts from its own prompt and its instructions
   only: it reads the project memory in conversation 1 with the `memory` tool. A branch is never a subagent.
 - **Talk to @ultimate in its conversation.** The user's standing agent starts and steers branches there.
-  Its row in the coding workflow's project tree, below the ordinary conversations (on phones, the top-bar **@ultimate**
+  Its row in the lineage project tree, below the ordinary conversations (on phones, the top-bar **@ultimate**
   button), opens it; its messages and questions to you appear in that transcript. Branches are not created by
   hand. **New conversation** creates an ordinary chat, which shares the workspace files but not the history.
 - **Branches ask you in their own conversation.** Only you decide. A branch asks you each decision on a card with

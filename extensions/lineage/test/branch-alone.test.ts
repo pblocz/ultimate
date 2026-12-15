@@ -68,6 +68,25 @@ it('configures the coordinator from lineage alone, on the family the start chose
   expect((await branchOf(server, id))?.branch?.from).toBe(1)
 })
 
+it('starts a branch in the shared folder when workspaces is disabled', async () => {
+  const { server } = await fixture({
+    settings: {
+      extensions: { disable: ['web', 'update', 'coding-workflow', 'workspaces'] },
+      summaryModel: 'unavailable/test',
+    },
+    models,
+  })
+  const { result, error } = await server.call('lineage', 'startBranch', {
+    text: 'Work in the shared folder',
+  })
+  expect(error).toBeUndefined()
+  const id = (result as { id: ConversationId }).id
+  expect((await branchOf(server, id))?.branch?.mode).toMatchObject({
+    isolated: false,
+    reason: 'Worktree isolation is not available',
+  })
+})
+
 it('publishes the questions a branch asks and their answer, and nothing for another conversation', async () => {
   const { server } = await fixture({ settings, probes: { 'messages-probe': messagesProbe } })
   const branch = await start(server)

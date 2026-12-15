@@ -1,65 +1,31 @@
 import type { ReactNode } from 'react'
 import { useRef, useState } from 'react'
-import { cn, formatAgo, Provided, useAction, useDocOf, useEvents } from '@/sdk'
-import { Committed } from '@ultimate/ext/coding-tools/ui.tsx'
+import { cn, formatAgo, Provided, useDocOf } from '@/sdk'
+import type { ConversationSummary } from '@/sdk'
 import { MessagesDoc, conversationState, emptyMessages } from '@ultimate/ext/messages/ui.tsx'
 import { useCoordinator } from '@ultimate/ext/subagents/ui.tsx'
-import {
-  CommitCount,
-  ProgressAction,
-  Review,
-  useWorkspaceIndex,
-} from '@ultimate/ext/workspaces/ui.tsx'
-import type { WorkspaceConversation as ConversationSummary } from '@ultimate/ext/workspaces/ui.tsx'
 import {
   ConversationPhase,
   FeatureTag,
   SummaryHistory,
   useOverview,
 } from '@ultimate/ext/conversations/ui.tsx'
-import type { Landing } from './landings.ts'
 import { RowMenu, saveTitle } from './rows.tsx'
 import { Section } from './section.tsx'
 import { UnderRow, useShell } from '@ultimate/ext/sidebar/ui.tsx'
-import { workOf } from './work.ts'
-import type { Work } from './work.ts'
-
-/** When a branch last landed: its latest landed submission's last step. */
-export function landedAt(index: ReturnType<typeof useWorkspaceIndex>, id: number) {
-  let at: number | undefined
-  for (const result of Object.values(index.results))
-    if (result.conversationId === id && result.outcome === 'landed')
-      at = Math.max(at ?? 0, result.steps.at(-1)?.at ?? result.at)
-  return at
-}
-
-/**
- * Whether a branch is still in flight: started and neither concluded (the caller leaves those out) nor landed since
- * its latest input. A branch that lands and then gets new work is in flight again.
- */
-export function inFlight(
-  conversation: ConversationSummary,
-  index: ReturnType<typeof useWorkspaceIndex>,
-) {
-  if (conversation.busy) return true
-  if (index.queue.some((item) => item.conversationId === conversation.id)) return true
-  const landed = landedAt(index, conversation.id)
-  return landed === undefined || (conversation.inputAt ?? 0) > landed
-}
 
 /** Where an open branch stands, in a word or two, and how loud to say it. */
 function useBranchState(
   conversation: ConversationSummary,
   working: boolean,
   phase: { word: string; waiting: boolean } | undefined,
-  parked = false,
+  parked: boolean,
+  queued: 'submitted' | 'landing' | undefined,
 ) {
-  const index = useWorkspaceIndex()
   const log = useDocOf(1, MessagesDoc) ?? emptyMessages
   const runState = useOverview()[conversation.id]?.runState
   const primary = useCoordinator()?.id
-  const queued = index.queue.find((item) => item.conversationId === conversation.id)
-  if (queued?.state === 'landing') return { label: 'landing', tone: 'success' } as const
+  if (queued === 'landing') return { label: 'landing', tone: 'success' } as const
   if (queued) return { label: 'submitted', tone: 'success' } as const
   // A pause holds its run: nothing of it executes until Play.
   if (parked) return { label: 'paused', tone: 'paused' } as const
@@ -105,35 +71,17 @@ type FlightProps = {
   working: boolean
   /** A pause parked its run. */
   parked?: boolean
+  /** `submitted` or `landing` while the lander holds a submission of it. */
+  queued?: 'submitted' | 'landing'
   shown: boolean
   now: number
-  work?: Work
+  /** The commits and edits line its worktree owner draws, when it has work. */
+  work?: ReactNode
+  /** The row menu's worktree items, from its worktree owner. */
+  menu?: ReactNode
   /** Its subagents, one line each. */
   children?: ReactNode
   onConclude: (conclude: boolean) => void
-}
-
-/** Uncommitted edits as "+ 4 edits", opening a review of them while something reviews. */
-function Edits({ count, spec }: { count: number; spec: string }) {
-  const label = `+ ${count} edit${count === 1 ? '' : 's'}`
-  return (
-    <Provided input={spec} point={Review}>
-      {(open) =>
-        open ? (
-          <button
-            className="shrink-0 cursor-pointer hover:text-foreground hover:underline"
-            onClick={open}
-            title="Review uncommitted changes"
-            type="button"
-          >
-            {label}
-          </button>
-        ) : (
-          <span className="shrink-0">{label}</span>
-        )
-      }
-    </Provided>
-  )
 }
 
 /** One open branch: its feature and title, where it stands, and its age; click opens it. */
@@ -148,10 +96,12 @@ function FlightRow(props: FlightProps) {
 function PhasedFlightRow({
   conversation,
   working,
-  parked,
+  parked = false,
+  queued,
   shown,
   now,
   work,
+  menu,
   children,
   onConclude,
   phase,
@@ -160,7 +110,7 @@ function PhasedFlightRow({
   const [editing, setEditing] = useState(false)
   const cancelled = useRef(false)
   const feature = useOverview()[conversation.id]?.feature
-  const state = useBranchState(conversation, working, phase, parked)
+  const state = useBranchState(conversation, working, phase, parked, queued)
   const latest = Math.max(conversation.inputAt ?? 0, conversation.answerAt ?? 0)
   const title = conversation.title ?? `#${conversation.id}`
   return (
@@ -242,6 +192,7 @@ function PhasedFlightRow({
             <RowMenu
               concluded={false}
               conversation={conversation}
+              menu={menu}
               onConclude={onConclude}
               onRename={() => {
                 cancelled.current = false
@@ -257,8 +208,7 @@ function PhasedFlightRow({
           className="flex min-w-0 items-center gap-2 pr-2 pb-0.5 pl-[30px] font-mono text-[10px] leading-4 text-muted-foreground/80"
           data-flight-work={conversation.id}
         >
-          {work.commits && <CommitCount count={work.commits.count} range={work.commits.spec} />}
-          {work.edits && <Edits count={work.edits.count} spec={work.edits.spec} />}
+          {work}
         </span>
       )}
       {children}
@@ -267,56 +217,19 @@ function PhasedFlightRow({
   )
 }
 
-/**
- * Each open branch's work so far, read once for all of them. It is read again only when something can have changed it:
- * an agent commits (`coding-tools.committed`), a worktree changes in the index, or a branch's run ends (edits happen in
- * runs). Never on a timer, nor when a run starts: each read runs git per worktree on the host.
- */
-function useFlightWork(branches: ConversationSummary[]) {
-  const ids = branches.filter((branch) => branch.workspace?.state === 'ready').map((b) => b.id)
-  // A worktree becoming ready or going changes `ids`, which refetches by itself.
-  const commit = useEvents({ events: [Committed], limit: 1 })?.[0]?.id
-  const busy = branches.filter((branch) => branch.busy).map((branch) => branch.id)
-  // Counts the runs that ended: a branch that was working is not anymore.
-  const [runs, setRuns] = useState({ busy, ended: 0 })
-  if (busy.join() !== runs.busy.join())
-    setRuns({
-      busy,
-      ended: runs.ended + (runs.busy.some((id) => !busy.includes(id)) ? 1 : 0),
-    })
-  const progress = useAction(
-    ProgressAction,
-    { ids },
-    { enabled: ids.length > 0, onError: () => {}, on: [commit, runs.ended] },
-  )
-  const byId = new Map((progress.data ?? []).map((item) => [item.id, item]))
-  return new Map(
-    branches.map((branch) => [
-      branch.id,
-      workOf(branch.id, branch.workspace?.branch, byId.get(branch.id)),
-    ]),
-  )
-}
-
 /** An open branch for the In flight section, with whether it (or a subagent of it) works and its subagent lines. */
 export type Flight = {
   conversation: ConversationSummary
   working: boolean
   parked?: boolean
+  /** `submitted` or `landing` while the lander holds a submission of it. */
+  queued?: 'submitted' | 'landing'
+  /** The commits and edits line its worktree owner draws, when it has work. */
+  work?: ReactNode
+  /** The row menu's worktree items, from its worktree owner. */
+  menu?: ReactNode
   subagents?: ReactNode
 }
-
-/**
- * Whether a flight still counts as open once the roots' own landing notes are known too: the lander keeps only recent
- * results, so a branch whose landing note is newer than its latest input landed, unless it works again.
- */
-export const stillOpen = (flight: Flight, landings: readonly Landing[]) =>
-  flight.working ||
-  !landings.some(
-    (event) =>
-      event.from === flight.conversation.id &&
-      (event.at ?? 0) >= (flight.conversation.inputAt ?? 0),
-  )
 
 /**
  * In flight · N: every open branch across the project's trees, newest input first, each with its feature, state, age,
@@ -334,7 +247,6 @@ export function InFlight({
   now: number
   onConclude: (id: number, conclude: boolean) => void
 }) {
-  const work = useFlightWork(flights.map((flight) => flight.conversation))
   if (!flights.length) return null
   return (
     <Section count={flights.length} id="in-flight" label="In flight">
@@ -346,8 +258,10 @@ export function InFlight({
             now={now}
             onConclude={(conclude) => onConclude(flight.conversation.id, conclude)}
             parked={flight.parked}
+            queued={flight.queued}
             shown={flight.conversation.id === shownId}
-            work={work.get(flight.conversation.id)}
+            work={flight.work}
+            menu={flight.menu}
             working={flight.working}
           >
             {flight.subagents}

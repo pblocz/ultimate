@@ -27,11 +27,9 @@ The optional extensions sit in two flows. The agentic flow is how agents work to
 
 The coding flow depends on the agentic flow. The agentic flow never depends on the coding flow. This rule keeps branches, messages and memory available in a project without Git. If an agentic extension needs a coding contribution, it declares an extension point, and the coding extension fills it. For example, `lineage` owns the branch start and asks for isolation through `ultimate.persona-application`, and `workspaces` fills that point. `supercoordinator` imports `lineage`'s contract for the branch starter and for the branch question events, inside the agentic flow.
 
-Each extension has one concern. If an extension holds two concerns, move one of them to its own owner. If two extensions hold the same concern, fuse them.
+Each extension has one concern. If an extension holds two concerns, move one of them to its own owner. If two extensions hold the same concern, fuse them. There is no current exception; ULT-116 removed the last one.
 
-Current exceptions, removed by [ULT-116](../../backlog/tasks/ult-116%20-%20Give-each-extension-one-concern-split-the-agentic-flow-from-the-coding-flow.md):
-
-- `watchdog` reads the lander queue and the `workspaces.branches` point (ULT-116.4).
+`lineage` owns the project tree, its project bar, the branch rows and Branch mode. It declares `lineage.branch-work` (the server point) and `lineage.branch-row` (the web point), which `workspaces` fills with the submission state, the isolate badge, the commits and edits line, the row menu items and the pending check. `lineage` also declares `lineage.ultimate-row` and `lineage.lander-row`, filled by `supercoordinator` and `workspaces`. `supercoordinator` owns the @ultimate row and `messages.workflow`. `workspaces` owns the lander row, the Landed fold and the phone landing mark. `coding-workflow` keeps only its coding agents, skills and prompt rules, and has no extension dependency. `watchdog` reads branch work from `lineage` only.
 
 One optional extension may still call another's contract without depending on the extension. `workspaces` owns the landing
 history: it writes the landing note in conversation 1, emits the event that says the note arrived, and serves the

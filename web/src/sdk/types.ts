@@ -296,7 +296,7 @@ export const MessageReference = definePoint<
 
 /**
  * Where an error card can hand its report for debugging, unsent: `agent` provides it into the selected conversation's
- * draft, and `coding-workflow` replaces it with @ultimate's draft.
+ * draft, and `supercoordinator` replaces it with @ultimate's draft.
  * `title` labels the card's button. No button while nothing provides it.
  */
 export const ErrorReport = definePoint<
@@ -316,7 +316,7 @@ export const FileUpload = definePoint<
 
 /**
  * A place the composer can send to instead of its conversation, such as a new thread (`threads`) or a new branch
- * (`coding-workflow`). Each mode is one segment of the composer's mode switch, after Normal; a bare Tab in the editor
+ * (`lineage`). Each mode is one segment of the composer's mode switch, after Normal; a bare Tab in the editor
  * cycles Normal and the modes in `order`, and the editor shows the chosen mode's `placeholder`. Send gives `send` the
  * draft's text; on success the draft clears and the composer goes back to Normal. On failure the draft, the mode and
  * the error stay. Inline images never go along; uploaded files go along as their paths only with `files`.

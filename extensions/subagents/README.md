@@ -1,4 +1,4 @@
-Delegate bounded work to child conversations with `subagent`, configure them from Markdown agent definitions, and run standing agents. The full app adds @ultimate through `coding-workflow`.
+Delegate bounded work to child conversations with `subagent`, configure them from Markdown agent definitions, and run standing agents. The full app adds @ultimate through `supercoordinator`.
 
 ## Default destination
 
@@ -162,7 +162,7 @@ Existing conversations keep their stored configuration; nothing migrates.
 ## Standing agents
 
 A `resident: true` definition is a standing agent: one ownerless conversation in the project directory (whatever its
-`isolate`), pinned in the coding workflow's agents group as `@name`. It starts on the default model and the root's thinking
+`isolate`), pinned in the lineage project tree's agents group as `@name`. It starts on the default model and the root's thinking
 level, then keeps what is chosen in it; a refresh changes model or thinking only where the definition pins them. A
 standing agent whose definition is gone is retired, once every definition parses: its conversation stays readable as an
 ordinary one.

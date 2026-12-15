@@ -5,13 +5,14 @@ import type { Presence } from '@ultimate/ext/conversations/ui.tsx'
 import { stateTone, stateWord } from '@ultimate/ext/messages/ui.tsx'
 import type { ConversationState } from '@ultimate/ext/messages/ui.tsx'
 import { useShell } from '@ultimate/ext/sidebar/ui.tsx'
-import { landerName } from '@ultimate/ext/workspaces/ui.tsx'
-import type { WorkspaceConversation as ConversationSummary } from '@ultimate/ext/workspaces/ui.tsx'
-import type { useWorkspaceIndex } from '@ultimate/ext/workspaces/ui.tsx'
-import { CompactMenu } from './rows.tsx'
+import { CompactMenu } from '@ultimate/ext/lineage/ui.tsx'
+import { useWorkspaceIndex } from './data.tsx'
+import { landerName } from './lander-name.ts'
+
+type LanderConversation = { id: number; title?: string; busy: boolean }
 
 export type LanderRowProps = {
-  conversation: ConversationSummary
+  conversation: LanderConversation
   index: ReturnType<typeof useWorkspaceIndex>
   now: number
   presence: Presence

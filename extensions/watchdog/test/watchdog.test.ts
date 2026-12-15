@@ -1,5 +1,5 @@
 import { updateSettings, userSettingsPath } from '@ultimate/lib/settings.ts'
-import { Branches } from '@ultimate/ext/workspaces/api.ts'
+import { LineageApi } from '@ultimate/ext/lineage/api.ts'
 import { MessagesApi, Started } from '@ultimate/ext/messages/api.ts'
 import type { MessagesService } from '@ultimate/ext/messages/api.ts'
 import messagesExtension from '@ultimate/ext/messages/server.ts'
@@ -144,15 +144,13 @@ async function fixture(
             concludeIn: (tx: Tx, ids: ConversationId[]) => concludeIn(host, tx, ids),
             stopConcluded: async () => {},
           }
-        : { doc: Workspaces }
+        : undefined
     },
     want: (api: { name: string }) =>
       services.get(api.name) ??
-      (api.name === 'workspaces'
-        ? { doc: Workspaces }
-        : api.name === SubagentsWorkflow.name && configured
-          ? { coordinatorName: () => 'ultimate' }
-          : undefined),
+      (api.name === SubagentsWorkflow.name && configured
+        ? { coordinatorName: () => 'ultimate' }
+        : undefined),
   } as unknown as ExtensionHost
   const messagesBackend = messagesExtension({
     ...host,
@@ -161,12 +159,13 @@ async function fixture(
     },
   })
   messages = services.get(MessagesApi.name) as MessagesService
-  services.set(Branches.name, {
-    working: async () => false,
-    submitting: async (tx: Tx, id: ConversationId) =>
+  services.set(LineageApi.name, {
+    working: async (tx: Tx, id: ConversationId) =>
       (await tx.doc(Workspaces, ROOT_CONVERSATION_ID)).queue.some(
         (item) => item.conversationId === id,
       ),
+    queued: async (tx: Tx) =>
+      (await tx.doc(Workspaces, ROOT_CONVERSATION_ID)).queue.map((item) => item.conversationId),
   })
   const original = watchdog(host)
   const backend = {
@@ -1441,6 +1440,64 @@ it('wakes the starter once after quiet, including across restart, and cancels su
   })
   await f.reopen()
   expect(await f.entries(f.ultimate, 'watchdog.quiet')).toHaveLength(1)
+})
+
+it('gives no quiet wake while a submission is queued or landing, and wakes once it clears', async () => {
+  const f = await fixture()
+  const queued = await quietBranch(f, 'Queued branch')
+  const landing = await quietBranch(f, 'Landing branch')
+  const cleared = await quietBranch(f, 'Cleared branch')
+  const setQueue = (items: { conversationId: number; state?: 'queued' | 'landing' }[]) =>
+    f.harness.commit(async (tx) => {
+      const index = await tx.doc(Workspaces, ROOT_CONVERSATION_ID)
+      index.queue = items.map(
+        (item, position) =>
+          ({
+            id: `q${position}`,
+            conversationId: item.conversationId,
+            source: '/repo',
+            state: item.state ?? 'queued',
+            steps: [],
+            tip: 't',
+          }) as never,
+      )
+    }, context)
+  await setQueue([
+    { conversationId: queued, state: 'queued' },
+    { conversationId: landing, state: 'landing' },
+    { conversationId: cleared, state: 'queued' },
+  ])
+  for (const id of [queued, landing, cleared]) await f.submit(id, 'first')
+  await until(async () => {
+    for (const id of [queued, landing, cleared])
+      if (!(await quietTasks(f, id)).some((task) => task.state.status === 'sleeping')) return false
+    return true
+  })
+  // The cleared branch's submission is gone before its quiet check; the other two still wait in the lander queue.
+  await setQueue([
+    { conversationId: queued, state: 'queued' },
+    { conversationId: landing, state: 'landing' },
+  ])
+  f.advance(60_000)
+  await until(async () => (await f.entries(f.ultimate, 'watchdog.quiet')).length === 1)
+  expect((await f.entries(f.ultimate, 'watchdog.quiet'))[0].data).toMatchObject({
+    text: `#${cleared} is quiet for 1 min. The last input came from the user.`,
+  })
+  // The branch whose submission cleared later gets its quiet wake after its next run ends.
+  await setQueue([])
+  await (await f.submit(queued, 'after clear')).wait(context)
+  await until(async () =>
+    (await quietTasks(f, queued)).some(
+      (task) => task.state.status === 'sleeping' && task.state.until === f.now() + 60_000,
+    ),
+  )
+  f.advance(60_000)
+  await until(async () => (await f.entries(f.ultimate, 'watchdog.quiet')).length === 2)
+  expect(
+    (await f.entries(f.ultimate, 'watchdog.quiet'))
+      .map((entry) => (entry.data as { text: string }).text)
+      .join('\n'),
+  ).toContain(`#${queued} is quiet for 1 min.`)
 })
 
 it.each(['Yes', 'dismiss', 'movement'])(

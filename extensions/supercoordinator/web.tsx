@@ -8,7 +8,9 @@ import {
   WaitingQuestions,
 } from '@/sdk'
 import { OpenCoordinatorAction, talkToCoordinator } from '@ultimate/ext/subagents/ui.tsx'
+import { UltimateRow } from '@ultimate/ext/lineage/ui.tsx'
 import { UltimateWordmark, useWaitingQuestions } from './shortcut.tsx'
+import { useUltimateRow } from './ultimate-row.tsx'
 
 /** Put a report in the coordinator's draft, without sending it. */
 function useErrorReport() {
@@ -32,7 +34,11 @@ export default defineWebExtension({
   slots: {
     'titlebar.brand': [UltimateWordmark],
   },
-  provides: [provide(ErrorReport, useErrorReport), provide(WaitingQuestions, useWaitingQuestions)],
+  provides: [
+    provide(ErrorReport, useErrorReport),
+    provide(WaitingQuestions, useWaitingQuestions),
+    provide(UltimateRow, useUltimateRow),
+  ],
   commands: [
     { id: 'subagents.ultimate', title: 'Talk to @ultimate', keys: 'mod+0', run: talkToCoordinator },
   ],

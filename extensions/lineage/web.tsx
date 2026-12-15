@@ -15,12 +15,14 @@ import {
   api,
   cn,
   column,
+  ComposerModes,
   defineWebExtension,
   events,
   errorMessage,
   formatAgo,
-  Provided,
   Header,
+  provide,
+  Provided,
   Sidebar,
   StatusLine,
   useDocOf,
@@ -32,10 +34,17 @@ import type { EntryRecord, ToolCallView } from '@/sdk'
 import { store } from '@/sdk/client'
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import { ConversationRef } from '@ultimate/ext/conversations/ui.tsx'
+import { ModelTargetPoint } from '@ultimate/ext/models/ui.tsx'
+import { Unlisted } from '@ultimate/ext/sidebar/ui.tsx'
+import { BranchFolderPicker, useBranchMode, useBranchTarget } from './branchmode.tsx'
 import { ForgetAction, MemoryDoc } from './refs.ts'
 import type { MemoryItem } from './refs.ts'
+import { Conversations, Seen } from './sidebar.tsx'
 import { MEMORY_FOCUS, MEMORY_SURFACE, MemoryHeader } from './ui.tsx'
 import { MemoryCall, NotifyCall, RememberCall } from './calls.tsx'
+
+/** The project's keeper conversation, which no sidebar list shows: the project bar stands for it. */
+const keeperRows = new Set([ROOT_CONVERSATION_ID])
 
 /** A branch started from this conversation: a quiet divider, never a model message. */
 function Branched({ entry }: { entry: EntryRecord }) {
@@ -402,6 +411,16 @@ const kindDots: Record<MemoryItem['kind'], string> = {
 }
 
 export default defineWebExtension({
+  slots: {
+    'composer.toolbar': [{ component: BranchFolderPicker, order: -1 }],
+    sidebar: [{ component: Conversations, order: 100 }],
+    overlay: [Seen],
+  },
+  provides: [
+    provide(ComposerModes, useBranchMode),
+    provide(ModelTargetPoint, useBranchTarget),
+    provide(Unlisted, () => keeperRows),
+  ],
   tools: { note: NoteCall, notify: NotifyCall, memory: MemoryCall, remember: RememberCall },
   entries: {
     'lineage.branched': Branched,

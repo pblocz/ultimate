@@ -2,10 +2,9 @@ import { defineDoc, LiveDoc, ROOT_CONVERSATION_ID } from '@earendil-works/pi-dur
 import type { ConversationId, Cursor, Tx } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { ConversationsApi, Resumed } from '@ultimate/ext/conversations/api.ts'
-import { Branch } from '@ultimate/ext/lineage/api.ts'
+import { Branch, LineageApi } from '@ultimate/ext/lineage/api.ts'
 import { Messages } from '@ultimate/ext/messages/api.ts'
 import { isOpen } from '@ultimate/lib/message-state.ts'
-import { WorkspacesApi } from '@ultimate/ext/workspaces/api.ts'
 
 const Seen = defineDoc<{ key?: string }>({
   kind: 'watchdog.seen',
@@ -28,10 +27,10 @@ export async function idleNote(
   now: number,
 ) {
   const concluded = await host.need(ConversationsApi).concludedIn(tx)
-  // Without workspaces there is no lander queue to keep out of the idle note.
-  const workspaces = host.want(WorkspacesApi)
-  const queue = workspaces ? (await tx.doc(workspaces.doc, ROOT_CONVERSATION_ID)).queue : ([] as [])
-  const excluded = new Set([...concluded, ...queue.map((item) => item.conversationId)])
+  // Without lineage there is no lander queue to keep out of the idle note.
+  const lineage = host.want(LineageApi)
+  const queue = lineage ? await lineage.queued(tx) : []
+  const excluded = new Set([...concluded, ...queue])
   const messages = (await tx.doc(Messages, ROOT_CONVERSATION_ID)).messages
   // A branch waiting on a reply gets 2 h; one that ended its run with nothing to wait on may have stalled: 30 min.
   const waiting = new Set<number>()

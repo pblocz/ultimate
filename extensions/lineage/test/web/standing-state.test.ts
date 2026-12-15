@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
-import { standingStateOf } from '../../sidebar.tsx'
+import { standingStateOf } from '../../rows.tsx'
 
 // No live store in the static import; the rule under test reads only what it is given.
 vi.mock('@/sdk/client', () => ({}))

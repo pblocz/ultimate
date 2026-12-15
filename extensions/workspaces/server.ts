@@ -22,8 +22,9 @@ import { empty, isolatable } from 'ultimate-project-git-support/checkout'
 import type { ActionContext } from '@ultimate/server/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { ConversationsApi, Release } from '@ultimate/ext/conversations/api.ts'
+import { BranchWork } from '@ultimate/ext/lineage/api.ts'
 import { ChildOperations } from '@ultimate/ext/subagents/api.ts'
-import { Branches, WorkspacesApi } from './api.ts'
+import { WorkspacesApi } from './api.ts'
 import {
   DiskAction,
   GithubAction,
@@ -132,10 +133,14 @@ export const actions = {
   }),
 }
 export default function workspaceExtension(host: ExtensionHost) {
-  // What a landing asks about its branch is an extension point, wanted where the lander calls it.
-  host.want(Branches)
   const conversations = host.need(ConversationsApi)
   const service = workspaces(host)
+  // The submission state a branch's facts read through `lineage.branch-work`.
+  host.implement(BranchWork, {
+    submitting: (tx, id) => service.submitting(tx, id),
+    queued: async (tx) =>
+      (await tx.doc(Workspaces, ROOT_CONVERSATION_ID)).queue.map((item) => item.conversationId),
+  })
   host.implement(WorkspacesApi, {
     ...service,
     // A gate decides each submission that enters the queue after its registration.

@@ -1,20 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import type { ReactNode } from 'react'
 import { ChevronRightIcon } from 'lucide-react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { events, formatAgo, useEvents } from '@/sdk'
 import { reads } from '@/sdk/client'
 import type { ReadState } from '@/sdk/reads'
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
-import { LandingNoted, LandingsAction } from '@ultimate/ext/workspaces/ui.tsx'
-import type { Landing } from '@ultimate/ext/workspaces/ui.tsx'
-import { groupLandings, groupRange, landedKeys } from './landings.ts'
-import type { LandingGroup } from './landings.ts'
-import { CommitCount } from '@ultimate/ext/workspaces/ui.tsx'
+import { LandingNoted, LandingsAction } from './refs.ts'
+import type { Landing } from './types.ts'
+import { groupLandings, groupRange, landedKeys, landingsOf } from './landing-list.ts'
+import type { LandingGroup } from './landing-list.ts'
+import { CommitCount } from './landing.tsx'
 import { FeatureTag } from '@ultimate/ext/conversations/ui.tsx'
-import { More } from './section.tsx'
 import { useShell, useSidebarState } from '@ultimate/ext/sidebar/ui.tsx'
-import { LanderRow } from './lander.tsx'
-import type { LanderRowProps } from './lander.tsx'
+import { LanderRow, landerPresence, landingOf } from './lander-row.tsx'
+import type { LanderRowProps } from './lander-row.tsx'
+import { useWorkspaceIndex } from './data.tsx'
+import type { LanderRowInput } from '@ultimate/ext/lineage/ui.tsx'
 
 /**
  * The project's latest landings (up to 20), newest first. Read again whenever a landing note reaches conversation 1,
@@ -187,5 +189,45 @@ function LandedRow({ group, now }: { group: LandingGroup; now: number }) {
         </span>
       )}
     </li>
+  )
+}
+
+/** The `+N more` / `fewer` toggle at a section's end, aligned with its rows' titles. */
+function More({ hidden, all, onToggle }: { hidden: number; all: boolean; onToggle: () => void }) {
+  return (
+    <button
+      className="mx-2 h-5 cursor-pointer rounded-md pl-[26px] text-left font-mono text-[10px] text-muted-foreground/70 outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+      onClick={onToggle}
+      type="button"
+    >
+      {all ? 'fewer' : `+${hidden} more`}
+    </button>
+  )
+}
+
+/**
+ * A lander's row and its Landed fold, from `lineage.lander-row`: the landings that lander made, the state of its
+ * queue and when it last landed.
+ */
+export function useLanderRow(input: LanderRowInput): ReactNode {
+  const index = useWorkspaceIndex()
+  const landings = useLandings()
+  const landing = landingOf(index, input.conversation.id)
+  const presence = landerPresence(input.state, input.busy, landing)
+  return (
+    <Landed
+      lander={input.conversation.id}
+      landings={landingsOf(landings, input.conversation.id)}
+      now={input.now}
+      row={{
+        conversation: input.conversation,
+        index,
+        now: input.now,
+        presence,
+        shown: input.shown,
+        state: input.state,
+        landing,
+      }}
+    />
   )
 }

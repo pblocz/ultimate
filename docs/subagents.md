@@ -1,6 +1,6 @@
 ## Subagents
 
-Definitions with `resident: true` have one standing conversation per project, reached by the subagents service and pinned in the coding workflow's agents group; deferred tools explicitly named in a definition are offered only to conversations configured from it.
+Definitions with `resident: true` have one standing conversation per project, reached by the subagents service and pinned in the lineage project tree's agents group; deferred tools explicitly named in a definition are offered only to conversations configured from it.
 
 A `watchdog.failure` card reports a child's provider failure or a run that restarts cut off, with its error and last step; temporary provider errors get one automatic retry first. Check the child before resuming it with a message, or ask @ultimate when the user must act. A successful retry's answer arrives as a normal subagent report.
 

@@ -22,14 +22,14 @@ A final answer stays in its conversation. Subagents still report their final ans
 
 - **Who may message whom.** `send.ts` checks permission in the admission transaction, also for Codemode calls.
   - Every conversation except a subagent can use `ask_user` and `report_user`: @ultimate, branches, ordinary chats,
-    threads and automation runs. This rule holds with or without `coding-workflow`.
+    threads and automation runs. This rule holds with or without the standing coordinator.
   - A subagent is a conversation in its owner's `Subagents` record. It can send only to its parent. Its user-facing
     calls fail and go nowhere else.
   - Automation runs and other top-level conversations can send `agent_message` to any agent. Self-messages and unknown conversations are
-    refused. With `coding-workflow`, tallies are also refused (use `note`). The workspaces lander takes no model input.
+    refused. With the standing coordinator, tallies are also refused (use `note`). The workspaces lander takes no model input.
     An unknown standing name lists the valid ones.
 - **Delivery.** An idle recipient wakes. A busy one gets a follow-up after its current run, or steering with
-  `steer: true`. With `coding-workflow`, steering stays the default for @ultimate's messages. A message to a concluded
+  `steer: true`. With the standing coordinator, steering stays the default for @ultimate's messages. A message to a concluded
   conversation resumes it.
 - **Answers.** `reply: true` is the default except from a parent to its own subagent. It records an expected reply.
   The recipient answers with `agent_message {to, re: id, text}`. This closes the record, wakes the sender with
@@ -133,7 +133,7 @@ line listing them; @ultimate's lists every open question to the user and names `
 
 ## Ultimate and branches
 
-Talk to `@ultimate` in its own conversation (its row in the coding workflow's project tree, below the ordinary conversations; on phones, the
+Talk to `@ultimate` in its own conversation (its row in the lineage project tree, below the ordinary conversations; on phones, the
 top-bar button). It is the standing
 orchestrator, not a coding worker. Model-facing text names standing senders `#12 (@ultimate)`, user replies `user`.
 
@@ -205,7 +205,7 @@ Server side, imported in one direction (`log`, `images`, `addresses`, `questions
   server code reads the one-line form through `MessagesApi.oneLine`.
 
 `lineage` owns `branch.ts` and emits the branch question events; `coding-workflow` owns `route.ts`. `supercoordinator`
-owns the passive `board.notice` task. All of them use `messages.workflow`, `messages.posted` or `MessagesApi`; generic
+owns the passive `board.notice` task, the @ultimate row and `messages.workflow`. All of them use `messages.workflow`, `messages.posted` or `MessagesApi`; generic
 message files import none of them.
 
 `api.ts` and `refs.ts` are the contract; `caller.ts` is shared with the browser; the `.tsx` files are the UI.

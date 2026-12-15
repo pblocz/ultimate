@@ -182,8 +182,8 @@ composers where it applies, else undefined. The core shows a Normal / mode switc
 bare Tab in the editor; while a mode is chosen, Enter and the send button call its `send(text)` with the same draft,
 error and sending states, and a success clears the draft and returns to Normal. A chosen mode no provider offers any
 more blocks Send until the user chooses again; it never falls back to Normal. Inline images never go along; uploaded
-files go as their paths only with `files`. `useComposerMode(conversation)` reads the chosen mode's id (coding-workflow's
-`coding-workflow.branch` uses this). A renderer can still wrap `core` in
+files go as their paths only with `files`. `useComposerMode(conversation)` reads the chosen mode's id (`lineage.branch`
+uses this). A renderer can still wrap `core` in
 `<ComposerRedirect to={{ placeholder, send }}>` to redirect unconditionally; the mode switch hides while it does. Only
 the shown conversation's composer takes typing shortcuts (Escape, Shift+Tab); a scoped one does not.
 `switchConversation(id, { replace: true })` takes the current history entry instead of adding one, as a redirect does.
