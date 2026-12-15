@@ -4,7 +4,7 @@ title: Serve a full icon set with a maskable icon when app.icon is set
 status: In progress
 assignee: []
 created_date: '2026-12-15T02:38:11Z'
-updated_date: '2026-12-15T21:06:34Z'
+updated_date: '2026-12-15T21:20:51Z'
 labels:
   - ui
   - web
@@ -132,4 +132,26 @@ Rejected: no maskable manifest entry when `app.iconMaskable` is unset, because a
 Rejected: a padded maskable copy made from `app.icon` on the manifest background colour, because transparent or rounded artwork on a solid tile can look wrong.
 
 Refinement review (independent, `refinement-review`): no finding needed the user. Icon URLs and the old `/app-icon.png` contract: fixed in the Approach and criterion 1, which state that each entry and link has its own URL, the identity path check covers every icon URL, and `/app-icon.png` is not served when `app.icon` is set. Resize cache: fixed by criterion 9, where an edited source icon must show on the next request without a restart. Undecodable PNG: fixed in the Approach and criteria 5 and 7, so a PNG the chunk check accepts but the decoder rejects counts as unusable. Types for `pngjs`: fixed in the Files list and Approach with `@types/pngjs` as a dev dependency. Criterion 6 passing on the base revision: no change, because it guards preserved behavior. Excess detail: the apple-touch link no longer claims `type="image/png"`, and the repeated size and dependency entries are removed from Choices I made. Documentation check: `docs/settings.md` and `extensions/web/README.md` hold three sentences this change makes false; both files are in the Files list and criterion 11, and no design document becomes false.
+
+Implementation, branch #246379, range 5af0359ca..883b568cb.
+
+Criteria evidence (fast tests in extensions/web/test/):
+1. Criterion 1: served-identity.test.ts "serves the three manifest icons from a square app.icon in order" asserts parsed icons equals 192x192, 512x512 (no purpose), and 512x512 purpose maskable in order; passes at 883b568cb.
+2. Criterion 2: served-identity.test.ts "serves each manifest icon at its declared size with the source colours" asserts the 192, 512 and maskable URLs serve 192x192, 512x512, 512x512 PNGs with red above blue from a 64x64 red/blue source; passes.
+3. Criterion 3: served-identity.test.ts "serves app.iconMaskable for the maskable icon and app.icon for the any icons" and app-identity.test.ts "uses app.iconMaskable for the maskable icon and app.icon for the any icons" assert red 192/512 any icons and blue 512 maskable; passes.
+4. Criterion 4: served-identity.test.ts "serves the page favicon and apple-touch icons sized from app.icon" asserts the favicon link type is image/png, favicon 32x32 and apple-touch 180x180 with image/png responses; passes.
+5. Criterion 5: served-identity.test.ts "falls back to app.icon for the maskable icon when app.iconMaskable is unusable" covers blank path, missing file, non-PNG file, undecodable PNG and a path outside the project (and an inside link to outside); each maskable URL serves a 512x512 PNG from app.icon; passes.
+6. Criterion 6: served-identity.test.ts "keeps the stock manifest and page links when only app.iconMaskable is usable" and app-identity.test.ts "keeps the stock icons when only app.iconMaskable is usable"; manifest equals the stock file and page links stay stock; passes.
+7. Criterion 7: served-identity.test.ts "keeps the stock icons when an app.icon PNG cannot decode" uses undecodablePng (valid deflate image with a corrupted zlib checksum) and asserts the served manifest equals the stock manifest; passes.
+8. Criterion 8: served-identity.test.ts "scales a non-square icon to fit and centres it on a transparent square" uses 96x48 red left / blue right: transparent top/bottom rows, red left half and blue right half in the middle rows; passes. Added "scales a tall icon to fit and centres it with transparent columns" for the same centring on the other axis.
+9. Criterion 9: served-identity.test.ts "serves an edited source icon on the next request without a restart" rewrites the source and asserts the next request serves the new pixel colour; passes. app-identity.test.ts "reuses the decoded and resized icons while the source file does not change" spies on pngjs read/write and asserts one decode and four resizes across two calls.
+10. Criterion 10: the existing stock test "serves the stock name and icons for a project with no app settings" and app.name test "serves app.name as the installed app name, and changes nothing else" in app-identity.test.ts, and their served-identity counterparts, pass unchanged.
+11. Criterion 11: docs/settings.md and extensions/web/README.md read: app.iconMaskable is a string path inside the project, applies only once the project is chosen, and an unset or unusable value uses app.icon; app.icon fills 192x192 and 512x512 any icons, the 512x512 maskable fallback, the 32x32 favicon and the 180x180 apple-touch icon; both paths are validated inside the project; the old single-icon and read-from-file-size statements are removed.
+
+Checks: pnpm exec vp check --no-fmt, vp lint, and vp fmt --check on extensions/web/identity.ts, bundle.ts, test/app-identity.test.ts, test/served-identity.test.ts, test/facet-identity.test.ts, test/png.ts all pass.
+Tests: pnpm test --run the three identity test files: 3 files, 26 tests passed.
+Mutation: pnpm test:mutation --mutate <changed ranges from 5af0359ca> --testFiles three identity test files --ignoreStatic --force (dependencies changed): 155 killed, 0 survived, 0 no coverage, 0 ignored, 100% score.
+Failing run before implementation: same test command at base with the new tests: 16 failed, 8 passed.
+
+Drift: none. Files changed are inside the task Files list. Added extensions/web/test/png.ts as a shared test fixture and two extra tests (cache reuse and tall icon centring).
 <!-- SECTION:NOTES:END -->
