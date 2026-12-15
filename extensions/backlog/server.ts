@@ -638,7 +638,7 @@ type WriteRequest = {
 async function changedPaths(source: Source, checkout: string, paths: string): Promise<Set<string>> {
   const out = await source.run(
     'git',
-    ['--literal-pathspecs', 'status', '--porcelain', '-z', '--', paths],
+    ['--literal-pathspecs', 'status', '--porcelain', '-z', '-uall', '--', paths],
     checkout,
   )
   return new Set(
@@ -669,6 +669,10 @@ async function serial<T>(host: Host, checkout: string, operation: () => Promise<
   }
 }
 
+/** Runs one command without the caller's abort signal, so a commit check and a cleanup finish. */
+const rawRun: Run = async (command, args, cwd) =>
+  (await exec(command, args, { cwd, timeout: TIMEOUT, maxBuffer: MAX_BUFFER })).stdout
+
 /**
  * Run the ledger write, then commit in the checkout that holds it, on that checkout's branch.
  * Stage only the paths the write changed, by name.
@@ -691,20 +695,33 @@ async function write(source: Source, request: WriteRequest): Promise<WriteResult
   return serial(source.host, await canonical(checkout), async () => {
     const paths = relative(checkout, root) || '.'
     const before = await changedPaths(source, checkout, paths)
+    const head = (await source.run('git', ['rev-parse', 'HEAD'], checkout)).trim()
     let committed = false
     try {
       const output = await request.run((...args) => cli(source, root, ...args), root, checkout)
+      const text = typeof output === 'string' ? output : output?.stdout
       // Stryker disable next-line StringLiteral: an output-less run's subject ignores this text, so it is unobservable.
-      const stdout = typeof output === 'string' ? output : (output?.stdout ?? '')
+      const stdout = text ?? ''
       const file = typeof output === 'object' ? output.file : undefined
       const subject = request.subject(stdout)
       const task = request.task?.(stdout)
-      const touched =
+      const reported =
         output === undefined
           ? []
           : [...(await changedPaths(source, checkout, file ?? paths))].filter(
-              (path) => !before.has(path),
+              (path) => !before.has(path) && (!file || resolve(checkout, path) === file),
             )
+      const touched: string[] = []
+      for (const path of reported) {
+        // A path that has become a folder is not the named file: adding it would stage the files under it.
+        let isFolder = false
+        try {
+          isFolder = (await stat(join(checkout, path))).isDirectory()
+        } catch {
+          // A path that git reports as deleted has no entry on disk, so it is not a folder.
+        }
+        if (!isFolder) touched.push(path)
+      }
       if (file && !touched.length)
         throw new Error('The task edit produced no change to commit.')
       const result: WriteResult = {
@@ -726,6 +743,15 @@ async function write(source: Source, request: WriteRequest): Promise<WriteResult
           checkout,
         )
       } catch (error) {
+        // A commit that moved HEAD is made even when git then fails, as on a post-commit hook or an aborted
+        // process: never put the file back under it. The check runs without the caller's signal.
+        const after = await rawRun('git', ['rev-parse', 'HEAD'], checkout).catch(() => head)
+        if (after.trim() !== head) {
+          result.commit = (
+            await rawRun('git', ['rev-parse', '--short', 'HEAD'], checkout)
+          ).trim()
+          return result
+        }
         throw new Error(
           `The ledger is written in ${root}, but git could not commit it in ${checkout}: ${reasonOf(error)}`,
           { cause: error },
@@ -804,11 +830,14 @@ async function attachmentFolder(root: string, id: string): Promise<AttachmentFol
   const match = entries.find(
     (item) => item.isDirectory() && item.name.toLowerCase() === id.toLowerCase(),
   )
-  const folder = match?.name ?? id
-  const named = entries.find((item) => item.name.toLowerCase() === folder.toLowerCase())
-  if (named?.isSymbolicLink())
-    throw new Error(`The ledger's ${join(assets, named.name)} is not a folder.`)
-  return { folder, exists: match !== undefined, assets: true }
+  if (!match) {
+    const named = entries.find(
+      (item) => !item.isDirectory() && item.name.toLowerCase() === id.toLowerCase(),
+    )
+    if (named?.isSymbolicLink())
+      throw new Error(`The ledger's ${join(assets, named.name)} is not a folder.`)
+  }
+  return { folder: match?.name ?? id, exists: match !== undefined, assets: true }
 }
 
 /** One link segment: percent-encoded for Markdown, parentheses included. */
@@ -832,11 +861,7 @@ async function attachmentWrite(source: Source, request: AttachmentWrite) {
   let undo: (() => Promise<void>) | undefined
   let link: string | undefined
   // Cleanup must finish when the caller's signal is already aborted, so its git commands ignore that signal.
-  const clean: Source = {
-    host: source.host,
-    run: async (command, args, cwd) =>
-      (await exec(command, args, { cwd, timeout: TIMEOUT, maxBuffer: MAX_BUFFER })).stdout,
-  }
+  const clean: Source = { host: source.host, run: rawRun }
   const result = await write(source, {
     run: async (_backlog, root, checkout) => {
       const task = await attachmentTask(source, root, request.id)
