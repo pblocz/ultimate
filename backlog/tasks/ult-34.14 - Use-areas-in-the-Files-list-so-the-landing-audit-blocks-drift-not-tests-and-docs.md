@@ -6,7 +6,7 @@ title: >-
 status: To refine
 assignee: []
 created_date: '2026-12-15T20:53:15Z'
-updated_date: '2026-12-15T21:13:57Z'
+updated_date: '2026-12-15T21:30:07Z'
 labels:
   - workflow
 milestone: m-0
@@ -49,4 +49,18 @@ The change touches `/repo` (the shared skills and the user agents) and `/repo/sr
 
 <!-- SECTION:NOTES:BEGIN -->
 Refinement in progress, #246629. Decision [user]: keep one task and one branch for the whole change. A branch started on the root repository `/repo` holds `src` as a submodule, so one branch changes both the shared skills and the Backlog extension. Rejected: a second task for the `/repo` part, because the work is one branch. The Files list names paths from the root of `/repo`, with `src/` for the extension. Related, no order: ULT-34.8 (scope changes as asks in the branch skills), which also edits the scope lines of `coding-review` and `coding-execution`.
+
+Refinement in progress, #246629. Decision [user]: leave `data/agents/server/workspace/AGENTS.md` unchanged. The rule is general Backlog behavior, so the extension holds it. Decision [user]: one-shot. After approval, the same branch implements the task and lands once.
+
+Refinement review, independent (refinement-review agent), all findings resolved in the draft:
+- AGENTS.md has no area rule: User decision, left out (above); listed under Non-goals.
+- `backlog/` has two readings: Fixed. The draft names the ledger folder `src/backlog/`, and `src/extensions/backlog/` needs an entry.
+- `scope.unchanged` for a folder entry: Fixed. Listed only when no file under it changed; criterion 5.
+- Criterion 5 conflicts with 1 to 4: Fixed. Split into criterion 5 (new sentences) and criterion 6 (kept sentence).
+- Criteria 8, 7 and 9 pass on the base: Fixed. Each names the strings to check; criteria 8 to 10 use `grep` output in the notes.
+- Criteria 1 to 4 and 6 did not say how the failure shows: Fixed. Each records a run against the base file and a run after the change.
+- Overlay README of `coding-review` and `coding-execution`: Fixed. Criterion 10 requires an entry in each.
+- User agent overlays: No change. Neither holds scope text; the choice is listed under Choices I made for the user to correct.
+- Criterion 11 repeats the audit overlay: No change. The refine-task skill requires the review criterion word for word on a task that changes source.
+- Files list names single files: Fixed. It names `src/extensions/backlog/` once.
 <!-- SECTION:NOTES:END -->
