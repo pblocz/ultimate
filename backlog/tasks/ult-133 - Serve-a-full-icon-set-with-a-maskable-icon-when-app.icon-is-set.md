@@ -4,6 +4,7 @@ title: Serve a full icon set with a maskable icon when app.icon is set
 status: To refine
 assignee: []
 created_date: '2026-12-15T02:38:11Z'
+updated_date: '2026-12-15T13:51:40Z'
 labels:
   - ui
   - web
@@ -44,3 +45,9 @@ The fix, in the user's words: "keep the stock 192 and 512 entries, add a `purpos
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #240221. Scope decision, user: a project gets an optional second settings key `app.iconMaskable` that names a PNG for the maskable manifest entry, and the extension falls back to the resized `app.icon` picture for the maskable entry when that key is unset. Rejected: one `app.icon` file for every role, because the PWA guidance advises against one image for both roles; no maskable entry when the key is unset, because a one-file project would keep the Android fallback; and making a padded maskable copy from `app.icon`, because transparent or rounded artwork on a solid tile can look wrong. Sources checked with the decision: web.dev "Adaptive icon support in PWAs with maskable icons" (safe zone radius 40 percent of the width, opaque full-bleed image, do not use one icon as both `any` and `maskable`), MDN "Define your app icons" (safe-zone diameter 80 percent, opaque background, generate sizes from one large image), `@vite-pwa/assets-generator` (one source image, maskable made by padding on a background colour; issue #51 asks for a separate maskable image) and `vite-plugin-favicons-inject` (`manifestMaskable` takes a second file).
+<!-- SECTION:NOTES:END -->
