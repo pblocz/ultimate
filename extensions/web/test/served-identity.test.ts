@@ -12,7 +12,7 @@ import { Writable } from 'node:stream'
 import { expect, it } from 'vitest'
 import { createWeb } from '../bundle.ts'
 import { type AppIdentity, appIdentity, iconUrls } from '../identity.ts'
-import { blue, inspectPng, makePng, red, undecodablePng } from './png.ts'
+import { badScanlinePng, blue, inspectPng, makePng, red, undecodablePng } from './png.ts'
 
 /** The stock manifest the bundle serves for a project that sets no `app` setting. */
 const stockManifest = () =>
@@ -198,6 +198,7 @@ it('falls back to app.icon for the maskable icon when app.iconMaskable is unusab
     'icon.png': source,
     'notes.txt': 'not a png',
     'bad.png': undecodablePng(),
+    'bad-scanline.png': badScanlinePng(),
   })
   const outside = join(root, '..', 'outside.png')
   await writeFile(outside, source)
@@ -207,6 +208,7 @@ it('falls back to app.icon for the maskable icon when app.iconMaskable is unusab
     'missing.png',
     'notes.txt',
     'bad.png',
+    'bad-scanline.png',
     '../outside.png',
     'link.png',
   ]) {
@@ -232,9 +234,11 @@ it('keeps the stock manifest and page links when only app.iconMaskable is usable
 })
 
 it('keeps the stock icons when an app.icon PNG cannot decode', async () => {
-  const root = await project({ 'bad.png': undecodablePng() })
-  const get = await served(await appIdentity(root, { app: { icon: 'bad.png' } }))
-  expect((await get('/manifest.webmanifest')).body.toString('utf8')).toBe(await stockManifest())
+  for (const bytes of [undecodablePng(), badScanlinePng()]) {
+    const root = await project({ 'bad.png': bytes })
+    const get = await served(await appIdentity(root, { app: { icon: 'bad.png' } }))
+    expect((await get('/manifest.webmanifest')).body.toString('utf8')).toBe(await stockManifest())
+  }
 })
 
 it('scales a non-square icon to fit and centres it on a transparent square', async () => {

@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { PNG } from 'pngjs'
 import { expect, it, vi } from 'vitest'
 import { appIdentity, carriesIdentity, iconUrls, manifestOf, pageOf } from '../identity.ts'
-import { blue, inspectPng, makePng, red, undecodablePng } from './png.ts'
+import { badScanlinePng, blue, inspectPng, makePng, red, undecodablePng } from './png.ts'
 
 /** The files the bundle serves for a project that sets no `app` setting. */
 async function stock() {
@@ -191,6 +191,8 @@ it('keeps the one setting that is unusable stock, beside the one that works', as
     ]),
     // Passes the chunk check but its image data is not valid zlib data.
     'bad-data.png': undecodablePng(),
+    // Passes the chunk and inflate checks but its scanlines cannot decode.
+    'bad-scanline.png': badScanlinePng(),
   })
   // A blank name falls back; the icon beside it applies.
   const blankName = await appIdentity(root, { app: { name: '   ', icon: '.ultimate/icon.png' } })
@@ -217,6 +219,7 @@ it('keeps the one setting that is unusable stock, beside the one that works', as
     'long-end.png',
     'other-chunk.png',
     'bad-data.png',
+    'bad-scanline.png',
     'corrupt.png',
     '.',
     '../outside.png',
