@@ -30,7 +30,7 @@ async function fixture() {
   let main = { tools: [], deferred: [] } as {
     model?: { provider: string; modelId: string }
     thinkingLevel?: string
-    tools: { name: string; description: string }[]
+    tools: { name: string; description: string; deferred?: boolean }[]
     deferred: { name: string; description: string; deferred?: boolean }[]
   }
   const host = {
@@ -82,11 +82,13 @@ it('tells the deferred tools apart from the ordinary tools in discovery', async 
     thinkingLevel: 'high',
     tools: [
       { name: 'read', description: 'Read files' },
+      // A deferred tool the main conversation has loaded is offered in `tools`, flagged `deferred`.
+      { name: 'branch', description: 'Start a branch', deferred: true },
       { name: 'subagent', description: 'Start a child' },
     ],
     deferred: [
-      { name: 'branch', description: 'Start a branch', deferred: true },
       { name: 'compact', description: 'Compact the conversation', deferred: true },
+      { name: 'remember', description: 'Save a memory', deferred: true },
     ],
   })
   const found = await actions.definitions(null, f.ctx)
@@ -97,6 +99,7 @@ it('tells the deferred tools apart from the ordinary tools in discovery', async 
   expect(found.main.deferredTools).toEqual([
     { name: 'branch', description: 'Start a branch' },
     { name: 'compact', description: 'Compact the conversation' },
+    { name: 'remember', description: 'Save a memory' },
   ])
   expect(found.main).toMatchObject({
     model: { provider: 'faux', modelId: 'faux-1' },

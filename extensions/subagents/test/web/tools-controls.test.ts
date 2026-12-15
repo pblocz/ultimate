@@ -22,10 +22,11 @@ const state = vi.hoisted(() => ({
   hooks: { index: 0, values: new Map<number, unknown>() },
   calls: [] as { name: string; args: Record<string, unknown> }[],
   uiKeys: [] as string[],
+  ui: new Map<string, unknown>(),
+  definitionArgs: undefined as unknown,
   effects: [] as (() => void | (() => void))[],
   discovery: undefined as unknown,
   shown: undefined as unknown,
-  name: undefined as string | undefined,
   dialogOpen: true,
 }))
 
@@ -92,16 +93,20 @@ vi.mock('@/sdk', () => ({
   errorMessage: (error: unknown) => String(error),
   events: { emit: () => undefined },
   shortenPath: (path: string) => path,
-  useAction: (ref: { name: string }) => {
+  useAction: (ref: { name: string }, args?: unknown) => {
     if (ref.name === 'definitions')
       return { data: state.discovery, error: undefined, refetch: async () => true }
+    state.definitionArgs = args
     return { data: state.shown, error: undefined, refetch: async () => true }
   },
   useDialog: () => [state.dialogOpen, (open: boolean) => (state.dialogOpen = open)],
   useEvent: () => undefined,
   useUiState: (key: string, initial: unknown) => {
     state.uiKeys.push(key)
-    return [state.name ?? initial, (name: string) => (state.name = name)]
+    return [
+      state.ui.has(key) ? state.ui.get(key) : initial,
+      (next: unknown) => state.ui.set(key, next),
+    ]
   },
   useModels: () => undefined,
   useSystem: () => ({ project: { root: '/repo' }, machine: { home: '/home/user' } }),
@@ -191,7 +196,8 @@ function render() {
 function start(shown: Shown) {
   state.shown = shown
   state.discovery = discovery
-  state.name = shown.definition!.name
+  state.ui.clear()
+  state.ui.set('ext.subagents.definition', shown.definition!.name)
   state.dialogOpen = true
   state.hooks.values.clear()
   state.hooks.index = 0
@@ -203,7 +209,7 @@ function start(shown: Shown) {
 function renderNew() {
   state.discovery = discovery
   state.shown = undefined
-  state.name = undefined
+  state.ui.clear()
   state.dialogOpen = true
   state.hooks.values.clear()
   state.hooks.index = 0
@@ -428,7 +434,7 @@ it('opens New definition with its controls when no definition is shown', () => {
 
 it('opens the definition the Agents panel names through the key its dialog reads', () => {
   state.uiKeys.length = 0
-  state.name = ''
+  state.ui.clear()
   state.records.length = 0
   state.hooks.index = 0
   state.hooks.values.clear()
@@ -441,8 +447,56 @@ it('opens the definition the Agents panel names through the key its dialog reads
   }
   renderToStaticMarkup(h(Opener))
   for (const effect of state.effects.splice(0)) effect()
-  expect(state.name).toBe('ultimate')
+  expect(state.ui.get('ext.subagents.definition')).toBe('ultimate')
   expect(state.uiKeys).toContain('ext.subagents.definition')
+  // The dialog reads the same key, and asks for the definition the panel named.
+  state.discovery = discovery
+  state.shown = shownOf({ name: 'ultimate' })
+  state.definitionArgs = undefined
+  state.dialogOpen = true
+  state.hooks.values.clear()
+  state.hooks.index = 0
+  render()
+  expect(state.definitionArgs).toEqual({ name: 'ultimate' })
+})
+
+it('keeps a deferred tool named in tools ticked across the inherit all switch', async () => {
+  start(shownOf({ tools: ['read', 'branch'] }))
+  expect(row('Deferred tools', 'branch').checked).toBe(true)
+  // On: the tools list clears, and branch stays ticked in Deferred tools.
+  inheritSwitch().onCheckedChange(true)
+  render()
+  expect(inheritSwitch().checked).toBe(true)
+  expect(row('Deferred tools', 'branch').checked).toBe(true)
+  button('Save').onClick()
+  await settled()
+  const savedOn = saved().frontmatter
+  expect(savedOn).not.toHaveProperty('tools')
+  expect(savedOn.deferredTools).toEqual(['branch'])
+  // Off again: branch stays ticked, and Save keeps it in deferredTools.
+  inheritSwitch().onCheckedChange(false)
+  render()
+  expect(row('Deferred tools', 'branch').checked).toBe(true)
+  button('Save').onClick()
+  await settled()
+  const savedOff = saved().frontmatter
+  expect(savedOff.deferredTools).toEqual(['branch'])
+  expect(savedOff.tools).toEqual(ordinaryNames.filter((name) => name !== 'subagent'))
+})
+
+it('keeps an ordinary tool in the tools list when its deferred error row is unticked', async () => {
+  start(shownOf({ tools: ['read'], deferredTools: ['read'] }))
+  expect(row('Tools', 'read').checked).toBe(true)
+  expect(row('Deferred tools', 'read')).toMatchObject({ checked: true, error: true })
+  row('Deferred tools', 'read').onChange({ target: { checked: false } })
+  render()
+  expect(row('Tools', 'read').checked).toBe(true)
+  expect(rowsOf('Deferred tools').some((item) => item.name === 'read')).toBe(false)
+  button('Save').onClick()
+  await settled()
+  const frontmatter = saved().frontmatter
+  expect(frontmatter.tools).toEqual(['read'])
+  expect(frontmatter.deferredTools).toEqual([])
 })
 
 it('shows the ultimate definition as the file names it', () => {
@@ -604,18 +658,18 @@ it('shows an unknown tool name in the Tools checklist and drops it when unticked
   expect(saved().frontmatter.tools).toEqual(['read'])
 })
 
-it('drops an unknown deferred name from the tools list too when unticked', async () => {
+it('drops an unknown deferred name from deferredTools alone when unticked', async () => {
   start(shownOf({ tools: ['read', 'mystery'], deferredTools: ['mystery'] }))
   expect(row('Tools', 'mystery').checked).toBe(true)
   expect(row('Deferred tools', 'mystery')).toMatchObject({ checked: true, error: true })
   row('Deferred tools', 'mystery').onChange({ target: { checked: false } })
   render()
-  expect(rowsOf('Tools').some((item) => item.name === 'mystery')).toBe(false)
+  expect(row('Tools', 'mystery').checked).toBe(true)
   expect(rowsOf('Deferred tools').some((item) => item.name === 'mystery')).toBe(false)
   button('Save').onClick()
   await settled()
   const frontmatter = saved().frontmatter
-  expect(frontmatter.tools).toEqual(['read'])
+  expect(frontmatter.tools).toEqual(['read', 'mystery'])
   expect(frontmatter.deferredTools).toEqual([])
 })
 

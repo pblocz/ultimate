@@ -490,17 +490,22 @@ export const actions = {
     const main = await (await host
       .harness()
       .conversation(ROOT_CONVERSATION_ID, BACKGROUND_CONTEXT))!.agent(BACKGROUND_CONTEXT)
+    // Pi puts a deferred tool the main conversation loaded into `tools`: classify both lists by `deferred`.
+    const mainTools = [
+      ...new Map([...main.tools, ...main.deferred].map((tool) => [tool.name, tool])).values(),
+    ]
+    const described = (tool: (typeof mainTools)[number]) => ({
+      name: tool.name,
+      description: tool.description,
+    })
     return {
       definitions: definitions.map(({ instructions: _instructions, ...definition }) => definition),
       errors,
       main: {
         ...(main.model ? { model: main.model } : {}),
         ...(main.thinkingLevel ? { thinking: main.thinkingLevel } : {}),
-        tools: main.tools.map((tool) => ({ name: tool.name, description: tool.description })),
-        deferredTools: main.deferred.map((tool) => ({
-          name: tool.name,
-          description: tool.description,
-        })),
+        tools: mainTools.filter((tool) => !tool.deferred).map(described),
+        deferredTools: mainTools.filter((tool) => tool.deferred).map(described),
       },
       skills: host
         .skills(host.projectRoot)

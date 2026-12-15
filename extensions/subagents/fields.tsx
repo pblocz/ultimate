@@ -352,7 +352,20 @@ export function ToolsField({
             <Switch
               checked={inheritAll}
               aria-label="Inherit all tools"
-              onCheckedChange={(inherit) => onChange({ tools: inherit ? null : inherited })}
+              onCheckedChange={(inherit) =>
+                onChange(
+                  inherit
+                    ? {
+                        tools: null,
+                        // A deferred tool named in the tools list keeps its tick in Deferred tools.
+                        deferredTools: selected.reduce(
+                          (list, name) => toggleName(list, name, true, deferredNames),
+                          deferredTools,
+                        ),
+                      }
+                    : { tools: inherited },
+                )
+              }
             />
           </label>
         }
@@ -452,12 +465,7 @@ export function ToolsField({
                 checked
                 className="size-3 shrink-0 accent-error"
                 onChange={() =>
-                  onChange({
-                    deferredTools: deferredTools.filter((entry) => entry !== name),
-                    ...(value?.includes(name)
-                      ? { tools: value.filter((entry) => entry !== name) }
-                      : {}),
-                  })
+                  onChange({ deferredTools: deferredTools.filter((entry) => entry !== name) })
                 }
                 type="checkbox"
               />
