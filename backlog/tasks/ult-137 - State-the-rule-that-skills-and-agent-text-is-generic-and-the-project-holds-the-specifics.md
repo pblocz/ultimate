@@ -3,10 +3,10 @@ id: ULT-137
 title: >-
   State the rule that skills and agent text is generic and the project holds the
   specifics
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-15T21:40:44Z'
-updated_date: '2026-12-15T21:53:11Z'
+updated_date: '2026-12-15T21:58:06Z'
 labels:
   - docs
   - skills
@@ -30,11 +30,11 @@ The user's words (message 2476): "what we should do is create a task right now i
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `docs/architecture/core-and-extensions.md` has a section that states the rule and its reason: text that ships with Ultimate states a rule in generic terms and points to the project instructions for the commands, paths and tools, and the specifics live in the project's `AGENTS.md` or a user overlay. Check: read the section; it states each of these, and that a built-in file that names one repository's commands is wrong in another project.
-- [ ] #2 `AGENTS.md` has a bullet in "Conventions" with the rule. Check: read the bullet; it names skills, agent definitions and prompt sections, and points to the project instructions or a user overlay.
-- [ ] #3 `extensions/self/skills/write-extension/SKILL.md` has a bullet in "Rules that bite" with the rule. Check: read the bullet; it states the rule for skills, agent definitions and prompt sections, and points to the project instructions.
-- [ ] #4 The three files agree that the rule covers skills, agent definitions and prompt sections. Check: read the three files; each names those three, and none says the rule covers a `README.md` or a `docs/` page.
-- [ ] #5 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 `docs/architecture/core-and-extensions.md` has a section that states the rule and its reason: text that ships with Ultimate states a rule in generic terms and points to the project instructions for the commands, paths and tools, and the specifics live in the project's `AGENTS.md` or a user overlay. Check: read the section; it states each of these, and that a built-in file that names one repository's commands is wrong in another project.
+- [x] #2 `AGENTS.md` has a bullet in "Conventions" with the rule. Check: read the bullet; it names skills, agent definitions and prompt sections, and points to the project instructions or a user overlay.
+- [x] #3 `extensions/self/skills/write-extension/SKILL.md` has a bullet in "Rules that bite" with the rule. Check: read the bullet; it states the rule for skills, agent definitions and prompt sections, and points to the project instructions.
+- [x] #4 The three files agree that the rule covers skills, agent definitions and prompt sections. Check: read the three files; each names those three, and none says the rule covers a `README.md` or a `docs/` page.
+- [x] #5 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -160,3 +160,11 @@ Landing audit #249841 checked a7177df: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 616f36807fcab195a1df5d42a2d475482ff239e2 on ulti-agent-main (#24069), 2 commits.
+
+The branch adds the generic-text rule in its three places: the section "Text that works in any project" in `docs/architecture/core-and-extensions.md`, one bullet in "Conventions" in `AGENTS.md`, and one bullet in "Rules that bite" in `extensions/self/skills/write-extension/SKILL.md`. The three files agree that the rule covers skills, agent definitions and prompt sections, and the architecture page states the reason and excludes `README.md` and `docs/` pages. Commit a7177df83 reports `pnpm check` and `pnpm test test/skills.test.ts test/prompt.test.ts` (16 passed), and review #249717 approved the tip with no findings. The branch changes no source file, so no mutation run applies. The landing has not happened yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
