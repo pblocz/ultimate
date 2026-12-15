@@ -6,7 +6,7 @@ import {
   ROOT_CONVERSATION_ID,
   section,
 } from '@earendil-works/pi-durable'
-import type { ConversationId, Tx } from '@earendil-works/pi-durable'
+import type { ConversationId, Cursor, TaskId, Tx } from '@earendil-works/pi-durable'
 import type { ActionContext } from '@ultimate/server/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { OnConclude } from '@ultimate/ext/conversations/api.ts'
@@ -25,6 +25,7 @@ import { SCAN_PAGE } from './images.ts'
 import { parentOf, senderName } from './addresses.ts'
 import { delivery } from './delivery.ts'
 import { append } from './log.ts'
+import { leaveNote } from './notes.ts'
 import { send } from './send.ts'
 import type { Device } from '@ultimate/shared/events.ts'
 import type { Context } from '@earendil-works/chord/context'
@@ -252,6 +253,25 @@ export default function messages(host: ExtensionHost) {
     dismiss: (messageId, ctx, device, settlement) =>
       dismiss(host, messageId, ctx, { device, ...settlement }),
     send: (from, input, requestId, ctx) => send(host, from, input, ctx, { requestId }),
+    leaveNote: (to, text, source) => leaveNote(host, to, text, source),
+  })
+  // A pending `lineage.notify` task has no definition once `notify` is retired: end it instead of leaving it pending.
+  host.onOpen(async () => {
+    const harness = host.harness()
+    const stale: TaskId[] = []
+    for (const status of ['pending', 'running', 'waiting', 'sleeping', 'completing'] as const) {
+      let cursor: Cursor | undefined
+      do {
+        const page = await harness.commit(
+          (tx) => tx.scanTasks({ kind: 'lineage.notify', status }, 100, cursor),
+          BACKGROUND_CONTEXT,
+        )
+        for (const task of page.items) if (task.state.status !== 'terminal') stale.push(task.id)
+        cursor = page.next
+      } while (cursor !== undefined)
+    }
+    for (const task of stale) await harness.abortTask(task, BACKGROUND_CONTEXT)
+    if (stale.length) harness.resume()
   })
   return defineExtension({
     name: 'messages',
@@ -295,7 +315,7 @@ export default function messages(host: ExtensionHost) {
           return `Your final answer reaches your parent #${parent} through the subagent reporter. Use agent_message only to contact your parent. Set reply: false to leave it a passive update. When a message expects a reply, answer with agent_message {to: '#${parent}', re: id, text}. Your final answer does not close that message.`
         const workflow = host.want(MessagesWorkflow)
         const protocol =
-          "Use agent_message {to, text} with #id or @name to wake another conversation and ask for a reply. Use reply: false to inform or steer without expecting a reply. Messages to your own subagents default to reply: false. reply: true (the default) needs a recipient that can answer with agent_message. A recipient without agent_message rejects such a message, so use reply: false for it. Answer an open message with agent_message {to, re: id, text}. This closes the message and does not end your turn. Your final answer stays in your conversation. Use note {to, text} to leave context without waking anyone. Every conversation except a subagent can use ask_user and report_user. The ask_user call waits for the user's answer and returns it as its result; wait: false returns at once and the answer arrives later as a new input. An unanswered card is not approval."
+          "Use agent_message {to, text} with #id or @name to wake another conversation and ask for a reply. Use reply: false to inform or steer without expecting a reply. Messages to your own subagents default to reply: false. reply: true (the default) needs a recipient that can answer with agent_message. A recipient without agent_message rejects such a message, so use reply: false for it. Answer an open message with agent_message {to, re: id, text}. This closes the message and does not end your turn. Your final answer stays in your conversation. Use agent_message {to, text, wake: false} to leave a note without waking anyone. Every conversation except a subagent can use ask_user and report_user. The ask_user call waits for the user's answer and returns it as its result; wait: false returns at once and the answer arrives later as a new input. An unanswered card is not approval."
         if (workflow)
           return `${protocol}\n${await workflow.instructions(input.conversationId, ctx)}`
         const agents = await host.need(SubagentsApi).residents(ctx)

@@ -35,6 +35,7 @@ const facets = {
   conversations: [
     'activity',
     'api',
+    'compaction',
     'compactions',
     'context',
     'overview',
@@ -53,6 +54,7 @@ const facets = {
     'delivery',
     'images',
     'log',
+    'notes',
     'parked',
     'plain',
     'questions',
@@ -123,6 +125,7 @@ const foundation = {
     'api-files',
     'cloud',
     'commits',
+    'compaction',
     'context-usage',
     'entries',
     'exec',

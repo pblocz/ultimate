@@ -63,11 +63,6 @@ vi.mock('../../ui.tsx', () => ({
   MemoryHeader: { point: 'lineage.memory-header' },
   useOpenMemory: () => () => {},
 }))
-vi.mock('../../calls.tsx', () => ({
-  MemoryCall: () => null,
-  NotifyCall: () => null,
-  RememberCall: () => null,
-}))
 
 type Facet = {
   slots: Record<string, { component: unknown; order?: number }[]>
@@ -88,7 +83,7 @@ it('registers the project tree, Branch mode and the composer folder picker, and 
   const provider = (point: string) => facet.provides.find((entry) => entry.point === point)?.use
   expect(provider('ultimate.composerModes')).toBe(components.useBranchMode)
   expect(provider('models.target')).toBe(components.useBranchTarget)
-  expect(Object.keys(facet.tools).toSorted()).toEqual(['note', 'notify'])
+  expect(facet.tools).toBeUndefined()
   // Conversation 1 is the project's keeper: the project bar stands for it, so no list shows it.
   expect([...(provider('sidebar.unlisted') as () => ReadonlySet<number>)()]).toEqual([1])
 })

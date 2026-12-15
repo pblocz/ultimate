@@ -5,7 +5,13 @@
 import type { Context } from '@earendil-works/chord/context'
 import type { JsonValue } from '@earendil-works/chord/json'
 import { defineDoc } from '@earendil-works/pi-durable'
-import type { ConversationHandle, ConversationId, EntryId, Tx } from '@earendil-works/pi-durable'
+import type {
+  ConversationHandle,
+  ConversationId,
+  EntryId,
+  JsonObject,
+  Tx,
+} from '@earendil-works/pi-durable'
 import { defineApi } from '@ultimate/shared/extension-api.ts'
 import type { Device } from '@ultimate/shared/events.ts'
 import { MessagesDoc } from './refs.ts'
@@ -56,6 +62,14 @@ export type Message = {
   /** A user answer or dismissal that @ultimate settled for the user, not their own click. */
   via?: Via
 }
+/** A note's sender, kind and data: the entry a note leaves is `lineage.note`, kept for old transcripts and readers. */
+export type NoteSource = {
+  from?: number
+  source?: 'lander' | 'finished'
+  data?: JsonObject
+  requestId?: string
+}
+
 /** Every message between conversations and the user, on the root conversation. */
 export const Messages = defineDoc<{ messages: Message[]; next: number }>({
   kind: MessagesDoc.kind,
@@ -130,6 +144,11 @@ export type MessagesService = {
     requestId: string,
     ctx: Context,
   ): Promise<number>
+  /**
+   * Leave a note in conversation `to` without waking it: a `lineage.note` entry its agent reads with its next input.
+   * Returns `to`.
+   */
+  leaveNote(to: number, text: string, source?: NoteSource): Promise<number>
 }
 export { MessageSent } from './refs.ts'
 export type { Question, Remote, ImagesRef } from './refs.ts'
