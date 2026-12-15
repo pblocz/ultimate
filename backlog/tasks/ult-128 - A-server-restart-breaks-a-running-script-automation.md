@@ -4,7 +4,7 @@ title: A server restart breaks a running script automation
 status: In progress
 assignee: []
 created_date: '2026-12-14T17:24:26Z'
-updated_date: '2026-12-15T02:38:55Z'
+updated_date: '2026-12-15T02:41:19Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -247,3 +247,28 @@ Review follow-up round 8, #226124, range c1ab3a61c..852c1c23e: NEEDS CHANGES on 
 
 Review APPROVED by #226124 on 852c1c23e: whole range 33114c833..852c1c23e reviewed; no blocking or non-blocking findings. Evidence at final tip: fast 10 files/150 tests passed; check 41 files passed; e2e 2 files/5 tests passed at d1ffd65cd and code unchanged since (only docs/tests at c1ab3a61c; docs at 852c1c23e).
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-15T02:41:19Z
+
+---
+
+Landing audit #239707 checked 852c1c2: blocked.
+- Criterion 1: met. extensions/automations/test/runner.test.ts "gives the command its run output.log for stdout and stderr, with no pipe to the server" asserts that the fake launcher receives the run's output.log as both stdout and stderr and reads both writes from that file before the child emits exit. Commit cc6801def records the fast run; commit d1ffd65cd records 150 fast tests passed.
+- Criterion 2: met. extensions/automations/test/restart.test.ts "adopts a command still running after a restart and records its real end" uses temporary files, a fake process and a fake clock over the open path. It reopens twice and asserts no launch and no stop, then writes output and exit 5 and asserts done with exit code 5.
+- Criterion 3: met. restart.test.ts "keeps the exit code and output of a command that ended before the restart, and starts nothing" asserts done with exit code 4 and the output, with no launch. Commit d1ffd65cd records that this test passes unchanged on base 33114c833.
+- Criterion 4: met. restart.test.ts "settles a run whose command is gone once that is known, and takes a late exit file" covers a gone pid, a pid with another start time, a missing pid file and a missing start file. Each settles failed with the reason "the command ended without an exit code" and calls no stop. An exit file written after the liveness check settles done with code 7.
+- Criterion 5: met. restart.test.ts "keeps the first end result of a run and ignores a later settle" calls settleRun with failed and stopped, then with done and exit code 4, and asserts that the outcome stays failed and stopped and that exitCode is undefined.
+- Criterion 6: met. test/process-group.test.ts "stops every group a command tree leads and leaves unrelated groups alone" uses a fake process table and a fake clock: wrapper group 10, timeout group 11, grandchild group 12, plus groups 13 and 14, get SIGTERM, group 20 is not signalled, and the stop settles after the target groups are gone. Commit cc6801def records that the base stopGroup signalled only group 10.
+- Criterion 7: met. restart.test.ts "stops an adopted run on pause and on delete" asserts that pause calls the recorded stop with the pid file and marker and settles the run failed with reason stopped, and that delete calls the recorded stop and removes the record.
+- Criterion 8: met. extensions/automations/test/live-command.test.ts "stops a command this server started on pause and on delete" asserts that the stop gets the live leader and the pid file, that pause records failed with reason stopped, and that delete removes the record. Commit d1ffd65cd records that this test passes unchanged on base 33114c833.
+- Criterion 9: met. At the tip, the Commands section of extensions/automations/README.md states the direct output.log write and its reason, adoption across a restart and its reason, and the tree stop on pause and delete with the Linux-only marker and the macOS limits. types.ts describes recover as adopting or settling a run a restart left. A grep for restart in the README finds only lines 79, 102 and 103, and no line says that a restart stops a running command.
+- Criterion 10: met. The Review sections of #226124 cover rounds 1 to 8 from 33114c833 to 852c1c23e, which is the tip. Each P0 to P2 finding of rounds 1 to 7 gives fixed in a commit inside the range. The last record says APPROVED by #226124 on 852c1c23e. No commit follows the last reviewed tip.
+- test/e2e/automations-command.test.ts: extra file. The Files list names only test/process-group.test.ts under test/. The divergence names this file as outside the original Files list, but the task notes record no approved scope change that adds it.
+- test/process-table.test.ts: extra file. The Files list does not name it. Neither the divergence nor the task notes name it.
+
+---
+<!-- COMMENTS:END -->
