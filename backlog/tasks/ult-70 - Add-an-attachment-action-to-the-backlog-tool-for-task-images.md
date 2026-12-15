@@ -4,7 +4,7 @@ title: Add an attachment action to the backlog tool for task images
 status: In progress
 assignee: []
 created_date: '2026-12-08T21:32:05Z'
-updated_date: '2026-12-15T04:35:13Z'
+updated_date: '2026-12-15T04:36:15Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -369,6 +369,14 @@ Review, #242338 (anthropic/claude-sonnet-5-5), range 459213ab..af536c09 (src aad
 Review follow-up, #242338, range af536c09..6c297327 (src ecd21c087..41bb4d3e0): APPROVED
 - No P0 to P2 findings. P3 A (link-choice test order), B (HEAD read errors treated as no commit yet) and the earlier P3s stay non-blocking. P3 C and D were closed by the runs in the P3 hand checks section above.
 Decisions: the write-path choices listed above (literal and -uall pathspecs, moved-HEAD success, folder exclusion, encoded link, name rules, non-regular target refusal, two Stryker disable directives) stay, because the approved criteria require a safe write that changes nothing on failure, a Markdown link, and no write outside `assets/`.
+
+## Merge of main before resubmission, #231993
+
+The first submit of `6c29732` passed landing audit #243833 (criteria 1-13 met) and was not landed because main had moved and the `src` pointer conflicted (main is `52b0222c`, src `f6cbe4ce`). Main also added `data/agents/assist/workspace/.ultimate/skills/meal-log/`.
+
+Resolution: in the src worktree, merged src main `e65a2767f` (includes `f6cbe4ce`) into the branch: src tip `726b92087`. In the parent worktree, merged `main` and set the `src` pointer to `726b92087`: parent tip `67df892b`. No conflicts beyond the `src` pointer; main changed nothing under `extensions/backlog/`.
+
+Checks after the merge at src `726b92087`: `pnpm test --run extensions/backlog/` at 04:35:51: 169 passed in 8 files; `pnpm exec vp check --no-fmt extensions/backlog` passed; `pnpm exec vp lint extensions/backlog/server.ts extensions/backlog/test/server.test.ts` passed. The task code and docs are unchanged from `41bb4d3e0`; the earlier failing runs and the mutation run still cover them.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
