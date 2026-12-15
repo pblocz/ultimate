@@ -627,6 +627,8 @@ type WriteRequest = {
   task?: (stdout: string) => string | undefined
   /** Put back what `run` changed, inside the write queue, when the write cannot commit. */
   restore?: () => Promise<void>
+  /** The error text when a named file produced no change: the default names a task edit. */
+  empty?: string
 }
 
 /**
@@ -695,7 +697,11 @@ async function write(source: Source, request: WriteRequest): Promise<WriteResult
   return serial(source.host, await canonical(checkout), async () => {
     const paths = relative(checkout, root) || '.'
     const before = await changedPaths(source, checkout, paths)
-    const head = (await source.run('git', ['rev-parse', 'HEAD'], checkout)).trim()
+    const headSha = await source.run('git', ['rev-parse', 'HEAD'], checkout).then(
+      (sha) => sha.trim(),
+      // Stryker disable next-line StringLiteral: any text that is not a commit ID marks a repository with no commit yet.
+      () => '',
+    )
     let committed = false
     try {
       const output = await request.run((...args) => cli(source, root, ...args), root, checkout)
@@ -723,7 +729,7 @@ async function write(source: Source, request: WriteRequest): Promise<WriteResult
         if (!isFolder) touched.push(path)
       }
       if (file && !touched.length)
-        throw new Error('The task edit produced no change to commit.')
+        throw new Error(request.empty ?? 'The task edit produced no change to commit.')
       const result: WriteResult = {
         subject,
         ledger: root,
@@ -745,8 +751,9 @@ async function write(source: Source, request: WriteRequest): Promise<WriteResult
       } catch (error) {
         // A commit that moved HEAD is made even when git then fails, as on a post-commit hook or an aborted
         // process: never put the file back under it. The check runs without the caller's signal.
-        const after = await rawRun('git', ['rev-parse', 'HEAD'], checkout).catch(() => head)
-        if (after.trim() !== head) {
+        const after = await rawRun('git', ['rev-parse', 'HEAD'], checkout).catch(() => headSha)
+        if (after.trim() !== headSha) {
+          committed = true
           result.commit = (
             await rawRun('git', ['rev-parse', '--short', 'HEAD'], checkout)
           ).trim()
@@ -958,6 +965,7 @@ async function attachmentWrite(source: Source, request: AttachmentWrite) {
     restore: async () => {
       await undo?.()
     },
+    empty: 'The attachment produced no change to commit.',
   })
   return { ...result, link }
 }

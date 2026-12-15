@@ -237,7 +237,7 @@ const resources = () => {
 }
 
 /** The tool as the running host installs it, for a project root and the scripted CLI. */
-function tool(projectRoot: string) {
+function tool(projectRoot: string, signal?: AbortSignal) {
   const host = {
     projectRoot,
     projectSettings: async (): Promise<{ backlog: { root: string } }> => ({
@@ -248,7 +248,7 @@ function tool(projectRoot: string) {
   const registration = backlogTool(host)
   return async (args: Parameters<typeof registration.execute>[0]) => {
     const result = await registration.execute(args, {} as ToolExecutionApi, {
-      abortSignal: undefined,
+      abortSignal: signal,
     } as unknown as Context)
     const output = result.output?.[0]
     return { text: output && 'text' in output ? output.text : '' }
@@ -654,6 +654,35 @@ describe('Backlog writes', () => {
     await expect(
       tool(root)({ action: 'edit', id: 'WORK-1.2', status: 'In Progress' }),
     ).rejects.toThrow(/git could not commit it in .*Hook refused the commit/)
+  })
+
+  it('writes the first commit in a repository with no commit yet', async () => {
+    const root = await repository()
+    const dir = join(root, LEDGER)
+    await mkdir(join(dir, 'tasks'), { recursive: true })
+    await writeFile(join(dir, 'config.yml'), 'statuses: ["To Do", Done]\n')
+    await writeFile(join(dir, 'tasks', TASK), 'The task.\n')
+    vi.mocked(exec).mockImplementation(runner(writeTask))
+
+    const { text } = await tool(root)({ action: 'create', title: 'A new task' })
+
+    expect(text).toContain('Ledger: create WORK-2')
+    expect(await subject(root)).toBe('Ledger: create WORK-2')
+    expect(await status(root)).toContain('backlog/config.yml')
+  })
+
+  it('reports a commit failure in a repository with no commit yet', async () => {
+    const root = await repository()
+    const dir = join(root, LEDGER)
+    await mkdir(join(dir, 'tasks'), { recursive: true })
+    await writeFile(join(dir, 'config.yml'), 'statuses: ["To Do", Done]\n')
+    await writeFile(join(dir, 'tasks', TASK), 'The task.\n')
+    await refuseCommit(root)
+    vi.mocked(exec).mockImplementation(runner(writeTask))
+
+    await expect(tool(root)({ action: 'create', title: 'A new task' })).rejects.toThrow(
+      /git could not commit it in .*Hook refused the commit/,
+    )
   })
 
   it('reports a git status failure after the write with its own reason', async () => {
@@ -1185,6 +1214,88 @@ describe('Backlog attachments', () => {
     expect(await status(root)).toBe('')
   })
 
+  it('keeps the commit when it cannot read its ID after the commit moved HEAD', async () => {
+    const root = await repository()
+    const dir = await ledgerIn(root)
+    const source = await fileWith('Board.\n')
+    const run = runner(attachmentService)
+    vi.mocked(exec).mockImplementation(async (command, args = [], options) => {
+      if (command === 'git' && args[0] === 'rev-parse' && args.includes('--short'))
+        throw new Error('short failed')
+      const result = await run(command, args, options)
+      if (command === 'git' && args.includes('commit')) throw new Error('post-commit interrupted')
+      return result
+    })
+
+    await expect(
+      tool(root)({ action: 'attach', id: 'WORK-1.2', file: source, name: 'board.png' }),
+    ).rejects.toThrow('short failed')
+
+    expect(await readFile(join(dir, 'assets', 'WORK-1.2', 'board.png'), 'utf8')).toBe('Board.\n')
+    expect(await subject(root)).toBe('Ledger: attach WORK-1.2 - board.png')
+    expect(await status(root)).toBe('')
+  })
+
+  it('puts the file back when the caller aborts during a failed commit', async () => {
+    const { root, folder } = await assetLedger({ 'old.png': 'Old.\n' })
+    const source = await fileWith('Board.\n')
+    const controller = new AbortController()
+    const run = runner(attachmentService)
+    vi.mocked(exec).mockImplementation(async (command, args = [], options) => {
+      if (command === 'git' && args.includes('commit')) {
+        controller.abort()
+        throw new Error('commit aborted')
+      }
+      if (command === 'git' && options?.signal?.aborted) throw new Error('aborted git call')
+      return run(command, args, options)
+    })
+    const head = (await git(root, 'rev-parse', 'HEAD')).trim()
+
+    await expect(
+      tool(root, controller.signal)({
+        action: 'attach',
+        id: 'WORK-1.2',
+        file: source,
+        name: 'board.png',
+      }),
+    ).rejects.toThrow(/git could not commit it in .*commit aborted/)
+
+    expect(await readdir(folder)).toEqual(['old.png'])
+    expect((await git(root, 'rev-parse', 'HEAD')).trim()).toBe(head)
+    expect(await status(root)).toBe('')
+  })
+
+  it('keeps the commit when the caller aborts after it moved HEAD', async () => {
+    const root = await repository()
+    const dir = await ledgerIn(root)
+    const source = await fileWith('Board.\n')
+    const controller = new AbortController()
+    const run = runner(attachmentService)
+    vi.mocked(exec).mockImplementation(async (command, args = [], options) => {
+      if (options?.signal?.aborted) throw new Error('aborted git call')
+      const result = await run(command, args, options)
+      if (command === 'git' && args.includes('commit')) {
+        controller.abort()
+        throw new Error('commit aborted after hook')
+      }
+      return result
+    })
+
+    const { text } = await tool(root, controller.signal)({
+      action: 'attach',
+      id: 'WORK-1.2',
+      file: source,
+      name: 'board.png',
+    })
+
+    expect(text).toBe(
+      `Ledger: attach WORK-1.2 - board.png in ${dir}; committed ${await shortHead(root)} in ${root} on main.\n` +
+        'Link: ../assets/WORK-1.2/board.png',
+    )
+    expect(await readFile(join(dir, 'assets', 'WORK-1.2', 'board.png'), 'utf8')).toBe('Board.\n')
+    expect(await status(root)).toBe('')
+  })
+
   it('keeps the permissions of a file that a failed detach puts back', async () => {
     const { root, folder } = await assetLedger({ 'board.png': 'Old.\n' })
     await chmod(join(folder, 'board.png'), 0o755)
@@ -1417,14 +1528,14 @@ describe('Backlog attachments', () => {
 
     await expect(
       call({ action: 'attach', id: 'WORK-1.2', file: source, name: 'new.png' }),
-    ).rejects.toThrow('The task edit produced no change to commit.')
+    ).rejects.toThrow('The attachment produced no change to commit.')
     await expect(readFile(join(folder, 'new.png'), 'utf8')).rejects.toThrow(/ENOENT/)
     await expect(
       call({ action: 'replace', id: 'WORK-1.2', file: source, name: 'board.png' }),
-    ).rejects.toThrow('The task edit produced no change to commit.')
+    ).rejects.toThrow('The attachment produced no change to commit.')
     expect(await readFile(join(folder, 'board.png'), 'utf8')).toBe('Old.\n')
     await expect(call({ action: 'detach', id: 'WORK-1.2', name: 'board.png' })).rejects.toThrow(
-      'The task edit produced no change to commit.',
+      'The attachment produced no change to commit.',
     )
     expect(await readFile(join(folder, 'board.png'), 'utf8')).toBe('Old.\n')
     expect((await git(root, 'rev-parse', 'HEAD')).trim()).toBe(head)
