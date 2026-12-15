@@ -63,7 +63,7 @@ function line(message: Message) {
  * The source context as text tagged with its entry ids, oldest entries dropped until it fits `budget` tokens. Each
  * block is `#<conversation>/<entry>` followed by that entry's messages.
  */
-function sourceText(
+export function sourceText(
   conversation: number,
   entries: readonly { id: number }[],
   contributions: readonly (readonly Message[])[],

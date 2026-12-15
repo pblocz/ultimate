@@ -36,7 +36,7 @@ async function deliver(
       (await api.memo<number>('note-target', ctx)) ??
       (await api.memo(
         'note-target',
-        await noteTo(host, from, input.to, input.text, api.callId, ctx),
+        await noteTo(host, from, input.to, input.text, api.taskId, api.callId, ctx),
         ctx,
       ))
     return { output: [{ type: 'text' as const, text: `Left a note in #${target}.` }] }

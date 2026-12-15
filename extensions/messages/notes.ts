@@ -55,14 +55,15 @@ export async function leaveNote(
 }
 
 /**
- * Leave a note in conversation `to` (`#id` or `@name`) from `from`, once per tool call `callId`. Returns the target's
- * id.
+ * Leave a note in conversation `to` (`#id` or `@name`) from `from`, once per task `taskId` and tool call `callId`.
+ * Returns the target's id.
  */
 export async function noteTo(
-  host: ExtensionHost,
+  host: Pick<ExtensionHost, 'harness' | 'need'>,
   from: number,
   to: string,
   text: string,
+  taskId: number,
   callId: string,
   caller: Context,
 ) {
@@ -70,7 +71,7 @@ export async function noteTo(
   if (typeof target !== 'number') throw new Error(`No conversation for ${to}`)
   await leaveNote(host, target, text, {
     from,
-    requestId: `agent-message-note:${from}:${callId}`,
+    requestId: `agent-message-note:${from}:${taskId}:${callId}`,
   })
   return target
 }

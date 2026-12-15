@@ -19,6 +19,7 @@ import { afterAll, expect, it } from 'vitest'
 import { extensionHarness } from '@ultimate/test/extension-harness.ts'
 import { temp } from '@ultimate/test/helpers.ts'
 import { Messages } from '../api.ts'
+import { leaveNote, noteTo } from '../notes.ts'
 
 type Server = Awaited<ReturnType<typeof extensionHarness>>
 const servers: Server[] = []
@@ -189,6 +190,84 @@ it('leaves a lineage.note in the target with wake: false, starts no run, answers
     `Note from #${source.id}: Remember the plan`,
   )
   expect(read.map((message) => textOf(message.content))).toContain('Next step')
+})
+
+it('writes a note for each task that reuses the same call id', async () => {
+  const { server } = await launch()
+  const source = await topLevel(server)
+  const target = await topLevel(server)
+  for (const text of ['First note', 'Second note']) {
+    const call = await messageTool(server, source.id, 'same-call')
+    try {
+      const result = (await call.run({
+        to: `#${target.id}`,
+        text,
+        wake: false,
+      })) as { output?: unknown }
+      expect(textOf(result.output)).toBe(`Left a note in #${target.id}.`)
+    } finally {
+      call.release()
+    }
+  }
+  const notes = (await target.context(context)).entries.filter(
+    (entry) => entry.kind === 'lineage.note',
+  )
+  expect(notes.map((entry) => entry.data)).toEqual([
+    { from: source.id, text: 'First note' },
+    { from: source.id, text: 'Second note' },
+  ])
+})
+
+it('renders the landed, finished and plain note sources and refuses a missing target', async () => {
+  const { server } = await launch()
+  const target = await topLevel(server)
+  const host = { harness: () => server.harness, need: (() => undefined) as never }
+  await leaveNote(host, target.id, 'Landed abc', {
+    from: 5,
+    source: 'lander',
+    data: { sha: 'abc', title: 'Land it' },
+  })
+  await leaveNote(host, target.id, 'All green.', {
+    from: 9,
+    source: 'finished',
+    data: { title: 'Built it' },
+  })
+  await leaveNote(host, target.id, 'Plain note', { from: 4, requestId: 'same-request' })
+  await leaveNote(host, target.id, 'Plain note', { from: 4, requestId: 'same-request' })
+  await leaveNote(host, target.id, 'No source')
+  await leaveNote(host, target.id, 'Landed plain', { from: 5, source: 'lander' })
+  await leaveNote(host, target.id, 'Untitled finish', { from: 9, source: 'finished' })
+  const notes = (await target.context(context)).entries.filter(
+    (entry) => entry.kind === 'lineage.note',
+  )
+  expect(notes.map((entry) => entry.data)).toEqual([
+    { sha: 'abc', title: 'Land it', text: 'Landed abc', from: 5, source: 'lander' },
+    { title: 'Built it', text: 'All green.', from: 9, source: 'finished' },
+    { text: 'Plain note', from: 4 },
+    { text: 'No source' },
+    { text: 'Landed plain', from: 5, source: 'lander' },
+    { text: 'Untitled finish', from: 9, source: 'finished' },
+  ])
+  expect(notes.map((entry) => entry.model?.[0]?.content)).toEqual([
+    'Note from the lander: Landed abc',
+    '#9 finished · Built it\n\nIts last answer:\nAll green.',
+    'Note from #4: Plain note',
+    'Note from #?: No source',
+    'Note from the lander: Landed plain',
+    '#9 finished\n\nIts last answer:\nUntitled finish',
+  ])
+  await expect(leaveNote(host, 999999, 'Nobody there')).rejects.toThrow('No conversation #999999')
+  await expect(noteTo(host, 1, 'user', 'Nobody', 1, 'call', context)).rejects.toThrow(
+    'No conversation for user',
+  )
+  await noteTo(host, 4, `#${target.id}`, 'Once per call', 7, 'same-call', context)
+  await noteTo(host, 4, `#${target.id}`, 'Once per call', 7, 'same-call', context)
+  expect(
+    (await target.context(context)).entries.filter(
+      (entry) =>
+        entry.kind === 'lineage.note' && (entry.data as { text: string }).text === 'Once per call',
+    ),
+  ).toHaveLength(1)
 })
 
 it('refuses reply, steer, re, images and to: user with wake: false and writes nothing', async () => {

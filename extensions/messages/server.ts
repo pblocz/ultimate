@@ -256,6 +256,7 @@ export default function messages(host: ExtensionHost) {
     leaveNote: (to, text, source) => leaveNote(host, to, text, source),
   })
   // A pending `lineage.notify` task has no definition once `notify` is retired: end it instead of leaving it pending.
+  // Retired shape: remove this cleanup once no installation can hold a pending `lineage.notify` task.
   host.onOpen(async () => {
     const harness = host.harness()
     const stale: TaskId[] = []
