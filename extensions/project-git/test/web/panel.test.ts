@@ -20,6 +20,7 @@ const shell = vi.hoisted(() => ({
   now: 0,
 }))
 
+vi.mock('@/sdk/client', () => ({ store: { notify: () => {} } }))
 vi.mock('react', async (original) => ({
   ...(await original<typeof import('react')>()),
   // Server rendering has no store to subscribe to: read each external store's current value.
