@@ -1,20 +1,14 @@
-import {
-  ArrowLeftIcon,
-  CheckIcon,
-  ChevronRightIcon,
-  ExternalLinkIcon,
-  GitBranchIcon,
-  InboxIcon,
-} from 'lucide-react'
+import { ArrowLeftIcon, CheckIcon, ExternalLinkIcon, GitBranchIcon, InboxIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import {
+  AllProvided,
+  api,
   cn,
   defineWebExtension,
   events,
-  formatAgo,
   formatTime,
   Header,
   PhonePaletteButton,
@@ -33,27 +27,53 @@ import {
   MessageImages,
   MessagesDoc,
   questionLine,
-  stateTone,
 } from '@ultimate/ext/messages/ui.tsx'
 import type { Message } from '@ultimate/ext/messages/refs.ts'
-import { MessageQuestions } from '@ultimate/ext/questions/ui.tsx'
+import { DismissAction, MessageQuestions } from '@ultimate/ext/questions/ui.tsx'
 import { UnderUltimate } from '@ultimate/ext/sidebar/ui.tsx'
 import { openDefaultConversation, useDefaultConversation } from '@ultimate/ext/subagents/ui.tsx'
+import { amber, InboxSidebarLabel, ItemRow, KindTag, Waited } from './row.tsx'
+import {
+  alertsOnly,
+  answeredToday,
+  lead,
+  oldestWait,
+  previewUrl,
+  questionsOnly,
+  rows,
+  rowSelection,
+  tagOf,
+  titleOf,
+  viewRows,
+} from './items.tsx'
+import type { Row } from './items.tsx'
+import { DismissAll, DismissItem, OpenItems } from './refs.ts'
+import { showQuestions, wanted } from './show.ts'
+import type { InboxView } from './show.ts'
+import { ProvidedItems } from './ui.tsx'
 import { AppBadge } from './badge.tsx'
-import { answeredToday, inboxItems, lead, previewUrl, selection } from './items.tsx'
+import type { ProvidedItem } from './ui.tsx'
 
-const SURFACE = 'inbox'
-const HOUR = 60 * 60_000
-const amber = stateTone.waits
-
-/** The messages that wait on the user, oldest first, read live from the Messages log. */
-function useItems() {
-  const log = useDocOf(1, MessagesDoc) ?? emptyMessages
-  return { items: inboxItems(log.messages), messages: log.messages }
+/** The console keeps the detail, and the rejection still reaches the page's handler, which shows the notice. */
+const reported = (error: unknown) => {
+  console.warn('Inbox action', error)
+  throw error
 }
 
-/** Who asks, as the sidebar draws a branch: its feature chip (or a standing agent's `@name`) and `#id`. */
-function Asker({ id }: { id: Message['from'] }) {
+const SURFACE = 'inbox'
+
+/**
+ * Every row the Inbox lists, oldest first: the open questions from the Messages log, the server's notices and failed
+ * runs, and the rows other extensions provide.
+ */
+function useRows(provided: readonly ProvidedItem[]) {
+  const log = useDocOf(1, MessagesDoc) ?? emptyMessages
+  const items = useDocOf(1, OpenItems)?.items ?? []
+  return { messages: log.messages, rows: rows(log.messages, items, provided) }
+}
+
+/** Who a row is about, as the sidebar draws a branch: its feature chip (or a standing agent's `@name`) and `#id`. */
+function Asker({ id }: { id: number | string }) {
   const overview = useOverview()
   const agent = useStandingName(typeof id === 'number' ? id : 0)
   if (typeof id !== 'number') return <span className="font-mono text-[10.5px]">{id}</span>
@@ -67,73 +87,51 @@ function Asker({ id }: { id: Message['from'] }) {
   )
 }
 
-/** How long it has waited; amber once it is over an hour. */
-function Waited({ at, now }: { at: number; now: number }) {
-  return (
-    <time
-      className={cn(
-        'shrink-0 font-mono text-[11px] tabular-nums',
-        now - at > HOUR ? amber : 'text-muted-foreground',
-      )}
-      dateTime={new Date(at).toISOString()}
-      title={`Asked ${new Date(at).toLocaleString()}`}
-    >
-      {formatAgo(at, now)}
-    </time>
-  )
+/** The row's origin: the branch that asked, the extension that reported a notice, or a provided row's conversation. */
+function Origin({ row }: { row: Row }) {
+  if (row.kind === 'notice')
+    return (
+      <span className="shrink-0 font-mono text-[10.5px] text-muted-foreground/70">
+        {row.item.extension}
+      </span>
+    )
+  if (row.kind === 'provided')
+    return row.item.conversation === undefined ? null : <Asker id={row.item.conversation} />
+  return <Asker id={row.kind === 'failure' ? row.item.conversation : row.message.from} />
 }
 
-const KindTag = ({ text }: { text: string }) => (
-  <span className="shrink-0 rounded border border-border/70 px-1 font-mono text-[10px] leading-4 text-muted-foreground">
-    {previewUrl(text) ? 'preview' : 'question'}
-  </span>
-)
+/** The line under the title: a question's first question, or the gist a provider gives its row. */
+function gistOf(row: Row) {
+  if (row.kind === 'question') return questionLine(row.message)
+  return row.kind === 'provided' ? row.item.gist : undefined
+}
 
-function Row({
-  item,
+function RowButton({
+  row,
   now,
   selected,
   onSelect,
 }: {
-  item: Message
+  row: Row
   now: number
   selected: boolean
   onSelect: () => void
 }) {
-  const gist = questionLine(item)
-  const more = (item.questions?.length ?? 0) > 1 ? ` +${item.questions!.length - 1}` : ''
+  const asked = row.kind === 'question' ? (row.message.questions?.length ?? 0) : 0
   return (
-    <button
-      aria-current={selected ? 'true' : undefined}
-      className={cn(
-        'flex w-full cursor-pointer flex-col gap-1 rounded-md px-3 py-2.5 text-left outline-none hover:bg-accent/40 focus-visible:ring-1 focus-visible:ring-ring',
-        selected && 'bg-accent/60 hover:bg-accent/60',
-      )}
-      data-inbox-row={item.id}
-      onClick={(event) => {
-        // A focused row would keep the answer card's keys for itself (the card leaves other buttons theirs).
-        event.currentTarget.blur()
-        onSelect()
-      }}
-      type="button"
-    >
-      <span className="flex min-w-0 items-center gap-2">
-        <Asker id={item.from} />
-        <span className="ml-auto flex shrink-0 items-center gap-2">
-          <KindTag text={item.text} />
-          <Waited at={item.at} now={now} />
-        </span>
-      </span>
-      <span className="truncate text-[13px] font-medium text-foreground">
-        {lead(item.text).title}
-      </span>
-      {gist && (
-        <span className="truncate text-[12px] text-muted-foreground">
-          {gist}
-          {more && <span className="font-mono text-[11px]">{more}</span>}
-        </span>
-      )}
-    </button>
+    <ItemRow
+      at={row.at}
+      gist={gistOf(row)}
+      messageId={row.kind === 'question' ? row.message.id : undefined}
+      more={asked > 1 ? ` +${asked - 1}` : undefined}
+      now={now}
+      onSelect={onSelect}
+      origin={<Origin row={row} />}
+      rowKey={row.key}
+      selected={selected}
+      tag={tagOf(row)}
+      title={titleOf(row)}
+    />
   )
 }
 
@@ -142,34 +140,79 @@ const Key = ({ children }: { children: string }) => (
 )
 
 function List({
-  items,
+  rows: listed,
+  counts,
+  dismissible,
+  onDismissAll,
+  view,
+  onView,
   now,
   selected,
   onSelect,
   phone,
 }: {
-  items: Message[]
+  rows: readonly Row[]
+  counts: { all: number; questions: number; alerts: number }
+  /** How many rows of the shown tab **Dismiss all** closes: the server's items, the open questions, or both. */
+  dismissible: number
+  onDismissAll: () => void
+  view: InboxView
+  onView: (view: InboxView) => void
   now: number
-  selected: number | undefined
-  onSelect: (id: number) => void
+  selected: string | undefined
+  onSelect: (key: string) => void
   phone: boolean
 }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center justify-between px-5 pt-4 pb-2">
         <span className="section-label">
-          Waiting on you · <span className={amber}>{items.length}</span>
+          {view === 'questions' ? 'Questions' : view === 'alerts' ? 'Alerts' : 'Waiting on you'} ·{' '}
+          <span className={amber}>{counts[view]}</span>
         </span>
         <span className="section-label">oldest first</span>
       </div>
+      <div className="flex items-center gap-1 px-5 pb-2">
+        {(['all', 'questions', 'alerts'] as const).map((each) => (
+          <button
+            aria-pressed={view === each}
+            className={cn(
+              'cursor-pointer rounded border border-border/70 px-1.5 font-mono text-[10px] leading-4 outline-none focus-visible:ring-1 focus-visible:ring-ring',
+              view === each
+                ? 'bg-accent/60 text-foreground'
+                : 'text-muted-foreground hover:bg-accent/40',
+            )}
+            data-inbox-view={each}
+            key={each}
+            onClick={() => onView(each)}
+            type="button"
+          >
+            {each === 'all' ? 'All' : each === 'questions' ? 'Questions' : 'Alerts'} ·{' '}
+            {counts[each]}
+          </button>
+        ))}
+      </div>
+      {dismissible > 0 && (
+        <div className="px-5 pb-2">
+          <button
+            className="cursor-pointer rounded border border-border/70 px-2 font-mono text-[10px] leading-5 text-muted-foreground outline-none hover:bg-accent/40 focus-visible:ring-1 focus-visible:ring-ring"
+            data-inbox-dismiss-all
+            onClick={onDismissAll}
+            title="Close every row this list holds: every notice and failed run, and every open question"
+            type="button"
+          >
+            Dismiss all
+          </button>
+        </div>
+      )}
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4" data-inbox-list>
-        {items.map((item) => (
-          <Row
-            item={item}
-            key={item.id}
+        {listed.map((row) => (
+          <RowButton
+            key={row.key}
             now={now}
-            onSelect={() => onSelect(item.id)}
-            selected={item.id === selected}
+            onSelect={() => onSelect(row.key)}
+            row={row}
+            selected={row.key === selected}
           />
         ))}
       </div>
@@ -180,7 +223,7 @@ function List({
             <Key>k</Key> next
           </span>
           <span className="flex items-center gap-1">
-            <Key>⇧↵</Key> accept picks
+            <Key>⇧D</Key> dismiss
           </span>
           <span className="flex items-center gap-1">
             <Key>⇧O</Key> open branch
@@ -191,51 +234,77 @@ function List({
   )
 }
 
-/** Opens the asking conversation at the message, as the To-dos rows did: messages scrolls to its card. */
+/** Opens the asking conversation, at its message when there is one: messages scrolls to that card. */
 function useOpenBranch() {
   const { showSurface, switchConversation } = useUltimate()
-  return (item: Message) => {
-    if (typeof item.from !== 'number') return
-    events.emit('messages:open', { conversation: item.from, message: item.id })
+  return (conversation: number, message?: number) => {
+    events.emit('messages:open', { conversation, ...(message === undefined ? {} : { message }) })
     showSurface('agent')
-    switchConversation(item.from)
+    switchConversation(conversation)
   }
 }
 
-function Reading({
-  item,
+function PaneHeader({ row, now }: { row: Row; now: number }) {
+  return (
+    <header className="flex min-w-0 flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground">
+      <Origin row={row} />
+      <span>·</span>
+      <KindTag text={tagOf(row)} />
+      <span className="ml-auto flex items-center gap-1">
+        waited <Waited at={row.at} now={now} />
+      </span>
+    </header>
+  )
+}
+
+const Title = ({ children }: { children: ReactNode }) => (
+  <h2 className="mt-3 text-[17px] leading-7 font-semibold tracking-[-0.01em]">{children}</h2>
+)
+
+/** The rest of a text under its title, in the reading pane's prose rather than a message card's. */
+const Prose = ({ text }: { text: string }) => (
+  // Body's own card padding and 13px give way to the reading pane's prose.
+  <div className="mt-1 [&>div]:px-0 [&>div]:py-0 [&>div]:text-[15px] [&>div]:leading-6">
+    <Body text={text} />
+  </div>
+)
+
+function Dismiss({ itemKey }: { itemKey: string }) {
+  return (
+    <Button
+      className="mt-4"
+      // An action failure no caller handles shows as a notice, from the page's own handler.
+      onClick={() => void api.action(DismissItem, { key: itemKey }).catch(reported)}
+      size="sm"
+      variant="outline"
+    >
+      Dismiss
+    </Button>
+  )
+}
+
+/** The reading pane of an open question: its text, its images, a preview's link and the card that answers it. */
+function QuestionPane({
+  row,
   now,
   phone,
-  onBack,
 }: {
-  item: Message
+  row: Extract<Row, { kind: 'question' }>
   now: number
   phone: boolean
-  onBack: () => void
 }) {
+  const { message } = row
   const openBranch = useOpenBranch()
-  const { title, body } = lead(item.text)
-  const preview = previewUrl(item.text)
-  const top = (
+  const { title, body } = lead(message.text)
+  const preview = previewUrl(message.text)
+  return (
     <>
-      <header className="flex min-w-0 flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground">
-        <Asker id={item.from} />
-        <span>·</span>
-        <KindTag text={item.text} />
-        <span className="ml-auto flex items-center gap-1">
-          waited <Waited at={item.at} now={now} />
-        </span>
-      </header>
-      <h2 className="mt-3 text-[17px] leading-7 font-semibold tracking-[-0.01em]">{title}</h2>
-      {body && (
-        // Body's own card padding and 13px give way to the reading pane's prose.
-        <div className="mt-1 [&>div]:px-0 [&>div]:py-0 [&>div]:text-[15px] [&>div]:leading-6">
-          <Body text={body} />
-        </div>
-      )}
-      {item.images && typeof item.from === 'number' && (
+      <PaneHeader now={now} row={row} />
+      <Title>{title}</Title>
+      {body && <Prose text={body} />}
+      {message.images && typeof message.from === 'number' && (
         <div className="mt-4 overflow-hidden rounded-lg border border-border/70 bg-card/60 [&>div]:border-t-0">
-          <MessageImages conversation={item.from} entry={item.images.entry} />
+          <MessageImages conversation={message.from} entry={message.images.entry} />
         </div>
       )}
       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -247,30 +316,101 @@ function Reading({
             </a>
           </Button>
         )}
-        {typeof item.from === 'number' && (
+        {typeof message.from === 'number' && (
           <Button
             className="text-muted-foreground"
-            onClick={() => openBranch(item)}
+            onClick={() => openBranch(message.from as number, message.id)}
             size="sm"
             variant="ghost"
           >
             <GitBranchIcon className="size-3.5" />
-            Open in branch #{item.from}
+            Open in branch #{message.from}
+          </Button>
+        )}
+      </div>
+      {/* The card takes the desktop keys here, whatever conversation is shown behind the Inbox; keyed by message so a
+          new item starts with a fresh draft. */}
+      <div className="mt-6 overflow-hidden rounded-lg border border-border/70 bg-card/60">
+        <MessageQuestions key={message.id} keys={!phone} message={message} />
+      </div>
+    </>
+  )
+}
+
+/** The reading pane of a server item: a notice's text, or a failed run's error, with Dismiss. */
+function ServerPane({
+  row,
+  now,
+}: {
+  row: Extract<Row, { kind: 'notice' | 'failure' }>
+  now: number
+}) {
+  const openBranch = useOpenBranch()
+  const { title, body } = lead(row.item.text)
+  return (
+    <>
+      <PaneHeader now={now} row={row} />
+      <Title>{title}</Title>
+      {row.kind === 'notice' ? (
+        body && <Prose text={body} />
+      ) : (
+        <p className="mt-2 text-[15px] leading-6 text-destructive">{row.item.error}</p>
+      )}
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <Dismiss itemKey={row.item.key} />
+        {row.kind === 'failure' && (
+          <Button
+            className="text-muted-foreground"
+            onClick={() => openBranch(row.item.conversation)}
+            size="sm"
+            variant="ghost"
+          >
+            <GitBranchIcon className="size-3.5" />
+            Open in branch #{row.item.conversation}
           </Button>
         )}
       </div>
     </>
   )
-  // The card takes the desktop keys here, whatever conversation is shown behind the Inbox; keyed by message so a new
-  // item starts with a fresh draft.
-  const answer = (
-    <div className="overflow-hidden rounded-lg border border-border/70 bg-card/60">
-      <MessageQuestions key={item.id} keys={!phone} message={item} />
-    </div>
+}
+
+/** The reading pane of a row another extension provides: its title, its gist and its own pane, which owns its buttons. */
+function ProvidedPane({ item, now }: { item: ProvidedItem; now: number }) {
+  return (
+    <>
+      <PaneHeader
+        now={now}
+        row={{ kind: 'provided', key: `provided:${item.key}`, at: item.at, item }}
+      />
+      <Title>{item.title}</Title>
+      {item.gist && <p className="mt-1 text-[15px] leading-6 text-muted-foreground">{item.gist}</p>}
+      <div className="mt-4">{item.pane}</div>
+    </>
   )
+}
+
+function Reading({
+  row,
+  now,
+  phone,
+  onBack,
+}: {
+  row: Row
+  now: number
+  phone: boolean
+  onBack: () => void
+}) {
+  const pane =
+    row.kind === 'question' ? (
+      <QuestionPane now={now} phone={phone} row={row} />
+    ) : row.kind === 'provided' ? (
+      <ProvidedPane item={row.item} now={now} />
+    ) : (
+      <ServerPane now={now} row={row} />
+    )
   if (phone)
     return (
-      <div className="flex min-h-0 flex-1 flex-col" data-inbox-item={item.id}>
+      <div className="flex min-h-0 flex-1 flex-col" data-inbox-item={row.key}>
         <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border/70 px-2">
           <Button aria-label="Back to the Inbox" onClick={onBack} size="icon" variant="ghost">
             <ArrowLeftIcon className="size-4" />
@@ -279,17 +419,13 @@ function Reading({
           <PhonePaletteButton className="ml-auto" />
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          {top}
-          <div className="mt-5">{answer}</div>
+          {pane}
         </div>
       </div>
     )
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto" data-inbox-item={item.id}>
-      <div className="mx-auto w-full max-w-[44rem] px-8 pt-8 pb-12">
-        {top}
-        <div className="mt-6">{answer}</div>
-      </div>
+    <div className="min-h-0 flex-1 overflow-y-auto" data-inbox-item={row.key}>
+      <div className="mx-auto w-full max-w-[44rem] px-8 pt-8 pb-12">{pane}</div>
     </div>
   )
 }
@@ -339,43 +475,68 @@ function Zero({ messages, now }: { messages: readonly Message[]; now: number }) 
   )
 }
 
-/** A link's or a push's wish to show one item, held until the surface mounts and reads it. */
-let wanted: number | undefined
-
-function Inbox() {
+function InboxSurface({ provided }: { provided: readonly ProvidedItem[] }) {
   const phone = useViewport() === 'phone'
   const now = useNow(60_000)
-  const { items, messages } = useItems()
   const openBranch = useOpenBranch()
-  // What the user picked, and where it stood: when it leaves (answered), the one now at that place is shown.
-  const [picked, setPicked] = useState<number | null>(() => wanted ?? null)
+  const { messages, rows: all } = useRows(provided)
+  const [view, setView] = useState<InboxView>(() => wanted.view ?? 'all')
+  // What the user picked, and where it stood: when it leaves (answered, dismissed), the one now at that place shows.
+  const [picked, setPicked] = useState<string | null>(() => wanted.row ?? null)
   const [index, setIndex] = useState(0)
-  // On a phone the list comes first; an item opens full screen only once tapped or linked.
-  const [open, setOpen] = useState(() => wanted !== undefined)
+  // A link's row that the log has not delivered yet: the selection must wait for it, not take the first row.
+  const [pending, setPending] = useState<string | undefined>(() => wanted.row)
+  // On a phone the list comes first; a row opens full screen only once tapped or linked.
+  const [open, setOpen] = useState(() => wanted.row !== undefined)
   useEffect(() => {
-    wanted = undefined
+    wanted.row = undefined
+    wanted.view = undefined
   }, [])
-  const selected = selection(items, picked, index)
-  const at = items.findIndex((candidate) => candidate.id === selected)
-  const item = items[at]
-  // Hold on to the item shown, also one that took an answered item's place, so a later change elsewhere in the list
-  // does not move the selection (and drop a half-answered card).
+  const listed = viewRows(all, view)
+  const selected = rowSelection(listed, picked, index)
+  const at = listed.findIndex((row) => row.key === selected)
+  const row = listed[at]
+  // Hold on to the row shown, also one that took a dismissed row's place, so a later change elsewhere in the list does
+  // not move the selection (and drop a half-answered card).
   useEffect(() => {
+    if (pending !== undefined) {
+      if (listed.some((each) => each.key === pending)) setPending(undefined)
+      return
+    }
     if (at >= 0) setIndex(at)
     if (selected !== undefined && selected !== picked) setPicked(selected)
-  }, [at, selected, picked])
-  const select = (id: number) => {
-    setPicked(id)
+  }, [at, selected, picked, pending, listed])
+  const select = (key: string) => {
+    setPicked(key)
     setOpen(true)
   }
-  useEvent('inbox:show', (id) => {
-    wanted = undefined
-    select(id as number)
+  /** **Dismiss all** closes the rows of the shown tab: the server's items at once, and every open question one by one. */
+  const dismissList = (shown: InboxView) => {
+    const alerts = listed.filter((each) => each.kind === 'notice' || each.kind === 'failure')
+    if (shown !== 'questions' && alerts.length)
+      void api
+        .action(DismissAll, {
+          keys: alerts.flatMap((each) =>
+            each.kind === 'notice' || each.kind === 'failure' ? [each.item.key] : [],
+          ),
+        })
+        .catch(reported)
+    if (shown === 'alerts') return
+    for (const each of listed)
+      if (each.kind === 'question')
+        void api.action(DismissAction, { messageId: each.message.id }).catch(reported)
+  }
+  useEvent('inbox:show', (message) => {
+    wanted.row = undefined
+    setView((shown) => (shown === 'alerts' ? 'all' : shown))
+    select(`question:${message as number}`)
   })
+  useEvent('inbox:view', (value) => setView(value as InboxView))
 
-  // j/k move the selection, ⇧O opens the branch; the answer card keeps 1–9, letters and Enter.
-  const keys = useRef({ items, at, item, openBranch })
-  keys.current = { items, at, item, openBranch }
+  // j/k move the selection, ⇧D dismisses a notice or a failed run, ⇧O opens its branch; the answer card keeps 1–9,
+  // letters and Enter.
+  const keys = useRef({ listed, at, row, openBranch })
+  keys.current = { listed, at, row, openBranch }
   useEffect(() => {
     if (phone) return undefined
     const key = (event: KeyboardEvent) => {
@@ -394,14 +555,31 @@ function Inbox() {
       )
         return
       const current = keys.current
-      if (event.key === 'O' && current.item) {
+      if (event.key === 'D' && current.row) {
+        // A question keeps its own card and a provided row its own buttons: only a server item is dismissed here.
+        if (current.row.kind !== 'notice' && current.row.kind !== 'failure') return
         event.preventDefault()
-        current.openBranch(current.item)
-      } else if ((event.key === 'j' || event.key === 'k') && current.items.length) {
+        void api.action(DismissItem, { key: current.row.item.key }).catch(reported)
+      } else if (event.key === 'O' && current.row) {
+        const conversation =
+          current.row.kind === 'question'
+            ? current.row.message.from
+            : current.row.kind === 'failure'
+              ? current.row.item.conversation
+              : current.row.kind === 'provided'
+                ? current.row.item.conversation
+                : undefined
+        if (typeof conversation !== 'number') return
+        event.preventDefault()
+        current.openBranch(
+          conversation,
+          current.row.kind === 'question' ? current.row.message.id : undefined,
+        )
+      } else if ((event.key === 'j' || event.key === 'k') && current.listed.length) {
         event.preventDefault()
         const step = event.key === 'j' ? 1 : -1
-        const next = Math.max(0, Math.min(current.items.length - 1, current.at + step))
-        setPicked(current.items[next].id)
+        const next = Math.max(0, Math.min(current.listed.length - 1, current.at + step))
+        setPicked(current.listed[next].key)
       }
     }
     // Capture: a choice letter j or k on the card stays j/k here, the Inbox's own navigation.
@@ -409,37 +587,54 @@ function Inbox() {
     return () => window.removeEventListener('keydown', key, true)
   }, [phone])
 
+  const counts = {
+    all: all.length,
+    questions: questionsOnly(all).length,
+    alerts: alertsOnly(all).length,
+  }
   const title = (
     <span className="flex shrink-0 items-center gap-2 text-[13px] font-medium">
       <InboxIcon className="size-4 text-muted-foreground" />
       Inbox
-      {items.length > 0 && (
-        <span className={cn('font-mono text-[11px]', amber)}>{items.length}</span>
+      {counts[view] > 0 && (
+        <span className={cn('font-mono text-[11px]', amber)}>{counts[view]}</span>
       )}
     </span>
   )
-  // Keyed by message: each item starts fresh, its images included.
-  const reading = item && (
-    <Reading item={item} key={item.id} now={now} onBack={() => setOpen(false)} phone={phone} />
+  // Keyed by row: each item starts fresh, its images included.
+  const reading = row && (
+    <Reading key={row.key} now={now} onBack={() => setOpen(false)} phone={phone} row={row} />
+  )
+  const list = (
+    <List
+      counts={counts}
+      dismissible={listed.filter((each) => each.kind !== 'provided').length}
+      onDismissAll={() => dismissList(view)}
+      now={now}
+      onSelect={select}
+      onView={setView}
+      phone={phone}
+      rows={listed}
+      selected={selected}
+      view={view}
+    />
   )
   return (
     <div className="flex min-h-0 flex-1">
       <Sidebar />
       <main className="flex min-w-0 flex-1 flex-col">
-        {!(phone && open && item) && <Header>{title}</Header>}
-        {!items.length ? (
+        {!(phone && open && row) && <Header>{title}</Header>}
+        {!all.length ? (
           <Zero messages={messages} now={now} />
         ) : phone ? (
-          open && item ? (
+          open && row ? (
             reading
           ) : (
-            <List items={items} now={now} onSelect={select} phone selected={undefined} />
+            list
           )
         ) : (
           <div className="flex min-h-0 flex-1">
-            <div className="flex w-[24rem] shrink-0 flex-col border-r border-border/70">
-              <List items={items} now={now} onSelect={select} phone={false} selected={selected} />
-            </div>
+            <div className="flex w-[24rem] shrink-0 flex-col border-r border-border/70">{list}</div>
             {reading}
           </div>
         )}
@@ -448,10 +643,19 @@ function Inbox() {
   )
 }
 
+/** Rows another extension provides are gathered first: the list, the counts and the reading pane are one list. */
+function Inbox() {
+  return (
+    <AllProvided input={null} point={ProvidedItems}>
+      {(isolated) => <InboxSurface provided={isolated.flat()} />}
+    </AllProvided>
+  )
+}
+
 /** Shows the Inbox at `message`: a mounted Inbox selects it, else the one about to mount starts there. */
 function show(message: number | undefined, showSurface: (id: string) => void) {
   if (message !== undefined) {
-    wanted = message
+    wanted.row = `question:${message}`
     events.emit('inbox:show', message)
   }
   showSurface(SURFACE)
@@ -475,40 +679,30 @@ function InboxLink() {
   return null
 }
 
-/** The sidebar row under @ultimate's: amber with the count and the oldest wait while anything waits on the user. */
-function useInboxRow(): ReactNode {
+/**
+ * The sidebar row under @ultimate's counts every open row: the questions, the notices, the failed runs and every
+ * provided one.
+ */
+function InboxSidebarRow({ provided }: { provided: readonly ProvidedItem[] }) {
   const actions = useUltimate()
   const now = useNow(60_000)
-  const { items } = useItems()
-  const active = actions.surface === SURFACE
-  const oldest = items[0]
+  const { rows: all } = useRows(provided)
   return (
-    <button
-      aria-current={active ? 'true' : undefined}
-      className={cn(
-        'mx-2 flex w-[calc(100%-1rem)] cursor-pointer items-center gap-1.5 rounded-md py-1.5 pr-2 pl-9 text-left outline-none hover:bg-sidebar-accent/50 focus-visible:ring-1 focus-visible:ring-ring',
-        active && 'bg-sidebar-accent',
-      )}
-      data-inbox-sidebar
+    <InboxSidebarLabel
+      active={actions.surface === SURFACE}
+      count={all.length}
+      now={now}
+      oldest={oldestWait(all)}
       onClick={() => actions.showSurface(SURFACE)}
-      type="button"
-    >
-      <InboxIcon className={cn('size-3 shrink-0', oldest ? amber : 'text-muted-foreground')} />
-      <span
-        className={cn(
-          'min-w-0 flex-1 truncate font-mono text-[10.5px]',
-          oldest ? amber : 'text-foreground/70',
-        )}
-      >
-        Inbox{oldest && ` · ${items.length}`}
-      </span>
-      {oldest && (
-        <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
-          oldest {formatAgo(oldest.at, now)}
-        </span>
-      )}
-      <ChevronRightIcon className="size-3 shrink-0 text-muted-foreground/60" />
-    </button>
+    />
+  )
+}
+
+function useInboxRow(): ReactNode {
+  return (
+    <AllProvided input={null} point={ProvidedItems}>
+      {(isolated) => <InboxSidebarRow provided={isolated.flat()} />}
+    </AllProvided>
   )
 }
 
@@ -526,6 +720,11 @@ export default defineWebExtension({
   ],
   commands: [
     { id: 'inbox.open', title: 'Open Inbox', run: (context) => context.showSurface(SURFACE) },
+    {
+      id: 'inbox.questions',
+      title: 'Show open questions',
+      run: (context) => showQuestions(context.showSurface),
+    },
   ],
   provides: [provide(UnderUltimate, useInboxRow)],
 })

@@ -91,7 +91,7 @@ cd ~/Projects/app && ultimate  # or Ultimate on one of your projects
 ```
 
 - **First start** on a machine shows Get ready: log in to a provider and choose a model. Continue saves the model and
-  thinking level as the default, and with the coding workflow on (the default) opens @ultimate's conversation, empty,
+  thinking level as the default, and with the standing coordinator on (the default) opens @ultimate's conversation, empty,
   with focus in its composer. Nothing follows it: no tour and no setup cards, so @ultimate reads your project when you
   first type in it and records one `project-overview` memory. A page opens the latest ordinary conversation, or the
   empty new-chat screen when there is none.

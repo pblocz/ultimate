@@ -26,7 +26,7 @@ import { git } from 'ultimate-project-git-support/run'
 import { setup } from '../../setup.ts'
 import type { LanderEntry, LanderStep, WorkspaceIndex } from '../../types.ts'
 import { createLander, landerCheckout, landerPath } from '../../lander.ts'
-import { Branches, CheckRan, SubmissionFailed, SubmissionLanded, WorkspacesApi } from '../../api.ts'
+import { CheckRan, SubmissionFailed, SubmissionLanded, WorkspacesApi } from '../../api.ts'
 import type { LandingGateContext, LandingGateVerdict } from '../../api.ts'
 import lineage, { forkBranch, leaveNote } from '@ultimate/ext/lineage/server.ts'
 import { Branch, LineageApi } from '@ultimate/ext/lineage/api.ts'
@@ -45,7 +45,7 @@ import { setAutomaticSummaries, Summaries } from '@ultimate/ext/conversations/su
 import { setStanding } from '@ultimate/ext/conversations/server.ts'
 import self from '@ultimate/ext/self/server.ts'
 import messagesExtension from '@ultimate/ext/messages/server.ts'
-import codingWorkflow from '@ultimate/ext/coding-workflow/server.ts'
+import supercoordinator from '@ultimate/ext/supercoordinator/server.ts'
 import { Messages, MessagesApi } from '@ultimate/ext/messages/api.ts'
 import { Started } from '@ultimate/ext/messages/api.ts'
 import promptExtension, { order as promptOrder } from '@ultimate/ext/prompt/server.ts'
@@ -182,7 +182,7 @@ async function fixture(
   const service = workspaces(host)
   if (messagesEnabled) {
     prepared.registry.install(messagesExtension(host))
-    prepared.registry.install(codingWorkflow(host))
+    prepared.registry.install(supercoordinator(host))
     prepared.registry.install(lineage(host))
   }
   prepared.registry.install(workspaceExtension(host))
@@ -1713,7 +1713,7 @@ it.concurrent.each(['live', 'stopped', 'expired', 'reopened'] as const)(
     const index = async () =>
       (await f.opened.harness.snapshot(Workspaces, ROOT_CONVERSATION_ID, context))!
     const submitting = () =>
-      f.opened.harness.commit((tx) => f.host.need(Branches).submitting(tx, id), context)
+      f.opened.harness.commit((tx) => f.host.need(LineageApi).working(tx, id), context)
     let submission: string
     try {
       await reached.promise

@@ -19,7 +19,7 @@ import type { Submodule } from 'ultimate-project-git-support/submodules'
 import { needsRestart as restartNeeded } from '@ultimate/lib/layers.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { ConversationsApi } from '@ultimate/ext/conversations/api.ts'
-import { Branches } from './api.ts'
+import { Started } from '@ultimate/ext/messages/api.ts'
 import { Submitted } from './parked.ts'
 import type { SubmitWait } from './parked.ts'
 import { WorkspacesDoc } from './refs.ts'
@@ -221,6 +221,15 @@ async function registeredCheckout(workspace: WorkspaceIndex['items'][string]) {
     .split('\n\n')
     .some((entry) => entry.split('\n').includes(`worktree ${workspace.path}`))
 }
+/** The conversation recorded as branch `id`'s starter in `Started`, which hears its landing. */
+export async function starterOf(
+  host: Pick<ExtensionHost, 'harness'>,
+  id: ConversationId,
+  context: Context,
+) {
+  return (await host.harness().snapshot(Started, id, context))?.by
+}
+
 export function workspaces(host: Host) {
   const queues = host.resource('workspaces.land', () => new Map<string, Promise<unknown>>())
   /** Runs writes to one source checkout one at a time, across synchronous landing and the lander. */
@@ -246,7 +255,8 @@ export function workspaces(host: Host) {
   const settingsFor = async (source: string) => (await repositoryOf(host, source)).settings
   const Lander = createLander(host, Workspaces, serial, {
     repository: (source) => landingRepository(host, source),
-    starter: async (id, context) => host.want(Branches)?.starter(id, context),
+    // The starter is the `Started` document's, so a recorded starter hears its landing without `lineage`.
+    starter: (id, context) => starterOf(host, id, context),
     conclude: (tx, id, beforeWrite) =>
       host.need(ConversationsApi).concludeIn(tx, [id], { beforeWrite }),
     stop: (id, options, ctx) => host.need(ConversationsApi).stopConcluded([id], options, ctx),

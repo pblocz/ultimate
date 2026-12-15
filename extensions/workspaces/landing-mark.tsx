@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
 import { useExtensionUiState, useStore, useViewport } from '@/sdk'
 import type { LandingMarkState } from '@/sdk'
-import { useWorkspaceIndex } from '@ultimate/ext/workspaces/ui.tsx'
-import type { WorkspaceIndex } from '@ultimate/ext/workspaces/types.ts'
+import { useWorkspaceIndex } from './data.tsx'
+import type { WorkspaceIndex } from './types.ts'
 
 /** When the newest landing the index keeps happened, in ms; 0 while it keeps none. */
 export const newestLandedAt = (results: WorkspaceIndex['results']) =>

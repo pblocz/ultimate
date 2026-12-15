@@ -90,7 +90,8 @@ anything is written. The mode names the folder when it is not the project root: 
 `in the shared folder src: <reason>`.
 
 `lineage` does not need `workspaces`: a shared branch has no `workspace` tool, no submit step and no landing, and
-finishes with `conclude`. Without it, `workspaces.branches`' `submitting` answers `false`.
+finishes with `conclude`. Without a provider of `lineage.branch-work`, `LineageApi.working` sees no submission and
+`LineageApi.queued` answers no ids.
 
 ### Branch settings
 
@@ -201,6 +202,11 @@ date. It never writes memory. It lists the add, update and delete ops, each with
 - `remember(ops, ctx, now?)`: one memory batch, written in conversation 1; `memoriesOf(ctx)` reads the project memory.
 - `landingMemory({ submission, from, at, note }, tx)`: inside the caller's transaction, one background task that
   distils the landing into the project memory, once per `submission`.
+- `working(tx, id)`: whether the conversation works: a live run, queued input, a pending subagent reporter, a waking
+  `notify` task, a busy subagent, or a submission the lander holds (from `lineage.branch-work`, filled by
+  `workspaces`).
+- `queued(tx)`: the conversations with a submission in the lander queue, in queue order; empty without a provider of
+  `lineage.branch-work`.
 
 The forking commit emits `lineage.branched` `{ id, from, at, intent, title? }` (`Branched` in `api.ts`).
 
@@ -218,9 +224,24 @@ for the two question events: `messages` calls it with each message it admits, ex
 
 ## UI
 
-The user talks to @ultimate in its own conversation (its row in the coding workflow's project tree; on phones, the
-top-bar button); it reads the project memory and starts coordinator branches. A branch's header and System lanes
-label it `branch · coordinator`. There is no manual creation page.
+`lineage` owns the browser project tree and Branch mode. Its web facet registers the `sidebar` slot at order 100
+(`sidebar.tsx`), the `composer.toolbar` folder picker at order -1 (`branchmode.tsx`) and the `Seen` overlay. It
+provides `ultimate.composerModes`, the model target point (`models.target`) and `sidebar.unlisted` for conversation 1.
+
+The tree draws the project bar, the Agents group shell and other standing-agent rows, In flight, subagent rows,
+Earlier and Concluded, the summary line and `Seen`. It declares three web points:
+
+- `lineage.ultimate-row`: @ultimate's row; `supercoordinator` fills it. The tree keeps drawing the
+  `sidebar.under-ultimate` rows below it, also when `supercoordinator` is disabled.
+- `lineage.lander-row`: a lander's row and its Landed fold; `workspaces` fills it. Without a provider the tree draws
+  the generic standing row for a lander.
+- `lineage.branch-row`: the worktree state of branch rows: the isolate badge, the commits and edits line, the
+  `submitted` and `landing` state, the pending check, and the Workspace details and Review changes items;
+  `workspaces` fills it. Without a provider branches show no worktree state.
+
+The facet also keeps the Memory surface and its header point. The user talks to @ultimate in its own conversation
+(its row in the project tree; on phones, the top-bar button); it reads the project memory and starts coordinator
+branches. A branch's header and System lanes label it `branch · coordinator`. There is no manual creation page.
 
 The conversation that a branch forked from shows the start as a quiet divider, `Branched → #<branch>`, which opens
 the branch. It renders the `lineage.branched` entry and is never a model message. A received note, a finished

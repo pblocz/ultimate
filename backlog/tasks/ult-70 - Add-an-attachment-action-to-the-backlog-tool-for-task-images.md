@@ -1,10 +1,10 @@
 ---
 id: ULT-70
 title: Add an attachment action to the backlog tool for task images
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-08T21:32:05Z'
-updated_date: '2026-12-14T00:34:53Z'
+updated_date: '2026-12-15T04:35:13Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -199,4 +199,201 @@ Too much:
 3. A fixed count of one test per criterion. Fixed: each check reads "a fast test", which may share a fixture or a run.
 
 Documentation check: the lasting decision is that an image enters the ledger through the tool's `attach` action, never by hand. It lands in the extension README, the ledger skill, the refine-task skill references and `/workspace/AGENTS.md`, each in the Files list with a criterion. No page under `src/docs/` describes the backlog tool's write surface, so no design document is missing. No milestone or dependency change.
+
+## Implementation, #231993
+
+Commits: src `7c06ee72e` (extensions/backlog: server.ts, test/server.test.ts, README.md, skills/ledger/SKILL.md, skills/refine-task/references/ledger-write.md, skills/refine-task/references/visuals.md); parent `1ed8abdc` (data/agents/server/workspace/AGENTS.md, data/shared/skills/refine-task/references/ledger-write.md, data/shared/skills/refine-task/references/visuals.md, and the src pointer).
+
+Files list note: the parent commit changes the `src` submodule pointer to `7c06ee72e`, which holds the files listed under `extensions/backlog/`.
+
+Failing run (before the code, with the new tests): `pnpm test --run extensions/backlog/test/server.test.ts -t "Backlog attachments"` at 22:56:50 on src base `aad5ff9de`: 14 failed. Each action fell through to edit ("An edit needs one of title, ...") and the help held no attach, detach or replace.
+Passing run: `pnpm test --run extensions/backlog/` at 01:20:19: 141 passed in 8 files; `extensions/backlog/test/server.test.ts` 69 passed (47 base tests plus 22 new).
+Checks: `pnpm exec vp check --no-fmt extensions/backlog` passed; `pnpm exec vp lint extensions/backlog/server.ts extensions/backlog/test/server.test.ts` passed.
+Mutation: `pnpm test:mutation --mutate extensions/backlog/server.ts:2-3,622-622,687-687,698-698,722-861,978-985,989-989,1009-1009,1012-1012,1035-1046,1082-1090 --testFiles extensions/backlog/test/server.test.ts --ignoreStatic --force` (ranges from `git diff -U0 aad5ff9de` without test files): 165 mutants, 155 killed, 10 timeout, 0 survived, 0 no coverage, 0 errors. Triage of the 10 timeouts: all are on the tool description, the parameter descriptions and the action dispatch condition (server.ts:1009-1045, 1082). The report lists the slow full-server test "records the task it checked and emits it with the branch, through lineage" (#68) among their covering tests; the fast help test and the action tests assert those values; each timed-out mutant run took about 39 s. Cause: the slow test under load, not the mutant. `--force` was used because the incremental report held results from earlier development ranges and one ENOSPC error.
+
+Acceptance criteria. Test file is `extensions/backlog/test/server.test.ts`, suite `Backlog attachments` unless named; all ran at src `7c06ee72e`.
+1. `attaches a file from a linked worktree into the main checkout and leaves a pending change alone`: runs from a linked worktree on a temporary git checkout with a scripted CLI and one pending ledger change (work-9); asserts stored bytes, HEAD moved, subject `Ledger: attach WORK-1.2 - c203710-board.png`, commit name-only one path, pending change still uncommitted, worktree clean, answer ends `Link: ../assets/WORK-1.2/c203710-board.png`. Pass.
+2. `keeps the case of an existing assets folder and takes the given name` and `takes the folder whose name matches the task ID ignoring case, not another folder or a file`: `name: 'board.png'` over `c203710-board.png` lands in `assets/work-1.2/board.png`, `readdir assets` is `['work-1.2']`, link `../assets/work-1.2/board.png`. Pass.
+3. `answers attach and replace with the link relative to the ledger tasks folder`: both answers hold `../assets/work-1.2/board.png`, and the file reads through `join(dir, 'tasks', '../assets/work-1.2/board.png')`. Pass.
+4. `refuses attach of an existing name, and detach or replace of a missing one`: asserts each message (`Task WORK-1.2 already has the file assets/work-1.2/board.png. Use replace to change it.`, `Task WORK-1.2 has no file assets/work-1.2/missing.png.`), bytes `Old.\n` kept, HEAD unmoved, status clean. Pass.
+5. `detaches a file and commits only the deletion`: answer exact without `Link:`, file ENOENT, other file kept, `git ls-files` empty for the path, commit name-status one `D` path, subject `Ledger: detach WORK-1.2 - board.png`. Pass.
+6. `replaces an existing file by its default name and commits the new bytes`: folder holds one file with `New.\n`, subject `Ledger: replace WORK-1.2 - board.png`, commit one path, link. Pass.
+7. `refuses a replace with the same bytes and changes nothing`; `refuses to change a file that has an uncommitted change` (replace and detach); `refuses to attach over a file that git reports as deleted but not committed`; `puts the file back when git cannot commit a replace`; `puts the file back when git cannot commit a detach`; `removes a new file and its folder when git cannot commit an attach`; `keeps an existing assets folder and its files when git cannot commit an attach`; `changes nothing when git does not see the attachment change`. Each asserts the message names the reason, the assets folder state and HEAD unmoved. Pass.
+8. `refuses every attachment operation for an unknown task and for an archived task`: all three operations against both states, messages `Task WORK-9 is not in the ledger.` and `Task WORK-1.3 is archived.`, no assets folder, HEAD unmoved, clean; also `reports a CLI failure that is not a missing task` and `keeps the cause of a missing task on the error`. Pass.
+9. `refuses an attachment name with a path separator or ".." and writes nothing outside the ledger`: names `../keep.png`, `folder/board.png`, `folder\\board.png`, `..`, `a..b`, `bad\0name.png` for attach and `../keep.png` for detach and replace; message asserted; the folder outside the checkout keeps `keep.png`; no assets folder; HEAD unmoved. Pass.
+10. `names attach, detach and replace with their fields in the tool help`: description holds `attach {id, file, name?}`, `detach {id, name}`, `replace {id, file, name?}`; action enum holds the three; id, file and name properties hold descriptions; `needs file for attach and replace, and name for detach`; every action runs through the tool in the other tests. Pass.
+11. Read `extensions/backlog/README.md` and `extensions/backlog/skills/ledger/SKILL.md` at `7c06ee72e`: each names `attach`, `detach`, `replace`, `assets/<task id>/` and the relative link `../assets/<task id>/<name>`; the skill's image step names `attach`; the README separates a CLI task write from an attachment file write. Pass.
+12. Read `data/agents/server/workspace/AGENTS.md`, `data/shared/skills/refine-task/references/ledger-write.md`, `data/shared/skills/refine-task/references/visuals.md` at parent `1ed8abdc`, and `extensions/backlog/skills/refine-task/references/ledger-write.md` and `visuals.md` at `7c06ee72e`: each names `attach`; none tells an agent to copy a file by hand. These are the branch worktree paths of the `/repo/data/...` paths, which the branch lands into `/repo`. Pass.
+13. Existing test `writes a task created in a linked worktree into the main checkout, committed on its branch`: passes on the branch (part of the 69 passing tests) and on base `aad5ff9de` in a detached worktree (`vitest run extensions/backlog/test/server.test.ts -t "writes a task created in a linked worktree"`: 1 passed of 47 in the file). Pass.
+14. Review: pending.
+
+Drift from the plan:
+- The shared write path's no-change error reads `The write produced no change to commit.` (it was `The task edit produced no change to commit.`); attachments use the same path. Covered by `changes nothing when git does not see the attachment change`.
+- `WriteRequest.run` receives the checkout path too, so an attachment checks the target's pending git change inside the write queue.
+- The attachment rollback runs in `attachmentWrite`'s catch, outside the write queue, as `recordAudit`'s restore does; the plan named that restore.
+- The parent overlay README `data/shared/skills/refine-task/README.md` still records the copy's changes without the two edited reference files. It is not in the Files list, so this branch leaves it.
+
+## Review follow-up evidence, #231993
+
+The review (#238026) of parent `459213ab..1ed8abdc` and src `aad5ff9de..7c06ee72e` returned NEEDS CHANGES. The fixes are parent `04d291c2` and src `bc1f77349`. The evidence below replaces the earlier counts.
+
+Failing run for each final test: the final `extensions/backlog/test/server.test.ts` on base `aad5ff9de` in a detached worktree of the src repository: 30 of 30 tests in `Backlog attachments` fail. Each fails because the action falls through to edit ("An edit needs one of title, description, type, priority, milestone, status, assignee, notes, plan, labels, deps, acceptanceCriteria or parent") or, for the help test, because the description holds no `attach {id, file, name?}`. The failing assertion of each test is the assertion its criterion names: the stored bytes, the commit path, the message, the link, or the help text. The existing linked-worktree create test passes on the base revision with the final test file (1 passed of 79 in the file), which is criterion 13.
+Passing run: `pnpm test --run extensions/backlog/` at 02:31:34: 151 passed in 8 files; `extensions/backlog/test/server.test.ts` 79 passed.
+Checks: `pnpm exec vp check --no-fmt extensions/backlog` passed; `pnpm exec vp lint extensions/backlog/server.ts extensions/backlog/test/server.test.ts` passed.
+Mutation: `pnpm test:mutation --mutate extensions/backlog/server.ts:2-3,622-622,628-629,634-636,639-643,694-700,711-714,725-732,734-734,745-932,1049-1056,1060-1060,1080-1080,1083-1083,1106-1117,1153-1161 --testFiles extensions/backlog/test/server.test.ts --ignoreStatic` (fresh report, ranges from `git diff -U0 aad5ff9de` without test files): 265 mutants, 264 killed, 0 survived, 0 no coverage, 0 errors, 0 timeout, 1 ignored static mutant. The ignored static mutant is the `attachmentLink` arrow at `server.ts:812`; `answers attach and replace with the link relative to the ledger tasks folder` and `encodes a name with a space or a hash in the link it returns` assert its value.
+
+What the fixes changed for the criteria:
+- Criterion 3: the link keeps the plain relative path for a simple name and percent-encodes a space or a `#`; `encodes a name with a space or a hash in the link it returns` reads the stored file through `decodeURIComponent` of the returned link from the tasks folder.
+- Criterion 7: restoration now runs inside the write queue, removes only the folders the call made, keeps a detached file's mode, and ignores an aborted signal for its git reset. The same three cases of the criterion plus a write the folder refuses, a write git does not see, and a task write whose commit fails are covered.
+- Criterion 9: the tool reads the ledger root and the task folder without following a link, refuses a linked assets folder, a linked target and a non-regular target, and creates a new file with an exclusive write. `refuses a linked assets folder and a linked target file` and `reports a write that the folder refuses and changes nothing` cover the cases.
+- Criterion 10: the default name from the source is validated, `.` is refused, and a name or source path that starts with a hyphen is allowed. `needs file for attach and replace, and name for detach` and `takes a source path and a name that start with a hyphen` cover the cases.
+- Criterion 12: the workspace rule and the shared refine-task references are unchanged from parent `1ed8abdc`; the read-back of all five files still holds.
+
+Review findings and their fixes: recorded in the Review section below.
+
+## Second review round evidence, #231993
+
+The follow-up review (#238026) of parent `1ed8abdc..04d291c2` and src `7c06ee72e..bc1f77349` returned NEEDS CHANGES. The fixes are parent `b38752a0` and src `9d71fbbca`.
+
+Failing runs for the hardening tests: the final `extensions/backlog/test/server.test.ts` on the reviewed tip `7c06ee72e` in a detached worktree: 12 of 35 tests in `Backlog attachments` fail, each with the assertion its criterion names: `takes a source path and a name that start with a hyphen, and a name of only spaces` (file must not start with "-"), `encodes a name with a space, a hash or a parenthesis in the link it returns` (no encoded link), `refuses attach of an existing name...` (no EEXIST cause), `refuses a linked assets folder and a linked target file` (write proceeds), `refuses a linked task folder` (promise resolves), `keeps a committed file when the commit ID lookup fails` (file removed), `keeps the permissions of a file that a failed detach puts back` (420 instead of 493), `keeps the folders that it did not make...` (folder removed), `refuses a literal wildcard name only against its own path` (wildcard matched the pending sibling), `reports a missing CLI instead of a missing task` (task message), `changes nothing when git does not see the attachment change` (other message), `needs file for attach and replace, and name for detach` (dot name accepted). 23 of 35 pass there. On base `aad5ff9de` all 35 fail because the actions do not exist. The existing linked-worktree create test passes on base `aad5ff9de` (1 passed of 88 in the file).
+Passing run: `pnpm test --run extensions/backlog/` at 02:49:49: 160 passed in 8 files; `extensions/backlog/test/server.test.ts` 88 passed.
+Checks: `pnpm exec vp check --no-fmt extensions/backlog` passed; `pnpm exec vp lint extensions/backlog/server.ts extensions/backlog/test/server.test.ts` passed.
+Mutation: `pnpm test:mutation --mutate extensions/backlog/server.ts:2-3,622-622,628-629,634-636,639-643,694-694,696-736,738-739,744-939,1056-1063,1067-1067,1087-1087,1090-1090,1113-1124,1160-1168 --testFiles extensions/backlog/test/server.test.ts --ignoreStatic` (fresh report, ranges from `git diff -U0 aad5ff9de` without test files): 318 mutants, 314 killed, 0 survived, 0 no coverage, 0 errors, 0 timeout, 4 ignored. The ignored mutants are the stdout fallback string literals at `server.ts:699` (disabled with the reason that an output-less run's subject ignores the text) and the static arrows `linkSegment` and `attachmentLink` at `server.ts:816` and `820`; `answers attach and replace with the link relative to the ledger tasks folder` and `encodes a name with a space, a hash or a parenthesis in the link it returns` assert their values.
+
+Second-round findings and their fixes:
+- P1 linked task folder: `attachmentFolder` now also refuses a symbolic link whose name matches the task ID ignoring case, before any write. Test: `refuses a linked task folder`. `ignores a linked entry that is not the task folder` shows an unrelated link does not stop the attach.
+- P1 restore around every pre-commit step: `write` wraps the run, the status check after it, the no-change check, the git add and the commit in one handler that calls `restore` inside the serial queue; a commit that succeeded is not undone by the later `rev-parse`; a git add failure keeps its own error. Tests: `puts the file back when git status fails after the write`, `puts the file back when git staging fails`, `keeps a committed file when the commit ID lookup fails`, `reports a git status failure after the write with its own reason`, `reports a git add failure with its own reason`, plus the commit-failure tests.
+- P2 folder cleanup before mkdir: the attach restore is registered before `mkdir`. A failure between creating `assets/` and creating the task folder cannot be produced on this filesystem without a fault injector, because `mkdir` with `recursive` creates both folders in one call; the EACCES test and the commit-failure test show that created folders are removed and pre-existing ones are kept.
+- P2 parentheses: `linkSegment` encodes `(` and `)` as well as the characters `encodeURIComponent` handles. Test: `encodes a name with a space, a hash or a parenthesis in the link it returns`.
+- P2 test evidence: the failing runs above record the 12 hardening tests on the reviewed tip and all 35 on the base; the same tests pass on the new tip (88 in the file, 160 in the folder).
+- P3 real git in the argument tests: no change.
+- Scope decisions: the `src` pointer stays, as the project rules require the parent branch to record the src tip; the tool rejects only an empty name or source path, so a name of spaces is accepted; the task-write no-change error is unchanged; a git add failure keeps its own error.
+
+Review findings and their fixes: recorded in the Review section below.
+
+## Third review round evidence, #231993
+
+The second follow-up review (#238026) of parent `04d291c2..b38752a0` and src `bc1f77349..9d71fbbca` returned NEEDS CHANGES. The fixes are parent `af536c09` and src `ecd21c087`.
+
+Failing runs with the final `extensions/backlog/test/server.test.ts` in detached worktrees:
+- On `bc1f77349`: 5 of 37 `Backlog attachments` tests fail: `takes a source path and a name that start with a hyphen, and a name of only spaces`, `encodes a name with a space, a hash or a parenthesis in the link it returns`, `refuses a linked task folder`, `puts the file back when git status fails after the write` (the corrected test fails there because the file stays after the status failure), and `keeps the commit and the file when git reports an error after it made the commit`. 32 pass.
+- On `7c06ee72e`: 13 of 37 fail (the list above plus `refuses attach of an existing name...`, `refuses a linked assets folder and a linked target file`, `keeps a committed file when the commit ID lookup fails`, `keeps the permissions of a file that a failed detach puts back`, `keeps the folders that it did not make...`, `refuses a literal wildcard name only against its own path`, `reports a missing CLI instead of a missing task`, `changes nothing when git does not see the attachment change`, `needs file for attach and replace, and name for detach`). 24 pass.
+- On base `aad5ff9de`: all 37 fail because the actions do not exist. The existing linked-worktree create test passes on base (1 passed of 92 in the file).
+Passing run on the fixed tip: `pnpm test --run extensions/backlog/` at 03:25:44: 164 passed in 8 files; `extensions/backlog/test/server.test.ts` 92 passed.
+Checks: `pnpm exec vp check --no-fmt extensions/backlog` passed; `pnpm exec vp lint extensions/backlog/server.ts extensions/backlog/test/server.test.ts` passed.
+Mutation: `pnpm test:mutation --mutate extensions/backlog/server.ts:2-3,622-622,628-629,634-636,639-643,672-675,698-699,701-762,764-765,770-964,1081-1088,1092-1092,1112-1112,1115-1115,1138-1149,1185-1193 --testFiles extensions/backlog/test/server.test.ts --ignoreStatic` (fresh report, ranges from `git diff -U0 aad5ff9de` without test files): 363 mutants, 358 killed, 1 timeout, 0 survived, 0 no coverage, 0 errors, 4 ignored. The timed-out mutant is the empty-string check in `attachmentSource` at `server.ts:786` replaced with a literal; applied by hand, the fast test `needs file for attach and replace, and name for detach` fails on it in about one second, so the timeout came from the slow full-server test in its covering list under a loaded machine. The ignored mutants are the disabled stdout fallback StringLiteral at `server.ts:705` and the static arrows `rawRun`, `linkSegment` and `attachmentLink` at `server.ts:673`, `844` and `848`; the tests that assert them are `keeps the commit and the file when git reports an error after it made the commit` and the restore tests for `rawRun`, and `answers attach and replace with the link relative to the ledger tasks folder` and `encodes a name with a space, a hash or a parenthesis in the link it returns` for the link arrows.
+
+Third-round findings and their fixes:
+- P1 commit outcome: `write` records HEAD before the write and, when `git commit` rejects, reads HEAD again through `rawRun` (no caller signal). If HEAD moved, the commit is kept and the file is not put back. Test: `keeps the commit and the file when git reports an error after it made the commit`; `reports the commit failure when git cannot read HEAD after it` covers the failed commit with a failed HEAD read.
+- P2 status test: `puts the file back when git status fails after the write` now fails the third status call (after the write), records the file content seen at that moment, asserts the content was there, and asserts the file is gone afterwards. It fails on `bc1f77349` and passes on the fixed tip.
+- P2 exact path and folders: `changedPaths` lists untracked files individually (`-uall`), the reported path must equal the named file again, and a path that is now a folder is left out of staging. Test: `does not commit files under a folder at the task path`.
+- P2 link beside a real folder: `attachmentFolder` returns the real folder that matches ignoring case before it checks a link, and checks only a non-folder entry when no real folder matches. Test: `uses the real task folder beside a link with another case`.
+- P2 mutation exclusion: the type check and the fallback are on separate lines, and the disable directive sits only on the fallback line, so the StringLiteral mutant of the type check runs again and is killed; only the unobservable fallback is disabled.
+- P3 real git in the argument tests: no change.
+
+## Fourth review round evidence, #231993
+
+The review of the previous tip by #242338 (parent `459213ab..af536c09`, src `aad5ff9de..ecd21c087`) returned NEEDS CHANGES with three P2 findings and P3 notes. The fixes are parent `6c297327` and src `41bb4d3e0`.
+
+Failing runs with the final test file (97 tests in `extensions/backlog/test/server.test.ts`):
+- On the reviewed tip `9d71fbbca` in a detached worktree: 7 of 97 fail, 90 pass. The failures are `writes the first commit in a repository with no commit yet`, `reports a commit failure in a repository with no commit yet`, `keeps the commit and the file when git reports an error after it made the commit`, `keeps the commit when it cannot read its ID after the commit moved HEAD`, `keeps the commit when the caller aborts after it moved HEAD`, `changes nothing when git does not see the attachment change` (message text), and `does not commit files under a folder at the task path`.
+- On base `aad5ff9de`: all 39 tests in `Backlog attachments` fail because the actions do not exist; the existing linked-worktree create test passes on base.
+Passing run on the fixed tip: `pnpm test --run extensions/backlog/` at 04:31:13: 169 passed in 8 files; `extensions/backlog/test/server.test.ts` 97 passed.
+Checks: `pnpm exec vp check --no-fmt extensions/backlog` passed; `pnpm exec vp lint extensions/backlog/server.ts extensions/backlog/test/server.test.ts` passed.
+Mutation: `pnpm test:mutation --mutate extensions/backlog/server.ts:2-3,622-622,628-631,636-638,641-645,674-677,700-705,707-769,771-772,777-972,1089-1096,1100-1100,1120-1120,1123-1123,1146-1157,1193-1201 --testFiles extensions/backlog/test/server.test.ts --ignoreStatic` (fresh run at 04:19:28 over the ranges from `git diff -U0 aad5ff9de` without test files, then the incremental rerun at 04:30:08 after the last test was added; 354 of 369 reused): 369 mutants, 364 killed, 0 survived, 0 no coverage, 0 errors, 0 timeout, 5 ignored. The ignored mutants are the static arrows `rawRun`, `linkSegment` and `attachmentLink` at `server.ts:675`, `851` and `855`, and two disabled StringLiteral mutants at `server.ts:703` (the missing-HEAD sentinel) and `710` (the output-less run stdout fallback). The fresh run's single survivor (`committed = false` at `server.ts:756`) was killed by the new commit-ID lookup test. The earlier timeout was the mutant at `server.ts:786`, column 44, replacing the empty-string comparison `''` in `attachmentSource` with `"Stryker was here!"`; applied by hand, the fast test `needs file for attach and replace, and name for detach` failed on it in about one second, so the timeout came from the slow full-server test under load. The three fresh dry runs at 03:41, 03:48 and 03:57 failed because the slow full-server test exceeded 30 s on a host loaded by other work; the run at 04:19 succeeded with a 28 s dry run.
+
+Fourth-round findings and their fixes:
+- P2 write in a repository with no commit yet: `write` reads HEAD through `.then((sha) => sha.trim(), () => '')` (the sentinel is disabled as its exact text cannot matter). Tests: `writes the first commit in a repository with no commit yet` and `reports a commit failure in a repository with no commit yet`.
+- P2 cleanup ignores the caller signal: tests `puts the file back when the caller aborts during a failed commit` and `keeps the commit when the caller aborts after it moved HEAD` pass an `AbortSignal` that aborts around the commit, and the `exec` mock rejects any git call whose options hold an aborted signal. The first asserts the file and index are restored; the second asserts the commit made before the abort is kept and its ID is read without the signal.
+- P2 test evidence: the runs on `9d71fbbca` above cover every test added in `ecd21c087` and `41bb4d3e0`.
+- P3 commit ID lookup after a kept commit: `committed = true` is set before the short-ID lookup; test `keeps the commit when it cannot read its ID after the commit moved HEAD`.
+- P3 attachment no-change message: `WriteRequest.empty` lets the attachment say `The attachment produced no change to commit.` while task writes keep `The task edit produced no change to commit.` The test `changes nothing when git does not see the attachment change` and the branch-start tests cover both.
+- P3 timeout disposition: recorded with the exact mutant above.
+- P3 restore error masking, undo-before-mkdir test gap and real git in the argument tests: no change (non-blocking).
+
+Decisions in the diff that the reviewer listed, with the reasons:
+- `changedPaths` uses `-uall` and literal pathspecs for every write: untracked files are listed individually so a directory entry cannot hide a descendant, and a wildcard name matches only itself. Existing task-write tests pass unchanged.
+- `write` records HEAD before the write and reports success when a rejected commit moved HEAD for every write: a commit that exists is reported as made, never undone.
+- A path that is now a folder is left out of staging for every write: adding a directory path stages the files under it.
+- Link segments are percent-encoded, including parentheses: the returned path is the relative link for a Markdown note.
+- Names refuse `.`, `\` and NUL and `..` anywhere: it keeps every stored file inside the task's folder.
+- `replace` and `detach` refuse a non-regular target, and an attachment no-change message names the attachment: it keeps a write inside `assets/` and names the reason.
+- The `Stryker disable` directive is limited to two string sentinels whose text is unobservable, each with a stated reason.
+
+## P3 hand checks after the final review
+
+- Test `uses the real task folder beside a link with another case`: the order of readdir decides which entry the old code found, so the test passes on old code when the real folder comes first; recorded as a known non-blocking limit (P3 A).
+- `HEAD` read errors: the empty sentinel treats any failed `git rev-parse HEAD` as no commit yet; recorded as non-blocking (P3 B).
+- On `ecd21c087` with the final test file, both no-commit tests fail with `Command failed: git rev-parse HEAD` (`writes the first commit in a repository with no commit yet` and `reports a commit failure in a repository with no commit yet`).
+- Hand swap of `rawRun` to `source.run` in the cleanup and the HEAD checks: both abort tests fail (`puts the file back when the caller aborts during a failed commit` leaves `AD backlog/assets/work-1.2/board.png`; `keeps the commit when the caller aborts after it moved HEAD` rejects with `git could not commit it`). The source was restored to `rawRun`.
+
+## Review
+
+Review, #238026 (openai-codex/gpt-6.2-sol), range 459213ab..1ed8abdc (src aad5ff9de..7c06ee72e): NEEDS CHANGES
+- [P1] A symbolic link could send a write outside `assets/`: fixed in bc1f77349 (readdir types, regular-file check, exclusive create), extended in 9d71fbbca (assets folder, task folder, real folder wins) and ecd21c087 (folders listed with -uall, folder path left out of staging).
+- [P1] Restoration outside the write queue, cancelled cleanup, `rev-parse` after a commit: fixed in bc1f77349, moved inside the queue in 9d71fbbca, commit outcome checked in ecd21c087, signal-free cleanup proven in 41bb4d3e0.
+- [P2] Restoration state (folders it did not make, detach mode): fixed in bc1f77349 and 9d71fbbca.
+- [P2] Name and path rules (dot, default name, leading hyphen, spaces): fixed in bc1f77349, 9d71fbbca and 41bb4d3e0.
+- [P2] Git wildcard paths: fixed in bc1f77349; folder path handling in ecd21c087.
+- [P2] Markdown link encoding: fixed in bc1f77349; parentheses in 9d71fbbca.
+- [P2] Missing CLI reported as a missing task: fixed in bc1f77349.
+- [P2] Test evidence and mutation timeouts: failing runs recorded on base, 7c06ee72e, bc1f77349, 9d71fbbca and ecd21c087; mutation runs recorded with the one timeout explained at 41bb4d3e0.
+- [P3] Argument tests start real git: no change.
+
+Review follow-up, #238026, range 1ed8abdc..04d291c2 (src 7c06ee72e..bc1f77349): NEEDS CHANGES
+- [P1] Linked task folder accepted: fixed in 9d71fbbca and ecd21c087.
+- [P1] A status failure after the file change left the change; cleanup for git add and commit: fixed in 9d71fbbca and ecd21c087.
+- [P2] Cleanup registered before folder creation: fixed in 9d71fbbca; the fault-injection gap stays P3.
+- [P2] Parentheses in the link: fixed in 9d71fbbca.
+- [P2] Test evidence for the hardening tests: recorded in 9d71fbbca and completed in 41bb4d3e0.
+- [P2] Mutation exclusion too broad: fixed in 9d71fbbca (type check and fallback on separate lines; only the two unobservable string sentinels disabled with reasons).
+
+Review follow-up, #238026, range 04d291c2..b38752a0 (src bc1f77349..9d71fbbca): NEEDS CHANGES
+- [P1] A commit that moved HEAD and then rejected was undone: fixed in ecd21c087 (HEAD compared through rawRun), extended in 41bb4d3e0 (no commit yet, commit-ID lookup failure).
+- [P2] The status-failure test failed before the write: fixed in ecd21c087 (fails the status call after the write and asserts the file was there).
+- [P2] Exact-path check removed and a folder at the named path staged descendants: fixed in ecd21c087.
+- [P2] A link beside a real task folder: fixed in ecd21c087.
+- [P2] Failing-run evidence for the tests added there: recorded on 9d71fbbca in 41bb4d3e0.
+- [P3] `-uall` and literal pathspecs, success reporting for a moved-HEAD rejected commit, folder exclusion: implementation choices recorded above with reasons; they satisfy criteria 1, 7 and 9.
+#238026 hit its model usage limit during the fourth round; review continued in #242338.
+
+Review, #242338 (anthropic/claude-sonnet-5-5), range 459213ab..af536c09 (src aad5ff9de..ecd21c087): NEEDS CHANGES
+- [P2] `git rev-parse HEAD` before every write failed in a repository with no commit yet: fixed in 41bb4d3e0.
+- [P2] No test showed that cleanup ignores the caller signal: fixed in 41bb4d3e0 (two abort tests and a mock that rejects aborted git calls).
+- [P2] Failing-run evidence for the tests added in ecd21c087: fixed in 41bb4d3e0 (run on 9d71fbbca: 7 of 97 fail, each named).
+- [P3] Commit-ID lookup failure after a kept commit: fixed in 41bb4d3e0.
+- [P3] Attachment no-change message: fixed in 41bb4d3e0 (`WriteRequest.empty`).
+- [P3] Timeout mutant named exactly: fixed in 41bb4d3e0.
+- [P3] Restore error masking, undo-before-mkdir test gap, real git in argument tests: no change, non-blocking.
+
+Review follow-up, #242338, range af536c09..6c297327 (src ecd21c087..41bb4d3e0): APPROVED
+- No P0 to P2 findings. P3 A (link-choice test order), B (HEAD read errors treated as no commit yet) and the earlier P3s stay non-blocking. P3 C and D were closed by the runs in the P3 hand checks section above.
+Decisions: the write-path choices listed above (literal and -uall pathspecs, moved-HEAD success, folder exclusion, encoded link, name rules, non-regular target refusal, two Stryker disable directives) stay, because the approved criteria require a safe write that changes nothing on failure, a Markdown link, and no write outside `assets/`.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-15T04:35:13Z
+
+---
+
+Landing audit #243833 checked 6c29732: passed.
+- Criterion 1: met. Src commit 41bb4d3e0 records the passing run at 04:31:13 of `pnpm test --run extensions/backlog/`, 97 passed in `extensions/backlog/test/server.test.ts`, which holds `attaches a file from a linked worktree into the main checkout and leaves a pending change alone`. The test runs from a linked worktree with the scripted CLI and one pending ledger change, and asserts the stored bytes, the moved HEAD, the one-path commit and the pending change.
+- Criterion 2: met. Test `keeps the case of an existing assets folder and takes the given name` gives `name: 'board.png'`, asserts `assets/work-1.2/board.png` holds the bytes and `readdir(assets)` is `['work-1.2']`. It passes in the 04:31:13 run recorded in 41bb4d3e0.
+- Criterion 3: met. Test `answers attach and replace with the link relative to the ledger tasks folder` asserts both answers hold `../assets/work-1.2/board.png` and reads the stored file through `join(dir, 'tasks', '../assets/work-1.2/board.png')`. It passes in the 04:31:13 run recorded in 41bb4d3e0.
+- Criterion 4: met. Test `refuses attach of an existing name, and detach or replace of a missing one` asserts each of the three messages, that the existing file keeps `Old.\n`, that HEAD did not move and that git status is clean. It passes in the 04:31:13 run recorded in 41bb4d3e0.
+- Criterion 5: met. Test `detaches a file and commits only the deletion` asserts the file is gone (ENOENT), absent from `git ls-files`, the commit holds only the `D` path, and the subject is `Ledger: detach WORK-1.2 - board.png`. It passes in the 04:31:13 run recorded in 41bb4d3e0.
+- Criterion 6: met. Test `replaces an existing file by its default name and commits the new bytes` asserts `readdir(folder)` is `['board.png']`, the bytes are `New.\n`, the commit holds that one path and the subject is `Ledger: replace WORK-1.2 - board.png`. It passes in the 04:31:13 run recorded in 41bb4d3e0.
+- Criterion 7: met. Tests `refuses a replace with the same bytes and changes nothing`, `refuses to change a file that has an uncommitted change` and `puts the file back when git cannot commit a replace`, with `puts the file back when git cannot commit a detach`, `removes a new file and its folder when git cannot commit an attach` and `keeps an existing assets folder and its files when git cannot commit an attach`, assert the message, the restored folder state and an unmoved HEAD. All pass in the 04:31:13 run recorded in 41bb4d3e0.
+- Criterion 8: met. Test `refuses every attachment operation for an unknown task and for an archived task` runs attach, detach and replace against WORK-9 and WORK-1.3, asserts `Task WORK-9 is not in the ledger.` and `Task WORK-1.3 is archived.`, and asserts no assets folder, an unmoved HEAD and a clean status. It passes in the 04:31:13 run recorded in 41bb4d3e0.
+- Criterion 9: met. Test `refuses an attachment name with a path separator or ".." and writes nothing outside the ledger` names `../keep.png`, `folder/board.png`, `folder\\board.png`, `..`, `a..b` and `bad\0name.png`, asserts the message, asserts the outside folder keeps `keep.png`, and asserts no assets folder and an unmoved HEAD. It passes in the 04:31:13 run recorded in 41bb4d3e0.
+- Criterion 10: met. Test `names attach, detach and replace with their fields in the tool help` asserts the description holds `attach {id, file, name?}`, `detach {id, name}` and `replace {id, file, name?}`, and the action enum and field descriptions name the three actions. The other tests run each action through the tool. It passes in the 04:31:13 run recorded in 41bb4d3e0.
+- Criterion 11: met. I read `extensions/backlog/README.md` and `extensions/backlog/skills/ledger/SKILL.md` at 41bb4d3e0. Each names `attach`, `detach`, `replace`, `assets/<task id>/` and the relative link `../assets/<task id>/<name>`. The skill's image step names `attach`, and the README section `Writing through the tool` tells an attachment write (no task field, no CLI for the file) from a CLI task write.
+- Criterion 12: met. I read `data/agents/server/workspace/AGENTS.md`, `data/shared/skills/refine-task/references/ledger-write.md` and `visuals.md` at tip 6c297327, and `extensions/backlog/skills/refine-task/references/ledger-write.md` and `visuals.md` at 41bb4d3e0. Each names `attach`, and none tells an agent to copy a file by hand. The rule that the criterion calls the rule at line 153 is the `backlog` write rule, now at line 159 of the workspace file.
+- Criterion 13: met. The existing test `writes a task created in a linked worktree into the main checkout, committed on its branch` passes in the 04:31:13 branch run recorded in 41bb4d3e0. Src commit 7c06ee72e records its passing run on base revision aad5ff9de (1 passed of 47 in the file).
+- Criterion 14: met. The Review sections cover up to the tip: `Review, #242338` range `459213ab..af536c09` and `Review follow-up, #242338` range `af536c09..6c297327` (src `ecd21c087..41bb4d3e0`), which returned APPROVED with no P0 to P2 findings. Every earlier P0 to P2 finding names `fixed in <commit>` with commits in the range to the tip: 7c06ee72e, bc1f77349, 9d71fbbca, ecd21c087 and 41bb4d3e0. The one `no change` result is a P3 note.
+
+---
+<!-- COMMENTS:END -->

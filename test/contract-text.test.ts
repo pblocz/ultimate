@@ -86,9 +86,7 @@ const stringLiteral = (value: string): Node => ({ type: 'StringLiteral', value }
 const program = (...body: Node[]): Node => ({ type: 'Program', body })
 const imported = (name: string, local = name): Node => ({
   type: 'ImportDeclaration',
-  specifiers: [
-    { type: 'ImportSpecifier', imported: identifier(name), local: identifier(local) },
-  ],
+  specifiers: [{ type: 'ImportSpecifier', imported: identifier(name), local: identifier(local) }],
   source: stringLiteral('@ultimate/shared/events.ts'),
 })
 const defaultImported = (name: string): Node => ({
@@ -99,7 +97,11 @@ const defaultImported = (name: string): Node => ({
 const mixedImported = (): Node => ({
   type: 'ImportDeclaration',
   specifiers: [
-    { type: 'ImportSpecifier', imported: identifier('defineEvent'), local: identifier('defineEvent') },
+    {
+      type: 'ImportSpecifier',
+      imported: identifier('defineEvent'),
+      local: identifier('defineEvent'),
+    },
     { type: 'ImportSpecifier', imported: identifier('actionRef'), local: identifier('actionRef') },
   ],
   source: stringLiteral('@ultimate/shared/events.ts'),
@@ -137,9 +139,7 @@ function tierPath(shape: TierShape = {}) {
     declarations: [declarator],
   }
   const exported = shape.exported ?? true
-  const statement: Node = exported
-    ? { type: 'ExportNamedDeclaration', declaration }
-    : declaration
+  const statement: Node = exported ? { type: 'ExportNamedDeclaration', declaration } : declaration
   if (shape.topLevel !== false) {
     const scope = program(statement)
     return exported
@@ -156,7 +156,11 @@ function tierPath(shape: TierShape = {}) {
 /** A path to a plain string literal outside a call. */
 function plainStringPath() {
   const literal = stringLiteral('board.sent')
-  const declarator: Node = { type: 'VariableDeclarator', id: identifier('MessageSent'), init: literal }
+  const declarator: Node = {
+    type: 'VariableDeclarator',
+    id: identifier('MessageSent'),
+    init: literal,
+  }
   const declaration: Node = {
     type: 'VariableDeclaration',
     kind: 'const',
@@ -208,9 +212,7 @@ function callArgumentPath(shape: CallShape = {}) {
     declarations: [declarator],
   }
   const exported = shape.exports ?? true
-  const statement: Node = exported
-    ? { type: 'ExportNamedDeclaration', declaration }
-    : declaration
+  const statement: Node = exported ? { type: 'ExportNamedDeclaration', declaration } : declaration
   const moduleBody: Node[] = []
   const imports =
     shape.imports ??

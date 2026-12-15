@@ -25,14 +25,10 @@ import {
 import type { ComposerMode } from '@/sdk'
 import type { ModelTarget } from '@ultimate/ext/models/ui.tsx'
 import { useCoordinator } from '@ultimate/ext/subagents/ui.tsx'
-import {
-  BranchDefaultsAction,
-  BranchFoldersAction,
-  StartBranchAction,
-} from '@ultimate/ext/lineage/ui.tsx'
-import type { BranchChoices } from '@ultimate/ext/lineage/ui.tsx'
+import { BranchDefaultsAction, BranchFoldersAction, StartBranchAction } from './ui.tsx'
+import type { BranchChoices } from './ui.tsx'
 
-export const branchMode = 'coding-workflow.branch'
+export const branchMode = 'lineage.branch'
 
 /** The choices for the next branch of each conversation's composer; this tab's own. */
 type DraftChoices = BranchChoices & { path?: string }

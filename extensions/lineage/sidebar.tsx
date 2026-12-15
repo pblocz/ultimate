@@ -5,35 +5,31 @@ import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import {
+  AllProvided,
   api,
   cn,
   errorMessage,
   formatAgo,
   ParkedRuns,
-  AllProvided,
   Provided,
   shortenPath,
   Slot,
   useConversationSummary,
+  useConversations,
   useDocOf,
   useNow,
   useStore,
   useSystem,
   useTasks,
 } from '@/sdk'
+import type { ConversationSummary } from '@/sdk'
 import {
   ConcludeAction,
   hiddenConversationIds,
   ResumeAction,
   useOverview,
 } from '@ultimate/ext/conversations/ui.tsx'
-import type { WorkspaceConversation as ConversationSummary } from '@ultimate/ext/workspaces/ui.tsx'
-import {
-  PendingAction,
-  useWorkspaceConversations as useConversations,
-  useWorkspaceIndex,
-} from '@ultimate/ext/workspaces/ui.tsx'
-import { Row, ChildRow, StandingRow, SubagentLine } from './rows.tsx'
+import type { Presence } from '@ultimate/ext/conversations/ui.tsx'
 import {
   MessagesDoc,
   conversationState,
@@ -42,16 +38,21 @@ import {
   stateWord,
 } from '@ultimate/ext/messages/ui.tsx'
 import type { ConversationState } from '@ultimate/ext/messages/ui.tsx'
-import type { MessagesData } from '@ultimate/ext/messages/refs.ts'
-import { InFlight, inFlight, stillOpen } from './root.tsx'
-import type { Flight } from './root.tsx'
-import { Landed, useLandings } from './landed.tsx'
-import { landingOf, landerPresence } from './lander.tsx'
-import { landingsOf } from './landings.ts'
-import { MemoryDoc, MEMORY_SURFACE, useOpenMemory } from '@ultimate/ext/lineage/ui.tsx'
 import { StandingDoc, talkToCoordinator, useCoordinator } from '@ultimate/ext/subagents/ui.tsx'
 import type { KeptWork } from '@ultimate/ext/conversations/types.ts'
-import { StandingPhase } from './ultimate.tsx'
+import { MemoryDoc, MEMORY_SURFACE, useOpenMemory } from './ui.tsx'
+import { BranchRow, LanderRow, UltimateRow } from './ui.tsx'
+import type {
+  BranchRowConversation,
+  BranchRowInput,
+  BranchRowService,
+  LanderRowInput,
+  UltimateRowInput,
+} from './ui.tsx'
+import { InFlight } from './root.tsx'
+import type { Flight } from './root.tsx'
+import { Row, ChildRow, StandingRow, SubagentLine, standingStateOf } from './rows.tsx'
+import { StandingPhase } from './phase.tsx'
 import {
   UnderUltimate,
   UnderRow,
@@ -169,6 +170,64 @@ const pinned = (conversation: ConversationSummary, standing: ReadonlySet<number>
     conversation.ownerTaskId === undefined &&
     (standing === undefined || standing.has(conversation.id)))
 
+/** The pending-work warning the Conclude dialog shows: the work a Conclude keeps, or the check's failure. */
+export type ConcludeWarning = {
+  id: number
+  work?: KeptWork[]
+  failure?: string
+}
+
+/** The text of the pending-work warning before a Conclude that keeps work or whose check failed. */
+export function concludeWarningText(warning: ConcludeWarning) {
+  if (warning.failure)
+    return `Couldn't check #${warning.id}'s checkout: ${warning.failure}. Conclude anyway?`
+  const work = warning.work
+    ?.map((item) => {
+      const parts = [
+        item.uncommitted > 0
+          ? `${item.uncommitted} uncommitted ${item.uncommitted === 1 ? 'file' : 'files'}`
+          : undefined,
+        item.unlanded > 0
+          ? `${item.unlanded} unlanded ${item.unlanded === 1 ? 'commit' : 'commits'}`
+          : undefined,
+      ].filter(Boolean)
+      return `#${item.id}${item.id !== warning.id ? ', a subagent,' : ''} has ${parts.join(' and ')}.`
+    })
+    .join(' ')
+  return `${work ?? ''} Its checkout is kept until that work lands or is discarded.`
+}
+
+/**
+ * Conclude `id` after the worktree owner's pending check: work it keeps shows the warning and concludes nothing yet;
+ * without a provider the Conclude goes straight on.
+ */
+export async function concludeAfterPending(
+  id: number,
+  conclude: boolean,
+  branch: Pick<BranchRowService, 'pending'> | undefined,
+  handlers: {
+    warn: (warning: ConcludeWarning | undefined) => void
+    setError: (error: string | undefined) => void
+    conclude: (id: number, conclude: boolean) => Promise<void>
+  },
+) {
+  if (conclude && branch) {
+    handlers.setError(undefined)
+    try {
+      const work = await branch.pending(id)
+      if (work.length) {
+        handlers.warn({ id, work })
+        return
+      }
+    } catch (failure) {
+      handlers.warn({ id, failure: errorMessage(failure) })
+      // Unhandled ActionErrors become notices; the dialog still lets the user conclude.
+      throw failure
+    }
+  }
+  await handlers.conclude(id, conclude)
+}
+
 /** The project tree, with owned subagents under each row and earlier/concluded work at the bottom. */
 export function Conversations() {
   const ultimateId = useCoordinator()?.id
@@ -184,41 +243,16 @@ export function Conversations() {
 }
 const none: ReadonlySet<number> = new Set()
 
-/**
- * A standing row's state: @ultimate is the primary conversation, and a row that has no conversation yet asked no card
- * with the user, so it idles. `runStates` is each conversation's run state, as the overview keeps it.
- */
-export const standingStateOf =
-  (
-    ultimateId: number | undefined,
-    runStates: ReturnType<typeof useOverview>,
-    parked: ReadonlySet<number>,
-    log: MessagesData,
-  ) =>
-  (conversation: { id: number } | undefined, busy: boolean): ConversationState => {
-    if (!conversation) return 'idle'
-    return conversationState(
-      {
-        id: conversation.id,
-        kind: conversation.id === ultimateId ? 'primary' : 'other',
-        runState: runStates[conversation.id]?.runState,
-        busy,
-        parked: parked.has(conversation.id),
-        primary: ultimateId,
-      },
-      log,
-    )
-  }
+/** A standing row's generic mark: pulsing brand while it works or is busy while it waits on you, amber while it waits. */
+const standingPresence = (state: ConversationState, busy: boolean): Presence =>
+  state === 'working' || (busy && state === 'waits')
+    ? 'working'
+    : state === 'waits'
+      ? 'waiting'
+      : 'idle'
 
-/** The tree of the project's conversations. */
-function Tree({
-  parked,
-  unlisted,
-}: {
-  parked: ReadonlySet<number>
-  /** Each provider's conversations no section lists. */
-  unlisted: readonly ReadonlySet<number>[]
-}) {
+/** The tree's bookkeeping, shared by the branch-row provider input and the rows below. */
+function useTreeBase(parked: ReadonlySet<number>, unlisted: readonly ReadonlySet<number>[]) {
   const overview = useOverview()
   const log = useDocOf(1, MessagesDoc) ?? emptyMessages
   const tasks = useTasks()
@@ -235,9 +269,6 @@ function Tree({
       (foreground.has(conversation.id) || overview[conversation.id]?.runState === 'working'),
   }))
   const actions = useShell()
-  const workspacesEnabled = useSystem()?.extensions.some(
-    (extension) => extension.name === 'workspaces' && extension.enabled,
-  )
   // Beside another surface (Memory) no conversation shows, so no row is highlighted.
   const conversationShown = useShownId()
   const shownId = actions.surface === 'agent' ? conversationShown : undefined
@@ -253,7 +284,6 @@ function Tree({
     shownTop && !isPinned(shownTop) && !hiddenIds.has(shownTop.id)
       ? overview[shownTop.id]
       : undefined
-  const [expanded, setExpanded] = useSidebarState<number[]>('expanded', [])
   const working = workingByTop(conversations)
   const topLevel = topLevelRows(conversations, new Set(unlisted.flatMap((set) => [...set])))
   // @ultimate first, then the lander and other standing agents: pinned above the rest and never concluded.
@@ -263,7 +293,6 @@ function Tree({
   const agents = topLevel
     .filter((conversation) => isPinned(conversation) && conversation.id !== ultimateId)
     .toSorted((a, b) => Number(b.label === 'lander') - Number(a.label === 'lander') || a.id - b.id)
-  const workspaceIndex = useWorkspaceIndex()
   const listed = topLevel
     .filter((conversation) => !isPinned(conversation) && !hiddenIds.has(conversation.id))
     .toSorted(byInput)
@@ -276,16 +305,91 @@ function Tree({
     const source = conversation.branchOf.conversationId
     branchesBySource.set(source, [...(branchesBySource.get(source) ?? []), conversation])
   }
-  // Every landing, of every branch and of every chat, lands on the project: conversation 1 lists them all.
-  const landings = useLandings()
+  return {
+    overview,
+    log,
+    conversations,
+    shownId,
+    shownTop,
+    now,
+    seen,
+    hiddenIds,
+    standingIds,
+    isPinned,
+    summary,
+    working,
+    coordinator,
+    ultimateId,
+    ultimate,
+    agents,
+    listed,
+    hidden,
+    branchesBySource,
+  }
+}
+
+/** The tree of the project's conversations, with the branch worktree state through `lineage.branch-row`. */
+function Tree({
+  parked,
+  unlisted,
+}: {
+  parked: ReadonlySet<number>
+  /** Each provider's conversations no section lists. */
+  unlisted: readonly ReadonlySet<number>[]
+}) {
+  const base = useTreeBase(parked, unlisted)
+  const listedIds = new Set(base.listed.map((conversation) => conversation.id))
+  const input: BranchRowInput = {
+    conversations: base.conversations.map((conversation): BranchRowConversation => ({
+      ...conversation,
+      working: base.working.has(conversation.id),
+      listed: listedIds.has(conversation.id),
+    })),
+  }
+  return (
+    <Provided input={input} point={BranchRow}>
+      {(branch) => <TreeRows base={base} branch={branch} parked={parked} />}
+    </Provided>
+  )
+}
+
+/** The tree's rows, with the worktree state its provider gives. */
+function TreeRows({
+  base,
+  branch,
+  parked,
+}: {
+  base: ReturnType<typeof useTreeBase>
+  branch: BranchRowService | undefined
+  parked: ReadonlySet<number>
+}) {
+  const {
+    overview,
+    log,
+    conversations,
+    shownId,
+    shownTop,
+    now,
+    seen,
+    hiddenIds,
+    standingIds,
+    isPinned,
+    summary,
+    working,
+    coordinator,
+    ultimateId,
+    ultimate,
+    agents,
+    listed,
+    hidden,
+    branchesBySource,
+  } = base
+  const actions = useShell()
+  const [expanded, setExpanded] = useSidebarState<number[]>('expanded', [])
   // Every branch is in flight until it landed after its latest input; landed ones wait in Earlier.
   const openBranches = listed
     .filter((conversation) => conversation.branchOf !== undefined)
-    .filter(
-      (branch) =>
-        inFlight(branch, workspaceIndex) &&
-        stillOpen({ conversation: branch, working: working.has(branch.id) }, landings),
-    )
+    .filter((conversation) => branch?.open(conversation.id) ?? true)
     .toSorted(byInput)
   const rest = listed.filter(
     (conversation) => !isPinned(conversation) && !openBranches.includes(conversation),
@@ -295,11 +399,7 @@ function Tree({
     (conversation) => !rest.some((source) => source.id === conversation.branchOf?.conversationId),
   )
 
-  const [warning, setWarning] = useState<{
-    id: number
-    work?: KeptWork[]
-    failure?: string
-  }>()
+  const [warning, setWarning] = useState<ConcludeWarning>()
   const [pending, setPending] = useState(false)
   const [earlierOpen, setEarlierOpen] = useState(false)
   const [concludedOpen, setConcludedOpen] = useState(false)
@@ -315,47 +415,13 @@ function Tree({
       listed.find((candidate) => !subtree.has(candidate.id))
     if (next) actions.switchConversation(next.id)
   }
-  const requestConclude = async (id: number, conclude: boolean) => {
-    if (conclude && workspacesEnabled) {
-      setError(undefined)
-      try {
-        const work = await api.action(PendingAction, { ids: [id] })
-        if (work.length) {
-          setWarning({ id, work })
-          return
-        }
-      } catch (failure) {
-        setWarning({ id, failure: errorMessage(failure) })
-        // Unhandled ActionErrors become notices; the dialog still lets the user conclude.
-        throw failure
-      }
-    }
-    await setConclude(id, conclude)
-  }
+  const requestConclude = (id: number, conclude: boolean) =>
+    concludeAfterPending(id, conclude, branch, {
+      warn: setWarning,
+      setError,
+      conclude: setConclude,
+    })
   const stateOf = standingStateOf(ultimateId, overview, parked, log)
-  /** A lander's mark and word: green while a submission of its lands. */
-  const landerSection = (conversation: ConversationSummary) => {
-    const busy = working.has(conversation.id)
-    const state = stateOf(conversation, busy)
-    const landing = landingOf(workspaceIndex, conversation.id)
-    return (
-      <Landed
-        key={conversation.id}
-        lander={conversation.id}
-        landings={landingsOf(landings, conversation.id)}
-        now={now}
-        row={{
-          conversation,
-          index: workspaceIndex,
-          now,
-          presence: landerPresence(state, busy, landing),
-          shown: conversation.id === shownTop?.id,
-          state,
-          landing,
-        }}
-      />
-    )
-  }
   /** A standing agent's row: status and age, @ultimate's questions. */
   const standingRow = (conversation: ConversationSummary | undefined) => {
     const busy = conversation !== undefined && working.has(conversation.id)
@@ -377,7 +443,7 @@ function Tree({
         key={conversation?.id ?? 'ultimate'}
         name={name}
         // Its mark keeps pulsing while it works, also when its word says what waits on you.
-        presence={landerPresence(state, busy, false)}
+        presence={standingPresence(state, busy)}
         onOpen={() =>
           conversation && !isUltimate
             ? actions.switchConversation(conversation.id)
@@ -402,6 +468,23 @@ function Tree({
       </StandingRow>
     )
   }
+  /** A lander's row and what it landed, from `lineage.lander-row`; a generic standing row without it. */
+  const landerSection = (conversation: ConversationSummary) => {
+    const busy = working.has(conversation.id)
+    const state = stateOf(conversation, busy)
+    const input: LanderRowInput = {
+      conversation,
+      state,
+      busy,
+      shown: conversation.id === shownTop?.id,
+      now,
+    }
+    return (
+      <Provided input={input} key={conversation.id} point={LanderRow}>
+        {(element) => element ?? standingRow(conversation)}
+      </Provided>
+    )
+  }
   const row = (conversation: ConversationSummary, shown = conversation.id === shownTop?.id) => {
     if (isPinned(conversation)) return standingRow(conversation)
     const recorded = seen[conversation.id]
@@ -417,7 +500,7 @@ function Tree({
       log,
     )
     // Queued input counts as working too; subagents working below it say so. A question to the user outranks both.
-    const state =
+    const work =
       derived === 'waits'
         ? undefined
         : (working.get(conversation.id) ?? (derived === 'working' ? 'self' : undefined))
@@ -429,6 +512,8 @@ function Tree({
         conversation={conversation}
         draft={conversation.inputAt === undefined}
         feature={overview[conversation.id]?.feature}
+        isolated={branch?.isolated(conversation.id) ?? false}
+        menu={branch?.menu(conversation.id)}
         key={conversation.id}
         now={now}
         onConclude={(conclude) => void requestConclude(conversation.id, conclude)}
@@ -437,9 +522,9 @@ function Tree({
           recorded !== undefined &&
           (conversation.answerAt ?? 0) > recorded &&
           conversation.id !== shownId &&
-          state === undefined
+          work === undefined
         }
-        working={state}
+        working={work}
       />
     )
   }
@@ -452,12 +537,18 @@ function Tree({
     children.push(candidate)
     childrenByParent.set(parent, children)
   }
-  const tree = (conversation: ConversationSummary, nested = false, concluded = false) => {
+  const tree = (
+    conversation: ConversationSummary,
+    nested = false,
+    concluded = false,
+    /** The row drawn for a top-level conversation, when another owner's provider supplies it. */
+    suppliedRow?: ReactNode,
+  ) => {
     const children = childrenByParent.get(conversation.id) ?? []
     const open = expanded.includes(conversation.id)
     // Open branches are listed in In flight: the rest nest under their source.
     const ownBranches = (branchesBySource.get(conversation.id) ?? []).filter(
-      (branch) => hiddenIds.has(branch.id) === concluded && !openBranches.includes(branch),
+      (child) => hiddenIds.has(child.id) === concluded && !openBranches.includes(child),
     )
     const subagents = children.length > 0 && (
       <Collapsible
@@ -489,17 +580,18 @@ function Tree({
             parked={parked.has(conversation.id)}
             primary={ultimateId}
             conversation={conversation}
+            isolated={branch?.isolated(conversation.id) ?? false}
             row={overview[conversation.id]}
             shown={shownId === conversation.id}
           />
         ) : (
-          row(conversation)
+          (suppliedRow ?? row(conversation))
         )}
         {subagents}
         {!nested && <UnderRow id={conversation.id} />}
         {!nested && ownBranches.length > 0 && (
           <div className="ml-4 border-l border-border/60" data-branches-of={conversation.id}>
-            {ownBranches.map((branch) => tree(branch, false, concluded))}
+            {ownBranches.map((own) => tree(own, false, concluded))}
           </div>
         )}
       </div>
@@ -519,12 +611,22 @@ function Tree({
       />,
       ...subagentLines(child.id, depth + 1),
     ])
-  const flights: Flight[] = openBranches.map((branch) => ({
-    conversation: branch,
-    working: working.has(branch.id),
-    parked: parked.has(branch.id),
-    subagents: subagentLines(branch.id),
+  const flights: Flight[] = openBranches.map((open) => ({
+    conversation: open,
+    working: working.has(open.id),
+    parked: parked.has(open.id),
+    queued: branch?.queued(open.id),
+    work: branch?.work(open.id),
+    menu: branch?.menu(open.id),
+    subagents: subagentLines(open.id),
   }))
+  const ultimateInput: UltimateRowInput = {
+    ...(ultimate === undefined ? {} : { conversation: ultimate }),
+    busy: ultimate !== undefined && working.has(ultimate.id),
+    parked: ultimate !== undefined && parked.has(ultimate.id),
+    shown: ultimate !== undefined && ultimate.id === shownTop?.id,
+    now,
+  }
 
   return (
     <div className="flex flex-1 flex-col pb-2">
@@ -538,28 +640,7 @@ function Tree({
           <div className="px-5 pt-5 pb-4">
             <DialogTitle className="text-[14px] font-medium">Conclude #{warning?.id}?</DialogTitle>
             <DialogDescription className="mt-2 text-[13px] leading-relaxed break-words">
-              {warning?.failure ? (
-                <>
-                  Couldn't check #{warning.id}'s checkout: {warning.failure}. Conclude anyway?
-                </>
-              ) : (
-                <>
-                  {warning?.work
-                    ?.map((item) => {
-                      const parts = [
-                        item.uncommitted > 0
-                          ? `${item.uncommitted} uncommitted ${item.uncommitted === 1 ? 'file' : 'files'}`
-                          : undefined,
-                        item.unlanded > 0
-                          ? `${item.unlanded} unlanded ${item.unlanded === 1 ? 'commit' : 'commits'}`
-                          : undefined,
-                      ].filter(Boolean)
-                      return `#${item.id}${item.id !== warning.id ? ', a subagent,' : ''} has ${parts.join(' and ')}.`
-                    })
-                    .join(' ')}{' '}
-                  Its checkout is kept until that work lands or is discarded.
-                </>
-              )}
+              {warning && concludeWarningText(warning)}
             </DialogDescription>
             {error && <p className="mt-3 font-mono text-[12px] break-words text-error">{error}</p>}
           </div>
@@ -590,12 +671,29 @@ function Tree({
       </Dialog>
       <Project />
       <nav aria-label="Conversations" className="flex flex-col gap-px">
-        <div className="mb-1 border-b border-border/60 pb-1">
-          {coordinator && (ultimate ? tree(ultimate) : standingRow(undefined))}
-          <AllProvided input={ultimateId} point={UnderUltimate}>
-            {(rows) => rows}
-          </AllProvided>
-        </div>
+        <AllProvided input={ultimateId} point={UnderUltimate}>
+          {(rows) =>
+            coordinator === undefined && rows.length === 0 ? null : (
+              <div className="mb-1 border-b border-border/60 pb-1">
+                {ultimate ? (
+                  tree(
+                    ultimate,
+                    false,
+                    false,
+                    <Provided input={ultimateInput} point={UltimateRow}>
+                      {(element) => element ?? row(ultimate)}
+                    </Provided>,
+                  )
+                ) : (
+                  <Provided input={ultimateInput} point={UltimateRow}>
+                    {(element) => element ?? (coordinator ? standingRow(undefined) : null)}
+                  </Provided>
+                )}
+                {rows}
+              </div>
+            )
+          }
+        </AllProvided>
         {agents.length > 0 && (
           <div
             aria-label="Agents"

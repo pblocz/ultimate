@@ -1,10 +1,10 @@
 ---
 id: ULT-131
 title: A script automation still records exit code 0 after the ULT-127 fix
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-14T19:43:54Z'
-updated_date: '2026-12-14T21:20:01Z'
+updated_date: '2026-12-14T21:20:02Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -26,11 +26,11 @@ Not known yet: whether the running server still uses the code from before the fi
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 When the automations extension loads again in the same process, as a file change makes it do, a `script` automation run uses the provider of the new load, not the provider of the previous load. Check: one fast test in `extensions/automations/`: two loads of the extension share one host resource and have different `home` folders. The first load closes, and the test asserts that no built-in kind stays registered after that close. The second load then opens, and a `script` automation run uses the run folder under the second load's `home`; on the base revision the run uses the first load's folder.
-- [ ] #2 A kind that another extension registers through the automations service stays registered when the automations extension loads again, and a record that names it still fires. Check: one fast regression test in `extensions/automations/`: register a custom trigger, a custom condition and a custom action through the service; create a record that names all three; close the first load and open the second over the same resource; the record fires. The test also passes on the base revision.
-- [ ] #3 The contract in `extensions/automations/api.ts` and the provider section of `extensions/automations/README.md` state the lifetime of a registered kind: register it in `onOpen`; call the returned function in `onClose`, so a reload registers the kind again; a harness release empties the registry and each extension registers its kinds again in `onOpen`; a duplicate kind throws. The README example shows both callbacks. Check: read `extensions/automations/api.ts` and the provider section of `extensions/automations/README.md`; they state these rules, and the example shows `onOpen` and `onClose`.
-- [ ] #4 A registering extension removes its kind in its `onClose` and registers the kind again after its own reload, while the automations extension stays open; the record fires on the new provider. Check: one fast regression test in `extensions/automations/`: register a trigger kind with provider A through the service; create a record with a wake action; remove the kind with the returned function, as the registering extension's close does; the record does not fire while the kind is absent; register the same kind with provider B; the record fires and its row words come from provider B. The test also passes on the base revision.
-- [ ] #5 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 When the automations extension loads again in the same process, as a file change makes it do, a `script` automation run uses the provider of the new load, not the provider of the previous load. Check: one fast test in `extensions/automations/`: two loads of the extension share one host resource and have different `home` folders. The first load closes, and the test asserts that no built-in kind stays registered after that close. The second load then opens, and a `script` automation run uses the run folder under the second load's `home`; on the base revision the run uses the first load's folder.
+- [x] #2 A kind that another extension registers through the automations service stays registered when the automations extension loads again, and a record that names it still fires. Check: one fast regression test in `extensions/automations/`: register a custom trigger, a custom condition and a custom action through the service; create a record that names all three; close the first load and open the second over the same resource; the record fires. The test also passes on the base revision.
+- [x] #3 The contract in `extensions/automations/api.ts` and the provider section of `extensions/automations/README.md` state the lifetime of a registered kind: register it in `onOpen`; call the returned function in `onClose`, so a reload registers the kind again; a harness release empties the registry and each extension registers its kinds again in `onOpen`; a duplicate kind throws. The README example shows both callbacks. Check: read `extensions/automations/api.ts` and the provider section of `extensions/automations/README.md`; they state these rules, and the example shows `onOpen` and `onClose`.
+- [x] #4 A registering extension removes its kind in its `onClose` and registers the kind again after its own reload, while the automations extension stays open; the record fires on the new provider. Check: one fast regression test in `extensions/automations/`: register a trigger kind with provider A through the service; create a record with a wake action; remove the kind with the returned function, as the registering extension's close does; the record does not fire while the kind is absent; register the same kind with provider B; the record fires and its row words come from provider B. The test also passes on the base revision.
+- [x] #5 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -253,3 +253,11 @@ Landing audit #228425 checked 35fbdd7: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 459213abf4d10bff5b04ceaf6e989beb5a1b79a4 on main (#30170), 6 commits.
+
+This submit only merges main into the ULT-131 branch. The branch change to the automations extension is the same seven files under extensions/automations that the previous audit passed, and the merge with main leaves them identical. The root diff against main contains only the src pointer. The earlier evidence for the reload tests, the name-collision test, the service contract and the README still holds, and a new APPROVED review section covers the merged src tip 2f6074b82. No landing or push has happened.
+<!-- SECTION:FINAL_SUMMARY:END -->

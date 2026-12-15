@@ -17,10 +17,9 @@ import type {
   Tx,
 } from '@earendil-works/pi-durable'
 import { ConversationsApi, Resumed } from '@ultimate/ext/conversations/api.ts'
-import { Branch } from '@ultimate/ext/lineage/api.ts'
+import { Branch, LineageApi } from '@ultimate/ext/lineage/api.ts'
 import { Messages, MessagesApi, Started } from '@ultimate/ext/messages/api.ts'
 import type { Message } from '@ultimate/ext/messages/api.ts'
-import { Branches } from '@ultimate/ext/workspaces/api.ts'
 import { isInput } from '@ultimate/lib/entries.ts'
 import { isOpen, isOwed, openQuestion } from '@ultimate/lib/message-state.ts'
 import { readSettings, userSettingsPath } from '@ultimate/lib/settings.ts'
@@ -132,7 +131,7 @@ export function quietWatch(host: ExtensionHost) {
   host.need(ConversationsApi)
   host.need(MessagesApi)
   const messagesApi = () => host.need(MessagesApi)
-  host.want(Branches)
+  host.want(LineageApi)
   const conversations = () => host.need(ConversationsApi)
   const newestGeneration = async (tx: Tx, id: ConversationId) =>
     (
@@ -169,8 +168,8 @@ export function quietWatch(host: ExtensionHost) {
     return activity !== undefined && activity > ended && activity <= now
   }
   const active = async (tx: Tx, id: ConversationId) => {
-    const branches = host.want(Branches)
-    return branches && ((await branches.working(tx, id)) || (await branches.submitting(tx, id)))
+    const lineage = host.want(LineageApi)
+    return (await lineage?.working(tx, id)) ?? false
   }
   const dismiss = async (tx: Tx, id: ConversationId, card: number) => {
     const receipt = await tx.doc(Receipt, id)
@@ -226,12 +225,11 @@ export function quietWatch(host: ExtensionHost) {
             concluded,
           )
           const wakes: Wake[] = []
-          const branches = host.want(Branches)
+          const lineage = host.want(LineageApi)
           if (
             starter !== undefined &&
-            branches &&
-            !(await branches.working(tx, id)) &&
-            !(await branches.submitting(tx, id)) &&
+            lineage &&
+            !(await lineage.working(tx, id)) &&
             !messages.some((m) => m.from === id && isOpen(m))
           ) {
             const last =

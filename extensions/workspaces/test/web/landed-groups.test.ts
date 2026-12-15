@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
-import { groupLandings, groupRange, landedKeys, landingsOf } from '../../landings.ts'
-import type { Landing } from '../../landings.ts'
+import { groupLandings, groupRange, landedKeys, landingsOf } from '../../landing-list.ts'
+import type { Landing } from '../../types.ts'
 
 const landing = (
   sha: string,

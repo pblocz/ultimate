@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 import type { ConversationState } from '@ultimate/ext/messages/ui.tsx'
 import type { useWorkspaceIndex } from '@ultimate/ext/workspaces/ui.tsx'
-import { LanderRow, landingOf, landerPresence } from '../../lander.tsx'
+import { LanderRow, landingOf, landerPresence } from '../../lander-row.tsx'
 
 // No live store in the static render; keep the real marks, state words and menu primitives.
 vi.mock('@/sdk/client', () => ({}))

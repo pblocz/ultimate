@@ -6,12 +6,17 @@ import {
   cn,
   column,
   defineWebExtension,
+  LandingMark,
   ProjectLabel,
   provide,
   useConversation,
   useConversations,
   useTranscript,
 } from '@/sdk'
+import { BranchRow, LanderRow } from '@ultimate/ext/lineage/ui.tsx'
+import { useBranchRow } from './branch-row.tsx'
+import { useLanderRow } from './landed.tsx'
+import { useLandingMark } from './landing-mark.tsx'
 import { landerName } from './lander-name.ts'
 import { useWorkspaceIndex } from './data.tsx'
 import { CommitCount, LandedAt, LandingCard, useGithubRepo } from './landing.tsx'
@@ -173,6 +178,9 @@ export default defineWebExtension({
     provide(ChildResult, useChildResult),
     provide(AgentName, useLanderName),
     provide(ProjectLabel, worktreeLabel),
+    provide(LandingMark, useLandingMark),
+    provide(LanderRow, useLanderRow),
+    provide(BranchRow, useBranchRow),
   ],
   tools: { workspace: WorkspaceCall },
   entries: {

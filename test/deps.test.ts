@@ -1,5 +1,5 @@
 import { mkdir, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { afterAll, expect, it } from 'vitest'
 import { extensionGraph, problems, render } from '../scripts/deps.ts'
 import { removeTemp, temp } from './helpers.ts'
@@ -65,4 +65,19 @@ it('fails on a cycle and on a core-tier extension that depends on an optional on
     'cycle between high, mid',
     'low is core tier and depends on optional high (type)',
   ])
+})
+
+it('keeps watchdog, lineage and supercoordinator clear of workspaces and coding-workflow', () => {
+  const graph = extensionGraph(resolve('extensions'))
+  for (const name of ['watchdog', 'lineage', 'supercoordinator'])
+    expect(
+      [...graph.get(name)!.deps.keys()].filter(
+        (target) => target === 'workspaces' || target === 'coding-workflow',
+      ),
+    ).toEqual([])
+})
+
+it('leaves coding-workflow with no extension dependency', () => {
+  const graph = extensionGraph(resolve('extensions'))
+  expect([...graph.get('coding-workflow')!.deps.keys()]).toEqual([])
 })

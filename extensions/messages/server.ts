@@ -90,7 +90,7 @@ async function dismiss(
 }
 function requireWorkflow(host: ExtensionHost) {
   const workflow = host.want(MessagesWorkflow)
-  if (!workflow) throw new Error('The coding workflow is not available')
+  if (!workflow) throw new Error('The standing coordinator is not available')
   return workflow
 }
 export const actions = {

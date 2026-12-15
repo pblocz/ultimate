@@ -11,7 +11,7 @@ import type { ExtensionList, Watch } from './extensions.ts'
 import { prepareHarness } from './harness.ts'
 import type { HostOptions, OpenHost } from './harness.ts'
 import { createSystem } from './system.ts'
-import { emit } from './events.ts'
+import { emit, recordNotice } from './events.ts'
 import { StartedEvent } from '../shared/events.ts'
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
 import type { ChildMessage, SupervisorMessage } from './supervisor-protocol.ts'
@@ -49,7 +49,11 @@ export async function prepareServer(options: Partial<ServerOptions> = {}) {
     options.projectRoot ?? process.env.ULTIMATE_PROJECT ?? options.ultimateRoot ?? process.cwd(),
   )
   const events = new Events()
-  const notice = (entry: Notice) => {
+  // Storage opens once the harness does: a notice raised before that waits for it, since the log needs a transaction.
+  let opened: OpenHost | undefined
+  const held: { extension: string; entry: Notice }[] = []
+  /** The host's own notices, `core`, and an extension's notice its manager recorded: each one event. */
+  const notice = (entry: Notice, noticeOptions?: { extension?: string; record?: boolean }) => {
     events.emit('notice', entry)
     reportCore({
       type: 'log',
@@ -57,6 +61,10 @@ export async function prepareServer(options: Partial<ServerOptions> = {}) {
       source: 'core',
       text: entry.message,
     })
+    if (noticeOptions?.record === false) return
+    const extension = noticeOptions?.extension ?? 'core'
+    if (opened) recordNotice(() => opened!.harness, extension, entry.message, entry.level)
+    else held.push({ extension, entry })
   }
   const host = await prepareHarness({
     ...options,
@@ -135,7 +143,6 @@ export async function prepareServer(options: Partial<ServerOptions> = {}) {
     watcher.on('change', onConfig)
     return () => watcher.off('change', onConfig)
   })
-  let opened: OpenHost | undefined
   const processInfo: { activationError?: string } = {}
   // go and release each finish before the next starts.
   let switching = Promise.resolve()
@@ -214,7 +221,8 @@ export async function prepareServer(options: Partial<ServerOptions> = {}) {
       },
     },
     watch,
-    (message) => notice({ level: 'warning', message }),
+    (message, noticeOptions) =>
+      notice({ level: noticeOptions?.level ?? 'warning', message }, noticeOptions),
     () => bundle?.rebuild() ?? Promise.resolve(),
     (list) => (extensionList = list),
   )
@@ -253,10 +261,14 @@ export async function prepareServer(options: Partial<ServerOptions> = {}) {
         onConversations: (summaries) => events.emit('conversations', summaries),
         onTasks: (tasks) => events.emit('tasks', tasks),
         onRefreshError: () =>
-          events.emit('notice', { level: 'error', message: 'Could not refresh conversation list' }),
+          notice({ level: 'error', message: 'Could not refresh conversation list' }),
       })
       backend = service
       await loaded.opened()
+      // The notices raised while storage was closed go into the log now, once each: after the start event and the
+      // reactors that read this run's events from it.
+      for (const { extension, entry } of held.splice(0))
+        recordNotice(() => harness.harness, extension, entry.message, entry.level)
       callbacksOpened = true
       await ready.changed()
       harness.harness.resume()

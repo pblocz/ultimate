@@ -1,7 +1,9 @@
 /**
- * No facet draws the removed setup flow: the coding workflow has no Start here composer, no setup card, no walkthrough
- * command and no onboarding entries, and the onboarding facet has no `setup` tool renderer.
+ * The coding workflow has no web facet, and the onboarding facet has no `setup` tool renderer: the removed setup flow
+ * registers nothing.
  */
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { expect, it, vi } from 'vitest'
 
 vi.mock('@/sdk/client', () => ({ api: {}, reads: {}, store: {} }))
@@ -38,25 +40,8 @@ vi.mock('@/sdk', () => ({
   shortenPath: (path: string) => path,
 }))
 
-it('registers no setup flow in either facet', async () => {
-  const coding = (await import('../../web.tsx')).default as unknown as {
-    composer?: unknown
-    commands?: { id: string }[]
-    entries?: Record<string, unknown>
-    provides?: { point: string }[]
-    slots: Record<string, unknown>
-  }
-  // Start here sat above @ultimate's composer, and the walkthrough was a command.
-  expect(coding.composer).toBeUndefined()
-  expect(coding.commands ?? []).toEqual([])
-  expect(Object.keys(coding.entries ?? {})).toEqual([])
-  expect(coding.slots['statusline.right']).toBeUndefined()
-  // The points that drew the Git card and started the flow are not provided.
-  expect((coding.provides ?? []).map(({ point }) => point)).not.toContain(
-    'onboarding.setup-workflow',
-  )
-  expect((coding.provides ?? []).map(({ point }) => point)).not.toContain('onboarding.setup-card')
-
+it('registers no setup flow in the onboarding facet, and the coding workflow has no web facet', async () => {
+  expect(existsSync(resolve('extensions/coding-workflow/web.tsx'))).toBe(false)
   const onboarding = (await import('@ultimate/ext/onboarding/web.tsx')).default as unknown as {
     tools?: Record<string, unknown>
   }

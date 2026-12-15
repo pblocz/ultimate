@@ -1,4 +1,4 @@
-import type { Landing } from '@ultimate/ext/workspaces/types.ts'
+import type { Landing } from './types.ts'
 
 /** A landing of the project, as the sidebar's Landed list shows it. */
 export type { Landing }

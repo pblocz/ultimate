@@ -2,7 +2,6 @@ import {
   GitBranchIcon,
   CircleCheckIcon,
   EllipsisIcon,
-  FileDiffIcon,
   FoldVerticalIcon,
   PencilIcon,
 } from 'lucide-react'
@@ -15,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { api, cn, errorMessage, formatAgo, Provided, useDocOf } from '@/sdk'
+import type { ConversationSummary } from '@/sdk'
 import { useShell } from '@ultimate/ext/sidebar/ui.tsx'
 import { store } from '@/sdk/client'
 import {
@@ -32,19 +32,26 @@ import {
   FeatureTag,
   RenameAction,
   useAgentTitle,
+  useOverview,
 } from '@ultimate/ext/conversations/ui.tsx'
 import type { Presence } from '@ultimate/ext/conversations/ui.tsx'
-import { Review } from '@ultimate/ext/workspaces/ui.tsx'
 import { RunName } from '@ultimate/ext/subagents/ui.tsx'
-import type { WorkspaceConversation as ConversationSummary } from '@ultimate/ext/workspaces/ui.tsx'
 import type { OverviewRow } from '@ultimate/ext/conversations/types.ts'
 import type { ConversationState } from '@ultimate/ext/messages/ui.tsx'
+import type { MessagesData } from '@ultimate/ext/messages/refs.ts'
 import { SummaryHistory } from '@ultimate/ext/conversations/ui.tsx'
+
+/** A conversation a standing row's menu acts on: its context and its id. */
+export type MenuConversation = { id: number; busy: boolean }
 
 type RowProps = {
   conversation: ConversationSummary
   shown: boolean
   draft: boolean
+  /** The conversation has a worktree: its row shows the isolate badge and its menu its workspace items. */
+  isolated: boolean
+  /** The row's menu items from the worktree owner, before Rename, Compact and Conclude. */
+  menu?: ReactNode
   working?: 'self' | 'subagents'
   unseen: boolean
   concluded: boolean
@@ -69,6 +76,8 @@ function PhasedRow({
   conversation,
   shown,
   draft,
+  isolated,
+  menu,
   working,
   unseen,
   concluded,
@@ -88,14 +97,9 @@ function PhasedRow({
   /** Whether the row button takes focus back once the field closes: after Enter or Escape, not a click elsewhere. */
   const refocus = useRef(false)
   const name =
-    conversation.title ??
-    (draft
-      ? 'Untitled conversation'
-      : conversation.workspace
-        ? 'Untitled conversation'
-        : `#${conversation.id}`)
+    conversation.title ?? (draft || isolated ? 'Untitled conversation' : `#${conversation.id}`)
   const latest = Math.max(conversation.inputAt ?? 0, conversation.answerAt ?? 0)
-  const hasMetadata = feature || conversation.workspace || latest > 0
+  const hasMetadata = feature || isolated || latest > 0
   const rename = () => {
     cancelled.current = false
     setEditing(true)
@@ -175,7 +179,7 @@ function PhasedRow({
             {hasMetadata && (
               <span className="flex w-full items-center gap-2 pr-5 pl-[18px] font-mono text-[10px] leading-4 text-muted-foreground">
                 {feature && <FeatureTag feature={feature} />}
-                {conversation.workspace && (
+                {isolated && (
                   <span className="shrink-0" title="Isolated checkout">
                     #{conversation.id}
                   </span>
@@ -200,10 +204,11 @@ function PhasedRow({
           </button>
         </SummaryHistory>
       )}
-      {(!draft || conversation.workspace) && !editing && (
+      {(!draft || isolated) && !editing && (
         <RowMenu
           concluded={concluded}
           conversation={conversation}
+          menu={menu}
           onConclude={onConclude}
           onRename={rename}
         />
@@ -213,21 +218,23 @@ function PhasedRow({
 }
 
 /**
- * A conversation's `…` menu, at its row's bottom right on hover or focus: its workspace and changes when isolated,
- * Rename, Compact context, and Conclude or Resume.
+ * A conversation's `…` menu, at its row's bottom right on hover or focus: its workspace and changes when its worktree
+ * owner provides them, Rename, Compact context, and Conclude or Resume.
  */
 export function RowMenu({
   conversation,
   concluded,
+  menu,
   onRename,
   onConclude,
 }: {
-  conversation: ConversationSummary
+  conversation: MenuConversation
   concluded: boolean
+  /** The worktree owner's items: Workspace details and Review changes. */
+  menu?: ReactNode
   onRename: () => void
   onConclude: (conclude: boolean) => void
 }) {
-  const actions = useShell()
   /** What a menu item does once the menu has closed, so focus lands where it should. */
   const afterMenu = useRef<() => void>(undefined)
   return (
@@ -249,35 +256,7 @@ export function RowMenu({
           next()
         }}
       >
-        {conversation.workspace && (
-          <DropdownMenuItem
-            className="cursor-pointer text-[12.5px]"
-            onSelect={() =>
-              (afterMenu.current = () => {
-                actions.switchConversation(conversation.id)
-                actions.openPanel('info')
-              })
-            }
-          >
-            <GitBranchIcon />
-            Workspace details
-          </DropdownMenuItem>
-        )}
-        {conversation.workspace && conversation.workspace.state !== 'removed' && (
-          <Provided input={`branch:${conversation.workspace.branch}`} point={Review}>
-            {(open) =>
-              open && (
-                <DropdownMenuItem
-                  className="cursor-pointer text-[12.5px]"
-                  onSelect={() => (afterMenu.current = open)}
-                >
-                  <FileDiffIcon />
-                  Review changes
-                </DropdownMenuItem>
-              )
-            }
-          </Provided>
-        )}
+        {menu}
         <DropdownMenuItem className="text-[12.5px]" onSelect={() => (afterMenu.current = onRename)}>
           <PencilIcon />
           Rename
@@ -313,7 +292,7 @@ export function StandingRow({
   children,
 }: {
   /** Missing until @ultimate's conversation is first opened. */
-  conversation?: ConversationSummary
+  conversation?: MenuConversation
   /** The agent's name without `@`: `ultimate`, `lander`, `sync`, … */
   name: string
   shown: boolean
@@ -377,7 +356,7 @@ export function CompactMenu({
   conversation,
   className,
 }: {
-  conversation: ConversationSummary
+  conversation: MenuConversation
   /** Where on the row the trigger sits. */
   className: string
 }) {
@@ -400,7 +379,7 @@ export function CompactMenu({
 }
 
 /** Compacts a conversation's context: the gist stays, older turns leave it; the history stays stored. */
-function CompactItem({ conversation }: { conversation: ConversationSummary }) {
+function CompactItem({ conversation }: { conversation: MenuConversation }) {
   return (
     <DropdownMenuItem
       className="text-[12.5px]"
@@ -493,7 +472,14 @@ export function SubagentLine({
 }
 
 /** A subagent under its conversation. */
-export function ChildRow({ conversation, row, shown, primary, parked }: ChildRowProps) {
+export function ChildRow({
+  conversation,
+  row,
+  shown,
+  primary,
+  parked,
+  isolated = false,
+}: ChildRowProps & { isolated?: boolean }) {
   const actions = useShell()
   const log = useDocOf(1, MessagesDoc) ?? emptyMessages
   const state = conversationState(
@@ -528,7 +514,7 @@ export function ChildRow({ conversation, row, shown, primary, parked }: ChildRow
           <RunName id={conversation.id} label={conversation.label ?? 'Agent'} /> · #
           {conversation.id}
         </span>
-        {conversation.workspace && (
+        {isolated && (
           <GitBranchIcon
             aria-label="Isolated checkout"
             className="size-3 shrink-0 text-muted-foreground"
@@ -555,3 +541,29 @@ export function ChildRow({ conversation, row, shown, primary, parked }: ChildRow
     </button>
   )
 }
+
+/**
+ * A standing row's state: @ultimate is the primary conversation, and a row that has no conversation yet asked no card
+ * with the user, so it idles. `runStates` is each conversation's run state, as the overview keeps it.
+ */
+export const standingStateOf =
+  (
+    ultimateId: number | undefined,
+    runStates: ReturnType<typeof useOverview>,
+    parked: ReadonlySet<number>,
+    log: MessagesData,
+  ) =>
+  (conversation: { id: number } | undefined, busy: boolean): ConversationState => {
+    if (!conversation) return 'idle'
+    return conversationState(
+      {
+        id: conversation.id,
+        kind: conversation.id === ultimateId ? 'primary' : 'other',
+        runState: runStates[conversation.id]?.runState,
+        busy,
+        parked: parked.has(conversation.id),
+        primary: ultimateId,
+      },
+      log,
+    )
+  }
