@@ -3,11 +3,11 @@ id: ULT-134
 title: >-
   Document the design principles of each kind of conversation and the gaps in
   the docs
-status: In progress
+status: Done
 assignee:
   - '@ultimate'
 created_date: '2026-12-15T13:45:37Z'
-updated_date: '2026-12-15T13:53:11Z'
+updated_date: '2026-12-15T14:57:11Z'
 labels:
   - architecture
   - docs
@@ -41,21 +41,21 @@ The task changes only the source repository `/repo/src`. The user chose to skip 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `docs/architecture/conversations-and-branches.md` has a section "Kinds of conversation" with one row for each kind: ordinary chat, standing agent, branch, thread, subagent, automation run, lander, landing audit. Each row gives its purpose and when to use it, who can talk to it, how it ends, its metadata label, and the doc that owns it.
-- [ ] #2 The same page states the design principles of the choice between the kinds: the branch as one stream of interactive work that is meant to be concluded, the subagent as a bounded brief with one answer to its parent, and when to use an isolated subagent or a branch.
-- [ ] #3 The page names and defines each meaning of "coordinator". The lineage, supercoordinator and watchdog READMEs use those names.
-- [ ] #4 The page has a section "Known gaps in the implementation" that lists each place where the code does not follow the principles (for example `kind: child` for subagents and automation runs) and names the open task when one exists.
-- [ ] #5 The two out-of-date "not done yet" notes (ULT-95.2, ULT-116.3) are correct, and the list of "every conversation" names every kind.
-- [ ] #6 The owner README of each kind links to the new section, and `extensions/automations/README.md` states what an automation run is for.
-- [ ] #7 `docs/subagents.md` is written in STE as documentation, not as agent instructions, with normal line lengths. Content that repeats `extensions/subagents/README.md` can stay.
+- [x] #1 `docs/architecture/conversations-and-branches.md` has a section "Kinds of conversation" with one row for each kind: ordinary chat, standing agent, branch, thread, subagent, automation run, lander, landing audit. Each row gives its purpose and when to use it, who can talk to it, how it ends, its metadata label, and the doc that owns it.
+- [x] #2 The same page states the design principles of the choice between the kinds: the branch as one stream of interactive work that is meant to be concluded, the subagent as a bounded brief with one answer to its parent, and when to use an isolated subagent or a branch.
+- [x] #3 The page names and defines each meaning of "coordinator". The lineage, supercoordinator and watchdog READMEs use those names.
+- [x] #4 The page has a section "Known gaps in the implementation" that lists each place where the code does not follow the principles (for example `kind: child` for subagents and automation runs) and names the open task when one exists.
+- [x] #5 The two out-of-date "not done yet" notes (ULT-95.2, ULT-116.3) are correct, and the list of "every conversation" names every kind.
+- [x] #6 The owner README of each kind links to the new section, and `extensions/automations/README.md` states what an automation run is for.
+- [x] #7 `docs/subagents.md` is written in STE as documentation, not as agent instructions, with normal line lengths. Content that repeats `extensions/subagents/README.md` can stay.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -95,3 +95,13 @@ Checks:
 - `npx vp fmt` then `npx vp fmt --check` on the 10 changed files: "All matched files use the correct format."
 - Relative link and anchor check (/tmp/linkcheck.mjs, a Node script over the 10 files): "58 links, 0 broken".
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Committed as 7c472541f on ulti-agent-main in /repo/src, directly in the shared checkout. The user approved this workflow exception, so no lander or landing audit ran. The user approved the scope, the text, and the two changes outside the drafted Files list (the backlog README link and the watchdog retry correction) in #244900.
+
+`docs/architecture/conversations-and-branches.md` now has four new sections: Kinds of conversation (eight kinds with label, purpose, who each talks to, how each ends, and the owner doc), Which kind to use, Coordinators and starters, and Known gaps in the implementation (six gaps, as input for the follow-up iteration). The out-of-date ULT-95.2 and ULT-116.3 notes are fixed, and the "every conversation" list names all kinds. `docs/subagents.md` is rewritten in STE. Eight READMEs link to the new section. The lineage, watchdog and supercoordinator READMEs use "branch coordinator" and "standing coordinator".
+
+Checks: `npx vp fmt --check` on the 10 files passed. A relative link and anchor check found 58 links and 0 broken. No code changed, so no test applies.
+<!-- SECTION:FINAL_SUMMARY:END -->
