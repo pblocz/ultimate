@@ -3,9 +3,11 @@ id: ULT-134
 title: >-
   Document the design principles of each kind of conversation and the gaps in
   the docs
-status: To refine
-assignee: []
+status: In progress
+assignee:
+  - '@ultimate'
 created_date: '2026-12-15T13:45:37Z'
+updated_date: '2026-12-15T13:49:02Z'
 labels:
   - architecture
   - docs
@@ -37,6 +39,17 @@ The docs define each kind of conversation (branch, thread, subagent, standing ag
 The task changes only the source repository `/repo/src`. The user chose to skip the separate refinement conversation and the separate implementation branch (#244900): the work happens in conversation #244900, in the shared `/repo/src` checkout. A follow-up iteration will change the implementation. This task changes no code.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 `docs/architecture/conversations-and-branches.md` has a section "Kinds of conversation" with one row for each kind: ordinary chat, standing agent, branch, thread, subagent, automation run, lander, landing audit. Each row gives its purpose and when to use it, who can talk to it, how it ends, its metadata label, and the doc that owns it.
+- [ ] #2 The same page states the design principles of the choice between the kinds: the branch as one stream of interactive work that is meant to be concluded, the subagent as a bounded brief with one answer to its parent, and when to use an isolated subagent or a branch.
+- [ ] #3 The page names and defines each meaning of "coordinator". The lineage, supercoordinator and watchdog READMEs use those names.
+- [ ] #4 The page has a section "Known gaps in the implementation" that lists each place where the code does not follow the principles (for example `kind: child` for subagents and automation runs) and names the open task when one exists.
+- [ ] #5 The two out-of-date "not done yet" notes (ULT-95.2, ULT-116.3) are correct, and the list of "every conversation" names every kind.
+- [ ] #6 The owner README of each kind links to the new section, and `extensions/automations/README.md` states what an automation run is for.
+- [ ] #7 `docs/subagents.md` is written in STE as documentation, not as agent instructions, with normal line lengths. Content that repeats `extensions/subagents/README.md` can stay.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -44,3 +57,17 @@ The task changes only the source repository `/repo/src`. The user chose to skip 
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+User decisions (#244900, cards 2420 and 2422):
+- Workflow exception: skip the separate refinement conversation and the separate implementation branch. Keep the approval card. The work happens in #244900 in the shared `/repo/src` checkout, so no lander or landing audit runs; the task is closed manually after the commit.
+- Milestone m-8. No parent (the user skipped the question).
+- Do not file the follow-up implementation task now.
+- Gap 9 (`docs/subagents.md`) is in scope. User note: "On the Subagents, duplication is fine, but not the style."
+- The user approved the scope and criteria 1 to 7.
+
+Files: `docs/architecture/conversations-and-branches.md`, `docs/subagents.md`, and the `README.md` of `automations`, `lineage`, `subagents`, `supercoordinator`, `threads`, `watchdog`, `workspaces`.
+Checks: `vp check` on the changed files, and a check of the changed links.
+<!-- SECTION:NOTES:END -->
