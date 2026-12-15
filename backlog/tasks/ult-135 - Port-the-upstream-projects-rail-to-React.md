@@ -4,6 +4,7 @@ title: Port the upstream projects rail to React
 status: To refine
 assignee: []
 created_date: '2026-12-15T15:47:55Z'
+updated_date: '2026-12-15T22:13:00Z'
 labels: []
 dependencies: []
 type: feature
@@ -39,3 +40,9 @@ The scope is open: a minimal version first (one swatch for each running project,
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #6376. Scope decision of the user: option B, "Rail, live state and picker". In scope: a new React `projects` extension that fills the `shell.rail` slot with one swatch for each running project on this machine (shown only while two or more run), the hover panel with names and ports, the shared pin, the working glow and the amber waiting ring from the `status` action, the footer sum, and the command palette entry "Go to project…". Out of scope: other machines (`remotes`), GitHub repo labels, the failed, behind and broken-extension stats, the phone button, and "+ New project" (upstream `launcher`, absent in this fork). The user also asked for a mock of upstream with all features, for future reference.
+<!-- SECTION:NOTES:END -->
