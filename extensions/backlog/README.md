@@ -107,8 +107,13 @@ An agent writes the ledger with the `backlog` tool. Its actions are:
 - `create {title, description?, type?, labels?, priority?, milestone?, parent?, deps?}` starts a task in the default status.
 - `edit {id, title?, description?, type?, labels?, priority?, milestone?, parent?, deps?, status?, assignee?, notes?, plan?, acceptanceCriteria?}` updates an existing task. It appends `notes`, replaces `plan`, and adds `acceptanceCriteria`. It replaces the `labels` and `deps` lists. Use `[]` to clear either list.
 - `close {id, summary, checkAcceptance?, checkDefinitionOfDone?}` writes the final summary, checks the items it names by their 1-based index, and moves the task to the last configured status.
+- `attach {id, file, name?}` copies a file into the ledger's `assets/<task id>/` folder and commits it. `file` is an absolute path or a path relative to the project root. `name` is one file name and defaults to the source file's name. The answer adds a second line, `Link: ../assets/<task id>/<name>`, the relative link that the task note uses.
+- `replace {id, file, name?}` writes a file over an existing name in the task's folder and commits it. The folder keeps one file, and the answer gives the same relative link.
+- `detach {id, name}` deletes one file from the task's folder and commits the deletion. Its answer gives no link.
 
-The extension uses the Backlog CLI for all fields except a parent edit. For a parent edit, it checks that the parent exists and that the parent chain has no loop. It then updates the parent in the task file without changing the task ID or file name. If the same edit also changes the title, the CLI renames the file first.
+The extension uses the Backlog CLI for all fields of a task write except a parent edit. For a parent edit, it checks that the parent exists and that the parent chain has no loop. It then updates the parent in the task file without changing the task ID or file name. If the same edit also changes the title, the CLI renames the file first.
+
+An attachment write changes no task field and does not run the CLI for the file. The extension copies, writes or deletes the file itself in the ledger's `assets/<task id>/` folder, and commits that one path. A folder that matches the task ID ignoring case keeps its case, so one task's files stay in one folder. A new folder takes the task ID as the ledger reports it. A name is one file name: a path separator or `..` fails the call. `attach` refuses a name that the folder holds, and `replace` and `detach` refuse a name that it does not hold. `replace` also refuses a file that already holds the same bytes. Each operation fails for an unknown or an archived task. `attach`, `replace` and `detach` refuse a file that has an uncommitted change.
 
 The extension makes one commit for each write that changes the ledger. It commits in the checkout that holds the ledger, on that checkout's branch. The commit message says what changed:
 
@@ -116,12 +121,17 @@ The extension makes one commit for each write that changes the ledger. It commit
 Ledger: create ULT-11
 Ledger: edit ULT-10 - status In Progress
 Ledger: close ULT-10
+Ledger: attach ULT-10 - board.png
+Ledger: replace ULT-10 - board.png
+Ledger: detach ULT-10 - board.png
 ```
 
 Two things happen instead of a commit:
 
 - Nothing changed in the ledger folder: the write reports that it has nothing to commit.
 - The checkout cannot commit: the write fails before the CLI runs when git knows no checkout for the ledger, or when that checkout is on a detached HEAD. The message names the checkout and says what to do.
+
+When an attachment write cannot commit, the extension puts the assets folder and the index entry back as they were. A new file and a folder that it made leave, and a replaced or a deleted file gets its earlier bytes. The write fails, so the answer names the reason.
 
 Only the ledger folder is committed, so pending changes of other paths stay as they are. `autoCommit` stays off in the ledger's `backlog/config.yml`: the extension commits, not the CLI.
 

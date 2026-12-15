@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
-import { readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises'
-import { dirname, join, relative, resolve } from 'node:path'
+import { mkdir, readdir, readFile, realpath, rm, rmdir, stat, writeFile } from 'node:fs/promises'
+import { basename, dirname, join, relative, resolve } from 'node:path'
 import type { Context as PiContext } from '@earendil-works/chord/context'
 import type { JsonValue } from '@earendil-works/chord/json'
 import {
@@ -619,6 +619,7 @@ type WriteRequest = {
   run: (
     backlog: (...args: string[]) => Promise<string>,
     root: string,
+    checkout: string,
   ) => Promise<string | { stdout: string; file: string } | undefined>
   /** The commit subject: what changed, such as `Ledger: close ULT-10`. */
   subject: (stdout: string) => string
@@ -683,7 +684,7 @@ async function write(source: Source, request: WriteRequest): Promise<WriteResult
   return serial(source.host, await canonical(checkout), async () => {
     const paths = relative(checkout, root) || '.'
     const before = await changedPaths(source, checkout, paths)
-    const output = await request.run((...args) => cli(source, root, ...args), root)
+    const output = await request.run((...args) => cli(source, root, ...args), root, checkout)
     const stdout = typeof output === 'string' ? output : (output?.stdout ?? '')
     const file = typeof output === 'object' ? output.file : undefined
     const subject = request.subject(stdout)
@@ -694,7 +695,7 @@ async function write(source: Source, request: WriteRequest): Promise<WriteResult
         : [...(await changedPaths(source, checkout, file ?? paths))].filter(
             (path) => !before.has(path) && (!file || resolve(checkout, path) === file),
           )
-    if (file && !touched.length) throw new Error('The task edit produced no change to commit.')
+    if (file && !touched.length) throw new Error('The write produced no change to commit.')
     const result: WriteResult = {
       subject,
       ledger: root,
@@ -716,6 +717,146 @@ async function write(source: Source, request: WriteRequest): Promise<WriteResult
     result.commit = (await source.run('git', ['rev-parse', '--short', 'HEAD'], checkout)).trim()
     return result
   })
+}
+
+/** One attachment file name: no path separator and no `..`, so the file stays inside the task's folder. */
+function attachmentName(text: unknown) {
+  const name = value(text, 'name')
+  if (name.includes('..') || name.includes('/') || name.includes('\\') || name.includes('\0'))
+    throw new Error('name must be one file name, without a path separator or ".."')
+  return name
+}
+
+/** The attachment source: an existing file at an absolute path, or at a path relative to the project root. */
+async function attachmentSource(host: Host, text: unknown) {
+  const given = value(text, 'file')
+  const path = resolve(host.projectRoot, given)
+  const entry = await maybeStat(path)
+  if (!entry?.isFile()) throw new Error(`The attachment source ${given} is not a file.`)
+  return path
+}
+
+/** The active task an attachment belongs to: an unknown task and an archived task both fail. */
+async function attachmentTask(source: Source, root: string, id: string): Promise<TaskRecord> {
+  let task: TaskRecord
+  try {
+    task = await viewTask(source, root, id)
+  } catch (error) {
+    // Backlog.md 1.57.4 has no exit code or JSON for a missing task: only its message, "Task X not found.", says so.
+    if (error instanceof Failure && /\bnot found\b/i.test(error.message))
+      throw new Error(`Task ${id} is not in the ledger.`, { cause: error })
+    throw error
+  }
+  if (task.archived) throw new Error(`Task ${task.id} is archived.`)
+  return task
+}
+
+/** The task's folder in the ledger's assets folder: an existing folder that matches the ID ignoring case keeps its case. */
+async function attachmentFolder(root: string, id: string) {
+  const assets = join(root, 'assets')
+  if (!(await maybeStat(assets))?.isDirectory()) return id
+  const entries = await readdir(assets, { withFileTypes: true })
+  const match = entries.find(
+    (entry) => entry.isDirectory() && entry.name.toLowerCase() === id.toLowerCase(),
+  )
+  return match?.name ?? id
+}
+
+type AttachmentWrite =
+  | { operation: 'detach'; id: string; name: string }
+  | { operation: 'attach' | 'replace'; id: string; name?: string; file: string }
+
+/**
+ * Run one attachment write through the ledger write queue: check the task and the assets folder inside the queue,
+ * write or delete one file, and commit only that file. A write that cannot commit puts the assets folder and the
+ * index entry back as they were.
+ */
+async function attachmentWrite(source: Source, request: AttachmentWrite) {
+  let undo: (() => Promise<void>) | undefined
+  let link: string | undefined
+  try {
+    const result = await write(source, {
+      run: async (_backlog, root, checkout) => {
+        const task = await attachmentTask(source, root, request.id)
+        const folder = await attachmentFolder(root, task.id)
+        const assets = join(root, 'assets')
+        const reset = async (path: string) => {
+          try {
+            await source.run('git', ['reset', '--quiet', '--', path], checkout)
+          } catch {
+            // The write fails already, and resetting the index of a path git never staged adds nothing to report.
+          }
+        }
+        const changed = async (path: string) =>
+          (await changedPaths(source, checkout, path)).size > 0
+        const exists = async (path: string) => (await maybeStat(path)) !== null
+
+        if (request.operation === 'detach') {
+          const name = request.name
+          const stored = join(assets, folder, name)
+          const shown = relative(root, stored)
+          if (!(await exists(stored))) throw new Error(`Task ${task.id} has no file ${shown}.`)
+          if (await changed(stored)) throw new Error(`The file ${shown} has uncommitted changes.`)
+          const before = await readFile(stored)
+          undo = async () => {
+            await writeFile(stored, before)
+            await reset(stored)
+          }
+          await rm(stored)
+          return { stdout: `Ledger: detach ${task.id} - ${name}`, file: stored }
+        }
+
+        const name = request.name ?? basename(request.file)
+        const stored = join(assets, folder, name)
+        const shown = relative(root, stored)
+        const bytes = await readFile(request.file)
+
+        if (request.operation === 'replace') {
+          if (!(await exists(stored))) throw new Error(`Task ${task.id} has no file ${shown}.`)
+          if (await changed(stored)) throw new Error(`The file ${shown} has uncommitted changes.`)
+          const before = await readFile(stored)
+          if (before.equals(bytes))
+            throw new Error(`The file ${shown} already holds the same bytes.`)
+          undo = async () => {
+            await writeFile(stored, before)
+            await reset(stored)
+          }
+          await writeFile(stored, bytes)
+          link = relative(join(root, 'tasks'), stored)
+          return { stdout: `Ledger: replace ${task.id} - ${name}`, file: stored }
+        }
+
+        if (await exists(stored))
+          throw new Error(
+            `Task ${task.id} already has the file ${shown}. Use replace to change it.`,
+          )
+        if (await changed(stored)) throw new Error(`The file ${shown} has uncommitted changes.`)
+        await mkdir(dirname(stored), { recursive: true })
+        await writeFile(stored, bytes)
+        undo = async () => {
+          await rm(stored)
+          try {
+            await rmdir(dirname(stored))
+          } catch {
+            // A folder that is not empty stays as it is.
+          }
+          try {
+            await rmdir(assets)
+          } catch {
+            // The assets folder holds other files, so it stays as it is.
+          }
+          await reset(stored)
+        }
+        link = relative(join(root, 'tasks'), stored)
+        return { stdout: `Ledger: attach ${task.id} - ${name}`, file: stored }
+      },
+      subject: (stdout) => stdout,
+    })
+    return { ...result, link }
+  } catch (error) {
+    await undo?.()
+    throw error
+  }
 }
 
 type CloseDetails = {
@@ -834,13 +975,18 @@ const describe = ({ subject, ledger, checkout, branch, commit }: WriteResult) =>
     ? `${subject} in ${ledger}; committed ${commit} in ${checkout} on ${branch}.`
     : `${subject} in ${ledger}; nothing new to commit in ${checkout} on ${branch}.`
 
-/** The tool's answer to the model: one line that says what was written, and where. */
-const answer = (result: WriteResult) => ({
-  output: [{ type: 'text' as const, text: describe(result) }],
+/** The tool's answer to the model: one line that says what was written, and where, and the note link for an attachment. */
+const answer = (result: WriteResult & { link?: string }) => ({
+  output: [
+    {
+      type: 'text' as const,
+      text: result.link ? `${describe(result)}\nLink: ${result.link}` : describe(result),
+    },
+  ],
 })
 
 /** What each write action needs, in the words the tool tells the model. */
-const WRITE_ACTIONS = ['create', 'edit', 'close'] as const
+const WRITE_ACTIONS = ['create', 'edit', 'close', 'attach', 'detach', 'replace'] as const
 
 /** A source for work that runs outside an action: the tool runs its commands itself, with the run's own signal. */
 const toolSource = (host: Host, signal?: AbortSignal): Source => ({
@@ -860,10 +1006,10 @@ const toolSource = (host: Host, signal?: AbortSignal): Source => ({
 export function backlogTool(host: Host) {
   return defineTool({
     name: 'backlog',
-    description: `Create, edit or close a task in the project's Backlog.md ledger. A write commits in the checkout that holds the ledger, so a conversation in a worktree writes the main checkout. Read the ledger with the backlog actions board and task (codemode: ultimate.action('backlog', 'task', 'ULT-1')) and the location action for where it lives. create {title, description?, type?, labels?, priority?, milestone?, parent?, deps?}. edit {id, title?, description?, type?, labels?, priority?, milestone?, parent?, deps?, status?, assignee?, notes?, plan?, acceptanceCriteria?}: labels and deps replace their lists; [] clears a list. A parent edit keeps the task ID. Notes are appended, plan replaces, and acceptanceCriteria are added. close {id, summary, checkAcceptance?, checkDefinitionOfDone?} writes the final summary and moves the task to the last configured status; the acceptance criteria and the definition of done are checked by their 1-based index. The commit message says what changed, such as "Ledger: close ULT-10".`,
+    description: `Create, edit or close a task in the project's Backlog.md ledger, and attach, detach or replace a task note file. A write commits in the checkout that holds the ledger, so a conversation in a worktree writes the main checkout. Read the ledger with the backlog actions board and task (codemode: ultimate.action('backlog', 'task', 'ULT-1')) and the location action for where it lives. create {title, description?, type?, labels?, priority?, milestone?, parent?, deps?}. edit {id, title?, description?, type?, labels?, priority?, milestone?, parent?, deps?, status?, assignee?, notes?, plan?, acceptanceCriteria?}: labels and deps replace their lists; [] clears a list. A parent edit keeps the task ID. Notes are appended, plan replaces, and acceptanceCriteria are added. close {id, summary, checkAcceptance?, checkDefinitionOfDone?} writes the final summary and moves the task to the last configured status; the acceptance criteria and the definition of done are checked by their 1-based index. attach {id, file, name?} copies a file into the ledger's assets/<task id>/ folder and answers with the link for the task note; replace {id, file, name?} writes over an existing file; detach {id, name} deletes a file. name is one file name and defaults to the source file's name. The commit message says what changed, such as "Ledger: close ULT-10".`,
     parameters: obj({
       action: strEnum(WRITE_ACTIONS),
-      id: opt(str({ description: 'Task ID, such as ULT-10. Required by edit and close.' })),
+      id: opt(str({ description: 'Task ID, such as ULT-10. Required by edit, close, attach, detach and replace.' })),
       title: opt(str({ description: 'Task title. Required by create.' })),
       description: opt(str({ description: 'Why the task exists, in the requester’s words.' })),
       type: opt(str({ description: 'A configured task type, such as epic.' })),
@@ -886,6 +1032,18 @@ export function backlogTool(host: Host) {
         arr(str(), { description: 'Added as acceptance criteria, one line each.' }),
       ),
       summary: opt(str({ description: 'Final summary. Required by close.' })),
+      file: opt(
+        str({
+          description:
+            'The source file for attach and replace: an absolute path, or a path relative to the project root.',
+        }),
+      ),
+      name: opt(
+        str({
+          description:
+            'The file name in the ledger assets folder. Defaults to the source file name; required by detach.',
+        }),
+      ),
       checkAcceptance: opt(
         arr(int({ minimum: 1 }), { description: '1-based indexes of criteria to check.' }),
       ),
@@ -921,6 +1079,15 @@ export function backlogTool(host: Host) {
         return answer(result)
       }
       const id = taskId(args.id)
+      if (action === 'attach' || action === 'detach' || action === 'replace') {
+        if (action === 'detach') {
+          const name = attachmentName(args.name)
+          return answer(await attachmentWrite(source, { operation: action, id, name }))
+        }
+        const file = await attachmentSource(host, args.file)
+        const name = args.name === undefined ? undefined : attachmentName(args.name)
+        return answer(await attachmentWrite(source, { operation: action, id, file, name }))
+      }
       if (action === 'close') {
         const summary = value(args.summary, 'summary')
         const checkAcceptance = indexes(args.checkAcceptance, 'checkAcceptance')

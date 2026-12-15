@@ -17,7 +17,7 @@ Write with the `backlog` tool, not with the CLI, so that the extension commits t
 
 ## Visuals
 
-Copy each approved visual to `backlog/assets/<task id>/` in the ledger checkout. Link it relatively from the plan or the notes, and commit it by name in the ledger checkout.
+Attach each approved visual with the `backlog` `attach` action: give the task `id`, the image's `file` path and, when it differs, its `name` in the ledger's `assets/<task id>/` folder. The action commits the file in the checkout that holds the ledger. Link it from the plan or the notes with the relative path that the answer gives, `../assets/<task id>/<name>`.
 
 ## Other tasks
 

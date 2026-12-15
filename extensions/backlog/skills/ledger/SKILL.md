@@ -19,6 +19,11 @@ Use the `backlog` tool for writes. See its help for the fields each action accep
 - `create` adds a task in the default status.
 - `edit` changes `title`, `description`, `type`, `priority`, `milestone`, `parent`, `status`, and `assignee`. It appends `notes`, replaces `plan`, and adds `acceptanceCriteria`. It replaces the `labels` and `deps` lists. Use `[]` to clear either list.
 - `close` records the final summary and checks items by their 1-based index. It sets the last configured status.
+- `attach {id, file, name?}` copies a file into the ledger's `assets/<task id>/` folder and commits it. The answer gives the relative link `../assets/<task id>/<name>` for the note. The name defaults to the source file's name.
+- `detach {id, name}` deletes one file from the task's folder and commits it.
+- `replace {id, file, name?}` writes a file over an existing name in the task's folder and commits it. The answer gives the relative link.
+
+A folder in `assets/` that matches the task ID ignoring case keeps its case, so one task's files stay in one folder. A new folder takes the task ID as the ledger reports it. An attachment name is one file name: a path separator or `..` fails the call.
 
 Each write makes one commit in the checkout that holds the ledger, and its result names that commit.
 
@@ -35,7 +40,7 @@ These steps use `To refine`, `To implement`, `In progress`, and `Done` as exampl
 5. **Keep the approved scope.** Raise each decision that the approved task does not settle to the user, one at a time, as soon as it comes up. If the work needs a scope change, stop and ask the user directly. Record the answer in the task before you resume. If the user declines, keep the approved scope. Report separate work as an idea, not as part of the change.
 6. **Record the evidence before submission.** Run the task's checks. Record the evidence in the task notes with `edit` and `notes`: each check command and its result, by criterion number. A commit message can hold the longer output; name the commit in the note. When the change needs a code review, use `coding-review` before you submit. At `workspace submit`, the landing gate `backlog.audit` audits the submit against the task. It checks that the evidence proves each acceptance criterion, and that each changed file is in the Files list. A block returns its reasons: fix the cause and submit again. Before you submit again, read the last record on the task: `ultimate.action('backlog', 'task', 'ULT-1')` returns its comments, and each record starts `Landing audit #`. It names the commit the previous audit checked and the verdict and reason of each criterion, so a new submit does not repeat what the audit already proved. Follow these rules for evidence:
    - Put evidence that is not a command result, such as a preview approval or a screenshot, in the task notes too.
-   - Link a screenshot in the notes as a Markdown image link. Follow the project instructions for the place of the image file.
+   - Attach a screenshot with `attach` before you write the note. The answer gives the relative link `../assets/<task id>/<name>`; put it in the notes as a Markdown image link.
    - Record every change of plan, every file outside the Files list that the user approved, and every user decision in the task notes before you submit. The audit reads the notes, so a finding that the notes settle needs no override.
    - A criterion that can only be proved after the landing, or that the user chose to land without, needs the user's decision in the task notes. Ask the user, and record the answer as a `user decision:` line before you submit.
 7. **Confirm the close after landing (`Done`).** The Backlog extension closes the task after an audited implementation branch lands. The branch note gives the final status and ledger commit. The final summary records the landing and the audit evidence. The extension checks only the criteria that the audit found met. It does not change the Definition of Done items. If the task did not close, check the branch note or the host notices before you use `close` manually.

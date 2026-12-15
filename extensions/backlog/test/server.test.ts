@@ -1,7 +1,7 @@
 // fast-test-reason: a ledger write is committed in a real git checkout, so these tests make real temporary repositories and real linked worktrees. The Backlog CLI itself is scripted.
 import { execFile } from 'node:child_process'
 import type { ExecFileOptions } from 'node:child_process'
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join, relative, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
@@ -166,6 +166,45 @@ async function ledgerIn(root: string) {
   await git(root, 'add', '-A')
   await git(root, 'commit', '--quiet', '-m', 'Initial')
   return dir
+}
+
+/** A source file outside the checkout, such as a screenshot in /tmp. */
+async function fileWith(content: string, name = 'c203710-board.png') {
+  const path = join(await temp(), name)
+  await writeFile(path, content)
+  return path
+}
+
+/** A repository whose ledger holds the committed asset folder work-1.2. */
+async function assetLedger(files: Record<string, string> = { 'old.png': 'Old.\n' }) {
+  const root = await repository()
+  const dir = await ledgerIn(root)
+  const folder = join(dir, 'assets', 'work-1.2')
+  await mkdir(folder, { recursive: true })
+  for (const [name, content] of Object.entries(files)) await writeFile(join(folder, name), content)
+  await git(root, 'add', '-A')
+  await git(root, 'commit', '--quiet', '-m', 'Assets')
+  return { root, dir, folder }
+}
+
+/** A pre-commit hook that refuses every commit and names its reason on stderr. */
+async function refuseCommit(root: string) {
+  const hook = join(root, '.git/hooks/pre-commit')
+  await writeFile(hook, '#!/bin/sh\necho "Hook refused the commit" >&2\nexit 1\n')
+  await chmod(hook, 0o755)
+}
+
+/** The task views the attachment actions read: WORK-1.2 is in `reads`, WORK-1.3 is archived, and others are unknown. */
+const attachmentService: Script = (args) => {
+  if (args[0] === 'task' && args[1] === 'view') {
+    if (args[2] === 'WORK-1.3')
+      return JSON.stringify({
+        kind: 'task-view',
+        task: { ...detail, id: 'WORK-1.3', archived: true },
+      })
+    throw new Error(`Task ${args[2]} not found.`)
+  }
+  throw new Error(`Unexpected CLI command: ${args.join(' ')}`)
 }
 
 /** A host resource as the host hands it out: the same value for the same key, made once. */
@@ -643,6 +682,459 @@ describe('Backlog writes', () => {
     await expect(call({ action: 'create', title: '--help' })).rejects.toThrow(
       'title must not start with "-"',
     )
+  })
+})
+
+describe('Backlog attachments', () => {
+  it('attaches a file from a linked worktree into the main checkout and leaves a pending change alone', async () => {
+    const main = await repository()
+    const dir = await ledgerIn(main)
+    // Another conversation's task, written and never committed.
+    await writeFile(join(dir, 'tasks', 'work-9 - Not-mine.md'), 'Not mine.\n')
+    const linked = join(await temp(), 'linked')
+    await git(main, 'worktree', 'add', '--quiet', '-b', 'work', linked)
+    const source = await fileWith('PNG bytes.\n')
+    vi.mocked(exec).mockImplementation(runner(attachmentService))
+    const head = (await git(main, 'rev-parse', 'HEAD')).trim()
+
+    const { text } = await tool(linked)({ action: 'attach', id: 'WORK-1.2', file: source })
+
+    const stored = join(dir, 'assets', 'WORK-1.2', 'c203710-board.png')
+    expect(await readFile(stored, 'utf8')).toBe('PNG bytes.\n')
+    expect((await git(main, 'rev-parse', 'HEAD')).trim()).not.toBe(head)
+    expect(await subject(main)).toBe('Ledger: attach WORK-1.2 - c203710-board.png')
+    expect(await git(main, 'show', '--name-only', '--pretty=format:', 'HEAD')).toBe(
+      `${LEDGER}/assets/WORK-1.2/c203710-board.png\n`,
+    )
+    expect(await status(main)).toContain('work-9 - Not-mine.md')
+    expect(await status(linked)).toBe('')
+    expect(text).toBe(
+      `Ledger: attach WORK-1.2 - c203710-board.png in ${dir}; committed ${await shortHead(main)} in ${main} on main.\n` +
+        'Link: ../assets/WORK-1.2/c203710-board.png',
+    )
+  })
+
+  it('takes a source file at a path relative to the project root', async () => {
+    const { root, dir } = await assetLedger()
+    await writeFile(join(root, 'shot.png'), 'Shot.\n')
+    vi.mocked(exec).mockImplementation(runner(attachmentService))
+
+    const { text } = await tool(root)({ action: 'attach', id: 'WORK-1.2', file: 'shot.png' })
+
+    expect(await readFile(join(dir, 'assets', 'work-1.2', 'shot.png'), 'utf8')).toBe('Shot.\n')
+    expect(text).toContain('Link: ../assets/work-1.2/shot.png')
+  })
+
+  it('keeps the case of an existing assets folder and takes the given name', async () => {
+    const { root, dir } = await assetLedger()
+    const source = await fileWith('Board.\n')
+    vi.mocked(exec).mockImplementation(runner(attachmentService))
+
+    const { text } = await tool(root)({
+      action: 'attach',
+      id: 'WORK-1.2',
+      file: source,
+      name: 'board.png',
+    })
+
+    expect(await readFile(join(dir, 'assets', 'work-1.2', 'board.png'), 'utf8')).toBe('Board.\n')
+    expect(await readdir(join(dir, 'assets'))).toEqual(['work-1.2'])
+    expect(text).toContain('Link: ../assets/work-1.2/board.png')
+  })
+
+  it('takes the folder whose name matches the task ID ignoring case, not another folder or a file', async () => {
+    const root = await repository()
+    const dir = await ledgerIn(root)
+    await mkdir(join(dir, 'assets', 'other-9'), { recursive: true })
+    await writeFile(join(dir, 'assets', 'other-9', 'keep.png'), 'Keep.\n')
+    // A file whose name matches the task ID is not the task's folder.
+    await writeFile(join(dir, 'assets', 'work-1.2'), 'Not a folder.\n')
+    await git(root, 'add', '-A')
+    await git(root, 'commit', '--quiet', '-m', 'Other assets')
+    const source = await fileWith('Board.\n')
+    vi.mocked(exec).mockImplementation(runner(attachmentService))
+
+    const { text } = await tool(root)({
+      action: 'attach',
+      id: 'WORK-1.2',
+      file: source,
+      name: 'board.png',
+    })
+
+    expect((await readdir(join(dir, 'assets'))).toSorted()).toEqual([
+      'WORK-1.2',
+      'other-9',
+      'work-1.2',
+    ])
+    expect(await readFile(join(dir, 'assets', 'WORK-1.2', 'board.png'), 'utf8')).toBe('Board.\n')
+    expect(await readFile(join(dir, 'assets', 'other-9', 'keep.png'), 'utf8')).toBe('Keep.\n')
+    expect(text).toContain('Link: ../assets/WORK-1.2/board.png')
+  })
+
+  it('answers attach and replace with the link relative to the ledger tasks folder', async () => {
+    const { root, dir } = await assetLedger()
+    const first = await fileWith('First.\n')
+    const second = await fileWith('Second.\n')
+    vi.mocked(exec).mockImplementation(runner(attachmentService))
+    const call = tool(root)
+    const fromTasks = join(dir, 'tasks', '../assets/work-1.2/board.png')
+
+    const attached = await call({ action: 'attach', id: 'WORK-1.2', file: first, name: 'board.png' })
+    expect(attached.text).toContain('Link: ../assets/work-1.2/board.png')
+    expect(await readFile(fromTasks, 'utf8')).toBe('First.\n')
+
+    const replaced = await call({
+      action: 'replace',
+      id: 'WORK-1.2',
+      file: second,
+      name: 'board.png',
+    })
+    expect(replaced.text).toContain('Link: ../assets/work-1.2/board.png')
+    expect(await readFile(fromTasks, 'utf8')).toBe('Second.\n')
+  })
+
+  it('refuses attach of an existing name, and detach or replace of a missing one', async () => {
+    const { root, folder } = await assetLedger({ 'board.png': 'Old.\n' })
+    const source = await fileWith('New.\n')
+    vi.mocked(exec).mockImplementation(runner(attachmentService))
+    const call = tool(root)
+    const head = (await git(root, 'rev-parse', 'HEAD')).trim()
+
+    await expect(
+      call({ action: 'attach', id: 'WORK-1.2', file: source, name: 'board.png' }),
+    ).rejects.toThrow(
+      'Task WORK-1.2 already has the file assets/work-1.2/board.png. Use replace to change it.',
+    )
+    await expect(call({ action: 'detach', id: 'WORK-1.2', name: 'missing.png' })).rejects.toThrow(
+      'Task WORK-1.2 has no file assets/work-1.2/missing.png.',
+    )
+    await expect(
+      call({ action: 'replace', id: 'WORK-1.2', file: source, name: 'missing.png' }),
+    ).rejects.toThrow('Task WORK-1.2 has no file assets/work-1.2/missing.png.')
+
+    expect(await readFile(join(folder, 'board.png'), 'utf8')).toBe('Old.\n')
+    expect((await git(root, 'rev-parse', 'HEAD')).trim()).toBe(head)
+    expect(await status(root)).toBe('')
+  })
+
+  it('detaches a file and commits only the deletion', async () => {
+    const { root, dir, folder } = await assetLedger({ 'board.png': 'Old.\n', 'other.png': 'Other.\n' })
+    vi.mocked(exec).mockImplementation(runner(attachmentService))
+
+    const { text } = await tool(root)({ action: 'detach', id: 'WORK-1.2', name: 'board.png' })
+
+    expect(text).toBe(
+      `Ledger: detach WORK-1.2 - board.png in ${dir}; committed ${await shortHead(root)} in ${root} on main.`,
+    )
+    expect(text).not.toContain('Link:')
+    await expect(readFile(join(folder, 'board.png'), 'utf8')).rejects.toThrow(/ENOENT/)
+    expect(await readFile(join(folder, 'other.png'), 'utf8')).toBe('Other.\n')
+    expect(await git(root, 'ls-files', '--', `${LEDGER}/assets/work-1.2/board.png`)).toBe('')
+    expect(await git(root, 'show', '--name-status', '--pretty=format:', 'HEAD')).toBe(
+      `D\t${LEDGER}/assets/work-1.2/board.png\n`,
+    )
+    expect(await subject(root)).toBe('Ledger: detach WORK-1.2 - board.png')
+    expect(await status(root)).toBe('')
+  })
+
+  it('replaces an existing file by its default name and commits the new bytes', async () => {
+    const { root, folder } = await assetLedger({ 'board.png': 'Old.\n' })
+    const source = await fileWith('New.\n', 'board.png')
+    vi.mocked(exec).mockImplementation(runner(attachmentService))
+
+    const { text } = await tool(root)({ action: 'replace', id: 'WORK-1.2', file: source })
+
+    expect(await readdir(folder)).toEqual(['board.png'])
+    expect(await readFile(join(folder, 'board.png'), 'utf8')).toBe('New.\n')
+    expect(await subject(root)).toBe('Ledger: replace WORK-1.2 - board.png')
+    expect(await git(root, 'show', '--name-only', '--pretty=format:', 'HEAD')).toBe(
+      `${LEDGER}/assets/work-1.2/board.png\n`,
+    )
+    expect(text).toContain('Link: ../assets/work-1.2/board.png')
+    expect(await status(root)).toBe('')
+  })
+
+  it('refuses a replace with the same bytes and changes nothing', async () => {
+    const { root, folder } = await assetLedger({ 'board.png': 'Same.\n' })
+    const source = await fileWith('Same.\n', 'other.png')
+    vi.mocked(exec).mockImplementation(runner(attachmentService))
+    const head = (await git(root, 'rev-parse', 'HEAD')).trim()
+
+    await expect(
+      tool(root)({ action: 'replace', id: 'WORK-1.2', file: source, name: 'board.png' }),
+    ).rejects.toThrow('The file assets/work-1.2/board.png already holds the same bytes.')
+
+    expect(await readFile(join(folder, 'board.png'), 'utf8')).toBe('Same.\n')
+    expect((await git(root, 'rev-parse', 'HEAD')).trim()).toBe(head)
+    expect(await status(root)).toBe('')
+  })
+
+  it('refuses to change a file that has an uncommitted change', async () => {
+    const { root, folder } = await assetLedger({ 'board.png': 'Old.\n' })
+    await writeFile(join(folder, 'board.png'), 'Pending.\n')
+    const source = await fileWith('New.\n')
+    vi.mocked(exec).mockImplementation(runner(attachmentService))
+    const call = tool(root)
+    const head = (await git(root, 'rev-parse', 'HEAD')).trim()
+
+    await expect(
+      call({ action: 'replace', id: 'WORK-1.2', file: source, name: 'board.png' }),
+    ).rejects.toThrow('The file assets/work-1.2/board.png has uncommitted changes.')
+    await expect(call({ action: 'detach', id: 'WORK-1.2', name: 'board.png' })).rejects.toThrow(
+      'The file assets/work-1.2/board.png has uncommitted changes.',
+    )
+
+    expect(await readFile(join(folder, 'board.png'), 'utf8')).toBe('Pending.\n')
+    expect((await git(root, 'rev-parse', 'HEAD')).trim()).toBe(head)
+    expect(await status(root)).toContain('backlog/assets/work-1.2/board.png')
+  })
+
+  it('refuses to attach over a file that git reports as deleted but not committed', async () => {
+    const { root, folder } = await assetLedger({ 'board.png': 'Old.\n' })
+    await rm(join(folder, 'board.png'))
+    const source = await fileWith('New.\n')
+    vi.mocked(exec).mockImplementation(runner(attachmentService))
+    const head = (await git(root, 'rev-parse', 'HEAD')).trim()
+
+    await expect(
+      tool(root)({ action: 'attach', id: 'WORK-1.2', file: source, name: 'board.png' }),
+    ).rejects.toThrow('The file assets/work-1.2/board.png has uncommitted changes.')
+
+    await expect(readFile(join(folder, 'board.png'), 'utf8')).rejects.toThrow(/ENOENT/)
+    expect((await git(root, 'rev-parse', 'HEAD')).trim()).toBe(head)
+    expect(await status(root)).toContain('D backlog/assets/work-1.2/board.png')
+  })
+
+  it('puts the file back when git cannot commit a replace', async () => {
+    const { root, folder } = await assetLedger({ 'board.png': 'Old.\n' })
+    await refuseCommit(root)
+    const source = await fileWith('New.\n')
+    vi.mocked(exec).mockImplementation(runner(attachmentService))
+    const head = (await git(root, 'rev-parse', 'HEAD')).trim()
+
+    await expect(
+      tool(root)({ action: 'replace', id: 'WORK-1.2', file: source, name: 'board.png' }),
+    ).rejects.toThrow(/git could not commit it in .*Hook refused the commit/)
+
+    expect(await readFile(join(folder, 'board.png'), 'utf8')).toBe('Old.\n')
+    expect((await git(root, 'rev-parse', 'HEAD')).trim()).toBe(head)
+    expect(await status(root)).toBe('')
+  })
+
+  it('puts the file back when git cannot commit a detach', async () => {
+    const { root, folder } = await assetLedger({ 'board.png': 'Old.\n' })
+    await refuseCommit(root)
+    vi.mocked(exec).mockImplementation(runner(attachmentService))
+    const head = (await git(root, 'rev-parse', 'HEAD')).trim()
+
+    await expect(
+      tool(root)({ action: 'detach', id: 'WORK-1.2', name: 'board.png' }),
+    ).rejects.toThrow(/git could not commit it in .*Hook refused the commit/)
+
+    expect(await readFile(join(folder, 'board.png'), 'utf8')).toBe('Old.\n')
+    expect((await git(root, 'rev-parse', 'HEAD')).trim()).toBe(head)
+    expect(await status(root)).toBe('')
+  })
+
+  it('removes a new file and its folder when git cannot commit an attach', async () => {
+    const root = await repository()
+    const dir = await ledgerIn(root)
+    await refuseCommit(root)
+    const source = await fileWith('New.\n')
+    vi.mocked(exec).mockImplementation(runner(attachmentService))
+    const head = (await git(root, 'rev-parse', 'HEAD')).trim()
+
+    await expect(
+      tool(root)({ action: 'attach', id: 'WORK-1.2', file: source, name: 'board.png' }),
+    ).rejects.toThrow(/git could not commit it in .*Hook refused the commit/)
+
+    await expect(readdir(join(dir, 'assets'))).rejects.toThrow(/ENOENT/)
+    expect((await git(root, 'rev-parse', 'HEAD')).trim()).toBe(head)
+    expect(await status(root)).toBe('')
+  })
+
+  it('keeps an existing assets folder and its files when git cannot commit an attach', async () => {
+    const { root, folder } = await assetLedger({ 'old.png': 'Old.\n' })
+    await refuseCommit(root)
+    const source = await fileWith('New.\n')
+    vi.mocked(exec).mockImplementation(runner(attachmentService))
+    const head = (await git(root, 'rev-parse', 'HEAD')).trim()
+
+    await expect(
+      tool(root)({ action: 'attach', id: 'WORK-1.2', file: source, name: 'board.png' }),
+    ).rejects.toThrow(/git could not commit it in .*Hook refused the commit/)
+
+    expect(await readdir(folder)).toEqual(['old.png'])
+    expect(await readFile(join(folder, 'old.png'), 'utf8')).toBe('Old.\n')
+    expect((await git(root, 'rev-parse', 'HEAD')).trim()).toBe(head)
+    expect(await status(root)).toBe('')
+  })
+
+  it('changes nothing when git does not see the attachment change', async () => {
+    const root = await repository()
+    const dir = await ledgerIn(root)
+    await writeFile(join(root, '.gitignore'), `${LEDGER}/assets/\n`)
+    await git(root, 'add', '.gitignore')
+    await git(root, 'commit', '--quiet', '-m', 'Ignore assets')
+    const folder = join(dir, 'assets', 'work-1.2')
+    await mkdir(folder, { recursive: true })
+    await writeFile(join(folder, 'board.png'), 'Old.\n')
+    const source = await fileWith('New.\n')
+    vi.mocked(exec).mockImplementation(runner(attachmentService))
+    const call = tool(root)
+    const head = (await git(root, 'rev-parse', 'HEAD')).trim()
+
+    await expect(
+      call({ action: 'attach', id: 'WORK-1.2', file: source, name: 'new.png' }),
+    ).rejects.toThrow('The write produced no change to commit.')
+    await expect(readFile(join(folder, 'new.png'), 'utf8')).rejects.toThrow(/ENOENT/)
+    await expect(
+      call({ action: 'replace', id: 'WORK-1.2', file: source, name: 'board.png' }),
+    ).rejects.toThrow('The write produced no change to commit.')
+    expect(await readFile(join(folder, 'board.png'), 'utf8')).toBe('Old.\n')
+    await expect(call({ action: 'detach', id: 'WORK-1.2', name: 'board.png' })).rejects.toThrow(
+      'The write produced no change to commit.',
+    )
+    expect(await readFile(join(folder, 'board.png'), 'utf8')).toBe('Old.\n')
+    expect((await git(root, 'rev-parse', 'HEAD')).trim()).toBe(head)
+    expect(await status(root)).toBe('')
+  })
+
+  it('refuses every attachment operation for an unknown task and for an archived task', async () => {
+    const root = await repository()
+    const dir = await ledgerIn(root)
+    const source = await fileWith('New.\n')
+    vi.mocked(exec).mockImplementation(runner(attachmentService))
+    const call = tool(root)
+    const head = (await git(root, 'rev-parse', 'HEAD')).trim()
+
+    for (const id of ['WORK-9', 'WORK-1.3']) {
+      const message =
+        id === 'WORK-9' ? 'Task WORK-9 is not in the ledger.' : 'Task WORK-1.3 is archived.'
+      await expect(call({ action: 'attach', id, file: source, name: 'board.png' })).rejects.toThrow(
+        message,
+      )
+      await expect(call({ action: 'detach', id, name: 'board.png' })).rejects.toThrow(message)
+      await expect(
+        call({ action: 'replace', id, file: source, name: 'board.png' }),
+      ).rejects.toThrow(message)
+    }
+
+    await expect(readdir(join(dir, 'assets'))).rejects.toThrow(/ENOENT/)
+    expect((await git(root, 'rev-parse', 'HEAD')).trim()).toBe(head)
+    expect(await status(root)).toBe('')
+  })
+
+  it('reports a CLI failure that is not a missing task', async () => {
+    const root = await repository()
+    await ledgerIn(root)
+    const source = await fileWith('New.\n')
+    vi.mocked(exec).mockImplementation(
+      runner((args) => {
+        if (args[0] === 'task' && args[1] === 'view') throw new Error('The ledger is locked')
+        throw new Error(`Unexpected CLI command: ${args.join(' ')}`)
+      }),
+    )
+
+    await expect(
+      tool(root)({ action: 'attach', id: 'WORK-9', file: source, name: 'board.png' }),
+    ).rejects.toThrow(
+      'The Backlog CLI could not run “backlog task view WORK-9 --json”. The ledger is locked',
+    )
+  })
+
+  it('keeps the cause of a missing task on the error', async () => {
+    const root = await repository()
+    await ledgerIn(root)
+    const source = await fileWith('New.\n')
+    vi.mocked(exec).mockImplementation(runner(attachmentService))
+
+    const failure = await tool(root)({
+      action: 'attach',
+      id: 'WORK-9',
+      file: source,
+      name: 'board.png',
+    }).then(
+      () => undefined,
+      (error: unknown) => error,
+    )
+
+    expect(failure).toMatchObject({ message: 'Task WORK-9 is not in the ledger.' })
+    expect((failure as Error).cause).toMatchObject({
+      message: expect.stringContaining('Task WORK-9 not found.'),
+    })
+  })
+
+  it('refuses an attachment name with a path separator or ".." and writes nothing outside the ledger', async () => {
+    const root = await repository()
+    const dir = await ledgerIn(root)
+    const outside = await temp()
+    await writeFile(join(outside, 'keep.png'), 'Keep.\n')
+    const source = await fileWith('Escape.\n')
+    vi.mocked(exec).mockImplementation(runner(attachmentService))
+    const call = tool(root)
+    const head = (await git(root, 'rev-parse', 'HEAD')).trim()
+
+    for (const name of ['../keep.png', 'folder/board.png', 'folder\\board.png', '..', 'a..b', 'bad\0name.png']) {
+      await expect(
+        call({ action: 'attach', id: 'WORK-1.2', file: source, name }),
+      ).rejects.toThrow('name must be one file name, without a path separator or ".."')
+    }
+    await expect(call({ action: 'detach', id: 'WORK-1.2', name: '../keep.png' })).rejects.toThrow(
+      'name must be one file name, without a path separator or ".."',
+    )
+    await expect(
+      call({ action: 'replace', id: 'WORK-1.2', file: source, name: '../keep.png' }),
+    ).rejects.toThrow('name must be one file name, without a path separator or ".."')
+
+    expect(await readdir(outside)).toEqual(['keep.png'])
+    expect(await readFile(join(outside, 'keep.png'), 'utf8')).toBe('Keep.\n')
+    await expect(readdir(join(dir, 'assets'))).rejects.toThrow(/ENOENT/)
+    expect((await git(root, 'rev-parse', 'HEAD')).trim()).toBe(head)
+    expect(await status(root)).toBe('')
+  })
+
+  it('names attach, detach and replace with their fields in the tool help', () => {
+    const registration = backlogTool({
+      projectRoot: '/project',
+      projectSettings: async () => ({}),
+      resource: resources(),
+    })
+
+    expect(registration.description).toContain('attach {id, file, name?}')
+    expect(registration.description).toContain('detach {id, name}')
+    expect(registration.description).toContain('replace {id, file, name?}')
+    const { properties } = registration.parameters as {
+      properties: Record<string, { enum?: string[]; description?: string }>
+    }
+    expect(properties.action.enum).toEqual(
+      expect.arrayContaining(['attach', 'detach', 'replace']),
+    )
+    expect(Object.keys(properties)).toEqual(expect.arrayContaining(['id', 'file', 'name']))
+    expect(properties.id.description).toContain('attach')
+    expect(properties.file.description).toContain('attach')
+    expect(properties.file.description).toContain('replace')
+    expect(properties.name.description).toContain('detach')
+  })
+
+  it('needs file for attach and replace, and name for detach', async () => {
+    const root = await repository()
+    await ledgerIn(root)
+    vi.mocked(exec).mockImplementation(runner(attachmentService))
+    const call = tool(root)
+
+    await expect(call({ action: 'attach', id: 'WORK-1.2' })).rejects.toThrow(
+      'file is a non-empty text value',
+    )
+    await expect(call({ action: 'replace', id: 'WORK-1.2' })).rejects.toThrow(
+      'file is a non-empty text value',
+    )
+    await expect(call({ action: 'detach', id: 'WORK-1.2' })).rejects.toThrow(
+      'name is a non-empty text value',
+    )
+    await expect(
+      call({ action: 'attach', id: 'WORK-1.2', file: join(root, 'missing.png') }),
+    ).rejects.toThrow(`The attachment source ${join(root, 'missing.png')} is not a file.`)
   })
 })
 
