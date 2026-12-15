@@ -6,6 +6,7 @@ title: >-
 status: To refine
 assignee: []
 created_date: '2026-12-15T21:40:44Z'
+updated_date: '2026-12-15T21:41:17Z'
 labels:
   - docs
   - skills
@@ -33,3 +34,9 @@ The user's words (message 2476): "what we should do is create a task right now i
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #248184. The user decided to record one rule for the text that built-in skills, agents and prompts use: the text states the rule in generic terms and points to the project guidance, and the specifics live in the project's `AGENTS.md` or in a user overlay. The user named three places for the guidance: the skill of the extension that owns the authoring work, `AGENTS.md` of the source repository, and the source repository's design documentation as a design principle (#2476). This task exists because the rule is written today only as decision 2 of ULT-109, for five workflow files.
+<!-- SECTION:NOTES:END -->
