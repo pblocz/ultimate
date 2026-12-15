@@ -1486,7 +1486,7 @@ it('gives no quiet wake while a submission is queued or landing, and gives one w
           task.state.status === 'sleeping' &&
           (task.state.checkpoint as { phase?: string } | undefined)?.phase === 'stale',
       )
-    return (await stale(queued)) && (await stale(landing))
+    return (await stale(queued)) && (await stale(landing)) && (await stale(cleared))
   })
   const wakes = await f.entries(f.ultimate, 'watchdog.quiet')
   expect(wakes).toHaveLength(1)
