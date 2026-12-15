@@ -6,7 +6,7 @@ title: >-
 status: To refine
 assignee: []
 created_date: '2026-12-15T20:53:15Z'
-updated_date: '2026-12-15T21:30:07Z'
+updated_date: '2026-12-15T21:41:40Z'
 labels:
   - workflow
 milestone: m-0
@@ -63,4 +63,6 @@ Refinement review, independent (refinement-review agent), all findings resolved 
 - User agent overlays: No change. Neither holds scope text; the choice is listed under Choices I made for the user to correct.
 - Criterion 11 repeats the audit overlay: No change. The refine-task skill requires the review criterion word for word on a task that changes source.
 - Files list names single files: Fixed. It names `src/extensions/backlog/` once.
+
+Refinement in progress, #246629. Decision [user], replaces the older-copy line of the task description: do not change the older refine-task copy in `src/extensions/backlog/skills/refine-task/`. Another task copies the new behavior there. Only the active shared copy in `/shared/skills/refine-task/` changes. The overlay agents in `/home/node/.ultimate/agents/` stay as they are; the base agents in `src/extensions/backlog/agents/` carry the rule, and the overlays add to them. The `ledger` skill has no shared copy, so the extension's copy is the active one and changes.
 <!-- SECTION:NOTES:END -->
