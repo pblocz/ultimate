@@ -4,7 +4,7 @@ title: Add a field to the Start branch dialog for extra instructions
 status: In progress
 assignee: []
 created_date: '2026-12-15T21:32:41Z'
-updated_date: '2026-12-15T21:56:23Z'
+updated_date: '2026-12-15T21:55:59Z'
 labels:
   - backlog
   - ui
@@ -101,6 +101,4 @@ Facts checked in the code: `StartBranchSession` in `extensions/backlog/actions.t
 Approved by the user on 2026-12-15 in #248000 (card 2478). The approved mocks are attached as `../assets/ULT-136/start-branch-dialog-phone.png` and `../assets/ULT-136/start-branch-dialog-desktop.png`.
 
 Refinement review: independent review skipped, because the change is one module, `extensions/backlog`, and one field on the dialog's existing request; the behavior is settled by the approved mock and the code facts. Final criteria check: criteria 1 to 5 each name one fast test at the dialog boundary in the existing web suite; each fails before the change, except the unchanged existing empty-field request test, which passes on the base revision. Criterion 6 is a screenshot observation, obtainable before submission from a browser run as ULT-34.13 did. Criterion 7 is an observation of the README. Criterion 8 is the standard review criterion. No criterion needs a post-landing check. Documentation check: `extensions/backlog/README.md` holds the dialog's behavior and is in the Files list with criterion 7; no design or architecture document holds the start text, the ledger skill names no start text, no settings key changes, and no lasting design decision is left out.
-
-placeholder
 <!-- SECTION:NOTES:END -->
