@@ -6,7 +6,7 @@ title: >-
 status: In progress
 assignee: []
 created_date: '2026-12-15T20:53:15Z'
-updated_date: '2026-12-15T21:44:30Z'
+updated_date: '2026-12-15T21:49:35Z'
 labels:
   - workflow
 milestone: m-0
@@ -151,4 +151,26 @@ Approved by the user on 2026-12-15 in #246629. One-shot: the same branch impleme
 Rejected: a second task for the `/repo` part, because one branch on `/repo` changes both repositories. Rejected: a sentence in `data/agents/server/workspace/AGENTS.md`, because the rule is general Backlog behavior and the extension holds it. Rejected: a change to the older refine-task copy, because another task copies the new behavior there.
 
 Refinement review: see the earlier "Refinement review, independent" note. Every finding has a result there.
+
+Evidence, tip 2e809d84 (root), src 709fc35d1. Implemented in the same branch, one-shot, as the user decided.
+
+Criteria 1 to 7: new tests in `extensions/backlog/test/audit.test.ts`. Failing run on the base agent files: `pnpm vitest run extensions/backlog/test/audit.test.ts -t definition` -> 2 failed (`reads the Files list as areas, and tells the audit what needs no entry`, `asks for a Files list of areas, and flags single tests, fixtures, screenshots and backlog files`), 7 passed. The `keeps the approved scope change in the task notes as a way to add a file` test passed on the base (criterion 6). Passing run after the change: `pnpm vitest run extensions/backlog/test/audit.test.ts` -> 28 passed; `pnpm vitest run extensions/backlog` -> 8 files, 172 passed; `pnpm check` -> exit 0. Commit daed1f9b7 holds the failing and passing runs. Mutation: not run, no source file changed.
+
+Criterion 8: `grep -c "areas|folder covers|folder entry covers"` -> README.md 3, ledger SKILL.md 2. README step 5 holds the folder rule, the three kinds as a list and "Any other changed file outside the areas is an extra file". Ledger step 5 holds the same rule and "an extra file, and it is a scope change".
+
+Criterion 9: `grep -n "areas|narrowest"` in `data/shared/skills/refine-task/`: `SKILL.md:86` (names the narrowest folder, no tests, fixtures, screenshots or `backlog/` files), `assets/ready-task.md:27` (Name areas), `README.md:28` entry 17. `grep -n "^\*\*Files"` in `references/examples.md`: lines 39, 103 and 148 name folders or one source file, none names a test.
+
+Criterion 10: `grep -n areas` -> `coding-review/SKILL.md:47`, `coding-execution/SKILL.md:80`, `coding-review/README.md:15` entry 6, `coding-execution/README.md:19` entry 9.
+
+Not changed, as the non-goals say: `audit.ts`, `src/extensions/backlog/skills/refine-task/`, the user agent overlays, `data/agents/server/workspace/AGENTS.md`.
+
+Review, #249168, range 98b526ecf..daed1f9b7 (src) and 2dd6b70f..e206d6d4 (data/shared): NEEDS CHANGES
+- [P2] coding-review sentence did not match criterion 10, data/shared/skills/coding-review/SKILL.md:47: fixed in 2e809d84
+- [P3] ledger skill did not say extra file: fixed in 709fc35d1
+- [P3] audit sample reason named the old Files list text: fixed in 709fc35d1
+- [P3] README step 5 had long sentences: fixed in 709fc35d1
+- [P3] no test for the "path with a backlog folder inside the source" sentence: no change: optional, no criterion asks for it
+Decisions: none
+
+Review follow-up, #249168, range 98b526ecf..709fc35d1 (src) and e206d6d4..2e809d84 (data/shared): APPROVED. Each earlier finding is fixed or has a result above. The reviews now cover 98b526ecf..709fc35d1 in src and 2dd6b70f..2e809d84 in data/shared. Commands for the fixes: `pnpm vitest run extensions/backlog` -> 172 passed; `pnpm check` -> exit 0.
 <!-- SECTION:NOTES:END -->
