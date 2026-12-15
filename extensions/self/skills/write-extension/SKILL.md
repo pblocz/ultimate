@@ -49,6 +49,8 @@ composer renderers), `commands.md`, `documents.md`, `surfaces.md`, `actions.md`,
 - An outcome a user waits for gets a card that matches existing ones (`extensions/subagents/messages.tsx`,
   `extensions/workspaces/log.tsx`), never raw Markdown.
 - Theme tokens only (`text-brand`, `text-muted-foreground`, `border-border/70`); dense and quiet, `font-mono` for meta.
+- Text that ships to every project (a skill, an agent definition, a prompt section) states a rule in generic terms.
+  Point to the project instructions for the commands, paths and tools. A rule for Ultimate's own files may name them.
 
 ## 5. Verify
 

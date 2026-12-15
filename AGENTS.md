@@ -121,6 +121,8 @@ see [integration details](docs/worktrees.md#standing-permission-to-push-this-rep
   properties), imports end in `.ts`. An extension imports the core and other extensions by name
   (`@ultimate/ext/<name>/<file>`, `@ultimate/lib/<file>`, …; [import by name](docs/extensions/contracts.md#import-by-name)); a relative
   import stays inside its folder (`ultimate/no-relative-escape`).
+- Skills, agent definitions and prompt sections state a rule in generic terms and point to the project instructions, the
+  project's `AGENTS.md` or a user overlay. This repository's commands stay in this file.
 - Core server/web contracts live in `shared/protocol.ts`; extension-local types live with their extension.
 - Pin `@earendil-works/*` packages to exact versions; Pi Durable is experimental.
 - Tests live with what they test: one extension's in `extensions/<name>/test/` (browser-side ones in `test/web/`, spawned-process ones in `test/e2e/` there), and the core's (`server/`, `shared/`, `lib/`, `web/`, scripts, lint) plus those that exercise several extensions together in the top-level `test/`, which also keeps the shared helpers and fixtures (`test/helpers.ts`). `pnpm test extensions/<name>/` runs one extension's fast tests, `pnpm test:e2e extensions/<name>/` its e2e tests; without a path each runs everything. An extension's `test/` folder is not part of the extension: saving a file there reloads nothing, and its imports are free of the extension import rules (except that they use names, not relative paths, outside the folder) and stay out of `pnpm deps`.
