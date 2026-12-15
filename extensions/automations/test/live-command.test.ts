@@ -44,10 +44,7 @@ it('stops a command this server started on pause and on delete', async () => {
     }
     vi.mocked(groups.spawnGroup).mockReturnValue(group)
     vi.mocked(groups.spawnOutputGroup).mockReturnValue(group)
-    const stop = async (
-      target: number,
-      options?: { pidFile?: string; leader?: unknown },
-    ) => {
+    const stop = async (target: number, options?: { pidFile?: string; leader?: unknown }) => {
       stops.push({ pid: target, ...options })
       child.exitCode = 0
       child.emit('exit', 0, null)
@@ -82,9 +79,10 @@ it('stops a command this server started on pause and on delete', async () => {
     leader: expect.anything(),
     pidFile: join(runFolder(f.host, paused.id, pausedRun.id), 'pid'),
   })
-  expect(
-    (await f.records()).find((record) => record.id === paused.id)!.runs.at(-1),
-  ).toMatchObject({ outcome: 'failed', reason: 'stopped' })
+  expect((await f.records()).find((record) => record.id === paused.id)!.runs.at(-1)).toMatchObject({
+    outcome: 'failed',
+    reason: 'stopped',
+  })
   // A stopped command records no exit code of its own shell.
   for (let index = 0; index < 5; index++) await yieldIO()
   expect(existsSync(join(runFolder(f.host, paused.id, pausedRun.id), 'exit'))).toBe(false)

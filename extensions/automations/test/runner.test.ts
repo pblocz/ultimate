@@ -7,12 +7,7 @@ import { PassThrough } from 'node:stream'
 import { setImmediate as yieldIO } from 'node:timers/promises'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { Group } from '@ultimate/lib/process-group.ts'
-import {
-  spawnGroup,
-  spawnOutputGroup,
-  stopGroup,
-  stopTree,
-} from '@ultimate/lib/process-group.ts'
+import { spawnGroup, spawnOutputGroup, stopGroup, stopTree } from '@ultimate/lib/process-group.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { temp, until } from '@ultimate/test/helpers.ts'
 import {
@@ -308,9 +303,16 @@ it('stops a live run with no pid without calling the process stop, and forgets a
     onClose: () => {},
   } as unknown as ExtensionHost
   const stops: number[] = []
-  const child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough() })
+  const child = Object.assign(new EventEmitter(), {
+    stdout: new PassThrough(),
+    stderr: new PassThrough(),
+  })
   const launcher: Runner = {
-    launch: () => ({ child: child as unknown as Group['child'], ended: Promise.resolve(true), closed: Promise.resolve() }),
+    launch: () => ({
+      child: child as unknown as Group['child'],
+      ended: Promise.resolve(true),
+      closed: Promise.resolve(),
+    }),
     stop: async (pid) => {
       stops.push(pid)
       return true
@@ -322,16 +324,37 @@ it('stops a live run with no pid without calling the process stop, and forgets a
   const settle = async (patch: RunPatch) => {
     patches.push(patch)
   }
-  await startCommand(host, { automation: { id: 'A1' }, run: { id: 'r1' }, command: 'sleep 60' }, settle, launcher)
+  await startCommand(
+    host,
+    { automation: { id: 'A1' }, run: { id: 'r1' }, command: 'sleep 60' },
+    settle,
+    launcher,
+  )
   await stopCommand(host, 'A1', 'r1', settle, launcher)
   expect(stops).toEqual([])
   expect(patches[0]).toEqual({ outcome: 'failed', reason: 'stopped' })
 
   // A run whose command ended leaves nothing to stop.
-  const ended = Object.assign(new EventEmitter(), { pid: 4322, stdout: new PassThrough(), stderr: new PassThrough() })
-  const ending: Runner = { ...launcher, launch: () => ({ child: ended as unknown as Group['child'], ended: Promise.resolve(true), closed: Promise.resolve() }) }
+  const ended = Object.assign(new EventEmitter(), {
+    pid: 4322,
+    stdout: new PassThrough(),
+    stderr: new PassThrough(),
+  })
+  const ending: Runner = {
+    ...launcher,
+    launch: () => ({
+      child: ended as unknown as Group['child'],
+      ended: Promise.resolve(true),
+      closed: Promise.resolve(),
+    }),
+  }
   const finished = Promise.withResolvers<RunPatch>()
-  await startCommand(host, { automation: { id: 'A2' }, run: { id: 'r2' }, command: 'true' }, async (patch) => finished.resolve(patch), ending)
+  await startCommand(
+    host,
+    { automation: { id: 'A2' }, run: { id: 'r2' }, command: 'true' },
+    async (patch) => finished.resolve(patch),
+    ending,
+  )
   ended.emit('exit', 0, null)
   await finished.promise
   await stopCommand(host, 'A2', 'r2', settle, ending)
@@ -370,11 +393,19 @@ it('watches an adopted run once when recover runs again while it watches', async
   }
   const settle = () => Promise.resolve()
   expect(await recoverCommand(host, 'A1', 'R1', settle, launcher)).toBeUndefined()
-  await until(() => sleeps >= 1, 1000, () => yieldIO())
+  await until(
+    () => sleeps >= 1,
+    1000,
+    () => yieldIO(),
+  )
   expect(sleeps).toBe(1)
   expect(await recoverCommand(host, 'A1', 'R1', settle, launcher)).toBeUndefined()
   // No second watcher starts, so no second sleep is asked for while the first one waits.
-  await until(() => sleeps >= 2, 30, () => yieldIO()).catch(() => undefined)
+  await until(
+    () => sleeps >= 2,
+    30,
+    () => yieldIO(),
+  ).catch(() => undefined)
   expect(sleeps).toBe(1)
 })
 
@@ -409,7 +440,11 @@ it('starts nothing when its run is stopped while its files are prepared', async 
     },
     onClose: () => {},
   } as unknown as ExtensionHost
-  const child = Object.assign(new EventEmitter(), { pid: 4321, stdout: new PassThrough(), stderr: new PassThrough() })
+  const child = Object.assign(new EventEmitter(), {
+    pid: 4321,
+    stdout: new PassThrough(),
+    stderr: new PassThrough(),
+  })
   const group: Group = {
     child: child as unknown as Group['child'],
     ended: Promise.resolve(true),
@@ -488,23 +523,45 @@ it('watches an adopted run again after its watcher fails', async () => {
     },
   }
   expect(await recoverCommand(host, 'A1', 'R1', () => Promise.resolve(), runner)).toBeUndefined()
-  await until(() => sleeps >= 1, 1000, () => yieldIO())
+  await until(
+    () => sleeps >= 1,
+    1000,
+    () => yieldIO(),
+  )
   // The watcher's next check fails, so it ends.
   fail = true
   wake?.()
-  await until(() => failed, 1000, () => yieldIO())
+  await until(
+    () => failed,
+    1000,
+    () => yieldIO(),
+  )
   for (let index = 0; index < 20; index++) await yieldIO()
   fail = false
   let settled: RunPatch | undefined
   expect(
-    await recoverCommand(host, 'A1', 'R1', async (patch) => {
-      settled = patch
-    }, runner),
+    await recoverCommand(
+      host,
+      'A1',
+      'R1',
+      async (patch) => {
+        settled = patch
+      },
+      runner,
+    ),
   ).toBeUndefined()
-  await until(() => sleeps >= 2, 1000, () => yieldIO())
+  await until(
+    () => sleeps >= 2,
+    1000,
+    () => yieldIO(),
+  )
   await writeFile(join(folder, 'exit'), '5')
   wake?.()
-  await until(() => settled !== undefined, 1000, () => yieldIO())
+  await until(
+    () => settled !== undefined,
+    1000,
+    () => yieldIO(),
+  )
   expect(settled).toMatchObject({ outcome: 'done', exitCode: 5 })
 })
 
@@ -521,7 +578,11 @@ it('keeps its state out of the old process map a reload left in the resources', 
     },
     onClose: () => {},
   } as unknown as ExtensionHost
-  const child = Object.assign(new EventEmitter(), { pid: 4321, stdout: new PassThrough(), stderr: new PassThrough() })
+  const child = Object.assign(new EventEmitter(), {
+    pid: 4321,
+    stdout: new PassThrough(),
+    stderr: new PassThrough(),
+  })
   const group: Group = {
     child: child as unknown as Group['child'],
     ended: Promise.resolve(true),

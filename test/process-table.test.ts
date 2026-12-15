@@ -20,8 +20,7 @@ const stat = (
   pgid: number | string,
   sid: number | string = 1,
   start = 123,
-) =>
-  `${pid} (${name}) S ${ppid} ${pgid} ${sid} ${'0 '.repeat(15)}${start} 0 0`
+) => `${pid} (${name}) S ${ppid} ${pgid} ${sid} ${'0 '.repeat(15)}${start} 0 0`
 
 it('reads the Linux process table from /proc', () => {
   Object.defineProperty(process, 'platform', { value: 'linux' })
@@ -35,7 +34,9 @@ it('reads the Linux process table from /proc', () => {
     ['/proc/79/stat', stat(79, 'badppid', 'abc', 2, 2)],
     ['/proc/99/stat', stat(99, 'sh', 42, 99, 42, 222)],
   ])
-  const readdir = vi.spyOn(fs, 'readdirSync').mockReturnValue(['1', '42', '42abc', 'x42', '77', '78', '79', '88', '99'] as never)
+  const readdir = vi
+    .spyOn(fs, 'readdirSync')
+    .mockReturnValue(['1', '42', '42abc', 'x42', '77', '78', '79', '88', '99'] as never)
   const read = vi.spyOn(fs, 'readFileSync').mockImplementation(((path: string) => {
     const found = files.get(path)
     if (found === undefined) throw Object.assign(new Error('gone'), { code: 'ENOENT' })

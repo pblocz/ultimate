@@ -16,9 +16,7 @@ import type { Fixture } from './fixture.ts'
 const NO_EXIT = 'the command ended without an exit code'
 
 /** A fake process launcher: pids the test declares alive, and the starts and stops it was asked for. */
-function fakeRunner(
-  options: { identify?: (pid: number) => string | undefined } = {},
-) {
+function fakeRunner(options: { identify?: (pid: number) => string | undefined } = {}) {
   const alive = new Map<number, string>()
   const launched: unknown[] = []
   const stopped: { pid: number; pidFile?: string; marker?: string }[] = []
@@ -199,7 +197,8 @@ it('settles a run whose command is gone once that is known, and takes a late exi
   let late: Fixture | undefined
   const racy = fakeRunner({
     identify: (pid) => {
-      if (late && pid === 999_999) writeFileSync(join(runFolder(late.host, 'A1', 'R1'), 'exit'), '7')
+      if (late && pid === 999_999)
+        writeFileSync(join(runFolder(late.host, 'A1', 'R1'), 'exit'), '7')
       return undefined
     },
   })

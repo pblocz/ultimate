@@ -1,6 +1,13 @@
 import { execFileSync, spawn } from 'node:child_process'
 import type { ChildProcess, ChildProcessByStdio, SpawnOptions } from 'node:child_process'
-import { closeSync, openSync, readdirSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs'
+import {
+  closeSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import { constants as osConstants } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -58,7 +65,9 @@ export type ProcessRow = {
  */
 export function processTable(marker?: string): ProcessRow[] {
   if (process.platform === 'darwin') {
-    const output = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,pgid=,lstart='], { encoding: 'utf8' })
+    const output = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,pgid=,lstart='], {
+      encoding: 'utf8',
+    })
     const rows: ProcessRow[] = []
     for (const line of output.split('\n')) {
       // The start time keeps its own spacing (a padded day such as `Dec  7`), as `identify` reads it.
@@ -281,10 +290,7 @@ function startGroup(
   program: string,
   args: string[],
   options: Omit<SpawnOptions, 'detached' | 'stdio'> & { pidFile?: string; grace?: number },
-  stdio:
-    | ['pipe', 'pipe', 'pipe']
-    | ['pipe', number, number]
-    | ['pipe', number, number, number],
+  stdio: ['pipe', 'pipe', 'pipe'] | ['pipe', number, number] | ['pipe', number, number, number],
 ): StartedGroup {
   const { pidFile, grace = 3000, ...rest } = options
   const child = spawn('/bin/sh', ['-c', handshake, program, ...args], {

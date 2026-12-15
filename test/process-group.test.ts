@@ -1,7 +1,14 @@
 // fast-test-reason: child_process inspection is mocked; no subprocesses are started.
 import childProcess from 'node:child_process'
 import { EventEmitter } from 'node:events'
-import fs, { existsSync, fstatSync, readFileSync, unlinkSync, writeFileSync, writeSync } from 'node:fs'
+import fs, {
+  existsSync,
+  fstatSync,
+  readFileSync,
+  unlinkSync,
+  writeFileSync,
+  writeSync,
+} from 'node:fs'
 import { rm, writeFile } from 'node:fs/promises'
 import { syncBuiltinESMExports } from 'node:module'
 import { join } from 'node:path'
@@ -36,7 +43,11 @@ async function settleWithClock<T>(work: Promise<T>): Promise<T> {
       done = true
     },
   )
-  await until(() => done, 5000, () => vi.advanceTimersByTimeAsync(20))
+  await until(
+    () => done,
+    5000,
+    () => vi.advanceTimersByTimeAsync(20),
+  )
   if (failure !== undefined) throw failure
   return result as T
 }
@@ -304,7 +315,12 @@ it('scans the tree again before KILL, for a descendant a late scan finds', async
   })
   await vi.advanceTimersByTimeAsync(200)
   await stopping
-  expect(attempts.filter((item) => item.signal === 'SIGKILL').map((item) => item.group).toSorted((a, b) => a - b)).toEqual([10, 11, 12])
+  expect(
+    attempts
+      .filter((item) => item.signal === 'SIGKILL')
+      .map((item) => item.group)
+      .toSorted((a, b) => a - b),
+  ).toEqual([10, 11, 12])
   expect(alive.has(12)).toBe(false)
 })
 
@@ -334,8 +350,7 @@ it('awaits a reaped leader group and reports one left behind', async () => {
   vi.useFakeTimers()
   const alive = new Set([10])
   vi.spyOn(process, 'kill').mockImplementation(recorder(alive, []))
-  const reaped = (ended: Promise<boolean>) =>
-    leaderOf(10, { exitCode: 0, signalCode: null }, ended)
+  const reaped = (ended: Promise<boolean>) => leaderOf(10, { exitCode: 0, signalCode: null }, ended)
   await expect(
     stopTree(10, { leader: reaped(Promise.resolve(false)), table: () => [], grace: 10, clock }),
   ).rejects.toThrow('Process group 10 did not exit')
@@ -480,9 +495,7 @@ it('stops a recorded tree only when its pid file names that same live process', 
     attempts.length = 0
     await writeFile(pidFile, `${process.pid}\n`)
     await writeFile(startFile, `${identify(process.pid)}\n`)
-    expect(
-      await stopTree(process.pid, { pidFile, table: () => [], grace, clock }),
-    ).toBe(false)
+    expect(await stopTree(process.pid, { pidFile, table: () => [], grace, clock })).toBe(false)
     expect(attempts).toEqual([])
     expect(existsSync(pidFile)).toBe(false)
 
@@ -579,8 +592,14 @@ it('reads the process table on its own when no table is given', async () => {
   const savedPlatform = process.platform
   Object.defineProperty(process, 'platform', { value: 'linux', configurable: true })
   const marker = '/run/automation/owner'
-  const stat = (pid: number, name: string, ppid: number, pgid: number, sid: number, start: number) =>
-    `${pid} (${name}) S ${ppid} ${pgid} ${sid} ${'0 '.repeat(15)}${start} 0 0`
+  const stat = (
+    pid: number,
+    name: string,
+    ppid: number,
+    pgid: number,
+    sid: number,
+    start: number,
+  ) => `${pid} (${name}) S ${ppid} ${pgid} ${sid} ${'0 '.repeat(15)}${start} 0 0`
   const files = new Map<string, string>([
     ['/proc/sys/kernel/random/boot_id', 'boot\n'],
     ['/proc/10/stat', stat(10, 'root', 1, 10, 10, 100)],
@@ -1026,16 +1045,23 @@ it('does not signal a reused pid whose start time differs, without sessions', as
     recorder(alive, attempts, ({ group, signal }) => {
       if (signal === 'SIGTERM' && group === 10) {
         alive.delete(10)
-        rows.splice(rows.findIndex((row) => row.pid === 10), 1)
+        rows.splice(
+          rows.findIndex((row) => row.pid === 10),
+          1,
+        )
       }
       if (signal === 'SIGTERM' && group === 11) {
         // The old process 11 ended; another process took its pid and group, with its own start time.
-        rows.splice(rows.findIndex((row) => row.pid === 11), 1, {
-          pid: 11,
-          ppid: 1,
-          pgid: 11,
-          start: 'c',
-        })
+        rows.splice(
+          rows.findIndex((row) => row.pid === 11),
+          1,
+          {
+            pid: 11,
+            ppid: 1,
+            pgid: 11,
+            start: 'c',
+          },
+        )
       }
       if (signal === 'SIGKILL' && group === 11) setTimeout(() => alive.delete(11), 20)
     }),
@@ -1064,16 +1090,23 @@ it('does not accept a reused root pid with another start time', async () => {
     recorder(alive, attempts, ({ group, signal }) => {
       if (group === 10 && signal === 'SIGTERM') {
         // The wrapper ended; another process took its pid and group, with another start time.
-        rows.splice(rows.findIndex((row) => row.pid === 10), 1, {
-          pid: 10,
-          ppid: 1,
-          pgid: 10,
-          start: 'c',
-        })
+        rows.splice(
+          rows.findIndex((row) => row.pid === 10),
+          1,
+          {
+            pid: 10,
+            ppid: 1,
+            pgid: 10,
+            start: 'c',
+          },
+        )
       }
       if (group === 11 && signal === 'SIGTERM') {
         alive.delete(11)
-        rows.splice(rows.findIndex((row) => row.pid === 11), 1)
+        rows.splice(
+          rows.findIndex((row) => row.pid === 11),
+          1,
+        )
       }
       if (signal === 'SIGKILL') setTimeout(() => alive.delete(group), 20)
     }),
@@ -1216,7 +1249,8 @@ it('keeps the root pid when the table gives its start time only on a later scan'
   const attempts: Signal[] = []
   vi.spyOn(process, 'kill').mockImplementation(
     recorder(alive, attempts, ({ group, signal }) => {
-      if (signal === 'SIGTERM') rows.splice(0, rows.length, { pid: 10, ppid: 1, pgid: 10, start: 'a' })
+      if (signal === 'SIGTERM')
+        rows.splice(0, rows.length, { pid: 10, ppid: 1, pgid: 10, start: 'a' })
       if (signal === 'SIGKILL') setTimeout(() => alive.delete(group), 20)
     }),
   )
@@ -1246,7 +1280,10 @@ it('stops a descendant that changed parent between scans, through the session it
       if (group === 11 && signal === 'SIGTERM') {
         setTimeout(() => {
           alive.delete(11)
-          rows.splice(rows.findIndex((row) => row.pid === 11), 1)
+          rows.splice(
+            rows.findIndex((row) => row.pid === 11),
+            1,
+          )
           rows.push({ pid: 12, ppid: 1, pgid: 12, sid: 10 })
           alive.add(12)
         }, 10)
