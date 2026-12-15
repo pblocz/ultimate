@@ -496,9 +496,11 @@ export const actions = {
       main: {
         ...(main.model ? { model: main.model } : {}),
         ...(main.thinkingLevel ? { thinking: main.thinkingLevel } : {}),
-        tools: [
-          ...new Map([...main.tools, ...main.deferred].map((tool) => [tool.name, tool])).values(),
-        ].map((tool) => ({ name: tool.name, description: tool.description })),
+        tools: main.tools.map((tool) => ({ name: tool.name, description: tool.description })),
+        deferredTools: main.deferred.map((tool) => ({
+          name: tool.name,
+          description: tool.description,
+        })),
       },
       skills: host
         .skills(host.projectRoot)
@@ -549,6 +551,7 @@ export const actions = {
       thinking,
       family,
       tools,
+      deferredTools,
       denyTools,
       skills,
       isolate,
@@ -567,6 +570,11 @@ export const actions = {
       (!Array.isArray(tools) || !tools.every((tool) => typeof tool === 'string'))
     )
       throw new Error('tools must be a list of tool names')
+    if (
+      deferredTools !== undefined &&
+      (!Array.isArray(deferredTools) || !deferredTools.every((tool) => typeof tool === 'string'))
+    )
+      throw new Error('deferredTools must be a list of tool names')
     if (
       denyTools !== undefined &&
       (!Array.isArray(denyTools) || !denyTools.every((tool) => typeof tool === 'string'))
@@ -595,6 +603,11 @@ export const actions = {
       ...(thinking ? { thinking } : {}),
       ...(family ? { family } : {}),
       ...(tools ? { tools } : {}),
+      ...(deferredTools !== undefined
+        ? { deferredTools }
+        : existing?.deferredTools
+          ? { deferredTools: existing.deferredTools }
+          : {}),
       ...(denyTools?.length ? { denyTools } : {}),
       ...(selectedSkills ? { skills: selectedSkills } : {}),
       ...(isolate ? { isolate } : {}),
@@ -602,7 +615,6 @@ export const actions = {
       ...(fast ? { fast } : {}),
       ...(!summaries ? { summaries } : {}),
       // The form has no control for these: a save keeps them as discovery read them, an empty list included.
-      ...(existing?.deferredTools ? { deferredTools: existing.deferredTools } : {}),
       ...(existing?.title ? { title: existing.title } : {}),
       ...(existing?.icon ? { icon: existing.icon } : {}),
       ...(existing?.tint ? { tint: existing.tint } : {}),
