@@ -4,7 +4,7 @@ title: Add an attachment action to the backlog tool for task images
 status: In progress
 assignee: []
 created_date: '2026-12-08T21:32:05Z'
-updated_date: '2026-12-15T04:36:15Z'
+updated_date: '2026-12-15T04:37:59Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -402,6 +402,29 @@ Landing audit #243833 checked 6c29732: passed.
 - Criterion 12: met. I read `data/agents/server/workspace/AGENTS.md`, `data/shared/skills/refine-task/references/ledger-write.md` and `visuals.md` at tip 6c297327, and `extensions/backlog/skills/refine-task/references/ledger-write.md` and `visuals.md` at 41bb4d3e0. Each names `attach`, and none tells an agent to copy a file by hand. The rule that the criterion calls the rule at line 153 is the `backlog` write rule, now at line 159 of the workspace file.
 - Criterion 13: met. The existing test `writes a task created in a linked worktree into the main checkout, committed on its branch` passes in the 04:31:13 branch run recorded in 41bb4d3e0. Src commit 7c06ee72e records its passing run on base revision aad5ff9de (1 passed of 47 in the file).
 - Criterion 14: met. The Review sections cover up to the tip: `Review, #242338` range `459213ab..af536c09` and `Review follow-up, #242338` range `af536c09..6c297327` (src `ecd21c087..41bb4d3e0`), which returned APPROVED with no P0 to P2 findings. Every earlier P0 to P2 finding names `fixed in <commit>` with commits in the range to the tip: 7c06ee72e, bc1f77349, 9d71fbbca, ecd21c087 and 41bb4d3e0. The one `no change` result is a P3 note.
+
+---
+
+author: landing-audit
+created: 2026-12-15T04:37:59Z
+
+---
+
+Landing audit #243833 checked 67df892: blocked.
+- Criterion 1: met. Kept from this conversation's verdict at 6c297327 (landing audit #243833). I compared the test and server files: `git diff 41bb4d3e0..726b92087 -- extensions/backlog` is empty, so the test `attaches a file from a linked worktree into the main checkout and leaves a pending change alone` is unchanged. The new merge section of the task notes records the passing run at 726b92087 (169 passed in 8 files, 169 in the file at 97).
+- Criterion 2: met. Kept from this conversation's verdict at 6c297327 (landing audit #243833). The test file is identical at 726b92087, and the test `keeps the case of an existing assets folder and takes the given name` still passes in the run recorded at 726b92087 in the merge section of the task notes.
+- Criterion 3: met. Kept from this conversation's verdict at 6c297327 (landing audit #243833). The test file and server code are identical at 726b92087; the test `answers attach and replace with the link relative to the ledger tasks folder` passes in the run recorded at 726b92087.
+- Criterion 4: met. Kept from this conversation's verdict at 6c297327 (landing audit #243833). The test file is identical at 726b92087, and the test `refuses attach of an existing name, and detach or replace of a missing one` passes in the run recorded at 726b92087.
+- Criterion 5: met. Kept from this conversation's verdict at 6c297327 (landing audit #243833). The test file and server code are identical at 726b92087; the test `detaches a file and commits only the deletion` passes in the run recorded at 726b92087.
+- Criterion 6: met. Kept from this conversation's verdict at 6c297327 (landing audit #243833). The test file and server code are identical at 726b92087; the test `replaces an existing file by its default name and commits the new bytes` passes in the run recorded at 726b92087.
+- Criterion 7: met. Kept from this conversation's verdict at 6c297327 (landing audit #243833). The test file and server code are identical at 726b92087; the replace, pending-change and commit-failure tests named there pass in the run recorded at 726b92087.
+- Criterion 8: met. Kept from this conversation's verdict at 6c297327 (landing audit #243833). The test file is identical at 726b92087; the test `refuses every attachment operation for an unknown task and for an archived task` passes in the run recorded at 726b92087.
+- Criterion 9: met. Kept from this conversation's verdict at 6c297327 (landing audit #243833). The test file and server code are identical at 726b92087; the test `refuses an attachment name with a path separator or ".." and writes nothing outside the ledger` passes in the run recorded at 726b92087.
+- Criterion 10: met. Kept from this conversation's verdict at 6c297327 (landing audit #243833). The test file and server code are identical at 726b92087; the help test and the tool-run tests pass in the run recorded at 726b92087.
+- Criterion 11: met. Kept from this conversation's verdict at 6c297327 (landing audit #243833). `extensions/backlog/README.md` and `extensions/backlog/skills/ledger/SKILL.md` are identical at 726b92087 (`git diff 41bb4d3e0..726b92087 -- extensions/backlog` is empty).
+- Criterion 12: met. Kept from this conversation's verdict at 6c297327 (landing audit #243833). The three parent data files are identical at 67df892b, and the two src reference files are identical at 726b92087.
+- Criterion 13: met. Kept from this conversation's verdict at 6c297327 (landing audit #243833). The existing test `writes a task created in a linked worktree into the main checkout, committed on its branch` is unchanged and passes in the run recorded at 726b92087; src commit 7c06ee72e records its passing run on base aad5ff9de.
+- Criterion 14: unmet. The last reviewed range is `Review follow-up, #242338, range af536c09..6c297327 (src ecd21c087..41bb4d3e0)`, which ends at the previous tip. The submitted tip is 67df892b. Commits follow the last reviewed tip: parent merge 67df892b, src merge 726b92087, and the src main tip e65a2767f that the merge brings in. No Review section in the task notes covers these commits.
 
 ---
 <!-- COMMENTS:END -->
