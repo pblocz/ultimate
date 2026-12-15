@@ -1,10 +1,10 @@
 ---
 id: ULT-133
 title: Serve a full icon set with a maskable icon when app.icon is set
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-15T02:38:11Z'
-updated_date: '2026-12-15T14:59:59Z'
+updated_date: '2026-12-15T21:06:34Z'
 labels:
   - ui
   - web
