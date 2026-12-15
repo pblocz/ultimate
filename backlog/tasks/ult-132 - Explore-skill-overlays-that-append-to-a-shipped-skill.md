@@ -4,7 +4,7 @@ title: Explore skill overlays that append to a shipped skill
 status: To refine
 assignee: []
 created_date: '2026-12-14T20:21:24Z'
-updated_date: '2026-12-15T21:48:56Z'
+updated_date: '2026-12-15T21:52:37Z'
 labels:
   - skills
   - agents
@@ -63,4 +63,21 @@ Today Ultimate replaces a same-named skill. No client in the Agent Skills standa
 - `overlays/*.md` inside the skill folder, as agentskills#220 proposed.
 
 No implementation decision is made.
+
+## Sources for the skill overlay patterns
+
+- Agent Skills standard, specification: https://agentskills.io/specification
+- Agent Skills standard, name collisions and discovery: https://agentskills.io/client-implementation/adding-skills-support
+- agentskills/agentskills#220, "Proposal: Skill overlays for domain-specific specialization": https://github.com/agentskills/agentskills/issues/220
+- yelmuratoff/exuno#41, "extend an inherited skill instead of replacing it": https://github.com/yelmuratoff/exuno/pull/41
+- laravel/boost#537, "allow extending guidelines/skills with custom content": https://github.com/laravel/boost/pull/537
+- oliveralerubio/muster#77, "customization overlays applied on top of upstream skills": https://github.com/oliveralerubio/muster/pull/77
+- misty-step/harness-kit#12, "add harness overlays and capability gating": https://github.com/misty-step/harness-kit/pull/12
+- gke-labs/kube-agents, upstream skill overlays design: https://github.com/gke-labs/kube-agents/blob/main/docs/designs/upstream-skill-overlays.md
+- gke-labs/kube-agents#4083, customer skill overlay artifact: https://github.com/gke-labs/kube-agents/issues/4083
+- dikology/skills#44, a place for a consuming repo overlay: https://github.com/dikology/skills/issues/44
+- chen09/skillcraft#18, third-party skill overlays: https://github.com/chen09/skillcraft/pull/18
+- nightgauge/nightgauge#73, model-aware skill overlays (ADR 016): https://github.com/nightgauge/nightgauge/issues/73
+- nightgauge ADR 016: https://github.com/nightgauge/nightgauge/blob/main/docs/decisions/016-model-aware-skill-overlays.md
+- EoinFarrell/dotfiles#24, skill overlays that survive upstream pulls: https://github.com/EoinFarrell/dotfiles/issues/24
 <!-- SECTION:NOTES:END -->
