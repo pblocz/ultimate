@@ -1,0 +1,41 @@
+---
+id: ULT-135
+title: Port the upstream projects rail to React
+status: To refine
+assignee: []
+created_date: '2026-12-15T15:47:55Z'
+labels: []
+dependencies: []
+type: feature
+ordinal: 167000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+The user's words: "create a task for porting this feature. We do not want the solid piece, but port it to react."
+
+Problem. Ultimate runs one dedicated process for each project, and `host.projects()` lists them with the URL of each running instance. No screen shows that list, so the user cannot see the other running projects or switch to one. Upstream `HazAT/ultimate` has this feature: the `projects` extension (`extensions/projects/`, with its README), a project rail at the window's left edge and a Go to project picker in the command palette. This fork has no `projects` extension, and the fork's UI is React while upstream's is Solid. The port must be React. The Solid files must not come into the fork.
+
+What upstream does (from its README, and from a run of upstream commit `97fccf5d` on scratch instances):
+- The rail (`shell.rail`) shows one row for each running instance. It shows only while two or more instances run. Collapsed, it is a column of colour swatches. Hover opens it, and a pin keeps it open.
+- A row links to that instance's own URL, opening its @ultimate. Each project stays a separate process with its own history. The rail is a switcher and does not merge conversations.
+- It polls every 4 seconds and shows the live state of each project: working, a question waiting, and stats such as `3 running · 2 idle · 1 question`.
+- The command palette entry "Go to project…" lists the same projects.
+- On a page opened over Tailscale, a row goes to the host the page came from.
+- Other machines come from the `remotes` user setting. `projects.order` sorts the list.
+
+What this fork already has: the `shell.rail` slot (empty), `host.projects()`, and the `status` extension.
+
+What this fork lacks, as found by comparing the code (not tried): upstream's UI is Solid (`*.solid.tsx`: rail 536 lines, picker 352 lines), and the fork would need a React version of both. Five helper files are missing: `lib/project-identity.ts`, `lib/remote.ts`, `lib/timers.shared.ts`, `lib/plural.web.ts`, `lib/errors.shared.ts`. The server code of the extension calls the `status` action and `host.system().process.url`; whether the fork has both in the needed form is not checked.
+
+The scope is open: a minimal version first (one swatch for each running project, linked to its running URL) or the full feature. The user has not chosen. Decide in refinement.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 Checks pass
+- [ ] #2 Docs updated
+- [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
+<!-- DOD:END -->
