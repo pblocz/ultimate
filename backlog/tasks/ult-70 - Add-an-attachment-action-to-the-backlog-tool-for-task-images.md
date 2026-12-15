@@ -4,7 +4,7 @@ title: Add an attachment action to the backlog tool for task images
 status: In progress
 assignee: []
 created_date: '2026-12-08T21:32:05Z'
-updated_date: '2026-12-15T04:33:24Z'
+updated_date: '2026-12-15T04:35:13Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -370,3 +370,30 @@ Review follow-up, #242338, range af536c09..6c297327 (src ecd21c087..41bb4d3e0): 
 - No P0 to P2 findings. P3 A (link-choice test order), B (HEAD read errors treated as no commit yet) and the earlier P3s stay non-blocking. P3 C and D were closed by the runs in the P3 hand checks section above.
 Decisions: the write-path choices listed above (literal and -uall pathspecs, moved-HEAD success, folder exclusion, encoded link, name rules, non-regular target refusal, two Stryker disable directives) stay, because the approved criteria require a safe write that changes nothing on failure, a Markdown link, and no write outside `assets/`.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-15T04:35:13Z
+
+---
+
+Landing audit #243833 checked 6c29732: passed.
+- Criterion 1: met. Src commit 41bb4d3e0 records the passing run at 04:31:13 of `pnpm test --run extensions/backlog/`, 97 passed in `extensions/backlog/test/server.test.ts`, which holds `attaches a file from a linked worktree into the main checkout and leaves a pending change alone`. The test runs from a linked worktree with the scripted CLI and one pending ledger change, and asserts the stored bytes, the moved HEAD, the one-path commit and the pending change.
+- Criterion 2: met. Test `keeps the case of an existing assets folder and takes the given name` gives `name: 'board.png'`, asserts `assets/work-1.2/board.png` holds the bytes and `readdir(assets)` is `['work-1.2']`. It passes in the 04:31:13 run recorded in 41bb4d3e0.
+- Criterion 3: met. Test `answers attach and replace with the link relative to the ledger tasks folder` asserts both answers hold `../assets/work-1.2/board.png` and reads the stored file through `join(dir, 'tasks', '../assets/work-1.2/board.png')`. It passes in the 04:31:13 run recorded in 41bb4d3e0.
+- Criterion 4: met. Test `refuses attach of an existing name, and detach or replace of a missing one` asserts each of the three messages, that the existing file keeps `Old.\n`, that HEAD did not move and that git status is clean. It passes in the 04:31:13 run recorded in 41bb4d3e0.
+- Criterion 5: met. Test `detaches a file and commits only the deletion` asserts the file is gone (ENOENT), absent from `git ls-files`, the commit holds only the `D` path, and the subject is `Ledger: detach WORK-1.2 - board.png`. It passes in the 04:31:13 run recorded in 41bb4d3e0.
+- Criterion 6: met. Test `replaces an existing file by its default name and commits the new bytes` asserts `readdir(folder)` is `['board.png']`, the bytes are `New.\n`, the commit holds that one path and the subject is `Ledger: replace WORK-1.2 - board.png`. It passes in the 04:31:13 run recorded in 41bb4d3e0.
+- Criterion 7: met. Tests `refuses a replace with the same bytes and changes nothing`, `refuses to change a file that has an uncommitted change` and `puts the file back when git cannot commit a replace`, with `puts the file back when git cannot commit a detach`, `removes a new file and its folder when git cannot commit an attach` and `keeps an existing assets folder and its files when git cannot commit an attach`, assert the message, the restored folder state and an unmoved HEAD. All pass in the 04:31:13 run recorded in 41bb4d3e0.
+- Criterion 8: met. Test `refuses every attachment operation for an unknown task and for an archived task` runs attach, detach and replace against WORK-9 and WORK-1.3, asserts `Task WORK-9 is not in the ledger.` and `Task WORK-1.3 is archived.`, and asserts no assets folder, an unmoved HEAD and a clean status. It passes in the 04:31:13 run recorded in 41bb4d3e0.
+- Criterion 9: met. Test `refuses an attachment name with a path separator or ".." and writes nothing outside the ledger` names `../keep.png`, `folder/board.png`, `folder\\board.png`, `..`, `a..b` and `bad\0name.png`, asserts the message, asserts the outside folder keeps `keep.png`, and asserts no assets folder and an unmoved HEAD. It passes in the 04:31:13 run recorded in 41bb4d3e0.
+- Criterion 10: met. Test `names attach, detach and replace with their fields in the tool help` asserts the description holds `attach {id, file, name?}`, `detach {id, name}` and `replace {id, file, name?}`, and the action enum and field descriptions name the three actions. The other tests run each action through the tool. It passes in the 04:31:13 run recorded in 41bb4d3e0.
+- Criterion 11: met. I read `extensions/backlog/README.md` and `extensions/backlog/skills/ledger/SKILL.md` at 41bb4d3e0. Each names `attach`, `detach`, `replace`, `assets/<task id>/` and the relative link `../assets/<task id>/<name>`. The skill's image step names `attach`, and the README section `Writing through the tool` tells an attachment write (no task field, no CLI for the file) from a CLI task write.
+- Criterion 12: met. I read `data/agents/server/workspace/AGENTS.md`, `data/shared/skills/refine-task/references/ledger-write.md` and `visuals.md` at tip 6c297327, and `extensions/backlog/skills/refine-task/references/ledger-write.md` and `visuals.md` at 41bb4d3e0. Each names `attach`, and none tells an agent to copy a file by hand. The rule that the criterion calls the rule at line 153 is the `backlog` write rule, now at line 159 of the workspace file.
+- Criterion 13: met. The existing test `writes a task created in a linked worktree into the main checkout, committed on its branch` passes in the 04:31:13 branch run recorded in 41bb4d3e0. Src commit 7c06ee72e records its passing run on base revision aad5ff9de (1 passed of 47 in the file).
+- Criterion 14: met. The Review sections cover up to the tip: `Review, #242338` range `459213ab..af536c09` and `Review follow-up, #242338` range `af536c09..6c297327` (src `ecd21c087..41bb4d3e0`), which returned APPROVED with no P0 to P2 findings. Every earlier P0 to P2 finding names `fixed in <commit>` with commits in the range to the tip: 7c06ee72e, bc1f77349, 9d71fbbca, ecd21c087 and 41bb4d3e0. The one `no change` result is a P3 note.
+
+---
+<!-- COMMENTS:END -->
