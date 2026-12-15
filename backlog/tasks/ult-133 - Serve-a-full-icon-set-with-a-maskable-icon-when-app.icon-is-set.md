@@ -4,7 +4,7 @@ title: Serve a full icon set with a maskable icon when app.icon is set
 status: In progress
 assignee: []
 created_date: '2026-12-15T02:38:11Z'
-updated_date: '2026-12-15T21:20:51Z'
+updated_date: '2026-12-15T21:40:40Z'
 labels:
   - ui
   - web
@@ -154,4 +154,33 @@ Mutation: pnpm test:mutation --mutate <changed ranges from 5af0359ca> --testFile
 Failing run before implementation: same test command at base with the new tests: 16 failed, 8 passed.
 
 Drift: none. Files changed are inside the task Files list. Added extensions/web/test/png.ts as a shared test fixture and two extra tests (cache reuse and tall icon centring).
+
+Implementation final, branch #246379, tip f4df7aa18c554eebe6cd255127a507765cbcce26 (range 5af0359ca..f4df7aa18).
+
+User decision: on question card 2462 the user chose an averaging filter instead of nearest-neighbour sampling.
+
+Final changes beyond the first note: cbc28c0d7 adds badScanlinePng (valid zlib, invalid filter type 9) to cover decodePng rejection and records the corrected failing run on base with a temporary iconUrls export shim (18 failed, 9 passed of 27). 7cd5a6dd0 implements area-weighted averaging in scaleToSquare and adds the 40x40 to 32x32 averaging test (expected [245, 96, 10, 255]). f4df7aa18 clamps sy1 and sx1 to the source size and adds the 300x300 to 180x180 last-row/column regression test, which failed on 7cd5a6dd0 (expected [0,0,0,0] to equal [255,0,0,255]).
+
+Final checks: pnpm exec vp check --no-fmt, pnpm exec vp lint and pnpm exec vp fmt --check on the six changed TypeScript files pass.
+Final tests: pnpm test --run extensions/web/test/app-identity.test.ts extensions/web/test/served-identity.test.ts extensions/web/test/facet-identity.test.ts: 3 files, 28 tests passed. The stock and app.name tests pass unchanged on base and at tip.
+Final mutation: pnpm test:mutation with changed-line ranges from 5af0359ca to the working tree, the three identity test files, --ignoreStatic --force: 191 mutants, 180 killed, 7 timeout, 4 ignored by Stryker disable comments on the output loops (<= and >= only write zeros into transparent padding or past the Buffer), 0 survived, 0 no coverage, 100% score. The 7 timeouts are mutant-induced loops: line 130 factor multiplication; lines 142 and 146 Math.min to Math.max; lines 139, 144, 152 and 154 decrement update operators.
+
+Drift: user-approved averaging filter choice (card 2462). Added test/png.ts fixture and extra tests for caching, decoder rejection, tall centring, averaging, and last-row/column bounds. All files are inside the task Files list.
+
+Review, #247584, range 5af0359ca..883b568cb: NEEDS CHANGES
+- [P2] Failing-run evidence came from the missing iconUrls export, extensions/web/test/app-identity.test.ts:9: fixed in cbc28c0d7 (temporary shim on base, 18 failed, 9 passed, real assertions named)
+- [P3] Decoder rejection path untested, extensions/web/identity.ts:129-173: fixed in cbc28c0d7 (badScanlinePng)
+- [P3] Resize caches never shrink, extensions/web/identity.ts:96-124: no change: task scope did not ask for a bound
+- [P3] Per-request read, inflate and hash, extensions/web/identity.ts:183-186: no change: cost of the next-request behavior
+Decisions: user chose an averaging filter on card 2462.
+
+Review follow-up, #247584, range 883b568cb..7cd5a6dd0: NEEDS CHANGES
+- [P2] Averaging loop reads past the source for some sizes (300 to 180), extensions/web/identity.ts:scaleToSquare: fixed in f4df7aa18 and proved by the failing regression test on 7cd5a6dd0
+- [P3] Seven timeouts unexplained: fixed in f4df7aa18 (named in the commit message and verified as loop-induced)
+- [P3] Colour is averaged without alpha weighting, extensions/web/identity.ts:scaleToSquare: no change: accepted as a known limit for this task
+- Earlier P2 evidence and P3 decoder findings: verified fixed.
+
+Review follow-up, #247584, range 7cd5a6dd0..f4df7aa18: APPROVED
+- Whole range covered: 5af0359ca..f4df7aa18. Blocking findings: none. Non-blocking remaining: alpha fringe limit, unbounded resize caches, per-request file read/inflate/hash.
+Decisions: none new.
 <!-- SECTION:NOTES:END -->
