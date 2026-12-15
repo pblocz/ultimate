@@ -4,7 +4,7 @@ title: A server restart breaks a running script automation
 status: In progress
 assignee: []
 created_date: '2026-12-14T17:24:26Z'
-updated_date: '2026-12-15T03:06:53Z'
+updated_date: '2026-12-15T03:11:20Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -252,6 +252,8 @@ Scope change approved by user in message 2406: add test/process-table.test.ts (p
 Merged tip 0df3fe62a evidence (main merge resolved extensions/automations/test/fixture.ts facet lifecycle and reload.test.ts spawnOutputGroup mock): `pnpm test --run extensions/automations/ extensions/processes/ test/process-group.test.ts test/process-table.test.ts` -> 11 files, 156 tests passed; `pnpm exec vp check --no-fmt lib/process-group.ts extensions/automations extensions/processes test/process-group.test.ts test/process-table.test.ts test/e2e/automations-command.test.ts` -> pass (42 files); `pnpm test:e2e test/e2e/automations-command.test.ts extensions/automations/test/e2e/command.test.ts` -> 5 tests passed. Base 33114c833 with merged-tip test files and fixture: live-command.test.ts (1 passed) and restart.test.ts criterion 3 (1 passed) -> 2 passed. One parallel fast run hit the recorded-tree deadline once; repeated full runs passed 156 tests.
 
 Review of merge commit 0df3fe62a: APPROVED by reviewer (anthropic/claude-sonnet-5-5) on 0df3fe62a. Findings: none (no P0-P2). It verified fixture.ts keeps main facet lifecycle and runs onClose before harness close, close is idempotent, reload.test.ts mock matches spawnOutputGroup, and ULT-128 criterion 6 keeps the approved boundary. This review covers the merge commit following #226124 approval at 852c1c23e.
+
+Formatting commit b6d70c7d7: `pnpm exec vp check --fix lib/process-group.ts extensions/automations extensions/processes test/process-group.test.ts test/process-table.test.ts test/e2e/automations-command.test.ts` -> formatting completed and 42 files pass; `pnpm test --run extensions/automations/ extensions/processes/ test/process-group.test.ts test/process-table.test.ts` -> 11 files, 156 tests passed. Review of b6d70c7d7: APPROVED by reviewer (anthropic/claude-sonnet-5-5) on b6d70c7d7; formatting only, no behavior change, no findings.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
