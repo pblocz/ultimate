@@ -4,7 +4,7 @@ title: Refactor the sidebar slots and who owns each part
 status: To refine
 assignee: []
 created_date: '2026-12-09T23:35:25Z'
-updated_date: '2026-12-15T20:43:52Z'
+updated_date: '2026-12-15T20:55:24Z'
 labels:
   - ui
   - sidebar
@@ -45,4 +45,6 @@ The task must settle which extension owns each part of the sidebar, the insertio
 Refinement in progress, #244765. User decision (message 2419): each sidebar part belongs to the extension that owns its feature and its behavior, as `docs/architecture/core-and-extensions.md` says. A part does not belong to the extension that happens to render the surrounding area. For example, `lineage` does not own the top area of the sidebar: the project bar and the standing agents belong to other owners.
 
 Refinement in progress, #244765. User direction (message 2437): the `subagents` extension must not know that `supercoordinator` exists, and a feature extension must not declare slots or points for another extension's special part. The `sidebar` extension owns the whole column and provides three sections: header, main and footer. Each extension contributes its own module to a section with a priority. The open point is where the default priorities live and who decides the layout, like a parent component decides the layout of its children. The earlier feature-owner map is dropped.
+
+Refinement in progress, #244765. User decision (message 2443): option A, the sidebar layout table, is chosen. The @ultimate row (`supercoordinator`), the Inbox row (`inbox`) and the lander row (`workspaces`) belong in `sidebar.header`, not `sidebar.main`. The header may hold a title section. User requirement: a new, user or project extension must be able to add to or override the layout map without a change to the sidebar extension.
 <!-- SECTION:NOTES:END -->
