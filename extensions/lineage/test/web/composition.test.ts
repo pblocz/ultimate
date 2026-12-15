@@ -45,6 +45,9 @@ const state = vi.hoisted(() => ({
     repoll: () => {},
   },
   provisions: [] as { point: string; use: unknown }[],
+  memories: {} as Record<string, unknown>,
+  facets: [] as { name: string; extension?: { surfaces?: { id: string }[] } }[],
+  records: [] as { type: unknown; props: Record<string, unknown> }[],
 }))
 
 type Point = { point: string }
@@ -57,6 +60,38 @@ vi.mock('react', async (original) => ({
   useSyncExternalStore: (_subscribe: unknown, snapshot: () => unknown) => snapshot(),
   useEffect: () => undefined,
 }))
+vi.mock('react/jsx-runtime', async (original) => {
+  const real = await original<typeof import('react/jsx-runtime')>()
+  const jsx = real.jsx as unknown as (...args: unknown[]) => unknown
+  const jsxs = real.jsxs as unknown as (...args: unknown[]) => unknown
+  const record = (type: unknown, props: unknown) => {
+    if (typeof type === 'string')
+      state.records.push({ type, props: (props ?? {}) as Record<string, unknown> })
+  }
+  return {
+    ...real,
+    jsx: (type: unknown, props: unknown, key?: unknown) => {
+      record(type, props)
+      return jsx(type, props, key)
+    },
+    jsxs: (type: unknown, props: unknown, key?: unknown) => {
+      record(type, props)
+      return jsxs(type, props, key)
+    },
+  }
+})
+vi.mock('react/jsx-dev-runtime', async (original) => {
+  const real = await original<typeof import('react/jsx-dev-runtime')>()
+  const jsxDEV = real.jsxDEV as unknown as (...args: unknown[]) => unknown
+  return {
+    ...real,
+    jsxDEV: (type: unknown, props: unknown, key: unknown, dev: unknown, ...rest: unknown[]) => {
+      if (typeof type === 'string')
+        state.records.push({ type, props: (props ?? {}) as Record<string, unknown> })
+      return jsxDEV(type, props, key, dev, ...rest)
+    },
+  }
+})
 vi.mock('@/sdk', async () => {
   const format = await import('@/sdk/format')
   return {
@@ -115,6 +150,7 @@ vi.mock('@/sdk', async () => {
     useConversation: () => undefined,
     useConversationSummary: () => undefined,
     useConversations: () => state.conversations,
+    useExtensions: () => state.facets,
     useDocOf: (_conversation: number, ref: { kind: string }) =>
       ref.kind === 'ultimate.workspaces'
         ? state.workspaceIndex
@@ -123,7 +159,7 @@ vi.mock('@/sdk', async () => {
           : ref.kind === 'subagents.standing'
             ? { ultimate: 1 }
             : ref.kind === 'lineage.memory'
-              ? { memories: {} }
+              ? { memories: state.memories }
               : undefined,
     useEvents: () => undefined,
     useNow: () => state.now,
@@ -277,7 +313,7 @@ vi.mock('@ultimate/ext/workspaces/landing.tsx', () => ({
 }))
 vi.mock('@ultimate/ext/coding-tools/ui.tsx', () => ({ Committed: { name: 'committed' } }))
 
-import { useOpenMemory } from '../../ui.tsx'
+import { useOpenMemory } from '@ultimate/ext/memory/ui.tsx'
 import lineageFacet from '../../web.tsx'
 import { OrdinaryConversations } from '@ultimate/ext/sidebar/ordinary.tsx'
 import supercoordinatorFacet from '@ultimate/ext/supercoordinator/web.tsx'
@@ -320,6 +356,13 @@ beforeEach(() => {
     results: {},
   }
   state.landings = []
+  state.memories = {}
+  state.facets = [
+    { name: 'loading' },
+    { name: 'settings', extension: { surfaces: [{ id: 'settings' }] } },
+    { name: 'memory', extension: { surfaces: [{ id: 'memory' }] } },
+  ]
+  state.records = []
 })
 
 it('renders the moved project UI with the lineage, supercoordinator and workspaces providers, and the ordinary list', () => {
@@ -338,6 +381,53 @@ it('renders the moved project UI with the lineage, supercoordinator and workspac
   expect(html).toContain('aria-label="Ordinary conversations"')
   expect(html).toContain('New conversation')
   expect(html).toContain('Plan the trip')
+})
+
+it('shows the project bar memory button with its count while memory is enabled, and hides it with memory disabled', () => {
+  state.memories = {
+    one: { kind: 'fact', line: 'One fact', body: 'One fact, in full.', updated: 1 },
+    two: { kind: 'decision', line: 'Two', body: 'Two, in full.', updated: 2 },
+  }
+  const enabled = renderToStaticMarkup(
+    createElement('div', null, createElement(Tree), createElement(OrdinaryConversations)),
+  )
+  expect(enabled).toContain('data-project-memory="1"')
+  expect(enabled).toContain('aria-label="Open the project memory, 2 memories"')
+  expect(enabled).toContain('flex h-6')
+  const projectButton = () =>
+    state.records.findLast(
+      (item) => item.type === 'button' && item.props['data-project-memory'] !== undefined,
+    )!
+  expect(projectButton().props['aria-current']).toBeUndefined()
+  ;(projectButton().props as { onClick: () => void }).onClick()
+  expect(state.shown).toEqual(['memory'])
+  // While the Memory surface is the shown one, the button is marked as the current page.
+  state.actions.surface = 'memory'
+  renderToStaticMarkup(
+    createElement('div', null, createElement(Tree), createElement(OrdinaryConversations)),
+  )
+  expect(projectButton().props['aria-current']).toBe('page')
+  expect(String(projectButton().props.className)).toContain('bg-sidebar-accent text-foreground')
+  // With memory disabled, or another surface shown, the button is absent or not current.
+  state.facets = [
+    { name: 'loading' },
+    { name: 'bare', extension: {} },
+    { name: 'empty', extension: { surfaces: [] } },
+    { name: 'settings', extension: { surfaces: [{ id: 'settings' }] } },
+  ]
+  const disabled = renderToStaticMarkup(
+    createElement('div', null, createElement(Tree), createElement(OrdinaryConversations)),
+  )
+  expect(disabled).not.toContain('data-project-memory')
+  state.facets = [
+    { name: 'memory', extension: { surfaces: [{ id: 'memory' }] } },
+  ]
+  state.actions.surface = 'agent'
+  renderToStaticMarkup(
+    createElement('div', null, createElement(Tree), createElement(OrdinaryConversations)),
+  )
+  expect(projectButton().props['aria-current']).toBeUndefined()
+  expect(String(projectButton().props.className)).not.toContain('bg-sidebar-accent text-foreground')
 })
 
 it('opens the Memory surface from the project bar’s memory opener', () => {

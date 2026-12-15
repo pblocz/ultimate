@@ -9,19 +9,21 @@ tells you which change reloads how, so the conversation you are in keeps running
 A project is its keeper conversation (conversation 1), its standing agents, and the branches they start.
 
 - **Conversation 1 keeps the project.** It holds the project memory (decisions, facts, lessons by slug), the note of
-  every landing, and the sidebar's index. The sidebar shows no row for it: the project
-  bar stands for it, and the bar's brain with the memory count opens the Memory surface.
+  every landing, and the sidebar's index. The `memory` extension owns the project memory and recall. The sidebar shows
+  no row for conversation 1: the project bar stands for it, and while the `memory` extension is enabled, the bar's
+  brain with the memory count opens the Memory surface.
   Start a project at Get ready: connect a model provider, choose a model, then Continue. Continue saves the default
   model and thinking, writes the first-run marker, and opens this conversation empty, with focus in its composer;
   nothing is sent here. The user's first input is what makes @ultimate read the project: its `README.md`, its
-  `AGENTS.md` when it has one, and the repository layout. It then writes one `project-overview` memory with
-  `remember`, and keeps the user's instructions verbatim. Project trust and the extension switches live in the Settings
-  page's **Extensions** section (`⌘K` → Extensions…), not here, and @ultimate offers `.ultimate/settings.json` only when
-  the user wants it. @ultimate maintains memory with `remember` and the memory review
-  (`extensions/lineage/README.md`).
+  `AGENTS.md` when it has one, and the repository layout. While the `memory` extension is enabled, it then writes one
+  `project-overview` memory with `remember`, and keeps the user's instructions verbatim. Project trust and the
+  extension switches live in the Settings page's **Extensions** section (`⌘K` → Extensions…), not here, and
+  @ultimate offers `.ultimate/settings.json` only when the user wants it. While the `memory` extension is enabled,
+  @ultimate maintains memory with `remember` and the memory review (`extensions/memory/README.md`).
 - **A branch** is a feature, a fix, an experiment. @ultimate starts a coordinator branch, which forks the conversation
   it is started from. A plain reset follows the fork, so the branch starts from its own prompt and its instructions
-  only: it reads the project memory in conversation 1 with the `memory` tool. A branch is never a subagent.
+  only: while the `memory` extension is enabled, it reads the project memory in conversation 1 with the `memory` tool.
+  A branch is never a subagent.
 - **Talk to @ultimate in its conversation.** The user's standing agent starts and steers branches there.
   Its row in the lineage project tree, below the ordinary conversations (on phones, the top-bar **@ultimate**
   button), opens it; its messages and questions to you appear in that transcript. Branches are not created by

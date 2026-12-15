@@ -346,12 +346,12 @@ it('retains valid enablement through invalid edits and delivers startup diagnost
     expect(connection.system().extensionDiagnostics).toEqual(['Unknown extension: unknown-startup'])
     expect(await tools(server)).not.toContain('automation')
     const build = server.host.build().id
-    const loadedAt = server.extensions.info().find((entry) => entry.name === 'recall')
+    const loadedAt = server.extensions.info().find((entry) => entry.name === 'memory')
       ?.server?.loadedAt
     for (const invalid of [
       '{"extensions":',
       '{"extensions":{"enable":"x"}}',
-      '{"extensions":{"enable":["recall"],"disable":"x"}}',
+      '{"extensions":{"enable":["memory"],"disable":"x"}}',
     ]) {
       await writeFile(settings, invalid)
       server.vite.watcher.emit('change', settings)
@@ -364,7 +364,7 @@ it('retains valid enablement through invalid edits and delivers startup diagnost
       expect(facetsOf(server).some((path) => path.includes('/automations/'))).toBe(false)
       expect(server.host.build().id).toBe(build)
       expect(
-        server.extensions.info().find((entry) => entry.name === 'recall')?.server?.loadedAt,
+        server.extensions.info().find((entry) => entry.name === 'memory')?.server?.loadedAt,
       ).toBe(loadedAt)
       await writeFile(settings, JSON.stringify(valid))
       server.vite.watcher.emit('change', settings)
@@ -381,11 +381,11 @@ it('retains valid enablement through invalid edits and delivers startup diagnost
     server.vite.watcher.emit('change', settings)
     await until(() => notices() > before)
     expect(server.host.build().id).toBe(build)
-    await writeFile(settings, JSON.stringify({ extensions: { disable: ['recall'] } }))
+    await writeFile(settings, JSON.stringify({ extensions: { disable: ['memory'] } }))
     server.vite.watcher.emit('change', settings)
     await until(
       async () =>
-        (await tools(server)).includes('automation') && !(await tools(server)).includes('recall'),
+        (await tools(server)).includes('automation') && !(await tools(server)).includes('memory'),
     )
     // Registry changes happen before the refreshed system snapshot is published.
     await until(() => server.system.current().extensionDiagnostics.length === 0)

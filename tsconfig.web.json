@@ -40,7 +40,7 @@
     "extensions/workspaces/lander-name.ts",
     "extensions/cloud/types.ts",
     "extensions/conversations/types.ts",
-    "extensions/recall/types.ts",
+    "extensions/memory/types.ts",
     "extensions/conversations/summary-model-ref.ts",
     "extensions/models/switches.ts",
     "extensions/sidebar/chats.ts",

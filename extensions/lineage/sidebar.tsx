@@ -17,6 +17,7 @@ import {
   useConversationSummary,
   useConversations,
   useDocOf,
+  useExtensions,
   useNow,
   useStore,
   useSystem,
@@ -40,7 +41,11 @@ import {
 import type { ConversationState } from '@ultimate/ext/messages/ui.tsx'
 import { StandingDoc, talkToCoordinator, useCoordinator } from '@ultimate/ext/subagents/ui.tsx'
 import type { KeptWork } from '@ultimate/ext/conversations/types.ts'
-import { MemoryDoc, MEMORY_SURFACE, useOpenMemory } from './ui.tsx'
+import {
+  MemoryDoc,
+  MEMORY_SURFACE,
+  useOpenMemory,
+} from '@ultimate/ext/memory/ui.tsx'
 import { BranchRow, LanderRow, UltimateRow } from './ui.tsx'
 import type {
   BranchRowConversation,
@@ -70,7 +75,12 @@ import { topLevelRows } from './listed.ts'
 function Project() {
   const system = useSystem()
   const openMemory = useOpenMemory()
-  const shown = useShell().surface === MEMORY_SURFACE
+  // The memory button exists only while the memory extension's surface is installed.
+  const memory = useExtensions().some((record) =>
+    record.extension?.surfaces?.some((surface) => surface.id === MEMORY_SURFACE),
+  )
+  const surface = useShell().surface
+  const shown = memory && surface === MEMORY_SURFACE
   const memories = useDocOf(ROOT_CONVERSATION_ID, MemoryDoc)?.memories ?? {}
   const root = system?.project.root
   return (
@@ -96,22 +106,24 @@ function Project() {
           {root && shortenPath(root, { home: system?.machine.home })}
         </span>
       </span>
-      <button
-        aria-current={shown ? 'page' : undefined}
-        aria-label={`Open the project memory, ${Object.keys(memories).length} memories`}
-        className={cn(
-          'flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 font-mono text-[10px] text-muted-foreground outline-none hover:bg-sidebar-accent/50 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring',
-          shown &&
-            'bg-sidebar-accent text-foreground hover:bg-sidebar-accent hover:text-foreground',
-        )}
-        data-project-memory={ROOT_CONVERSATION_ID}
-        onClick={() => openMemory()}
-        title="What every branch reads: the project's memory"
-        type="button"
-      >
-        <BrainIcon className="size-3.5" />
-        {Object.keys(memories).length}
-      </button>
+      {memory && (
+        <button
+          aria-current={shown ? 'page' : undefined}
+          aria-label={`Open the project memory, ${Object.keys(memories).length} memories`}
+          className={cn(
+            'flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 font-mono text-[10px] text-muted-foreground outline-none hover:bg-sidebar-accent/50 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring',
+            shown &&
+              'bg-sidebar-accent text-foreground hover:bg-sidebar-accent hover:text-foreground',
+          )}
+          data-project-memory={ROOT_CONVERSATION_ID}
+          onClick={() => openMemory()}
+          title="What every branch reads: the project's memory"
+          type="button"
+        >
+          <BrainIcon className="size-3.5" />
+          {Object.keys(memories).length}
+        </button>
+      )}
     </div>
   )
 }

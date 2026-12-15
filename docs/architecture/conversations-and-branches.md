@@ -6,7 +6,8 @@ A conversation keeps its own history. A branch starts a new conversation from a 
 
 | Part               | Responsibility                                                                                                                                                               |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `lineage`          | Starts the branch, forks the source into it, applies its isolation, keeps the project memory in conversation 1, and draws the project tree, branch rows and Branch mode.     |
+| `lineage`          | Starts the branch, forks the source into it, applies its isolation, and draws the project tree, branch rows and Branch mode.                                             |
+| `memory`           | Owns the project memory kept in conversation 1, recall, the `memory` and `remember` tools, the landing distiller and the Memory surface.                                |
 | `coding-workflow`  | Keeps the coding agents, skills and prompt rules of the coding flow.                                                                                                         |
 | `workspaces`       | Supplies Git worktree isolation, integrates submitted changes into the target repository, and draws the lander row, the Landed fold and the landing mark.                    |
 | `supercoordinator` | Names the standing coordinator as the starter and owns its row and `messages.workflow`. The starter receives updates but does not define whether a conversation is a branch. |
@@ -34,15 +35,22 @@ them with `ultimate.entries(id)` or `ultimate.search()`.
 The source conversation gets one display-only `lineage.branched` marker, `{ branch, at, intent, images? }`. It names
 the branch and its intent for the reader, and the model never sees it.
 
-The project memory does not travel with the fork. It is kept in conversation 1, and every conversation of the project
-reads it with the `memory` tool. A branch's system prompt section names the conversation it forked, its intent, and
-conversation 1 as the place of the project memory.
+The project memory does not travel with the fork. The `memory` extension keeps it in conversation 1, and while
+`memory` is enabled every conversation of the project reads it with the `memory` tool. A branch's system prompt
+section names the conversation it forked and its intent, and while `memory` is enabled it also names conversation 1
+as the place of the project memory. The memory extension exists because one concept has one owner: branches, notes
+and compaction stay in `lineage`, and the memory and recall are together in `memory`.
 
 Conversation 1 holds the project documents: the project memory, the notes of every landing, and the sidebar's index.
 `workspaces` owns the landing history: it writes each landing note and emits `workspaces.landing-noted`, and the
 sidebar reads its landings through the `landings` action of `workspaces`. The memory update of each landing is
-`LineageApi.landingMemory`, which `workspaces` asks for (`extensions/lineage/README.md#service-and-events`). Lineage's
-Memory surface shows the memory.
+`MemoryApi.landingMemory`, which `workspaces` asks for independently of `lineage` (`extensions/memory/README.md`). The
+extension's provider rules follow from its ownership: `memory` needs `conversations` and wants `classify` and
+`subagents`; `lineage` and `workspaces` want `memory`, so disabling it leaves both working, and a landing still distils
+the memory while `lineage` is off. The `memory` extension's Memory surface shows the memory; the project bar's memory
+button in `lineage` is absent while `memory` is disabled. The stored names keep their `lineage` and `recall` prefixes,
+so existing projects and transcripts need no migration; the `recall` extension was fused into `memory`, and settings
+that still name `recall` report the unknown-extension notice.
 
 ## A thread is not a branch
 
@@ -87,7 +95,8 @@ Examples:
 ## Related guides
 
 - [Core and extensions](core-and-extensions.md): where the optional coding extensions fit.
-- [Lineage](../../extensions/lineage/README.md#concepts): how a branch forks its source, the project memory, and the notes between conversations.
+- [Lineage](../../extensions/lineage/README.md#concepts): how a branch forks its source and the notes between conversations.
+- [Memory](../../extensions/memory/README.md): the project memory, recall, the tools and the Memory surface.
 - [Threads](../../extensions/threads/README.md): how a conversation forked at a message is shown beside its source.
 - [Branch start and isolation](../../extensions/lineage/README.md#where-a-branch-runs): how branch options select a working folder and an isolation mode.
 - [Worktrees](../worktrees.md): how to work in an isolated checkout and submit changes.

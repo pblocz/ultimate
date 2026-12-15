@@ -123,6 +123,7 @@ vi.mock('@/sdk', async () => {
             ? { memories: {} }
             : undefined,
     useEvents: () => undefined,
+    useExtensions: () => [],
     useNow: () => state.now,
     useSidebarState: (key: string, initial: unknown) => [
       Object.hasOwn(state.sidebarState, key) ? state.sidebarState[key] : initial,

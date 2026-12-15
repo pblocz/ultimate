@@ -1,6 +1,6 @@
-Lineage gives a project its branches, its notes and its memory. A branch forks a conversation for one feature or fix
-and starts from its own prompt. Notes carry news between conversations without waking them. The project memory is kept
-in conversation 1 and outlives every branch.
+Lineage gives a project its branches and its notes. A branch forks a conversation for one feature or fix and starts
+from its own prompt. Notes carry news between conversations without waking them. The project memory belongs to the
+[memory](../memory/README.md) extension.
 
 ## Concepts
 
@@ -14,24 +14,25 @@ in conversation 1 and outlives every branch.
   Agents start branches with the `branch` tool; the user starts one with the `startBranch` action
   ([The branch start](#the-branch-start)). Both call one method, `LineageApi.start`. A caller that only forks calls
   `LineageApi.branch`, and that branch needs no worktree and no Git repository.
-- **Landings.** `lineage` owns the memory update of a landing, not the landing note: `workspaces` writes the note in
-  conversation 1 and emits `workspaces.landing-noted` (`extensions/workspaces/README.md`), and it asks
-  `LineageApi.landingMemory` for the memory update. `lineage` imports nothing of the coding flow.
+- **Landings.** `lineage` does not own the landing history: `workspaces` writes the landing note in conversation 1,
+  emits `workspaces.landing-noted` (`extensions/workspaces/README.md`), and asks `memory` for the project memory
+  update. `lineage` imports nothing of the coding flow.
 - **Notes.** `note { to, text }` writes a `lineage.note` in conversation `to` without waking it; its model reads
   `Note from #N: …` with its next input. Note cards use the `--note` theme token.
 - **Notify.** `notify { id, wake? }` waits until the target and its subagents are idle, then delivers `#id finished ·
   <title>` with its last own answer (at most 1500 characters): as a follow-up (`lineage.finished`), or with
   `wake: false` as a note. Calling again for the same id replaces the pending request; an answer already delivered
   waits for the target's next one.
-- **Prompt.** A branch is told the conversation it forked and its intent. It is told that the project memory is kept
-  in conversation 1 and is read with `memory`, and how to follow `#conversation/entry` breadcrumbs with
-  `ultimate.entries(id)` and `ultimate.search()`. Other top-level conversations get the lookup guidance only; owned
+- **Prompt.** A branch is told the conversation it forked and its intent. While `memory` is enabled it is also told
+  that the project memory is kept in conversation 1 and is read with `memory`. Every top-level conversation is told
+  how to follow `#conversation/entry` breadcrumbs with `ultimate.entries(id)` and `ultimate.search()`; owned
   conversations such as subagents get nothing.
 - **Compaction.** The `compact` tool runs the harness's compaction on the caller's conversation: older entries are
   summarized, recent entries stay verbatim, and `instructions` guide the summary. A branch's summary keeps its intent
-  and its progress: decisions, changed files, verification, and what remains. The summary that lineage writes for
-  @ultimate ends with the project memory. To correct a decision, change the project memory instead. Subagents keep
-  Pi's default.
+  and its progress: decisions, changed files, verification, and what remains. While `memory` is enabled, the summary
+  that lineage writes for @ultimate ends with the project memory and the recent landings from `MemoryApi.brief`; the
+  wake-up after a manual compaction names the project memory. To correct a decision, change the project memory
+  instead. Subagents keep Pi's default.
 
 ## The branch start
 
@@ -141,55 +142,21 @@ names its starter in the forking commit: `starter(tx)` reads only documents, bec
 table, and opens no conversation. `supercoordinator` implements it with @ultimate's bound conversation. Without a
 provider, or without a bound conversation, the branch has no starter.
 
-## Project memory
+## Project memory and recall
 
-`lineage.memory` on conversation 1 (`MemoryDoc` in `refs.ts`) holds up to 150 memories (`MEMORY_LIMIT`) by slug
-(`^[a-z0-9][a-z0-9-]{0,47}$`): `{ kind: 'decision' | 'fact' | 'lesson', line, body, source?, updated }`, `line` one line
-of at most 120 characters, `body` at most 2000, `source` a `#<conversation>/<entry>` breadcrumb. Every conversation of
-the project reads this one memory.
-
-- **Writing.** Every write goes through `applyMemoryOps` (`memory.ts`) as an all-or-nothing batch of
-  `{op:'add', slug, kind, line, body, source?}`, `{op:'update', slug, …}` and `{op:'delete', slug}`, and it writes
-  conversation 1. The deferred `remember {ops}` tool is the standing `ultimate` agent's only.
-  User-only `forget {slug}` deletes one; `LineageApi.remember` serves other extensions.
-- **Reading.** `memory {read?}`, offered to every agent, returns the index, one
-  `slug [kind] — line (updated YYYY-MM-DD)` per memory, or with `read` one memory's body and source.
-- **Landings.** Each landing (not one from conversation 1 itself) distils the project memory once, in a background
-  task of conversation 1, and asks the summary model for memory ops: the landing note, the submitter's summary
-  (`conversations.subject`) and every memory. It defaults to no ops, prefers updates to near-duplicates, deletes or
-  rewrites what the landing replaced, and merges at the cap. Without a summary model nothing happens; a refused
-  answer is asked once more, then left as a notice. The landing itself never fails on it. `workspaces` asks for it
-  through `landingMemory`, and one submission is one update: a second call for it starts no second task.
-
-Record durable decisions, facts, and lessons with `remember`, not with a `note` to @ultimate. Do not copy live settings or catalogue data into memory. If `codemode` is offered, use `ultimate.entries(id)` and `ultimate.search(text)` to read a conversation when you need its history.
-
-On the first input in a project, record its purpose, commands, architecture, and current state as one `project-overview` memory if project memory is available. Keep the user's instructions verbatim. Split long instructions across numbered memories if necessary. Record relevant user preferences separately. Write one batch. If a batch is refused, correct it before you retry.
-
-When `compact` is offered and the context is large or a phase ends, request compaction with any details to preserve. Then end the turn.
-
-The **Memory** surface (`MEMORY_SURFACE` in `ui.tsx`, opened from the project bar's brain in the sidebar) shows the
-project memory grouped into Decisions, Facts and Lessons, newest first, with a filter, the count, and the
-`MemoryHeader` point. A row expands to its body and source; its trash icon calls `forget`. `useOpenMemory(slug?)`
-and `MemoryChip` open it on one memory.
-
-### Memory review
-
-Use this procedure when the user asks for a project memory review. Ordinary chat does not require project memory.
-
-The first memories are written by @ultimate with `remember` on its first input in a project. Later, a review branch @ultimate
-starts reads the memory, the project context, old conversations, the code and `git log`, and fact-checks each memory:
-still true, outdated (with evidence) or contradicted by a later decision. It proposes new ones with their source and
-date. It never writes memory. It lists the add, update and delete ops, each with a short reason, and asks the user with `ask_user` which ops to apply. It sends the approved ops as a `Decisions:` block with `conclude {text, wake: true}`. @ultimate applies them with one `remember` batch.
+The [memory](../memory/README.md) extension owns the project memory, its `memory` and `remember` tools, the user's
+`forget` action, the landing distillation, recall and the Memory surface. `lineage` reads the memory only through
+`MemoryApi` while `memory` is enabled, and falls back to a branch prompt, note tool description, compaction summary and
+wake-up without any memory text when it is disabled.
 
 ## Actions
 
 - `startBranch`, `branchDefaults` and `branchFolders` ([The branch start](#the-branch-start)). The first is user-only:
   agents have the `branch` tool.
-- `forget {slug}` (above).
 
 ## Service and events
 
-`host.need(LineageApi)` (`api.ts`, with the `Branch`, `BranchSettingsDoc` and `MemoryDoc` documents):
+`host.need(LineageApi)` (`api.ts`, with the `Branch` and `BranchSettingsDoc` documents):
 
 - `start({ from, text, title?, family?, thinkingLevel?, path?, isolated?, starter?, at?, settings?, deliver?,
   receipt? }, ctx)` → `{ id, mode? }`: the one branch start ([The branch start](#the-branch-start)).
@@ -199,9 +166,6 @@ date. It never writes memory. It lists the add, update and delete ops, each with
   input to the caller (the branch tool sends a message with `reply: false`). `setup(tx, id)` runs in the forking
   transaction, after the fork and before the branch's first input.
 - `leaveNote(to, text, source?)` writes a note in conversation `to` without waking it.
-- `remember(ops, ctx, now?)`: one memory batch, written in conversation 1; `memoriesOf(ctx)` reads the project memory.
-- `landingMemory({ submission, from, at, note }, tx)`: inside the caller's transaction, one background task that
-  distils the landing into the project memory, once per `submission`.
 - `working(tx, id)`: whether the conversation works: a live run, queued input, a pending subagent reporter, a waking
   `notify` task, a busy subagent, or a submission the lander holds (from `lineage.branch-work`, filled by
   `workspaces`).
@@ -239,9 +203,10 @@ Earlier and Concluded, the summary line and `Seen`. It declares three web points
   `submitted` and `landing` state, the pending check, and the Workspace details and Review changes items;
   `workspaces` fills it. Without a provider branches show no worktree state.
 
-The facet also keeps the Memory surface and its header point. The user talks to @ultimate in its own conversation
-(its row in the project tree; on phones, the top-bar button); it reads the project memory and starts coordinator
-branches. A branch's header and System lanes label it `branch · coordinator`. There is no manual creation page.
+The project bar shows a brain with the memory count from the `lineage.memory` document that opens the Memory
+surface; it is absent while `memory` is disabled. The user talks to @ultimate in its own conversation (its row in the
+project tree; on phones, the top-bar button); it reads the project memory and starts coordinator branches. A branch's
+header and System lanes label it `branch · coordinator`. There is no manual creation page.
 
 The conversation that a branch forked from shows the start as a quiet divider, `Branched → #<branch>`, which opens
 the branch. It renders the `lineage.branched` entry and is never a model message. A received note, a finished

@@ -2,7 +2,6 @@ import { LiveDoc, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
 import type { ConversationId } from '@earendil-works/pi-durable'
 import { expect, it } from 'vitest'
-import { applyMemoryOps } from '../memory.ts'
 import { Branch, Branched } from '../api.ts'
 import { Summaries } from '@ultimate/ext/conversations/summary.ts'
 import { Compacted } from '@ultimate/ext/conversations/refs.ts'
@@ -251,13 +250,18 @@ it.concurrent('defaults a branch to its source’s configuration', async () => {
 it.concurrent('starts a branch from its prompt alone, with the memory read by tool', async () => {
   const { server, requests } = await echoFixture()
   // A project with a memory: a branch used to start from a brief of it.
-  await server.harness.commit(
-    (tx) =>
-      applyMemoryOps(tx, [
-        { op: 'add', slug: 'pnpm-only', kind: 'decision', line: 'Use pnpm', body: 'Never npm.' },
-      ]),
-    context,
-  )
+  const memoryDoc = server.host.doc('lineage.memory')!
+  await server.harness.commit(async (tx) => {
+    const doc = (await tx.doc(memoryDoc, ROOT_CONVERSATION_ID)) as {
+      memories: Record<string, unknown>
+    }
+    doc.memories['pnpm-only'] = {
+      kind: 'decision',
+      line: 'Use pnpm',
+      body: 'Never npm.',
+      updated: 1,
+    }
+  }, context)
   const id = await branchFrom(server, { from: 1, prompt: 'Read the memory' })
   await settled(server, id)
   const request = requests.find(

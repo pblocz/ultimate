@@ -1,6 +1,6 @@
 /**
  * A landing wakes the starter recorded in `Started` without `lineage`: the production lander reads the doc through its
- * starter resolver, reports the landing to it, and no landing note or memory update is written.
+ * starter resolver and reports the landing to it, with no landing note written.
  */
 import { expect, it } from 'vitest'
 import type { ConversationId } from '@earendil-works/pi-durable'
@@ -11,7 +11,7 @@ import { until } from '@ultimate/test/helpers.ts'
 import { starterOf, Workspaces, workspaces } from '../workspaces.ts'
 import { fixture, notes, updates } from './landings-fixture.ts'
 
-it('reports the landing to the starter recorded in Started and writes no note or memory update without lineage', async () => {
+it('reports the landing to the starter recorded in Started without lineage', async () => {
   const { server } = await fixture({ lineage: false })
   const ids = await server.harness.commit(async (tx) => {
     const branch = (await tx.createConversation({ ownership: { kind: 'ownerless' } })).id
@@ -131,7 +131,7 @@ it('reports the landing to the starter recorded in Started and writes no note or
       'Landed abc1234 on main.',
     ),
   )
-  // Without lineage there is no landing note and no memory update.
+  // Without lineage there is no landing note; no landing event reached the reactor, so no memory update either.
   expect(await notes(server)).toHaveLength(0)
   expect(await updates(server)).toHaveLength(0)
 })

@@ -18,6 +18,7 @@ import {
   notes,
   notesSettled,
   noteTasks,
+  storedMemories,
   submitter,
   updates,
 } from './landings-fixture.ts'
@@ -71,15 +72,47 @@ it.concurrent('notes a landing of another conversation once, with its text and d
   expect(await notes(server)).toHaveLength(2)
 })
 
-it.concurrent('writes no note when lineage is not installed', async () => {
-  const { server } = await fixture({ lineage: false })
+it.concurrent('writes no note without lineage, and still distils the project memory', async () => {
+  const { server } = await fixture({
+    lineage: false,
+    memorize: JSON.stringify({
+      ops: [
+        {
+          op: 'add',
+          slug: 'landed-memory',
+          kind: 'fact',
+          line: 'The landing changed this',
+          body: 'It changed this in full.',
+        },
+      ],
+    }),
+  })
   const chat = await submitter(server)
   const event = await land(server, landing('s1', chat.id))
   await handled(server, event)
-  // The landing itself is handled and leaves nothing behind: no note and no memory update. The event a note's arrival
-  // emits is checked in `landings.test.ts`, which does not run on the revision before this one.
+  // No note and no note task: lineage is off. The memory update still starts once per landing.
   expect(await notes(server)).toHaveLength(0)
+  expect(await noteTasks(server)).toHaveLength(0)
+  expect(await updates(server)).toHaveLength(1)
+  await until(async () => Object.keys(await storedMemories(server)).length === 1)
+  expect((await storedMemories(server))['landed-memory']).toMatchObject({
+    kind: 'fact',
+    line: 'The landing changed this',
+    body: 'It changed this in full.',
+    source: `#${chat.id}/3`,
+  })
+})
+
+it.concurrent('writes no memory update while memory is disabled', async () => {
+  const { server } = await fixture({ memory: false })
+  const chat = await submitter(server)
+  const event = await land(server, landing('s1', chat.id))
+  await handled(server, event)
+  await notesSettled(server)
+  // The landing note is still written by lineage; memory is off, so no memory update is asked.
+  expect(await notes(server)).toHaveLength(1)
   expect(await updates(server)).toHaveLength(0)
+  expect(await storedMemories(server)).toEqual({})
 })
 
 it.concurrent('leaves the landing conversation 1 makes itself unnoted', async () => {

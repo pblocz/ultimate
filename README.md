@@ -33,10 +33,12 @@ What Ultimate is and why it exists, in plain words: [danielgriesser.com/ultimate
 - **Built-ins you switch on and off.** A fresh Ultimate is Pi's coding agent with its built-ins: subagents, the
   backlog, documents, automations, remote access and the rest ship in the clone (see "Building blocks" below).
 - **One project, many branches.** Conversation 1 keeps the project memory: decisions, facts and lessons, and the notes
-  of every landing. Talk to @ultimate in its conversation: it starts coordinator branches that fork the conversation
-  they come from and start from their own prompt. A branch reads the project memory in conversation 1 with the `memory`
-  tool, and the sidebar's Memory surface shows it. @ultimate keeps that memory accurate and compacts its own context
-  without deleting history.
+  of every landing. The `memory` extension owns the project memory and recall, including the `memory` and `remember`
+  tools and the sidebar's Memory surface; disable it and the rest of the project keeps working. Talk to @ultimate in
+  its conversation: it starts coordinator branches that fork the conversation they come from and start from their own
+  prompt. While `memory` is enabled, a branch reads the project memory in conversation 1 with the `memory` tool, and
+  the sidebar's Memory surface shows it. @ultimate keeps that memory accurate and compacts its own context without
+  deleting history.
 - **You can build whole applications in it, too.** A surface is a full-screen app next to the docked agent.
   The point is an agent shaped for the project you work on.
 - **Lean and malleable.** Like Pi and Pi Durable, the core stays as small as possible and everything else is
@@ -93,7 +95,8 @@ cd ~/Projects/app && ultimate  # or Ultimate on one of your projects
 - **First start** on a machine shows Get ready: log in to a provider and choose a model. Continue saves the model and
   thinking level as the default, and with the standing coordinator on (the default) opens @ultimate's conversation, empty,
   with focus in its composer. Nothing follows it: no tour and no setup cards, so @ultimate reads your project when you
-  first type in it and records one `project-overview` memory. A page opens the latest ordinary conversation, or the
+  first type in it and, while the `memory` extension is enabled, records one `project-overview` memory. A page opens
+  the latest ordinary conversation, or the
   empty new-chat screen when there is none.
 - **Ordinary conversations** start from **New conversation** at the top of the sidebar. Each one has its own history
   and shares the workspace files. Its **Persona** button selects one of the agent definitions (or none), and the model
@@ -199,7 +202,8 @@ stays docked on every surface, and the choice is durable: reloads, other tabs, a
 ## What to try
 
 - Open @ultimate and type what you want done: on your first input it reads your project's `README.md`, `AGENTS.md`
-  and layout, and records one `project-overview` memory. Then start a coordinator branch from the project's context.
+  and layout, and, while the `memory` extension is enabled, records one `project-overview` memory. Then start a
+  coordinator branch from the project's context.
 - Ask it anything about this repository; watch tool calls, diffs, and thinking stream in.
 - "Build a surface for …" — a whole app with its UI, server actions, and the agent docked beside it; switch to it while
   it is being built.
