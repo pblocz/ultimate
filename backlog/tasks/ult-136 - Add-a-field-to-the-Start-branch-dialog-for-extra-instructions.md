@@ -1,10 +1,10 @@
 ---
 id: ULT-136
 title: Add a field to the Start branch dialog for extra instructions
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-15T21:32:41Z'
-updated_date: '2026-12-15T22:06:01Z'
+updated_date: '2026-12-15T22:10:44Z'
 labels:
   - backlog
   - ui
@@ -22,14 +22,14 @@ The user's words: "Add a task to the backlog and start a refinement to add a inp
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The dialog shows a text area labelled `Extra instructions (optional)` below the Model controls. Check: one fast test in `extensions/backlog/test/web/branch-start.test.ts` renders the dialog and finds the text area with its label and an empty value.
-- [ ] #2 Each opening starts with the field empty. Check: one fast test in the same file types text, closes the dialog, opens it again, and finds the field empty.
-- [ ] #3 An empty field or a field with only spaces and line breaks sends `Start work on ledger task <id>.` and the rest of the request as today. Check: one fast test in the same file checks the exact `text` and the request for both fields; the unchanged existing request test also passes on the base revision.
-- [ ] #4 Text in the field becomes the end of the branch's first input: `Start work on ledger task <id>.`, then a blank line, then the typed text without outer whitespace and with inner line breaks kept. Check: one fast test in the same file types two lines with leading and trailing spaces, clicks Start, and reads the exact `text` argument.
-- [ ] #5 A failed start keeps the typed text in the field. Check: one fast test in the same file rejects the start, and the dialog stays open with the typed text.
-- [ ] #6 The built dialog matches the approved mock: the text area sits after Model in the input frame with three rows, and at 390x844 Start is inside the viewport. Check: a browser screenshot of the built dialog at 390x844 and at desktop width, next to `../assets/ULT-136/start-branch-dialog-phone.png` and `../assets/ULT-136/start-branch-dialog-desktop.png`.
-- [ ] #7 `extensions/backlog/README.md` explains the Extra instructions field and that its text follows the start sentence in the branch's first input. Check: read the "Starting a branch from the board" section and confirm both.
-- [ ] #8 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 The dialog shows a text area labelled `Extra instructions (optional)` below the Model controls. Check: one fast test in `extensions/backlog/test/web/branch-start.test.ts` renders the dialog and finds the text area with its label and an empty value.
+- [x] #2 Each opening starts with the field empty. Check: one fast test in the same file types text, closes the dialog, opens it again, and finds the field empty.
+- [x] #3 An empty field or a field with only spaces and line breaks sends `Start work on ledger task <id>.` and the rest of the request as today. Check: one fast test in the same file checks the exact `text` and the request for both fields; the unchanged existing request test also passes on the base revision.
+- [x] #4 Text in the field becomes the end of the branch's first input: `Start work on ledger task <id>.`, then a blank line, then the typed text without outer whitespace and with inner line breaks kept. Check: one fast test in the same file types two lines with leading and trailing spaces, clicks Start, and reads the exact `text` argument.
+- [x] #5 A failed start keeps the typed text in the field. Check: one fast test in the same file rejects the start, and the dialog stays open with the typed text.
+- [x] #6 The built dialog matches the approved mock: the text area sits after Model in the input frame with three rows, and at 390x844 Start is inside the viewport. Check: a browser screenshot of the built dialog at 390x844 and at desktop width, next to `../assets/ULT-136/start-branch-dialog-phone.png` and `../assets/ULT-136/start-branch-dialog-desktop.png`.
+- [x] #7 `extensions/backlog/README.md` explains the Extra instructions field and that its text follows the start sentence in the branch's first input. Check: read the "Starting a branch from the board" section and confirm both.
+- [x] #8 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -142,3 +142,11 @@ Landing audit #250787 checked 1395e5b: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as ede0d1d4e7baab00cafe6d2c9270828202287da1 on ulti-agent-main (#24069), 2 commits.
+
+The Start branch dialog now has an optional Extra instructions text area below the Model controls. When it holds text, the dialog sends the start sentence, a blank line, and the trimmed text with inner line breaks kept; an empty or whitespace-only field sends the start sentence alone, and a failed start keeps the typed text. The notes record failing and passing runs of the five new fast tests, the full backlog fast suite, the check command, the mutation run, and screenshots at phone and desktop width next to the approved mocks. The README documents the field and the start text. The recorded review covers the tip. The landing and push have not happened yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
