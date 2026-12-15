@@ -3,10 +3,10 @@ id: ULT-137
 title: >-
   State the rule that skills and agent text is generic and the project holds the
   specifics
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-15T21:40:44Z'
-updated_date: '2026-12-15T21:48:57Z'
+updated_date: '2026-12-15T21:50:54Z'
 labels:
   - docs
   - skills
