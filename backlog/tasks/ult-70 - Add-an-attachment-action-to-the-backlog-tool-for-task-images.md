@@ -4,7 +4,7 @@ title: Add an attachment action to the backlog tool for task images
 status: In progress
 assignee: []
 created_date: '2026-12-08T21:32:05Z'
-updated_date: '2026-12-15T01:22:18Z'
+updated_date: '2026-12-15T02:36:47Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -232,4 +232,22 @@ Drift from the plan:
 - `WriteRequest.run` receives the checkout path too, so an attachment checks the target's pending git change inside the write queue.
 - The attachment rollback runs in `attachmentWrite`'s catch, outside the write queue, as `recordAudit`'s restore does; the plan named that restore.
 - The parent overlay README `data/shared/skills/refine-task/README.md` still records the copy's changes without the two edited reference files. It is not in the Files list, so this branch leaves it.
+
+## Review follow-up evidence, #231993
+
+The review (#238026) of parent `459213ab..1ed8abdc` and src `aad5ff9de..7c06ee72e` returned NEEDS CHANGES. The fixes are parent `04d291c2` and src `bc1f77349`. The evidence below replaces the earlier counts.
+
+Failing run for each final test: the final `extensions/backlog/test/server.test.ts` on base `aad5ff9de` in a detached worktree of the src repository: 30 of 30 tests in `Backlog attachments` fail. Each fails because the action falls through to edit ("An edit needs one of title, description, type, priority, milestone, status, assignee, notes, plan, labels, deps, acceptanceCriteria or parent") or, for the help test, because the description holds no `attach {id, file, name?}`. The failing assertion of each test is the assertion its criterion names: the stored bytes, the commit path, the message, the link, or the help text. The existing linked-worktree create test passes on the base revision with the final test file (1 passed of 79 in the file), which is criterion 13.
+Passing run: `pnpm test --run extensions/backlog/` at 02:31:34: 151 passed in 8 files; `extensions/backlog/test/server.test.ts` 79 passed.
+Checks: `pnpm exec vp check --no-fmt extensions/backlog` passed; `pnpm exec vp lint extensions/backlog/server.ts extensions/backlog/test/server.test.ts` passed.
+Mutation: `pnpm test:mutation --mutate extensions/backlog/server.ts:2-3,622-622,628-629,634-636,639-643,694-700,711-714,725-732,734-734,745-932,1049-1056,1060-1060,1080-1080,1083-1083,1106-1117,1153-1161 --testFiles extensions/backlog/test/server.test.ts --ignoreStatic` (fresh report, ranges from `git diff -U0 aad5ff9de` without test files): 265 mutants, 264 killed, 0 survived, 0 no coverage, 0 errors, 0 timeout, 1 ignored static mutant. The ignored static mutant is the `attachmentLink` arrow at `server.ts:812`; `answers attach and replace with the link relative to the ledger tasks folder` and `encodes a name with a space or a hash in the link it returns` assert its value.
+
+What the fixes changed for the criteria:
+- Criterion 3: the link keeps the plain relative path for a simple name and percent-encodes a space or a `#`; `encodes a name with a space or a hash in the link it returns` reads the stored file through `decodeURIComponent` of the returned link from the tasks folder.
+- Criterion 7: restoration now runs inside the write queue, removes only the folders the call made, keeps a detached file's mode, and ignores an aborted signal for its git reset. The same three cases of the criterion plus a write the folder refuses, a write git does not see, and a task write whose commit fails are covered.
+- Criterion 9: the tool reads the ledger root and the task folder without following a link, refuses a linked assets folder, a linked target and a non-regular target, and creates a new file with an exclusive write. `refuses a linked assets folder and a linked target file` and `reports a write that the folder refuses and changes nothing` cover the cases.
+- Criterion 10: the default name from the source is validated, `.` is refused, and a name or source path that starts with a hyphen is allowed. `needs file for attach and replace, and name for detach` and `takes a source path and a name that start with a hyphen` cover the cases.
+- Criterion 12: the workspace rule and the shared refine-task references are unchanged from parent `1ed8abdc`; the read-back of all five files still holds.
+
+Review findings and their fixes: recorded in the Review section below.
 <!-- SECTION:NOTES:END -->
