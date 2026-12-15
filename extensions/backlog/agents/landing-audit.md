@@ -86,7 +86,7 @@ List the unmet criteria, the extra files and the accepted findings first, each w
     { "criterion": 3, "met": false, "reason": "No source shows that the check ran." }
   ],
   "scope": {
-    "extra": [{ "file": "extensions/other/server.ts", "reason": "The Files list does not name it." }],
+    "extra": [{ "file": "extensions/other/server.ts", "reason": "The areas of the Files list do not cover it." }],
     "unchanged": ["docs/my-app.md"]
   },
   "accepted": []
