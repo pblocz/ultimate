@@ -4,7 +4,7 @@ title: Add an attachment action to the backlog tool for task images
 status: In progress
 assignee: []
 created_date: '2026-12-08T21:32:05Z'
-updated_date: '2026-12-15T02:56:07Z'
+updated_date: '2026-12-15T03:26:51Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -270,4 +270,24 @@ Second-round findings and their fixes:
 - Scope decisions: the `src` pointer stays, as the project rules require the parent branch to record the src tip; the tool rejects only an empty name or source path, so a name of spaces is accepted; the task-write no-change error is unchanged; a git add failure keeps its own error.
 
 Review findings and their fixes: recorded in the Review section below.
+
+## Third review round evidence, #231993
+
+The second follow-up review (#238026) of parent `04d291c2..b38752a0` and src `bc1f77349..9d71fbbca` returned NEEDS CHANGES. The fixes are parent `af536c09` and src `ecd21c087`.
+
+Failing runs with the final `extensions/backlog/test/server.test.ts` in detached worktrees:
+- On `bc1f77349`: 5 of 37 `Backlog attachments` tests fail: `takes a source path and a name that start with a hyphen, and a name of only spaces`, `encodes a name with a space, a hash or a parenthesis in the link it returns`, `refuses a linked task folder`, `puts the file back when git status fails after the write` (the corrected test fails there because the file stays after the status failure), and `keeps the commit and the file when git reports an error after it made the commit`. 32 pass.
+- On `7c06ee72e`: 13 of 37 fail (the list above plus `refuses attach of an existing name...`, `refuses a linked assets folder and a linked target file`, `keeps a committed file when the commit ID lookup fails`, `keeps the permissions of a file that a failed detach puts back`, `keeps the folders that it did not make...`, `refuses a literal wildcard name only against its own path`, `reports a missing CLI instead of a missing task`, `changes nothing when git does not see the attachment change`, `needs file for attach and replace, and name for detach`). 24 pass.
+- On base `aad5ff9de`: all 37 fail because the actions do not exist. The existing linked-worktree create test passes on base (1 passed of 92 in the file).
+Passing run on the fixed tip: `pnpm test --run extensions/backlog/` at 03:25:44: 164 passed in 8 files; `extensions/backlog/test/server.test.ts` 92 passed.
+Checks: `pnpm exec vp check --no-fmt extensions/backlog` passed; `pnpm exec vp lint extensions/backlog/server.ts extensions/backlog/test/server.test.ts` passed.
+Mutation: `pnpm test:mutation --mutate extensions/backlog/server.ts:2-3,622-622,628-629,634-636,639-643,672-675,698-699,701-762,764-765,770-964,1081-1088,1092-1092,1112-1112,1115-1115,1138-1149,1185-1193 --testFiles extensions/backlog/test/server.test.ts --ignoreStatic` (fresh report, ranges from `git diff -U0 aad5ff9de` without test files): 363 mutants, 358 killed, 1 timeout, 0 survived, 0 no coverage, 0 errors, 4 ignored. The timed-out mutant is the empty-string check in `attachmentSource` at `server.ts:786` replaced with a literal; applied by hand, the fast test `needs file for attach and replace, and name for detach` fails on it in about one second, so the timeout came from the slow full-server test in its covering list under a loaded machine. The ignored mutants are the disabled stdout fallback StringLiteral at `server.ts:705` and the static arrows `rawRun`, `linkSegment` and `attachmentLink` at `server.ts:673`, `844` and `848`; the tests that assert them are `keeps the commit and the file when git reports an error after it made the commit` and the restore tests for `rawRun`, and `answers attach and replace with the link relative to the ledger tasks folder` and `encodes a name with a space, a hash or a parenthesis in the link it returns` for the link arrows.
+
+Third-round findings and their fixes:
+- P1 commit outcome: `write` records HEAD before the write and, when `git commit` rejects, reads HEAD again through `rawRun` (no caller signal). If HEAD moved, the commit is kept and the file is not put back. Test: `keeps the commit and the file when git reports an error after it made the commit`; `reports the commit failure when git cannot read HEAD after it` covers the failed commit with a failed HEAD read.
+- P2 status test: `puts the file back when git status fails after the write` now fails the third status call (after the write), records the file content seen at that moment, asserts the content was there, and asserts the file is gone afterwards. It fails on `bc1f77349` and passes on the fixed tip.
+- P2 exact path and folders: `changedPaths` lists untracked files individually (`-uall`), the reported path must equal the named file again, and a path that is now a folder is left out of staging. Test: `does not commit files under a folder at the task path`.
+- P2 link beside a real folder: `attachmentFolder` returns the real folder that matches ignoring case before it checks a link, and checks only a non-folder entry when no real folder matches. Test: `uses the real task folder beside a link with another case`.
+- P2 mutation exclusion: the type check and the fallback are on separate lines, and the disable directive sits only on the fallback line, so the StringLiteral mutant of the type check runs again and is killed; only the unobservable fallback is disabled.
+- P3 real git in the argument tests: no change.
 <!-- SECTION:NOTES:END -->
