@@ -6,7 +6,7 @@ title: >-
 status: In progress
 assignee: []
 created_date: '2026-12-15T21:40:44Z'
-updated_date: '2026-12-15T21:50:54Z'
+updated_date: '2026-12-15T21:52:34Z'
 labels:
   - docs
   - skills
@@ -127,4 +127,18 @@ Rejected: extending the rule to the ledger tasks and branch briefs that we write
 Refinement review report shown with the draft. The independent review was skipped: the change is three short document edits, and the discussion settled the scope and the wording.
 - Criteria check: no findings. Each criterion observes a document and names the statements to look for. Criteria 1 to 4 cover each statement that the user decided. No criterion needs a test or a post-landing check.
 - Documentation check: no findings. The lasting decision is the principle itself, and its documents are in the Files list with criteria 1 to 3. This conversation has no worktree for the source repository, so the documents do not land from here. No existing document becomes false with this change.
+
+Implementation evidence, commit a7177df83:
+
+Criterion 1: docs/architecture/core-and-extensions.md section "Text that works in any project" (after "Where helpers belong") states the rule, its reason, that the specifics live in the project's AGENTS.md or a user overlay, and that a built-in file that names one repository's commands gives a wrong instruction in another project. Observed in git diff cb2c858..a7177df83.
+Criterion 2: AGENTS.md "Conventions" has the bullet naming skills, agent definitions and prompt sections, and pointing to the project instructions, the project's AGENTS.md or a user overlay. Observed in git diff cb2c858..a7177df83.
+Criterion 3: extensions/self/skills/write-extension/SKILL.md "Rules that bite" has the bullet stating the rule for a skill, an agent definition and a prompt section, and pointing to the project instructions. Observed in git diff cb2c858..a7177df83.
+Criterion 4: All three files name skills, agent definitions and prompt sections; none says the rule covers a README.md or a docs/ page (the architecture section names them only to exclude them). Observed in git diff cb2c858..a7177df83.
+Criterion 5: Review below covers the tip a7177df83.
+
+Checks: pnpm check passed (format, lint, types, import boundaries, dependency graph, Pi couplings); pnpm test test/skills.test.ts test/prompt.test.ts passed (4 files, 16 tests).
+
+Review, #249717, range cb2c858178148d92b684105ff43a5e02dc074a09..a7177df83: APPROVED
+- No findings. The branch changes no source file, so no mutation run applies.
+Decisions: none
 <!-- SECTION:NOTES:END -->
