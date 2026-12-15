@@ -4,7 +4,7 @@ title: Give the Agents panel controls for the deferred and denied tools
 status: In progress
 assignee: []
 created_date: '2026-12-14T14:45:21Z'
-updated_date: '2026-12-15T00:34:18Z'
+updated_date: '2026-12-15T00:35:45Z'
 labels:
   - ui
   - agents
@@ -264,3 +264,28 @@ Review follow-up, #235090, range 40a159fd0..985599f74: APPROVED (cumulative 8223
 - Remaining P2 fixed: branch stays in tools on switch round trip before Save; tests cover Save while on and unticking a carried deferred tool; review recorded for criterion 12.
 Decisions: none.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-15T00:35:45Z
+
+---
+
+Landing audit #235998 checked 985599f: blocked.
+- Criterion 1: met. Commit fe80a4b27 adds the test 'shows Deferred tools and Denied tools, and no Tools checklist, while inherit all is on' in extensions/subagents/test/web/tools-controls.test.ts. It renders a definition with no tools list and asserts no Tools rows plus the complete ticked and unticked rows of Deferred tools and Denied tools. Commit 985599f74 records the passing run of pnpm test --run extensions/subagents/ (124 tests).
+- Criterion 2: met. Commit fe80a4b27 adds the test 'shows the ordinary Tools checklist and Deferred tools, and no Denied tools, while inherit all is off'. It asserts all 19 ordinary rows, no deferred tool in Tools, the complete Deferred tools rows and no Denied tools field. Commit 985599f74 records the passing run of the suite.
+- Criterion 3: met. Commit fe80a4b27 adds the test 'turns the inherit all switch: Denied tools and the Tools checklist swap, Deferred tools stays'. It turns the switch each way and asserts which lists show and that Deferred tools keeps its tick. Commit 985599f74 records the passing run of the suite.
+- Criterion 4: met. Commit fe80a4b27 adds the test 'shows the ultimate definition as the file names it'. It reads extensions/supercoordinator/agents/ultimate.md and asserts branch, compact and remember ticked in Deferred tools with conclude unticked, and workspace, conclude and subagent ticked in Denied tools with the rest unticked. Commit 985599f74 records the passing run of the suite.
+- Criterion 5: met. Commit fe80a4b27 adds the form test 'writes the Deferred tools and Denied tools ticks into the Save request' and the temporary-file save test 'writes deferredTools, clears it with an empty list, and keeps it when the field is omitted'. That save test reads the file and the definition back and shows that an empty list clears the field while an omitted field keeps discovery's list. Commit 985599f74 records the passing run of the suite.
+- Criterion 6: met. Commit fe80a4b27 adds the form test 'keeps a hidden denyTools list in the Save request while inherit all is off' for tools: [read] and denyTools: [agent_message], and the save test 'keeps a denyTools list in the saved file with the tools list'. Commit 40a159fd0 records that the save test passed unchanged on base 82238c15d (1 passed, 7 skipped). Commit 985599f74 records the passing run of the suite.
+- Criterion 7: met. Commit fe80a4b27 adds the test 'writes a deferred tool the base does not name into the overlay file alone' with base deferredTools: [branch] and an overlay without deferredTools. It asserts the overlay gets deferredTools: [remember] and the base file stays unchanged. Commit 985599f74 records the passing run of the suite.
+- Criterion 8: met. Commit fe80a4b27 adds the tests 'refuses an overlay save that drops a base deferred or denied entry and writes nothing' and 'refuses an overlay form that omits deferredTools when its base names one'. They assert the two exact messages and that neither file changes. Commit 985599f74 records the passing run of the suite.
+- Criterion 9: met. Commit fe80a4b27 adds the test 'shows unknown names ticked in error colour, keeps them on another edit, and drops them when unticked', plus the two ordinary-name error row tests from commit 40a159fd0. They assert error style, that an unrelated edit keeps the unknown names in the Save request, and that unticking removes them. Commit 985599f74 records the passing run of the suite.
+- Criterion 10: met. The README diff in commit fe80a4b27 names the three checklists, that Deferred tools always shows, that Denied tools shows and the Tools checklist hides while inherit all is on, that a hidden denyTools list still applies and Save keeps it, and that an overlay save cannot drop a base deferredTools or denyTools entry. The implementation notes record that the README was read and compared with the dialog.
+- Criterion 11: unmet. The task notes list the screenshot paths /tmp/playwright-cli/c231861-ultimate-controls2.png and /tmp/playwright-cli/c231861-helper-controls.png as text, not as Markdown image links, so the notes do not hold the screenshot evidence. The screenshots were taken at fe80a4b27, before 40a159fd0 and 985599f74, and no user decision in the notes allows a landing without this evidence.
+- Criterion 12: met. The Review sections cover the tip: Review, #235090, range 82238c15d..fe80a4b27; Review follow-up, #235090, range fe80a4b27..40a159fd0; Review follow-up, #235090, range 40a159fd0..985599f74, APPROVED with cumulative 82238c15d..985599f74. Each P0 to P2 finding has a result, and the fix commits 40a159fd0 and 985599f74 are in the range from the target to the tip.
+
+---
+<!-- COMMENTS:END -->
