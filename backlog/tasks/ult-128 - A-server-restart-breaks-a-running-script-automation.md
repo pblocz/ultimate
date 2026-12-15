@@ -4,7 +4,7 @@ title: A server restart breaks a running script automation
 status: In progress
 assignee: []
 created_date: '2026-12-14T17:24:26Z'
-updated_date: '2026-12-15T02:55:38Z'
+updated_date: '2026-12-15T03:05:04Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -271,6 +271,25 @@ Landing audit #239707 checked 852c1c2: blocked.
 - Criterion 10: met. The Review sections of #226124 cover rounds 1 to 8 from 33114c833 to 852c1c23e, which is the tip. Each P0 to P2 finding of rounds 1 to 7 gives fixed in a commit inside the range. The last record says APPROVED by #226124 on 852c1c23e. No commit follows the last reviewed tip.
 - test/e2e/automations-command.test.ts: extra file. The Files list names only test/process-group.test.ts under test/. The divergence names this file as outside the original Files list, but the task notes record no approved scope change that adds it.
 - test/process-table.test.ts: extra file. The Files list does not name it. Neither the divergence nor the task notes name it.
+
+---
+
+author: landing-audit
+created: 2026-12-15T03:05:04Z
+
+---
+
+Landing audit #239707 checked 0df3fe6: blocked.
+- Criterion 1: met. Reused from audit #239707 at commit 852c1c23e. I compared git diff 852c1c23e..0df3fe62a: it names none of extensions/automations/test/runner.test.ts, extensions/automations/runner.ts, lib/process-group.ts or test/helpers.ts, so the fake launcher test still proves that the launcher gets output.log for both streams and that both writes reach the file before the child ends.
+- Criterion 2: unmet. Audit #239707 checked commit 852c1c23e. The merge commit 0df3fe62a changed extensions/automations/test/fixture.ts, which restart.test.ts runs through, and extensions/automations/server.ts, api.ts and registry.ts, which the open path runs. No source records the fast tests passing at the merged tip.
+- Criterion 3: unmet. Audit #239707 checked commit 852c1c23e, and commit d1ffd65cd records the pass on base 33114c833. The merge commit 0df3fe62a changed extensions/automations/test/fixture.ts and the extension open path, and no source records the test passing at the merged tip.
+- Criterion 4: unmet. Audit #239707 checked commit 852c1c23e. The merge commit 0df3fe62a changed extensions/automations/test/fixture.ts and the extension open path that restart.test.ts runs through. No source records the test passing at the merged tip.
+- Criterion 5: unmet. Audit #239707 checked commit 852c1c23e. The settleRun test uses the fixture that commit 0df3fe62a changed, and no source records the test passing at the merged tip.
+- Criterion 6: met. Reused from audit #239707 at commit 852c1c23e. git diff 852c1c23e..0df3fe62a names neither test/process-group.test.ts nor lib/process-group.ts, so the fake-table test still proves that groups 10, 11 and 12 get SIGTERM, group 20 is not signalled, and the stop returns after the groups are gone.
+- Criterion 7: unmet. Audit #239707 checked commit 852c1c23e. The merge commit 0df3fe62a changed extensions/automations/test/fixture.ts and the extension open path that the adopted-run pause and delete test runs through. No source records the test passing at the merged tip.
+- Criterion 8: unmet. Audit #239707 checked commit 852c1c23e, and commit d1ffd65cd records the pass on base 33114c833. live-command.test.ts runs through the changed fixture and open path of commit 0df3fe62a, and no source records the test passing at the merged tip.
+- Criterion 9: met. Checked again because the merge changed extensions/automations/README.md. At the tip, the Commands section states the direct output.log write and its reason, adoption across a restart and its reason, and the pause and delete tree stop with the Linux-only marker and the macOS limits. A grep for restart finds lines 86, 109 and 110 only, and no line says that a restart stops a running command. The recover contract in types.ts is unchanged.
+- Criterion 10: unmet. The Review sections of #226124 end at 852c1c23e, which was APPROVED. The merge commit 0df3fe62a follows the last reviewed tip, and the task notes hold no Review section that covers it.
 
 ---
 <!-- COMMENTS:END -->
