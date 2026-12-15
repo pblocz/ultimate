@@ -4,7 +4,7 @@ title: Add an attachment action to the backlog tool for task images
 status: In progress
 assignee: []
 created_date: '2026-12-08T21:32:05Z'
-updated_date: '2026-12-15T02:36:47Z'
+updated_date: '2026-12-15T02:56:07Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -248,6 +248,26 @@ What the fixes changed for the criteria:
 - Criterion 9: the tool reads the ledger root and the task folder without following a link, refuses a linked assets folder, a linked target and a non-regular target, and creates a new file with an exclusive write. `refuses a linked assets folder and a linked target file` and `reports a write that the folder refuses and changes nothing` cover the cases.
 - Criterion 10: the default name from the source is validated, `.` is refused, and a name or source path that starts with a hyphen is allowed. `needs file for attach and replace, and name for detach` and `takes a source path and a name that start with a hyphen` cover the cases.
 - Criterion 12: the workspace rule and the shared refine-task references are unchanged from parent `1ed8abdc`; the read-back of all five files still holds.
+
+Review findings and their fixes: recorded in the Review section below.
+
+## Second review round evidence, #231993
+
+The follow-up review (#238026) of parent `1ed8abdc..04d291c2` and src `7c06ee72e..bc1f77349` returned NEEDS CHANGES. The fixes are parent `b38752a0` and src `9d71fbbca`.
+
+Failing runs for the hardening tests: the final `extensions/backlog/test/server.test.ts` on the reviewed tip `7c06ee72e` in a detached worktree: 12 of 35 tests in `Backlog attachments` fail, each with the assertion its criterion names: `takes a source path and a name that start with a hyphen, and a name of only spaces` (file must not start with "-"), `encodes a name with a space, a hash or a parenthesis in the link it returns` (no encoded link), `refuses attach of an existing name...` (no EEXIST cause), `refuses a linked assets folder and a linked target file` (write proceeds), `refuses a linked task folder` (promise resolves), `keeps a committed file when the commit ID lookup fails` (file removed), `keeps the permissions of a file that a failed detach puts back` (420 instead of 493), `keeps the folders that it did not make...` (folder removed), `refuses a literal wildcard name only against its own path` (wildcard matched the pending sibling), `reports a missing CLI instead of a missing task` (task message), `changes nothing when git does not see the attachment change` (other message), `needs file for attach and replace, and name for detach` (dot name accepted). 23 of 35 pass there. On base `aad5ff9de` all 35 fail because the actions do not exist. The existing linked-worktree create test passes on base `aad5ff9de` (1 passed of 88 in the file).
+Passing run: `pnpm test --run extensions/backlog/` at 02:49:49: 160 passed in 8 files; `extensions/backlog/test/server.test.ts` 88 passed.
+Checks: `pnpm exec vp check --no-fmt extensions/backlog` passed; `pnpm exec vp lint extensions/backlog/server.ts extensions/backlog/test/server.test.ts` passed.
+Mutation: `pnpm test:mutation --mutate extensions/backlog/server.ts:2-3,622-622,628-629,634-636,639-643,694-694,696-736,738-739,744-939,1056-1063,1067-1067,1087-1087,1090-1090,1113-1124,1160-1168 --testFiles extensions/backlog/test/server.test.ts --ignoreStatic` (fresh report, ranges from `git diff -U0 aad5ff9de` without test files): 318 mutants, 314 killed, 0 survived, 0 no coverage, 0 errors, 0 timeout, 4 ignored. The ignored mutants are the stdout fallback string literals at `server.ts:699` (disabled with the reason that an output-less run's subject ignores the text) and the static arrows `linkSegment` and `attachmentLink` at `server.ts:816` and `820`; `answers attach and replace with the link relative to the ledger tasks folder` and `encodes a name with a space, a hash or a parenthesis in the link it returns` assert their values.
+
+Second-round findings and their fixes:
+- P1 linked task folder: `attachmentFolder` now also refuses a symbolic link whose name matches the task ID ignoring case, before any write. Test: `refuses a linked task folder`. `ignores a linked entry that is not the task folder` shows an unrelated link does not stop the attach.
+- P1 restore around every pre-commit step: `write` wraps the run, the status check after it, the no-change check, the git add and the commit in one handler that calls `restore` inside the serial queue; a commit that succeeded is not undone by the later `rev-parse`; a git add failure keeps its own error. Tests: `puts the file back when git status fails after the write`, `puts the file back when git staging fails`, `keeps a committed file when the commit ID lookup fails`, `reports a git status failure after the write with its own reason`, `reports a git add failure with its own reason`, plus the commit-failure tests.
+- P2 folder cleanup before mkdir: the attach restore is registered before `mkdir`. A failure between creating `assets/` and creating the task folder cannot be produced on this filesystem without a fault injector, because `mkdir` with `recursive` creates both folders in one call; the EACCES test and the commit-failure test show that created folders are removed and pre-existing ones are kept.
+- P2 parentheses: `linkSegment` encodes `(` and `)` as well as the characters `encodeURIComponent` handles. Test: `encodes a name with a space, a hash or a parenthesis in the link it returns`.
+- P2 test evidence: the failing runs above record the 12 hardening tests on the reviewed tip and all 35 on the base; the same tests pass on the new tip (88 in the file, 160 in the folder).
+- P3 real git in the argument tests: no change.
+- Scope decisions: the `src` pointer stays, as the project rules require the parent branch to record the src tip; the tool rejects only an empty name or source path, so a name of spaces is accepted; the task-write no-change error is unchanged; a git add failure keeps its own error.
 
 Review findings and their fixes: recorded in the Review section below.
 <!-- SECTION:NOTES:END -->
