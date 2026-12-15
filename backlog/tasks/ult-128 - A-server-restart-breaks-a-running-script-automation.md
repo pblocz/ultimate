@@ -4,7 +4,7 @@ title: A server restart breaks a running script automation
 status: In progress
 assignee: []
 created_date: '2026-12-14T17:24:26Z'
-updated_date: '2026-12-15T02:26:07Z'
+updated_date: '2026-12-15T02:31:08Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -240,4 +240,6 @@ Review follow-up round 6, #226124, range cc14b6c64..d1ffd65cd (whole range 33114
 Evidence: fast 150 tests, check 41 files pass, e2e 5 tests; base 33114c833 live-command (1) and restart criterion 3 (1) pass with current tests; mutation runner 100% (113 killed, 20 timeout, 0 survived, 0 no coverage), process-group 97.87% (315 killed, 6 timeout, 7 survived, 0 no coverage), 7 survivors hand-applied on tip with passing tests and argued unobservable in the commit message.
 
 User decision message 2393 (approved option a): the stop guarantee for ULT-128 is narrowed to the documented boundary. Stop covers the command leader (pid + start time), every descendant in its session including descendants in their own process group such as GNU timeout, and descendants that inherit the run ownership marker descriptor (owner file on fd 3). A descendant that starts a new session after its parent exits and closes the inherited descriptor, and an unrelated session that reuses the session id between scans, stay outside the guarantee. The task acceptance criterion 6 and extensions/automations/README.md now state this boundary (commit 9505c3091).
+
+Review follow-up round 7, #226124, range 9505c3091..c1ab3a61c: NEEDS CHANGES on 9505c3091, fixed in c1ab3a61c. User decision message 2402: the ownership marker lookup (/proc/<pid>/fd/3) is Linux-only; on macOS stop uses pid start time, process groups, and session/parent tracking only, and a macOS descendant that starts a new session after its parent exits is outside the guarantee. README and acceptance criterion 6 now state this limit. The default-table test in test/process-group.test.ts uses controlled fs inputs with process.platform stubbed to linux and proves the marker fd is the only reason the surviving worker qualifies; it no longer reads /proc/self/stat. Evidence: fast 150 tests, check 41 files pass; no source code changed.
 <!-- SECTION:NOTES:END -->
