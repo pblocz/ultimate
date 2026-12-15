@@ -158,49 +158,26 @@ function alive(pid: number) {
     return false
   }
 }
+it('keeps the exit code when the server PATH has no mv command', async () => {
+  const f = await fixture()
+  const created = (await f.invoke('create', {
+    name: 'Restricted path',
+    trigger: { kind: 'schedule', every: '1d' },
+    action: { kind: 'script', command: 'echo done; exit 5' },
+  })) as Automation
+  const path = process.env.PATH
+  process.env.PATH = '/nonexistent'
+  try {
+    await f.invoke('run', { id: created.id })
+    await until(async () => last(await f.record(created.id)).outcome !== 'running', 10_000)
+    const finished = last(await f.record(created.id))
+    expect(finished).toMatchObject({ outcome: 'done', exitCode: 5 })
+    expect(finished.output).toContain('done')
+  } finally {
+    process.env.PATH = path
+  }
+})
+
 function pidOf(text: string) {
   return Number(text.trim())
 }
-
-it('settles a command a restart interrupted, and keeps one that finished', async () => {
-  const f = await fixture()
-  const running = (await f.invoke('create', {
-    name: 'Interrupted',
-    trigger: { kind: 'schedule', every: '1d' },
-    action: { kind: 'script', command: 'echo started; sleep 60; echo done' },
-  })) as Automation
-  const finished = (await f.invoke('create', {
-    name: 'Finished',
-    trigger: { kind: 'schedule', every: '1d' },
-    action: { kind: 'script', command: 'echo done; exit 4' },
-  })) as Automation
-  await f.invoke('run', { id: running.id })
-  await f.invoke('run', { id: finished.id })
-  await until(async () => (await f.record(finished.id)).runs.at(-1)?.outcome === 'done', 10_000)
-  const kept = last(await f.record(finished.id))
-  const live = last(await f.record(running.id))
-  const pid = pidOf(await readFile(join(f.runFolder(running.id, live.id), 'pid'), 'utf8'))
-  const app = await f.restart()
-  await until(
-    async () =>
-      (await app.harness.snapshot(Automations, context))!.automations[running.id].runs.at(-1)
-        ?.outcome === 'failed',
-    20_000,
-  )
-  const after = (await app.harness.snapshot(Automations, context))!
-  expect(after.automations[running.id].runs.at(-1)).toMatchObject({
-    outcome: 'failed',
-    reason: 'stopped when the server restarted',
-  })
-  expect(after.automations[finished.id].runs.at(-1)).toMatchObject({
-    id: kept.id,
-    outcome: 'done',
-    exitCode: 4,
-  })
-  expect(after.automations[finished.id].runs.at(-1)?.output).toContain('done')
-  // The interrupted command has no process left.
-  await until(async () => !alive(pid), 10_000)
-  expect(alive(pid)).toBe(false)
-  // A run folder it settled keeps its own output.
-  expect(await output(f.runFolder(running.id, live.id))).toContain('started')
-})

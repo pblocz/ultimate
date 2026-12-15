@@ -1,12 +1,10 @@
 /** The command action: runs a shell command to completion on each fire, in its own folder. */
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { validateName } from '@ultimate/lib/secrets.ts'
-import { outcomeOf, startCommand, stopCommand, stopRecorded } from '../runner.ts'
+import { settleRun } from '../ledger.ts'
+import { recoverCommand, startCommand, stopCommand } from '../runner.ts'
 import type { ActionProvider, KindArgs, RunPatch } from '../types.ts'
 import { text as textOf } from '../types.ts'
-
-/** A run a restart found unfinished: stopped, and recorded as failed with this reason. */
-export const RESTART_REASON = 'stopped when the server restarted'
 
 export function commandAction(host: ExtensionHost): ActionProvider {
   return {
@@ -57,19 +55,18 @@ export function commandAction(host: ExtensionHost): ActionProvider {
       return { outcome: 'running' }
     },
     async stop({ automation, run }) {
-      await stopCommand(host, automation.id, run.id)
+      await stopCommand(host, automation.id, run.id, (patch) =>
+        settleRun(host, automation.id, run.id, patch),
+      )
     },
     /**
-     * A restart settles what it finds: a command that wrote its exit code keeps it, one still running is stopped and
-     * recorded as failed, and nothing of it is left.
+     * A restart adopts or settles what it finds: a command that wrote its exit code keeps it, one still running is
+     * adopted and settles from its own files, and one that is gone settles failed.
      */
     async recover({ automation, run }): Promise<RunPatch | undefined> {
-      const finished = await outcomeOf(host, automation.id, run.id)
-      if (finished) return finished
-      await stopRecorded(host, automation.id, run.id).catch(() => {
-        // A group this process may not signal is reported by its pid file; the record still says it failed.
-      })
-      return { outcome: 'failed', reason: RESTART_REASON }
+      return recoverCommand(host, automation.id, run.id, (patch) =>
+        settleRun(host, automation.id, run.id, patch),
+      )
     },
   }
 }

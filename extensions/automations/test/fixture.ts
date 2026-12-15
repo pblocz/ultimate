@@ -42,7 +42,12 @@ export const OldShape = defineDoc<{ next: number; automations: Record<string, Js
   initial: () => ({ next: 1, automations: {} }),
 })
 
-export async function fixture() {
+/** Wait on the test's fake timers: the clock a fake process runner paces its checks with. */
+export const fakeClock = {
+  sleep: (ms: number) => new Promise<void>((resolve) => void setTimeout(resolve, ms)),
+}
+
+export async function fixture(config: { resources?: Record<string, unknown> } = {}) {
   const provided = new Map<string, unknown>()
   const root = await temp('ultimate-automations-')
   const userHome = await temp()
@@ -65,7 +70,7 @@ export async function fixture() {
   ] as ExtensionInfo[]
   let release: (() => void) | undefined
   const notices: string[] = []
-  const resources = new Map<string, unknown>()
+  const resources = new Map<string, unknown>(Object.entries(config.resources ?? {}))
   const events = eventHost(() => opened.harness, 'automations')
   const releasers = new Set<() => Promise<void>>()
   prepared.registry.install(
@@ -224,6 +229,7 @@ export async function fixture() {
       opened.harness.commit((tx) => host.emit(tx, defineEvent(name), data), context),
     async reopen() {
       if (hosts.includes(opened)) {
+        await first.close()
         await opened.close()
         hosts.splice(hosts.indexOf(opened), 1)
       }
@@ -232,6 +238,7 @@ export async function fixture() {
       await events.start()
     },
     async close() {
+      await first.close()
       await opened.close()
       hosts.splice(hosts.indexOf(opened), 1)
     },

@@ -136,9 +136,12 @@ export type ActionProvider = {
   verify?(args: KindArgs): Promise<void>
   /** Do one fire's work. A patch settles the run now; `settle` settles it when the work ends later. */
   fire(context: FireContext): Promise<RunPatch | undefined>
-  /** Stop a run still going; pause and delete call it. Absent leaves the work alone. */
+  /** Stop a run still going, whether this server started it or adopted it; pause and delete call it. Absent leaves the work alone. */
   stop?(context: Work): Promise<void>
-  /** Settle a run that a restart interrupted; called once at open. */
+  /**
+   * Adopt or settle a run a restart left. Return a patch to settle it now, or undefined to leave it running and settle
+   * it later when its work ends. Called once at open.
+   */
   recover?(context: Work): Promise<RunPatch | undefined>
 }
 

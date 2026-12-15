@@ -4,6 +4,7 @@ import { expect, it, vi } from 'vitest'
 import { Feed, joined, shows } from '../../feed.tsx'
 import type { ActivityEvent } from '../../feed.tsx'
 
+vi.mock('@/sdk/client', () => ({ store: { notify: () => {} } }))
 vi.mock('@/sdk', async () => ({
   cn: (...names: unknown[]) => names.filter(Boolean).join(' '),
   formatAgo: (await import('@ultimate/lib/ago.ts')).formatAgo,

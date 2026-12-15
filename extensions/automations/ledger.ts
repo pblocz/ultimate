@@ -39,7 +39,7 @@ export function usable(value: unknown): value is Automation {
   )
 }
 
-/** Apply `patch` to one run of `automationId`; a run that is no longer kept changes nothing. */
+/** Apply `patch` to one run of `automationId`; a run keeps its first end result, and one no longer kept changes nothing. */
 export async function settleRun(
   host: ExtensionHost,
   automationId: string,
@@ -49,7 +49,7 @@ export async function settleRun(
   await host.harness().commit(async (tx) => {
     const record = (await tx.doc(Automations)).automations[automationId]
     const run = record?.runs?.find((item) => item.id === runId)
-    if (!run) return
+    if (!run || run.outcome !== 'running') return
     Object.assign(run, patch)
     if (run.outcome !== 'running') run.finishedAt = Date.now()
   }, BACKGROUND_CONTEXT)

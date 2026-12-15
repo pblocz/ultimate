@@ -6,7 +6,7 @@ import { PassThrough } from 'node:stream'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { ConversationId } from '@earendil-works/pi-durable'
 import type { Group } from '@ultimate/lib/process-group.ts'
-import { spawnGroup } from '@ultimate/lib/process-group.ts'
+import { spawnOutputGroup } from '@ultimate/lib/process-group.ts'
 import { context } from '@ultimate/server/harness.ts'
 import { AutomationsApi } from '../api.ts'
 import { kindsOf } from '../registry.ts'
@@ -18,11 +18,11 @@ import type { Fixture } from './fixture.ts'
 
 vi.mock('@ultimate/lib/process-group.ts', async (importOriginal) => {
   const original = await importOriginal<typeof import('@ultimate/lib/process-group.ts')>()
-  return { ...original, spawnGroup: vi.fn<typeof spawnGroup>() }
+  return { ...original, spawnOutputGroup: vi.fn<typeof spawnOutputGroup>() }
 })
 
 afterEach(() => {
-  vi.mocked(spawnGroup).mockReset()
+  vi.mocked(spawnOutputGroup).mockReset()
 })
 
 /** A conversation a wake action can reach: ownerless, so nothing else reads its inputs. */
@@ -38,8 +38,8 @@ const fired = async (f: Fixture, id: number) => {
 
 /** A fake wrapper shell: it writes `7` to the run's `exit` file and then ends with shell code 0. */
 function fakeShell() {
-  const calls: Parameters<typeof spawnGroup>[2][] = []
-  vi.mocked(spawnGroup).mockImplementation((_program, _args, options) => {
+  const calls: Parameters<typeof spawnOutputGroup>[2][] = []
+  vi.mocked(spawnOutputGroup).mockImplementation((_program, _args, options) => {
     calls.push(options)
     const child = Object.assign(new EventEmitter(), {
       pid: undefined as number | undefined,
