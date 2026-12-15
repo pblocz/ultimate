@@ -66,14 +66,13 @@ it.concurrent.each(optional.filter((name) => !codingProviders.includes(name)))(
   },
 )
 
-it.concurrent('loads coding-workflow without lineage, its optional provider', async () => {
+it.concurrent('loads coding-workflow without lineage, and reports the missing lineage provider', async () => {
   const state = await boot(['lineage'])
   expect(state.enabled).not.toContain('lineage')
   expect(state.enabled).toContain('coding-workflow')
   expect(state.errors).toEqual([])
-  // Nothing needs lineage: the extensions that branch and note want it.
-  expect(state.missing).toEqual([])
-  expect(state.diagnostics).toEqual([])
+  expect(state.missing).toEqual(['lineage'])
+  expect(state.diagnostics).toContain('recall needs lineage, which no enabled extension provides')
   expect(state.tools).toContain('bash')
 })
 
