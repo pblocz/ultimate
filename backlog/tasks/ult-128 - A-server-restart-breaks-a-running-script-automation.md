@@ -4,7 +4,7 @@ title: A server restart breaks a running script automation
 status: In progress
 assignee: []
 created_date: '2026-12-14T17:24:26Z'
-updated_date: '2026-12-15T02:38:29Z'
+updated_date: '2026-12-15T02:38:55Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -244,4 +244,6 @@ User decision message 2393 (approved option a): the stop guarantee for ULT-128 i
 Review follow-up round 7, #226124, range 9505c3091..c1ab3a61c: NEEDS CHANGES on 9505c3091, fixed in c1ab3a61c. User decision message 2402: the ownership marker lookup (/proc/<pid>/fd/3) is Linux-only; on macOS stop uses pid start time, process groups, and session/parent tracking only, and a macOS descendant that starts a new session after its parent exits is outside the guarantee. README and acceptance criterion 6 now state this limit. The default-table test in test/process-group.test.ts uses controlled fs inputs with process.platform stubbed to linux and proves the marker fd is the only reason the surviving worker qualifies; it no longer reads /proc/self/stat. Evidence: fast 150 tests, check 41 files pass; no source code changed.
 
 Review follow-up round 8, #226124, range c1ab3a61c..852c1c23e: NEEDS CHANGES on c1ab3a61c, fixed in 852c1c23e (docs/AC only). User decision message 2404: on macOS stop uses pid start time, process groups, and parent-chain tracking only; a macOS descendant that loses its parent before a scan, even in the original session, is outside the guarantee. README and acceptance criterion 6 state this limit; no code changed.
+
+Review APPROVED by #226124 on 852c1c23e: whole range 33114c833..852c1c23e reviewed; no blocking or non-blocking findings. Evidence at final tip: fast 10 files/150 tests passed; check 41 files passed; e2e 2 files/5 tests passed at d1ffd65cd and code unchanged since (only docs/tests at c1ab3a61c; docs at 852c1c23e).
 <!-- SECTION:NOTES:END -->
