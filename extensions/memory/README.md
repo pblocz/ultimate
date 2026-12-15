@@ -120,7 +120,8 @@ borderline messages can flip; each input is asked once.
 - `forget {slug}`: delete one memory of the project. User-only.
 - `host.want(MemoryApi)` (`api.ts`):
   - `remember(ops, ctx, now?)`: one memory batch, written in conversation 1.
-  - `memoriesOf(ctx)`: the project memories, kept in conversation 1.
+  - `memoriesOf(ctx)`: the project memories, kept in conversation 1. Other extensions call these two to read or write
+    the project memory; the memory extension's own tools and recall read the document directly.
   - `landingMemory({ submission, from, at, note }, tx)`: inside the caller's transaction, one background task that
     distils the landing into the project memory, once per `submission`.
   - `brief(tx)`: inside `tx`, before its first table write, the model text @ultimate's compaction summary ends with:

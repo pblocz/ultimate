@@ -236,6 +236,34 @@ it.concurrent('reads memories with memory; only @ultimate writes them with remem
   await expect(run(server, 'memory', { read: 'nope' }, branch)).rejects.toThrow('no memory nope')
 })
 
+it.concurrent('refuses remember while no standing coordinator is bound', async () => {
+  const { server } = await fixture({
+    settings: { extensions: { disable: ['web', 'update', 'supercoordinator'] } },
+  })
+  const caller = await other(server)
+  await expect(run(server, 'remember', { ops: [add('pnpm')] }, caller)).rejects.toThrow(
+    'Writing project memory needs the standing coordinator',
+  )
+})
+
+it.concurrent('serves the memory service read and batch write for other extensions', async () => {
+  const { server } = await fixture()
+  expect((await server.call('memory-probe', 'memoriesOf', {})).result).toEqual({})
+  const wrote = await server.call('memory-probe', 'remember', {
+    ops: [add('served')],
+    now: Date.UTC(2026, 9, 21),
+  })
+  expect(wrote).toEqual({ result: 'Added served in the project memory.' })
+  expect((await server.call('memory-probe', 'memoriesOf', {})).result).toEqual({
+    served: {
+      kind: 'fact',
+      line: 'About served',
+      body: 'About served, in full.',
+      updated: Date.UTC(2026, 9, 21),
+    },
+  })
+})
+
 it.concurrent('keeps memories a project stored in its lineage.memory document', async () => {
   const { server } = await fixture()
   const doc = server.host.doc('lineage.memory')!
@@ -278,9 +306,15 @@ it.concurrent('forgets one memory from the user action, refuses an agent and fai
     result: { summary: 'deleted lint in the project memory.' },
   })
   expect(Object.keys(await memories(server))).toEqual(['docs'])
+  // A slug that is not a string is refused before a stored memory of that number could be deleted.
+  await apply(server, [add('7')])
   expect(await server.call('memory', 'forget', { slug: 'missing' })).toEqual({
     error: 'The project has no memory missing',
   })
+  expect(await server.call('memory', 'forget', { slug: 7 })).toEqual({
+    error: 'The project has no memory 7',
+  })
+  expect(Object.keys(await memories(server)).toSorted()).toEqual(['7', 'docs'])
   // What the user decides stays out of an agent's reach, as codemode calls it for a conversation.
   const refused = await server.call('memory-probe', 'askAsAgent', {
     extension: 'memory',
@@ -288,7 +322,7 @@ it.concurrent('forgets one memory from the user action, refuses an agent and fai
     args: { slug: 'docs' },
   })
   expect(refused.error).toContain('memory/forget is a user-only action')
-  expect(Object.keys(await memories(server))).toEqual(['docs'])
+  expect(Object.keys(await memories(server)).toSorted()).toEqual(['7', 'docs'])
 })
 
 /** A fixture whose distiller answers `state.memorize` and is counted, and whose compaction waits on `gate`. */
@@ -493,6 +527,12 @@ it.concurrent('updates the memory once per landing, however many times a landing
   await update('s1')
   await update('s1')
   await settledTasks(server, 1)
+  const tasks = await memorizeTasks(server)
+  expect(tasks[0]).toMatchObject({
+    kind: 'lineage.memorize',
+    conversationId: ROOT_CONVERSATION_ID,
+    background: true,
+  })
   expect(state.asked).toHaveLength(1)
   expect(state.asked[0]).toContain(`Source for new or changed memories: #${chat}/3`)
   expect(state.asked[0]).toContain('Landed abc1234 on main')

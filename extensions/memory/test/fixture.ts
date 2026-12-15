@@ -65,6 +65,9 @@ import { MemoryApi } from ${JSON.stringify(resolve('extensions/memory/api.ts'))}
 export const actions = {
   landingMemory: (input, { host }) =>
     host.harness().commit((tx) => host.want(MemoryApi).landingMemory(input, tx), BACKGROUND_CONTEXT),
+  remember: (input, { host }) =>
+    host.want(MemoryApi).remember(input.ops, BACKGROUND_CONTEXT, input.now),
+  memoriesOf: (_input, { host }) => host.want(MemoryApi).memoriesOf(BACKGROUND_CONTEXT),
   askAsAgent: (input, { host }) =>
     host.invoke(input.extension, input.action, input.args, new AbortController().signal),
 }

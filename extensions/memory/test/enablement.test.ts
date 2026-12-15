@@ -19,6 +19,10 @@ it.concurrent('lists memory as an optional extension enabled by default and no r
   expect(memory?.core).toBeUndefined()
   expect(info.find((entry) => entry.name === 'recall')).toBeUndefined()
   expect(await tools(server)).toEqual(expect.arrayContaining(['memory', 'remember']))
+  const api = (name: string) => server.catalogue().apis.find((entry) => entry.name === name)
+  expect(api('classify')?.wants).toContain('memory')
+  expect(api('subagents')?.wants).toContain('memory')
+  expect(api('conversations')?.needs).toContain('memory')
 })
 
 it.concurrent('boots without the memory tools and without a missing provider or diagnostic when memory is disabled', async () => {

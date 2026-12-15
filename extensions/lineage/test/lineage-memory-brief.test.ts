@@ -132,6 +132,7 @@ it.concurrent('names no project memory with memory disabled, and a branch still 
   // The branch prompt keeps its source and intent, without the memory line.
   const branchText = (await section(server, branch))!
   expect(branchText).toContain('Branched from #1 at entry')
+  expect(branchText.split('\n')[1]).toMatch(/^Zoom out when you need to:/)
   expect(branchText).not.toContain('memory')
   expect(await section(server, ROOT_CONVERSATION_ID)).not.toContain('memory')
   // No tool description names the memory or remember tools, and neither is offered.
