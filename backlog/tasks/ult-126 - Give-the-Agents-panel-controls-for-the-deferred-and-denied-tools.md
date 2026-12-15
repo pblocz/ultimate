@@ -4,7 +4,7 @@ title: Give the Agents panel controls for the deferred and denied tools
 status: In progress
 assignee: []
 created_date: '2026-12-14T14:45:21Z'
-updated_date: '2026-12-14T22:43:04Z'
+updated_date: '2026-12-15T00:34:18Z'
 labels:
   - ui
   - agents
@@ -214,4 +214,53 @@ Refinement review (subagent `refinement-review`, openai-codex/gpt-6.2-sol), find
 - Documentation check: no lasting decision needs a design document before the work. `extensions/subagents/README.md` becomes false with the change and is in the Files list with criterion 10. No other document changes.
 
 Approved look: `backlog/assets/ult-126/tools-controls.png` (two states), committed in the ledger checkout as d0bf16250.
+
+Implementation, branch ultimate/2d418b-231861, tip 985599f74 (commits fe80a4b27, 40a159fd0, 985599f74).
+
+What changed:
+- extensions/subagents/fields.tsx: ToolsField draws Tools (ordinary tools, inherit all switch), Deferred tools (always) and Denied tools (while inherit all is on). Tools hides while inherit all is on; Deferred lists the main conversation's deferred tools; Denied lists all ordinary and deferred tools. Unknown names show ticked in error colour. The switch keeps a deferred name from the old tools list ticked in Deferred tools via a draft-only carriedTools field, restores it to tools when switched back before Save, and Save while on writes it in deferredTools. Unticking a known deferred row removes it from both lists; unticking an unknown deferred row removes only deferredTools.
+- extensions/subagents/definitions.tsx: Draft has deferredTools and carriedTools; fieldsOf sends tools, deferredTools and denyTools when the file had or the form changed them (an empty list clears, an omitted field keeps discovery); the explicit ext.subagents.definition UI state key opens the definition the Agents panel names (the panel renders under the Settings extension context, the overlay dialog under subagents).
+- extensions/subagents/server.ts: definitions classifies the union of main.tools and main.deferred by tool.deferred; saveDefinition validates deferredTools and writes it (omitted keeps existing).
+- extensions/subagents/refs.ts: Discovery.main.deferredTools and DefinitionFields.deferredTools.
+- lib/agents.ts: saveOverlay refuses to drop a base deferredTools entry with "An overlay cannot drop <names> from deferredTools: edit <base>, or Duplicate <name>".
+- extensions/subagents/README.md: names the three controls, visibility rules, hidden deny list kept by Save, unknown rows and the overlay refusal.
+
+Acceptance criteria evidence:
+1. Fast test "shows Deferred tools and Denied tools, and no Tools checklist, while inherit all is on" asserts no Tools rows, complete Deferred and Denied rows ticked/unticked, the inherit-all hint, grid style and Deferred hint.
+2. "shows the ordinary Tools checklist and Deferred tools, and no Denied tools, while inherit all is off" asserts all 19 ordinary rows, no deferred tool in them, complete Deferred rows and no Denied field.
+3. "turns the inherit all switch..." and switch round-trip tests assert which lists show and that Deferred tools stays.
+4. "shows the ultimate definition as the file names it" builds the definition from extensions/supercoordinator/agents/ultimate.md and asserts branch, compact, remember ticked and conclude unticked in Deferred; workspace, conclude, subagent ticked in Denied.
+5. "writes the Deferred tools and Denied tools ticks into the Save request"; "writes deferredTools, clears it with an empty list, and keeps it when the field is omitted" over temporary files; "writes lists the definition never had when a box is ticked".
+6. "keeps a hidden denyTools list in the Save request while inherit all is off" and "keeps a denyTools list in the saved file with the tools list"; the save test also passed unchanged on base 82238c15d (1 passed, 7 skipped) with the final test file copied.
+7. "writes a deferred tool the base does not name into the overlay file alone" (base unchanged, overlay gets deferredTools: [remember]).
+8. "refuses an overlay save that drops a base deferred or denied entry and writes nothing" (both exact messages, including several dropped names, neither file changes) and "refuses an overlay form that omits deferredTools when its base names one".
+9. "shows unknown names ticked in error colour, keeps them on another edit, and drops them when unticked" asserts error style, Save request keeps unknown names until unticked, and known names remain; also the ordinary-name error row test.
+10. README read and compared with the dialog.
+11. Preview screenshots (worktree source, scratch server with the user's extension switches, 1280x1000): /tmp/playwright-cli/c231861-ultimate-controls2.png shows ultimate with inherit all on, no Tools grid, Deferred tools (compact, remember, branch ticked; conclude unticked), Denied tools 23 rows (workspace, subagent, conclude ticked), hints and field order matching the mock; /tmp/playwright-cli/c231861-helper-controls.png shows helper (user, tools [read, bash], deferredTools [branch]) with inherit all off, 19 ordinary Tools rows (read, bash ticked, hint "2 of 19 tools selected..."), Deferred tools (branch ticked) and no Denied tools. Later review fixes changed loaded-deferred classification and switch round-trip only; these default states are unchanged.
+12. Code review rounds below: final approval covers tip 985599f74.
+
+Checks:
+- pnpm test --run extensions/subagents/ : 10 files, 124 tests passed (final tip).
+- pnpm exec vp check --no-fmt extensions/subagents lib/agents.ts : pass (0 warnings/lint/type errors).
+- pnpm exec vp fmt --check <changed ts/tsx files> : pass.
+- Mutation on changed ranges (82238c15d..985599f74): 215 killed, 0 survived, 0 no coverage, 100%, with --ignoreStatic and a fresh --incrementalFile /tmp/ult126-stryker-fresh.json because the shared incremental report retained mutants from an earlier wider range. Ignored static mutants: definitions.tsx:50 key string, asserted by "opens the definition the Agents panel names through the key its dialog reads"; definitions.tsx:58 useShown arrow, exercised by "opens New definition with its controls when no definition is shown" and the opener test.
+- Failing runs: initial new tests failed 11 of 12 at base 82238c15d; review-fix tests failed at earlier tips as recorded below.
+
+Drift: definitions.tsx also fixes the pre-existing Agents panel opener mismatch (the panel wrote ext.settings.definition while the overlay dialog read ext.subagents.definition, opening the previous or a new definition). The reviewer judged it justified and in scope because it opens the definition these controls edit. Added draft-only carriedTools to keep deferred names from the tools list across the inherit all switch.
+
+Review, #235090, range 82238c15d..fe80a4b27: NEEDS CHANGES
+- [P1] Loaded deferred tools classified as ordinary tools, extensions/subagents/server.ts:499: fixed in 40a159fd0 (classify union by tool.deferred; loaded-deferred test).
+- [P2] Inherit-all switch drops a deferred selection in tools, extensions/subagents/fields.tsx:343: fixed in 40a159fd0, corrected in 985599f74.
+- [P2] Unticking a Deferred error row removes a valid ordinary tool, extensions/subagents/fields.tsx:445: fixed in 40a159fd0.
+- [P2] Base evidence missing for hidden denyTools save test, extensions/subagents/test/definition-tools-save.test.ts:168: fixed by base pass recorded above.
+- [P3] Opener test did not check the dialog reads the same key, extensions/subagents/test/web/tools-controls.test.ts:429: fixed in 40a159fd0.
+
+Review follow-up, #235090, range fe80a4b27..40a159fd0: NEEDS CHANGES
+- [P2] Switch on and off before Save moved branch from tools to deferredTools and an overlay over tools [read, branch] rejected the save: fixed in 985599f74.
+- Earlier P1, P2s and P3: fixed.
+Decisions: none.
+
+Review follow-up, #235090, range 40a159fd0..985599f74: APPROVED (cumulative 82238c15d..985599f74)
+- Remaining P2 fixed: branch stays in tools on switch round trip before Save; tests cover Save while on and unticking a carried deferred tool; review recorded for criterion 12.
+Decisions: none.
 <!-- SECTION:NOTES:END -->
