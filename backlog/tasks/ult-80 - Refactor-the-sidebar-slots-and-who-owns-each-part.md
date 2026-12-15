@@ -4,7 +4,7 @@ title: Refactor the sidebar slots and who owns each part
 status: To refine
 assignee: []
 created_date: '2026-12-09T23:35:25Z'
-updated_date: '2026-12-15T21:15:23Z'
+updated_date: '2026-12-15T21:25:22Z'
 labels:
   - ui
   - sidebar
@@ -51,4 +51,13 @@ Refinement in progress, #244765. User decision (message 2443): option A, the sid
 Refinement in progress, #244765. User decision (message 2451): the standing agents group (`subagents.standing`) is the last contribution in `sidebar.header`, so the whole standing area stays together at the top; `sidebar.main` starts with the Automations section.
 
 Refinement in progress, #244765. Draft choices made without a user question (agent choices, for review): the header holds the title row first, with its own `sidebar.title.actions` slot for the memory button; `sidebar.unlisted` is removed and each list filters conversations by its own label (`chat`, `thread`, `coordinator`, `agent` with the `Standing` document, `lander`); rows under a conversation row move to `conversations.under-row`; the seen mark moves to `sidebar`; `subagents` cannot import `sidebar/ui.tsx` (sidebar imports subagents today, so that would be a cycle).
+
+Refinement in progress, #244765. Refinement review findings resolved as draft fixes (agent fixes, not user decisions), before the user answers the two open questions:
+- Unclaimed conversations (review): fixed. Every section claims the conversations it shows through the `conversations.listed` point; `lineage`'s Earlier and Concluded lists show every other top-level conversation except conversation 1, as today. Criterion 9 proves it.
+- Isolated badge on the subagent fold (review): fixed. The child row's isolated-checkout icon comes through a new `subagents` point that `workspaces` fills, like `subagents.child-badge`; criterion 7 proves it.
+- Summary line (review, minor): fixed. `conversations.summary` skips labels `agent` and `lander` and concluded conversations; criterion 8 proves it.
+- Unmapped contribution order (review, minor): fixed. A contribution with no map entry comes after the mapped contributions of its section, in its own `order`; criterion 2 states it.
+- Look and doc checks (review, minor): fixed. Criterion 10 names the seeded state. Criterion 11 adds the observable check (old names absent from `docs/` and the READMEs; new ids in `docs/extensions/slots.md`). Files adds `test/web/registry.test.ts`, `test/ordinary-web-fixture.ts`, `docs/subagents.md`, `docs/worktrees.md`, `docs/architecture/conversations-and-branches.md`, `README.md`, `AGENTS.md` and the READMEs of subagents, coding-workflow and messages.
+- Too much detail (review): removed the internal file names and helper names from the draft; the facet criterion is merged into criterion 1. Criterion 12 stays: the refine-task template requires the review criterion for every task that changes source.
+Open user questions from the review: a landed branch of @ultimate under its row and in Earlier; a part's row when its owner extension is disabled.
 <!-- SECTION:NOTES:END -->
