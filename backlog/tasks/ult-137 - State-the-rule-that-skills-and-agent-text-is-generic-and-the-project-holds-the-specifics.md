@@ -6,7 +6,7 @@ title: >-
 status: In progress
 assignee: []
 created_date: '2026-12-15T21:40:44Z'
-updated_date: '2026-12-15T21:52:34Z'
+updated_date: '2026-12-15T21:53:11Z'
 labels:
   - docs
   - skills
@@ -142,3 +142,21 @@ Review, #249717, range cb2c858178148d92b684105ff43a5e02dc074a09..a7177df83: APPR
 - No findings. The branch changes no source file, so no mutation run applies.
 Decisions: none
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-15T21:53:11Z
+
+---
+
+Landing audit #249841 checked a7177df: passed.
+- Criterion 1: met. Diff cb2c858..a7177df83 adds the section "Text that works in any project" after "Where helpers belong" in `docs/architecture/core-and-extensions.md`. It states that the text states the rule in generic terms, points to the project instructions for commands, paths and tools, and that the specifics live in the project's `AGENTS.md` or a user overlay. It also states that a built-in file that names one repository's commands gives a wrong instruction in another project.
+- Criterion 2: met. The `AGENTS.md` Conventions section holds the new bullet. It names skills, agent definitions and prompt sections, and points to the project instructions, the project's `AGENTS.md` or a user overlay.
+- Criterion 3: met. `extensions/self/skills/write-extension/SKILL.md` has the new bullet under the heading "## 4. Rules that bite". It states the rule for a skill, an agent definition and a prompt section, and points to the project instructions for the commands, paths and tools.
+- Criterion 4: met. All three changed files name skills, agent definitions and prompt sections. None says the rule covers a `README.md` or a `docs/` page; the architecture section names them only to state that the rule does not cover them.
+- Criterion 5: met. The task notes hold `Review, #249717, range cb2c858178148d92b684105ff43a5e02dc074a09..a7177df83: APPROVED` with no findings. The range ends at the submitted tip a7177df8313c0bdbe75fec71b1e6dc7143b62cd1, and there are no P0 to P2 findings to settle.
+
+---
+<!-- COMMENTS:END -->
