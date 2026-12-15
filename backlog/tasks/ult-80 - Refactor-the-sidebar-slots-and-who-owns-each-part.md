@@ -4,7 +4,7 @@ title: Refactor the sidebar slots and who owns each part
 status: To refine
 assignee: []
 created_date: '2026-12-09T23:35:25Z'
-updated_date: '2026-12-09T23:35:30Z'
+updated_date: '2026-12-15T13:55:01Z'
 labels:
   - ui
   - sidebar
@@ -38,3 +38,9 @@ The task must settle which extension owns each part of the sidebar, the insertio
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #244765. User decision (message 2419): each sidebar part belongs to the extension that owns its feature and its behavior, as `docs/architecture/core-and-extensions.md` says. A part does not belong to the extension that happens to render the surrounding area. For example, `lineage` does not own the top area of the sidebar: the project bar and the standing agents belong to other owners.
+<!-- SECTION:NOTES:END -->
