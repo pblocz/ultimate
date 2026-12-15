@@ -1,10 +1,10 @@
 ---
 id: ULT-80
 title: Refactor the sidebar slots and who owns each part
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-09T23:35:25Z'
-updated_date: '2026-12-15T21:55:00Z'
+updated_date: '2026-12-15T22:02:58Z'
 labels:
   - ui
   - sidebar
