@@ -4,7 +4,8 @@ from its own prompt. Notes carry news between conversations without waking them.
 
 ## Concepts
 
-- **Branches.** A branch forks its source conversation at an entry and gets its prompt and images as its first input.
+- **Branches.** A branch is one stream of interactive work, meant to be concluded. [Kinds of conversation](../../docs/architecture/conversations-and-branches.md#kinds-of-conversation)
+  says when to use a branch and when to use another kind. A branch forks its source conversation at an entry and gets its prompt and images as its first input.
   A plain reset follows the fork, so the branch's model context holds only its instructions and its own prompt. The
   entries it forked stay in storage and stay readable. `lineage.branch` on the branch records `{ from, at, intent }`:
   the source conversation, the entry it forked, and the prompt. The branch is named by its starter's title (one line,
@@ -37,8 +38,8 @@ from its own prompt. Notes carry news between conversations without waking them.
 ## The branch start
 
 `lineage` has one start for every caller: the `branch` tool, the `startBranch` action of the Branch pill, the Backlog
-dialog and the Git dialog, and `LineageApi.start` for another extension. The start resolves the coordinator, the folder
-and the settings before the fork, and writes the branch, its coordinator, its isolation and its settings in one
+dialog and the Git dialog, and `LineageApi.start` for another extension. The start resolves the branch coordinator, the folder
+and the settings before the fork, and writes the branch, its branch coordinator, its isolation and its settings in one
 transaction.
 
 - **The tool.** `branch {prompt, title?, family?, path?, isolated?, images?, settings?}` forks the caller's conversation
@@ -50,9 +51,9 @@ transaction.
   the branch's own first input before it answers. A `starter` that is a subagent or no conversation is refused before
   the fork. `branchDefaults {family?, thinkingLevel?}` answers the family, the model and the thinking level a branch
   started now would use; `branchFolders` lists the folders it can start in.
-- **The coordinator.** A start configures the branch with the `coordinator` definition (`agents/coordinator.md`) and
+- **The branch coordinator.** A start configures the branch with the `coordinator` definition (`agents/coordinator.md`) and
   its family, on the model and thinking level the definition pins when its provider has a login here, else the current
-  default. It labels the branch `coordinator`. `family` runs the coordinator on another family. `branch-work`
+  default. It labels the branch `coordinator`. `family` runs the branch coordinator on another family. `branch-work`
   (`skills/branch-work/SKILL.md`) is how a branch runs. Both come with this extension.
 - **The settings.** Other extensions add optional values to a start through the `lineage.branch-settings` point
   ([Branch settings](#branch-settings)). The starter of a start without one comes from the optional
@@ -205,7 +206,7 @@ Earlier and Concluded, the summary line and `Seen`. It declares three web points
 
 The project bar shows a brain with the memory count from the `lineage.memory` document that opens the Memory
 surface; it is absent while `memory` is disabled. The user talks to @ultimate in its own conversation (its row in the
-project tree; on phones, the top-bar button); it reads the project memory and starts coordinator branches. A branch's
+project tree; on phones, the top-bar button); it reads the project memory and starts branches. A branch's
 header and System lanes label it `branch · coordinator`. There is no manual creation page.
 
 The conversation that a branch forked from shows the start as a quiet divider, `Branched → #<branch>`, which opens

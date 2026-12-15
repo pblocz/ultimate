@@ -201,7 +201,7 @@ The gate commits the record in the target branch's ledger before it returns, so 
 
 A later submit reads these records as well, and its input names the previous commit, so the audit keeps a verdict that the new commits did not touch. It may reuse an earlier verdict, met or unmet, only when neither the commits since that audit's commit nor anything else that audit read changed what the criterion rests on. It names the audit and the commit when it reuses one, and it says why when it checks a criterion again. When it cannot recover the earlier text or the commit, it checks the criterion again.
 
-The audit conversation is a child of the branch it audits: the gate creates one task owned by that branch, and the audit belongs to that task. The sidebar draws a branch's children, so the branch's In flight row shows one `landing-audit #<id>` line while its audit runs, and a click opens the audit's transcript. The line always shows: no setting hides it (ULT-71). After the gate finishes, the audit stays under that branch's Sub-agents group.
+The audit conversation is a child of the branch it audits: the gate creates one task owned by that branch, and the audit belongs to that task. The sidebar draws a branch's children, so the branch's In flight row shows one `landing-audit #<id>` line while its audit runs, and a click opens the audit's transcript. The line always shows: no setting hides it (ULT-71). After the gate finishes, the audit stays under that branch's Sub-agents group. [Kinds of conversation](../../docs/architecture/conversations-and-branches.md#kinds-of-conversation) compares the landing audit with the other kinds.
 
 ## Close a task after landing
 

@@ -169,7 +169,8 @@ so a recorded starter wakes on its landing without `lineage`; without `lineage` 
 
 The lander is the only way to a project's target branch, and it is code: no model runs in it. Each submission and its
 landing result appear in the submitting conversation as tool and outcome cards. The `@lander` conversation keeps the
-full log in `ultimate.lander` entries and refuses every input.
+full log in `ultimate.lander` entries and refuses every input. The lander conversation is one of the
+[kinds of conversation](../../docs/architecture/conversations-and-branches.md#kinds-of-conversation).
 
 `workspace submit` requires a non-empty `divergence` string: how the delivered result differs from the original
 request (new agreements, different approach or library, changed scope), or "None" when it matches. It queues a

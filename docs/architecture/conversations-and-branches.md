@@ -2,6 +2,42 @@
 
 A conversation keeps its own history. A branch starts a new conversation from a point in an existing history. A Git worktree gives that conversation a separate checkout of files. A branch does not need a worktree: separate history does not require separate files.
 
+## Kinds of conversation
+
+Every conversation is the same kind of record. Its kind comes from how it started. The metadata `label` records that start, not the current state of the conversation.
+
+| Kind           | Label                                           | What it is for                                                                                                         | Who it talks to                                                | How it ends                                                                                                                | Owner doc                                                                          |
+| -------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Ordinary chat  | `chat`                                          | Work that the user starts and leads directly. The user can select a persona from an agent definition.                  | The user. It can message the user and any agent.               | The `conclude` action concludes it, and the next input resumes it. **Clear conversation** starts a new chat.               | [Subagents: Personas](../../extensions/subagents/README.md#personas)               |
+| Standing agent | `agent`                                         | A permanent `@name` address for one role. @ultimate is the standing coordinator.                                       | The user, and every agent at its `@name` address.              | It does not end: the `conclude` action refuses it. **Clear conversation** moves its `@name` address to a new conversation. | [Subagents: Standing agents](../../extensions/subagents/README.md#standing-agents) |
+| Branch         | `coordinator`                                   | One stream of interactive work with its own intent, which is meant to be concluded.                                    | The user directly, and its starter.                            | A landing or the `conclude` tool concludes it. A later message resumes it.                                                 | [Lineage](../../extensions/lineage/README.md#concepts)                             |
+| Thread         | `thread`                                        | A tangent beside a conversation, with the history of that conversation up to the fork point. Only the user starts one. | The user, in the right panel.                                  | The close X of the panel concludes it.                                                                                     | [Threads](../../extensions/threads/README.md)                                      |
+| Subagent       | The definition name, or the `label` of the call | One bounded brief, with one answer to its parent.                                                                      | Only its parent. It cannot message the user.                   | It gives its answer to its parent. `subagent stop` stops it. The `conclude` action refuses it.                             | [Subagents](../../extensions/subagents/README.md#the-subagent-tool)                |
+| Automation run | `automation`                                    | The work of one fire of an automation with the `conversation` action. No person starts it.                             | The user and any agent.                                        | The run records its outcome at the first answer. The conversation stays readable.                                          | [Automations](../../extensions/automations/README.md#the-kinds-that-ship)          |
+| Lander         | `lander`                                        | The only path to the target branch of a project. Code runs it, not a model.                                            | Nobody: it refuses every input. It writes the landing reports. | It does not end: it is marked standing.                                                                                    | [Workspaces: Lander](../../extensions/workspaces/README.md#lander)                 |
+| Landing audit  | `landing-audit`                                 | The check of the submits of one branch against its ledger task, for the `backlog.audit` gate.                          | Only the gate, which reads its answer.                         | One audit serves every submit of its branch, and stays under that branch.                                                  | [Backlog](../../extensions/backlog/README.md#the-record-on-the-task)               |
+
+## Which kind to use
+
+Use the kind whose purpose matches the work. Do not make one kind do the work of another kind. These principles apply to the choice:
+
+- **A branch is one stream of interactive work, meant to be concluded.** The stream is one subject, its plan, its review, and the follow-ups that use the context of the branch. A follow-up on concluded work goes to the same branch, because a message resumes it. Other work goes to a new branch or to the standing coordinator. The [`branch-work`](../../extensions/lineage/skills/branch-work/SKILL.md) skill gives the test: does the context of this branch make this work better?
+- **Use a branch when the user takes part in the work.** Examples are an assessment, decisions on question cards, a review, or a preview approval. A branch talks to the user directly.
+- **Use a subagent for a bounded brief that the parent can check without the user.** The work is bounded, independent, easy to verify, and worth the handoff. The parent keeps the requirements, the approach and the final verdict. A subagent cannot ask the user.
+- **Use an isolated subagent for one bounded code change inside larger work.** A subagent with `isolate: worktree` changes code in its own checkout. Its parent checks the commits and lands them into the parent's checkout with `subagent land`.
+- **Use a branch when the code change is the work.** A branch submits its checkout to the lander with `workspace submit`, and the landing concludes the branch.
+- **Use a thread for a tangent that needs the current context.** A thread keeps the history up to its fork point and leaves the source unchanged. Use a branch instead when the work needs its own intent, its own checkout, or a context without the earlier history.
+- **Use an ordinary chat for direct work outside a coordinated flow.** The user leads it and selects its persona.
+- **Use an automation run for work that must start without a person**, on a schedule or on an event.
+
+## Coordinators and starters
+
+The word "coordinator" has two meanings. Use the full name each time.
+
+- **Branch coordinator.** The agent that runs a branch. Every branch start configures the branch from the `coordinator` definition (`extensions/lineage/agents/coordinator.md`) and gives it the label `coordinator`. `lineage` owns it.
+- **Standing coordinator.** The standing agent that `SubagentsApi.coordinator` names. The optional `supercoordinator` extension supplies it as @ultimate. It belongs to the agentic flow, not to the coding flow.
+- **Starter.** The conversation that receives the updates of a branch. The starter is a separate record from the branch. It is often the standing coordinator, and a branch can have no starter ([Why the boundaries matter](#why-the-boundaries-matter)).
+
 ## Who owns each part
 
 | Part               | Responsibility                                                                                                                                                               |
@@ -80,7 +116,7 @@ the thread. See [Threads](../../extensions/threads/README.md).
 
 ## One path for every conversation
 
-Every conversation is the same kind of record: @ultimate, a branch, a thread, an ordinary chat and an automation run. A rule or an action applies to all of them through one path, so one API serves every caller. A feature does not add a special case for one kind of conversation.
+Every conversation is the same kind of record: a standing agent such as @ultimate, a branch, a thread, an ordinary chat, a subagent, an automation run, a lander and a landing audit ([Kinds of conversation](#kinds-of-conversation)). A rule or an action applies to all of them through one path, so one API serves every caller. A feature does not add a special case for one kind of conversation.
 
 This is a guiding principle, not an absolute rule. A feature can break it only when there is a need. Each exception needs the user's explicit approval, and the task records the decision and its reason. The subagent is the current exception: a subagent can message only its parent, because its parent owns its work and its answer.
 
@@ -89,8 +125,19 @@ Examples:
 - One rule in `messages` decides who can message the user: every conversation except a subagent ([ULT-64.1](../../backlog/tasks/ult-64.1%20-%20Let-every-conversation-except-a-subagent-message-the-user.md)). Before, `coding-workflow` and `questions` each granted the permission to some kinds of conversation, so side chats, automation runs and a branch with no starter could not ask the user.
 - `Started.by` did two jobs. It marked a conversation as a branch, and it named who receives the updates ([ULT-64](../../backlog/tasks/ult-64%20-%20Review-and-change-how-branches-depend-on-the-standing-coordinator.md)). [ULT-64.2](../../backlog/tasks/ult-64.2%20-%20Start-a-branch-with-no-starter-and-link-it-through-supercoordinator.md) separated the two, so a branch with no starter is still a branch.
 - The Git chip has no special case for the repository that Ultimate runs from ([ULT-29](../../backlog/tasks/ult-29%20-%20Pull-and-push-from-the-Git-chip-with-an-agent-on-conflict.md)).
-- Any conversation can start a thread ([ULT-95.2](../../backlog/tasks/ult-95.2%20-%20Replace-Side-chat-with-Threads.md), not done yet).
-- One branch start serves every caller ([ULT-116.3](../../backlog/tasks/ult-116.3%20-%20Make-lineage-the-one-owner-of-the-branch-start.md), not done yet).
+- The user can start a thread from any conversation except a thread ([ULT-95.2](../../backlog/tasks/ult-95.2%20-%20Replace-Side-chat-with-Threads.md)).
+- One branch start serves every caller ([ULT-116.3](../../backlog/tasks/ult-116.3%20-%20Make-lineage-the-one-owner-of-the-branch-start.md)).
+
+## Known gaps in the implementation
+
+The code does not follow the principles above in these places. A later iteration changes the code. Each item names the open task when one exists.
+
+- **One event kind for three roles.** `SubagentsApi.createChild` emits `subagents.started` with `kind: child` for a subagent, an automation run and a landing audit. The three kinds have different rights and different lifecycles.
+- **Two tests for a subagent.** `messages` treats a conversation as a subagent only when it is in the `Subagents` record of its owner. Only the `subagent` tool writes that record. The sidebar shows the landing audit in the Sub-agents group of its branch, but the audit is not in that record.
+- **The kind comes from different records.** A chat, a thread, an automation run and a lander have a label that names the kind. A branch has the label `coordinator`, the name of its definition, and a subagent has the name of its definition. The `lineage.branch` document and the `Subagents` record identify those two kinds.
+- **"Standing" has two meanings.** `setStanding` marks both standing agents and landers. A lander has no agent definition, is not in the `Standing` document, and refuses every input.
+- **Notes live in the branch extension.** `note` and `notify` work between any two conversations, but `lineage` owns them ([ULT-116.6](../../backlog/tasks/ult-116.6%20-%20Move-notes-to-messages-and-compaction-to-conversations.md)).
+- **No path from a conversation to a branch.** A conversation cannot become a branch after it starts ([ULT-58](../../backlog/tasks/ult-58%20-%20Promote-a-conversation-into-a-branch.md)).
 
 ## Related guides
 

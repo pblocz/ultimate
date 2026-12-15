@@ -1,18 +1,120 @@
-## Subagents
+# Subagents
 
-Definitions with `resident: true` have one standing conversation per project, reached by the subagents service and pinned in the lineage project tree's agents group; deferred tools explicitly named in a definition are offered only to conversations configured from it.
+A subagent is a child conversation that a parent starts with the `subagent` tool. It works on one bounded brief and
+gives one answer to its parent. [Kinds of conversation](architecture/conversations-and-branches.md#kinds-of-conversation)
+says when to use a subagent and when to use a branch. `extensions/subagents/README.md` gives the full contract.
 
-A `watchdog.failure` card reports a child's provider failure or a run that restarts cut off, with its error and last step; temporary provider errors get one automatic retry first. Check the child before resuming it with a message, or ask @ultimate when the user must act. A successful retry's answer arrives as a normal subagent report.
+## When to delegate
 
-Use `subagent` to delegate bounded research, recon, review, or isolated implementation; verify the results. When no definition fits, `start` without `agent` makes one on the fly from `label`, `family` or `model`, `thinking`, `tools` and `instructions`. It is never written to disk, and the sidebar shows it with a wand, its label and its model (see `extensions/subagents/README.md`). Foreground calls return the child's answer or yield on queued steering while it continues running. All new children survive the parent's stop; use explicit child stop, which lists files left uncommitted in the child's worktree. Undelivered answers, including the answer to a one-way `message` the parent sent the child, steer the active run at its next tool-round boundary, or start a run when idle. Start, message/steer, wait, stop, and list all use child conversation IDs. Children cannot delegate by default. Only definitions explicitly listing `subagent` in `tools` retain the tool and
-extension, subject to the parent's tool subset. Coordinator behaviour lives in `extensions/lineage/agents/coordinator.md`.
+Use `subagent` to delegate bounded research, reconnaissance, review, or isolated implementation. Check the results
+before you use them.
 
-Definitions live in `agents/`, enabled extensions' `agents/` folders, `~/.ultimate/agents/`, and the project root's `.ultimate/agents/` (later wins by name; a later file marked by `addTools`, an overlay, extends the earlier one instead: it may override any setting such as `model` or `thinking`, adds tools with `addTools`, adds denied tools with `denyTools` and appends its body, but never replaces the instructions or the `tools` list), and are reread at every start; the Settings page's Agents & model families section lists them under the model family each runs on. `tools` is an optional YAML list selecting the parent's tools; omitted, it inherits them. `deferredTools` is a YAML list of the deferred tools it loads: with `tools`, a name here is offered as if the list named it, and without, it is the only way one loads. `denyTools` is a YAML list of strings removed from either the explicit list or the inherited tools; overlays add their entries to the base deferred and deny lists, and unknown tool names are silently ignored. `summaries: false` turns off the automatic summary model for every conversation the definition configures (no generated title, sidebar summary, reply activity or spawn refresh; explicit `askSummaryModel` calls still work), as standing agents and the lander are: use it for agents whose conversations are temporary or keep a fixed title. See `extensions/subagents/README.md` for frontmatter. Shipped definitions name a model family instead of a model (`family: fast`; see "Model families" in `extensions/models/README.md`): `ultimate` and `coordinator` default, `reviewer` review, `worker` fast, `scout` tiny, `designer` design. A definition's own `model` pins it to one model; moving an agent to another family in that section saves its definition (an overlay for a built-in).
+The behaviour of the branch coordinator is in `extensions/lineage/agents/coordinator.md`.
 
-The same definitions are the personas of ordinary conversations. A user selects one with the composer's **Persona**
-button, which applies all of its fields in one commit; a typed input later refreshes only its instructions. A model
-preset or model choice keeps the persona and its tools. See "Personas" in `extensions/subagents/README.md`.
+## Start and control a child
 
-Review goes through one `reviewer`. When any `reviewer-*` definition exists, the shipped reviewer leads them: it starts
-every one in parallel and returns one merged verdict; otherwise it reviews alone. Add a reviewer by adding a
-`reviewer-<name>.md`; here `.ultimate/agents/` has three.
+- **Start from a definition.** `start` with `agent` starts a child from that agent definition.
+- **Start without a definition.** When no definition fits, `start` without `agent` makes a child from `label`,
+  `family` or `model`, `thinking`, `tools` and `instructions`. Ultimate does not write this definition to disk. The
+  sidebar shows the child with a wand, its label and its model (see `extensions/subagents/README.md`).
+- **Child IDs.** `start`, `message`, `wait`, `stop` and `list` use child conversation IDs. `message` steers a busy
+  child.
+- **Foreground calls.** A foreground call returns the answer of the child. When steering is queued for the parent, the
+  call returns early, and the child continues.
+- **Stop.** A new child continues when its parent stops. Use `stop` on the child to stop it. `stop` lists the files
+  that the child left uncommitted in its worktree.
+- **Answers.** An answer that the parent did not get yet steers the active run of the parent at its next tool-round
+  boundary. When the parent is idle, the answer starts a run. This also applies to the answer to a one-way `message`
+  that the parent sent to the child.
+- **Delegation.** By default, a child cannot delegate. A child keeps the `subagent` tool and extension only when its
+  definition lists `subagent` in `tools`. The tool subset of the parent still applies.
+
+## Failures
+
+A `watchdog.failure` card reports a provider failure of a child, or a run of the child that restarts cut off. The card
+gives the error and the last step. The watchdog retries a temporary provider error automatically before it sends the
+card ([watchdog](../extensions/watchdog/README.md)). The answer of a successful retry arrives as a normal subagent
+report.
+
+When you get the card, check the child before you send it a message to continue. If the user must act, ask @ultimate.
+
+## Agent definitions
+
+An agent definition is a Markdown file with YAML frontmatter. `extensions/subagents/README.md` lists the frontmatter
+fields.
+
+### Where definitions live
+
+Ultimate reads definitions from these folders, in this order:
+
+1. `agents/`.
+2. The `agents/` folder of each enabled extension.
+3. `~/.ultimate/agents/`.
+4. `.ultimate/agents/` in the project root.
+
+A later file wins over an earlier file of the same name. Ultimate reads the definitions again at every start. The
+**Agents & model families** section of the Settings page lists them under the model family that each one runs on.
+
+### Overlays
+
+A later file with `addTools` is an overlay. An overlay extends the earlier definition of its name. It does not replace
+it:
+
+- It can override any setting, such as `model` or `thinking`.
+- It adds tools with `addTools` and denied tools with `denyTools`.
+- It appends its body to the instructions.
+- It never replaces the instructions or the `tools` list.
+
+### Tools
+
+- `tools` is an optional YAML list that selects tools of the parent. Without it, the definition gets the tools of the
+  parent.
+- `deferredTools` is a YAML list of the deferred tools that the definition loads. With `tools`, a name in this list is
+  offered as if `tools` named it. Without `tools`, this list is the only way to load a deferred tool. A deferred tool
+  that a definition names is offered only to the conversations configured from that definition.
+- `denyTools` is a YAML list of tool names. Ultimate removes them from the `tools` list or from the inherited tools.
+- An overlay adds its entries to the `deferredTools` and `denyTools` lists of the earlier definition.
+- Ultimate ignores an unknown tool name and gives no error.
+
+### Automatic summaries
+
+`summaries: false` turns off the automatic summary model for every conversation that the definition configures. The
+conversation then gets no generated title, sidebar summary, reply activity or spawn refresh. An explicit
+`askSummaryModel` call still works. Standing agents and the lander also have automatic summaries off. Use
+`summaries: false` for an agent whose conversations are temporary or keep a fixed title.
+
+### Model families
+
+A shipped definition names a model family, not a model, for example `family: fast` (see "Model families" in
+`extensions/models/README.md`). The shipped definitions use these families:
+
+| Definition    | Family    |
+| ------------- | --------- |
+| `ultimate`    | `default` |
+| `coordinator` | `default` |
+| `reviewer`    | `review`  |
+| `worker`      | `fast`    |
+| `scout`       | `tiny`    |
+| `designer`    | `design`  |
+
+A `model` in a definition pins it to one model. When you move an agent to another family in the **Agents & model
+families** section, Ultimate saves its definition. For a built-in definition, it saves an overlay.
+
+## Standing agents
+
+A definition with `resident: true` has one standing conversation in each project. The subagents service reaches it, and
+the lineage project tree pins it in its agents group.
+
+## Personas
+
+The agent definitions are also the personas of ordinary conversations. The user selects a persona with the **Persona**
+button of the composer. The button applies all fields of the definition in one commit. A typed input later refreshes
+only the instructions. A change of model preset or model keeps the persona and its tools. See "Personas" in
+`extensions/subagents/README.md`.
+
+## The review team
+
+Every review goes through one `reviewer`. When a `reviewer-*` definition exists, the shipped `reviewer` leads the team:
+it starts each `reviewer-*` in parallel and returns one merged verdict. When no `reviewer-*` definition exists, the
+`reviewer` reviews alone. To add a reviewer, add a `reviewer-<name>.md` file. This repository has three in
+`.ultimate/agents/`.

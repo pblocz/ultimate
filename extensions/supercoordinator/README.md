@@ -2,6 +2,8 @@
 
 This optional extension supplies the standing coordinator. Its default standing name is `ultimate`, so its address is
 `@ultimate`. Other extensions read the role through `SubagentsApi.coordinator`. They do not use the name directly.
+The standing coordinator is not the branch coordinator that runs each branch
+([Coordinators and starters](../../docs/architecture/conversations-and-branches.md#coordinators-and-starters)).
 
 ## What it owns
 

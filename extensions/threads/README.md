@@ -4,7 +4,9 @@ A thread is an ordinary conversation forked at a message of another conversation
 beside the conversation it came from: the source stays usable, the thread has its own composer in the right panel, and a
 line under the source message leads back to it.
 
-A thread has no lifecycle of its own. It is not a coding branch: it has no intent, no worktree and no coordinator. The
+A thread has no lifecycle of its own. It is not a coding branch: it has no intent, no worktree and no branch coordinator.
+[Kinds of conversation](../../docs/architecture/conversations-and-branches.md#kinds-of-conversation) says when to use a
+thread and when to use a branch. The
 ordinary conversation actions apply. The panel's close X concludes it, and its reports reach it directly, because nothing
 rewrites the starter of what it starts.
 

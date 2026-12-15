@@ -50,6 +50,8 @@ A condition that refuses a fire records the run as `skipped` with the reason, an
 
 `where` compares top-level event data with strict equality. An event cannot fire the automation that emitted it.
 
+An automation run is the conversation that one fire of the `conversation` action starts. It does work that must start without a person, on a schedule or on an event. It starts from the action's `prompt`, runs the `agent` definition when the action names one, and records the outcome of the run at its first answer. It can message the user and any agent. [Kinds of conversation](../../docs/architecture/conversations-and-branches.md#kinds-of-conversation) compares it with the other kinds.
+
 The seven kinds are the first providers of their own contracts. The engine uses the same code path for them as for a kind another extension registers.
 
 ## Extend it: a provider

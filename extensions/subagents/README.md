@@ -1,5 +1,7 @@
 Delegate bounded work to child conversations with `subagent`, configure them from Markdown agent definitions, and run standing agents. The full app adds @ultimate through `supercoordinator`.
 
+[Kinds of conversation](../../docs/architecture/conversations-and-branches.md#kinds-of-conversation) says when to use a subagent, a standing agent or an ordinary chat, and when to use a branch instead.
+
 ## Default destination
 
 `SubagentsApi.defaultDestination()` reads the address configured in [settings](../../docs/settings.md). It does not start a resident or submit input. `defaultConversation()` looks up the existing conversation without opening one. A caller can pass its transaction to this lookup. An explicit user action or an existing delivery path can still open a named resident when needed. Child creation and parent reports do not use this setting.
@@ -28,8 +30,8 @@ the stored assistant message.
 - **No answer.** A turn with no text, or one that stopped as `aborted` or `error`, is not an answer: the parent gets
   `[subagent <id> failed: ended its turn without an answer]` (foreground: `… Message it to continue.`), and nothing
   retries.
-- **Provider errors and interrupted runs** belong to the [watchdog](../watchdog/README.md): one retry after 60 seconds
-  for temporary provider errors, else a `watchdog.failure` card to the parent. A run that a restart cut off
+- **Provider errors and interrupted runs** belong to the [watchdog](../watchdog/README.md): up to four retries, after 1, 5,
+  15 and 30 minutes, for temporary provider errors, else a `watchdog.failure` card to the parent. A run that a restart cut off
   (`interrupted`, `restart_limit`) is never retried. A later answer (a watchdog retry, or someone typing `continue` in the
   child) is delivered as a normal report, once.
 - **Answers without a reporter.** The answer to the parent's one-way message, or to its reply to the child's own
