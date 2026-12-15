@@ -4,7 +4,7 @@ title: Add a field to the Start branch dialog for extra instructions
 status: In progress
 assignee: []
 created_date: '2026-12-15T21:32:41Z'
-updated_date: '2026-12-15T22:05:28Z'
+updated_date: '2026-12-15T22:06:01Z'
 labels:
   - backlog
   - ui
@@ -121,3 +121,24 @@ Review, #250696, range 6b55b86db8e5bb59ed999e778872c51eb9566cea..1395e5bf6b255a4
 - [P3] No assertion on the placeholder text, extensions/backlog/test/web/branch-start.test.ts:834-849: no change: non-blocking, and the mutation run reported no survivor on the placeholder line.
 Decisions: none
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-15T22:06:01Z
+
+---
+
+Landing audit #250787 checked 1395e5b: passed.
+- Criterion 1: met. The notes record `pnpm test --run extensions/backlog/test/web/branch-start.test.ts` with 5 failed on base 6b55b86db and 27 passed at 1395e5bf6. The test `shows an empty Extra instructions text area labelled below the Model controls` asserts the label `Extra instructions (optional)`, the empty value, rows 3, and the order after the Model group.
+- Criterion 2: met. The test `starts each opening with an empty Extra instructions field` in the same file types text, cancels, remounts, reopens and finds the field empty; the notes record it failed on base and passed at 1395e5bf6.
+- Criterion 3: met. The test `sends only the start sentence when Extra instructions holds no text or only whitespace` checks the exact start request with whitespace-only input. The unchanged existing request test also passed on base 6b55b86db (22 passed) and at 1395e5bf6.
+- Criterion 4: met. The test `appends the trimmed Extra instructions after a blank line, keeping inner line breaks` asserts the exact `text` with the start sentence, a blank line, and two trimmed lines with the inner break kept; the notes record it passed at 1395e5bf6.
+- Criterion 5: met. The test `keeps the typed Extra instructions when the start fails` rejects the start and asserts the dialog stays open with the reason and the kept value; the notes record it passed at 1395e5bf6.
+- Criterion 6: met. The notes give the measurements at 390x844 (Start bottom 730.5 inside 844) and at 1280x900, and hold Markdown image links to `built-start-branch-dialog-phone.png` and `built-start-branch-dialog-desktop.png`. Both files exist in `backlog/assets/ULT-136/` next to the approved mocks.
+- Criterion 7: met. The README diff adds the Extra instructions paragraph and states that the trimmed text follows the start sentence in the branch's first input after a blank line, and that each opening starts with an empty field.
+- Criterion 8: met. `Review, #250696, range 6b55b86db8e5bb59ed999e778872c51eb9566cea..1395e5bf6b255a416da16ec0440ce172c14c46e9: APPROVED` covers the submitted tip. Its only finding is P3, with `no change: non-blocking, and the mutation run reported no survivor on the placeholder line`.
+
+---
+<!-- COMMENTS:END -->
