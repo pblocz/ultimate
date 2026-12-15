@@ -4,7 +4,7 @@ title: Explore skill overlays that append to a shipped skill
 status: To refine
 assignee: []
 created_date: '2026-12-14T20:21:24Z'
-updated_date: '2026-12-15T21:52:37Z'
+updated_date: '2026-12-15T22:11:06Z'
 labels:
   - skills
   - agents
@@ -80,4 +80,6 @@ No implementation decision is made.
 - nightgauge/nightgauge#73, model-aware skill overlays (ADR 016): https://github.com/nightgauge/nightgauge/issues/73
 - nightgauge ADR 016: https://github.com/nightgauge/nightgauge/blob/main/docs/decisions/016-model-aware-skill-overlays.md
 - EoinFarrell/dotfiles#24, skill overlays that survive upstream pulls: https://github.com/EoinFarrell/dotfiles/issues/24
+
+Refinement in progress, #249958. Scope: the user chose that ULT-132 adds skill overlays to Ultimate as a feature task (option a). It is not only an exploration or a design recommendation. The research already in the task notes stays as the source. Milestone m-4 stays. The task relates to ULT-137 "State the rule that skills and agent text is generic and the project holds the specifics", with no order requirement.
 <!-- SECTION:NOTES:END -->
