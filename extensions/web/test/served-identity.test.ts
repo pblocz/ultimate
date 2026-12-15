@@ -1,22 +1,28 @@
 /**
  * What this extension serves an installed app: the stock manifest, page and icons, and the project's own when it sets
- * `app.name` or `app.icon`. Driven through `createWeb`'s request handler over a bundle folder and a home of their own,
- * so no build and no listener run.
+ * `app.name`, `app.icon` or `app.iconMaskable`. Driven through `createWeb`'s request handler over a bundle folder and
+ * a home of their own, so no build and no listener run.
  */
 import { once } from 'node:events'
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, symlink, writeFile } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Writable } from 'node:stream'
 import { expect, it } from 'vitest'
 import { createWeb } from '../bundle.ts'
-import { type AppIdentity, appIdentity } from '../identity.ts'
+import { type AppIdentity, appIdentity, iconUrls } from '../identity.ts'
+import { blue, inspectPng, makePng, red, undecodablePng } from './png.ts'
 
-const stockIcon = readFile(new URL('../../../web/public/icons/icon-180.png', import.meta.url))
+/** The stock manifest the bundle serves for a project that sets no `app` setting. */
+const stockManifest = () =>
+  readFile(new URL('../../../web/public/manifest.webmanifest', import.meta.url), 'utf8')
 
-/** A home holding one finished bundle of the stock files, and what this extension serves from it. */
-async function served(identity: AppIdentity) {
+/**
+ * A home holding one finished bundle of the stock files, and what this extension serves from it. `identity` is either
+ * one fixed identity or a reader the request calls, as `server.ts` passes `appIdentity`.
+ */
+async function served(identity: AppIdentity | (() => Promise<AppIdentity>)) {
   const home = await mkdtemp(join(tmpdir(), 'ultimate-served-'))
   const id = 'stock'
   const folder = join(home, 'web', id)
@@ -40,7 +46,7 @@ async function served(identity: AppIdentity) {
     extensions: { list: () => [], watch: () => () => {} },
     before: async () => {},
     pages: () => 1,
-    identity: async () => identity,
+    identity: typeof identity === 'function' ? identity : async () => identity,
     changed: () => {},
     notice: () => {},
   })
@@ -70,7 +76,7 @@ async function served(identity: AppIdentity) {
   }
 }
 
-/** A project folder holding `files`, beside the stock icon an installed app falls back to. */
+/** A project folder holding `files`. */
 async function project(files: Record<string, string | Buffer> = {}) {
   const root = await mkdtemp(join(tmpdir(), 'ultimate-app-'))
   for (const [name, content] of Object.entries(files)) {
@@ -90,9 +96,7 @@ it('serves the stock name and icons for a project with no app settings', async (
   expect(/<link rel="apple-touch-icon" href="([^"]*)"/.exec(page)?.[1]).toBe('/icons/icon-180.png')
   const manifest = await get('/manifest.webmanifest')
   // No identity: the stock file, byte for byte.
-  expect(manifest.body.toString('utf8')).toBe(
-    await readFile(new URL('../../../web/public/manifest.webmanifest', import.meta.url), 'utf8'),
-  )
+  expect(manifest.body.toString('utf8')).toBe(await stockManifest())
   expect(await get('/app-icon.png')).toEqual({ status: 404, headers: {}, body: Buffer.alloc(0) })
 })
 
@@ -111,26 +115,174 @@ it('serves app.name alone in the manifest and the page, with the stock icons', a
   expect(parsed.icons).toHaveLength(3)
 })
 
-it('serves app.icon alone as the manifest icon, the icon file and both page links', async () => {
-  const png = await stockIcon
-  const root = await project({ '.ultimate/icon.png': png })
-  const get = await served(await appIdentity(root, { app: { icon: '.ultimate/icon.png' } }))
-  const page = (await get('/')).body.toString('utf8')
-  expect(/<meta name="apple-mobile-web-app-title" content="([^"]*)"/.exec(page)?.[1]).toBe(
-    'Ultimate',
-  )
-  expect(/<link rel="icon" href="([^"]*)"/.exec(page)?.[1]).toBe('/app-icon.png')
-  expect(/<link rel="apple-touch-icon" href="([^"]*)"/.exec(page)?.[1]).toBe('/app-icon.png')
-  const parsed = JSON.parse((await get('/manifest.webmanifest')).body.toString('utf8'))
+it('serves the three manifest icons from a square app.icon in order', async () => {
+  const source = makePng(64, 64, () => red)
+  const root = await project({ 'icon.png': source })
+  const get = await served(await appIdentity(root, { app: { icon: 'icon.png' } }))
+  const manifest = await get('/manifest.webmanifest')
+  expect(manifest.headers['Content-Type']).toBe('application/manifest+json')
+  expect(manifest.headers['Cache-Control']).toBe('no-cache')
+  const parsed = JSON.parse(manifest.body.toString('utf8'))
   expect(parsed.name).toBe('Ultimate')
-  expect(parsed.icons).toEqual([{ src: '/app-icon.png', sizes: '180x180', type: 'image/png' }])
-  const icon = await get('/app-icon.png')
-  expect(icon.headers['Content-Type']).toBe('image/png')
-  expect(icon.body.equals(png)).toBe(true)
+  expect(parsed.icons).toEqual([
+    { src: iconUrls.icon192, sizes: '192x192', type: 'image/png' },
+    { src: iconUrls.icon512, sizes: '512x512', type: 'image/png' },
+    { src: iconUrls.maskable512, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+  ])
 })
 
-it("serves the project's name in the page and the manifest, and its icon at one URL", async () => {
-  const png = await stockIcon
+it('serves each manifest icon at its declared size with the source colours', async () => {
+  const source = makePng(64, 64, (_x, y) => (y < 32 ? red : blue))
+  const root = await project({ 'icon.png': source })
+  const get = await served(await appIdentity(root, { app: { icon: 'icon.png' } }))
+  for (const [url, size] of [
+    [iconUrls.icon192, 192],
+    [iconUrls.icon512, 512],
+    [iconUrls.maskable512, 512],
+  ] as const) {
+    const reply = await get(url)
+    expect(reply.headers['Content-Type']).toBe('image/png')
+    expect(reply.headers['Cache-Control']).toBe('no-cache')
+    const png = inspectPng(reply.body)
+    expect([png.width, png.height]).toEqual([size, size])
+    expect(png.at(0, 0)).toEqual(red)
+    expect(png.at(0, size - 1)).toEqual(blue)
+  }
+})
+
+it('serves app.iconMaskable for the maskable icon and app.icon for the any icons', async () => {
+  const root = await project({
+    'icon.png': makePng(64, 64, () => red),
+    'maskable.png': makePng(64, 64, () => blue),
+  })
+  const get = await served(
+    await appIdentity(root, { app: { icon: 'icon.png', iconMaskable: 'maskable.png' } }),
+  )
+  for (const [url, size] of [
+    [iconUrls.icon192, 192],
+    [iconUrls.icon512, 512],
+  ] as const) {
+    const png = inspectPng((await get(url)).body)
+    expect([png.width, png.height]).toEqual([size, size])
+    expect(png.at(0, 0)).toEqual(red)
+  }
+  const maskable = inspectPng((await get(iconUrls.maskable512)).body)
+  expect([maskable.width, maskable.height]).toEqual([512, 512])
+  expect(maskable.at(0, 0)).toEqual(blue)
+})
+
+it('serves the page favicon and apple-touch icons sized from app.icon', async () => {
+  const source = makePng(64, 64, () => red)
+  const root = await project({ 'icon.png': source })
+  const get = await served(await appIdentity(root, { app: { icon: 'icon.png' } }))
+  const page = (await get('/')).body.toString('utf8')
+  const favicon = /<link rel="icon" href="([^"]*)" type="([^"]*)"/.exec(page)
+  expect(favicon?.[1]).toBe(iconUrls.favicon)
+  expect(favicon?.[2]).toBe('image/png')
+  expect(/<link rel="apple-touch-icon" href="([^"]*)"/.exec(page)?.[1]).toBe(iconUrls.appleTouch)
+  const favIcon = await get(iconUrls.favicon)
+  expect(favIcon.headers['Content-Type']).toBe('image/png')
+  const fav = inspectPng(favIcon.body)
+  expect([fav.width, fav.height]).toEqual([32, 32])
+  expect(fav.at(0, 0)).toEqual(red)
+  const appleIcon = await get(iconUrls.appleTouch)
+  expect(appleIcon.headers['Content-Type']).toBe('image/png')
+  const apple = inspectPng(appleIcon.body)
+  expect([apple.width, apple.height]).toEqual([180, 180])
+  expect(apple.at(0, 0)).toEqual(red)
+})
+
+it('falls back to app.icon for the maskable icon when app.iconMaskable is unusable', async () => {
+  const source = makePng(64, 64, () => red)
+  const root = await project({
+    'icon.png': source,
+    'notes.txt': 'not a png',
+    'bad.png': undecodablePng(),
+  })
+  const outside = join(root, '..', 'outside.png')
+  await writeFile(outside, source)
+  await symlink(outside, join(root, 'link.png'))
+  for (const iconMaskable of [
+    '   ',
+    'missing.png',
+    'notes.txt',
+    'bad.png',
+    '../outside.png',
+    'link.png',
+  ]) {
+    const get = await served(await appIdentity(root, { app: { icon: 'icon.png', iconMaskable } }))
+    const maskable = inspectPng((await get(iconUrls.maskable512)).body)
+    expect([maskable.width, maskable.height]).toEqual([512, 512])
+    expect(maskable.at(0, 0)).toEqual(red)
+  }
+})
+
+it('keeps the stock manifest and page links when only app.iconMaskable is usable', async () => {
+  const root = await project({ 'maskable.png': makePng(64, 64, () => blue) })
+  const get = await served(await appIdentity(root, { app: { iconMaskable: 'maskable.png' } }))
+  expect((await get('/manifest.webmanifest')).body.toString('utf8')).toBe(await stockManifest())
+  const page = (await get('/')).body.toString('utf8')
+  expect(/<link rel="icon" href="([^"]*)"/.exec(page)?.[1]).toBe('/favicon.svg')
+  expect(/<link rel="apple-touch-icon" href="([^"]*)"/.exec(page)?.[1]).toBe('/icons/icon-180.png')
+  expect(await get(iconUrls.maskable512)).toEqual({
+    status: 404,
+    headers: {},
+    body: Buffer.alloc(0),
+  })
+})
+
+it('keeps the stock icons when an app.icon PNG cannot decode', async () => {
+  const root = await project({ 'bad.png': undecodablePng() })
+  const get = await served(await appIdentity(root, { app: { icon: 'bad.png' } }))
+  expect((await get('/manifest.webmanifest')).body.toString('utf8')).toBe(await stockManifest())
+})
+
+it('scales a non-square icon to fit and centres it on a transparent square', async () => {
+  const root = await project({
+    'wide.png': makePng(96, 48, (x) => (x < 48 ? red : blue)),
+  })
+  const get = await served(await appIdentity(root, { app: { icon: 'wide.png' } }))
+  const png = inspectPng((await get(iconUrls.icon192)).body)
+  expect([png.width, png.height]).toEqual([192, 192])
+  // Transparent rows above and below the centred picture.
+  expect(png.at(96, 0)[3]).toBe(0)
+  expect(png.at(96, 191)[3]).toBe(0)
+  // The middle rows hold the red left half and the blue right half.
+  expect(png.at(0, 96)).toEqual(red)
+  expect(png.at(95, 96)).toEqual(red)
+  expect(png.at(96, 96)).toEqual(blue)
+  expect(png.at(191, 96)).toEqual(blue)
+})
+
+it('scales a tall icon to fit and centres it with transparent columns', async () => {
+  const root = await project({
+    'tall.png': makePng(48, 96, (x) => (x < 24 ? red : blue)),
+  })
+  const get = await served(await appIdentity(root, { app: { icon: 'tall.png' } }))
+  const png = inspectPng((await get(iconUrls.icon192)).body)
+  expect([png.width, png.height]).toEqual([192, 192])
+  // Transparent columns left and right of the centred picture.
+  expect(png.at(0, 96)[3]).toBe(0)
+  expect(png.at(191, 96)[3]).toBe(0)
+  expect(png.at(48, 96)).toEqual(red)
+  expect(png.at(95, 96)).toEqual(red)
+  expect(png.at(96, 96)).toEqual(blue)
+  expect(png.at(143, 96)).toEqual(blue)
+})
+
+it('serves an edited source icon on the next request without a restart', async () => {
+  const root = await project({ 'icon.png': makePng(64, 64, () => red) })
+  const get = await served(() => appIdentity(root, { app: { icon: 'icon.png' } }))
+  expect(inspectPng((await get(iconUrls.icon192)).body).at(0, 0)).toEqual(red)
+  await writeFile(
+    join(root, 'icon.png'),
+    makePng(64, 64, () => blue),
+  )
+  expect(inspectPng((await get(iconUrls.icon192)).body).at(0, 0)).toEqual(blue)
+})
+
+it('serves the project name and its manifest icons together', async () => {
+  const png = makePng(64, 64, () => red)
   const root = await project({ '.ultimate/icon.png': png })
   const settings = { app: { name: 'Ultimate - my-app', icon: '.ultimate/icon.png' } }
   const get = await served(await appIdentity(root, settings))
@@ -142,16 +294,9 @@ it("serves the project's name in the page and the manifest, and its icon at one 
     'Ultimate - my-app',
   )
   expect(/<title>([^<]*)<\/title>/.exec(page)?.[1]).toBe('Ultimate')
-  expect(/<link rel="icon" href="([^"]*)"/.exec(page)?.[1]).toBe('/app-icon.png')
-  expect(/<link rel="apple-touch-icon" href="([^"]*)"/.exec(page)?.[1]).toBe('/app-icon.png')
-  const manifest = await get('/manifest.webmanifest')
-  expect(manifest.headers['Content-Type']).toBe('application/manifest+json')
-  expect(manifest.headers['Cache-Control']).toBe('no-cache')
-  const parsed = JSON.parse(manifest.body.toString('utf8'))
-  expect(parsed.name).toBe('Ultimate - my-app')
-  expect(parsed.icons).toEqual([{ src: '/app-icon.png', sizes: '180x180', type: 'image/png' }])
-  const icon = await get('/app-icon.png')
-  expect(icon.headers['Content-Type']).toBe('image/png')
-  expect(icon.headers['Cache-Control']).toBe('no-cache')
-  expect(icon.body.equals(png)).toBe(true)
+  expect(/<link rel="icon" href="([^"]*)" type="image\/png"/.exec(page)?.[1]).toBe(iconUrls.favicon)
+  expect(/<link rel="apple-touch-icon" href="([^"]*)"/.exec(page)?.[1]).toBe(iconUrls.appleTouch)
+  const manifest = JSON.parse((await get('/manifest.webmanifest')).body.toString('utf8'))
+  expect(manifest.name).toBe('Ultimate - my-app')
+  expect(manifest.icons).toHaveLength(3)
 })
