@@ -274,6 +274,16 @@ it('scales a tall icon to fit and centres it with transparent columns', async ()
   expect(png.at(143, 96)).toEqual(blue)
 })
 
+it('averages the source pixels under each downscaled icon pixel', async () => {
+  // 40×40 to 32×32: the first output pixel covers source columns and rows 0 and 1, weighted 1 to 0.25.
+  const edge: [number, number, number, number] = [255, 100, 0, 255]
+  const source = makePng(40, 40, (x, y) => (x === 0 || y === 0 ? edge : blue))
+  const root = await project({ 'icon.png': source })
+  const get = await served(await appIdentity(root, { app: { icon: 'icon.png' } }))
+  const favicon = inspectPng((await get(iconUrls.favicon)).body)
+  expect(favicon.at(0, 0)).toEqual([245, 96, 10, 255])
+})
+
 it('serves an edited source icon on the next request without a restart', async () => {
   const root = await project({ 'icon.png': makePng(64, 64, () => red) })
   const get = await served(() => appIdentity(root, { app: { icon: 'icon.png' } }))

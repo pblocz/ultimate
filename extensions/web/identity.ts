@@ -123,8 +123,8 @@ function decodePng(bytes: Buffer, key: string): Decoded | undefined {
 }
 
 /**
- * The source scaled to fit a `size`×`size` square and centred on transparent pixels. Each output pixel copies the
- * nearest source pixel, so a colour stays solid at every scale.
+ * The source scaled to fit a `size`×`size` square and centred on transparent pixels. Each output pixel averages the
+ * source pixels under it, weighted by the area they cover, so downscaled icons stay smooth and colours stay solid.
  */
 function scaleToSquare(image: Decoded, size: number) {
   const factor = size / Math.max(image.width, image.height)
@@ -132,17 +132,39 @@ function scaleToSquare(image: Decoded, size: number) {
   const height = Math.max(1, Math.round(image.height * factor))
   const left = Math.floor((size - width) / 2)
   const top = Math.floor((size - height) / 2)
+  const scaleX = image.width / width
+  const scaleY = image.height / height
   const out = Buffer.alloc(size * size * 4)
+  // Stryker disable next-line EqualityOperator: <= writes zeros into the transparent padding, or past the buffer.
   for (let y = 0; y < height; y++) {
-    const sy = Math.floor(((y + 0.5) * image.height) / height)
+    const sy0 = y * scaleY
+    const sy1 = sy0 + scaleY
+    // Stryker disable next-line EqualityOperator: <= writes zeros into the transparent padding, or past the buffer.
     for (let x = 0; x < width; x++) {
-      const sx = Math.floor(((x + 0.5) * image.width) / width)
-      image.data.copy(
-        out,
-        ((top + y) * size + left + x) * 4,
-        (sy * image.width + sx) * 4,
-        (sy * image.width + sx) * 4 + 4,
-      )
+      const sx0 = x * scaleX
+      const sx1 = sx0 + scaleX
+      let red = 0
+      let green = 0
+      let blue = 0
+      let alpha = 0
+      let weight = 0
+      for (let sy = Math.floor(sy0); sy < Math.ceil(sy1); sy++) {
+        const yWeight = Math.min(sy + 1, sy1) - Math.max(sy, sy0)
+        for (let sx = Math.floor(sx0); sx < Math.ceil(sx1); sx++) {
+          const w = (Math.min(sx + 1, sx1) - Math.max(sx, sx0)) * yWeight
+          const i = (sy * image.width + sx) * 4
+          red += image.data[i] * w
+          green += image.data[i + 1] * w
+          blue += image.data[i + 2] * w
+          alpha += image.data[i + 3] * w
+          weight += w
+        }
+      }
+      const o = ((top + y) * size + left + x) * 4
+      out[o] = Math.round(red / weight)
+      out[o + 1] = Math.round(green / weight)
+      out[o + 2] = Math.round(blue / weight)
+      out[o + 3] = Math.round(alpha / weight)
     }
   }
   const png = new PNG({ width: size, height: size })
