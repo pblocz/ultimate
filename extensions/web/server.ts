@@ -69,9 +69,10 @@ export default async function web(host: ExtensionHost) {
   let closing = false
   // Whether this facet publishes its bundle; a build that ends after the facet closed must not publish it again.
   let publishing = false
+  // A build or listener failure is a server notice: the host records it, so the Inbox lists it too.
   const notice = (message: string) => {
     console.error(message)
-    runtime.events.emit('notice', { level: 'error', message })
+    host.notice(message, { level: 'error' })
   }
   const bundle = await createWeb({
     ultimateRoot: host.ultimateRoot,

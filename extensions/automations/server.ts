@@ -109,17 +109,32 @@ export default function automations(host: ExtensionHost) {
   host.need(MessagesApi)
   const api = engine(host)
   const kinds = kindsOf(host)
+  const service = kindsService(host)
   const conversation = conversationAction(host)
   const wake = wakeAction(host)
 
-  /** Register the kinds this extension ships. A release empties the registry, so each open registers them again. */
+  /**
+   * Register the kinds this extension ships, with this load's providers. The close removes them again, so the next
+   * load registers its own code, and a disabled extension leaves no stale providers. The built-in kind names are
+   * reserved in their groups: this load replaces any provider of the same group under them, left by an older version
+   * or registered by another extension. Kinds under other names keep their places.
+   */
+  let removals: (() => void)[] = []
   function builtins() {
-    if (!kinds.triggers.has('schedule')) kinds.triggers.set('schedule', scheduleTrigger())
-    if (!kinds.triggers.has('event')) kinds.triggers.set('event', eventTrigger())
-    if (!kinds.conditions.has('rate')) kinds.conditions.set('rate', rateCondition())
-    if (!kinds.actions.has('wake')) kinds.actions.set('wake', wake.provider)
-    if (!kinds.actions.has('conversation')) kinds.actions.set('conversation', conversation.provider)
-    if (!kinds.actions.has('script')) kinds.actions.set('script', commandAction(host))
+    const added: (() => void)[] = []
+    removals = added
+    kinds.triggers.delete('schedule')
+    kinds.triggers.delete('event')
+    kinds.conditions.delete('rate')
+    kinds.actions.delete('wake')
+    kinds.actions.delete('conversation')
+    kinds.actions.delete('script')
+    added.push(service.registerTrigger('schedule', scheduleTrigger()))
+    added.push(service.registerTrigger('event', eventTrigger()))
+    added.push(service.registerCondition('rate', rateCondition()))
+    added.push(service.registerAction('wake', wake.provider))
+    added.push(service.registerAction('conversation', conversation.provider))
+    added.push(service.registerAction('script', commandAction(host)))
   }
 
   host.implement(AutomationsApi, {
@@ -133,12 +148,23 @@ export default function automations(host: ExtensionHost) {
       const record = (await tx.doc(Automations)).automations[id]
       return usable(record) ? json(record) : undefined
     },
-    ...kindsService(host),
+    ...service,
   })
 
+  let arming: (() => void) | undefined
   host.onOpen(async () => {
+    // Arming belongs to the load that opens: the callback may be from a version that never cleared it.
+    kinds.changed = undefined
     builtins()
-    await api.open()
+    const opening = api.open()
+    arming = kinds.changed
+    await opening
+  })
+
+  host.onClose(async () => {
+    // A failed replacement closes while the previous load stays active: clear the callback only when this load owns it.
+    if (kinds.changed === arming) kinds.changed = undefined
+    for (const remove of removals.splice(0)) remove()
   })
 
   return defineExtension({

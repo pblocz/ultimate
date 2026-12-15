@@ -1,5 +1,5 @@
 import { updateSettings, userSettingsPath } from '@ultimate/lib/settings.ts'
-import { Branches } from '@ultimate/ext/workspaces/api.ts'
+import { LineageApi } from '@ultimate/ext/lineage/api.ts'
 import { MessagesApi, Started } from '@ultimate/ext/messages/api.ts'
 import type { MessagesService } from '@ultimate/ext/messages/api.ts'
 import messagesExtension from '@ultimate/ext/messages/server.ts'
@@ -107,6 +107,9 @@ async function fixture(
   const onOpen: (() => Promise<void>)[] = []
   const onClose: (() => Promise<void>)[] = []
   const notices: string[] = []
+  /** The options each notice was raised with: a toast beside a recorded item records none. */
+  const raisedWith: unknown[] = []
+  const emitted: { name: string; data: unknown }[] = []
   let service: WatchdogService | undefined
   let configured = true
   let messages: MessagesService
@@ -118,14 +121,19 @@ async function fixture(
     harness: () => harness,
     userHome,
     metadata: Metadata,
-    notice: (text: string) => notices.push(text),
+    notice: (text: string, noticeOptions?: unknown) => {
+      notices.push(text)
+      raisedWith.push(noticeOptions)
+    },
+    emit: async (_tx: Tx, event: { name: string; is(event: unknown): boolean }, data: unknown) => {
+      emitted.push({ name: event.name, data })
+    },
     onOpen: (callback: () => Promise<void>) => onOpen.push(callback),
     onClose: (callback: () => Promise<void>) => onClose.push(callback),
     onRelease: () => {},
     scanSubmissions: (...args: Parameters<MemoryStorage['scanSubmissions']>) =>
       storage.scanSubmissions(...args),
     doc: () => undefined,
-    emit: async () => {},
     need: (api: { name: string }) => {
       if (api.name === MessagesApi.name) return messages
       if (api.name === SubagentsApi.name)
@@ -136,15 +144,13 @@ async function fixture(
             concludeIn: (tx: Tx, ids: ConversationId[]) => concludeIn(host, tx, ids),
             stopConcluded: async () => {},
           }
-        : { doc: Workspaces }
+        : undefined
     },
     want: (api: { name: string }) =>
       services.get(api.name) ??
-      (api.name === 'workspaces'
-        ? { doc: Workspaces }
-        : api.name === SubagentsWorkflow.name && configured
-          ? { coordinatorName: () => 'ultimate' }
-          : undefined),
+      (api.name === SubagentsWorkflow.name && configured
+        ? { coordinatorName: () => 'ultimate' }
+        : undefined),
   } as unknown as ExtensionHost
   const messagesBackend = messagesExtension({
     ...host,
@@ -153,12 +159,13 @@ async function fixture(
     },
   })
   messages = services.get(MessagesApi.name) as MessagesService
-  services.set(Branches.name, {
-    working: async () => false,
-    submitting: async (tx: Tx, id: ConversationId) =>
+  services.set(LineageApi.name, {
+    working: async (tx: Tx, id: ConversationId) =>
       (await tx.doc(Workspaces, ROOT_CONVERSATION_ID)).queue.some(
         (item) => item.conversationId === id,
       ),
+    queued: async (tx: Tx) =>
+      (await tx.doc(Workspaces, ROOT_CONVERSATION_ID)).queue.map((item) => item.conversationId),
   })
   const original = watchdog(host)
   const backend = {
@@ -310,6 +317,8 @@ async function fixture(
     },
     ultimate,
     notices,
+    raisedWith,
+    emitted,
     conversation,
     entries,
     tasks,
@@ -432,11 +441,28 @@ it('recovers an ownerless failure without a default and records it without wakin
   await until(async () => (await f.failures(0)).length === 1)
   expect(await f.failures(0)).toMatchObject([{ conversation: chat, title: 'Ordinary chat' }])
   expect(f.notices).toEqual([expect.stringContaining('invalid model configuration')])
+  // The toast is toast-only: the failure event above is the run's one record, so the Inbox lists it once.
+  expect(f.raisedWith).toEqual([{ record: false }])
   expect(await f.entries()).toEqual([])
   expect(await f.entries(chat)).toEqual([])
+  // The report emits one failure event, which is where the Inbox lists the run from.
+  expect(f.emitted).toEqual([
+    {
+      name: 'watchdog.run-failed',
+      data: {
+        conversation: chat,
+        title: 'Ordinary chat',
+        error: 'invalid model configuration',
+        step: 'model request',
+        retried: false,
+        at: 1_000_000,
+      },
+    },
+  ])
   await f.reopen()
   expect(await f.tasks()).toHaveLength(1)
   expect(f.notices).toHaveLength(1)
+  expect(f.emitted).toHaveLength(1)
 })
 
 it('routes an owned child failure only to its parent', async () => {
@@ -1414,6 +1440,59 @@ it('wakes the starter once after quiet, including across restart, and cancels su
   })
   await f.reopen()
   expect(await f.entries(f.ultimate, 'watchdog.quiet')).toHaveLength(1)
+})
+
+it('gives no quiet wake while a submission is queued or landing, and gives one when it clears before the check', async () => {
+  const f = await fixture()
+  const queued = await quietBranch(f, 'Queued branch')
+  const landing = await quietBranch(f, 'Landing branch')
+  const cleared = await quietBranch(f, 'Cleared branch')
+  const setQueue = (items: { conversationId: number; state?: 'queued' | 'landing' }[]) =>
+    f.harness.commit(async (tx) => {
+      const index = await tx.doc(Workspaces, ROOT_CONVERSATION_ID)
+      index.queue = items.map(
+        (item, position) =>
+          ({
+            id: `q${position}`,
+            conversationId: item.conversationId,
+            source: '/repo',
+            state: item.state ?? 'queued',
+            steps: [],
+            tip: 't',
+          }) as never,
+      )
+    }, context)
+  await setQueue([
+    { conversationId: queued, state: 'queued' },
+    { conversationId: landing, state: 'landing' },
+    { conversationId: cleared, state: 'queued' },
+  ])
+  for (const id of [queued, landing, cleared]) await f.submit(id, 'first')
+  await until(async () => {
+    for (const id of [queued, landing, cleared])
+      if (!(await quietTasks(f, id)).some((task) => task.state.status === 'sleeping')) return false
+    return true
+  })
+  // The cleared branch's submission is gone before its quiet check; the other two still wait in the lander queue.
+  await setQueue([
+    { conversationId: queued, state: 'queued' },
+    { conversationId: landing, state: 'landing' },
+  ])
+  f.advance(60_000)
+  await until(async () => {
+    const stale = async (id: ConversationId) =>
+      (await quietTasks(f, id)).some(
+        (task) =>
+          task.state.status === 'sleeping' &&
+          (task.state.checkpoint as { phase?: string } | undefined)?.phase === 'stale',
+      )
+    return (await stale(queued)) && (await stale(landing)) && (await stale(cleared))
+  })
+  const wakes = await f.entries(f.ultimate, 'watchdog.quiet')
+  expect(wakes).toHaveLength(1)
+  expect(wakes[0].data).toMatchObject({
+    text: `#${cleared} is quiet for 1 min. The last input came from the user.`,
+  })
 })
 
 it.each(['Yes', 'dismiss', 'movement'])(

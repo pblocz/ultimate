@@ -292,85 +292,241 @@ function ModelRow({
   )
 }
 
-/** The main conversation's tools as a checklist; `value` null inherits all except subagent. */
+type ToolInfo = { name: string; description: string }
+export type ToolChanges = {
+  tools?: string[] | null
+  deferredTools?: string[]
+  denyTools?: string[]
+  carriedTools?: string[]
+}
+
+/** `list` with `name` added or removed; an added name takes its place in `order`, others stay after. */
+function toggleName(list: string[], name: string, checked: boolean, order: string[]) {
+  if (!checked) return list.filter((entry) => entry !== name)
+  return [
+    ...order.filter((entry) => entry === name || list.includes(entry)),
+    ...list.filter((entry) => !order.includes(entry)),
+  ]
+}
+
+/** The Tools, Deferred tools and Denied tools checklists; `value` null inherits every ordinary tool but `subagent`. */
 export function ToolsField({
   value,
   tools,
+  deferred,
+  deferredTools,
+  denyTools,
+  carriedTools,
   onChange,
 }: {
   value: string[] | null
-  tools: { name: string; description: string }[]
-  onChange: (value: string[] | null) => void
+  tools: ToolInfo[]
+  deferred: ToolInfo[]
+  deferredTools: string[]
+  denyTools: string[]
+  /** Deferred names the tools list holds while `inherit all` is on. */
+  carriedTools: string[]
+  onChange: (change: ToolChanges) => void
 }) {
+  const ordinary = tools.map((tool) => tool.name)
+  const deferredNames = deferred.map((tool) => tool.name)
+  const all = [...tools, ...deferred]
+  const allNames = all.map((tool) => tool.name)
+  const ordinaryNames = new Set(ordinary)
+  const mainNames = new Set(allNames)
   const inherited = tools.filter((tool) => tool.name !== 'subagent').map((tool) => tool.name)
+  const inheritAll = value === null
   const selected = value ?? inherited
-  const known = new Set(tools.map((tool) => tool.name))
-  const unknown = (value ?? []).filter((name) => !known.has(name))
+  const unknownTools = selected.filter((name) => !mainNames.has(name))
+  const unknownDeferred = deferredTools.filter((name) => !deferredNames.includes(name))
+  const unknownDenied = denyTools.filter((name) => !mainNames.has(name))
+  // The Tools rows that draw ticked: ordinary tools the list names and the deny list does not, and unknown names.
+  const selectedCount =
+    selected.filter((name) => ordinaryNames.has(name) && !denyTools.includes(name)).length +
+    unknownTools.length
+  const deferredTicked = (name: string) =>
+    deferredTools.includes(name) || value?.includes(name) || carriedTools.includes(name)
+  const grid =
+    'grid grid-cols-2 gap-x-3 gap-y-0.5 rounded-md border border-border/70 px-2 py-1.5 font-mono text-[11.5px]'
   return (
-    <Field
-      aside={
-        <label className="flex items-center gap-1.5 font-sans text-[11.5px] text-muted-foreground">
-          inherit all
-          <Switch
-            checked={value === null}
-            aria-label="Inherit all tools"
-            onCheckedChange={(inherit) => onChange(inherit ? null : inherited)}
-          />
-        </label>
-      }
-      hint={
-        value === null
-          ? `${inherited.length} of ${tools.length} tools inherited from the main conversation; subagent requires explicit selection.`
-          : `${value.length} of ${tools.length} tools selected. Select subagent explicitly to allow child delegation.`
-      }
-      label="Tools"
-    >
-      <div
-        className={cn(
-          'grid grid-cols-2 gap-x-3 gap-y-0.5 rounded-md border border-border/70 px-2 py-1.5 font-mono text-[11.5px]',
-          value === null && 'opacity-50',
-        )}
+    <>
+      <Field
+        aside={
+          <label className="flex items-center gap-1.5 font-sans text-[11.5px] text-muted-foreground">
+            inherit all
+            <Switch
+              checked={inheritAll}
+              aria-label="Inherit all tools"
+              onCheckedChange={(inherit) => {
+                if (!inherit) {
+                  const restored = carriedTools.reduce(
+                    (list, name) => toggleName(list, name, true, allNames),
+                    inherited,
+                  )
+                  onChange({ tools: restored, carriedTools: [] })
+                  return
+                }
+                // A deferred tool named in the tools list keeps its tick in Deferred tools while inherit all is on.
+                onChange({
+                  tools: null,
+                  carriedTools: selected.filter((name) => deferredNames.includes(name)),
+                })
+              }}
+            />
+          </label>
+        }
+        hint={
+          inheritAll
+            ? 'Inherits every ordinary tool of the main conversation, except the denied ones.'
+            : `${selectedCount} of ${ordinary.length} tools selected. Select subagent explicitly to allow child delegation.`
+        }
+        label="Tools"
       >
-        {tools.map((tool) => (
-          <label
-            className="flex min-w-0 items-center gap-1.5 py-0.5"
-            key={tool.name}
-            title={tool.description}
-          >
-            <input
-              checked={selected.includes(tool.name)}
-              className="size-3 shrink-0 accent-brand"
-              disabled={value === null}
-              onChange={(event) =>
-                value &&
-                onChange(
-                  event.target.checked
-                    ? tools.map((t) => t.name).filter((n) => n === tool.name || value.includes(n))
-                    : value.filter((name) => name !== tool.name),
-                )
-              }
-              type="checkbox"
-            />
-            <span className="truncate">{tool.name}</span>
-          </label>
-        ))}
-        {unknown.map((name) => (
-          <label
-            className="flex min-w-0 items-center gap-1.5 py-0.5 text-error"
-            key={name}
-            title="Not a tool of the main conversation: start refuses this definition"
-          >
-            <input
-              checked
-              className="size-3 shrink-0 accent-error"
-              onChange={() => value && onChange(value.filter((n) => n !== name))}
-              type="checkbox"
-            />
-            <span className="truncate">{name}</span>
-          </label>
-        ))}
-      </div>
-    </Field>
+        {inheritAll ? null : (
+          <div className={grid}>
+            {tools.map((tool) => (
+              <label
+                className="flex min-w-0 items-center gap-1.5 py-0.5"
+                key={tool.name}
+                title={tool.description}
+              >
+                <input
+                  checked={selected.includes(tool.name) && !denyTools.includes(tool.name)}
+                  className="size-3 shrink-0 accent-brand"
+                  onChange={(event) =>
+                    onChange({
+                      tools: toggleName(selected, tool.name, event.target.checked, ordinary),
+                      ...(denyTools.includes(tool.name)
+                        ? { denyTools: denyTools.filter((name) => name !== tool.name) }
+                        : {}),
+                    })
+                  }
+                  type="checkbox"
+                />
+                <span className="truncate">{tool.name}</span>
+              </label>
+            ))}
+            {unknownTools.map((name) => (
+              <label
+                className="flex min-w-0 items-center gap-1.5 py-0.5 text-error"
+                key={name}
+                title="Not a tool of the main conversation: start refuses this definition"
+              >
+                <input
+                  checked
+                  className="size-3 shrink-0 accent-error"
+                  onChange={() => onChange({ tools: selected.filter((n) => n !== name) })}
+                  type="checkbox"
+                />
+                <span className="truncate">{name}</span>
+              </label>
+            ))}
+          </div>
+        )}
+      </Field>
+      <Field
+        hint={
+          inheritAll
+            ? "A deferred tool loads only when the definition names it. Without a tools list, an overlay's addTools can load one too."
+            : 'A deferred tool loads only when the definition names it. With a tools list, a name here is offered as if the list named it.'
+        }
+        label="Deferred tools"
+      >
+        <div className={grid}>
+          {deferred.map((tool) => (
+            <label
+              className="flex min-w-0 items-center gap-1.5 py-0.5"
+              key={tool.name}
+              title={tool.description}
+            >
+              <input
+                checked={deferredTicked(tool.name)}
+                className="size-3 shrink-0 accent-brand"
+                onChange={(event) =>
+                  onChange(
+                    event.target.checked
+                      ? {
+                          deferredTools: toggleName(deferredTools, tool.name, true, deferredNames),
+                        }
+                      : {
+                          deferredTools: deferredTools.filter((name) => name !== tool.name),
+                          ...(value?.includes(tool.name)
+                            ? { tools: value.filter((name) => name !== tool.name) }
+                            : {}),
+                          carriedTools: carriedTools.filter((name) => name !== tool.name),
+                        },
+                  )
+                }
+                type="checkbox"
+              />
+              <span className="truncate">{tool.name}</span>
+            </label>
+          ))}
+          {unknownDeferred.map((name) => (
+            <label
+              className="flex min-w-0 items-center gap-1.5 py-0.5 text-error"
+              key={name}
+              title="Not a deferred tool of the main conversation: the definition loads nothing for it"
+            >
+              <input
+                checked
+                className="size-3 shrink-0 accent-error"
+                onChange={() =>
+                  onChange({ deferredTools: deferredTools.filter((entry) => entry !== name) })
+                }
+                type="checkbox"
+              />
+              <span className="truncate">{name}</span>
+            </label>
+          ))}
+        </div>
+      </Field>
+      {inheritAll && (
+        <Field
+          hint="Removed from the tools list or from the inherited tools. Unknown names are ignored."
+          label="Denied tools"
+        >
+          <div className={grid}>
+            {all.map((tool) => (
+              <label
+                className="flex min-w-0 items-center gap-1.5 py-0.5"
+                key={tool.name}
+                title={tool.description}
+              >
+                <input
+                  checked={denyTools.includes(tool.name)}
+                  className="size-3 shrink-0 accent-brand"
+                  onChange={(event) =>
+                    onChange({
+                      denyTools: toggleName(denyTools, tool.name, event.target.checked, allNames),
+                    })
+                  }
+                  type="checkbox"
+                />
+                <span className="truncate">{tool.name}</span>
+              </label>
+            ))}
+            {unknownDenied.map((name) => (
+              <label
+                className="flex min-w-0 items-center gap-1.5 py-0.5 text-error"
+                key={name}
+                title="Not a tool of the main conversation: the deny entry is ignored"
+              >
+                <input
+                  checked
+                  className="size-3 shrink-0 accent-error"
+                  onChange={() =>
+                    onChange({ denyTools: denyTools.filter((entry) => entry !== name) })
+                  }
+                  type="checkbox"
+                />
+                <span className="truncate">{name}</span>
+              </label>
+            ))}
+          </div>
+        </Field>
+      )}
+    </>
   )
 }
 

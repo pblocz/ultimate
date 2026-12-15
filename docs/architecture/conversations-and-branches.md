@@ -4,12 +4,12 @@ A conversation keeps its own history. A branch starts a new conversation from a 
 
 ## Who owns each part
 
-| Part               | Responsibility                                                                                                                         |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `lineage`          | Starts the branch, forks the source into it, applies its isolation, and keeps the project memory in conversation 1.                    |
-| `coding-workflow`  | Keeps the coding agents, skills and prompt rules, and the branch rows, Branch mode and lander UI of the coding flow.                   |
-| `workspaces`       | Supplies Git worktree isolation and integrates submitted changes into the target repository.                                           |
-| `supercoordinator` | Can name the standing coordinator as the starter. The starter receives updates but does not define whether a conversation is a branch. |
+| Part               | Responsibility                                                                                                                                                               |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lineage`          | Starts the branch, forks the source into it, applies its isolation, keeps the project memory in conversation 1, and draws the project tree, branch rows and Branch mode.     |
+| `coding-workflow`  | Keeps the coding agents, skills and prompt rules of the coding flow.                                                                                                         |
+| `workspaces`       | Supplies Git worktree isolation, integrates submitted changes into the target repository, and draws the lander row, the Landed fold and the landing mark.                    |
+| `supercoordinator` | Names the standing coordinator as the starter and owns its row and `messages.workflow`. The starter receives updates but does not define whether a conversation is a branch. |
 
 ## How a branch starts
 

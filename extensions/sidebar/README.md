@@ -1,12 +1,12 @@
 The Agent surface's sidebar: the ordinary conversation list with **New conversation**, the chats pinned above it, and the
-points that let other extensions add sections to the sidebar. It depends only on core extensions. The optional coding
-workflow's project tree is a separate section of the `sidebar` slot (`extensions/coding-workflow/README.md`); its tree
+points that let other extensions add sections to the sidebar. It depends only on core extensions. The optional
+lineage extension's project tree is a separate section of the `sidebar` slot (`extensions/lineage/README.md`); its tree
 draws the `sidebar.top` slot that the pinned chats use.
 
 ## Ordinary conversations
 
 The list (`OrdinaryConversations`, `ordinary.tsx`) is the last section of the sidebar, under the other sections: the
-coding workflow's project tree stretches above it. It shows the conversations that
+lineage project tree stretches above it. It shows the conversations that
 the user created as chats (`isChat`, `chats.ts`): the shared create operation marks them with the `chat` label, and a
 chat has no parent and is not a branch. Branches, subagents, threads, standing agents and internal records do not
 show here. The latest activity (input or answer) comes first; empty new chats sort by their creation order.
@@ -42,10 +42,10 @@ server facet (`server.ts`, `reloadOnSettings = true`) exposes `config` (`ConfigA
 A chat the user returns to stays at the top of the sidebar until they unpin it. `Pin to top` in its `…` menu pins it
 and `Unpin` releases it; both go through `pinToggle` (`chats.ts`).
 
-The group (`PinnedConversations`, `pinned.tsx`) draws in the coding workflow's tree, between the automations section and
+The group (`PinnedConversations`, `pinned.tsx`) draws in the lineage tree, between the automations section and
 **In flight**, and draws nothing while no chat is pinned. A pinned id whose conversation is gone, or is no longer an
 ordinary chat (a branch, a subagent, a thread), is skipped and stays in the list as an unused pin. Several pinned
-chats show the newest pin first. With the coding workflow disabled the group has no place to draw and stays hidden.
+chats show the newest pin first. With lineage disabled the group has no place to draw and stays hidden.
 
 A pinned row copies the In flight branch row: the pin glyph, the state dot and the title, then its label tag, its state
 word and the age. It always says where the chat stands, `idle` included, and its dot turns amber for an answer the user
@@ -58,7 +58,7 @@ and no settings key holds them.
 ## A folding section
 
 `section.tsx` is the sidebar's shared collapsible section: a quiet mono heading with a count bubble, and its rows. The
-coding workflow's In flight and Landed sections use it too (`@ultimate/ext/sidebar/section.tsx`).
+lineage tree's In flight section and workspaces' Landed fold use it too (`@ultimate/ext/sidebar/section.tsx`).
 
 ## Where a page opens
 

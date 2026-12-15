@@ -10,6 +10,9 @@ This optional extension supplies the standing coordinator. Its default standing 
 - The `supercoordinator.binding` document, which keeps the last bound conversation ID.
 - The passive branch question notes: a reactor and the `board.notice` task (`questions.ts`, `notice.ts`).
 - The `lineage.branch-starter` provider, which links a branch started without a starter to @ultimate.
+- The `messages.workflow` provider: @ultimate is the primary conversation, sees every user question with the settle
+  hint, settles one for the user, and gets the agent instructions with the branch lines.
+- `lineage.ultimate-row`, the web point of @ultimate's row in the lineage project tree.
 - The desktop wordmark, **Talk to @ultimate** (`subagents.ultimate`, `mod+0`), and **Debug with @ultimate** (`ErrorReport`).
 - The count of questions for the **Views** button on a phone.
 

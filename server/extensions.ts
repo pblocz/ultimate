@@ -66,7 +66,15 @@ export type ExtensionHost = Pick<
   | 'restart'
 > & {
   access: Pick<Access, 'allow'>
-  notice(message: string, options?: { untilSecretSet?: string }): void
+  /**
+   * Show a notice. The host records it as one `ultimate.notice` event, which the Inbox lists, unless `record` is false:
+   * a notice the caller also reports as an item of its own. `untilSecretSet` hides it from diagnostics once that secret
+   * exists.
+   */
+  notice(
+    message: string,
+    options?: { untilSecretSet?: string; record?: boolean; level?: 'info' | 'warning' | 'error' },
+  ): void
   /**
    * Provide the service of `api`. Facet scope only: staged until the facet installs, replaced on reload, kept when a
    * reload fails, and removed when the facet is disabled, removed or closed.
@@ -187,7 +195,11 @@ export async function loadExtensions(
     | 'watchWebEndpoint'
   >,
   watch: Watch,
-  notice: (message: string) => void = () => {},
+  /** Report a notice: the extension manager's own, or a facet's, whose name it carries. */
+  notice: (
+    message: string,
+    options?: { extension?: string; record?: boolean; level?: 'info' | 'warning' | 'error' },
+  ) => void = () => {},
   /** Bring the web bundle up to date with the settings just applied. */
   rebuildWeb: () => Promise<void> = async () => {},
   /** Receive the manager's list before the first load, for the server's Vite and the web channel. */
@@ -240,8 +252,17 @@ export async function loadExtensions(
   let open = false
   let ready = false
   /** Each facet's distinct notice messages, and whether each is recorded as an event yet. */
-  type FacetNotice = { recorded: boolean; untilSecretSet?: string }
+  type FacetNotice = {
+    recorded: boolean
+    untilSecretSet?: string
+    level?: 'info' | 'warning' | 'error'
+  }
   const facetNotices = new Map<ExtensionHost, Map<string, FacetNotice>>()
+  /** Notices of a facet that was disposed before storage opened: kept for `opened()`, which the facet cannot be. */
+  const carriedNotices: { name: string; message: string; level?: 'info' | 'warning' | 'error' }[] =
+    []
+  /** Each facet's extension name, from the moment it has one: a facet that fails during setup never enters `facetHosts`. */
+  const facetNames = new WeakMap<ExtensionHost, string>()
   let closed = false
   const extensionOf = (facetHost: ExtensionHost) =>
     [...facetHosts].find(([, current]) => current === facetHost)?.[0]
@@ -496,6 +517,15 @@ export async function loadExtensions(
       }
     }
     facetCleanups.delete(facetHost)
+    // A notice raised by a facet that then failed would otherwise go with it: the manager keeps it until storage opens.
+    const disposed = facetNames.get(facetHost) ?? extensionOf(facetHost)
+    for (const [message, item] of facetNotices.get(facetHost) ?? [])
+      if (!item.recorded && disposed !== undefined)
+        carriedNotices.push({
+          name: disposed,
+          message,
+          ...(item.level ? { level: item.level } : {}),
+        })
     facetNotices.delete(facetHost)
   }
   const scope = (name: string): ExtensionHost => {
@@ -516,11 +546,14 @@ export async function loadExtensions(
         const messages = facetNotices.get(facetHost)
         // Pending facet work can finish after reload or shutdown; it must not revive a disposed facet's notices.
         if (!messages) return
-        if (!messages.has(message)) {
+        // A toast-only notice keeps no place: a later recordable notice with that text still records.
+        if (options?.record !== false && !messages.has(message)) {
+          // Recorded now when storage is open, else by `opened()`.
           messages.set(message, { recorded: open, ...options })
-          if (open) log.notice(name, message)
+          if (open) log.notice(name, message, options?.level)
         }
-        notice(message)
+        // The facet's own notice is recorded above under its name, so the host's path is the toast alone.
+        notice(message, { record: false, ...(options?.level ? { level: options.level } : {}) })
         void Promise.resolve(changed()).catch((error: unknown) =>
           console.error('Publishing extension changes failed:', error),
         )
@@ -610,6 +643,7 @@ export async function loadExtensions(
         stops.add(reactor.stop)
       },
     } satisfies ExtensionHost
+    facetNames.set(facetHost, name)
     provided.set(facetHost, new Map())
     subscriptions.set(facetHost, stops)
     facetOpeners.set(facetHost, new Set())
@@ -1350,18 +1384,21 @@ export async function loadExtensions(
       const generation = activation
       processOpenState = undefined
       processReadyState = undefined
-      for (const [name, facetHost] of facetHosts) {
-        openState(facetHost, generation)
-        for (const [message, item] of facetNotices.get(facetHost) ?? [])
-          if (!item.recorded) {
-            log.notice(name, message)
-            item.recorded = true
-          }
-      }
+      for (const [, facetHost] of facetHosts) openState(facetHost, generation)
       await Promise.all([
         ...[...facetHosts.values()].map((facetHost) => runFacetOpeners(facetHost, generation)),
         runProcessOpeners(generation),
       ])
+      // A notice raised while the facets loaded goes into the log once the reactors know where this run starts, also
+      // one whose facet was disposed meanwhile.
+      for (const [name, facetHost] of facetHosts)
+        for (const [message, item] of facetNotices.get(facetHost) ?? [])
+          if (!item.recorded) {
+            log.notice(name, message, item.level)
+            item.recorded = true
+          }
+      for (const { name, message, level } of carriedNotices.splice(0))
+        log.notice(name, message, level)
     },
     /** Open public readiness after the backend is admitted; callbacks may use its mutation port. */
     async ready() {

@@ -54,18 +54,25 @@ The seven kinds are the first providers of their own contracts. The engine uses 
 
 ## Extend it: a provider
 
-Register a kind through the service in `api.ts`, from `onOpen`, so a reload registers it again. The returned function removes the registration.
+Register a kind through the service in `api.ts` from `onOpen`, and call the returned function in `onClose`. The registry outlives a reload of this extension. The cleanup permits the next load to register the kind again with the new provider. Without cleanup the old provider stays registered, and the next registration throws. A harness release empties the registry, and each extension registers its kinds again in `onOpen`. The six built-in kind names (`schedule`, `event`, `rate`, `wake`, `conversation`, `script`) are reserved for this extension in their groups: its open replaces any provider of the same group registered under them, and another extension must use other names.
 
 ```ts
-host.need(AutomationsApi).registerTrigger('webhook', {
-  label: 'From a webhook',
-  help: 'Fires when the webhook answers.',
-  fields: [{ name: 'path', label: 'Path', control: 'text', required: true }],
-  check: (args) => ({ path: String(args.path) }),
-  describe: (args) => `from the webhook at ${String(args.path)}`,
-  next: (args, after) => after + 60_000, // omit for a trigger that waits on a source
-  matches: (args, event) => event.name === 'my.thing', // omit for a clock
-  verify: async (args) => {}, // optional checks that need the host
+let remove: (() => void) | undefined
+host.onOpen(async () => {
+  remove = host.need(AutomationsApi).registerTrigger('webhook', {
+    label: 'From a webhook',
+    help: 'Fires when the webhook answers.',
+    fields: [{ name: 'path', label: 'Path', control: 'text', required: true }],
+    check: (args) => ({ path: String(args.path) }),
+    describe: (args) => `from the webhook at ${String(args.path)}`,
+    next: (args, after) => after + 60_000, // omit for a trigger that waits on a source
+    matches: (args, event) => event.name === 'my.thing', // omit for a clock
+    verify: async (args) => {}, // optional checks that need the host
+  })
+})
+host.onClose(async () => {
+  remove?.()
+  remove = undefined
 })
 ```
 

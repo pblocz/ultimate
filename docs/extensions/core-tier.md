@@ -3,11 +3,12 @@
 Part of the [extension guide](../../extensions/README.md).
 
 The core tier is the fixed heart of Ultimate that every other extension may rely on. An extension joins it with one
-line in its `api.ts`, `export const tier = 'core'` (`coreTier` in `shared/extension-api.ts`); nothing in `server/`
-names them. A user or project folder is core only when it replaces a core built-in of the same name. Discovery reads
-the line: a core-tier extension stays enabled whatever `extensions.disable` says (the
-ignored entry becomes an extension diagnostic), and `ExtensionInfo.core` marks it, so the Extensions section of Settings
-shows it as
+line in its `api.ts`, `export const tier = 'core'`; the line may end with a semicolon (`export const tier = 'core';`),
+which Stryker's printer adds when it reprints a mutated `api.ts`. `coreTier` in `shared/extension-api.ts` reads it;
+nothing in `server/` names the extensions. A user or project folder is core only when it replaces a core built-in of
+the same name. Discovery reads the line: a core-tier extension stays enabled whatever `extensions.disable` says (the
+ignored entry becomes an extension diagnostic), and `ExtensionInfo.core` marks it, so the Extensions section of
+Settings shows it as
 `core` with a locked switch. Being always on, a core-tier service is there for every extension: consumers `need` it.
 `want` is for optional extensions' services and for extension points, which another extension fills. An optional
 extension can still be a required provider for another optional extension. If the provider is disabled and its
@@ -15,7 +16,7 @@ dependent stays enabled, the host reports the missing provider. It does not enab
 provider automatically. `test/e2e/disable-each.test.ts` checks both cases.
 
 Today's core tier: agent, prompt, coding-tools, conversations, models, documents, notices, secrets, settings,
-extensions, theme, subagents, messages, onboarding (the first run), and sidebar.
+extensions, theme, subagents, messages, and sidebar.
 
 `settings` is the page: one full-screen surface that collects configuration, and nothing else. It is core because a
 person reaches every setting there, and because it imports no extension: each section arrives through its
@@ -38,28 +39,32 @@ extension depending on an optional one. The core layers, lowest first, each depe
 6. extensions and agent. Extensions is the extension list and the project decision, and registers no tool: it is UI over
    settings and project trust. It imports `settings` (the section point) and `secrets` (the secret list and the panel it
    opens).
-7. onboarding and sidebar. Onboarding is the first run: it depends only on models and subagents, and registers no tool.
-   The sidebar is the ordinary conversation list and the sidebar's points; `coding-workflow` adds the project tree, and
+7. sidebar: the ordinary conversation list and the sidebar's points. `lineage` adds the project tree, and
    `supercoordinator` adds the title-bar shortcut.
 
 Where a lower extension needs something a higher one knows, it declares the contract and the higher one fills it:
-server extension points (`conversations.release` from conversations, `workspaces.branches` from workspaces,
+server extension points (`conversations.release` from conversations, `lineage.branch-work` from lineage,
 `messages.workflow` and `messages.posted` from messages, `subagents.workflow` and `subagents.child-operations` from
-subagents), web points (`conversations.phase`, `messages.answers`, `lineage.memory-header`, `workspaces.review`,
-`subagents.child-badge`, `subagents.child-result`, `messages.agent-name`, `extensions.extension-details`,
-`coding-tools.file-preview`, `sidebar.unlisted`), or durable events (`workspaces.landed`, `models.login-changed`). Optional extensions plug into the
-core the same way: questions and `coding-workflow` provide points and react to events; the core never imports them. A
+subagents), web points (`conversations.phase`, `messages.answers`, `lineage.memory-header`, `lineage.ultimate-row`,
+`lineage.lander-row`, `lineage.branch-row`, `workspaces.review`, `subagents.child-badge`, `subagents.child-result`,
+`messages.agent-name`, `extensions.extension-details`, `coding-tools.file-preview`, `sidebar.unlisted`), or durable events (`workspaces.landed`, `models.login-changed`). Optional extensions plug into the
+core the same way: questions, `lineage`, `workspaces` and `supercoordinator` provide points and react to events; the core never imports them. A
 web point is `definePoint` in the owner's `ui.tsx`, rendered with `<Provided>` and filled by `provides` in another
 facet (see [Web points](contracts.md#web-points)). The Settings page combines every provider of `settings.section` with
 `<AllProvided>`, so `models`, `subagents` and `extensions` each add their section without the page importing them.
 
-`workspaces` and `lineage` are optional and stay enabled by default in the full checkout. `coding-workflow` requires
-`lineage` and wants `workspaces`; `lineage` names no coding extension and asks the shared
+`workspaces`, `lineage` and `supercoordinator` are optional and stay enabled by default in the full checkout.
+`coding-workflow` has no extension dependency; `lineage` names no coding extension and asks the shared
 `ultimate.persona-application` point for a checkout. Branching is an agent strategy and isolation a development
 strategy, so neither loads only for a worktree: without `workspaces`, a branch runs in the shared folder. Core requires
-none of them.
+none of them. `workspaces` fills `lineage.branch-work` and `lineage.branch-row`; `supercoordinator` fills
+`lineage.ultimate-row` and `messages.workflow`; `watchdog` reads `lineage` only.
 
 `workspaces` implements the shared `ultimate.persona-application` point for ordinary chats, children and branch starts
 (`branch-start`, applied by `lineage` in its forking transaction). It also implements
 `subagents.child-operations` for the legacy child tool routes. Neither caller imports `workspaces`. The points are direct
 calls through the extension API table, not durable events.
+
+`onboarding` is optional and on by default: it supplies the first-run UI (Get ready) and no extension relies on it, so
+a machine can run without it. The extension controls stay in core-tier `extensions`, which turns it back on from the
+Extensions section or with `extensions.enable`.

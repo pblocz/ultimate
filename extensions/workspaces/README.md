@@ -148,6 +148,23 @@ unlanded branch history, including after explicit discard.
 changes; `disk` measures the worktrees directory with `du`, and on btrfs also the real size with shared blocks counted
 once (`btrfs filesystem du`). Measuring takes seconds, so one runs at a time and its result is reused for a minute.
 
+## UI and points
+
+The extension owns the lander UI and the worktree state of branch rows. Its web facet provides:
+
+- `lineage.lander-row`: a lander's row with its state, queue count, when it last landed and its Landed fold, the
+  landings of that lander grouped by feature with their commits summed, the DiffsHub compare links and `+N more`.
+- `lineage.branch-row`: the worktree state of branch rows: the isolated `#id` badge, the commits and edits line, the
+  `submitted` or `landing` state, the pending-work check, and the Workspace details and Review changes menu items.
+- `ultimate.landingMark`: the phone's landing mark (`landing`, `landed` or none), stored as seen in
+  `ext.workspaces.landingSeen`. `ext.coding-workflow.landingSeen` is not migrated.
+- `AgentName`, `ProjectLabel`, `subagents.child-badge` and `subagents.child-result`.
+
+The server facet fills `lineage.branch-work` with `submitting` and `queued` (the lander queue conversation ids), so
+`lineage` answers `working` and `queued` for the watchdog. The lander reads the starter from `Started.by` in `messages`,
+so a recorded starter wakes on its landing without `lineage`; without `lineage` a landing writes no note and updates no
+memory.
+
 ## Lander
 
 The lander is the only way to a project's target branch, and it is code: no model runs in it. Each submission and its

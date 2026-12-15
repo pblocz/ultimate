@@ -33,7 +33,7 @@ import type { ActionContext } from '@ultimate/server/actions.ts'
 import { Metadata } from '@ultimate/server/metadata.ts'
 import { emit } from '@ultimate/server/events.ts'
 import messagesExtension, { actions } from '../server.ts'
-import codingWorkflow from '@ultimate/ext/coding-workflow/server.ts'
+import { messagesWorkflow } from '@ultimate/ext/supercoordinator/server.ts'
 import codemode from '@ultimate/ext/codemode/server.ts'
 import { subscribeToBranchQuestions } from '@ultimate/ext/supercoordinator/questions.ts'
 import { notice } from '@ultimate/ext/supercoordinator/notice.ts'
@@ -47,7 +47,7 @@ import { askUserTool } from '../ask-user.ts'
 import { checkQuestions } from '../questions.ts'
 import { UserInputEvent } from '@ultimate/shared/events.ts'
 import type { MessagesPostedService, MessagesService } from '../api.ts'
-import { MessagesPosted } from '../api.ts'
+import { MessagesPosted, MessagesWorkflow } from '../api.ts'
 import type { Question } from '../refs.ts'
 import { BranchReceipts, forkBranch, startBranch } from '@ultimate/ext/lineage/server.ts'
 import type { BranchInput } from '@ultimate/ext/lineage/server.ts'
@@ -212,7 +212,7 @@ async function fixture(
       },
     })
   }
-  const workflowBackend = workflow ? codingWorkflow(host) : undefined
+  if (workflow) host.implement(MessagesWorkflow, messagesWorkflow(host))
   if (subscriber) {
     subscribeToBranchQuestions(host)
     prepared.registry.install(
@@ -257,7 +257,6 @@ async function fixture(
     }
   }
   backend = gateTools(backend)
-  if (workflowBackend) prepared.registry.install(gateTools(workflowBackend))
   if (withCodemode) prepared.registry.install(codemode(host))
   // The two tools a branch needs come from lineage: `branch` starts one, `conclude` ends it. Its service is the stub
   // above, so these files check the messages beside a branch, not the branch start.
@@ -612,7 +611,7 @@ it('delivers numeric and named messages without a workflow or primary privilege'
 })
 const userRule = 'Every conversation except a subagent can use ask_user and report_user.'
 it.each([true, false])(
-  'states who can reach the user in the messages section, with coding-workflow: %s',
+  'states who can reach the user in the messages section, with the standing coordinator: %s',
   async (workflow) => {
     const f = await fixture(undefined, undefined, workflow)
     await (await f.recipient.submit({ type: 'input', content: 'Hello' }, context)).wait(context)
@@ -647,7 +646,7 @@ it('lets a conversation report to the user but not settle questions when the wor
         conversationId: 1,
       },
     ),
-  ).rejects.toThrow('The coding workflow is not available')
+  ).rejects.toThrow('The standing coordinator is not available')
   expect((await f.log())!.messages).toHaveLength(1)
 })
 it('keeps child messages restricted to their parent without a workflow', async () => {

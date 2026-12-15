@@ -15,7 +15,8 @@ import messagesExtension, {
   gist,
 } from '../extensions/messages/server.ts'
 import { MessagesApi, Started } from '../extensions/messages/api.ts'
-import codingWorkflow from '../extensions/coding-workflow/server.ts'
+import { MessagesWorkflow } from '../extensions/messages/api.ts'
+import { messagesWorkflow } from '../extensions/supercoordinator/server.ts'
 import { Messages } from '../extensions/messages/api.ts'
 import type { Question } from '../extensions/messages/api.ts'
 import { checkQuestions } from '../extensions/messages/questions.ts'
@@ -112,7 +113,7 @@ async function fixture(coding = true, questions = true) {
   services.set('workspaces', { doc: Workspaces })
   services.set('conversations', { concludedIn: async () => new Set() })
   prepared.registry.install(messagesExtension(host))
-  if (coding) prepared.registry.install(codingWorkflow(host))
+  if (coding) host.implement(MessagesWorkflow, messagesWorkflow(host))
   if (questions) prepared.registry.install(questionsExtension(host))
   const observed: string[] = []
   /** Runs with each input the agent reads, as an agent's tool calls would during its turn. */

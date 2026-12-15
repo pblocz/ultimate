@@ -3,8 +3,6 @@
  * Other extensions create, look up, land and discard a conversation's worktree through this service, and register gates
  * that decide each submission before it lands.
  */
-import type { Context } from '@earendil-works/chord/context'
-import type { ConversationId, Tx } from '@earendil-works/pi-durable'
 import { defineApi } from '@ultimate/shared/extension-api.ts'
 import type { git } from 'ultimate-project-git-support/run'
 import type { Workspaces, workspaces } from './workspaces.ts'
@@ -78,13 +76,3 @@ export {
 } from './refs.ts'
 export type { LandedData } from './refs.ts'
 export type { Landing } from './types.ts'
-export type BranchesService = {
-  /** The conversation that started branch `id`, which hears that its submission landed. */
-  starter(id: ConversationId, ctx: Context): Promise<number | undefined>
-  /** Inside `tx`: whether branch `id` has work of its own that will wake it. */
-  working(tx: Tx, id: ConversationId): Promise<boolean>
-  /** Inside `tx`: whether a submission is queued, landing or reporting for `id`. */
-  submitting(tx: Tx, id: ConversationId): Promise<boolean>
-}
-/** What a landing asks about the branch it landed; messages provides it. `want` it. */
-export const Branches = defineApi<BranchesService>()('workspaces.branches')

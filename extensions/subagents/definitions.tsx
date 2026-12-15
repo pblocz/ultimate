@@ -11,9 +11,9 @@ import {
   useAction,
   useDialog,
   useEvent,
-  useExtensionUiState,
   useModels,
   useSystem,
+  useUiState,
   useUltimate,
 } from '@/sdk'
 import { FamilyLabel, refreshFamilies, useFamilies } from '@ultimate/ext/models/ui.tsx'
@@ -45,7 +45,9 @@ import type { DefinitionFields, Discovery, ModelRef, Scope, Shown, Source } from
  * `subagents:definition-closed { name }` once the dialog closes.
  */
 export const definitionDialog = 'subagents.definition'
-const shownKey = 'definition'
+// Explicitly names the extension: the Agents panel renders under the Settings page's extension context, and the overlay
+// dialog under this extension's.
+const shownKey = 'ext.subagents.definition'
 
 export const sourceLabel: Record<Source, string> = {
   builtin: 'built-in',
@@ -53,10 +55,12 @@ export const sourceLabel: Record<Source, string> = {
   project: 'project',
 }
 export const parseError = (error: string) => error.replace(/^Error: /, '')
+const useShown = () => useUiState<string>(shownKey, '')
+
 /** Opens the config dialog on a definition, or on a new one with `''`. */
 export function useOpenDefinition() {
   const { open } = useUltimate()
-  const [, setShown] = useExtensionUiState(shownKey, '')
+  const [, setShown] = useShown()
   return (name: string) => {
     setShown(name)
     open(definitionDialog)
@@ -64,13 +68,23 @@ export function useOpenDefinition() {
 }
 
 /** The frontmatter a save writes for a definition as `draft` has it. */
-const fieldsOf = (draft: Draft): DefinitionFields => ({
+const fieldsOf = (draft: Draft, initial: Draft): DefinitionFields => ({
   description: draft.description,
   ...(draft.model ? { model: `${draft.model.provider}/${draft.model.modelId}` } : {}),
   ...(draft.thinking ? { thinking: draft.thinking } : {}),
   ...(!draft.model && draft.family ? { family: draft.family } : {}),
   ...(draft.tools ? { tools: draft.tools } : {}),
-  ...(draft.denyTools.length ? { denyTools: draft.denyTools } : {}),
+  // A list the file had is sent as it now stands, so unticking its last entry clears it; a list it never had stays
+  // out of the file, and an omitted field keeps what discovery read. A deferred name the tools list holds stays
+  // loaded while `inherit all` is on.
+  ...(draft.deferredTools.length > 0 ||
+  draft.carriedTools.length > 0 ||
+  initial.deferredTools.length > 0
+    ? { deferredTools: [...new Set([...draft.deferredTools, ...draft.carriedTools])] }
+    : {}),
+  ...(draft.denyTools.length > 0 || initial.denyTools.length > 0
+    ? { denyTools: draft.denyTools }
+    : {}),
   skills: draft.skills,
   resident: draft.resident,
   ...(draft.isolate === 'worktree' ? { isolate: 'worktree' as const } : {}),
@@ -98,11 +112,12 @@ export async function moveDefinition(name: string, family: string, discovery: Di
         ? 'project'
         : 'user'
       : shown.source)
-  const draft = { ...draftOf(shown.definition), family, model: null }
+  const initial = draftOf(shown.definition)
+  const draft = { ...initial, family, model: null }
   await api.action(SaveDefinitionAction, {
     name,
     scope,
-    frontmatter: fieldsOf(draft),
+    frontmatter: fieldsOf(draft, initial),
     instructions: draft.instructions,
     overlay: true,
   })
@@ -113,7 +128,7 @@ export async function moveDefinition(name: string, family: string, discovery: Di
 /** The config dialog, mounted in the overlay so other extensions can open it too. */
 export function DefinitionDialog() {
   const [open, setOpen] = useDialog(definitionDialog)
-  const [shown, setShown] = useExtensionUiState(shownKey, '')
+  const [shown, setShown] = useShown()
   const show = useOpenDefinition()
   useEvent('subagents:open-definition', (data) => {
     const name = (data as { name?: unknown } | undefined)?.name
@@ -185,8 +200,11 @@ interface Draft {
   /** The family it names; unused while it pins `model`. */
   family: string | null
   tools: string[] | null
-  /** Kept as read: the form has no control for it, and a save must not drop it. */
+  deferredTools: string[]
+  /** The hidden list stays in the draft while `inherit all` is off, so a save keeps it. */
   denyTools: string[]
+  /** Deferred names the tools list holds while `inherit all` is on. */
+  carriedTools: string[]
   skills: string[] | null
   resident: boolean
   isolate: 'none' | 'worktree'
@@ -201,7 +219,9 @@ const draftOf = (definition?: Shown['definition'], name = ''): Draft => ({
   thinking: definition?.thinking ?? null,
   family: definition?.family ?? null,
   tools: definition?.tools ?? null,
-  denyTools: definition?.denyTools ?? [],
+  deferredTools: [...(definition?.deferredTools ?? [])],
+  denyTools: [...(definition?.denyTools ?? [])],
+  carriedTools: [],
   skills: definition?.skills ?? null,
   resident: definition?.resident ?? false,
   isolate: definition?.isolate ?? 'none',
@@ -299,7 +319,7 @@ function Form({
         name: draft.name,
         scope,
         ...(creating ? { create: true } : {}),
-        frontmatter: fieldsOf(draft),
+        frontmatter: fieldsOf(draft, initial),
         instructions: draft.instructions,
       })
       await refreshFamilies()
@@ -506,7 +526,11 @@ function Form({
             />
           </Field>
           <ToolsField
-            onChange={(tools) => set({ tools })}
+            carriedTools={draft.carriedTools}
+            deferred={discovery.main.deferredTools}
+            deferredTools={draft.deferredTools}
+            denyTools={draft.denyTools}
+            onChange={(change) => set(change)}
             tools={discovery.main.tools}
             value={draft.tools}
           />

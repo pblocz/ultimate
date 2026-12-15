@@ -72,6 +72,13 @@ export type LineageService = {
    * the summary model, created once per `submission` however many calls name it.
    */
   landingMemory: (input: LandingMemory, tx: Tx) => Promise<void>
+  /**
+   * Inside `tx`: whether conversation `id` works: a live run, queued input, a pending subagent reporter, a waking
+   * `notify` task, a busy subagent, or a submission the lander holds (`lineage.branch-work`).
+   */
+  working: (tx: Tx, id: ConversationId) => Promise<boolean>
+  /** Inside `tx`: the conversations with a submission in the lander queue; empty without a provider of `BranchWork`. */
+  queued: (tx: Tx) => Promise<number[]>
 }
 export { BranchStarted, Branched, BranchQuestionAsked, BranchQuestionResolved } from './refs.ts'
 
@@ -164,6 +171,18 @@ export type BranchStarterService = {
 }
 /** Name the starter of a branch started without one; `supercoordinator` provides it. `want` it: it is optional. */
 export const BranchStarter = defineApi<BranchStarterService>()('lineage.branch-starter')
+
+export type BranchWorkService = {
+  /** Inside `tx`: whether conversation `id` has a submission that is queued, landing or reporting. */
+  submitting(tx: Tx, id: ConversationId): Promise<boolean>
+  /** Inside `tx`: the conversations with a submission in the lander queue, in queue order. */
+  queued(tx: Tx): Promise<number[]>
+}
+/**
+ * What a branch's checkout adds to its facts: a submission the lander holds. `workspaces` provides it. `want` it: it is
+ * optional.
+ */
+export const BranchWork = defineApi<BranchWorkService>()('lineage.branch-work')
 
 /** Branches, their starts and notes. Use `need` when required, `want` when optional. */
 export const LineageApi = defineApi<LineageService>()('lineage')

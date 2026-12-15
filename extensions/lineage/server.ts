@@ -38,6 +38,7 @@ import {
   BranchSettingsDoc,
   BranchSettings,
   BranchStarter,
+  BranchWork,
   Branched,
   LineageApi,
 } from './api.ts'
@@ -60,6 +61,7 @@ import {
 } from './branch.ts'
 import { concludeTool } from './conclude.ts'
 import { posted } from './posted.ts'
+import { working } from './work.ts'
 import { actions as branchActions, userActions as branchUserActions } from './start.ts'
 import { parseSettings, recordSettings, settingsService } from './settings.ts'
 import type { Settings } from './settings.ts'
@@ -787,6 +789,8 @@ export default function lineageExtension(host: ExtensionHost) {
   host.implement(BranchSettings, settingsService(host))
   // Optional: a branch started without a starter has none unless supercoordinator names one.
   host.want(BranchStarter)
+  // Optional: a submission the lander holds comes from workspaces.
+  host.want(BranchWork)
   // The facts about each posted message: a branch's question, and the user's answer or dismissal.
   host.implement(MessagesPosted, { posted: (...args) => posted(host, ...args) })
   // The composer's folder list is empty when the project's `folders` setting is bad: report the text here, because the
@@ -804,6 +808,10 @@ export default function lineageExtension(host: ExtensionHost) {
     remember: (ops, ctx, now) => host.harness().commit((tx) => applyMemoryOps(tx, ops, now), ctx),
     memoriesOf: async (ctx) =>
       (await host.harness().snapshot(Memory, ROOT_CONVERSATION_ID, ctx))?.memories ?? {},
+    // A live run, queued input, a pending reporter, a waking notify, a busy subagent, or a submission the lander holds.
+    working: async (tx, id) =>
+      (await working(tx, id)) || ((await host.want(BranchWork)?.submitting(tx, id)) ?? false),
+    queued: async (tx) => (await host.want(BranchWork)?.queued(tx)) ?? [],
     // Every landing distils the project memory once, in a background task of conversation 1 that picks the summary
     // model; a receipt per submission, kept for good, makes a repeated call a no-op.
     landingMemory: async ({ submission, from, at, note: text }, tx) => {

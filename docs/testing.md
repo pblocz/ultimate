@@ -128,11 +128,80 @@ extension harness instead of importing it; such a test takes a few seconds per m
 files the branch changed. A mutation run does not see a changed dependency, environment variable or snapshot:
 when one of those changed, add `--force` to the command, so the current targets run again from no recorded result.
 
+The contract-text ignore plugin in `stryker-contract-ignorer.mjs` marks the text that Ultimate reads from extension
+contract files as `Ignored`: the core tier lines of `extensions/*/api.ts` and the event names of the exported
+`defineEvent` calls in `extensions/*/refs.ts`. The readers in `shared/extension-api.ts` and `lib/api-files.ts`
+therefore stay free of Stryker's generated `stryMutAct`/`stryCov` code. The core event names in `shared/events.ts`
+stay mutable, because that file declares `defineEvent` itself instead of importing it.
+
 The mutation check runs only the fast suite. If a changed source file shows `no coverage` everywhere and only an e2e
 test reaches it, the branch is missing its fast test. Write that test; do not skip the mutation check.
 
 Record three results in the commit message: the failing run, the passing run, and the mutation summary. A branch
-with no failing run has no evidence that its test checks the change.
+with no failing run has no evidence that its test checks the change. Read and triage the report as
+[Read a mutation report](#read-a-mutation-report) says.
+
+## Read a mutation report
+
+A mutant is one small change that Stryker makes in a source file: an operator, a condition, a literal, or a removed
+call. Stryker then runs the tests that cover that code. If a test fails, the test detected the change and the mutant
+is killed. If no test fails, the suite does not check that behavior. Line coverage does not show this: a test can run
+a line and check nothing about its result.
+
+### Each status and what to do
+
+| Status                         | What it means                                                                                                                                                                      | What to do                                                                                                                                                                                                                               |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Killed`                       | A test failed with the mutant.                                                                                                                                                     | Nothing. The behavior is protected.                                                                                                                                                                                                      |
+| `Survived`                     | Tests ran the mutated code, and all of them passed.                                                                                                                                | Add an assertion, split a test so that one check stands alone, or delete a duplicate test. Fix it; do not explain it, unless it is equivalent.                                                                                           |
+| `NoCoverage`                   | No test ran the mutated code.                                                                                                                                                      | First check that the test list of the run includes the tests that reach the code. Then add the cheapest focused test, or move a check from a server test to a pure test. If only an e2e test reaches the code, the fast test is missing. |
+| `Timeout`                      | The tests did not end in time with the mutant. It counts as detected, but apart from `Killed`.                                                                                     | Find the cause: the mutant made a loop or a wait endless, the test is slow, or the machine was busy. Record which one.                                                                                                                   |
+| `Ignored`                      | The configuration excluded the mutant: a static mutant with `--ignoreStatic`, a `// Stryker disable` comment, or the contract-text ignore plugin (`stryker-contract-ignorer.mjs`). | Name the rule. For a static mutant on a changed line, name the test that asserts that value.                                                                                                                                             |
+| `RuntimeError`, `CompileError` | The mutant broke the run itself. It is not in the score.                                                                                                                           | The run is not valid. Fix the run and run it again.                                                                                                                                                                                      |
+
+The score is the share of detected mutants (`Killed` and `Timeout`) among all valid mutants. The covered score leaves
+out `NoCoverage`. A score is a signal for where to look. It is not a target.
+
+### Equivalent mutants
+
+An equivalent mutant changes the code but not its behavior, so no test can detect it. For example, `a < b ? b : a`
+and `a <= b ? b : a` return the same value. An equivalent mutant is the only survivor that you can accept, and you
+must state the reason.
+
+Before you call a survivor equivalent, or call the result wrong, apply that exact mutant by hand and run its tests.
+Take the file, the line, the column and the replacement from the report. One line often holds several mutants. An
+edit that changes more than the reported mutant proves nothing about that mutant: on 2026-12-14 a hand edit that
+replaced a whole `||` condition with `false` failed its test, but the three reported survivors on that line each
+changed one operand, and each passed all tests.
+
+Record an accepted equivalent mutant where the next run can see it:
+
+- In a branch, state it in the commit message with its reason.
+- In code that a later run mutates again, add a comment that names the mutator and the reason, for example
+  `// Stryker disable next-line EqualityOperator: <= returns the same value as <`. The mutant then shows as
+  `Ignored` with that reason, and nobody triages it again.
+
+Behavior that the task puts in its non-goals is out of scope. Report it as out of scope; do not accept it as an
+equivalent mutant.
+
+### A branch report and a module report
+
+In a branch report, only the mutants on the changed lines count. Give each `Survived` and `NoCoverage` mutant on a
+changed line a disposition from the table above.
+
+A module report covers whole files, for example from a run over a module or the whole source tree. It holds many
+mutants, and most of them are in code that no current change touches. Work on it in this order:
+
+1. `Survived` mutants. A test already runs the code, so one assertion often kills several of them.
+2. `NoCoverage` mutants in code that matters to the user. One focused test often covers many of them.
+3. `Timeout` mutants, because they can show a slow or a fragile test.
+
+With `--disableBail`, the report also names every test that kills each mutant. A test that kills no mutant checks
+nothing that another test does not check. Delete it, or merge it into the test that kills the same mutants.
+
+A run that stops before its end keeps a partial report. Stryker records `NoCoverage` right after its first test run,
+without a test run for each mutant, so a partial report holds those first. A mutant that still waits for its test
+run is not in the report. So a file that shows only `NoCoverage` can still have covered mutants that wait.
 
 ## Time target
 

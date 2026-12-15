@@ -154,6 +154,8 @@ async function fixture(
             : idleNeed(api),
         want: () => undefined,
         notice: (message: string) => errors.push(message),
+        // Watchdog emits its failure event in the report commit; this host has no event log to write it to.
+        emit: async () => {},
         onOpen: (callback: () => Promise<void>) => {
           onOpen.push(callback)
         },

@@ -1,0 +1,47 @@
+import type { Landing } from './types.ts'
+
+/** A landing of the project, as the sidebar's Landed list shows it. */
+export type { Landing }
+
+/** Landings of one feature (or one untagged title), newest first. */
+export type LandingGroup = { label: string; feature?: string; landings: Landing[] }
+
+/**
+ * The landings lander `lander` made, newest first. A landing whose note recorded no lander belongs to no lander's list:
+ * the note card of conversation 1 still shows it.
+ */
+export function landingsOf(landings: readonly Landing[], lander: number): Landing[] {
+  return landings.filter((landing) => landing.lander === lander)
+}
+
+/**
+ * The sidebar state keys of one lander's Landed list: its fold in `closedSections`, and the key of its `+N more` in
+ * `landedAll`. Keyed by conversation, so two landers fold and grow apart.
+ */
+export function landedKeys(lander: number) {
+  return { closed: `landed:${lander}`, all: String(lander) }
+}
+
+/** Landings (newest first) by feature, each group placed at its newest landing; untagged ones group by title. */
+export function groupLandings(landings: readonly Landing[]): LandingGroup[] {
+  const groups = new Map<string, LandingGroup>()
+  for (const landing of landings) {
+    const label = landing.feature ?? landing.title ?? landing.sha.slice(0, 7)
+    const group = groups.get(label)
+    if (group) group.landings.push(landing)
+    else groups.set(label, { label, feature: landing.feature, landings: [landing] })
+  }
+  return [...groups.values()]
+}
+
+/**
+ * The Review range of a group (newest first) when its landings follow each other on the target, each based on the one
+ * before; else none, since a range would bring in other features' commits.
+ */
+export function groupRange(landings: readonly Landing[]) {
+  const oldest = landings.at(-1)
+  const contiguous = landings.every(
+    (landing, index) => index === 0 || landings[index - 1].base === landing.sha,
+  )
+  return contiguous && oldest?.base ? `${oldest.base}...${landings[0].sha}` : undefined
+}

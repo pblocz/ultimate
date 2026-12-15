@@ -1,10 +1,10 @@
 ---
 id: ULT-128
 title: A server restart breaks a running script automation
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-14T17:24:26Z'
-updated_date: '2026-12-15T02:38:25Z'
+updated_date: '2026-12-15T02:55:38Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -165,4 +165,112 @@ Refinement review report shown with the approved draft (independent refinement-r
 Documentation check: the lasting decision is that script commands write directly to `output.log` and continue across a server restart, with adoption by the next server. `extensions/automations/README.md` is in the Files list and criterion 9 checks that it holds the rules and their reasons.
 
 Follow-up task created: ULT-129 Show live output of a running script automation in the Automations panel.
+
+Implementation evidence, commit cc6801def (base 33114c833):
+
+1. Output to output.log, no pipe: runner.test.ts "gives the command its run output.log for stdout and stderr, with no pipe to the server" passes after the change and failed on base (fake launcher received undefined stdout/stderr). Also "starts a wrapper subshell that writes the exit code and sends output straight to the log" asserts the launcher gets output.log for both streams and the exit-file script.
+2. Adoption across a restart: restart.test.ts "adopts a command still running after a restart and records its real end" passes after the change and failed on base (base settled failed). It reopens twice and asserts no launch and no stop, then writes exit 5 and output and sees done, exitCode 5, output.
+3. Finished command before restart (regression): restart.test.ts "keeps the exit code and output of a command that ended before the restart, and starts nothing" passes after the change and also passed unchanged on base 33114c833 in a base worktree (vitest run, 1 passed).
+4. Gone pid / start differs / late exit: restart.test.ts "settles a run whose command is gone once that is known, and takes a late exit file" covers gone pid, reused pid with another start time, no pid file, no start file with dead or unknown pid, and an exit file that appears after the liveness check; stop is never called. Failed on base, passes after.
+5. First end result kept: restart.test.ts "keeps the first end result of a run and ignores a later settle" over settleRun: failed stopped first, then done exit 4 changes neither outcome nor exitCode. Failed on base, passes after.
+6. Process-tree stop: test/process-group.test.ts "stops every group a command tree leads and leaves unrelated groups alone" with a fake process table and fake clock: wrapper group 10, timeout group 11, grandchild group 12, second child group 13, late descendant group 14, pgid 0 and 1 rows skipped, unrelated group 20 untouched; each target gets one SIGTERM and the stop waits until all are gone. Also "sends SIGKILL to a group that ignores SIGTERM, and rejects when a group survives", "scans the tree again before KILL", "returns without signalling when the leader it started is already reaped", "awaits a reaped leader group and reports one left behind", "stops a recorded tree only when its pid file names that same live process". A file-output spawn test covers spawnOutputGroup; test/process-table.test.ts covers processTable Linux /proc and Darwin ps.
+7. Adopted run pause/delete: restart.test.ts "stops an adopted run on pause and on delete": pause calls runner.stop with the recorded pid file (watcher sees the end first and still records failed stopped), delete calls runner.stop and removes the record. Failed on base, passes after.
+8. Live run pause/delete (regression): live-command.test.ts "stops a command this server started on pause and on delete" passes after the change and also passed unchanged on base 33114c833 in a base worktree (vitest run, 1 passed). It asserts stop gets the leader and pid file, failed stopped after pause, no exit file written, and record removed after delete.
+9. Docs and contract: extensions/automations/README.md Commands section and the recover contract in types.ts state direct output.log writes (output does not depend on the old server), adoption across restarts (long-running work is not lost, nothing starts again), tree stop on pause and delete, and no line says a restart stops a running command. Read in commit cc6801def.
+10. Review: see the Review section appended below.
+
+Drift from the plan: none. Files match the plan; lib/process-group.ts adds spawnOutputGroup and stopTree, and no change to the processes extension. Fast tests use a fake Runner injected through the extension fixture resources, and a fake Clock in stopTree.
+
+Checks: pnpm test --run extensions/automations/ extensions/processes/ test/process-group.test.ts test/process-table.test.ts -> 10 files, 120 tests passed. pnpm exec vp check --no-fmt lib/process-group.ts extensions/automations extensions/processes test/process-group.test.ts test/process-table.test.ts -> pass. pnpm test:e2e extensions/automations/test/e2e/command.test.ts -> 4 tests passed (adoption of exit 5 command across restart, pause/delete stop, output).
+
+Mutation check (fast suite, --ignoreStatic, changed line ranges): runner.ts 95.50% (101 killed, 5 timeout, 5 survived, 0 no coverage); script.ts and ledger.ts 100%; process-group.ts 97.24% (164 killed, 12 timeout, 5 survived, 0 no coverage). The 10 surviving mutants were each applied by hand and the relevant fast tests passed with them (proving no test observes them):
+- lib/process-group.ts:398:25 index <= queue.length: pnpm test --run test/process-group.test.ts -> 11 passed.
+- lib/process-group.ts:416:10 Date.now() <= termUntil: same command -> 11 passed.
+- lib/process-group.ts:425:12 Date.now() <= killUntil: same -> 11 passed.
+- lib/process-group.ts:430:32 force: false: same -> 11 passed.
+- lib/process-group.ts:430:23 {} for rm options: same -> 11 passed.
+- extensions/automations/runner.ts:88:17 resource key "": pnpm test --run extensions/automations/test/runner.test.ts extensions/automations/test/restart.test.ts -> 23 passed.
+- extensions/automations/runner.ts:167:7 if (false) return false: same -> 23 passed.
+- extensions/automations/runner.ts:271:24 Watch {}: same -> 23 passed.
+- extensions/automations/runner.ts:288:13 finally {}: same -> 23 passed.
+- extensions/automations/runner.ts:289:5 finally { ; }: same -> 23 passed.
+
+Review round 1, #226124, range 33114c833..cc6801def: NEEDS CHANGES
+- [P1] Empty or partial exit file read as exit 0, runner.ts:131/208/269: fixed in 18603e822 (wrapper writes exit.tmp and renames; server fallback renames too; outcomeOf accepts only a non-empty integer; fast tests "reads only a complete integer exit file as an exit code" and wrapper script assertion).
+- [P1] SIGKILL to a group id reused after exit, process-group.ts:388/405/423: fixed in 18603e822 (groups derived from the current process table on every scan; a group with no live member is not in groups; test "never sends KILL to a group another process took after the group exited").
+- [P1] Reparented descendant missed, process-group.ts:390/413-425: fixed in 18603e822 (Linux processTable carries session id; descendants keep the wrapper session across reparenting; table without sessions keeps known pids and their children; tests "stops a descendant that changed parent between scans, through the session it kept" and "finds a deep descendant in the first scan, before its tree exits").
+- [P1] Reload keeps old automations.processes Map while head expects Runtime: fixed in 18603e822 (new resource key automations.runtime; test "keeps its state out of the old process map a reload left in the resources").
+- [P2] Pause/delete during a pending launch: fixed in 18603e822 (startCommand registers the live entry before file work and checks stopped after preparation and environment; test "starts nothing when its run is stopped while its files are prepared"; pause and delete both go through stopCommand).
+- [P2] Exit file overriding an adopted stop: fixed in 18603e822 (stopTree returns whether it signalled; stopCommand settles stopped only when it did; watcher waits while a stop is in flight; tests "records a stopped adopted run as stopped even when its command wrote its exit code", "keeps the exit code of an adopted command that ended before its stop signalled anything", "keeps the exit code of a paused run with no pid file when its exit file exists").
+- [P2] fauxServer integration check shared the OS process: fixed in 18603e822 (new test/e2e/automations-command.test.ts launches two real server processes with supervisor-helpers; the first exits while the command runs, the command stays alive, the second adopts it and records done exit 5 with its output; the fauxServer restart case was removed from extensions/automations/test/e2e/command.test.ts).
+- [P2] Mutation and base evidence for the tip: fixed in 18603e822 (mutation rerun on the final tip: runner.ts 96.18% 119 killed 7 timeout 5 survived 0 no coverage; process-group.ts 97.89% 180 killed 6 timeout 4 survived 0 no coverage; the 9 surviving mutants were each applied by hand and the relevant fast tests passed, recorded in the commit message; base probe over old stopGroup printed BASE_STOP_GROUP_SIGNALS [{"group":10,"signal":"SIGTERM"}], showing only the leader group is signalled on base; regression tests still pass unchanged on base 33114c833).
+- [P3] First fd leaked if the second open fails, process-group.ts:229-234: fixed in 18603e822 (fds pushed inside try as each open succeeds).
+- Decision not approved (pid without start time): resolved in 18603e822 by requiring a matching pid.start for adoption and recorded stops; "adopts a command with no recorded start time" becomes "does not adopt a command with no recorded start time".
+
+Drift added in 18603e822: the real two-process integration check lives in test/e2e/automations-command.test.ts, outside the task Files list, because the task's e2e fixture (fauxServer) shares the OS process and cannot prove a real restart; the extension command e2e test keeps its other three cases. No scope change.
+
+Review follow-up round 2, #226124, range 18603e822..fb0a1d111 (whole range reviewed 33114c833..fb0a1d111): NEEDS CHANGES on 18603e822, fixed in fb0a1d111.
+- [P1] macOS scan trusted retained pids without identity: fixed in fb0a1d111 (Darwin processTable carries ps lstart; fallback membership requires the recorded start time; root start from pid file or first scan; tests "does not signal a reused pid whose start time differs, without sessions", "does not accept a reused root pid with another start time", "does not accept a root row with another start time when the first scan missed it", "keeps a known descendant after its parent exits while its start time matches", "does not accept a root row from another session").
+- [P1] stop could skip a fresh scan and miss a new-session child: fixed in fb0a1d111 (any row with a parent in the tree is included even with another session; after groups look empty the scan repeats before returning; tests "stops a worker that starts in the session after its parent exits", "stops a worker found by the re-scan that ignores SIGTERM", "stops a descendant that started its own session while its parent is in the tree").
+- [P2] attempted signal counted as delivered: fixed in fb0a1d111 (send returns whether process.kill succeeded; sent only on delivery; the emptied-group test now expects false).
+- [P2] two-process test could pass without live adoption: fixed in fb0a1d111 (command waits for $AUTOMATION_STATE/go; test checks command pid alive after first exit, second server sees the run running, then releases and checks done exit 5 + output; alive() replaces negated toThrow with message).
+- [P2] wrapper depended on PATH for mv: fixed in fb0a1d111 (/bin/mv by absolute path; e2e test "keeps the exit code when the server PATH has no mv command").
+- [P2] static mutant names and watcher cleanup evidence: fixed in fb0a1d111 (commit message names the covering test for each ignored static mutant; test "watches an adopted run again after its watcher fails").
+- Final-tip mutation: runner.ts 97.71% (120 killed, 8 timeout, 3 survived, 0 no coverage); process-group.ts 97.90% (228 killed, 5 timeout, 5 survived, 0 no coverage); 8 survivors applied by hand with passing fast tests; timeouts triaged.
+Drift: none beyond the real-process e2e file already recorded.
+
+Review follow-up round 3, #226124, range fb0a1d111..f73702016 (whole range 33114c833..f73702016): NEEDS CHANGES on fb0a1d111, fixed in f73702016.
+- [P1] Linux child in another session lost after parent exits: fixed in f73702016 (Linux processTable carries start field 22; stopTree anchors known members by start before the session check; test "keeps a descendant in another session after its parent exits and it ignores SIGTERM").
+- [P1] macOS start time format mismatch (Dec  7): fixed in f73702016 (Darwin processTable keeps internal spacing, trims only ends; test "reads the Darwin process table from ps" with padded day, extra spaces, missing start, junk prefix).
+- [P2] detached command could wait forever on failed test: fixed in f73702016 (bounded 75 x 0.2 s wait; test releases in finally).
+- [P2] deadline >= mutation not equivalent: fixed in f73702016 (tests "escalates to SIGKILL at the exact TERM deadline" and "sends no SIGTERM to a worker announced after the TERM deadline"; also "keeps the root pid when the table gives its start time only on a later scan").
+Evidence: fast 142 tests, check pass, e2e 5 tests; mutation runner.ts 97.71% (3 survivors, 8 timeout), process-group.ts 98.44% (4 survivors, 7 timeout, 0 no coverage); 7 survivors hand-applied with passing tests (runner 148/258/263, process-group 57 regex two variants, 473 force two variants).
+
+Review follow-up round 4, #226124, range f73702016..78db9b067 (whole range 33114c833..78db9b067): NEEDS CHANGES on f73702016, fixed in 78db9b067.
+- [P1] session id alone accepted a reused session: fixed in 78db9b067 (Linux processTable start uses identify format boot:ticks; a session row requires a verified root or known member anchoring session pid in the same scan, or a parent in the tree; new session reuse rejected; tests "does not accept an unverified session when the root row is from another session", "does not accept a new session that reuses the session id while the descendant lives", "keeps waiting for a worker found by the re-scan that ignores SIGTERM", "keeps the root pid when the table has no row for it on the first scan").
+- [P2] e2e checkpoint expiry indistinguishable and short: fixed in 78db9b067 (wait up to 350 x 0.2 s; expiry exits 9 with "expired" vs release exit 5 "done"; release reports errors on normal path and is best-effort in finally).
+Evidence: fast 145 tests, check pass, e2e 5 tests; mutation runner.ts 97.71% (3 survivors, 8 timeout), process-group.ts 98.53% (4 survivors, 7 timeout, 0 no coverage); 7 survivors hand-applied with passing tests (runner 148/258/263; process-group 57 regex two variants, 484 force two variants).
+
+Review follow-up round 5, #226124, range 78db9b067..cc14b6c64 (whole range 33114c833..cc14b6c64): NEEDS CHANGES on 78db9b067, fixed in cc14b6c64.
+- [P1] worker remaining after parent exit escaped when session id alone was untrusted: fixed in cc14b6c64 (session ownership survives across scans once verified, ends on a root pid/session row with another start time or a scan with no session member; tests "stops a worker that starts in the session after its parent exits", "stops a worker found by the re-scan that ignores SIGTERM", "ends session ownership when only processes of another session remain", "ends session ownership once the session has no member in a scan", "keeps session ownership when the root pid appears in another session", "keeps session ownership when the root row has no start in a later scan", "does not accept a new session that reuses the session id while the descendant lives").
+Evidence: fast 148 tests, check pass, e2e 5 tests; mutation runner.ts 97.71% (3 survivors, 8 timeout), process-group.ts 98.36% (5 survivors, 5 timeout, 0 no coverage); 8 survivors hand-applied with passing tests.
+
+Review follow-up round 6, #226124, range cc14b6c64..d1ffd65cd (whole range 33114c833..d1ffd65cd): NEEDS CHANGES on cc14b6c64, fixed in d1ffd65cd.
+- [P1] unrelated session signalled after session-id reuse: fixed in d1ffd65cd by an inherited marker descriptor: the command wrapper receives an owner file as fd 3; processTable(marker) marks rows holding /proc/pid/fd/3 equal to the marker; stopTree treats owner rows as anchored in addition to pid/session identity. Tests cover marker ownership, stop after parent exit in unrelated session, default table scan with marker, spawnOutputGroup marker fd closure, live/adopted stop marker. README Commands rules describe the descriptor.
+Evidence: fast 150 tests, check 41 files pass, e2e 5 tests; base 33114c833 live-command (1) and restart criterion 3 (1) pass with current tests; mutation runner 100% (113 killed, 20 timeout, 0 survived, 0 no coverage), process-group 97.87% (315 killed, 6 timeout, 7 survived, 0 no coverage), 7 survivors hand-applied on tip with passing tests and argued unobservable in the commit message.
+
+User decision message 2393 (approved option a): the stop guarantee for ULT-128 is narrowed to the documented boundary. Stop covers the command leader (pid + start time), every descendant in its session including descendants in their own process group such as GNU timeout, and descendants that inherit the run ownership marker descriptor (owner file on fd 3). A descendant that starts a new session after its parent exits and closes the inherited descriptor, and an unrelated session that reuses the session id between scans, stay outside the guarantee. The task acceptance criterion 6 and extensions/automations/README.md now state this boundary (commit 9505c3091).
+
+Review follow-up round 7, #226124, range 9505c3091..c1ab3a61c: NEEDS CHANGES on 9505c3091, fixed in c1ab3a61c. User decision message 2402: the ownership marker lookup (/proc/<pid>/fd/3) is Linux-only; on macOS stop uses pid start time, process groups, and session/parent tracking only, and a macOS descendant that starts a new session after its parent exits is outside the guarantee. README and acceptance criterion 6 now state this limit. The default-table test in test/process-group.test.ts uses controlled fs inputs with process.platform stubbed to linux and proves the marker fd is the only reason the surviving worker qualifies; it no longer reads /proc/self/stat. Evidence: fast 150 tests, check 41 files pass; no source code changed.
+
+Review follow-up round 8, #226124, range c1ab3a61c..852c1c23e: NEEDS CHANGES on c1ab3a61c, fixed in 852c1c23e (docs/AC only). User decision message 2404: on macOS stop uses pid start time, process groups, and parent-chain tracking only; a macOS descendant that loses its parent before a scan, even in the original session, is outside the guarantee. README and acceptance criterion 6 state this limit; no code changed.
+
+Review APPROVED by #226124 on 852c1c23e: whole range 33114c833..852c1c23e reviewed; no blocking or non-blocking findings. Evidence at final tip: fast 10 files/150 tests passed; check 41 files passed; e2e 2 files/5 tests passed at d1ffd65cd and code unchanged since (only docs/tests at c1ab3a61c; docs at 852c1c23e).
+
+Scope change approved by user in message 2406: add test/process-table.test.ts (proves Linux /proc and Darwin ps process-table reads used by the process-tree stop) and test/e2e/automations-command.test.ts (two real server processes prove command adoption across an actual server restart; fauxServer shares one OS process) to the ULT-128 Files list. The branch tip 852c1c23e is unchanged.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-15T02:41:19Z
+
+---
+
+Landing audit #239707 checked 852c1c2: blocked.
+- Criterion 1: met. extensions/automations/test/runner.test.ts "gives the command its run output.log for stdout and stderr, with no pipe to the server" asserts that the fake launcher receives the run's output.log as both stdout and stderr and reads both writes from that file before the child emits exit. Commit cc6801def records the fast run; commit d1ffd65cd records 150 fast tests passed.
+- Criterion 2: met. extensions/automations/test/restart.test.ts "adopts a command still running after a restart and records its real end" uses temporary files, a fake process and a fake clock over the open path. It reopens twice and asserts no launch and no stop, then writes output and exit 5 and asserts done with exit code 5.
+- Criterion 3: met. restart.test.ts "keeps the exit code and output of a command that ended before the restart, and starts nothing" asserts done with exit code 4 and the output, with no launch. Commit d1ffd65cd records that this test passes unchanged on base 33114c833.
+- Criterion 4: met. restart.test.ts "settles a run whose command is gone once that is known, and takes a late exit file" covers a gone pid, a pid with another start time, a missing pid file and a missing start file. Each settles failed with the reason "the command ended without an exit code" and calls no stop. An exit file written after the liveness check settles done with code 7.
+- Criterion 5: met. restart.test.ts "keeps the first end result of a run and ignores a later settle" calls settleRun with failed and stopped, then with done and exit code 4, and asserts that the outcome stays failed and stopped and that exitCode is undefined.
+- Criterion 6: met. test/process-group.test.ts "stops every group a command tree leads and leaves unrelated groups alone" uses a fake process table and a fake clock: wrapper group 10, timeout group 11, grandchild group 12, plus groups 13 and 14, get SIGTERM, group 20 is not signalled, and the stop settles after the target groups are gone. Commit cc6801def records that the base stopGroup signalled only group 10.
+- Criterion 7: met. restart.test.ts "stops an adopted run on pause and on delete" asserts that pause calls the recorded stop with the pid file and marker and settles the run failed with reason stopped, and that delete calls the recorded stop and removes the record.
+- Criterion 8: met. extensions/automations/test/live-command.test.ts "stops a command this server started on pause and on delete" asserts that the stop gets the live leader and the pid file, that pause records failed with reason stopped, and that delete removes the record. Commit d1ffd65cd records that this test passes unchanged on base 33114c833.
+- Criterion 9: met. At the tip, the Commands section of extensions/automations/README.md states the direct output.log write and its reason, adoption across a restart and its reason, and the tree stop on pause and delete with the Linux-only marker and the macOS limits. types.ts describes recover as adopting or settling a run a restart left. A grep for restart in the README finds only lines 79, 102 and 103, and no line says that a restart stops a running command.
+- Criterion 10: met. The Review sections of #226124 cover rounds 1 to 8 from 33114c833 to 852c1c23e, which is the tip. Each P0 to P2 finding of rounds 1 to 7 gives fixed in a commit inside the range. The last record says APPROVED by #226124 on 852c1c23e. No commit follows the last reviewed tip.
+- test/e2e/automations-command.test.ts: extra file. The Files list names only test/process-group.test.ts under test/. The divergence names this file as outside the original Files list, but the task notes record no approved scope change that adds it.
+- test/process-table.test.ts: extra file. The Files list does not name it. Neither the divergence nor the task notes name it.
+
+---
+<!-- COMMENTS:END -->

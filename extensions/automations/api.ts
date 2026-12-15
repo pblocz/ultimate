@@ -23,13 +23,17 @@ export type AutomationsService = {
   /** The record with its row words. */
   status(id: string): Promise<AutomationListItem>
   /**
-   * Register a trigger kind, such as a cron schedule. The registration lasts while the registering extension is
-   * installed: call it from `onOpen`, and the returned function removes it early. A duplicate kind throws.
+   * Register a trigger kind, such as a cron schedule. Call it in `onOpen`, and call the returned function in
+   * `onClose`: the registry outlives a reload of this extension, so the cleanup permits the next load to register the
+   * kind again with the new provider. Without cleanup the old provider stays registered, and the next registration
+   * throws. A harness release empties the registry, and each extension registers its kinds again in `onOpen`. A
+   * duplicate kind throws. The built-in names `schedule`, `event`, `rate`, `wake`, `conversation` and `script` are
+   * reserved for this extension in their groups: its open replaces any provider of the same group under them.
    */
   registerTrigger(kind: string, provider: TriggerProvider): () => void
-  /** Register a condition kind, which decides whether a fire runs its action. */
+  /** Register a condition kind, which decides whether a fire runs its action. It has the lifetime of a trigger kind. */
   registerCondition(kind: string, provider: ConditionProvider): () => void
-  /** Register an action kind, which does the work of a fire. */
+  /** Register an action kind, which does the work of a fire. It has the lifetime of a trigger kind. */
   registerAction(kind: string, provider: ActionProvider): () => void
   /**
    * The record of `id` as `tx` sees it, a plain copy, or undefined once deleted: for a check (enabled) that must hold
