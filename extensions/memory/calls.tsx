@@ -1,13 +1,7 @@
 /** The memory and remember tools as what they did: friendly rows with an icon, memory slugs as chips. */
 import { BookOpenIcon, BrainIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import {
-  Tool,
-  ToolContent,
-  ToolHeader,
-  ToolOutput,
-  ToolSection,
-} from '@/components/ai/tool'
+import { Tool, ToolContent, ToolHeader, ToolOutput, ToolSection } from '@/components/ai/tool'
 import { cn, useToolDuration } from '@/sdk'
 import type { ToolCallView } from '@/sdk'
 import { MemoryChip } from './ui.tsx'

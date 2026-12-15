@@ -68,7 +68,8 @@ vi.mock('react', async (original) => ({
 }))
 
 function record(type: unknown, props: unknown) {
-  if (typeof type === 'string') state.records.push({ type, props: (props ?? {}) as Record<string, unknown> })
+  if (typeof type === 'string')
+    state.records.push({ type, props: (props ?? {}) as Record<string, unknown> })
 }
 vi.mock('react/jsx-runtime', async (original) => {
   const real = await original<typeof import('react/jsx-runtime')>()
@@ -122,8 +123,7 @@ vi.mock('@/sdk', () => ({
   }) => children(point?.point === 'memory.header' ? state.header : undefined),
   Sidebar: () => null,
   StatusLine: () => null,
-  useDoc: (ref?: { kind?: string }) =>
-    ref?.kind === 'recall.state' ? state.recall : undefined,
+  useDoc: (ref?: { kind?: string }) => (ref?.kind === 'recall.state' ? state.recall : undefined),
   useDocOf: (_conversation: number, ref?: { kind?: string }) =>
     ref?.kind === 'lineage.memory'
       ? state.memories === undefined
@@ -140,7 +140,9 @@ vi.mock('@/sdk', () => ({
       (next: unknown) => {
         state.ui.set(
           key,
-          typeof next === 'function' ? (next as (value: unknown) => unknown)(state.ui.get(key)) : next,
+          typeof next === 'function'
+            ? (next as (value: unknown) => unknown)(state.ui.get(key))
+            : next,
         )
       },
     ]
@@ -157,13 +159,8 @@ vi.mock('@/components/ai/message', () => ({
 vi.mock('@/components/ai/tool', () => ({
   Tool: ({ children }: { children?: ReactNode }) => h('div', { 'data-ui': 'tool' }, children),
   ToolContent: ({ children }: { children?: ReactNode }) => h('div', null, children),
-  ToolHeader: ({
-    action,
-    title,
-  }: {
-    action?: ReactNode
-    title?: ReactNode
-  }) => h('header', null, action, title),
+  ToolHeader: ({ action, title }: { action?: ReactNode; title?: ReactNode }) =>
+    h('header', null, action, title),
   ToolOutput: ({ output }: { output?: string }) => h('pre', null, output),
   ToolSection: ({ children }: { children?: ReactNode }) => h('section', null, children),
   ToolStatusIcon: () => null,

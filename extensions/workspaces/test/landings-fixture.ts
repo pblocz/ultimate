@@ -25,7 +25,9 @@ afterAll(async () => {
  * landing of it has a compare link, and a landing of another repository can refuse one. `lineage` is off only where a
  * test says so: the landing notes are its service's.
  */
-export async function fixture(options: { lineage?: boolean; memory?: boolean; memorize?: string } = {}) {
+export async function fixture(
+  options: { lineage?: boolean; memory?: boolean; memorize?: string } = {},
+) {
   const home = await temp('ultimate-landings-')
   const projectRoot = join(home, 'project')
   await mkdir(projectRoot)

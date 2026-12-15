@@ -2,7 +2,12 @@
  * The compaction wake-up: @ultimate wakes once after a manual compaction, never after an automatic one, and any
  * conversation that compacts itself with the tool wakes to continue. A summary that went stale wakes nothing.
  */
-import { CompactionTask, configure, defineExtension, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
+import {
+  CompactionTask,
+  configure,
+  defineExtension,
+  ROOT_CONVERSATION_ID,
+} from '@earendil-works/pi-durable'
 import { expect, it } from 'vitest'
 import { Standing } from '@ultimate/ext/subagents/api.ts'
 import { context } from '@ultimate/server/harness.ts'

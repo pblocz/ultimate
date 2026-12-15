@@ -419,9 +419,7 @@ it('shows the project bar memory button with its count while memory is enabled, 
     createElement('div', null, createElement(Tree), createElement(OrdinaryConversations)),
   )
   expect(disabled).not.toContain('data-project-memory')
-  state.facets = [
-    { name: 'memory', extension: { surfaces: [{ id: 'memory' }] } },
-  ]
+  state.facets = [{ name: 'memory', extension: { surfaces: [{ id: 'memory' }] } }]
   state.actions.surface = 'agent'
   renderToStaticMarkup(
     createElement('div', null, createElement(Tree), createElement(OrdinaryConversations)),

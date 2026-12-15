@@ -6,8 +6,8 @@ A conversation keeps its own history. A branch starts a new conversation from a 
 
 | Part               | Responsibility                                                                                                                                                               |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `lineage`          | Starts the branch, forks the source into it, applies its isolation, and draws the project tree, branch rows and Branch mode.                                             |
-| `memory`           | Owns the project memory kept in conversation 1, recall, the `memory` and `remember` tools, the landing distiller and the Memory surface.                                |
+| `lineage`          | Starts the branch, forks the source into it, applies its isolation, and draws the project tree, branch rows and Branch mode.                                                 |
+| `memory`           | Owns the project memory kept in conversation 1, recall, the `memory` and `remember` tools, the landing distiller and the Memory surface.                                     |
 | `coding-workflow`  | Keeps the coding agents, skills and prompt rules of the coding flow.                                                                                                         |
 | `workspaces`       | Supplies Git worktree isolation, integrates submitted changes into the target repository, and draws the lander row, the Landed fold and the landing mark.                    |
 | `supercoordinator` | Names the standing coordinator as the starter and owns its row and `messages.workflow`. The starter receives updates but does not define whether a conversation is a branch. |

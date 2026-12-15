@@ -41,11 +41,7 @@ import {
 import type { ConversationState } from '@ultimate/ext/messages/ui.tsx'
 import { StandingDoc, talkToCoordinator, useCoordinator } from '@ultimate/ext/subagents/ui.tsx'
 import type { KeptWork } from '@ultimate/ext/conversations/types.ts'
-import {
-  MemoryDoc,
-  MEMORY_SURFACE,
-  useOpenMemory,
-} from '@ultimate/ext/memory/ui.tsx'
+import { MemoryDoc, MEMORY_SURFACE, useOpenMemory } from '@ultimate/ext/memory/ui.tsx'
 import { BranchRow, LanderRow, UltimateRow } from './ui.tsx'
 import type {
   BranchRowConversation,

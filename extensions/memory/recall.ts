@@ -121,7 +121,8 @@ export function recallHook(host: ExtensionHost) {
         return { messages: [...request.messages, ...placed.model!] }
       }
       const usage = await api.snapshot(ContextUsageDoc, id, ctx)
-      const memories = (await host.harness().snapshot(Memory, ROOT_CONVERSATION_ID, ctx))?.memories ?? {}
+      const memories =
+        (await host.harness().snapshot(Memory, ROOT_CONVERSATION_ID, ctx))?.memories ?? {}
       const tokens = usage?.tokens
       const percent = usage?.percent
       if (
@@ -166,9 +167,7 @@ export function recallHook(host: ExtensionHost) {
       const window = usage?.window ?? tokens / (percent / 100)
       const recent = recentlyRecalled(view, AGAIN_AFTER * window)
       const picked = Object.entries(probabilities)
-        .filter(
-          ([slug, p]) => Object.hasOwn(memories, slug) && p >= THRESHOLD && !recent.has(slug),
-        )
+        .filter(([slug, p]) => Object.hasOwn(memories, slug) && p >= THRESHOLD && !recent.has(slug))
         .toSorted((a, b) => b[1] - a[1])
         .slice(0, TOP)
         .map(([slug, confidence]) => ({ slug, item: memories[slug], confidence }))

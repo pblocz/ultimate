@@ -36,14 +36,12 @@ export const actions = {
   /** `{slug}`: delete one memory of the project. User-only. */
   forget: implementAction(ForgetAction, async (args, { host }) => {
     const { slug } = (args ?? {}) as { slug?: unknown }
-    const summary = await host
-      .harness()
-      .commit(async (tx) => {
-        const { memories } = await tx.doc(Memory, ROOT_CONVERSATION_ID)
-        if (typeof slug !== 'string' || !Object.hasOwn(memories, slug))
-          throw new Error(`The project has no memory ${String(slug)}`)
-        return applyMemoryOps(tx, [{ op: 'delete', slug }])
-      }, context)
+    const summary = await host.harness().commit(async (tx) => {
+      const { memories } = await tx.doc(Memory, ROOT_CONVERSATION_ID)
+      if (typeof slug !== 'string' || !Object.hasOwn(memories, slug))
+        throw new Error(`The project has no memory ${String(slug)}`)
+      return applyMemoryOps(tx, [{ op: 'delete', slug }])
+    }, context)
     return { summary }
   }),
 }

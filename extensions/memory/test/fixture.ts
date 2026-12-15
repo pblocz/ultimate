@@ -138,10 +138,7 @@ export async function fixture(options: FixtureOptions = {}) {
   const home = options.home ?? (await temp('ultimate-memory-'))
   const projectRoot = join(home, 'project')
   await mkdir(join(projectRoot, '.ultimate/extensions/memory-probe'), { recursive: true })
-  await writeFile(
-    join(projectRoot, '.ultimate/extensions/memory-probe/server.ts'),
-    probe,
-  )
+  await writeFile(join(projectRoot, '.ultimate/extensions/memory-probe/server.ts'), probe)
   if (options.classify) {
     await mkdir(join(projectRoot, '.ultimate/extensions/classify-fake'), { recursive: true })
     await writeFile(

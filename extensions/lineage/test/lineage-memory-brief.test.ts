@@ -10,14 +10,7 @@ import { expect, it } from 'vitest'
 import { Standing } from '@ultimate/ext/subagents/api.ts'
 import { context } from '@ultimate/server/harness.ts'
 import { until } from '@ultimate/test/helpers.ts'
-import {
-  branchFrom,
-  echoFixture,
-  runTool,
-  section,
-  settled,
-  textOf,
-} from './lineage-fixture.ts'
+import { branchFrom, echoFixture, runTool, section, settled, textOf } from './lineage-fixture.ts'
 import type { Server } from './lineage-fixture.ts'
 
 /** The stored document, for a project whose memory extension is disabled and so exports no token for it. */
@@ -33,7 +26,8 @@ const StoredMemory = defineDoc<{ memories: Record<string, JsonValue> }>({
 
 /** The memory and the landing note a project has, stored as the documents lineage keeps them. */
 async function seed(server: Server) {
-  const memoryDoc = (server.host.doc('lineage.memory') ?? StoredMemory) as ConversationDocToken<JsonObject>
+  const memoryDoc = (server.host.doc('lineage.memory') ??
+    StoredMemory) as ConversationDocToken<JsonObject>
   await server.harness.commit(async (tx) => {
     Object.assign(await tx.doc(memoryDoc, ROOT_CONVERSATION_ID), {
       memories: {
@@ -118,7 +112,9 @@ it.concurrent('names the project memory in the branch prompt, the note tool, the
   const woken = (await straight.context(context)).entries.find(
     (entry) => entry.kind === 'lineage.woken',
   )!
-  expect(textOf(woken.model?.[0]?.content)).toContain('Read the summary above and your project memory')
+  expect(textOf(woken.model?.[0]?.content)).toContain(
+    'Read the summary above and your project memory',
+  )
 })
 
 it.concurrent('names no project memory with memory disabled, and a branch still starts and compacts', async () => {

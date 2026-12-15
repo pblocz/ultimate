@@ -189,9 +189,12 @@ it('normalises what a landing writes: long lines and bodies are cut, slugs kebab
 it.concurrent('registers memory and remember on the memory extension with no root argument', async () => {
   const { server } = await fixture()
   const snapshot = server.host.registry.snapshot()
-  expect(snapshot.extension('memory')!.tools!.map((candidate) => candidate.name).toSorted()).toEqual(
-    ['memory', 'remember'],
-  )
+  expect(
+    snapshot
+      .extension('memory')!
+      .tools!.map((candidate) => candidate.name)
+      .toSorted(),
+  ).toEqual(['memory', 'remember'])
   expect(snapshot.extension('lineage')!.tools!.map((candidate) => candidate.name)).not.toContain(
     'memory',
   )
@@ -563,8 +566,18 @@ it.concurrent('runs a stored pending lineage.memorize task to completion', async
     (tx) =>
       tx.createTask(
         definition as never,
-        { root: ROOT_CONVERSATION_ID, submission: 'stored', from: chat, at: 3, note: noteOf('stored') },
-        { conversationId: ROOT_CONVERSATION_ID, ownership: { kind: 'conversation' }, background: true },
+        {
+          root: ROOT_CONVERSATION_ID,
+          submission: 'stored',
+          from: chat,
+          at: 3,
+          note: noteOf('stored'),
+        },
+        {
+          conversationId: ROOT_CONVERSATION_ID,
+          ownership: { kind: 'conversation' },
+          background: true,
+        },
       ),
     context,
   )

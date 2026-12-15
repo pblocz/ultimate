@@ -167,9 +167,7 @@ it('recalls a memory after the user input, in the first request and once in the 
   const input = entries.find((entry) => entry.kind === 'pi.user')!
   expect(entries.find((entry) => entry.kind === 'recall.memories')?.data).toEqual({
     input: input.id,
-    memories: [
-      { slug: 'night-watch', line: memories['night-watch'].line, confidence: 0.84 },
-    ],
+    memories: [{ slug: 'night-watch', line: memories['night-watch'].line, confidence: 0.84 }],
   })
   expect(await f.state()).toEqual({ last: input.id })
   // One choice over every memory's line, sent to classify with who wrote the message.
@@ -193,9 +191,7 @@ it('recalls a memory for a branch message, named as a branch', async () => {
   const input = entries.find((entry) => entry.kind === 'board.message')!
   expect(entries.find((entry) => entry.kind === 'recall.memories')?.data).toEqual({
     input: input.id,
-    memories: [
-      { slug: 'night-watch', line: memories['night-watch'].line, confidence: 0.6 },
-    ],
+    memories: [{ slug: 'night-watch', line: memories['night-watch'].line, confidence: 0.6 }],
   })
   expect(await f.state()).toEqual({ last: input.id })
   const asks = await f.asks()
@@ -217,10 +213,11 @@ it('skips a memory recalled within the last 30% of the window', async () => {
   await f.run('both memories apply here')
   const markers = (await f.entries()).filter((entry) => entry.kind === 'recall.memories')
   expect(markers).toHaveLength(2)
-  expect(markers.map((marker) => (marker.data as { memories: { slug: string }[] }).memories.map((one) => one.slug))).toEqual([
-    ['night-watch'],
-    ['tmp-quota-not-flaky'],
-  ])
+  expect(
+    markers.map((marker) =>
+      (marker.data as { memories: { slug: string }[] }).memories.map((one) => one.slug),
+    ),
+  ).toEqual([['night-watch'], ['tmp-quota-not-flaky']])
 })
 
 it('records the input as checked below 20% with no classify call and no entry', async () => {
