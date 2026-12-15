@@ -4,7 +4,7 @@ title: Explore skill overlays that append to a shipped skill
 status: To refine
 assignee: []
 created_date: '2026-12-14T20:21:24Z'
-updated_date: '2026-12-15T23:02:22Z'
+updated_date: '2026-12-15T23:45:19Z'
 labels:
   - skills
   - agents
@@ -84,4 +84,6 @@ No implementation decision is made.
 Refinement in progress, #249958. Scope: the user chose that ULT-132 adds skill overlays to Ultimate as a feature task (option a). It is not only an exploration or a design recommendation. The research already in the task notes stays as the source. Milestone m-4 stays. The task relates to ULT-137 "State the rule that skills and agent text is generic and the project holds the specifics", with no order requirement.
 
 Refinement in progress, #249958. Shape: the user chose `SKILL.append.md` and `SKILL.prepend.md` in a same-named folder without `SKILL.md` (option a). A folder with its own `SKILL.md` still replaces the skill. The user asked whether the research found insertion in the middle. The answer: laravel/boost#537 prepends text after the frontmatter, and gke-labs/kube-agents edits the middle with numbered patch files and a three-way merge. No other pattern in the research inserts in the middle.
+
+Refinement in progress, #249958. Supporting files: the user chose option c. An overlay folder holds only `SKILL.append.md` and `SKILL.prepend.md`. Other files in the folder, such as `references/project-rules.md`, are ignored. An overlay can add text only; it cannot add or replace a supporting file. The user also asked how agent overlays work today: a later `.md` file with `addTools` extends the earlier definition of its name. Its settings replace, its tool lists add, and its body is appended under `## User additions` or `## Project additions`. An agent is one file, so it has no supporting files.
 <!-- SECTION:NOTES:END -->
