@@ -4,7 +4,7 @@ title: Refactor the sidebar slots and who owns each part
 status: To refine
 assignee: []
 created_date: '2026-12-09T23:35:25Z'
-updated_date: '2026-12-15T21:25:22Z'
+updated_date: '2026-12-15T21:34:22Z'
 labels:
   - ui
   - sidebar
@@ -60,4 +60,6 @@ Refinement in progress, #244765. Refinement review findings resolved as draft fi
 - Look and doc checks (review, minor): fixed. Criterion 10 names the seeded state. Criterion 11 adds the observable check (old names absent from `docs/` and the READMEs; new ids in `docs/extensions/slots.md`). Files adds `test/web/registry.test.ts`, `test/ordinary-web-fixture.ts`, `docs/subagents.md`, `docs/worktrees.md`, `docs/architecture/conversations-and-branches.md`, `README.md`, `AGENTS.md` and the READMEs of subagents, coding-workflow and messages.
 - Too much detail (review): removed the internal file names and helper names from the draft; the facet criterion is merged into criterion 1. Criterion 12 stays: the refine-task template requires the review criterion for every task that changes source.
 Open user questions from the review: a landed branch of @ultimate under its row and in Earlier; a part's row when its owner extension is disabled.
+
+Refinement in progress, #244765. User answer (message 2466) on the landed branch of @ultimate: the user sees no branch under the @ultimate row; branches show in Earlier or Concluded (In flight while open). Source of the behavior I described: `tree()` in `extensions/lineage/sidebar.tsx` draws `ownBranches` under any row it renders when the branch is not open and not concluded, so a branch forked from @ultimate's own conversation would show under @ultimate's row and also in Earlier. In practice branches fork conversation 1 (the keeper) from the board, the Git dialog and a chat, so the user never sees that case. Settled by the user's answer: a branch shows in In flight, Earlier or Concluded, not nested under the @ultimate or a standing agent row. Draft updated.
 <!-- SECTION:NOTES:END -->
