@@ -4,7 +4,7 @@ title: Add an attachment action to the backlog tool for task images
 status: In progress
 assignee: []
 created_date: '2026-12-08T21:32:05Z'
-updated_date: '2026-12-15T04:31:37Z'
+updated_date: '2026-12-15T04:33:24Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -319,4 +319,54 @@ Decisions in the diff that the reviewer listed, with the reasons:
 - Names refuse `.`, `\` and NUL and `..` anywhere: it keeps every stored file inside the task's folder.
 - `replace` and `detach` refuse a non-regular target, and an attachment no-change message names the attachment: it keeps a write inside `assets/` and names the reason.
 - The `Stryker disable` directive is limited to two string sentinels whose text is unobservable, each with a stated reason.
+
+## P3 hand checks after the final review
+
+- Test `uses the real task folder beside a link with another case`: the order of readdir decides which entry the old code found, so the test passes on old code when the real folder comes first; recorded as a known non-blocking limit (P3 A).
+- `HEAD` read errors: the empty sentinel treats any failed `git rev-parse HEAD` as no commit yet; recorded as non-blocking (P3 B).
+- On `ecd21c087` with the final test file, both no-commit tests fail with `Command failed: git rev-parse HEAD` (`writes the first commit in a repository with no commit yet` and `reports a commit failure in a repository with no commit yet`).
+- Hand swap of `rawRun` to `source.run` in the cleanup and the HEAD checks: both abort tests fail (`puts the file back when the caller aborts during a failed commit` leaves `AD backlog/assets/work-1.2/board.png`; `keeps the commit when the caller aborts after it moved HEAD` rejects with `git could not commit it`). The source was restored to `rawRun`.
+
+## Review
+
+Review, #238026 (openai-codex/gpt-6.2-sol), range 459213ab..1ed8abdc (src aad5ff9de..7c06ee72e): NEEDS CHANGES
+- [P1] A symbolic link could send a write outside `assets/`: fixed in bc1f77349 (readdir types, regular-file check, exclusive create), extended in 9d71fbbca (assets folder, task folder, real folder wins) and ecd21c087 (folders listed with -uall, folder path left out of staging).
+- [P1] Restoration outside the write queue, cancelled cleanup, `rev-parse` after a commit: fixed in bc1f77349, moved inside the queue in 9d71fbbca, commit outcome checked in ecd21c087, signal-free cleanup proven in 41bb4d3e0.
+- [P2] Restoration state (folders it did not make, detach mode): fixed in bc1f77349 and 9d71fbbca.
+- [P2] Name and path rules (dot, default name, leading hyphen, spaces): fixed in bc1f77349, 9d71fbbca and 41bb4d3e0.
+- [P2] Git wildcard paths: fixed in bc1f77349; folder path handling in ecd21c087.
+- [P2] Markdown link encoding: fixed in bc1f77349; parentheses in 9d71fbbca.
+- [P2] Missing CLI reported as a missing task: fixed in bc1f77349.
+- [P2] Test evidence and mutation timeouts: failing runs recorded on base, 7c06ee72e, bc1f77349, 9d71fbbca and ecd21c087; mutation runs recorded with the one timeout explained at 41bb4d3e0.
+- [P3] Argument tests start real git: no change.
+
+Review follow-up, #238026, range 1ed8abdc..04d291c2 (src 7c06ee72e..bc1f77349): NEEDS CHANGES
+- [P1] Linked task folder accepted: fixed in 9d71fbbca and ecd21c087.
+- [P1] A status failure after the file change left the change; cleanup for git add and commit: fixed in 9d71fbbca and ecd21c087.
+- [P2] Cleanup registered before folder creation: fixed in 9d71fbbca; the fault-injection gap stays P3.
+- [P2] Parentheses in the link: fixed in 9d71fbbca.
+- [P2] Test evidence for the hardening tests: recorded in 9d71fbbca and completed in 41bb4d3e0.
+- [P2] Mutation exclusion too broad: fixed in 9d71fbbca (type check and fallback on separate lines; only the two unobservable string sentinels disabled with reasons).
+
+Review follow-up, #238026, range 04d291c2..b38752a0 (src bc1f77349..9d71fbbca): NEEDS CHANGES
+- [P1] A commit that moved HEAD and then rejected was undone: fixed in ecd21c087 (HEAD compared through rawRun), extended in 41bb4d3e0 (no commit yet, commit-ID lookup failure).
+- [P2] The status-failure test failed before the write: fixed in ecd21c087 (fails the status call after the write and asserts the file was there).
+- [P2] Exact-path check removed and a folder at the named path staged descendants: fixed in ecd21c087.
+- [P2] A link beside a real task folder: fixed in ecd21c087.
+- [P2] Failing-run evidence for the tests added there: recorded on 9d71fbbca in 41bb4d3e0.
+- [P3] `-uall` and literal pathspecs, success reporting for a moved-HEAD rejected commit, folder exclusion: implementation choices recorded above with reasons; they satisfy criteria 1, 7 and 9.
+#238026 hit its model usage limit during the fourth round; review continued in #242338.
+
+Review, #242338 (anthropic/claude-sonnet-5-5), range 459213ab..af536c09 (src aad5ff9de..ecd21c087): NEEDS CHANGES
+- [P2] `git rev-parse HEAD` before every write failed in a repository with no commit yet: fixed in 41bb4d3e0.
+- [P2] No test showed that cleanup ignores the caller signal: fixed in 41bb4d3e0 (two abort tests and a mock that rejects aborted git calls).
+- [P2] Failing-run evidence for the tests added in ecd21c087: fixed in 41bb4d3e0 (run on 9d71fbbca: 7 of 97 fail, each named).
+- [P3] Commit-ID lookup failure after a kept commit: fixed in 41bb4d3e0.
+- [P3] Attachment no-change message: fixed in 41bb4d3e0 (`WriteRequest.empty`).
+- [P3] Timeout mutant named exactly: fixed in 41bb4d3e0.
+- [P3] Restore error masking, undo-before-mkdir test gap, real git in argument tests: no change, non-blocking.
+
+Review follow-up, #242338, range af536c09..6c297327 (src ecd21c087..41bb4d3e0): APPROVED
+- No P0 to P2 findings. P3 A (link-choice test order), B (HEAD read errors treated as no commit yet) and the earlier P3s stay non-blocking. P3 C and D were closed by the runs in the P3 hand checks section above.
+Decisions: the write-path choices listed above (literal and -uall pathspecs, moved-HEAD success, folder exclusion, encoded link, name rules, non-regular target refusal, two Stryker disable directives) stay, because the approved criteria require a safe write that changes nothing on failure, a Markdown link, and no write outside `assets/`.
 <!-- SECTION:NOTES:END -->
