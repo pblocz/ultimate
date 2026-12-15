@@ -75,9 +75,12 @@ const fieldsOf = (draft: Draft, initial: Draft): DefinitionFields => ({
   ...(!draft.model && draft.family ? { family: draft.family } : {}),
   ...(draft.tools ? { tools: draft.tools } : {}),
   // A list the file had is sent as it now stands, so unticking its last entry clears it; a list it never had stays
-  // out of the file, and an omitted field keeps what discovery read.
-  ...(draft.deferredTools.length > 0 || initial.deferredTools.length > 0
-    ? { deferredTools: draft.deferredTools }
+  // out of the file, and an omitted field keeps what discovery read. A deferred name the tools list holds stays
+  // loaded while `inherit all` is on.
+  ...(draft.deferredTools.length > 0 ||
+  draft.carriedTools.length > 0 ||
+  initial.deferredTools.length > 0
+    ? { deferredTools: [...new Set([...draft.deferredTools, ...draft.carriedTools])] }
     : {}),
   ...(draft.denyTools.length > 0 || initial.denyTools.length > 0
     ? { denyTools: draft.denyTools }
@@ -200,6 +203,8 @@ interface Draft {
   deferredTools: string[]
   /** The hidden list stays in the draft while `inherit all` is off, so a save keeps it. */
   denyTools: string[]
+  /** Deferred names the tools list holds while `inherit all` is on. */
+  carriedTools: string[]
   skills: string[] | null
   resident: boolean
   isolate: 'none' | 'worktree'
@@ -216,6 +221,7 @@ const draftOf = (definition?: Shown['definition'], name = ''): Draft => ({
   tools: definition?.tools ?? null,
   deferredTools: [...(definition?.deferredTools ?? [])],
   denyTools: [...(definition?.denyTools ?? [])],
+  carriedTools: [],
   skills: definition?.skills ?? null,
   resident: definition?.resident ?? false,
   isolate: definition?.isolate ?? 'none',
@@ -520,6 +526,7 @@ function Form({
             />
           </Field>
           <ToolsField
+            carriedTools={draft.carriedTools}
             deferred={discovery.main.deferredTools}
             deferredTools={draft.deferredTools}
             denyTools={draft.denyTools}

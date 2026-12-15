@@ -297,6 +297,7 @@ export type ToolChanges = {
   tools?: string[] | null
   deferredTools?: string[]
   denyTools?: string[]
+  carriedTools?: string[]
 }
 
 /** `list` with `name` added or removed; an added name takes its place in `order`, others stay after. */
@@ -315,6 +316,7 @@ export function ToolsField({
   deferred,
   deferredTools,
   denyTools,
+  carriedTools,
   onChange,
 }: {
   value: string[] | null
@@ -322,6 +324,8 @@ export function ToolsField({
   deferred: ToolInfo[]
   deferredTools: string[]
   denyTools: string[]
+  /** Deferred names the tools list holds while `inherit all` is on. */
+  carriedTools: string[]
   onChange: (change: ToolChanges) => void
 }) {
   const ordinary = tools.map((tool) => tool.name)
@@ -340,7 +344,8 @@ export function ToolsField({
   const selectedCount =
     selected.filter((name) => ordinaryNames.has(name) && !denyTools.includes(name)).length +
     unknownTools.length
-  const deferredTicked = (name: string) => deferredTools.includes(name) || value?.includes(name)
+  const deferredTicked = (name: string) =>
+    deferredTools.includes(name) || value?.includes(name) || carriedTools.includes(name)
   const grid =
     'grid grid-cols-2 gap-x-3 gap-y-0.5 rounded-md border border-border/70 px-2 py-1.5 font-mono text-[11.5px]'
   return (
@@ -352,20 +357,21 @@ export function ToolsField({
             <Switch
               checked={inheritAll}
               aria-label="Inherit all tools"
-              onCheckedChange={(inherit) =>
-                onChange(
-                  inherit
-                    ? {
-                        tools: null,
-                        // A deferred tool named in the tools list keeps its tick in Deferred tools.
-                        deferredTools: selected.reduce(
-                          (list, name) => toggleName(list, name, true, deferredNames),
-                          deferredTools,
-                        ),
-                      }
-                    : { tools: inherited },
-                )
-              }
+              onCheckedChange={(inherit) => {
+                if (!inherit) {
+                  const restored = carriedTools.reduce(
+                    (list, name) => toggleName(list, name, true, allNames),
+                    inherited,
+                  )
+                  onChange({ tools: restored, carriedTools: [] })
+                  return
+                }
+                // A deferred tool named in the tools list keeps its tick in Deferred tools while inherit all is on.
+                onChange({
+                  tools: null,
+                  carriedTools: selected.filter((name) => deferredNames.includes(name)),
+                })
+              }}
             />
           </label>
         }
@@ -447,6 +453,7 @@ export function ToolsField({
                           ...(value?.includes(tool.name)
                             ? { tools: value.filter((name) => name !== tool.name) }
                             : {}),
+                          carriedTools: carriedTools.filter((name) => name !== tool.name),
                         },
                   )
                 }

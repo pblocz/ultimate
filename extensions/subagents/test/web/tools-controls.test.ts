@@ -460,7 +460,7 @@ it('opens the definition the Agents panel names through the key its dialog reads
   expect(state.definitionArgs).toEqual({ name: 'ultimate' })
 })
 
-it('keeps a deferred tool named in tools ticked across the inherit all switch', async () => {
+it('keeps a deferred tool in tools when the switch turns on and off before Save', async () => {
   start(shownOf({ tools: ['read', 'branch'] }))
   expect(row('Deferred tools', 'branch').checked).toBe(true)
   // On: the tools list clears, and branch stays ticked in Deferred tools.
@@ -468,20 +468,54 @@ it('keeps a deferred tool named in tools ticked across the inherit all switch', 
   render()
   expect(inheritSwitch().checked).toBe(true)
   expect(row('Deferred tools', 'branch').checked).toBe(true)
-  button('Save').onClick()
-  await settled()
-  const savedOn = saved().frontmatter
-  expect(savedOn).not.toHaveProperty('tools')
-  expect(savedOn.deferredTools).toEqual(['branch'])
-  // Off again: branch stays ticked, and Save keeps it in deferredTools.
+  // Off again before a Save: branch goes back into tools and leaves deferredTools.
   inheritSwitch().onCheckedChange(false)
   render()
   expect(row('Deferred tools', 'branch').checked).toBe(true)
   button('Save').onClick()
   await settled()
-  const savedOff = saved().frontmatter
-  expect(savedOff.deferredTools).toEqual(['branch'])
-  expect(savedOff.tools).toEqual(ordinaryNames.filter((name) => name !== 'subagent'))
+  const frontmatter = saved().frontmatter
+  expect(frontmatter.tools).toEqual([
+    ...ordinaryNames.filter((name) => name !== 'subagent'),
+    'branch',
+  ])
+  expect(frontmatter).not.toHaveProperty('deferredTools')
+})
+
+it('writes a carried deferred tool into deferredTools when Save happens while inherit all is on', async () => {
+  start(shownOf({ tools: ['read', 'branch'] }))
+  inheritSwitch().onCheckedChange(true)
+  render()
+  expect(row('Deferred tools', 'branch').checked).toBe(true)
+  button('Save').onClick()
+  await settled()
+  const frontmatter = saved().frontmatter
+  expect(frontmatter).not.toHaveProperty('tools')
+  expect(frontmatter.deferredTools).toEqual(['branch'])
+})
+
+it('drops a carried deferred tool from tools when it is unticked while inherit all is on', async () => {
+  start(shownOf({ tools: ['read', 'branch', 'compact'] }))
+  inheritSwitch().onCheckedChange(true)
+  render()
+  expect(row('Deferred tools', 'branch').checked).toBe(true)
+  expect(row('Deferred tools', 'compact').checked).toBe(true)
+  row('Deferred tools', 'branch').onChange({ target: { checked: false } })
+  render()
+  expect(row('Deferred tools', 'branch').checked).toBe(false)
+  expect(row('Deferred tools', 'compact').checked).toBe(true)
+  inheritSwitch().onCheckedChange(false)
+  render()
+  expect(row('Deferred tools', 'branch').checked).toBe(false)
+  expect(row('Deferred tools', 'compact').checked).toBe(true)
+  button('Save').onClick()
+  await settled()
+  const frontmatter = saved().frontmatter
+  expect(frontmatter.tools).toEqual([
+    ...ordinaryNames.filter((name) => name !== 'subagent'),
+    'compact',
+  ])
+  expect(frontmatter).not.toHaveProperty('deferredTools')
 })
 
 it('keeps an ordinary tool in the tools list when its deferred error row is unticked', async () => {
@@ -538,6 +572,7 @@ it('leaves the lists out of a Save that does not change them', async () => {
   expect(frontmatter.description).toBe('Changed')
   expect(frontmatter).not.toHaveProperty('deferredTools')
   expect(frontmatter).not.toHaveProperty('denyTools')
+  expect(frontmatter).not.toHaveProperty('tools')
 })
 
 it('writes lists the definition never had when a box is ticked', async () => {
