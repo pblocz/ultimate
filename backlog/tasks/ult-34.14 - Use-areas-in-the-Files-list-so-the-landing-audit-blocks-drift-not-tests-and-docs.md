@@ -6,6 +6,7 @@ title: >-
 status: To refine
 assignee: []
 created_date: '2026-12-15T20:53:15Z'
+updated_date: '2026-12-15T21:13:57Z'
 labels:
   - workflow
 milestone: m-0
@@ -43,3 +44,9 @@ The change touches `/repo` (the shared skills and the user agents) and `/repo/sr
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #246629. Decision [user]: keep one task and one branch for the whole change. A branch started on the root repository `/repo` holds `src` as a submodule, so one branch changes both the shared skills and the Backlog extension. Rejected: a second task for the `/repo` part, because the work is one branch. The Files list names paths from the root of `/repo`, with `src/` for the extension. Related, no order: ULT-34.8 (scope changes as asks in the branch skills), which also edits the scope lines of `coding-review` and `coding-execution`.
+<!-- SECTION:NOTES:END -->
