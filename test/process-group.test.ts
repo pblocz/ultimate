@@ -1,7 +1,7 @@
 // fast-test-reason: child_process inspection is mocked; no subprocesses are started.
 import childProcess from 'node:child_process'
 import { EventEmitter } from 'node:events'
-import { existsSync, fstatSync, readFileSync, unlinkSync, writeFileSync, writeSync } from 'node:fs'
+import fs, { existsSync, fstatSync, readFileSync, unlinkSync, writeFileSync, writeSync } from 'node:fs'
 import { rm, writeFile } from 'node:fs/promises'
 import { syncBuiltinESMExports } from 'node:module'
 import { join } from 'node:path'
@@ -576,28 +576,54 @@ it('finds a deep descendant in the first scan, before its tree exits', async () 
 
 it('reads the process table on its own when no table is given', async () => {
   vi.useFakeTimers()
-  const dir = await temp()
+  const savedPlatform = process.platform
+  Object.defineProperty(process, 'platform', { value: 'linux', configurable: true })
+  const marker = '/run/automation/owner'
+  const stat = (pid: number, name: string, ppid: number, pgid: number, sid: number, start: number) =>
+    `${pid} (${name}) S ${ppid} ${pgid} ${sid} ${'0 '.repeat(15)}${start} 0 0`
+  const files = new Map<string, string>([
+    ['/proc/sys/kernel/random/boot_id', 'boot\n'],
+    ['/proc/10/stat', stat(10, 'root', 1, 10, 10, 100)],
+    ['/proc/11/stat', stat(11, 'worker', 1, 11, 99, 200)],
+  ])
+  let root = true
+  vi.spyOn(fs, 'readdirSync').mockImplementation((() => (root ? ['10', '11'] : ['11'])) as never)
+  vi.spyOn(fs, 'readFileSync').mockImplementation(((path: string) => {
+    const found = files.get(path)
+    if (found === undefined) throw Object.assign(new Error('gone'), { code: 'ENOENT' })
+    return found
+  }) as never)
+  vi.spyOn(fs, 'readlinkSync').mockImplementation(((path: string) => {
+    if (path === '/proc/11/fd/3') return marker
+    throw Object.assign(new Error('gone'), { code: 'ENOENT' })
+  }) as never)
+  syncBuiltinESMExports()
   try {
-    const stat = readFileSync('/proc/self/stat', 'utf8')
-    const sid = Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[3])
-    const marker = join(dir, 'marker')
-    writeFileSync(marker, '')
-    const alive = new Set([sid])
+    const alive = new Set([10, 11])
     const attempts: Signal[] = []
     vi.spyOn(process, 'kill').mockImplementation(
-      recorder(alive, attempts, ({ group }) => setTimeout(() => alive.delete(group), 20)),
+      recorder(alive, attempts, ({ group, signal }) => {
+        if (group === 10 && signal === 'SIGTERM') {
+          alive.delete(10)
+          root = false
+        }
+        if (group === 11 && signal === 'SIGKILL') setTimeout(() => alive.delete(11), 20)
+      }),
     )
-    const stopping = stopTree(sid, {
-      leader: leaderOf(sid, { exitCode: null, signalCode: null }),
+    const stopping = stopTree(10, {
+      leader: leaderOf(10, { exitCode: null, signalCode: null }),
       marker,
       grace: 50,
       clock,
     })
-    await vi.advanceTimersByTimeAsync(200)
+    await vi.advanceTimersByTimeAsync(500)
     await expect(stopping).resolves.toBe(true)
-    expect(attempts).toContainEqual({ group: sid, signal: 'SIGTERM' })
+    expect(attempts.filter((item) => item.signal === 'SIGKILL')).toEqual([
+      { group: 11, signal: 'SIGKILL' },
+    ])
+    expect(alive.has(11)).toBe(false)
   } finally {
-    await removeTemp(dir)
+    Object.defineProperty(process, 'platform', { value: savedPlatform, configurable: true })
   }
 })
 
