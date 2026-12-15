@@ -5,11 +5,10 @@
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createElement } from 'react'
-import type { ReactNode } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { ConversationSummary } from '@ultimate/shared/protocol.ts'
-import type { LanderRowInput, UltimateRowInput } from '../../ui.tsx'
 
 const state = vi.hoisted(() => ({
   conversations: [] as ConversationSummary[],
@@ -39,17 +38,13 @@ const state = vi.hoisted(() => ({
   },
   landings: [] as unknown[],
   read: {
-    get: () => ({ data: [] as unknown[], loading: false, settled: true }),
+    get: () => ({ data: state.landings, loading: false, settled: true }),
     subscribe: () => () => {},
     use: () => () => {},
     refetch: async () => undefined,
     repoll: () => {},
   },
-}))
-
-const hooks = vi.hoisted(() => ({
-  useUltimateRow: undefined as unknown as (input: UltimateRowInput) => ReactNode,
-  useLanderRow: undefined as unknown as (input: LanderRowInput) => ReactNode,
+  provisions: [] as { point: string; use: unknown }[],
 }))
 
 type Point = { point: string }
@@ -75,10 +70,19 @@ vi.mock('@/sdk', async () => {
     }) => children(point?.point === 'sidebar.unlisted' ? [new Set()] : []),
     api: { action: async () => ({}), compact: async () => ({}) },
     cn: (...values: unknown[]) => values.filter(Boolean).join(' '),
+    column: () => '',
+    ComposerModes: { point: 'ultimate.composerModes' },
     definePoint: (point: string) => ({ point }),
+    defineWebExtension: (facet: unknown) => facet,
     errorMessage: String,
+    ErrorReport: { point: 'ultimate.errorReport' },
     events: { emit: () => {} },
+    Header: () => null,
+    insertIntoComposer: () => {},
+    LandingMark: { point: 'ultimate.landingMark' },
     ParkedRuns: { point: 'ultimate.parked' },
+    ProjectLabel: { point: 'ultimate.projectLabel' },
+    provide: (point: Point, use: unknown) => ({ point: point.point, use }),
     Provided: ({
       point,
       input,
@@ -88,13 +92,20 @@ vi.mock('@/sdk', async () => {
       input?: unknown
       children: (value: unknown) => ReactNode
     }) => {
+      const provision = state.provisions.find((entry) => entry.point === point?.point)
       const id = point?.point
-      if (id === 'lineage.ultimate-row')
-        return children(hooks.useUltimateRow(input as UltimateRowInput))
-      if (id === 'lineage.lander-row') return children(hooks.useLanderRow(input as LanderRowInput))
+      if (
+        provision &&
+        (id === 'lineage.branch-row' ||
+          id === 'lineage.ultimate-row' ||
+          id === 'lineage.lander-row')
+      )
+        return children((provision.use as (value: unknown) => unknown)(input))
       return children(undefined)
     },
+    Sidebar: () => null,
     Slot: () => null,
+    StatusLine: () => null,
     useAction: () => ({
       data: undefined,
       error: undefined,
@@ -138,11 +149,20 @@ vi.mock('@/sdk', async () => {
     useUiState: (_key: string, initial: unknown) => [initial, () => {}],
     useUltimate: () => state.actions,
     useViewport: () => 'desktop',
+    useTranscript: () => [],
+    WaitingQuestions: { point: 'ultimate.waitingQuestions' },
+    Wordmark: () => null,
   }
 })
 vi.mock('@/sdk/client', () => ({
   reads: { get: () => state.read },
   store: { notify: () => {} },
+}))
+vi.mock('@/components/ai/message', () => ({ MentionText: () => null, MessageResponse: () => null }))
+vi.mock('@/components/ui/tooltip', () => ({
+  Tooltip: pass,
+  TooltipContent: pass,
+  TooltipTrigger: pass,
 }))
 vi.mock('@/components/ui/button', () => ({ Button: pass }))
 vi.mock('@/components/ui/collapsible', () => ({
@@ -166,6 +186,7 @@ vi.mock('@ultimate/ext/conversations/ui.tsx', () => ({
   AgentMark: () => null,
   ConcludeAction: { extension: 'conversations', name: 'conclude' },
   ConversationPhase: { point: 'conversations.phase' },
+  ConversationRef: () => null,
   FeatureTag: () => null,
   RenameAction: { extension: 'conversations', name: 'rename' },
   ResumeAction: { extension: 'conversations', name: 'resume' },
@@ -187,15 +208,47 @@ vi.mock('@ultimate/ext/messages/ui.tsx', async () => {
     settledState: {},
     stateTone: data.stateTone,
     stateWord: data.stateWord,
+    waitingOnUser: data.waitingOnUser,
   }
 })
 vi.mock('@ultimate/ext/subagents/ui.tsx', () => ({
+  ChildBadge: { point: 'subagents.childBadge' },
+  ChildResult: { point: 'subagents.childResult' },
   OpenCoordinatorAction: { extension: 'subagents', name: 'openCoordinator' },
   RunName: () => null,
   StandingDoc: { kind: 'subagents.standing' },
   talkToCoordinator: async () => undefined,
   useCoordinator: () => state.coordinator,
 }))
+vi.mock('@ultimate/ext/models/ui.tsx', () => ({
+  ModelTargetPoint: { point: 'models.target' },
+}))
+vi.mock('@ultimate/ext/lineage/branchmode.tsx', () => ({
+  BranchFolderPicker: () => null,
+  useBranchMode: () => undefined,
+  useBranchTarget: () => undefined,
+}))
+vi.mock('@ultimate/ext/lineage/calls.tsx', () => ({
+  MemoryCall: () => null,
+  NotifyCall: () => null,
+  RememberCall: () => null,
+}))
+vi.mock('@ultimate/ext/workspaces/data.tsx', () => ({
+  useWorkspaceIndex: () => state.workspaceIndex,
+}))
+vi.mock('@ultimate/ext/workspaces/landing-mark.tsx', () => ({
+  useLandingMark: () => undefined,
+}))
+vi.mock('@ultimate/ext/workspaces/log.tsx', () => ({
+  LanderLogEntry: () => null,
+  LanderReport: () => null,
+  WorkspaceCall: () => null,
+}))
+vi.mock('@ultimate/ext/workspaces/child.tsx', () => ({
+  IsolateBadge: () => null,
+  Landed: () => null,
+}))
+vi.mock('@ultimate/ext/workspaces/project-label.ts', () => ({ worktreeLabel: () => undefined }))
 vi.mock('@ultimate/ext/sidebar/ui.tsx', () => ({
   UnderRow: () => null,
   UnderUltimate: { point: 'sidebar.under-ultimate' },
@@ -217,18 +270,26 @@ vi.mock('@ultimate/ext/sidebar/ui.tsx', () => ({
 vi.mock('@ultimate/ext/workspaces/landing.tsx', () => ({
   CommitCount: ({ count }: { count: number }) =>
     createElement('span', null, `${count} commit${count === 1 ? '' : 's'}`),
+  LandedAt: () => null,
+  LandingCard: () => null,
   Review: { point: 'workspaces.review' },
+  useGithubRepo: () => null,
 }))
 vi.mock('@ultimate/ext/coding-tools/ui.tsx', () => ({ Committed: { name: 'committed' } }))
 
 import { useOpenMemory } from '../../ui.tsx'
-import { Conversations } from '../../sidebar.tsx'
+import lineageFacet from '../../web.tsx'
 import { OrdinaryConversations } from '@ultimate/ext/sidebar/ordinary.tsx'
-import { useLanderRow } from '@ultimate/ext/workspaces/landed.tsx'
-import { useUltimateRow } from '@ultimate/ext/supercoordinator/ultimate-row.tsx'
+import supercoordinatorFacet from '@ultimate/ext/supercoordinator/web.tsx'
+import workspacesFacet from '@ultimate/ext/workspaces/web.tsx'
 
-hooks.useUltimateRow = useUltimateRow
-hooks.useLanderRow = useLanderRow
+type Facet = {
+  provides?: { point: string; use: unknown }[]
+  slots?: { sidebar?: { component: ComponentType; order?: number }[] }
+}
+const facets = [lineageFacet, supercoordinatorFacet, workspacesFacet] as unknown as Facet[]
+state.provisions = facets.flatMap((facet) => facet.provides ?? [])
+const Tree = (facets[0].slots?.sidebar ?? []).find((item) => item.order === 100)!.component
 
 const conversation = (id: number, label: string, title: string): ConversationSummary => ({
   id,
@@ -264,7 +325,7 @@ beforeEach(() => {
 it('renders the moved project UI with the lineage, supercoordinator and workspaces providers, and the ordinary list', () => {
   expect(existsSync(resolve('extensions/coding-workflow/web.tsx'))).toBe(false)
   const html = renderToStaticMarkup(
-    createElement('div', null, createElement(Conversations), createElement(OrdinaryConversations)),
+    createElement('div', null, createElement(Tree), createElement(OrdinaryConversations)),
   )
   // The project bar with its Memory button.
   expect(html).toContain('aria-label="Project"')

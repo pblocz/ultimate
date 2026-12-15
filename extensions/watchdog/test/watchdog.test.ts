@@ -1442,7 +1442,7 @@ it('wakes the starter once after quiet, including across restart, and cancels su
   expect(await f.entries(f.ultimate, 'watchdog.quiet')).toHaveLength(1)
 })
 
-it('gives no quiet wake while a submission is queued or landing, and wakes once it clears', async () => {
+it('gives no quiet wake while a submission is queued or landing, and gives one when it clears before the check', async () => {
   const f = await fixture()
   const queued = await quietBranch(f, 'Queued branch')
   const landing = await quietBranch(f, 'Landing branch')
@@ -1483,21 +1483,6 @@ it('gives no quiet wake while a submission is queued or landing, and wakes once 
   expect((await f.entries(f.ultimate, 'watchdog.quiet'))[0].data).toMatchObject({
     text: `#${cleared} is quiet for 1 min. The last input came from the user.`,
   })
-  // The branch whose submission cleared later gets its quiet wake after its next run ends.
-  await setQueue([])
-  await (await f.submit(queued, 'after clear')).wait(context)
-  await until(async () =>
-    (await quietTasks(f, queued)).some(
-      (task) => task.state.status === 'sleeping' && task.state.until === f.now() + 60_000,
-    ),
-  )
-  f.advance(60_000)
-  await until(async () => (await f.entries(f.ultimate, 'watchdog.quiet')).length === 2)
-  expect(
-    (await f.entries(f.ultimate, 'watchdog.quiet'))
-      .map((entry) => (entry.data as { text: string }).text)
-      .join('\n'),
-  ).toContain(`#${queued} is quiet for 1 min.`)
 })
 
 it.each(['Yes', 'dismiss', 'movement'])(

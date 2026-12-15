@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   index: {} as unknown as WorkspaceIndex,
   landings: [] as Landing[],
   sidebarKeys: [] as string[],
+  sidebarState: {} as Record<string, unknown>,
   read: {
     get: () => ({ data: [] as Landing[], loading: false, settled: true }),
     subscribe: () => () => {},
@@ -63,7 +64,7 @@ vi.mock('@/components/ui/button', () => ({
 }))
 vi.mock('@/components/ui/collapsible', () => ({
   Collapsible: ({ children, ...props }: { children?: ReactNode } & Record<string, unknown>) =>
-    createElement('div', props, children),
+    createElement('div', { ...props, 'data-open': String(props.open) }, children),
   CollapsibleContent: ({ children }: { children?: ReactNode }) => children ?? null,
   CollapsibleTrigger: ({
     children,
@@ -98,7 +99,7 @@ vi.mock('@ultimate/ext/sidebar/ui.tsx', () => ({
   }),
   useSidebarState: (key: string, initial: unknown) => {
     state.sidebarKeys.push(key)
-    return [initial, () => {}]
+    return [Object.hasOwn(state.sidebarState, key) ? state.sidebarState[key] : initial, () => {}]
   },
 }))
 vi.mock('../../data.tsx', () => ({ useWorkspaceIndex: () => state.index }))
@@ -174,6 +175,7 @@ beforeEach(() => {
   state.index = index
   state.landings = landings
   state.sidebarKeys = []
+  state.sidebarState = {}
 })
 
 it('draws the lander row and its Landed fold from the provider, with queue count, summed commits, compare link and +N more', () => {
@@ -220,4 +222,18 @@ it('keeps the lander row and the landing state while one of its submissions land
   const html = row()
   expect(html).toContain('text-success">landing</span>')
   expect(html).toContain('data-presence="landing"')
+})
+
+it('folds the Landed list and shows every group from the lander’s own sidebar state keys', () => {
+  state.sidebarState = { landedAll: { '9': true }, closedSections: [] }
+  const all = row()
+  expect(all).toContain('data-feature="Feature 6"')
+  expect(all).toContain('fewer')
+  expect(all).not.toContain('+1 more')
+  expect(all).toContain('data-open="true"')
+
+  state.sidebarState = { landedAll: {}, closedSections: ['landed:9'] }
+  const closed = row()
+  expect(closed).toContain('data-open="false"')
+  expect(closed).toContain('+1 more')
 })

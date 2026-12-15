@@ -150,7 +150,8 @@ export function useBranchRow(input: BranchRowInput): BranchRowService {
   const openFor = (conversation: BranchRowConversation) =>
     inFlight(conversation) && stillOpen(conversation)
   const openBranches = input.conversations.filter(
-    (conversation) => conversation.branchOf !== undefined && openFor(conversation),
+    (conversation) =>
+      conversation.listed && conversation.branchOf !== undefined && openFor(conversation),
   )
   const work = useFlightWork(openBranches, index)
   return {

@@ -338,10 +338,12 @@ function Tree({
   unlisted: readonly ReadonlySet<number>[]
 }) {
   const base = useTreeBase(parked, unlisted)
+  const listedIds = new Set(base.listed.map((conversation) => conversation.id))
   const input: BranchRowInput = {
     conversations: base.conversations.map((conversation): BranchRowConversation => ({
       ...conversation,
       working: base.working.has(conversation.id),
+      listed: listedIds.has(conversation.id),
     })),
   }
   return (
@@ -535,7 +537,13 @@ function TreeRows({
     children.push(candidate)
     childrenByParent.set(parent, children)
   }
-  const tree = (conversation: ConversationSummary, nested = false, concluded = false) => {
+  const tree = (
+    conversation: ConversationSummary,
+    nested = false,
+    concluded = false,
+    /** The row drawn for a top-level conversation, when another owner's provider supplies it. */
+    suppliedRow?: ReactNode,
+  ) => {
     const children = childrenByParent.get(conversation.id) ?? []
     const open = expanded.includes(conversation.id)
     // Open branches are listed in In flight: the rest nest under their source.
@@ -577,7 +585,7 @@ function TreeRows({
             shown={shownId === conversation.id}
           />
         ) : (
-          row(conversation)
+          (suppliedRow ?? row(conversation))
         )}
         {subagents}
         {!nested && <UnderRow id={conversation.id} />}
@@ -667,12 +675,20 @@ function TreeRows({
           {(rows) =>
             coordinator === undefined && rows.length === 0 ? null : (
               <div className="mb-1 border-b border-border/60 pb-1">
-                <Provided input={ultimateInput} point={UltimateRow}>
-                  {(element) =>
-                    element ??
-                    (coordinator ? (ultimate ? tree(ultimate) : standingRow(undefined)) : null)
-                  }
-                </Provided>
+                {ultimate ? (
+                  tree(
+                    ultimate,
+                    false,
+                    false,
+                    <Provided input={ultimateInput} point={UltimateRow}>
+                      {(element) => element ?? row(ultimate)}
+                    </Provided>,
+                  )
+                ) : (
+                  <Provided input={ultimateInput} point={UltimateRow}>
+                    {(element) => element ?? (coordinator ? standingRow(undefined) : null)}
+                  </Provided>
+                )}
                 {rows}
               </div>
             )

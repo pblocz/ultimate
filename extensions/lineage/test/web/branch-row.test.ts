@@ -250,6 +250,7 @@ const input = (): BranchRowInput => ({
   conversations: state.conversations.map((conversation): BranchRowConversation => ({
     ...conversation,
     working: false,
+    listed: true,
   })),
 })
 

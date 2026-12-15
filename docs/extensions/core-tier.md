@@ -48,7 +48,7 @@ server extension points (`conversations.release` from conversations, `lineage.br
 subagents), web points (`conversations.phase`, `messages.answers`, `lineage.memory-header`, `lineage.ultimate-row`,
 `lineage.lander-row`, `lineage.branch-row`, `workspaces.review`, `subagents.child-badge`, `subagents.child-result`,
 `messages.agent-name`, `extensions.extension-details`, `coding-tools.file-preview`, `sidebar.unlisted`), or durable events (`workspaces.landed`, `models.login-changed`). Optional extensions plug into the
-core the same way: questions and `coding-workflow` provide points and react to events; the core never imports them. A
+core the same way: questions, `coding-workflow`, `lineage`, `workspaces` and `supercoordinator` provide points and react to events; the core never imports them. A
 web point is `definePoint` in the owner's `ui.tsx`, rendered with `<Provided>` and filled by `provides` in another
 facet (see [Web points](contracts.md#web-points)). The Settings page combines every provider of `settings.section` with
 `<AllProvided>`, so `models`, `subagents` and `extensions` each add their section without the page importing them.

@@ -90,8 +90,8 @@ export type LanderRowInput = {
 }
 export const LanderRow = definePoint<LanderRowInput, ReactNode>('lineage.lander-row')
 
-/** One conversation as the branch-row provider reads it: its facts and whether it works now. */
-export type BranchRowConversation = ConversationSummary & { working: boolean }
+/** One conversation as the branch-row provider reads it: its facts, whether it works now and whether the tree lists it. */
+export type BranchRowConversation = ConversationSummary & { working: boolean; listed: boolean }
 /** The conversations whose worktree state the tree asks for. */
 export type BranchRowInput = { conversations: readonly BranchRowConversation[] }
 /**

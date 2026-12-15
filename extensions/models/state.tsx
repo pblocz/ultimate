@@ -40,7 +40,7 @@ export interface ModelTarget {
   chooseFamily: (name: string | undefined) => void
   chooseThinking: (level: ThinkingLevel) => void
 }
-/** The target of conversation `id`'s controls while another extension provides one (`coding-workflow`: Branch). */
+/** The target of conversation `id`'s controls while another extension provides one (`lineage`: Branch). */
 export const ModelTargetPoint = definePoint<number | undefined, ModelTarget | undefined>(
   'models.target',
 )
