@@ -49,6 +49,16 @@ it('reads the Linux process table from /proc', () => {
   expect(readdir).toHaveBeenCalledWith('/proc')
   expect(read).toHaveBeenCalledWith('/proc/sys/kernel/random/boot_id', 'utf8')
   expect(read).toHaveBeenCalledWith('/proc/42/stat', 'utf8')
+  const link = vi.spyOn(fs, 'readlinkSync').mockImplementation(((path: string) => {
+    if (path === '/proc/42/fd/3') return '/marker'
+    throw Object.assign(new Error('gone'), { code: 'ENOENT' })
+  }) as never)
+  syncBuiltinESMExports()
+  expect(processTable('/marker')).toEqual([
+    { pid: 42, ppid: 1, pgid: 10, sid: 42, start: 'boot:111', owner: true },
+    { pid: 99, ppid: 42, pgid: 99, sid: 42, start: 'boot:222' },
+  ])
+  expect(link).toHaveBeenCalledWith('/proc/42/fd/3')
 })
 
 it('reads the Darwin process table from ps', () => {

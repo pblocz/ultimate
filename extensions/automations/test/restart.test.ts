@@ -21,7 +21,7 @@ function fakeRunner(
 ) {
   const alive = new Map<number, string>()
   const launched: unknown[] = []
-  const stopped: { pid: number; pidFile?: string }[] = []
+  const stopped: { pid: number; pidFile?: string; marker?: string }[] = []
   let identifies = 0
   let sleeps = 0
   const runner: Runner = {
@@ -30,7 +30,7 @@ function fakeRunner(
       throw new Error('The runner must not start a command here')
     },
     async stop(pid, stopOptions) {
-      stopped.push({ pid, pidFile: stopOptions.pidFile })
+      stopped.push({ pid, pidFile: stopOptions.pidFile, marker: stopOptions.marker })
       alive.delete(pid)
       return true
     },
@@ -274,6 +274,7 @@ it('stops an adopted run on pause and on delete', async () => {
   expect(fake.stopped).toContainEqual({
     pid: 111_111,
     pidFile: join(runFolder(f.host, 'A1', 'R1'), 'pid'),
+    marker: join(runFolder(f.host, 'A1', 'R1'), 'owner'),
   })
   expect((await f.records()).find((record) => record.id === 'A1')!.runs[0]).toMatchObject({
     outcome: 'failed',
@@ -284,6 +285,7 @@ it('stops an adopted run on pause and on delete', async () => {
   expect(fake.stopped).toContainEqual({
     pid: 222_222,
     pidFile: join(runFolder(f.host, 'A2', 'R1'), 'pid'),
+    marker: join(runFolder(f.host, 'A2', 'R1'), 'owner'),
   })
   expect((await f.records()).map((record) => record.id)).toEqual(['A1'])
 })

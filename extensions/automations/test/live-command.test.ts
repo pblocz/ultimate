@@ -76,9 +76,12 @@ it('stops a command this server started on pause and on delete', async () => {
       (await f.records()).find((record) => record.id === paused.id)!.runs.at(-1)?.outcome !==
       'running',
   )
-  expect(stops).toEqual([
-    { pid: 4321, leader: expect.anything(), pidFile: join(runFolder(f.host, paused.id, pausedRun.id), 'pid') },
-  ])
+  expect(stops).toHaveLength(1)
+  expect(stops[0]).toMatchObject({
+    pid: 4321,
+    leader: expect.anything(),
+    pidFile: join(runFolder(f.host, paused.id, pausedRun.id), 'pid'),
+  })
   expect(
     (await f.records()).find((record) => record.id === paused.id)!.runs.at(-1),
   ).toMatchObject({ outcome: 'failed', reason: 'stopped' })

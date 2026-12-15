@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process'
 import type { ChildProcess, ChildProcessByStdio, SpawnOptions } from 'node:child_process'
-import { closeSync, openSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { closeSync, openSync, readdirSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs'
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import { constants as osConstants } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -42,13 +42,21 @@ export function groupTarget(pid: number) {
 }
 
 /** One process of the host's table: its pid, its parent, its process group, and its session and start time if known. */
-export type ProcessRow = { pid: number; ppid: number; pgid: number; sid?: number; start?: string }
+export type ProcessRow = {
+  pid: number
+  ppid: number
+  pgid: number
+  sid?: number
+  start?: string
+  /** Set by `processTable(marker)` when the process holds fd 3 open on that marker file. */
+  owner?: boolean
+}
 
 /**
  * Every process of this host: `/proc` on Linux, `ps` on Darwin. A process that ends while the table is read is left
  * out.
  */
-export function processTable(): ProcessRow[] {
+export function processTable(marker?: string): ProcessRow[] {
   if (process.platform === 'darwin') {
     const output = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,pgid=,lstart='], { encoding: 'utf8' })
     const rows: ProcessRow[] = []
@@ -82,14 +90,26 @@ export function processTable(): ProcessRow[] {
     const pgid = Number(rest[2])
     const sid = Number(rest[3])
     const start = rest[19]
-    if (Number.isFinite(ppid) && Number.isFinite(pgid) && Number.isFinite(sid))
+    if (Number.isFinite(ppid) && Number.isFinite(pgid) && Number.isFinite(sid)) {
+      const pid = Number(name)
+      // An inherited marker file descriptor is an ownership proof that survives parent exit and pid reuse.
+      let owner = false
+      if (marker !== undefined) {
+        try {
+          owner = readlinkSync(`/proc/${pid}/fd/3`) === marker
+        } catch {
+          // The process has no fd 3, or ended while its descriptors were read.
+        }
+      }
       rows.push({
-        pid: Number(name),
+        pid,
         ppid,
         pgid,
         sid,
         ...(start ? { start: `${boot}:${start}` } : {}),
+        ...(owner ? { owner } : {}),
       })
+    }
   }
   return rows
 }
@@ -240,14 +260,18 @@ export function spawnOutputGroup(
     pidFile?: string
     grace?: number
     output: { stdout: string; stderr: string }
+    /** A file the child holds open as fd 3, inherited by its descendants as proof of ownership. */
+    marker: string
   },
 ): StartedGroup {
-  const { output, ...rest } = options
+  const { output, marker, ...rest } = options
   const files: number[] = []
   try {
     files.push(openSync(output.stdout, 'a'))
     files.push(openSync(output.stderr, 'a'))
-    return startGroup(program, args, rest, ['pipe', files[0], files[1]])
+    const markerFd = openSync(marker, 'a')
+    files.push(markerFd)
+    return startGroup(program, args, rest, ['pipe', files[0], files[1], markerFd])
   } finally {
     for (const fd of files) closeSync(fd)
   }
@@ -257,7 +281,10 @@ function startGroup(
   program: string,
   args: string[],
   options: Omit<SpawnOptions, 'detached' | 'stdio'> & { pidFile?: string; grace?: number },
-  stdio: ['pipe', 'pipe', 'pipe'] | ['pipe', number, number],
+  stdio:
+    | ['pipe', 'pipe', 'pipe']
+    | ['pipe', number, number]
+    | ['pipe', number, number, number],
 ): StartedGroup {
   const { pidFile, grace = 3000, ...rest } = options
   const child = spawn('/bin/sh', ['-c', handshake, program, ...args], {
@@ -382,11 +409,20 @@ export async function stopTree(
     leader?: StartedGroup
     grace?: number
     table?: () => ProcessRow[]
+    /** The marker file a command's processes hold as fd 3; rows holding it are the tree's. */
+    marker?: string
     /** Paces the checks: the real timer by default, a fake clock in tests. */
     clock?: Clock
   } = {},
 ): Promise<boolean> {
-  const { pidFile, leader, grace = 3000, table = processTable, clock = realClock } = options
+  const {
+    pidFile,
+    leader,
+    grace = 3000,
+    table = () => processTable(options.marker),
+    marker,
+    clock = realClock,
+  } = options
   let rootStart: string | undefined
   let rootKnown = false
   if (leader) {
@@ -435,6 +471,7 @@ export async function stopTree(
       session = false
     const current = new Map(rows.map((row) => [row.pid, row]))
     const anchored = (row: ProcessRow) => {
+      if (marker !== undefined && row.owner === true) return true
       if (row.pid === pid) {
         if (row.sid !== undefined && row.sid !== pid) return false
         return !rootKnown || row.start === rootStart

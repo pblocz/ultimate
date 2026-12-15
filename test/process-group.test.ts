@@ -115,6 +115,7 @@ it('writes a file-output group straight to its files and closes them', async () 
     const stdout = join(dir, 'stdout.log')
     const stderr = join(dir, 'stderr.log')
     const pidFile = join(dir, 'pid')
+    const marker = join(dir, 'owner')
     writeFileSync(stdout, 'before\n')
     writeFileSync(stderr, '')
     const fake = Object.assign(new EventEmitter(), {
@@ -127,10 +128,11 @@ it('writes a file-output group straight to its files and closes them', async () 
       _args: string[],
       options: { stdio: (string | number)[] },
     ) => {
-      const [out, err] = options.stdio.slice(1) as number[]
+      const [out, err, owner] = options.stdio.slice(1) as number[]
       writeSync(out, 'out\n')
       writeSync(err, 'err\n')
-      fds = [out, err]
+      writeSync(owner, 'owned\n')
+      fds = [out, err, owner]
       return fake
     }) as never)
     syncBuiltinESMExports()
@@ -138,6 +140,7 @@ it('writes a file-output group straight to its files and closes them', async () 
       cwd: dir,
       pidFile,
       output: { stdout, stderr },
+      marker,
     })
     expect(group.child).toBe(fake)
     expect(spawn).toHaveBeenCalledWith(
@@ -146,15 +149,17 @@ it('writes a file-output group straight to its files and closes them', async () 
       expect.objectContaining({
         cwd: dir,
         detached: true,
-        stdio: ['pipe', expect.any(Number), expect.any(Number)],
+        stdio: ['pipe', expect.any(Number), expect.any(Number), expect.any(Number)],
       }),
     )
     expect(readFileSync(stdout, 'utf8')).toBe('before\nout\n')
     expect(readFileSync(stderr, 'utf8')).toBe('err\n')
+    expect(readFileSync(marker, 'utf8')).toBe('owned\n')
     expect(readFileSync(pidFile, 'utf8')).toBe(`${process.pid}\n`)
     expect(readFileSync(`${pidFile}.start`, 'utf8')).toBe(`${identify(process.pid)}\n`)
     expect(() => fstatSync(fds[0])).toThrow('EBADF')
     expect(() => fstatSync(fds[1])).toThrow('EBADF')
+    expect(() => fstatSync(fds[2])).toThrow('EBADF')
   } finally {
     await removeTemp(dir)
   }
@@ -567,6 +572,76 @@ it('finds a deep descendant in the first scan, before its tree exits', async () 
   ).resolves.toBe(true)
   expect(attempts.map((item) => item.group).toSorted((a, b) => a - b)).toEqual([10, 12, 13, 14])
   expect(alive.size).toBe(0)
+})
+
+it('reads the process table on its own when no table is given', async () => {
+  vi.useFakeTimers()
+  const dir = await temp()
+  try {
+    const stat = readFileSync('/proc/self/stat', 'utf8')
+    const sid = Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[3])
+    const marker = join(dir, 'marker')
+    writeFileSync(marker, '')
+    const alive = new Set([sid])
+    const attempts: Signal[] = []
+    vi.spyOn(process, 'kill').mockImplementation(
+      recorder(alive, attempts, ({ group }) => setTimeout(() => alive.delete(group), 20)),
+    )
+    const stopping = stopTree(sid, {
+      leader: leaderOf(sid, { exitCode: null, signalCode: null }),
+      marker,
+      grace: 50,
+      clock,
+    })
+    await vi.advanceTimersByTimeAsync(200)
+    await expect(stopping).resolves.toBe(true)
+    expect(attempts).toContainEqual({ group: sid, signal: 'SIGTERM' })
+  } finally {
+    await removeTemp(dir)
+  }
+})
+
+it('stops a process holding the run marker after its parent is gone and the session is unrelated', async () => {
+  vi.useFakeTimers()
+  const rows: ProcessRow[] = [{ pid: 10, ppid: 1, pgid: 10, sid: 10, start: '10', owner: true }]
+  const alive = new Set([10, 50])
+  const attempts: Signal[] = []
+  vi.spyOn(process, 'kill').mockImplementation(
+    recorder(alive, attempts, ({ group, signal }) => {
+      if (group === 10 && signal === 'SIGTERM') {
+        alive.delete(10)
+        rows.splice(
+          0,
+          rows.length,
+          {
+            pid: 11,
+            ppid: 1,
+            pgid: 11,
+            sid: 99,
+            start: 'new',
+            owner: true,
+          },
+          { pid: 50, ppid: 1, pgid: 50, sid: 50, start: 'other', owner: false },
+        )
+        alive.add(11)
+      }
+      if (group === 11 && signal === 'SIGKILL') setTimeout(() => alive.delete(11), 20)
+    }),
+  )
+  const stopping = stopTree(10, {
+    leader: leaderOf(10, { exitCode: null, signalCode: null }),
+    table: () => rows,
+    grace: 50,
+    clock,
+    marker: 'the-marker',
+  })
+  await vi.advanceTimersByTimeAsync(500)
+  await expect(stopping).resolves.toBe(true)
+  expect(attempts.filter((item) => item.signal === 'SIGKILL')).toEqual([
+    { group: 11, signal: 'SIGKILL' },
+  ])
+  expect(alive.has(11)).toBe(false)
+  expect(alive.has(50)).toBe(true)
 })
 
 it('stops a worker that starts in the session after its parent exits', async () => {

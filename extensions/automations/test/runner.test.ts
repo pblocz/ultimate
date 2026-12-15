@@ -223,6 +223,7 @@ it('starts a wrapper subshell that writes the exit code and sends output straigh
     }),
     pidFile: join(runFolder(host, 'A1', 'r1'), 'pid'),
     output: { stdout: log, stderr: log },
+    marker: join(runFolder(host, 'A1', 'r1'), 'owner'),
   })
 })
 
@@ -284,7 +285,11 @@ it('stops a live run through its group once and settles it stopped', async () =>
   expect(stops).toEqual([
     {
       pid: 4321,
-      options: { leader: group, pidFile: join(runFolder(host, 'A1', 'r1'), 'pid') },
+      options: {
+        leader: group,
+        pidFile: join(runFolder(host, 'A1', 'r1'), 'pid'),
+        marker: join(runFolder(host, 'A1', 'r1'), 'owner'),
+      },
     },
   ])
   expect(patches[0]).toEqual({ outcome: 'failed', reason: 'stopped' })

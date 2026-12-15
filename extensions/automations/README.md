@@ -102,6 +102,7 @@ The `script` action runs its command to completion, one copy per fire.
 - A command continues when the server restarts, and the next server adopts it: while the `pid` file names the same live process (its start time in `pid.start` matches), the run stays `running` and settles with the command's real exit code and output when the command ends. Long-running work is not lost by a restart, and no second copy of the command starts.
 - A run that wrote `exit` before the restart keeps its code and output, and does not start again. A run whose command is gone without an `exit` file is recorded `failed` with the reason `the command ended without an exit code`.
 - `pause` and `delete` stop the whole command: its own process group and every descendant's group, such as the group GNU `timeout` starts for its command. A run this server started and a run it adopted are both stopped. `pause` records the run `failed` with the reason `stopped`; `delete` removes the automation record.
+- Each command gets an `owner` file as an inherited file descriptor 3. A descendant that keeps the descriptor is found by its ownership marker even after its parent exits, its session ends, or a new session reuses the session id.
 - A non-zero exit is recorded as `done` with its code: the command finished, and its check said no.
 
 ## The service and the tool

@@ -28,9 +28,14 @@ export type Runner = {
     pidFile: string
     stdout: string
     stderr: string
+    /** A file the shell holds as fd 3, inherited by its descendants as proof of ownership. */
+    marker: string
   }): StartedGroup
   /** Stop process `pid` and every descendant group it leads, when its pid file says it is still ours. Returns whether a group was signalled. */
-  stop(pid: number, options: { pidFile?: string; leader?: StartedGroup }): Promise<boolean>
+  stop(
+    pid: number,
+    options: { pidFile?: string; leader?: StartedGroup; marker?: string },
+  ): Promise<boolean>
   /** Who process `pid` is now (its start time), or undefined when it is gone. */
   identify(pid: number): string | undefined
   /** Paces the checks of a run this server adopted. */
@@ -44,6 +49,7 @@ const realRunner: Runner = {
       env: input.env,
       pidFile: input.pidFile,
       output: { stdout: input.stdout, stderr: input.stderr },
+      marker: input.marker,
     }),
   stop: (pid, options) => stopTree(pid, options),
   identify,
@@ -55,7 +61,7 @@ export const runnerOf = (host: Pick<ExtensionHost, 'resource'>): Runner =>
   host.resource('automations.runner', () => realRunner)
 
 /** A command this process started or is preparing to start, so pause and delete can stop it. */
-type Live = { group?: StartedGroup; pidFile: string; stopped: boolean }
+type Live = { group?: StartedGroup; pidFile: string; marker: string; stopped: boolean }
 /** A run a restart left: watched from its own files, or being stopped by this server. */
 type Watch = { stopping: boolean; closed: boolean }
 type Runtime = { live: Map<string, Live>; watches: Map<string, Watch> }
@@ -185,8 +191,9 @@ export async function startCommand(
   const id = key(automation.id, run.id)
   const runtime = runtimeOf(host)
   const pidFile = join(dir, 'pid')
+  const marker = join(dir, 'owner')
   // Registered before any file work: a pause or delete that comes now must see the run and stop it from starting.
-  const entry: Live = { pidFile, stopped: false }
+  const entry: Live = { pidFile, marker, stopped: false }
   runtime.live.set(id, entry)
   await mkdir(dir, { recursive: true })
   await mkdir(join(folder, 'state'), { recursive: true })
@@ -208,6 +215,7 @@ export async function startCommand(
     pidFile,
     stdout: log,
     stderr: log,
+    marker,
   })
   entry.group = group
   const finish = async (code: number | null, signal: NodeJS.Signals | null = null) => {
@@ -326,7 +334,11 @@ export async function stopCommand(
     runtime.live.delete(id)
     const pid = live.group?.child.pid
     if (live.group && pid !== undefined)
-      await runner.stop(pid, { leader: live.group, pidFile: live.pidFile })
+      await runner.stop(pid, {
+        leader: live.group,
+        pidFile: live.pidFile,
+        marker: live.marker,
+      })
     await settle({ outcome: 'failed', reason: 'stopped' })
     return
   }
@@ -339,6 +351,7 @@ export async function stopCommand(
     if (pid !== undefined)
       signalled = await runner.stop(pid, {
         pidFile: join(runFolder(host, automationId, runId), 'pid'),
+        marker: join(runFolder(host, automationId, runId), 'owner'),
       })
   } catch (error) {
     if (watch) watch.stopping = false
