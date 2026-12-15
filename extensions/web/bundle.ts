@@ -332,14 +332,23 @@ export async function createWeb(options: {
         return
       }
       const path = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname)
-      // The identity of the installed app: the manifest, its icon, and the home-screen title and links of the page.
+      // The identity of the installed app: the manifest, its icons, and the home-screen title and links of the page.
       const identity = carriesIdentity(path) ? await options.identity() : {}
-      if (identity.icon && path === identity.icon.url) {
-        response.writeHead(200, { 'Content-Type': identity.icon.type, 'Cache-Control': 'no-cache' })
-        response.end(identity.icon.bytes)
+      const pageIcons = identity.pageIcons
+      const icon =
+        identity.icons?.find((entry) => entry.url === path) ??
+        (pageIcons &&
+          (pageIcons.favicon.url === path
+            ? pageIcons.favicon
+            : pageIcons.appleTouch.url === path
+              ? pageIcons.appleTouch
+              : undefined))
+      if (icon) {
+        response.writeHead(200, { 'Content-Type': icon.type, 'Cache-Control': 'no-cache' })
+        response.end(icon.bytes)
         return
       }
-      if (path === '/manifest.webmanifest' && (identity.name || identity.icon)) {
+      if (path === '/manifest.webmanifest' && (identity.name || identity.icons)) {
         response.writeHead(200, {
           'Content-Type': types['.webmanifest'],
           'Cache-Control': 'no-cache',

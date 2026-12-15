@@ -125,15 +125,18 @@ so no check runs again; a commit that conflicts with the submission leaves the t
 This repository's `.ultimate/settings.json` holds its isolate setup,
 lander checks and preview model.
 
-A project can name the app it installs as and give it its own icon. `app.name` (a string, for example
+A project can name the app it installs as and give it its own icons. `app.name` (a string, for example
 `"Ultimate - my-app"`) is the web manifest's `name` and `short_name` and the page's home-screen title; the browser tab
-still says `Ultimate`. `app.icon` is a string, the PNG's path inside the project (`512×512` suits a home screen; the
-page and the manifest use the size read from the file), served as the manifest's only icon, the favicon and the
-apple-touch icon. Each key is unset or unusable on its own: an absent or blank name, an absent, missing, non-PNG or
-outside-the-project icon, and an icon path that a link leads out of the project each keep the stock value, while the
-other key still applies. Both keys go through the gated `host.projectSettings()`, so they apply only once the project
-is chosen. Chrome reads them at install and at its daily manifest update check, so a change reaches an installation
-that already exists only after that check and the person's acceptance. `extensions/web/README.md` holds the details.
+still says `Ultimate`. `app.icon` is a string, the PNG's path inside the project. The extension resizes it for the
+192×192 and 512×512 `any` manifest icons, the 512×512 maskable fallback, the 32×32 favicon and the 180×180 apple-touch
+icon. `app.iconMaskable` is a string, the PNG's path inside the project for the 512×512 manifest icon with
+`"purpose": "maskable"`; when it is unset or unusable, the maskable icon uses `app.icon`. Both paths are validated
+inside the project, also through a link. A key is unset or unusable on its own: an absent or blank name, and an
+absent, missing, non-PNG, undecodable or outside-the-project icon each keep the stock value, while the other keys
+still apply. A usable `app.iconMaskable` without a usable `app.icon` keeps all icons stock. All keys go through the
+gated `host.projectSettings()`, so they apply only once the project is chosen. Chrome reads them at install and at its
+daily manifest update check, so a change reaches an installation that already exists only after that check and the
+person's acceptance. `extensions/web/README.md` holds the details.
 
 A project's `.ultimate/` applies only once it is chosen: its `extensions/`, the project `extensions` settings layer,
 `agents/`, and `skills/` load only when the project decision is local. Decisions are kept per project path with Pi's

@@ -26,17 +26,21 @@ project discovery (`ultimate.projects()`) reads. Without a listener there is no 
   `host.want` and `host.invoke`, not through these routes.
 - `bundle.ts`: the production bundle of `web/` and every enabled `web.tsx`, built by `server/web-build.ts` in a child
   process, and the stock manifest, page and icons it serves.
-- `identity.ts`: the project's own name and icon for the installed app, from its `app` settings.
+- `identity.ts`: the project's own name and icons for the installed app, from its `app` settings.
 
 The core's side is `server/web-channel.ts`: `host.webChannel()`, which only this extension may call.
 
-## The installed app's name and icon
+## The installed app's name and icons
 
-A project's `.ultimate/settings.json` can name the app it installs as and give it its own picture: `app.name` and
-`app.icon` (`docs/settings.md`). The facet reads them with `host.projectSettings()`, so they apply only once the project
-is chosen. `identity.ts` turns them into what this extension serves: the manifest's `name`, `short_name` and only icon,
-and the page's home-screen title, favicon and apple-touch icon. The icon is served at `/app-icon.png` from the project,
-listed at the size read from the PNG. A value that is unset or unusable, an icon that is no PNG, and an icon path that
-resolves outside the project, also through a link, keep the stock file, so the extension publishes no file from
-anywhere on disk. Chrome reads the manifest at install and at its next manifest update check, so a change reaches an
+A project's `.ultimate/settings.json` can name the app it installs as and give it its own pictures: `app.name`,
+`app.icon` and `app.iconMaskable` (`docs/settings.md`). The facet reads them with `host.projectSettings()`, so they
+apply only once the project is chosen. `identity.ts` resizes the PNGs with `pngjs` and turns them into what this
+extension serves: the manifest's `name`, `short_name`, two `any` icons at 192×192 and 512×512 from `app.icon`, and a
+512×512 `maskable` icon from `app.iconMaskable` (or from `app.icon` when that key is unset or unusable). It also sets
+the page's home-screen title, a 32×32 favicon from `app.icon` with `type="image/png"`, and a 180×180 apple-touch icon
+from `app.icon`. Each icon has its own URL. Resized bytes are reused while the source file does not change, so an
+edited source shows on the next request without a restart. A value that is unset or unusable, an icon that is no whole
+PNG or cannot decode, and an icon path that resolves outside the project, also through a link, keep the stock files, so
+the extension publishes no file from anywhere on disk. A usable `app.iconMaskable` without a usable `app.icon` keeps
+all icons stock. Chrome reads the manifest at install and at its next manifest update check, so a change reaches an
 installation that already exists only after that check and the person's acceptance.
