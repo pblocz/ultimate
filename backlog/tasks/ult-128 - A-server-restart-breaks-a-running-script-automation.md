@@ -4,7 +4,7 @@ title: A server restart breaks a running script automation
 status: In progress
 assignee: []
 created_date: '2026-12-14T17:24:26Z'
-updated_date: '2026-12-15T03:11:20Z'
+updated_date: '2026-12-15T03:12:30Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -296,6 +296,25 @@ Landing audit #239707 checked 0df3fe6: blocked.
 - Criterion 8: unmet. Audit #239707 checked commit 852c1c23e, and commit d1ffd65cd records the pass on base 33114c833. live-command.test.ts runs through the changed fixture and open path of commit 0df3fe62a, and no source records the test passing at the merged tip.
 - Criterion 9: met. Checked again because the merge changed extensions/automations/README.md. At the tip, the Commands section states the direct output.log write and its reason, adoption across a restart and its reason, and the pause and delete tree stop with the Linux-only marker and the macOS limits. A grep for restart finds lines 86, 109 and 110 only, and no line says that a restart stops a running command. The recover contract in types.ts is unchanged.
 - Criterion 10: unmet. The Review sections of #226124 end at 852c1c23e, which was APPROVED. The merge commit 0df3fe62a follows the last reviewed tip, and the task notes hold no Review section that covers it.
+
+---
+
+author: landing-audit
+created: 2026-12-15T03:12:30Z
+
+---
+
+Landing audit #239707 checked b6d70c7: passed.
+- Criterion 1: met. Audit #239707 checked commit 852c1c23e, and the previous audit met this criterion at 0df3fe62a. Commit b6d70c7d7 changes extensions/automations/test/runner.test.ts by line reflow only, and the task notes record the fast suite passing at the tip (11 files, 156 tests), which includes runner.test.ts.
+- Criterion 2: met. The previous audit met this criterion at 0df3fe62a from the merged-tip fast run in the task notes. Commit b6d70c7d7 reflows extensions/automations/test/restart.test.ts only, and the notes record the fast suite passing at the tip (11 files, 156 tests).
+- Criterion 3: met. The previous audit met this criterion at 0df3fe62a from the merged-tip fast run and the base pass with the merged-tip test files. Commit b6d70c7d7 reflows restart.test.ts only, and the notes record the fast suite passing at the tip.
+- Criterion 4: met. The previous audit met this criterion at 0df3fe62a from the merged-tip fast run of extensions/automations/. Commit b6d70c7d7 reflows restart.test.ts only, and the notes record the fast suite passing at the tip.
+- Criterion 5: met. The previous audit met this criterion at 0df3fe62a from the merged-tip fast run of extensions/automations/. Commit b6d70c7d7 reflows restart.test.ts only, and the notes record the fast suite passing at the tip.
+- Criterion 6: met. Audit #239707 checked commit 852c1c23e, and the previous audit met this criterion at 0df3fe62a. Commit b6d70c7d7 changes lib/process-group.ts and test/process-group.test.ts by line reflow only, and the notes record the fast suite passing at the tip (11 files, 156 tests), which includes process-group.test.ts.
+- Criterion 7: met. The previous audit met this criterion at 0df3fe62a from the merged-tip fast run of extensions/automations/. Commit b6d70c7d7 reflows restart.test.ts only, and the notes record the fast suite passing at the tip.
+- Criterion 8: met. The previous audit met this criterion at 0df3fe62a from the merged-tip fast run and the base pass with the merged-tip test files. Commit b6d70c7d7 reflows live-command.test.ts only, and the notes record the fast suite passing at the tip.
+- Criterion 9: met. The previous audit verified the Commands section of extensions/automations/README.md and the recover contract in types.ts. Commit b6d70c7d7 changes neither file, so they are the same as the checked tree.
+- Criterion 10: met. The Review sections of #226124 cover rounds 1 to 8 to 852c1c23e with each P0 to P2 finding fixed in a commit in range. The task notes record the review of merge commit 0df3fe62a as APPROVED with no P0 to P2 findings, and of tip b6d70c7d7 as APPROVED, formatting only, no behaviour change, no findings. Conversation #241616 holds the verdict APPROVED for b6d70c7d7, so the reviewed ranges end at the tip. The record names the reviewer by model, not by conversation number.
 
 ---
 <!-- COMMENTS:END -->
