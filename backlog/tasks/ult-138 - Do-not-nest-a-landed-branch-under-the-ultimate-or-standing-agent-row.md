@@ -4,6 +4,7 @@ title: Do not nest a landed branch under the @ultimate or standing agent row
 status: To refine
 assignee: []
 created_date: '2026-12-15T21:53:25Z'
+updated_date: '2026-12-15T23:09:39Z'
 labels:
   - ui
   - sidebar
@@ -34,3 +35,14 @@ Related: ULT-80 (Refactor the sidebar slots and who owns each part) records the 
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #253542. Checked the code at 6922680f2:
+- The duplicate is live for a landed branch forked from @ultimate or a standing agent. The tree draws the branch under that standing row (`data-branches-of`), and the Earlier list counts it too. A concluded branch of such a row already shows only in Concluded, and an open branch shows only in In flight. Draft fix: draw no branch list under the @ultimate or standing agent rows, and keep the Earlier and Concluded lists as they are.
+- The change is a small change in one module, `extensions/lineage`. The independent refinement review was skipped for that reason; #253542 asked the three review questions itself. Criteria 1 and 2 fail on the base revision because the branch list under the @ultimate row and under the standing agent row is present. Criteria 3 to 6 pass before and after. Criteria 1 to 6 are fast render tests at the sidebar tree boundary, criterion 7 is a document read, and criterion 8 is the standard review criterion. Every criterion is proved before submission; there is no post-landing check.
+- Documentation check: no document states the old nesting. The rule is lasting and only true after the code change, so `extensions/lineage/README.md` is in Files with criterion 7: the UI section says that a branch shows in In flight, Earlier or Concluded, never nested under the @ultimate row or a standing agent row.
+- Relationships: no dependency and no dependent. ULT-80 (In progress) refactors the sidebar into contributions and touches the same files. That is an overlap without an order, recorded as a Related task in the draft. Milestone m-6 fits.
+- Draft fix (agent, not a user decision): criteria 3 to 6 guard Concluded, In flight, ordinary-source nesting and the subagent fold.
+<!-- SECTION:NOTES:END -->
