@@ -4,7 +4,7 @@ title: Add an attachment action to the backlog tool for task images
 status: In progress
 assignee: []
 created_date: '2026-12-08T21:32:05Z'
-updated_date: '2026-12-15T03:26:51Z'
+updated_date: '2026-12-15T04:31:37Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -290,4 +290,33 @@ Third-round findings and their fixes:
 - P2 link beside a real folder: `attachmentFolder` returns the real folder that matches ignoring case before it checks a link, and checks only a non-folder entry when no real folder matches. Test: `uses the real task folder beside a link with another case`.
 - P2 mutation exclusion: the type check and the fallback are on separate lines, and the disable directive sits only on the fallback line, so the StringLiteral mutant of the type check runs again and is killed; only the unobservable fallback is disabled.
 - P3 real git in the argument tests: no change.
+
+## Fourth review round evidence, #231993
+
+The review of the previous tip by #242338 (parent `459213ab..af536c09`, src `aad5ff9de..ecd21c087`) returned NEEDS CHANGES with three P2 findings and P3 notes. The fixes are parent `6c297327` and src `41bb4d3e0`.
+
+Failing runs with the final test file (97 tests in `extensions/backlog/test/server.test.ts`):
+- On the reviewed tip `9d71fbbca` in a detached worktree: 7 of 97 fail, 90 pass. The failures are `writes the first commit in a repository with no commit yet`, `reports a commit failure in a repository with no commit yet`, `keeps the commit and the file when git reports an error after it made the commit`, `keeps the commit when it cannot read its ID after the commit moved HEAD`, `keeps the commit when the caller aborts after it moved HEAD`, `changes nothing when git does not see the attachment change` (message text), and `does not commit files under a folder at the task path`.
+- On base `aad5ff9de`: all 39 tests in `Backlog attachments` fail because the actions do not exist; the existing linked-worktree create test passes on base.
+Passing run on the fixed tip: `pnpm test --run extensions/backlog/` at 04:31:13: 169 passed in 8 files; `extensions/backlog/test/server.test.ts` 97 passed.
+Checks: `pnpm exec vp check --no-fmt extensions/backlog` passed; `pnpm exec vp lint extensions/backlog/server.ts extensions/backlog/test/server.test.ts` passed.
+Mutation: `pnpm test:mutation --mutate extensions/backlog/server.ts:2-3,622-622,628-631,636-638,641-645,674-677,700-705,707-769,771-772,777-972,1089-1096,1100-1100,1120-1120,1123-1123,1146-1157,1193-1201 --testFiles extensions/backlog/test/server.test.ts --ignoreStatic` (fresh run at 04:19:28 over the ranges from `git diff -U0 aad5ff9de` without test files, then the incremental rerun at 04:30:08 after the last test was added; 354 of 369 reused): 369 mutants, 364 killed, 0 survived, 0 no coverage, 0 errors, 0 timeout, 5 ignored. The ignored mutants are the static arrows `rawRun`, `linkSegment` and `attachmentLink` at `server.ts:675`, `851` and `855`, and two disabled StringLiteral mutants at `server.ts:703` (the missing-HEAD sentinel) and `710` (the output-less run stdout fallback). The fresh run's single survivor (`committed = false` at `server.ts:756`) was killed by the new commit-ID lookup test. The earlier timeout was the mutant at `server.ts:786`, column 44, replacing the empty-string comparison `''` in `attachmentSource` with `"Stryker was here!"`; applied by hand, the fast test `needs file for attach and replace, and name for detach` failed on it in about one second, so the timeout came from the slow full-server test under load. The three fresh dry runs at 03:41, 03:48 and 03:57 failed because the slow full-server test exceeded 30 s on a host loaded by other work; the run at 04:19 succeeded with a 28 s dry run.
+
+Fourth-round findings and their fixes:
+- P2 write in a repository with no commit yet: `write` reads HEAD through `.then((sha) => sha.trim(), () => '')` (the sentinel is disabled as its exact text cannot matter). Tests: `writes the first commit in a repository with no commit yet` and `reports a commit failure in a repository with no commit yet`.
+- P2 cleanup ignores the caller signal: tests `puts the file back when the caller aborts during a failed commit` and `keeps the commit when the caller aborts after it moved HEAD` pass an `AbortSignal` that aborts around the commit, and the `exec` mock rejects any git call whose options hold an aborted signal. The first asserts the file and index are restored; the second asserts the commit made before the abort is kept and its ID is read without the signal.
+- P2 test evidence: the runs on `9d71fbbca` above cover every test added in `ecd21c087` and `41bb4d3e0`.
+- P3 commit ID lookup after a kept commit: `committed = true` is set before the short-ID lookup; test `keeps the commit when it cannot read its ID after the commit moved HEAD`.
+- P3 attachment no-change message: `WriteRequest.empty` lets the attachment say `The attachment produced no change to commit.` while task writes keep `The task edit produced no change to commit.` The test `changes nothing when git does not see the attachment change` and the branch-start tests cover both.
+- P3 timeout disposition: recorded with the exact mutant above.
+- P3 restore error masking, undo-before-mkdir test gap and real git in the argument tests: no change (non-blocking).
+
+Decisions in the diff that the reviewer listed, with the reasons:
+- `changedPaths` uses `-uall` and literal pathspecs for every write: untracked files are listed individually so a directory entry cannot hide a descendant, and a wildcard name matches only itself. Existing task-write tests pass unchanged.
+- `write` records HEAD before the write and reports success when a rejected commit moved HEAD for every write: a commit that exists is reported as made, never undone.
+- A path that is now a folder is left out of staging for every write: adding a directory path stages the files under it.
+- Link segments are percent-encoded, including parentheses: the returned path is the relative link for a Markdown note.
+- Names refuse `.`, `\` and NUL and `..` anywhere: it keeps every stored file inside the task's folder.
+- `replace` and `detach` refuse a non-regular target, and an attachment no-change message names the attachment: it keeps a write inside `assets/` and names the reason.
+- The `Stryker disable` directive is limited to two string sentinels whose text is unobservable, each with a stated reason.
 <!-- SECTION:NOTES:END -->
