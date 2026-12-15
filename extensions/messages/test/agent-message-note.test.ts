@@ -256,6 +256,7 @@ it('renders the landed, finished and plain note sources and refuses a missing ta
     'Note from the lander: Landed plain',
     '#9 finished\n\nIts last answer:\nUntitled finish',
   ])
+  expect(Object.hasOwn(notes[3].data as object, 'from')).toBe(false)
   await expect(leaveNote(host, 999999, 'Nobody there')).rejects.toThrow('No conversation #999999')
   await expect(noteTo(host, 1, 'user', 'Nobody', 1, 'call', context)).rejects.toThrow(
     'No conversation for user',
