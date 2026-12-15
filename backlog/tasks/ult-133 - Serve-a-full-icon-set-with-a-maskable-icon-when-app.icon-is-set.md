@@ -4,7 +4,7 @@ title: Serve a full icon set with a maskable icon when app.icon is set
 status: In progress
 assignee: []
 created_date: '2026-12-15T02:38:11Z'
-updated_date: '2026-12-15T21:40:40Z'
+updated_date: '2026-12-15T21:42:30Z'
 labels:
   - ui
   - web
@@ -184,3 +184,28 @@ Review follow-up, #247584, range 7cd5a6dd0..f4df7aa18: APPROVED
 - Whole range covered: 5af0359ca..f4df7aa18. Blocking findings: none. Non-blocking remaining: alpha fringe limit, unbounded resize caches, per-request file read/inflate/hash.
 Decisions: none new.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-15T21:42:30Z
+
+---
+
+Landing audit #248746 checked f4df7aa: passed.
+- Criterion 1: met. extensions/web/test/served-identity.test.ts 'serves the three manifest icons from a square app.icon in order' asserts the 192x192, 512x512 and 512x512 maskable entries in order. The tip commit f4df7aa18 records 15 served-identity tests passed and 28 identity tests passed.
+- Criterion 2: met. served-identity.test.ts 'serves each manifest icon at its declared size with the source colours' uses a red-above-blue 64x64 source with no maskable key, and asserts 192x192, 512x512 and 512x512 PNGs with red at the top and blue at the bottom. The tip commit records the passing run.
+- Criterion 3: met. served-identity.test.ts 'serves app.iconMaskable for the maskable icon and app.icon for the any icons' asserts red 192x192 and 512x512 any icons and a blue 512x512 maskable icon. app-identity.test.ts holds the same check. The tip commit records the passing run.
+- Criterion 4: met. served-identity.test.ts 'serves the page favicon and apple-touch icons sized from app.icon' asserts the favicon link type is image/png, the favicon serves a 32x32 PNG and the apple-touch URL serves a 180x180 PNG. The tip commit records the passing run.
+- Criterion 5: met. served-identity.test.ts 'falls back to app.icon for the maskable icon when app.iconMaskable is unusable' covers a blank path, a missing file, a non-PNG file, two undecodable PNGs, an outside path and an inside link to outside. Each maskable URL serves a red 512x512 PNG from app.icon.
+- Criterion 6: met. served-identity.test.ts 'keeps the stock manifest and page links when only app.iconMaskable is usable' asserts the served manifest equals the stock file and the page links stay /favicon.svg and /icons/icon-180.png. app-identity.test.ts holds the same check.
+- Criterion 7: met. served-identity.test.ts 'keeps the stock icons when an app.icon PNG cannot decode' uses undecodablePng and badScanlinePng, and asserts the served manifest equals the stock manifest. The tip commit records the passing run.
+- Criterion 8: met. served-identity.test.ts 'scales a non-square icon to fit and centres it on a transparent square' uses a 96x48 red-left blue-right source, and asserts transparent rows above and below and the red left half and blue right half in the middle row.
+- Criterion 9: met. served-identity.test.ts 'serves an edited source icon on the next request without a restart' reads the icon, rewrites the source in blue, and asserts the next request serves the new pixel. The tip commit records the passing run.
+- Criterion 10: met. The stock and app.name tests in app-identity.test.ts are absent from the diff, so they pass unchanged; the served-identity counterparts also pass. The served-identity stock test only replaces an inline readFile with a helper that reads the same stock manifest. The tip commit records the passing run on all three identity test files.
+- Criterion 11: met. read docs/settings.md and extensions/web/README.md at the tip. Both state that app.iconMaskable is a project PNG path, applies only once the project is chosen, and falls back to app.icon when unset or unusable. Both list the 192x192 and 512x512 any icons, the maskable fallback, the 32x32 favicon and the 180x180 apple-touch icon, and the inside-project validation of both paths. The old single-icon and read-from-file-size sentences are removed.
+- Criterion 12: met. The Review sections of #247584 cover ranges 5af0359ca..883b568cb, 883b568cb..7cd5a6dd0 and 7cd5a6dd0..f4df7aa18, which end at the tip. The two P2 findings are fixed in cbc28c0d7 and f4df7aa18, both inside ulti-agent-main..tip, and the last review approves the tip. The P3 entries have results with reasons.
+
+---
+<!-- COMMENTS:END -->
