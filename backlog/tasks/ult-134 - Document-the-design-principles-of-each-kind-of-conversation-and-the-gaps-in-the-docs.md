@@ -7,7 +7,7 @@ status: In progress
 assignee:
   - '@ultimate'
 created_date: '2026-12-15T13:45:37Z'
-updated_date: '2026-12-15T13:49:02Z'
+updated_date: '2026-12-15T13:53:11Z'
 labels:
   - architecture
   - docs
@@ -70,4 +70,28 @@ User decisions (#244900, cards 2420 and 2422):
 
 Files: `docs/architecture/conversations-and-branches.md`, `docs/subagents.md`, and the `README.md` of `automations`, `lineage`, `subagents`, `supercoordinator`, `threads`, `watchdog`, `workspaces`.
 Checks: `vp check` on the changed files, and a check of the changed links.
+
+Work done in #244900 (not committed yet; waits for the user's review of the text).
+
+Facts checked against the code before writing:
+- Labels: `chat` (server/conversation-host.ts), `thread` (extensions/threads/server.ts), `automation` (extensions/automations/types.ts RunLabel), `coordinator` (lineage branch start), `agent` (extensions/subagents/server.ts), `lander` (extensions/workspaces/workspaces.ts), `landing-audit` (extensions/backlog/audit.ts).
+- `SubagentsApi.createChild` emits `subagents.started` with `kind: 'child'` (extensions/subagents/server.ts), and automation runs (extensions/automations/providers/conversation.ts) and landing audits (extensions/backlog/audit.ts) use it.
+- `messages` decides "subagent" with `parentIn`, the owner's `Subagents` record (extensions/messages/addresses.ts).
+- The lander is ownerless and marked with `setStanding` (extensions/workspaces/workspaces.ts).
+- The watchdog retries temporary provider errors up to four times (`RETRY_DELAYS_MS` in extensions/watchdog/server.ts).
+
+Evidence by criterion:
+1. New section "Kinds of conversation" in `docs/architecture/conversations-and-branches.md`, one row for each of the eight kinds.
+2. New section "Which kind to use" on the same page.
+3. New section "Coordinators and starters". `extensions/lineage/README.md` now says "branch coordinator"; `extensions/watchdog/README.md` says "standing coordinator" instead of "optional coding coordinator" and "branch coordinator"; `extensions/supercoordinator/README.md` separates the two.
+4. New section "Known gaps in the implementation" with six items; ULT-116.6 and ULT-58 named.
+5. The "not done yet" notes for ULT-95.2 and ULT-116.3 removed; the ULT-95.2 line now says the user can start a thread from any conversation except a thread (extensions/threads/README.md). The "every conversation" list names all eight kinds.
+6. Links to the new section from the READMEs of lineage, subagents, supercoordinator, threads, workspaces, automations, watchdog and backlog. `extensions/automations/README.md` has a paragraph on what an automation run is for.
+7. `docs/subagents.md` rewritten in STE with sections and lines of at most 120 characters. All facts kept.
+
+Changes outside the drafted Files list, to show the user: `extensions/backlog/README.md` (one link; the landing audit's owner doc). Factual fix: `docs/subagents.md` and `extensions/subagents/README.md` said one watchdog retry; the code does up to four.
+
+Checks:
+- `npx vp fmt` then `npx vp fmt --check` on the 10 changed files: "All matched files use the correct format."
+- Relative link and anchor check (/tmp/linkcheck.mjs, a Node script over the 10 files): "58 links, 0 broken".
 <!-- SECTION:NOTES:END -->
