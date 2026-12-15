@@ -4,7 +4,7 @@ title: A server restart breaks a running script automation
 status: In progress
 assignee: []
 created_date: '2026-12-14T17:24:26Z'
-updated_date: '2026-12-15T03:05:04Z'
+updated_date: '2026-12-15T03:05:37Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -248,6 +248,8 @@ Review follow-up round 8, #226124, range c1ab3a61c..852c1c23e: NEEDS CHANGES on 
 Review APPROVED by #226124 on 852c1c23e: whole range 33114c833..852c1c23e reviewed; no blocking or non-blocking findings. Evidence at final tip: fast 10 files/150 tests passed; check 41 files passed; e2e 2 files/5 tests passed at d1ffd65cd and code unchanged since (only docs/tests at c1ab3a61c; docs at 852c1c23e).
 
 Scope change approved by user in message 2406: add test/process-table.test.ts (proves Linux /proc and Darwin ps process-table reads used by the process-tree stop) and test/e2e/automations-command.test.ts (two real server processes prove command adoption across an actual server restart; fauxServer shares one OS process) to the ULT-128 Files list. The branch tip 852c1c23e is unchanged.
+
+Merged tip 0df3fe62a evidence (main merge resolved extensions/automations/test/fixture.ts facet lifecycle and reload.test.ts spawnOutputGroup mock): `pnpm test --run extensions/automations/ extensions/processes/ test/process-group.test.ts test/process-table.test.ts` -> 11 files, 156 tests passed; `pnpm exec vp check --no-fmt lib/process-group.ts extensions/automations extensions/processes test/process-group.test.ts test/process-table.test.ts test/e2e/automations-command.test.ts` -> pass (42 files); `pnpm test:e2e test/e2e/automations-command.test.ts extensions/automations/test/e2e/command.test.ts` -> 5 tests passed. Base 33114c833 with merged-tip test files and fixture: live-command.test.ts (1 passed) and restart.test.ts criterion 3 (1 passed) -> 2 passed. One parallel fast run hit the recorded-tree deadline once; repeated full runs passed 156 tests.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
