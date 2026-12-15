@@ -4,7 +4,7 @@ title: A server restart breaks a running script automation
 status: In progress
 assignee: []
 created_date: '2026-12-14T17:24:26Z'
-updated_date: '2026-12-15T09:06:34Z'
+updated_date: '2026-12-15T09:07:11Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -319,6 +319,25 @@ Landing audit #239707 checked b6d70c7: passed.
 - Criterion 8: met. The previous audit met this criterion at 0df3fe62a from the merged-tip fast run and the base pass with the merged-tip test files. Commit b6d70c7d7 reflows live-command.test.ts only, and the notes record the fast suite passing at the tip.
 - Criterion 9: met. The previous audit verified the Commands section of extensions/automations/README.md and the recover contract in types.ts. Commit b6d70c7d7 changes neither file, so they are the same as the checked tree.
 - Criterion 10: met. The Review sections of #226124 cover rounds 1 to 8 to 852c1c23e with each P0 to P2 finding fixed in a commit in range. The task notes record the review of merge commit 0df3fe62a as APPROVED with no P0 to P2 findings, and of tip b6d70c7d7 as APPROVED, formatting only, no behaviour change, no findings. Conversation #241616 holds the verdict APPROVED for b6d70c7d7, so the reviewed ranges end at the tip. The record names the reviewer by model, not by conversation number.
+
+---
+
+author: landing-audit
+created: 2026-12-15T09:07:11Z
+
+---
+
+Landing audit #239707 checked da82f86: passed.
+- Criterion 1: met. Previous verdict of this conversation at commit b6d70c7d7. The commits since change only three web test files of other extensions, so runner.test.ts, runner.ts, lib/process-group.ts and test/helpers.ts are unchanged, and the notes record the fast suite passing (11 files, 156 tests).
+- Criterion 2: met. Previous verdict at commit b6d70c7d7. The commits since touch no automations file or fixture, and the notes record the fast run of extensions/automations/ passed, which includes the adoption test in restart.test.ts.
+- Criterion 3: met. Previous verdict at commit b6d70c7d7. The commits since touch no automations file, and the notes record the fast run passed and the base 33114c833 pass of live-command.test.ts (1) and restart criterion 3 (1) with the merged-tip test files.
+- Criterion 4: met. Previous verdict at commit b6d70c7d7. The commits since touch no automations file, and the notes record the fast run of extensions/automations/ passed, which includes the gone-pid and late-exit test in restart.test.ts.
+- Criterion 5: met. Previous verdict at commit b6d70c7d7. The commits since touch no automations file, and the notes record the fast run of extensions/automations/ passed, which includes the settleRun first-result test.
+- Criterion 6: met. Previous verdict at commit b6d70c7d7. The commits since touch neither lib/process-group.ts nor test/process-group.test.ts, and the notes record the fast run including process-group.test.ts passed (11 files, 156 tests).
+- Criterion 7: met. Previous verdict at commit b6d70c7d7. The commits since touch no automations file, and the notes record the fast run of extensions/automations/ passed, which includes the adopted-run pause and delete test.
+- Criterion 8: met. Previous verdict at commit b6d70c7d7. The commits since touch no automations file, and the notes record the fast run passed and the base pass of live-command.test.ts with the merged-tip test files.
+- Criterion 9: met. Previous verdict at commit b6d70c7d7. extensions/automations/README.md and extensions/automations/types.ts are unchanged since the checked tree, and the README Commands section states the rules and reasons with no line saying a restart stops a running command.
+- Criterion 10: met. The notes hold the APPROVED reviews of 0df3fe62a, b6d70c7d7 and the tip da82f86c1, each with no P0 to P2 findings, and conversation #241616 holds the verdict APPROVED for da82f86c1. Rounds 1 to 8 of #226124 cover to 852c1c23e with each finding fixed in a commit in range, so the reviewed ranges end at the tip. The records name the reviewer by model, not by conversation number.
 
 ---
 <!-- COMMENTS:END -->
