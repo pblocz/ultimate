@@ -4,7 +4,7 @@ title: A server restart breaks a running script automation
 status: In progress
 assignee: []
 created_date: '2026-12-14T17:24:26Z'
-updated_date: '2026-12-15T02:41:19Z'
+updated_date: '2026-12-15T02:55:38Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -246,6 +246,8 @@ Review follow-up round 7, #226124, range 9505c3091..c1ab3a61c: NEEDS CHANGES on 
 Review follow-up round 8, #226124, range c1ab3a61c..852c1c23e: NEEDS CHANGES on c1ab3a61c, fixed in 852c1c23e (docs/AC only). User decision message 2404: on macOS stop uses pid start time, process groups, and parent-chain tracking only; a macOS descendant that loses its parent before a scan, even in the original session, is outside the guarantee. README and acceptance criterion 6 state this limit; no code changed.
 
 Review APPROVED by #226124 on 852c1c23e: whole range 33114c833..852c1c23e reviewed; no blocking or non-blocking findings. Evidence at final tip: fast 10 files/150 tests passed; check 41 files passed; e2e 2 files/5 tests passed at d1ffd65cd and code unchanged since (only docs/tests at c1ab3a61c; docs at 852c1c23e).
+
+Scope change approved by user in message 2406: add test/process-table.test.ts (proves Linux /proc and Darwin ps process-table reads used by the process-tree stop) and test/e2e/automations-command.test.ts (two real server processes prove command adoption across an actual server restart; fauxServer shares one OS process) to the ULT-128 Files list. The branch tip 852c1c23e is unchanged.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
