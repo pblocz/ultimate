@@ -88,6 +88,14 @@ The same rule applies to text. A sentence that describes how a tool behaves belo
 - [ULT-82: Render Markdown in the `ask_user` card](../../backlog/tasks/ult-82%20-%20Render-Markdown-in-the-ask_user-card-instead-of-raw-text.md). This is an example of how to apply the rule. Keep the reply parser and the one-line question format in `messages`, which owns the question and reply format. Keep card rendering in `questions`. Let `questions` supply the answered card through a point that `messages` declares, so `messages` does not import `questions`.
 - [ULT-95.4: Make automations a generic trigger and action extension](../../backlog/tasks/ult-95.4%20-%20Make-automations-a-generic-trigger-and-action-extension.md). The engine keeps the durable parts and every feature behaviour arrives as a registered kind. Another extension adds a trigger, a condition or an action through the automations service, and the dialog draws it from the same registration.
 
+## Text that works in any project
+
+A skill, an agent definition or a prompt section that ships with Ultimate gives rules to a model in every project that installs it. This text is the same in each project, but the commands, paths and tools differ. The text therefore states the rule in generic terms and points to the project instructions for the details. The project instructions are the project's `AGENTS.md`, or a user overlay that adds to them.
+
+A built-in file that names a command of one repository gives a wrong instruction in another project. For example, the `ledger` skill tells a branch to follow the project's rules for approvals, placement and status changes, and this repository's `AGENTS.md` names the commands that these rules need.
+
+The rule covers text that a model reads as instructions. A `README.md` or a page in `docs/` describes an extension to a person. Text that describes Ultimate's own files may name them, because they are the same in every installation.
+
 ## Related guides
 
 - [Core tier](../extensions/core-tier.md): dependency rules, the checks that enforce them, and examples of extension points.
