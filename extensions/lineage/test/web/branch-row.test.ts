@@ -23,6 +23,7 @@ const state = vi.hoisted(() => ({
   } as unknown,
   landings: [] as unknown[],
   progress: (_ids: number[]) => [] as { id: number; uncommitted: number; unlanded: number }[],
+  progressArgs: [] as number[][],
   pendingWork: [] as { id: number; uncommitted: number; unlanded: number }[],
   actions: [] as { name: string; args: unknown }[],
   branchEnabled: true,
@@ -97,15 +98,19 @@ vi.mock('@/sdk', async () => {
       return children(undefined)
     },
     Slot: () => null,
-    useAction: (ref: { name?: string }, args?: unknown) => ({
-      data:
-        ref?.name === 'progress'
-          ? state.progress(((args ?? {}) as { ids?: number[] }).ids ?? [])
-          : undefined,
-      error: undefined,
-      loading: false,
-      refetch: async () => undefined,
-    }),
+    useAction: (ref: { name?: string }, args?: unknown) => {
+      if (ref?.name === 'progress')
+        state.progressArgs.push(((args ?? {}) as { ids?: number[] }).ids ?? [])
+      return {
+        data:
+          ref?.name === 'progress'
+            ? state.progress(((args ?? {}) as { ids?: number[] }).ids ?? [])
+            : undefined,
+        error: undefined,
+        loading: false,
+        refetch: async () => undefined,
+      }
+    },
     useConversation: () => undefined,
     useConversationSummary: () => undefined,
     useConversations: () => state.conversations,
@@ -166,7 +171,7 @@ vi.mock('@ultimate/ext/conversations/ui.tsx', () => ({
   RenameAction: { extension: 'conversations', name: 'rename' },
   ResumeAction: { extension: 'conversations', name: 'resume' },
   SummaryHistory: pass,
-  hiddenConversationIds: () => new Set(),
+  hiddenConversationIds: (_conversations: unknown, ids: number[]) => new Set(ids),
   useAgentTitle: (name: string) => ({ title: name.replace(/^./, (c) => c.toUpperCase()) }),
   useOverview: () => state.overview,
   useStandingName: () => undefined,
@@ -237,6 +242,14 @@ const branch20: ConversationSummary = {
   inputAt: 500,
   busy: false,
 }
+const branch30: ConversationSummary = {
+  id: 30,
+  label: 'coordinator',
+  title: 'Concluded branch',
+  branchOf: { conversationId: 99, at: 1 },
+  inputAt: 2_000,
+  busy: false,
+}
 const workspace = (id: number) => ({
   path: `/home/worktrees/${id}`,
   branch: `ultimate/abc-${id}`,
@@ -255,20 +268,21 @@ const input = (): BranchRowInput => ({
 })
 
 beforeEach(() => {
-  state.conversations = [branch12, branch20]
+  state.conversations = [branch12, branch20, branch30]
   state.overview = {}
   state.docs = {}
   state.landings = [
     { type: 'landed', entry: 5, at: 2_000, sha: 'b', base: 'a', commits: 1, from: 20, lander: 9 },
   ]
   state.progress = (ids) => (ids.includes(12) ? [{ id: 12, uncommitted: 2, unlanded: 3 }] : [])
+  state.progressArgs = []
   state.pendingWork = [{ id: 12, uncommitted: 2, unlanded: 3 }]
   state.actions = []
   state.branchEnabled = true
-  state.sidebarState = {}
+  state.sidebarState = { concluded: [30] }
   state.store = { view: undefined, requested: undefined }
   state.workspaceIndex = {
-    items: { '12': workspace(12), '20': workspace(20) },
+    items: { '12': workspace(12), '20': workspace(20), '30': workspace(30) },
     queue: [{ id: 'q', conversationId: 12, source: '/repo', state: 'landing', steps: [] }],
     landers: {},
     landerConversations: { '/repo': 9 },
@@ -298,6 +312,8 @@ it('draws the worktree state of an isolated branch with the workspaces provider,
   expect(html).toContain('+ 2 edits')
   expect(html).toContain('Workspace details')
   expect(html).toContain('Review changes')
+  // Only the listed open branch's ready checkout is read; the concluded branch's ready checkout is not.
+  expect(state.progressArgs[0]).toEqual([12])
 
   // An isolated conversation row in Earlier: the #id badge and the menu items.
   const read = vi.fn<(service: BranchRowService) => void>()

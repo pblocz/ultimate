@@ -45,8 +45,14 @@ it('reports the landing to the starter recorded in Started and writes no note or
         : undefined,
     want: () => undefined,
   } as never
-  // The production starter resolver reads Started without lineage.
+  // The production starter resolver reads Started without lineage, and answers none when the conversation has no record.
   expect(await starterOf(host, ids.branch, context)).toBe(ids.starter)
+  const noRecord = await server.harness.commit(
+    async (tx) => (await tx.createConversation({ ownership: { kind: 'ownerless' } })).id,
+    context,
+  )
+  expect(await starterOf(host, noRecord, context)).toBeUndefined()
+  expect(await starterOf(host, 999_999 as ConversationId, context)).toBeUndefined()
 
   // The production lander is the one workspaces builds: its report phase resolves the starter through that resolver.
   const service = workspaces(host)

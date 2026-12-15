@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   landings: [] as Landing[],
   sidebarKeys: [] as string[],
   sidebarState: {} as Record<string, unknown>,
+  onOpenChange: undefined as ((open: boolean) => void) | undefined,
   read: {
     get: () => ({ data: [] as Landing[], loading: false, settled: true }),
     subscribe: () => () => {},
@@ -63,8 +64,17 @@ vi.mock('@/components/ui/button', () => ({
   Button: ({ children }: { children?: ReactNode }) => children ?? null,
 }))
 vi.mock('@/components/ui/collapsible', () => ({
-  Collapsible: ({ children, ...props }: { children?: ReactNode } & Record<string, unknown>) =>
-    createElement('div', { ...props, 'data-open': String(props.open) }, children),
+  Collapsible: ({
+    children,
+    onOpenChange,
+    ...props
+  }: { children?: ReactNode; onOpenChange?: (open: boolean) => void } & Record<
+    string,
+    unknown
+  >) => {
+    state.onOpenChange = onOpenChange
+    return createElement('div', { ...props, 'data-open': String(props.open) }, children)
+  },
   CollapsibleContent: ({ children }: { children?: ReactNode }) => children ?? null,
   CollapsibleTrigger: ({
     children,
@@ -99,7 +109,16 @@ vi.mock('@ultimate/ext/sidebar/ui.tsx', () => ({
   }),
   useSidebarState: (key: string, initial: unknown) => {
     state.sidebarKeys.push(key)
-    return [Object.hasOwn(state.sidebarState, key) ? state.sidebarState[key] : initial, () => {}]
+    if (!Object.hasOwn(state.sidebarState, key)) state.sidebarState[key] = initial
+    return [
+      state.sidebarState[key],
+      (next: unknown) => {
+        state.sidebarState[key] =
+          typeof next === 'function'
+            ? (next as (value: unknown) => unknown)(state.sidebarState[key])
+            : next
+      },
+    ]
   },
 }))
 vi.mock('../../data.tsx', () => ({ useWorkspaceIndex: () => state.index }))
@@ -176,6 +195,7 @@ beforeEach(() => {
   state.landings = landings
   state.sidebarKeys = []
   state.sidebarState = {}
+  state.onOpenChange = undefined
 })
 
 it('draws the lander row and its Landed fold from the provider, with queue count, summed commits, compare link and +N more', () => {
@@ -236,4 +256,14 @@ it('folds the Landed list and shows every group from the lander’s own sidebar 
   const closed = row()
   expect(closed).toContain('data-open="false"')
   expect(closed).toContain('+1 more')
+
+  // The fold control writes the lander's own closed key through the sidebar state.
+  state.sidebarState = {}
+  row()
+  state.onOpenChange?.(false)
+  expect(state.sidebarState.closedSections).toEqual(['landed:9'])
+  expect(row()).toContain('data-open="false"')
+  state.onOpenChange?.(true)
+  expect(state.sidebarState.closedSections).toEqual([])
+  expect(row()).toContain('data-open="true"')
 })

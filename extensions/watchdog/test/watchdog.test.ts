@@ -1479,8 +1479,18 @@ it('gives no quiet wake while a submission is queued or landing, and gives one w
     { conversationId: landing, state: 'landing' },
   ])
   f.advance(60_000)
-  await until(async () => (await f.entries(f.ultimate, 'watchdog.quiet')).length === 1)
-  expect((await f.entries(f.ultimate, 'watchdog.quiet'))[0].data).toMatchObject({
+  await until(async () => {
+    const stale = async (id: ConversationId) =>
+      (await quietTasks(f, id)).some(
+        (task) =>
+          task.state.status === 'sleeping' &&
+          (task.state.checkpoint as { phase?: string } | undefined)?.phase === 'stale',
+      )
+    return (await stale(queued)) && (await stale(landing))
+  })
+  const wakes = await f.entries(f.ultimate, 'watchdog.quiet')
+  expect(wakes).toHaveLength(1)
+  expect(wakes[0].data).toMatchObject({
     text: `#${cleared} is quiet for 1 min. The last input came from the user.`,
   })
 })
