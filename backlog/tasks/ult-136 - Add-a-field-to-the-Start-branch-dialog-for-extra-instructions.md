@@ -4,7 +4,7 @@ title: Add a field to the Start branch dialog for extra instructions
 status: In progress
 assignee: []
 created_date: '2026-12-15T21:32:41Z'
-updated_date: '2026-12-15T21:55:59Z'
+updated_date: '2026-12-15T22:05:28Z'
 labels:
   - backlog
   - ui
@@ -101,4 +101,23 @@ Facts checked in the code: `StartBranchSession` in `extensions/backlog/actions.t
 Approved by the user on 2026-12-15 in #248000 (card 2478). The approved mocks are attached as `../assets/ULT-136/start-branch-dialog-phone.png` and `../assets/ULT-136/start-branch-dialog-desktop.png`.
 
 Refinement review: independent review skipped, because the change is one module, `extensions/backlog`, and one field on the dialog's existing request; the behavior is settled by the approved mock and the code facts. Final criteria check: criteria 1 to 5 each name one fast test at the dialog boundary in the existing web suite; each fails before the change, except the unchanged existing empty-field request test, which passes on the base revision. Criterion 6 is a screenshot observation, obtainable before submission from a browser run as ULT-34.13 did. Criterion 7 is an observation of the README. Criterion 8 is the standard review criterion. No criterion needs a post-landing check. Documentation check: `extensions/backlog/README.md` holds the dialog's behavior and is in the Files list with criterion 7; no design or architecture document holds the start text, the ledger skill names no start text, no settings key changes, and no lasting design decision is left out.
+
+Implementation evidence, branch ultimate/2d418b-250140, commit 1395e5bf6 (base 6b55b86db).
+
+Failing run: `pnpm test --run extensions/backlog/test/web/branch-start.test.ts` on base 6b55b86db with the new tests added: 5 failed (each "no Extra instructions field"), 22 passed. Passing run: same command at 1395e5bf6: 27 passed. `pnpm test --run extensions/backlog/`: 177 passed in 8 files. `pnpm exec vp check --no-fmt extensions/backlog/actions.tsx extensions/backlog/test/web/branch-start.test.ts`: no warnings, lint errors or type errors. Mutation: `pnpm test:mutation --mutate extensions/backlog/actions.tsx:620-620,679-683,686-686,793-802 --testFiles extensions/backlog/test/web/branch-start.test.ts --ignoreStatic`: 6 killed, 0 survived, 0 no coverage. The first run had one survivor (StringLiteral on the textarea className at actions.tsx:795); an assertion on the class in the first new test fixed it and the re-run killed all 6.
+
+Criterion 1: met. Test `shows an empty Extra instructions text area labelled below the Model controls` in `extensions/backlog/test/web/branch-start.test.ts:834` (fails on base, passes at 1395e5bf6) asserts one label with `htmlFor="backlog-start-branch-extra"` and text `Extra instructions (optional)`, an empty value, `rows` 3, and that the field renders after the Model group.
+Criterion 2: met. Test `starts each opening with an empty Extra instructions field` (:851) types text, presses Cancel, remounts, reopens and finds the value empty (fails on base, passes at 1395e5bf6).
+Criterion 3: met. Test `sends only the start sentence when Extra instructions holds no text or only whitespace` (:863) types spaces and line breaks and asserts the exact start request `{text: 'Start work on ledger task ULT-1.', settings: {task: 'ULT-1'}, path: '/project/src'}` (fails on base, passes at 1395e5bf6). The unchanged existing test `sends the agreed request: the task text, its ID as the task setting, the shown folder, no starter` passed on base 6b55b86db (in the 22 passed) and at 1395e5bf6.
+Criterion 4: met. Test `appends the trimmed Extra instructions after a blank line, keeping inner line breaks` (:878) types two lines with outer spaces and asserts the exact `text` `Start work on ledger task ULT-1.\n\nThe task may have drifted since it was refined.\nCheck it against the code first.` (fails on base, passes at 1395e5bf6).
+Criterion 5: met. Test `keeps the typed Extra instructions when the start fails` (:893) rejects the start, asserts the shown reason and the kept value `Check it before implementation.` (fails on base, passes at 1395e5bf6).
+Criterion 6: met. Built dialog screenshots from a throwaway e2e on a faux server with Chromium on this worktree, deleted after the run: 390x844 field box x 41, y 565.5, width 308, height 96; Start box x 292.75, y 698.5, width 56.25, height 32, bottom 730.5 inside 844. Desktop 1280x900: field box x 457, y 582.8125, width 366, height 81.375; Start bottom 733.2 inside 900. No page errors. The text area sits after Model, in the input frame with three rows, next to the approved mocks start-branch-dialog-phone.png and start-branch-dialog-desktop.png. ![built Start branch dialog at 390x844](../assets/ULT-136/built-start-branch-dialog-phone.png) ![built Start branch dialog at desktop width](../assets/ULT-136/built-start-branch-dialog-desktop.png)
+Criterion 7: met. Read `extensions/backlog/README.md`, "Starting a branch from the board": the Extra instructions paragraph describes the field, its placeholder and its three rows; the Start paragraph says the text follows the start sentence in the branch's first input after a blank line.
+Criterion 8: met by the Review section below.
+
+Drift and scope: none. Changed files are `extensions/backlog/actions.tsx`, `extensions/backlog/test/web/branch-start.test.ts` and `extensions/backlog/README.md`, all inside the task's Files areas. The throwaway screenshot test was deleted and not committed.
+
+Review, #250696, range 6b55b86db8e5bb59ed999e778872c51eb9566cea..1395e5bf6b255a416da16ec0440ce172c14c46e9: APPROVED
+- [P3] No assertion on the placeholder text, extensions/backlog/test/web/branch-start.test.ts:834-849: no change: non-blocking, and the mutation run reported no survivor on the placeholder line.
+Decisions: none
 <!-- SECTION:NOTES:END -->
