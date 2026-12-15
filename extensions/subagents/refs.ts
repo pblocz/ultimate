@@ -35,7 +35,7 @@ export type Definition = {
   /** What it runs on once the families apply: its pin, its family, else the default. */
   runs?: { family?: string; model?: ModelRef; thinking?: string; via: 'pin' | 'family' }
   tools?: string[]
-  /** The deferred tools it loads, offered as any other tool (`lib/agents.ts`). The panel has no control for it. */
+  /** The deferred tools it loads, offered as any other tool (`lib/agents.ts`). */
   deferredTools?: string[]
   denyTools?: string[]
   /** The skills it is given by name; absent, every skill. */
@@ -53,8 +53,13 @@ export type Invalid = { name: string; path: string; source: Source; error: strin
 export type Discovery = {
   definitions: Definition[]
   errors: Invalid[]
-  /** The main conversation's model and tools; a definition may list a subset of the tools. */
-  main: { model?: ModelRef; thinking?: string; tools: { name: string; description: string }[] }
+  /** The main conversation's model, ordinary tools and deferred tools; a definition may list a subset. */
+  main: {
+    model?: ModelRef
+    thinking?: string
+    tools: { name: string; description: string }[]
+    deferredTools: { name: string; description: string }[]
+  }
   /** The project's skills a definition may list. */
   skills: { name: string; description: string }[]
   /** The folder each scope saves to. */
@@ -79,6 +84,7 @@ export type DefinitionFields = {
   thinking?: string
   family?: string
   tools?: string[]
+  deferredTools?: string[]
   denyTools?: string[]
   /** Null selects all skills; omitted leaves the saved choice unchanged. */
   skills?: string[] | null

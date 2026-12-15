@@ -749,6 +749,9 @@ export async function saveOverlay(
   if (base.tools && !form.tools) throw cannot('make it inherit every tool')
   const removed = base.tools?.filter((tool) => !form.tools?.includes(tool)) ?? []
   if (removed.length) throw cannot(`remove ${removed.join(', ')}`)
+  const droppedDeferred =
+    base.deferredTools?.filter((tool) => !form.deferredTools?.includes(tool)) ?? []
+  if (droppedDeferred.length) throw cannot(`drop ${droppedDeferred.join(', ')} from deferredTools`)
   // A base that inherits every tool shows no list in the form, so the file keeps the names it adds (deferred ones).
   const addTools =
     form.tools?.filter((tool) => !base.tools?.includes(tool)) ??

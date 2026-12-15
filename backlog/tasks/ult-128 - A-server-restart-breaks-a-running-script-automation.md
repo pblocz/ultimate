@@ -4,7 +4,7 @@ title: A server restart breaks a running script automation
 status: In progress
 assignee: []
 created_date: '2026-12-14T17:24:26Z'
-updated_date: '2026-12-14T22:41:54Z'
+updated_date: '2026-12-15T02:26:07Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -234,4 +234,10 @@ Evidence: fast 145 tests, check pass, e2e 5 tests; mutation runner.ts 97.71% (3 
 Review follow-up round 5, #226124, range 78db9b067..cc14b6c64 (whole range 33114c833..cc14b6c64): NEEDS CHANGES on 78db9b067, fixed in cc14b6c64.
 - [P1] worker remaining after parent exit escaped when session id alone was untrusted: fixed in cc14b6c64 (session ownership survives across scans once verified, ends on a root pid/session row with another start time or a scan with no session member; tests "stops a worker that starts in the session after its parent exits", "stops a worker found by the re-scan that ignores SIGTERM", "ends session ownership when only processes of another session remain", "ends session ownership once the session has no member in a scan", "keeps session ownership when the root pid appears in another session", "keeps session ownership when the root row has no start in a later scan", "does not accept a new session that reuses the session id while the descendant lives").
 Evidence: fast 148 tests, check pass, e2e 5 tests; mutation runner.ts 97.71% (3 survivors, 8 timeout), process-group.ts 98.36% (5 survivors, 5 timeout, 0 no coverage); 8 survivors hand-applied with passing tests.
+
+Review follow-up round 6, #226124, range cc14b6c64..d1ffd65cd (whole range 33114c833..d1ffd65cd): NEEDS CHANGES on cc14b6c64, fixed in d1ffd65cd.
+- [P1] unrelated session signalled after session-id reuse: fixed in d1ffd65cd by an inherited marker descriptor: the command wrapper receives an owner file as fd 3; processTable(marker) marks rows holding /proc/pid/fd/3 equal to the marker; stopTree treats owner rows as anchored in addition to pid/session identity. Tests cover marker ownership, stop after parent exit in unrelated session, default table scan with marker, spawnOutputGroup marker fd closure, live/adopted stop marker. README Commands rules describe the descriptor.
+Evidence: fast 150 tests, check 41 files pass, e2e 5 tests; base 33114c833 live-command (1) and restart criterion 3 (1) pass with current tests; mutation runner 100% (113 killed, 20 timeout, 0 survived, 0 no coverage), process-group 97.87% (315 killed, 6 timeout, 7 survived, 0 no coverage), 7 survivors hand-applied on tip with passing tests and argued unobservable in the commit message.
+
+User decision message 2393 (approved option a): the stop guarantee for ULT-128 is narrowed to the documented boundary. Stop covers the command leader (pid + start time), every descendant in its session including descendants in their own process group such as GNU timeout, and descendants that inherit the run ownership marker descriptor (owner file on fd 3). A descendant that starts a new session after its parent exits and closes the inherited descriptor, and an unrelated session that reuses the session id between scans, stay outside the guarantee. The task acceptance criterion 6 and extensions/automations/README.md now state this boundary (commit 9505c3091).
 <!-- SECTION:NOTES:END -->

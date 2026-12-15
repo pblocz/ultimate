@@ -127,11 +127,19 @@ The right panel's **Agents** tab (`overview.tsx`) lists every definition under t
 line edits its model, thinking and caps in place; see "Model families" in the models README), then those that pin a
 model, then invalid files with their errors. A definition's **move** menu puts it on another family. Clicking one, or
 New, opens its config view (`definitions.tsx`): description, model, thinking, tools, isolate, standing agent, automatic
-summaries, and the instructions with a preview. Save validates as discovery reads and writes nothing when that fails.
+summaries, and the instructions with a preview. The Tools field has the `inherit all` switch and three checklists:
+**Tools** (the ordinary tools of the main conversation), **Deferred tools** and **Denied tools**. Deferred tools
+always shows. While `inherit all` is on, the Tools checklist hides and Denied tools shows; while it is off, Denied
+tools hides and the Tools checklist shows. With `inherit all` off, a `denyTools` list in the file still applies: its
+tools show unticked in the Tools checklist, ticking one removes its deny entry, and Save keeps the list that the file
+has although the control is hidden. A name that its list does not know shows ticked in error colour, so it can be
+unticked. Save validates as discovery reads and writes nothing when that fails. Save writes `tools`, `deferredTools`
+and `denyTools` in the frontmatter.
 Built-ins are never written: saving one writes an override to the project's `.ultimate/agents/` (only once the
 project's setup is local) or `~/.ultimate/agents/`; deleting an override restores what it shadowed. Over a definition
 an overlay extends, Save writes an overlay holding only what differs; a change an overlay cannot express (removing a
-base tool, rewriting the base instructions) is refused. Duplicate starts a new definition from the shown one.
+base tool, dropping a `deferredTools` or `denyTools` entry the base sets, rewriting the base instructions) is refused.
+Duplicate starts a new definition from the shown one.
 
 Another extension opens a config view with `events.emit('subagents:open-definition', { name })` (`''` for a new one)
 and hears `subagents:definition-closed { name }` when it closes. Codemode's `ultimate.agents()` lists every definition

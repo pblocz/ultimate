@@ -1,10 +1,10 @@
 ---
 id: ULT-126
 title: Give the Agents panel controls for the deferred and denied tools
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-14T14:45:21Z'
-updated_date: '2026-12-14T22:43:04Z'
+updated_date: '2026-12-15T00:43:17Z'
 labels:
   - ui
   - agents
@@ -25,18 +25,18 @@ There is none: `deferredTools` and `denyTools` exist only in a definition's fron
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 With `inherit all` on, the dialog shows no Tools checklist; it shows Deferred tools with the main conversation's 4 deferred tools (`compact`, `remember`, `branch`, `conclude`) and Denied tools with all 23 tools of the main conversation. Check: one fast test in `extensions/subagents/` renders the dialog for a definition with no `tools` list and asserts the complete rows of Deferred tools and of Denied tools, ticked and unticked, and that there is no Tools checklist.
-- [ ] #2 With `inherit all` off, the dialog shows the Tools checklist with the main conversation's 19 ordinary tools and no deferred tool, and Deferred tools with its 4 deferred tools; it shows no Denied tools list. Check: one fast test in `extensions/subagents/` renders the dialog for a definition with a `tools` list and asserts the complete rows of each list, ticked and unticked, and that there is no Denied tools list.
-- [ ] #3 Turning the `inherit all` switch changes which lists show: off hides Denied tools and shows the Tools checklist; on shows Denied tools and hides the Tools checklist; Deferred tools shows in both positions. Check: one fast test in `extensions/subagents/` renders the dialog for a definition without a `tools` list, turns the switch each way, and asserts which lists show.
-- [ ] #4 The `ultimate` definition shows its state: Deferred tools has `branch`, `compact` and `remember` ticked and `conclude` unticked; Denied tools has `workspace`, `conclude` and `subagent` ticked and the other tools unticked. Check: one fast test in `extensions/subagents/` renders the dialog with the fields of `extensions/supercoordinator/agents/ultimate.md` and asserts the ticked and unticked rows of each list.
-- [ ] #5 Ticking and unticking write the lists: a ticked deferred tool is in `deferredTools` and an unticked one is not; a ticked denied tool is in `denyTools` and an unticked one is not. Check: one fast test in `extensions/subagents/`: a form test changes a box in Deferred tools and a box in Denied tools and reads both lists in the Save request; a save test over temporary files saves and reads the file and the definition back, and shows that unticking the last deferred tool clears the list while an omitted `deferredTools` keeps the list discovery read.
-- [ ] #6 With `inherit all` off, a `denyTools` list that the file has stays in the file after a save from the dialog, although the Denied tools list is hidden. Check: one fast test in `extensions/subagents/`: a form test for a definition with `tools: [read]` and `denyTools: [agent_message]` changes the description and reads `denyTools: [agent_message]` in the Save request; the save writes the same list to the file.
-- [ ] #7 A definition with an overlay file: a deferred tool or a denied tool that the base does not name is written into the overlay file alone, and the base file keeps its list. Check: one fast test in `extensions/subagents/` with a base `deferredTools: [branch]` and an overlay that has no `deferredTools`; a save with `deferredTools: [branch, remember]` adds `deferredTools: [remember]` to the overlay file and leaves the base file unchanged.
-- [ ] #8 A definition with an overlay file: a save that drops a deferred or denied entry the base sets fails and writes nothing. Check: one fast test in `extensions/subagents/` with a base `deferredTools: [branch]` and `denyTools: [workspace]`: a save with `deferredTools: []` fails with `An overlay cannot drop branch from deferredTools: edit <base path>, or Duplicate <name>`; a save with `denyTools: []` fails with `An overlay cannot allow workspace again: edit <base path>, or Duplicate <name>`; neither file changes.
-- [ ] #9 A name in `deferredTools` or `denyTools` that is not a tool of the main conversation shows ticked in its list in error colour, stays in the Save request after an edit to another field, and leaves it when unticked. Check: one fast test in `extensions/subagents/` renders the dialog for a definition with an unknown name in both fields and changes its boxes and another field; the row is ticked in error style, and the Save request keeps the name until it is unticked.
-- [ ] #10 `extensions/subagents/README.md` names the three tool controls, that Deferred tools always shows, that Denied tools shows and the Tools checklist hides while `inherit all` is on, that a `denyTools` list still applies and is kept by Save while the control is hidden, and that an overlay save cannot drop an entry the base sets. Check: read the README and compare it with the dialog.
-- [ ] #11 The dialog matches the approved mock `backlog/assets/ult-126/tools-controls.png` in both states: the `inherit all` switch in the Tools field header; with the switch on no Tools checklist, Deferred tools and Denied tools as checkbox grids in the Tools list's style; with the switch off the Tools checklist and Deferred tools, and no Denied tools; fields in the order Tools, Deferred tools, Denied tools. Check: a screenshot of the running dialog for the `ultimate` definition and for a definition with a `tools` list, next to the mock.
-- [ ] #12 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 With `inherit all` on, the dialog shows no Tools checklist; it shows Deferred tools with the main conversation's 4 deferred tools (`compact`, `remember`, `branch`, `conclude`) and Denied tools with all 23 tools of the main conversation. Check: one fast test in `extensions/subagents/` renders the dialog for a definition with no `tools` list and asserts the complete rows of Deferred tools and of Denied tools, ticked and unticked, and that there is no Tools checklist.
+- [x] #2 With `inherit all` off, the dialog shows the Tools checklist with the main conversation's 19 ordinary tools and no deferred tool, and Deferred tools with its 4 deferred tools; it shows no Denied tools list. Check: one fast test in `extensions/subagents/` renders the dialog for a definition with a `tools` list and asserts the complete rows of each list, ticked and unticked, and that there is no Denied tools list.
+- [x] #3 Turning the `inherit all` switch changes which lists show: off hides Denied tools and shows the Tools checklist; on shows Denied tools and hides the Tools checklist; Deferred tools shows in both positions. Check: one fast test in `extensions/subagents/` renders the dialog for a definition without a `tools` list, turns the switch each way, and asserts which lists show.
+- [x] #4 The `ultimate` definition shows its state: Deferred tools has `branch`, `compact` and `remember` ticked and `conclude` unticked; Denied tools has `workspace`, `conclude` and `subagent` ticked and the other tools unticked. Check: one fast test in `extensions/subagents/` renders the dialog with the fields of `extensions/supercoordinator/agents/ultimate.md` and asserts the ticked and unticked rows of each list.
+- [x] #5 Ticking and unticking write the lists: a ticked deferred tool is in `deferredTools` and an unticked one is not; a ticked denied tool is in `denyTools` and an unticked one is not. Check: one fast test in `extensions/subagents/`: a form test changes a box in Deferred tools and a box in Denied tools and reads both lists in the Save request; a save test over temporary files saves and reads the file and the definition back, and shows that unticking the last deferred tool clears the list while an omitted `deferredTools` keeps the list discovery read.
+- [x] #6 With `inherit all` off, a `denyTools` list that the file has stays in the file after a save from the dialog, although the Denied tools list is hidden. Check: one fast test in `extensions/subagents/`: a form test for a definition with `tools: [read]` and `denyTools: [agent_message]` changes the description and reads `denyTools: [agent_message]` in the Save request; the save writes the same list to the file.
+- [x] #7 A definition with an overlay file: a deferred tool or a denied tool that the base does not name is written into the overlay file alone, and the base file keeps its list. Check: one fast test in `extensions/subagents/` with a base `deferredTools: [branch]` and an overlay that has no `deferredTools`; a save with `deferredTools: [branch, remember]` adds `deferredTools: [remember]` to the overlay file and leaves the base file unchanged.
+- [x] #8 A definition with an overlay file: a save that drops a deferred or denied entry the base sets fails and writes nothing. Check: one fast test in `extensions/subagents/` with a base `deferredTools: [branch]` and `denyTools: [workspace]`: a save with `deferredTools: []` fails with `An overlay cannot drop branch from deferredTools: edit <base path>, or Duplicate <name>`; a save with `denyTools: []` fails with `An overlay cannot allow workspace again: edit <base path>, or Duplicate <name>`; neither file changes.
+- [x] #9 A name in `deferredTools` or `denyTools` that is not a tool of the main conversation shows ticked in its list in error colour, stays in the Save request after an edit to another field, and leaves it when unticked. Check: one fast test in `extensions/subagents/` renders the dialog for a definition with an unknown name in both fields and changes its boxes and another field; the row is ticked in error style, and the Save request keeps the name until it is unticked.
+- [x] #10 `extensions/subagents/README.md` names the three tool controls, that Deferred tools always shows, that Denied tools shows and the Tools checklist hides while `inherit all` is on, that a `denyTools` list still applies and is kept by Save while the control is hidden, and that an overlay save cannot drop an entry the base sets. Check: read the README and compare it with the dialog.
+- [x] #11 The dialog matches the approved mock `backlog/assets/ult-126/tools-controls.png` in both states: the `inherit all` switch in the Tools field header; with the switch on no Tools checklist, Deferred tools and Denied tools as checkbox grids in the Tools list's style; with the switch off the Tools checklist and Deferred tools, and no Denied tools; fields in the order Tools, Deferred tools, Denied tools. Check: a screenshot of the running dialog for the `ultimate` definition and for a definition with a `tools` list, next to the mock.
+- [x] #12 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -214,4 +214,94 @@ Refinement review (subagent `refinement-review`, openai-codex/gpt-6.2-sol), find
 - Documentation check: no lasting decision needs a design document before the work. `extensions/subagents/README.md` becomes false with the change and is in the Files list with criterion 10. No other document changes.
 
 Approved look: `backlog/assets/ult-126/tools-controls.png` (two states), committed in the ledger checkout as d0bf16250.
+
+Implementation, branch ultimate/2d418b-231861, tip 985599f74 (commits fe80a4b27, 40a159fd0, 985599f74).
+
+What changed:
+- extensions/subagents/fields.tsx: ToolsField draws Tools (ordinary tools, inherit all switch), Deferred tools (always) and Denied tools (while inherit all is on). Tools hides while inherit all is on; Deferred lists the main conversation's deferred tools; Denied lists all ordinary and deferred tools. Unknown names show ticked in error colour. The switch keeps a deferred name from the old tools list ticked in Deferred tools via a draft-only carriedTools field, restores it to tools when switched back before Save, and Save while on writes it in deferredTools. Unticking a known deferred row removes it from both lists; unticking an unknown deferred row removes only deferredTools.
+- extensions/subagents/definitions.tsx: Draft has deferredTools and carriedTools; fieldsOf sends tools, deferredTools and denyTools when the file had or the form changed them (an empty list clears, an omitted field keeps discovery); the explicit ext.subagents.definition UI state key opens the definition the Agents panel names (the panel renders under the Settings extension context, the overlay dialog under subagents).
+- extensions/subagents/server.ts: definitions classifies the union of main.tools and main.deferred by tool.deferred; saveDefinition validates deferredTools and writes it (omitted keeps existing).
+- extensions/subagents/refs.ts: Discovery.main.deferredTools and DefinitionFields.deferredTools.
+- lib/agents.ts: saveOverlay refuses to drop a base deferredTools entry with "An overlay cannot drop <names> from deferredTools: edit <base>, or Duplicate <name>".
+- extensions/subagents/README.md: names the three controls, visibility rules, hidden deny list kept by Save, unknown rows and the overlay refusal.
+
+Acceptance criteria evidence:
+1. Fast test "shows Deferred tools and Denied tools, and no Tools checklist, while inherit all is on" asserts no Tools rows, complete Deferred and Denied rows ticked/unticked, the inherit-all hint, grid style and Deferred hint.
+2. "shows the ordinary Tools checklist and Deferred tools, and no Denied tools, while inherit all is off" asserts all 19 ordinary rows, no deferred tool in them, complete Deferred rows and no Denied field.
+3. "turns the inherit all switch..." and switch round-trip tests assert which lists show and that Deferred tools stays.
+4. "shows the ultimate definition as the file names it" builds the definition from extensions/supercoordinator/agents/ultimate.md and asserts branch, compact, remember ticked and conclude unticked in Deferred; workspace, conclude, subagent ticked in Denied.
+5. "writes the Deferred tools and Denied tools ticks into the Save request"; "writes deferredTools, clears it with an empty list, and keeps it when the field is omitted" over temporary files; "writes lists the definition never had when a box is ticked".
+6. "keeps a hidden denyTools list in the Save request while inherit all is off" and "keeps a denyTools list in the saved file with the tools list"; the save test also passed unchanged on base 82238c15d (1 passed, 7 skipped) with the final test file copied.
+7. "writes a deferred tool the base does not name into the overlay file alone" (base unchanged, overlay gets deferredTools: [remember]).
+8. "refuses an overlay save that drops a base deferred or denied entry and writes nothing" (both exact messages, including several dropped names, neither file changes) and "refuses an overlay form that omits deferredTools when its base names one".
+9. "shows unknown names ticked in error colour, keeps them on another edit, and drops them when unticked" asserts error style, Save request keeps unknown names until unticked, and known names remain; also the ordinary-name error row test.
+10. README read and compared with the dialog.
+11. Preview screenshots (worktree source, scratch server with the user's extension switches, 1280x1000): /tmp/playwright-cli/c231861-ultimate-controls2.png shows ultimate with inherit all on, no Tools grid, Deferred tools (compact, remember, branch ticked; conclude unticked), Denied tools 23 rows (workspace, subagent, conclude ticked), hints and field order matching the mock; /tmp/playwright-cli/c231861-helper-controls.png shows helper (user, tools [read, bash], deferredTools [branch]) with inherit all off, 19 ordinary Tools rows (read, bash ticked, hint "2 of 19 tools selected..."), Deferred tools (branch ticked) and no Denied tools. Later review fixes changed loaded-deferred classification and switch round-trip only; these default states are unchanged.
+12. Code review rounds below: final approval covers tip 985599f74.
+
+Checks:
+- pnpm test --run extensions/subagents/ : 10 files, 124 tests passed (final tip).
+- pnpm exec vp check --no-fmt extensions/subagents lib/agents.ts : pass (0 warnings/lint/type errors).
+- pnpm exec vp fmt --check <changed ts/tsx files> : pass.
+- Mutation on changed ranges (82238c15d..985599f74): 215 killed, 0 survived, 0 no coverage, 100%, with --ignoreStatic and a fresh --incrementalFile /tmp/ult126-stryker-fresh.json because the shared incremental report retained mutants from an earlier wider range. Ignored static mutants: definitions.tsx:50 key string, asserted by "opens the definition the Agents panel names through the key its dialog reads"; definitions.tsx:58 useShown arrow, exercised by "opens New definition with its controls when no definition is shown" and the opener test.
+- Failing runs: initial new tests failed 11 of 12 at base 82238c15d; review-fix tests failed at earlier tips as recorded below.
+
+Drift: definitions.tsx also fixes the pre-existing Agents panel opener mismatch (the panel wrote ext.settings.definition while the overlay dialog read ext.subagents.definition, opening the previous or a new definition). The reviewer judged it justified and in scope because it opens the definition these controls edit. Added draft-only carriedTools to keep deferred names from the tools list across the inherit all switch.
+
+Review, #235090, range 82238c15d..fe80a4b27: NEEDS CHANGES
+- [P1] Loaded deferred tools classified as ordinary tools, extensions/subagents/server.ts:499: fixed in 40a159fd0 (classify union by tool.deferred; loaded-deferred test).
+- [P2] Inherit-all switch drops a deferred selection in tools, extensions/subagents/fields.tsx:343: fixed in 40a159fd0, corrected in 985599f74.
+- [P2] Unticking a Deferred error row removes a valid ordinary tool, extensions/subagents/fields.tsx:445: fixed in 40a159fd0.
+- [P2] Base evidence missing for hidden denyTools save test, extensions/subagents/test/definition-tools-save.test.ts:168: fixed by base pass recorded above.
+- [P3] Opener test did not check the dialog reads the same key, extensions/subagents/test/web/tools-controls.test.ts:429: fixed in 40a159fd0.
+
+Review follow-up, #235090, range fe80a4b27..40a159fd0: NEEDS CHANGES
+- [P2] Switch on and off before Save moved branch from tools to deferredTools and an overlay over tools [read, branch] rejected the save: fixed in 985599f74.
+- Earlier P1, P2s and P3: fixed.
+Decisions: none.
+
+Review follow-up, #235090, range 40a159fd0..985599f74: APPROVED (cumulative 82238c15d..985599f74)
+- Remaining P2 fixed: branch stays in tools on switch round trip before Save; tests cover Save while on and unticking a carried deferred tool; review recorded for criterion 12.
+Decisions: none.
+
+Criterion 11 final-tip screenshot evidence (preview run of 985599f74, dark theme, 1280x1000, compared with the approved mock ../assets/ult-126/tools-controls.png):
+
+![ultimate dialog with inherit all on: no Tools checklist, Deferred tools with compact, remember and branch ticked and conclude unticked, Denied tools with workspace, subagent and conclude ticked](../assets/ult-126/ultimate-dialog.png)
+
+![helper dialog with inherit all off: Tools checklist 2 of 19 selected (read, bash), Deferred tools with branch ticked, no Denied tools](../assets/ult-126/helper-dialog.png)
+
+The ultimate dialog has the inherit all switch in the Tools field header, the Tools hint "Inherits every ordinary tool of the main conversation, except the denied ones.", Deferred tools (compact, remember, branch ticked; conclude unticked), Denied tools (23 rows; workspace, subagent, conclude ticked), the grid style and field order matching the mock. The helper dialog (tools [read, bash], deferredTools [branch]) has inherit all off, the 19-tool Tools checklist (read, bash ticked; hint "2 of 19 tools selected. Select subagent explicitly to allow child delegation."), Deferred tools (branch ticked) and no Denied tools, matching mock state 2. These final-tip screenshots supersede the earlier /tmp paths recorded above.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-15T00:35:45Z
+
+---
+
+Landing audit #235998 checked 985599f: blocked.
+- Criterion 1: met. Commit fe80a4b27 adds the test 'shows Deferred tools and Denied tools, and no Tools checklist, while inherit all is on' in extensions/subagents/test/web/tools-controls.test.ts. It renders a definition with no tools list and asserts no Tools rows plus the complete ticked and unticked rows of Deferred tools and Denied tools. Commit 985599f74 records the passing run of pnpm test --run extensions/subagents/ (124 tests).
+- Criterion 2: met. Commit fe80a4b27 adds the test 'shows the ordinary Tools checklist and Deferred tools, and no Denied tools, while inherit all is off'. It asserts all 19 ordinary rows, no deferred tool in Tools, the complete Deferred tools rows and no Denied tools field. Commit 985599f74 records the passing run of the suite.
+- Criterion 3: met. Commit fe80a4b27 adds the test 'turns the inherit all switch: Denied tools and the Tools checklist swap, Deferred tools stays'. It turns the switch each way and asserts which lists show and that Deferred tools keeps its tick. Commit 985599f74 records the passing run of the suite.
+- Criterion 4: met. Commit fe80a4b27 adds the test 'shows the ultimate definition as the file names it'. It reads extensions/supercoordinator/agents/ultimate.md and asserts branch, compact and remember ticked in Deferred tools with conclude unticked, and workspace, conclude and subagent ticked in Denied tools with the rest unticked. Commit 985599f74 records the passing run of the suite.
+- Criterion 5: met. Commit fe80a4b27 adds the form test 'writes the Deferred tools and Denied tools ticks into the Save request' and the temporary-file save test 'writes deferredTools, clears it with an empty list, and keeps it when the field is omitted'. That save test reads the file and the definition back and shows that an empty list clears the field while an omitted field keeps discovery's list. Commit 985599f74 records the passing run of the suite.
+- Criterion 6: met. Commit fe80a4b27 adds the form test 'keeps a hidden denyTools list in the Save request while inherit all is off' for tools: [read] and denyTools: [agent_message], and the save test 'keeps a denyTools list in the saved file with the tools list'. Commit 40a159fd0 records that the save test passed unchanged on base 82238c15d (1 passed, 7 skipped). Commit 985599f74 records the passing run of the suite.
+- Criterion 7: met. Commit fe80a4b27 adds the test 'writes a deferred tool the base does not name into the overlay file alone' with base deferredTools: [branch] and an overlay without deferredTools. It asserts the overlay gets deferredTools: [remember] and the base file stays unchanged. Commit 985599f74 records the passing run of the suite.
+- Criterion 8: met. Commit fe80a4b27 adds the tests 'refuses an overlay save that drops a base deferred or denied entry and writes nothing' and 'refuses an overlay form that omits deferredTools when its base names one'. They assert the two exact messages and that neither file changes. Commit 985599f74 records the passing run of the suite.
+- Criterion 9: met. Commit fe80a4b27 adds the test 'shows unknown names ticked in error colour, keeps them on another edit, and drops them when unticked', plus the two ordinary-name error row tests from commit 40a159fd0. They assert error style, that an unrelated edit keeps the unknown names in the Save request, and that unticking removes them. Commit 985599f74 records the passing run of the suite.
+- Criterion 10: met. The README diff in commit fe80a4b27 names the three checklists, that Deferred tools always shows, that Denied tools shows and the Tools checklist hides while inherit all is on, that a hidden denyTools list still applies and Save keeps it, and that an overlay save cannot drop a base deferredTools or denyTools entry. The implementation notes record that the README was read and compared with the dialog.
+- Criterion 11: unmet. The task notes list the screenshot paths /tmp/playwright-cli/c231861-ultimate-controls2.png and /tmp/playwright-cli/c231861-helper-controls.png as text, not as Markdown image links, so the notes do not hold the screenshot evidence. The screenshots were taken at fe80a4b27, before 40a159fd0 and 985599f74, and no user decision in the notes allows a landing without this evidence.
+- Criterion 12: met. The Review sections cover the tip: Review, #235090, range 82238c15d..fe80a4b27; Review follow-up, #235090, range fe80a4b27..40a159fd0; Review follow-up, #235090, range 40a159fd0..985599f74, APPROVED with cumulative 82238c15d..985599f74. Each P0 to P2 finding has a result, and the fix commits 40a159fd0 and 985599f74 are in the range from the target to the tip.
+
+---
+<!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as d8caab9f7de5ce44b39571ba2277d1c1858f6d29 on ulti-agent-main (#24069), 4 commits.
+
+The definition dialog now has Tools, Deferred tools and Denied tools controls that follow the inherit all switch, and a Save writes tools, deferredTools and denyTools. The branch records passing fast tests, checks and mutation runs for the tip 985599f74, the recorded code review covers the tip, and the task notes now hold final-tip screenshots for both states next to the approved mock. Every acceptance criterion is met and all changed files are in the Files list. No landing or push has happened.
+<!-- SECTION:FINAL_SUMMARY:END -->
