@@ -74,19 +74,21 @@ the branch and its intent for the reader, and the model never sees it.
 The project memory does not travel with the fork. The `memory` extension keeps it in conversation 1, and while
 `memory` is enabled every conversation of the project reads it with the `memory` tool. A branch's system prompt
 section names the conversation it forked and its intent, and while `memory` is enabled it also names conversation 1
-as the place of the project memory. The memory extension exists because one concept has one owner: branches, notes
-and compaction stay in `lineage`, and the memory and recall are together in `memory`.
+as the place of the project memory. Each concern has one owner: `lineage` keeps branches, `messages` keeps notes
+through `agent_message {wake: false}`, `conversations` keeps compaction, and the memory and recall are together in
+`memory`.
 
 Conversation 1 holds the project documents: the project memory, the notes of every landing, and the sidebar's index.
-`workspaces` owns the landing history: it writes each landing note and emits `workspaces.landing-noted`, and the
-sidebar reads its landings through the `landings` action of `workspaces`. The memory update of each landing is
-`MemoryApi.landingMemory`, which `workspaces` asks for independently of `lineage` (`extensions/memory/README.md`). The
-extension's provider rules follow from its ownership: `memory` needs `conversations` and wants `classify` and
-`subagents`; `lineage` and `workspaces` want `memory`, so disabling it leaves both working, and a landing still distils
-the memory while `lineage` is off. The `memory` extension's Memory surface shows the memory; the project bar's memory
-button in `lineage` is absent while `memory` is disabled. The stored names keep their `lineage` and `recall` prefixes,
-so existing projects and transcripts need no migration; the `recall` extension was fused into `memory`, and settings
-that still name `recall` report the unknown-extension notice.
+`workspaces` owns the landing history: it writes each landing note through `MessagesApi.leaveNote` (`messages`) and
+emits `workspaces.landing-noted`, and the sidebar reads its landings through the `landings` action of `workspaces`. The
+memory update of each landing is `MemoryApi.landingMemory`, which `workspaces` asks for independently of `lineage`
+(`extensions/memory/README.md`). The extension's provider rules follow from its ownership: `memory` needs
+`conversations` and wants `classify` and `subagents`; `lineage` and `workspaces` want `memory`, so disabling it leaves
+both working, and a landing still distils the memory while `lineage` is off and writes its note while either is off.
+The `memory` extension's Memory surface shows the memory; the project bar's memory button in `lineage` is absent while
+`memory` is disabled. The stored names keep their `lineage` and `recall` prefixes, so existing projects and
+transcripts need no migration; the `recall` extension was fused into `memory`, and settings that still name `recall`
+report the unknown-extension notice.
 
 ## A thread is not a branch
 
@@ -136,13 +138,13 @@ The code does not follow the principles above in these places. A later iteration
 - **Two tests for a subagent.** `messages` treats a conversation as a subagent only when it is in the `Subagents` record of its owner. Only the `subagent` tool writes that record. The sidebar shows the landing audit in the Sub-agents group of its branch, but the audit is not in that record.
 - **The kind comes from different records.** A chat, a thread, an automation run and a lander have a label that names the kind. A branch has the label `coordinator`, the name of its definition, and a subagent has the name of its definition. The `lineage.branch` document and the `Subagents` record identify those two kinds.
 - **"Standing" has two meanings.** `setStanding` marks both standing agents and landers. A lander has no agent definition, is not in the `Standing` document, and refuses every input.
-- **Notes live in the branch extension.** `note` and `notify` work between any two conversations, but `lineage` owns them ([ULT-116.6](../../backlog/tasks/ult-116.6%20-%20Move-notes-to-messages-and-compaction-to-conversations.md)).
 - **No path from a conversation to a branch.** A conversation cannot become a branch after it starts ([ULT-58](../../backlog/tasks/ult-58%20-%20Promote-a-conversation-into-a-branch.md)).
 
 ## Related guides
 
 - [Core and extensions](core-and-extensions.md): where the optional coding extensions fit.
-- [Lineage](../../extensions/lineage/README.md#concepts): how a branch forks its source and the notes between conversations.
+- [Notes and compaction](core-and-extensions.md#the-agentic-flow-and-the-coding-flow): `messages` owns notes through `agent_message {wake: false}`, `conversations` owns the `compact` tool, the summary hook and the optional `conversations.compaction-brief` point that `memory` fills; the two note forms and the kept stored names are recorded there.
+- [Lineage](../../extensions/lineage/README.md#concepts): how a branch forks its source and where notes and compaction belong.
 - [Memory](../../extensions/memory/README.md): the project memory, recall, the tools and the Memory surface.
 - [Threads](../../extensions/threads/README.md): how a conversation forked at a message is shown beside its source.
 - [Branch start and isolation](../../extensions/lineage/README.md#where-a-branch-runs): how branch options select a working folder and an isolation mode.

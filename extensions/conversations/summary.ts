@@ -488,7 +488,7 @@ export type SummaryHost = Pick<ExtensionHost, 'harness' | 'metadata'> &
  * The intent a branch started from, one line, read from lineage's branch document by kind: conversations holds without
  * lineage. Undefined for a conversation that is no branch.
  */
-async function branchIntent(
+export async function branchIntent(
   host: Pick<SummaryHost, 'harness' | 'doc'>,
   id: ConversationId,
   caller: Context,

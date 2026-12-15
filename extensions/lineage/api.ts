@@ -1,6 +1,5 @@
 /**
- * Lineage: the project's branches and its notes. A branch forks a conversation for one feature or fix and starts from
- * its own prompt; notes carry news between conversations without waking them.
+ * Lineage: the project's branches. A branch forks a conversation for one feature or fix and starts from its own prompt.
  */
 import type { Context } from '@earendil-works/chord/context'
 import type { JsonValue } from '@earendil-works/chord/json'
@@ -8,7 +7,7 @@ import { defineDoc } from '@earendil-works/pi-durable'
 import type { ConversationId, TaskId, Tx } from '@earendil-works/pi-durable'
 import type { ModelThinkingLevel } from '@earendil-works/pi-ai'
 import { defineApi } from '@ultimate/shared/extension-api.ts'
-import type { BranchInput, forkBranch, leaveNote, startBranch } from './server.ts'
+import type { BranchInput, forkBranch, startBranch } from './server.ts'
 
 /**
  * Where a branch runs: its own checkout, or the shared folder and the reason it has none. `folder` names the folder it
@@ -45,15 +44,9 @@ export type LineageService = {
    * folder, on the model and with the settings that `input` asks for. Returns its id and where it runs.
    */
   start: (input: BranchStart, ctx: Context) => ReturnType<typeof startBranch>
-  /** Leave `text` in conversation `to` for its next turn, without waking it. */
-  leaveNote: (
-    to: number,
-    text: string,
-    source?: Parameters<typeof leaveNote>[3],
-  ) => ReturnType<typeof leaveNote>
   /**
-   * Inside `tx`: whether conversation `id` works: a live run, queued input, a pending subagent reporter, a waking
-   * `notify` task, a busy subagent, or a submission the lander holds (`lineage.branch-work`).
+   * Inside `tx`: whether conversation `id` works: a live run, queued input, a pending subagent reporter, a busy
+   * subagent, or a submission the lander holds (`lineage.branch-work`).
    */
   working: (tx: Tx, id: ConversationId) => Promise<boolean>
   /** Inside `tx`: the conversations with a submission in the lander queue; empty without a provider of `BranchWork`. */
@@ -163,5 +156,5 @@ export type BranchWorkService = {
  */
 export const BranchWork = defineApi<BranchWorkService>()('lineage.branch-work')
 
-/** Branches, their starts and notes. Use `need` when required, `want` when optional. */
+/** Branches and their starts. Use `need` when required, `want` when optional. */
 export const LineageApi = defineApi<LineageService>()('lineage')

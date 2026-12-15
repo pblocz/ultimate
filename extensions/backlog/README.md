@@ -196,7 +196,7 @@ The code computes its own decision from the findings: `block` when a finding blo
 
 A block can be overridden like any gate: submit again with `override: {'backlog.audit': '<reason>'}`. Only the agent reads the reason. It accepts a finding when the reason gives a clear cause that the task does not contradict, and every other finding still blocks. The status and worktree checks ignore the reason.
 
-A pass with a finding that does not block, or with an accepted finding, is a pass with findings. The landing cards of that submission show each finding and each accepted reason, and the branch gets the same text as a note with the audit conversation `#id`. A clean pass and a block add no findings note or card.
+A pass with a finding that does not block, or with an accepted finding, is a pass with findings. The landing cards of that submission show each finding and each accepted reason, and the branch gets the same text as a note with the audit conversation `#id`. The note goes through `MessagesApi.leaveNote` (`messages`), with `from` the audit conversation and a `requestId` per submission, so it is written while `lineage` is disabled; it stays a `lineage.note` entry for old readers. A clean pass and a block add no findings note or card.
 
 The `backlog.audits` document on the root maps each branch to its audit conversation, with the commit that the conversation's last verdict covered. A gate run after a host restart waits for the same conversation, so a branch has at most one audit. At the gate's deadline or a lander cancel, the gate stops the audit conversation. A host close keeps it.
 
@@ -218,7 +218,7 @@ The final summary starts with the landing commit, target, lander and number of c
 
 The close checks only the acceptance criteria that the audit found met. It records the reason for each criterion that an override accepted and leaves it unchecked. It does not change the Definition of Done items.
 
-A landing without an implementation task link or a kept verdict does not write the ledger. A repeated delivery of the same landing does not write it again. If the task's status is no longer `inProgress` or its acceptance criteria changed, the extension does not close it. The branch gets a note with the reason, unless the task is already closed. After a close, the branch gets a note with the task ID, final status and ledger commit. If the write fails, the host records a warning and the branch gets a note. The extension does not retry the write.
+A landing without an implementation task link or a kept verdict does not write the ledger. A repeated delivery of the same landing does not write it again. If the task's status is no longer `inProgress` or its acceptance criteria changed, the extension does not close it. The branch gets a note with the reason, unless the task is already closed. After a close, the branch gets a note with the task ID, final status and ledger commit. If the write fails, the host records a warning and the branch gets a note. The extension does not retry the write. These notes go through `MessagesApi.leaveNote` (`messages`) from the lander conversation, with a `requestId` per submission, so they do not depend on `lineage`.
 
 ## Refining an idea into a task
 
