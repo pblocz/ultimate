@@ -29,13 +29,22 @@ The coding flow depends on the agentic flow. The agentic flow never depends on t
 
 Each extension has one concern. If an extension holds two concerns, move one of them to its own owner. If two extensions hold the same concern, fuse them. There is no current exception; ULT-116 removed the last one.
 
-`lineage` owns the project tree, its project bar, the branch rows and Branch mode. It declares `lineage.branch-work` (the server point) and `lineage.branch-row` (the web point), which `workspaces` fills with the submission state, the isolate badge, the commits and edits line, the row menu items and the pending check. `lineage` also declares `lineage.ultimate-row` and `lineage.lander-row`, filled by `supercoordinator` and `workspaces`. `supercoordinator` owns the @ultimate row and `messages.workflow`. `workspaces` owns the lander row, the Landed fold and the phone landing mark. `coding-workflow` keeps only its coding agents, skills and prompt rules, and has no extension dependency. `watchdog` reads branch work from `lineage` only.
+`lineage` owns the project tree, its project bar, the branch rows and Branch mode. It declares `lineage.branch-work` (the server point) and `lineage.branch-row` (the web point), which `workspaces` fills with the submission state, the isolate badge, the commits and edits line, the row menu items and the pending check. `lineage` also declares `lineage.ultimate-row` and `lineage.lander-row`, filled by `supercoordinator` and `workspaces`. `supercoordinator` owns the @ultimate row and `messages.workflow`. `workspaces` owns the lander row, the Landed fold and the phone landing mark. `memory` owns the project memory and recall, and declares `memory.header`. `coding-workflow` keeps only its coding agents, skills and prompt rules, and has no extension dependency. `watchdog` reads branch work from `lineage` only.
+
+`memory` exists because the project memory and recall are one concept, and keeping them beside the branch code in
+`lineage` gave them two owners: `recall` read memory through `lineage`, and every memory change touched the branch
+extension. `memory` needs `conversations` and wants `classify` and `subagents`. `lineage` and `workspaces` want
+`memory` and neither needs it, so disabling `memory` leaves the project running with no missing provider: the memory
+tools, surface, landing update, compaction brief and recall are absent, while branches and landings still work. The
+stored names keep their `lineage` and `recall` prefixes so existing projects and transcripts need no migration.
 
 One optional extension may still call another's contract without depending on the extension. `workspaces` owns the landing
 history: it writes the landing note in conversation 1, emits the event that says the note arrived, and serves the
-`landings` action. It imports `LineageApi`'s contract, the way the coding flow may depend on the agentic flow, and calls
-it as an optional service: one call leaves the note, another asks for the project memory update of one landing. Without
-`lineage`, a landing writes no note and updates no memory, and `lineage` itself imports no coding code (ULT-116.2).
+`landings` action. It imports `LineageApi`'s and `MemoryApi`'s contracts, the way the coding flow may depend on the
+agentic flow, and calls them as optional services: one call leaves the note, another asks for the project memory
+update of one landing. Without `lineage`, a landing writes no note; without `memory`, it writes no memory update; with
+both off it writes nothing. A landing still updates the memory while `lineage` is off, and `lineage` itself imports no
+coding code (ULT-116.2).
 
 ### Inside one flow
 

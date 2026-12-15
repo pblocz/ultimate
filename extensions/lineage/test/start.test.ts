@@ -184,5 +184,5 @@ it('refuses a title and an isolation flag that are not what they say, starting n
 })
 
 it('offers the start to the user alone: agents have the `branch` tool', () => {
-  expect(userActions).toEqual(['startBranch', 'forget'])
+  expect(userActions).toEqual(['startBranch'])
 })

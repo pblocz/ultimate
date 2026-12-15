@@ -1,8 +1,7 @@
 import type { Context } from '@earendil-works/chord/context'
 import { onCommit } from '@ultimate/lib/commits.ts'
 import { awaitWithContext, BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
-import { arr, bool, int, obj, opt, str } from '@earendil-works/pi-schema'
-import { strEnum } from '@ultimate/lib/schema.ts'
+import { bool, int, obj, opt, str } from '@earendil-works/pi-schema'
 import type { Message, Models, ModelThinkingLevel } from '@earendil-works/pi-ai'
 import { estimateTextTokens } from '@earendil-works/pi-ai/utils/estimate'
 import {
@@ -19,6 +18,7 @@ import {
   ROOT_CONVERSATION_ID,
   section,
   UsageDoc,
+  wrapTool,
 } from '@earendil-works/pi-durable'
 import type {
   CompactionResult,
@@ -30,7 +30,6 @@ import type {
   TaskId,
   Tx,
 } from '@earendil-works/pi-durable'
-import { implementAction } from '@ultimate/lib/actions.ts'
 
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import {
@@ -48,7 +47,7 @@ import { ConversationsApi } from '@ultimate/ext/conversations/api.ts'
 import { MessagesPosted } from '@ultimate/ext/messages/api.ts'
 import { Started, SubagentsApi } from '@ultimate/ext/subagents/api.ts'
 import { randomUUID } from 'node:crypto'
-import { ForgetAction } from './refs.ts'
+import { MemoryApi } from '@ultimate/ext/memory/api.ts'
 import {
   branchFolder,
   branchFolders,
@@ -69,19 +68,7 @@ import {
   checkPersonaRequirement,
   PersonaApplication,
 } from '@ultimate/shared/persona-application.ts'
-import {
-  applyMemoryOps,
-  BODY_CHARS,
-  LINE_CHARS,
-  Memorized,
-  Memory,
-  memoryBrief,
-  MEMORY_RULES,
-  MEMORY_SLUG,
-  memoryIndex,
-  memorizeTask,
-  memoryText,
-} from './memory.ts'
+
 import { hasLogin, hostDefault } from '@ultimate/lib/agents.ts'
 import { admitCompaction } from '@ultimate/lib/compaction.ts'
 
@@ -90,9 +77,9 @@ export type BranchImage = { data: string; mimeType: string }
 /** The `folders` setting arrives in this facet's install, so a settings save reinstalls it and drops its notices. */
 export const reloadOnSettings = true
 
-export const docs = [Branch, BranchSettingsDoc, Memory]
-/** Starting a branch from the Branch pill and the dialogs, and forgetting a memory: only the user decides those. */
-export const userActions = [...branchUserActions, 'forget']
+export const docs = [Branch, BranchSettingsDoc]
+/** Starting a branch from the Branch pill and the dialogs: only the user decides that. */
+export const userActions = [...branchUserActions]
 
 const ASK_TOKENS = 8192
 
@@ -383,7 +370,11 @@ function lineage(host: ExtensionHost) {
           await (await host.harness().conversation(id, ctx))!.submit(
             {
               type: 'input',
-              content: ultimate ? WOKEN_TEXT : WOKEN_OTHER_TEXT,
+              content: ultimate
+                ? host.want(MemoryApi)
+                  ? WOKEN_TEXT
+                  : WOKEN_NO_MEMORY_TEXT
+                : WOKEN_OTHER_TEXT,
               whenBusy: 'followUp',
               requestId: `lineage:woken:${compaction}`,
               entry: { kind: 'lineage.woken', data: {} },
@@ -401,6 +392,9 @@ function lineage(host: ExtensionHost) {
 
 const WOKEN_TEXT =
   'Your context was just compacted. Read the summary above and your project memory, then check what is open: unanswered questions, running branches and to-dos. Tell the user in one or two lines that you are back and what is open.'
+/** The wake-up when no memory extension supplies the project memory. */
+const WOKEN_NO_MEMORY_TEXT =
+  'Your context was just compacted. Read the summary above, then check what is open: unanswered questions, running branches and to-dos. Tell the user in one or two lines that you are back and what is open.'
 /** The wake-up of any other conversation that compacted itself with the tool. */
 const WOKEN_OTHER_TEXT =
   'Your context was just compacted. Read the summary above, then continue where you left off.'
@@ -739,7 +733,7 @@ const owned = new Map<ConversationId, boolean>()
 
 /** The lineage section for one conversation; undefined for owned conversations, which report to their owner. */
 export async function lineageSection(
-  host: Pick<ExtensionHost, 'harness'>,
+  host: Pick<ExtensionHost, 'harness' | 'want'>,
   id: ConversationId,
   ctx: Context,
 ) {
@@ -751,7 +745,11 @@ export async function lineageSection(
   if (owned.get(id)) return undefined
   const state = (await host.harness().snapshot(Branch, id, ctx))?.branch
   if (!state) return ZOOM
-  return `Branched from #${state.from} at entry ${state.at} for: ${state.intent}\nYour project's memory is kept in #${ROOT_CONVERSATION_ID}: \`memory\` reads its index, and \`memory {read: slug}\` one memory in full.\n${ZOOM}`
+  // Only while memory is enabled does a branch learn where the project memory is kept.
+  const memory = host.want(MemoryApi)
+    ? `Your project's memory is kept in #${ROOT_CONVERSATION_ID}: \`memory\` reads its index, and \`memory {read: slug}\` one memory in full.\n`
+    : ''
+  return `Branched from #${state.from} at entry ${state.at} for: ${state.intent}\n${memory}${ZOOM}`
 }
 
 const COMPACT_SYSTEM =
@@ -765,14 +763,6 @@ function compactFocus(intent?: string) {
 
 export const actions = {
   ...branchActions,
-  /** `{slug}`: delete one memory of the project. User-only. */
-  forget: implementAction(ForgetAction, async (args, { host }) => {
-    const { slug } = (args ?? {}) as { slug?: unknown }
-    const summary = await host
-      .harness()
-      .commit((tx) => applyMemoryOps(tx, [{ op: 'delete', slug }]), context)
-    return { summary }
-  }),
 }
 
 export default function lineageExtension(host: ExtensionHost) {
@@ -782,10 +772,12 @@ export default function lineageExtension(host: ExtensionHost) {
    */
   const standingBrief = async (id: ConversationId, ctx: Context) => {
     if ((await host.want(SubagentsApi)?.coordinator(ctx))?.id !== id) return undefined
-    return host.harness().commit((tx) => memoryBrief(tx), ctx)
+    const memory = host.want(MemoryApi)
+    return memory && host.harness().commit((tx) => memory.brief(tx), ctx)
   }
   const conversations = host.need(ConversationsApi)
-  const Memorize = memorizeTask(host)
+  // Optional: the project memory's manager supplies the compaction brief, the branch line and the note advice.
+  host.want(MemoryApi)
   host.implement(BranchSettings, settingsService(host))
   // Optional: a branch started without a starter has none unless supercoordinator names one.
   host.want(BranchStarter)
@@ -805,28 +797,10 @@ export default function lineageExtension(host: ExtensionHost) {
     branch: (input, ctx) => forkBranch(host, input, ctx),
     start: (input, ctx) => startBranch(host, input, ctx),
     leaveNote: (to, text, source) => leaveNote(host, to, text, source),
-    remember: (ops, ctx, now) => host.harness().commit((tx) => applyMemoryOps(tx, ops, now), ctx),
-    memoriesOf: async (ctx) =>
-      (await host.harness().snapshot(Memory, ROOT_CONVERSATION_ID, ctx))?.memories ?? {},
     // A live run, queued input, a pending reporter, a waking notify, a busy subagent, or a submission the lander holds.
     working: async (tx, id) =>
       (await working(tx, id)) || ((await host.want(BranchWork)?.submitting(tx, id)) ?? false),
     queued: async (tx) => (await host.want(BranchWork)?.queued(tx)) ?? [],
-    // Every landing distils the project memory once, in a background task of conversation 1 that picks the summary
-    // model; a receipt per submission, kept for good, makes a repeated call a no-op.
-    landingMemory: async ({ submission, from, at, note: text }, tx) => {
-      const receipt = await tx.doc(Memorized, ROOT_CONVERSATION_ID, submission, null)
-      if (receipt.task !== undefined) return
-      receipt.task = await tx.createTask(
-        Memorize,
-        { root: ROOT_CONVERSATION_ID, submission, from, at, note: text },
-        {
-          conversationId: ROOT_CONVERSATION_ID,
-          ownership: { kind: 'conversation' },
-          background: true,
-        },
-      )
-    },
   })
   // A new branch is called by its given title or its intent until its summary names it: lineage titled it so, and
   // marking that title generated lets the summary replace it.
@@ -836,9 +810,23 @@ export default function lineageExtension(host: ExtensionHost) {
     await conversations.generatedTitle(tx, id, intentLine(data.intent, data.title))
   })
   const { Notify, Prompt, Woken } = lineage(host)
+  const noteTool = defineTool({
+    name: 'note',
+    description:
+      'Leave a note in another conversation (an id) without waking it; its agent reads it with its next input. Use it when your work affects that conversation.',
+    parameters: obj({
+      to: int({ minimum: 1 }),
+      text: str({ minLength: 1 }),
+    }),
+    async execute({ to, text }, api) {
+      const from = api.conversationId
+      const target = await leaveNote(host, to, text, { from })
+      return { output: [{ type: 'text', text: `Left a note in #${target}.` }] }
+    },
+  })
   return defineExtension({
     name: 'lineage',
-    tasks: [Notify, Prompt, Woken, Memorize],
+    tasks: [Notify, Prompt, Woken],
     sections: [section('lineage', (input, ctx) => lineageSection(host, input.conversationId, ctx))],
     hooks: [
       hook(CompactionTask, {
@@ -912,20 +900,7 @@ export default function lineageExtension(host: ExtensionHost) {
       }),
     ],
     tools: [
-      defineTool({
-        name: 'note',
-        description:
-          'Leave a note in another conversation (an id) without waking it; its agent reads it with its next input. Use it when your work affects that conversation. The project memory is kept in #1: read it with `memory`, and write it with `remember` rather than a note.',
-        parameters: obj({
-          to: int({ minimum: 1 }),
-          text: str({ minLength: 1 }),
-        }),
-        async execute({ to, text }, api) {
-          const from = api.conversationId
-          const target = await leaveNote(host, to, text, { from })
-          return { output: [{ type: 'text', text: `Left a note in #${target}.` }] }
-        },
-      }),
+      noteTool,
       defineTool({
         name: 'notify',
         description:
@@ -1012,83 +987,19 @@ export default function lineageExtension(host: ExtensionHost) {
           return { output: [{ type: 'text', text: JSON.stringify({ taskId }) }] }
         },
       }),
-      defineTool({
-        name: 'memory',
-        description:
-          "Read your project's memory, kept in conversation 1: without `read`, the index (one line per memory); with `read: slug`, that memory in full with its source. Every conversation of the project reads the same memory.",
-        parameters: obj({
-          read: opt(str({ minLength: 1 })),
-        }),
-        async execute({ read }, api, ctx) {
-          const { memories } = (await host
-            .harness()
-            .snapshot(Memory, ROOT_CONVERSATION_ID, ctx)) ?? { memories: {} }
-          if (read !== undefined) {
-            const item = Object.hasOwn(memories, read) ? memories[read] : undefined
-            if (!item) throw new Error(`The project has no memory ${read}`)
-            return { output: [{ type: 'text', text: memoryText(read, item) }] }
-          }
-          const index = memoryIndex(memories)
-          return {
-            output: [
-              {
-                type: 'text',
-                text: index.length
-                  ? `The project's memory (${index.length}):\n${index.join('\n')}`
-                  : 'The project has no memories yet.',
-              },
-            ],
-          }
-        },
-      }),
-      defineTool({
-        name: 'remember',
-        deferred: true,
-        description: `Change the project's memory in one atomic batch, kept in conversation 1. Limits, checked before anything is written: ${MEMORY_RULES}. One op over a limit refuses the whole batch, so count a line's characters before you send it and keep detail in the body. Ops are {op:'add', slug, kind: 'decision'|'fact'|'lesson', line, body, source?}, {op:'update', slug, kind?, line?, body?, source?} and {op:'delete', slug}; source is \`#<conversation>/<entry>\`.`,
-        parameters: obj({
-          ops: arr(
-            obj({
-              op: strEnum(['add', 'update', 'delete']),
-              slug: str({
-                pattern: MEMORY_SLUG.source,
-                maxLength: 48,
-                description: 'kebab-case, at most 48 characters',
-              }),
-              kind: opt(strEnum(['decision', 'fact', 'lesson'])),
-              line: opt(
-                str({
-                  maxLength: LINE_CHARS,
-                  description: `The index line: one line, at most ${LINE_CHARS} characters`,
-                }),
-              ),
-              body: opt(
-                str({
-                  maxLength: BODY_CHARS,
-                  description: `The full memory, at most ${BODY_CHARS} characters; split longer text across memories`,
-                }),
-              ),
-              source: opt(str({ description: '#<conversation>/<entry>' })),
-            }),
-            { minItems: 1 },
-          ),
-        }),
-        // Not replay-safe (the default): an interrupted call is never rerun, so a batch commits at most once.
-        async execute({ ops }, api, ctx) {
-          // Deferred only hides it: a branch can still find it with tool_search, so the caller is checked here.
-          const role = await host.want(SubagentsApi)?.coordinator(ctx)
-          if (!role) throw new Error('Writing project memory needs the standing coordinator')
-          if (role.id !== api.conversationId)
-            throw new Error(
-              `Only @${role.name} writes project memory; tell it what to remember (message, reply: false).`,
-            )
-          const summary = await api.commit((tx) => applyMemoryOps(tx, ops), ctx)
-          return { output: [{ type: 'text', text: summary }] }
-        },
-      }),
       branchTool(host),
       concludeTool(host),
     ],
-    // The `branch` tool's settings text lists what other extensions registered.
-    wraps: [settingsWrap(host)],
+    // The `branch` tool's settings text lists what other extensions registered; the note tool recommends `remember`
+    // only while memory is enabled.
+    wraps: [
+      settingsWrap(host),
+      wrapTool(noteTool, (tool) => ({
+        ...tool,
+        description: host.want(MemoryApi)
+          ? `${tool.description} The project memory is kept in #1: read it with \`memory\`, and write it with \`remember\` rather than a note.`
+          : tool.description,
+      })),
+    ],
   })
 }

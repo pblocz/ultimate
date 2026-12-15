@@ -7,6 +7,7 @@ import type { Context } from '@earendil-works/chord/context'
 import type { ConversationId, Cursor, EntryRecord, Tx } from '@earendil-works/pi-durable'
 import { LineageApi } from '@ultimate/ext/lineage/api.ts'
 import type { LineageService } from '@ultimate/ext/lineage/api.ts'
+import { MemoryApi } from '@ultimate/ext/memory/api.ts'
 import { compareUrl } from '@ultimate/lib/compare.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { githubRepo } from 'ultimate-project-git-support/github'
@@ -141,12 +142,14 @@ export async function withCompare(
 }
 
 /**
- * The landing notes of the project: each landing of another conversation than conversation 1 leaves one note there and
- * updates the project memory once, and the note's arrival emits `workspaces.landing-noted`.
+ * The landing notes of the project: each landing of another conversation than conversation 1 leaves one note there
+ * while lineage is enabled and updates the project memory once whenever memory is enabled, and the note's arrival
+ * emits `workspaces.landing-noted`.
  */
 export function landingNotes(host: ExtensionHost) {
-  // Resolved at each use: an optional provider that is gone by then must leave the note out, not stop the reactor.
+  // Resolved at each use: an optional provider that is gone by then must leave its part out, not stop the reactor.
   const lineage = () => host.want(LineageApi)
+  const memory = () => host.want(MemoryApi)
   const done = { status: 'terminal', outcome: { status: 'completed', result: null } } as const
   /**
    * Delivers a landing note to the project's keeper, which may be running a turn; its request id writes it once.
@@ -176,31 +179,33 @@ export function landingNotes(host: ExtensionHost) {
       runtime.commit(() => ({ status: 'terminal', outcome: { status: 'aborted' } }), ctx),
   })
   /**
-   * Inside `tx`: the note of landing `landing` and its memory update, unless it landed in conversation 1 itself, which
-   * already holds it. Both are tasks, so each survives the reload that would drop a submission made here.
+   * Inside `tx`: the note of landing `landing` while lineage is enabled and its memory update while memory is enabled,
+   * unless it landed in conversation 1 itself, which already holds it. Both are tasks, so each survives the reload
+   * that would drop a submission made here.
    */
   async function note(tx: Tx, landing: LandedData) {
     const from = landing.conversationId
     if (from === ROOT_CONVERSATION_ID) return
-    // Nothing writes the note nor reads it while its provider is off: a landing of that time stays unnoted for good.
-    if (!lineage()) return
     const { text, data } = landingNote(landing)
-    const source = {
-      from,
-      source: 'lander' as const,
-      requestId: `lander-root:${landing.submission}`,
-      data,
+    // Nothing writes the note nor reads it while lineage is off: a landing of that time stays unnoted for good.
+    if (lineage()) {
+      const source = {
+        from,
+        source: 'lander' as const,
+        requestId: `lander-root:${landing.submission}`,
+        data,
+      }
+      await tx.createTask(
+        LandingNote,
+        { to: ROOT_CONVERSATION_ID, text, source, submission: landing.submission },
+        {
+          conversationId: ROOT_CONVERSATION_ID,
+          ownership: { kind: 'conversation' },
+          background: true,
+        },
+      )
     }
-    await tx.createTask(
-      LandingNote,
-      { to: ROOT_CONVERSATION_ID, text, source, submission: landing.submission },
-      {
-        conversationId: ROOT_CONVERSATION_ID,
-        ownership: { kind: 'conversation' },
-        background: true,
-      },
-    )
-    await lineage()?.landingMemory(
+    await memory()?.landingMemory(
       { submission: landing.submission, from, at: landing.at, note: text },
       tx,
     )

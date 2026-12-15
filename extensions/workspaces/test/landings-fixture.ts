@@ -25,7 +25,9 @@ afterAll(async () => {
  * landing of it has a compare link, and a landing of another repository can refuse one. `lineage` is off only where a
  * test says so: the landing notes are its service's.
  */
-export async function fixture(options: { lineage?: boolean } = {}) {
+export async function fixture(
+  options: { lineage?: boolean; memory?: boolean; memorize?: string } = {},
+) {
   const home = await temp('ultimate-landings-')
   const projectRoot = join(home, 'project')
   await mkdir(projectRoot)
@@ -41,7 +43,14 @@ export async function fixture(options: { lineage?: boolean } = {}) {
   await writeFile(
     join(projectRoot, '.ultimate/settings.json'),
     JSON.stringify({
-      extensions: { disable: ['web', 'update', ...(options.lineage === false ? ['lineage'] : [])] },
+      extensions: {
+        disable: [
+          'web',
+          'update',
+          ...(options.lineage === false ? ['lineage'] : []),
+          ...(options.memory === false ? ['memory'] : []),
+        ],
+      },
     }),
   )
   const respond: FauxResponseFactory = async (transcript) => {
@@ -52,9 +61,9 @@ export async function fixture(options: { lineage?: boolean } = {}) {
         : ((content ?? []) as { type: string; text?: string }[])
             .flatMap((part) => (part.type === 'text' ? [part.text!] : []))
             .join('')
-    // The project memory's distiller writes nothing, so a landing's memory update settles at once.
+    // The project memory's distiller writes nothing unless a test scripted an answer, so an update settles at once.
     if (text(system?.content).startsWith('You keep a software project'))
-      return fauxAssistantMessage('{"ops":[]}')
+      return fauxAssistantMessage(options.memorize ?? '{"ops":[]}')
     return fauxAssistantMessage(`echo ${text(first?.content)}`)
   }
   const server = await extensionHarness(
@@ -148,7 +157,18 @@ export const notesSettled = (server: Server) =>
     return tasks.length > 0 && tasks.every((task) => task.state.status === 'terminal')
   })
 
-/** The memory updates the landings asked lineage for, oldest first. */
+/** The project memory stored on conversation 1, by slug. */
+export const storedMemories = async (server: Server) => {
+  const doc = server.extensions.doc('lineage.memory')
+  if (!doc) return {}
+  const stored = await server.harness.snapshot(doc, ROOT_CONVERSATION_ID, context)
+  return (stored?.memories ?? {}) as Record<
+    string,
+    { kind: string; line: string; body: string; source?: string; updated: number }
+  >
+}
+
+/** The memory updates the landings asked for, oldest first. */
 export const updates = (server: Server) =>
   server.harness.commit(
     async (tx) =>

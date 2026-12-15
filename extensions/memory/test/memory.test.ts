@@ -1,74 +1,30 @@
 import { expect, it } from 'vitest'
 import { fauxAssistantMessage } from '@earendil-works/pi-ai/providers/faux'
 import type { FauxProviderHandle, FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
-import {
-  CompactionTask,
-  configure,
-  defineExtension,
-  ROOT_CONVERSATION_ID,
-} from '@earendil-works/pi-durable'
+import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
+import { Summaries } from '@ultimate/ext/conversations/summary.ts'
+import { EventFeed } from '@ultimate/server/events.ts'
+import { context } from '@ultimate/server/harness.ts'
+import { until } from '@ultimate/test/helpers.ts'
+import { fixture } from './fixture.ts'
+import type { Server } from './fixture.ts'
 import {
   applyMemoryOps,
   Memory,
   MEMORY_LIMIT,
   MEMORIZE_TOKENS,
+  Memorized,
   normalizeMemoryOp,
   parseMemoryOps,
 } from '../memory.ts'
-import { seedHead, until } from '@ultimate/test/helpers.ts'
-import {
-  anchor,
-  branchFrom,
-  fixture as hostFixture,
-  landingMemory,
-  textOf,
-} from './lineage-fixture.ts'
-import type { Server } from './lineage-fixture.ts'
-import { Standing } from '@ultimate/ext/subagents/api.ts'
-import { Summaries } from '@ultimate/ext/conversations/summary.ts'
-import { EventFeed } from '@ultimate/server/events.ts'
-import { context } from '@ultimate/server/harness.ts'
+import { userActions } from '../server.ts'
 
-/** A fixture that echoes; memorize requests answer `state.memorize` and are counted. */
-async function fixture(settings?: Record<string, unknown>) {
-  const state = {
-    memorize: '{"ops":[]}',
-    // Answers to the next memorize requests, before `memorize`; `length` ends one cut off at the output budget.
-    queued: [] as (string | { text: string; stopReason: 'length' })[],
-    asked: [] as string[],
-    // The output budget of each memorize request.
-    budgets: [] as (number | undefined)[],
-    condensed: [] as string[],
-    // Holds a compaction's summary request until it resolves.
-    gate: undefined as Promise<void> | undefined,
-  }
-  const route = (faux: FauxProviderHandle): FauxResponseFactory => {
-    const respond: FauxResponseFactory = async (transcript, options) => {
-      faux.appendResponses([respond])
-      const [system, first] = transcript.messages
-      if (system?.role === 'system' && textOf(system.content).startsWith('You keep a software')) {
-        state.asked.push(textOf(first.content))
-        state.budgets.push(options?.maxTokens)
-        const answer = state.queued.shift() ?? state.memorize
-        return typeof answer === 'string'
-          ? fauxAssistantMessage(answer)
-          : fauxAssistantMessage(answer.text, { stopReason: answer.stopReason })
-      }
-      if (system?.role === 'system' && textOf(system.content).startsWith('You condense')) {
-        state.condensed.push(textOf(first.content))
-        await state.gate
-      }
-      // Titles, reply summaries and compactions carry a system prompt of their own.
-      if (system?.role === 'system' && textOf(system.content)) return fauxAssistantMessage('{}')
-      const last = transcript.messages.findLast((message) => message.role === 'user')
-      return fauxAssistantMessage(`echo ${textOf(last?.content)}`)
-    }
-    return respond
-  }
-  const { server } = await hostFixture({ settings: {}, userSettings: settings, route })
-  await seedHead(server.harness)
-  return { server, state }
-}
+const textOf = (content: unknown) =>
+  typeof content === 'string'
+    ? content
+    : ((content ?? []) as { type: string; text?: string }[])
+        .flatMap((part) => (part.type === 'text' ? [part.text!] : []))
+        .join('')
 
 const memories = async (server: Server) =>
   (await server.harness.snapshot(Memory, ROOT_CONVERSATION_ID, context))?.memories ?? {}
@@ -81,16 +37,10 @@ const add = (slug: string, line = `About ${slug}`) => ({
   line,
   body: `${line}, in full.`,
 })
-const branch = async (server: Server, prompt: string, from = 1, at?: number) => {
-  const id = await branchFrom(server, { from, prompt, ...(at === undefined ? {} : { at }) })
-  const conversation = (await server.harness.conversation(id, context))!
-  await conversation.waitForIdle(context)
-  return { id, conversation }
-}
 const tool = (server: Server, name: string) =>
   server.host.registry
     .snapshot()
-    .extension('lineage')!
+    .extension('memory')!
     .tools!.find((candidate) => candidate.name === name)!
 const run = async (server: Server, name: string, args: object, caller: number) => {
   const found = tool(server, name)
@@ -102,6 +52,14 @@ const run = async (server: Server, name: string, args: object, caller: number) =
   const result = await found.execute(args, api, context)
   return textOf(result.output)
 }
+/** The standing @ultimate conversation, which alone writes the project memory. */
+const standing = async (server: Server) => {
+  const { result, error } = await server.call('subagents', 'standing', { name: 'ultimate' })
+  if (error) throw new Error(error)
+  return result as number
+}
+const other = async (server: Server) =>
+  (await server.harness.createConversation({ ownership: { kind: 'ownerless' } }, context)).id
 
 it.concurrent('applies memory ops atomically and holds the cap', async () => {
   const { server } = await fixture()
@@ -228,17 +186,37 @@ it('normalises what a landing writes: long lines and bodies are cut, slugs kebab
   expect(normalizeMemoryOp('nope')).toBe('nope')
 })
 
+it.concurrent('registers memory and remember on the memory extension with no root argument', async () => {
+  const { server } = await fixture()
+  const snapshot = server.host.registry.snapshot()
+  expect(
+    snapshot
+      .extension('memory')!
+      .tools!.map((candidate) => candidate.name)
+      .toSorted(),
+  ).toEqual(['memory', 'remember'])
+  expect(snapshot.extension('lineage')!.tools!.map((candidate) => candidate.name)).not.toContain(
+    'memory',
+  )
+  expect(snapshot.extension('lineage')!.tools!.map((candidate) => candidate.name)).not.toContain(
+    'remember',
+  )
+  expect(JSON.stringify(tool(server, 'memory').parameters)).not.toContain('"root"')
+  expect(JSON.stringify(tool(server, 'memory').parameters)).toContain('"read"')
+  expect(JSON.stringify(tool(server, 'remember').parameters)).not.toContain('"root"')
+  expect(JSON.stringify(tool(server, 'remember').parameters)).toContain('"ops"')
+})
+
 it.concurrent('reads memories with memory; only @ultimate writes them with remember', async () => {
   const { server } = await fixture()
-  const { id } = await branch(server, 'Reader')
-  expect(await run(server, 'memory', {}, id)).toBe('The project has no memories yet.')
+  const branch = await other(server)
+  expect(await run(server, 'memory', {}, branch)).toBe('The project has no memories yet.')
   // A branch finds the deferred tool with tool_search, so the call itself is refused.
-  await expect(run(server, 'remember', { ops: [add('pnpm')] }, id)).rejects.toThrow(
+  await expect(run(server, 'remember', { ops: [add('pnpm')] }, branch)).rejects.toThrow(
     'Only @ultimate writes project memory',
   )
   expect(await memories(server)).toEqual({})
-  const standing = await server.call('subagents', 'standing', { name: 'ultimate' })
-  const ultimate = standing.result as number
+  const ultimate = await standing(server)
   expect(
     await run(
       server,
@@ -252,18 +230,139 @@ it.concurrent('reads memories with memory; only @ultimate writes them with remem
     run(server, 'remember', { ops: [add('new'), { op: 'delete', slug: 'gone' }] }, ultimate),
   ).rejects.toThrow('no memory gone')
   expect(Object.keys(await memories(server)).toSorted()).toEqual(['lint', 'pnpm'])
-  expect(await run(server, 'memory', {}, id)).toMatch(
+  expect(await run(server, 'memory', {}, branch)).toMatch(
     /^The project's memory \(2\):\nlint \[fact\] — About lint \(updated \d{4}-\d\d-\d\d\)\npnpm \[fact\]/,
   )
-  expect(await run(server, 'memory', { read: 'lint' }, id)).toMatch(
+  expect(await run(server, 'memory', { read: 'lint' }, branch)).toMatch(
     /^lint \[fact\] — About lint \(updated [\d-]+\)\nSource: #2\/3\n\nAbout lint, in full\.$/,
   )
-  await expect(run(server, 'memory', { read: 'nope' }, id)).rejects.toThrow('no memory nope')
-  // The user's forget goes through the same write path.
-  const forgot = await server.call('lineage', 'forget', { slug: 'lint' })
-  expect(forgot.result).toEqual({ summary: 'deleted lint in the project memory.' })
-  expect(Object.keys(await memories(server))).toEqual(['pnpm'])
+  await expect(run(server, 'memory', { read: 'nope' }, branch)).rejects.toThrow('no memory nope')
 })
+
+it.concurrent('refuses remember while no standing coordinator is bound', async () => {
+  const { server } = await fixture({
+    settings: { extensions: { disable: ['web', 'update', 'supercoordinator'] } },
+  })
+  const caller = await other(server)
+  await expect(run(server, 'remember', { ops: [add('pnpm')] }, caller)).rejects.toThrow(
+    'Writing project memory needs the standing coordinator',
+  )
+})
+
+it.concurrent('serves the memory service read and batch write for other extensions', async () => {
+  const { server } = await fixture()
+  expect((await server.call('memory-probe', 'memoriesOf', {})).result).toEqual({})
+  const wrote = await server.call('memory-probe', 'remember', {
+    ops: [add('served')],
+    now: Date.UTC(2026, 9, 21),
+  })
+  expect(wrote).toEqual({ result: 'Added served in the project memory.' })
+  expect((await server.call('memory-probe', 'memoriesOf', {})).result).toEqual({
+    served: {
+      kind: 'fact',
+      line: 'About served',
+      body: 'About served, in full.',
+      updated: Date.UTC(2026, 9, 21),
+    },
+  })
+})
+
+it.concurrent('keeps memories a project stored in its lineage.memory document', async () => {
+  const { server } = await fixture()
+  const doc = server.host.doc('lineage.memory')!
+  const before = Date.UTC(2020, 0, 2)
+  await server.harness.commit(async (tx) => {
+    Object.assign(await tx.doc(doc, ROOT_CONVERSATION_ID), {
+      memories: {
+        'old-fact': {
+          kind: 'fact',
+          line: 'Kept from before',
+          body: 'The project keeps this.',
+          source: '#2/3',
+          updated: before,
+        },
+      },
+    })
+  }, context)
+  const ultimate = await standing(server)
+  expect(await run(server, 'memory', { read: 'old-fact' }, ultimate)).toBe(
+    'old-fact [fact] — Kept from before (updated 2020-01-02)\nSource: #2/3\n\nThe project keeps this.',
+  )
+  expect(
+    await run(
+      server,
+      'remember',
+      { ops: [{ op: 'update', slug: 'old-fact', line: 'Kept and changed' }] },
+      ultimate,
+    ),
+  ).toBe('updated old-fact in the project memory.')
+  const updated = (await memories(server))['old-fact']
+  expect(updated).toMatchObject({ line: 'Kept and changed', body: 'The project keeps this.' })
+  expect(updated.updated).toBeGreaterThan(before)
+})
+
+it.concurrent('forgets one memory from the user action, refuses an agent and fails on an unknown slug', async () => {
+  const { server } = await fixture()
+  expect(userActions).toEqual(['forget'])
+  await apply(server, [add('lint'), add('docs')])
+  expect(await server.call('memory', 'forget', { slug: 'lint' })).toEqual({
+    result: { summary: 'deleted lint in the project memory.' },
+  })
+  expect(Object.keys(await memories(server))).toEqual(['docs'])
+  // A slug that is not a string is refused before a stored memory of that number could be deleted.
+  await apply(server, [add('7')])
+  expect(await server.call('memory', 'forget', { slug: 'missing' })).toEqual({
+    error: 'The project has no memory missing',
+  })
+  expect(await server.call('memory', 'forget', { slug: 7 })).toEqual({
+    error: 'The project has no memory 7',
+  })
+  expect(Object.keys(await memories(server)).toSorted()).toEqual(['7', 'docs'])
+  // What the user decides stays out of an agent's reach, as codemode calls it for a conversation.
+  const refused = await server.call('memory-probe', 'askAsAgent', {
+    extension: 'memory',
+    action: 'forget',
+    args: { slug: 'docs' },
+  })
+  expect(refused.error).toContain('memory/forget is a user-only action')
+  expect(Object.keys(await memories(server)).toSorted()).toEqual(['7', 'docs'])
+})
+
+/** A fixture whose distiller answers `state.memorize` and is counted, and whose compaction waits on `gate`. */
+async function memorizeFixture(settings?: Record<string, unknown>) {
+  const state = {
+    memorize: '{"ops":[]}',
+    // Answers to the next distillations, before `memorize`; `length` ends one cut off at the output budget.
+    queued: [] as (string | { text: string; stopReason: 'length' })[],
+    asked: [] as string[],
+    // The output budget of each distillation request.
+    budgets: [] as (number | undefined)[],
+    // Holds a distillation's request until it resolves.
+    gate: undefined as Promise<void> | undefined,
+  }
+  const route = (faux: FauxProviderHandle): FauxResponseFactory => {
+    const respond: FauxResponseFactory = async (transcript, options) => {
+      faux.appendResponses([respond])
+      const [system, first] = transcript.messages
+      if (textOf(system?.content).startsWith('You keep a software')) {
+        state.asked.push(textOf(first?.content))
+        state.budgets.push(options?.maxTokens)
+        const answer = state.queued.shift() ?? state.memorize
+        return typeof answer === 'string'
+          ? fauxAssistantMessage(answer)
+          : fauxAssistantMessage(answer.text, { stopReason: answer.stopReason })
+      }
+      if (textOf(system?.content).startsWith('You condense')) await state.gate
+      // Titles, reply summaries and compactions carry a system prompt of their own.
+      if (textOf(system?.content)) return fauxAssistantMessage('{}')
+      const last = transcript.messages.findLast((message) => message.role === 'user')
+      return fauxAssistantMessage(`echo ${textOf(last?.content)}`)
+    }
+    return respond
+  }
+  const opened = await fixture({ userSettings: settings, route })
+  return { ...opened, state }
+}
 
 /** The note text of a landing, as the lander's note carries it: the 7-character sha and the target. */
 const noteOf = (submission: string) => `Landed ${submission}abcde on main`
@@ -282,10 +381,12 @@ const settledTasks = async (server: Server, count: number) => {
   for (const task of await memorizeTasks(server))
     expect(task.state).toMatchObject({ outcome: { status: 'completed' } })
 }
+const land = (server: Server, input: Record<string, unknown>) =>
+  server.call('memory-probe', 'landingMemory', input)
 
 it.concurrent('distils each landing into memory once and writes nothing from a refused answer', async () => {
-  const { server, state } = await fixture()
-  const { id } = await branch(server, 'Land me')
+  const { server, state } = await memorizeFixture()
+  const chat = await other(server)
   await apply(server, [add('old-tool', 'Uses old-tool')])
   state.memorize = `\`\`\`json\n${JSON.stringify({
     ops: [
@@ -299,25 +400,24 @@ it.concurrent('distils each landing into memory once and writes nothing from a r
       },
     ],
   })}\n\`\`\``
-  const land = (submission: string, conversationId: number) =>
-    landingMemory(server, {
-      submission,
-      from: conversationId,
-      at: 3,
-      note: noteOf(submission),
-    })
+  const landing = (submission: string, from: number) => ({
+    submission,
+    from,
+    at: 3,
+    note: noteOf(submission),
+  })
   // What the submitter said it was doing: the distiller reads it in place of the abstract it lost.
   await server.harness.commit(async (tx) => {
-    ;(await tx.doc(Summaries, id)).summary = 'It polishes the sidebar.'
+    ;(await tx.doc(Summaries, chat)).summary = 'It polishes the sidebar.'
   }, context)
-  await land('s1', id)
+  await land(server, landing('s1', chat))
   await settledTasks(server, 1)
   expect(await memories(server)).toEqual({
     'new-tool': {
       kind: 'decision',
       line: 'Use new-tool',
       body: 'old-tool was replaced by new-tool.',
-      source: `#${id}/3`,
+      source: `#${chat}/3`,
       updated: expect.any(Number),
     },
   })
@@ -328,7 +428,7 @@ it.concurrent('distils each landing into memory once and writes nothing from a r
   expect(state.asked[0]).toContain('old-tool [fact] — Uses old-tool')
 
   // The same landing again starts no second task, so its ops apply once.
-  await land('s1', id)
+  await land(server, landing('s1', chat))
   await server.harness.waitForIdle(context)
   expect(await memorizeTasks(server)).toHaveLength(1)
 
@@ -337,7 +437,7 @@ it.concurrent('distils each landing into memory once and writes nothing from a r
     JSON.stringify({ ops: [{ ...add('retried', 'An opinion'), kind: 'opinion' }] }),
     JSON.stringify({ ops: [add('retried', 'Short enough')] }),
   )
-  await land('retry', id)
+  await land(server, landing('retry', chat))
   await settledTasks(server, 2)
   expect(state.asked).toHaveLength(3)
   expect(state.asked[2]).toContain('Op 1: kind must be decision, fact or lesson')
@@ -351,7 +451,7 @@ it.concurrent('distils each landing into memory once and writes nothing from a r
   const long = `${'word '.repeat(27)}and-then-some-more`
   expect(long).toHaveLength(153)
   state.memorize = JSON.stringify({ ops: [add('long', long)] })
-  await land('long', id)
+  await land(server, landing('long', chat))
   await settledTasks(server, 3)
   expect(state.asked).toHaveLength(4)
   expect((await memories(server)).long).toMatchObject({
@@ -362,7 +462,7 @@ it.concurrent('distils each landing into memory once and writes nothing from a r
     ((await server.harness.snapshot(EventFeed, ROOT_CONVERSATION_ID, context))?.events ?? [])
       .filter((event) => event.name === 'ultimate.notice')
       .map((event) => event.data as { extension: string; message: string })
-      .filter((data) => data.extension === 'lineage')
+      .filter((data) => data.extension === 'memory')
       .map((data) => data.message)
   expect(await notices()).toEqual([])
 
@@ -371,7 +471,7 @@ it.concurrent('distils each landing into memory once and writes nothing from a r
     { text: '{"ops":[{"op":"add","slug":"cut","kind":"fact","line":"Cut', stopReason: 'length' },
     JSON.stringify({ ops: [add('cut', 'Cut short, retried')] }),
   )
-  await land('cut', id)
+  await land(server, landing('cut', chat))
   await settledTasks(server, 4)
   expect(state.asked).toHaveLength(6)
   expect(state.asked[5]).toContain(
@@ -381,14 +481,14 @@ it.concurrent('distils each landing into memory once and writes nothing from a r
 
   // An empty batch with commentary writes nothing and is not retried, so it leaves no notice.
   state.memorize = '{"ops":[]}\nNothing here is worth remembering.'
-  await land('empty', id)
+  await land(server, landing('empty', chat))
   await settledTasks(server, 5)
   expect(state.asked).toHaveLength(7)
 
   // A malformed answer, and a batch applyMemoryOps refuses, write nothing, retried or not.
   const before = await memories(server)
   state.memorize = 'Sure! Here are the ops: none'
-  await land('s2', id)
+  await land(server, landing('s2', chat))
   await settledTasks(server, 6)
   state.memorize = JSON.stringify({
     ops: [
@@ -396,7 +496,7 @@ it.concurrent('distils each landing into memory once and writes nothing from a r
       { op: 'update', slug: 'missing', line: 'x' },
     ],
   })
-  await land('s3', id)
+  await land(server, landing('s3', chat))
   await settledTasks(server, 7)
   expect(state.asked).toHaveLength(11)
   expect(state.asked[10]).toContain('Op 2: no memory missing')
@@ -413,35 +513,42 @@ it.concurrent('distils each landing into memory once and writes nothing from a r
 
   // Receipts are never evicted: after more than 100 further landings, the first again starts no task.
   state.memorize = '{"ops":[]}'
-  for (let index = 0; index < 101; index++) await land(`bulk-${index}`, id)
+  for (let index = 0; index < 101; index++) await land(server, landing(`bulk-${index}`, chat))
   await settledTasks(server, 108)
-  await land('s1', id)
+  await land(server, landing('s1', chat))
   await server.harness.waitForIdle(context)
   expect(await memorizeTasks(server)).toHaveLength(108)
 })
 
 it.concurrent('updates the memory once per landing, however many times a landing asks', async () => {
-  const { server, state } = await fixture()
-  const { id } = await branch(server, 'Land me')
+  const { server, state } = await memorizeFixture()
+  const chat = await other(server)
   state.memorize = JSON.stringify({ ops: [add('landed-fact', 'The landing decided this')] })
   // What the lander asks for after a landing: the submission keys the update, and the note is what the model reads.
   const update = (submission: string) =>
-    landingMemory(server, {
-      submission,
-      from: id,
-      at: 3,
-      note: 'Landed abc1234 on main',
-    })
+    land(server, { submission, from: chat, at: 3, note: 'Landed abc1234 on main' })
   await update('s1')
   await update('s1')
   await settledTasks(server, 1)
+  const tasks = await memorizeTasks(server)
+  expect(tasks[0]).toMatchObject({
+    kind: 'lineage.memorize',
+    conversationId: ROOT_CONVERSATION_ID,
+    background: true,
+  })
   expect(state.asked).toHaveLength(1)
-  expect(state.asked[0]).toContain(`Source for new or changed memories: #${id}/3`)
+  expect(state.asked[0]).toContain(`Source for new or changed memories: #${chat}/3`)
   expect(state.asked[0]).toContain('Landed abc1234 on main')
   expect((await memories(server))['landed-fact']).toMatchObject({
     kind: 'fact',
     line: 'The landing decided this',
   })
+  // A stored receipt for the submission starts no second task either.
+  const receipt = await server.harness.snapshot(Memorized, ROOT_CONVERSATION_ID, 's1', context)
+  expect(receipt?.task).toBeDefined()
+  await update('s1')
+  await server.harness.waitForIdle(context)
+  expect(await memorizeTasks(server)).toHaveLength(1)
   // Another landing is another update.
   state.memorize = '{"ops":[]}'
   await update('s2')
@@ -449,163 +556,43 @@ it.concurrent('updates the memory once per landing, however many times a landing
   expect(state.asked).toHaveLength(2)
 })
 
-it.concurrent('ends a compaction of @ultimate with its project memory', async () => {
-  const { server, state } = await fixture()
-  await apply(server, [add('kept-fact', 'The project keeps this fact')])
-  const ultimate = await server.harness.createConversation(
-    { ownership: { kind: 'ownerless' } },
+it.concurrent('runs a stored pending lineage.memorize task to completion', async () => {
+  const { server, state } = await memorizeFixture()
+  const chat = await other(server)
+  state.memorize = JSON.stringify({ ops: [add('stored-task', 'A pending task finished it')] })
+  // A task stored under the kind the memory distillation has always had, as a project keeps one across the update.
+  const definition = server.host.registry.snapshot().task('lineage.memorize')!
+  const id = await server.harness.commit(
+    (tx) =>
+      tx.createTask(
+        definition as never,
+        {
+          root: ROOT_CONVERSATION_ID,
+          submission: 'stored',
+          from: chat,
+          at: 3,
+          note: noteOf('stored'),
+        },
+        {
+          conversationId: ROOT_CONVERSATION_ID,
+          ownership: { kind: 'conversation' },
+          background: true,
+        },
+      ),
     context,
   )
-  const { model } = await server.root.agent(context)
-  await server.harness.commit(async (tx) => {
-    await configure(tx, ultimate.id, { model })
-    ;(await tx.doc(Standing, ROOT_CONVERSATION_ID)).ultimate = ultimate.id
-    for (let n = 0; n < 8; n++)
-      await tx.appendEntry(ultimate.id, {
-        kind: 'pi.user',
-        model: [{ role: 'user', content: `Part ${n} ${'word '.repeat(4000)}`, timestamp: n }],
-      })
-  }, context)
-  await server.harness.waitForTask(await ultimate.compact(undefined, context), context)
-  // The summary prompt carries the memory and says to leave out what it states.
-  expect(state.condensed).toHaveLength(1)
-  expect(state.condensed[0]).toContain('leave out what it already states')
-  expect(state.condensed[0]).toContain('kept-fact [fact]')
-  const marker = (await ultimate.context(context)).entries[0]
-  expect(marker.kind).toBe('pi.compaction')
-  const summary = textOf(marker.model?.[0]?.content)
-  // The summary model's answer (faux answers `{}`), then the memory block.
-  expect(summary).toMatch(
-    /<summary>\n\{\}\n\n<project_memory>\nkept-fact \[fact\] — The project keeps this fact \(updated [\d-]+\)\n<\/project_memory>\nThe project memory is kept in #1 and read with `memory`;[^\n]*\n<\/summary>$/,
-  )
-})
-
-it.concurrent('wakes @ultimate once after its manual compaction, never after an automatic one', async () => {
-  const { server, state } = await fixture()
-  const ultimate = await server.harness.createConversation(
-    { ownership: { kind: 'ownerless' } },
-    context,
-  )
-  const { model } = await server.root.agent(context)
-  const fill = (from: number) =>
-    server.harness.commit(async (tx) => {
-      for (let n = from; n < from + 8; n++)
-        await tx.appendEntry(ultimate.id, {
-          kind: 'pi.user',
-          model: [{ role: 'user', content: `Part ${n} ${'word '.repeat(4000)}`, timestamp: n }],
-        })
-    }, context)
-  await server.harness.commit(async (tx) => {
-    await configure(tx, ultimate.id, { model })
-    ;(await tx.doc(Standing, ROOT_CONVERSATION_ID)).ultimate = ultimate.id
-  }, context)
-  await fill(0)
-  const kinds = async () => (await ultimate.context(context)).entries.map((entry) => entry.kind)
-  const wakeTasks = () =>
-    server.harness.commit(
-      async (tx) =>
-        (await tx.scanTasks({ conversationId: ultimate.id, kind: 'lineage.woken' }, 10)).items,
-      context,
-    )
-  // An automatic compaction continues the run it interrupted, so it wakes nothing.
-  for (const reason of ['threshold', 'overflow'] as const) {
-    const automatic = await server.harness.commit(
-      (tx) =>
-        tx.createTask(
-          CompactionTask,
-          { reason },
-          { ownership: { kind: 'conversation' }, conversationId: ultimate.id, background: true },
-        ),
-      context,
-    )
-    await server.harness.waitForTask(automatic, context)
-    expect((await kinds())[0]).toBe('pi.compaction')
-    await fill(10)
-  }
-  expect(await wakeTasks()).toEqual([])
-  expect(await kinds()).not.toContain('lineage.woken')
-
-  // A second call while one runs is refused.
-  const { taskId } = JSON.parse(await run(server, 'compact', {}, ultimate.id))
-  await expect(run(server, 'compact', {}, ultimate.id)).rejects.toThrow('Already compacting')
-  await server.harness.waitForTask(taskId, context)
-  await until(async () => (await kinds()).includes('lineage.woken'))
-  await ultimate.waitForIdle(context)
-  const tasks = await wakeTasks()
-  expect(tasks.map((task) => task.input)).toEqual([{ id: ultimate.id, compaction: taskId }])
-  const view = await ultimate.context(context)
-  const woken = view.entries.filter((entry) => entry.kind === 'lineage.woken')
-  expect(woken).toHaveLength(1)
-  expect(textOf(woken[0].model?.[0]?.content)).toContain('Your context was just compacted')
-  // It follows the manual summary, which now heads the context, and started a turn that answered it.
-  expect(view.entries[0].kind).toBe('pi.compaction')
-  expect(view.entries[0].data).toEqual({ reason: 'manual' })
-  const last = (await ultimate.context(context)).entries.at(-1)!
-  expect(last.kind).toBe('pi.assistant')
-
-  // A summary that goes stale, because a reset replaced its context while it was written, wakes nothing.
-  await fill(20)
-  const release = Promise.withResolvers<void>()
-  state.gate = release.promise
-  const asked = state.condensed.length
-  const stale = await ultimate.compact(undefined, context)
-  await until(() => state.condensed.length > asked)
-  await ultimate.reset(undefined, context)
-  release.resolve()
-  await server.harness.waitForTask(stale, context)
-  await until(async () => (await wakeTasks()).every((task) => task.state.status === 'terminal'))
-  expect((await wakeTasks()).map((task) => task.input)).toContainEqual({
-    id: ultimate.id,
-    compaction: stale,
+  await server.harness.waitForTask(id, context)
+  expect((await memories(server))['stored-task']).toMatchObject({
+    line: 'A pending task finished it',
+    source: `#${chat}/3`,
   })
-  expect(await kinds()).toEqual(['pi.reset'])
-})
-
-it.concurrent('lets any conversation compact itself with the tool and wakes it to continue', async () => {
-  const { server } = await fixture()
-  const other = await server.harness.createConversation(
-    { ownership: { kind: 'ownerless' } },
-    context,
-  )
-  const { model } = await server.root.agent(context)
-  await server.harness.commit(async (tx) => {
-    await configure(tx, other.id, { model })
-    for (let n = 0; n < 8; n++)
-      await tx.appendEntry(other.id, {
-        kind: 'pi.user',
-        model: [{ role: 'user', content: `Part ${n} ${'word '.repeat(4000)}`, timestamp: n }],
-      })
-  }, context)
-  const { taskId } = JSON.parse(await run(server, 'compact', {}, other.id))
-  await server.harness.waitForTask(taskId, context)
-  const kinds = async () => (await other.context(context)).entries.map((entry) => entry.kind)
-  await until(async () => (await kinds()).includes('lineage.woken'))
-  await other.waitForIdle(context)
-  const view = await other.context(context)
-  expect(view.entries[0].kind).toBe('pi.compaction')
-  const woken = view.entries.filter((entry) => entry.kind === 'lineage.woken')
-  expect(woken).toHaveLength(1)
-  expect(textOf(woken[0].model?.[0]?.content)).toBe(
-    'Your context was just compacted. Read the summary above, then continue where you left off.',
-  )
-  // A subagent's report is its run's answer: it does not compact itself into a second run.
-  server.host.registry.install(defineExtension({ name: 'lineage-test', tasks: [anchor] }))
-  const child = await server.harness.commit(async (tx) => {
-    const owner = await tx.createTask(anchor, null, {
-      ownership: { kind: 'conversation' },
-      conversationId: other.id,
-      background: true,
-    })
-    return (await tx.createConversation({ ownership: { kind: 'task', taskId: owner } })).id
-  }, context)
-  await expect(run(server, 'compact', {}, child)).rejects.toThrow('A subagent does not compact')
 })
 
 it.concurrent('completes a landing task without asking when no summary model runs', async () => {
-  const { server, state } = await fixture({ summaryModel: 'not a model' })
-  const { id } = await branch(server, 'Land me')
+  const { server, state } = await memorizeFixture({ summaryModel: 'not a model' })
+  const chat = await other(server)
   state.memorize = JSON.stringify({ ops: [add('never')] })
-  await landingMemory(server, { submission: 's1', from: id, at: 3, note: noteOf('s1') })
+  await land(server, { submission: 's1', from: chat, at: 3, note: noteOf('s1') })
   await settledTasks(server, 1)
   expect(state.asked).toEqual([])
   expect(await memories(server)).toEqual({})
@@ -618,7 +605,7 @@ it.concurrent('exposes no root in the memory tools: memory, remember and forget'
   expect(schemaOf('remember')).not.toContain('"root"')
   // `forget` is an action, and it reads no root either: a root in its arguments changes nothing.
   await apply(server, [add('lint'), add('docs')])
-  expect(await server.call('lineage', 'forget', { root: 2, slug: 'lint' })).toEqual({
+  expect(await server.call('memory', 'forget', { root: 2, slug: 'lint' })).toEqual({
     result: { summary: 'deleted lint in the project memory.' },
   })
   expect(Object.keys(await memories(server))).toEqual(['docs'])

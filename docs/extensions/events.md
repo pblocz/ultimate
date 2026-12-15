@@ -36,8 +36,8 @@ history.
 
 The events today: `lineage.branched` (a branch started: lineage has conversations mark the intent title as
 generated), `workspaces.landed` (`workspaces` writes a landing note in conversation 1 for every landing but its own,
-and asks `LineageApi.landingMemory` for the project memory update,
-[lineage](../../extensions/lineage/README.md#service-and-events)),
+wants `LineageApi.leaveNote` for the note, and asks `MemoryApi.landingMemory` for the project memory update,
+[memory](../../extensions/memory/README.md)),
 `workspaces.landing-noted` (that note reached conversation 1, `{ submission }`: the sidebar reads the landings again),
 `models.login-changed` (limits clears
 the provider's record), and `coding-workflow.branch-question-asked` and `coding-workflow.branch-question-resolved`

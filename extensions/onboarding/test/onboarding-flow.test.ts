@@ -14,7 +14,7 @@ import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
 import type { ConversationId, JsonObject } from '@earendil-works/pi-durable'
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import { expect, it } from 'vitest'
-import { Memory } from '@ultimate/ext/lineage/memory.ts'
+import { Memory } from '@ultimate/ext/memory/memory.ts'
 import { Messages } from '@ultimate/ext/messages/api.ts'
 import { Family } from '@ultimate/ext/models/api.ts'
 import { context } from '@ultimate/server/harness.ts'
@@ -39,7 +39,7 @@ const call = (name: string, args: JsonObject) =>
 
 /** What @ultimate's definition asks it to do on the first input in a project. */
 const reading =
-  'On the first input in a project, read its `README.md`, its `AGENTS.md` when it has one, and its repository layout, then write one `project-overview` memory with what you learned.'
+  'While project memory is available, on the first input in a project, read its `README.md`, its `AGENTS.md` when it has one, and its repository layout, then write one `project-overview` memory with what you learned.'
 const firstInput = 'What does this project do?'
 
 it('reads the project on the first input, writes one memory, and starts no setup flow', async () => {

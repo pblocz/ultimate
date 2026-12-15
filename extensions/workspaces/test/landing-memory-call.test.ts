@@ -1,12 +1,14 @@
 /**
- * What one landing of another conversation asks of `lineage`: its note as a delivery task of conversation 1, and one
- * memory update with the submission, the submitter, its `at` and the note's text. A fake host records the service calls
- * and a fake transaction records the task, so this checks the call itself, without a harness.
+ * What one landing of another conversation asks of `memory` and `lineage`: its note as a delivery task of conversation 1
+ * when lineage is enabled, and one memory update with the submission, the submitter, its `at` and the note's text.
+ * A fake host records the service calls and a fake transaction records the task, so this checks the call itself,
+ * without a harness.
  */
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { Tx } from '@earendil-works/pi-durable'
 import { expect, it } from 'vitest'
 import { LineageApi } from '@ultimate/ext/lineage/api.ts'
+import { MemoryApi } from '@ultimate/ext/memory/api.ts'
 import type { LandedData } from '@ultimate/ext/workspaces/api.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { landingNotes } from '../landings.ts'
@@ -30,23 +32,32 @@ const landing = (conversationId: number): LandedData => ({
 const text =
   'Landed abcdef0 on main from #7/3 Land me (Landing):\nDiverged: None\nfeat: land me\nand 1 more\nChanged: landed.txt'
 
-/** A host whose `want` answers `lineage`, when it is given, and a transaction that records the tasks it creates. */
-function fake(lineage: boolean) {
-  const calls: { method: string; args: unknown[] }[] = []
+/** A host whose `want` answers the given providers, and a transaction that records the tasks it creates. */
+function fake(services: { lineage?: boolean; memory?: boolean } = { lineage: true, memory: true }) {
+  const wants: string[] = []
+  const calls: { token: string; method: string; args: unknown[] }[] = []
   const tasks: { name: string; input: unknown; options: unknown }[] = []
-  const service = new Proxy(
-    {},
-    {
-      get:
-        (_target, method) =>
-        async (...args: unknown[]) => {
-          calls.push({ method: String(method), args })
-          return 1
-        },
-    },
-  )
+  const service = (token: string) =>
+    new Proxy(
+      {},
+      {
+        get:
+          (_target, method) =>
+          async (...args: unknown[]) => {
+            calls.push({ token, method: String(method), args })
+            return 1
+          },
+      },
+    )
+  const lineage = service('lineage')
+  const memory = service('memory')
   const host = {
-    want: (api: { name: string }) => (lineage && api === LineageApi ? service : undefined),
+    want: (api: { name: string }) => {
+      wants.push(api.name)
+      if (services.lineage && api === LineageApi) return lineage
+      if (services.memory && api === MemoryApi) return memory
+      return undefined
+    },
   }
   const tx = {
     createTask: async (
@@ -58,14 +69,16 @@ function fake(lineage: boolean) {
       return 7
     },
   }
-  return { host, tx, calls, tasks }
+  return { host, tx, wants, calls, tasks }
 }
 
-it('asks lineage for the memory update of the landing and schedules its note once', async () => {
-  const { host, tx, calls, tasks } = fake(true)
+it('asks memory for the memory update of the landing and schedules its note once', async () => {
+  const { host, tx, wants, calls, tasks } = fake()
   const { note } = landingNotes(host as unknown as ExtensionHost)
   await note(tx as unknown as Tx, landing(7))
+  expect(wants).toContain(MemoryApi.name)
   expect(calls).toHaveLength(1)
+  expect(calls[0].token).toBe('memory')
   expect(calls[0].method).toBe('landingMemory')
   // The caller's own transaction carries the task, so the event and the task commit together.
   expect(calls[0].args).toEqual([{ submission: 's1', from: 7, at: 3, note: text }, tx])
@@ -104,20 +117,30 @@ it('asks lineage for the memory update of the landing and schedules its note onc
   ])
 })
 
-it('asks nothing for the landing conversation 1 makes itself, and nothing without lineage', async () => {
-  const keeper = fake(true)
-  await landingNotes(keeper.host as unknown as ExtensionHost).note(
-    keeper.tx as unknown as Tx,
-    landing(ROOT_CONVERSATION_ID),
-  )
-  expect(keeper.calls).toEqual([])
-  expect(keeper.tasks).toEqual([])
+it('asks memory for the memory update without lineage, and writes no note task', async () => {
+  const { host, tx, calls, tasks } = fake({ memory: true })
+  const { note } = landingNotes(host as unknown as ExtensionHost)
+  await note(tx as unknown as Tx, landing(7))
+  expect(calls).toHaveLength(1)
+  expect(calls[0]).toMatchObject({ token: 'memory', method: 'landingMemory' })
+  expect(calls[0].args).toEqual([{ submission: 's1', from: 7, at: 3, note: text }, tx])
+  expect(tasks).toEqual([])
+})
 
-  const absent = fake(false)
+it('asks nothing when neither provider is enabled, and nothing for conversation 1’s own landing', async () => {
+  const absent = fake({})
   await landingNotes(absent.host as unknown as ExtensionHost).note(
     absent.tx as unknown as Tx,
     landing(7),
   )
   expect(absent.calls).toEqual([])
   expect(absent.tasks).toEqual([])
+
+  const keeper = fake()
+  await landingNotes(keeper.host as unknown as ExtensionHost).note(
+    keeper.tx as unknown as Tx,
+    landing(ROOT_CONVERSATION_ID),
+  )
+  expect(keeper.calls).toEqual([])
+  expect(keeper.tasks).toEqual([])
 })

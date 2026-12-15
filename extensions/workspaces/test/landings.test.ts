@@ -46,10 +46,10 @@ it.concurrent('emits no noted event without lineage to write the note', async ()
   await handled(server, event)
   // The reactor schedules nothing without its provider: no task can write the note later.
   await server.harness.waitForIdle(context)
-  // Handled and finished: no note, no note task, no memory update, and no event that would say one arrived.
+  // No note, no note task and no event that would say one arrived; the memory update is asked without lineage.
   expect(await notes(server)).toHaveLength(0)
   expect(await noteTasks(server)).toHaveLength(0)
-  expect(await updates(server)).toHaveLength(0)
+  expect(await updates(server)).toHaveLength(1)
   expect(await notedEvents(server)).toHaveLength(0)
 })
 
