@@ -138,11 +138,12 @@ function scaleToSquare(image: Decoded, size: number) {
   // Stryker disable next-line EqualityOperator: <= writes zeros into the transparent padding, or past the buffer.
   for (let y = 0; y < height; y++) {
     const sy0 = y * scaleY
-    const sy1 = sy0 + scaleY
+    // Clamp the end: y * scaleY + scaleY can round slightly past the last source row.
+    const sy1 = Math.min(sy0 + scaleY, image.height)
     // Stryker disable next-line EqualityOperator: <= writes zeros into the transparent padding, or past the buffer.
     for (let x = 0; x < width; x++) {
       const sx0 = x * scaleX
-      const sx1 = sx0 + scaleX
+      const sx1 = Math.min(sx0 + scaleX, image.width)
       let red = 0
       let green = 0
       let blue = 0

@@ -274,6 +274,16 @@ it('scales a tall icon to fit and centres it with transparent columns', async ()
   expect(png.at(143, 96)).toEqual(blue)
 })
 
+it('keeps the last row and column of a downscaled icon opaque', async () => {
+  // 300→180 makes y * scaleY + scaleY round to 300.00000000000006 on the last row.
+  const root = await project({ 'icon.png': makePng(300, 300, () => red) })
+  const get = await served(await appIdentity(root, { app: { icon: 'icon.png' } }))
+  const apple = inspectPng((await get(iconUrls.appleTouch)).body)
+  expect(apple.at(179, 179)).toEqual(red)
+  expect(apple.at(0, 179)).toEqual(red)
+  expect(apple.at(179, 0)).toEqual(red)
+})
+
 it('averages the source pixels under each downscaled icon pixel', async () => {
   // 40×40 to 32×32: the first output pixel covers source columns and rows 0 and 1, weighted 1 to 0.25.
   const edge: [number, number, number, number] = [255, 100, 0, 255]
