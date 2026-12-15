@@ -4,7 +4,7 @@ title: Give the Agents panel controls for the deferred and denied tools
 status: In progress
 assignee: []
 created_date: '2026-12-14T14:45:21Z'
-updated_date: '2026-12-15T00:35:45Z'
+updated_date: '2026-12-15T00:37:02Z'
 labels:
   - ui
   - agents
@@ -263,6 +263,14 @@ Decisions: none.
 Review follow-up, #235090, range 40a159fd0..985599f74: APPROVED (cumulative 82238c15d..985599f74)
 - Remaining P2 fixed: branch stays in tools on switch round trip before Save; tests cover Save while on and unticking a carried deferred tool; review recorded for criterion 12.
 Decisions: none.
+
+Criterion 11 final-tip screenshot evidence (preview run of 985599f74, dark theme, 1280x1000, compared with the approved mock ../assets/ult-126/tools-controls.png):
+
+![ultimate dialog with inherit all on: no Tools checklist, Deferred tools with compact, remember and branch ticked and conclude unticked, Denied tools with workspace, subagent and conclude ticked](../assets/ult-126/ultimate-dialog.png)
+
+![helper dialog with inherit all off: Tools checklist 2 of 19 selected (read, bash), Deferred tools with branch ticked, no Denied tools](../assets/ult-126/helper-dialog.png)
+
+The ultimate dialog has the inherit all switch in the Tools field header, the Tools hint "Inherits every ordinary tool of the main conversation, except the denied ones.", Deferred tools (compact, remember, branch ticked; conclude unticked), Denied tools (23 rows; workspace, subagent, conclude ticked), the grid style and field order matching the mock. The helper dialog (tools [read, bash], deferredTools [branch]) has inherit all off, the 19-tool Tools checklist (read, bash ticked; hint "2 of 19 tools selected. Select subagent explicitly to allow child delegation."), Deferred tools (branch ticked) and no Denied tools, matching mock state 2. These final-tip screenshots supersede the earlier /tmp paths recorded above.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
