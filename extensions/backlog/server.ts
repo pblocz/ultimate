@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdir, readdir, readFile, realpath, rm, rmdir, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readdir, readFile, realpath, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import type { Context as PiContext } from '@earendil-works/chord/context'
 import type { JsonValue } from '@earendil-works/chord/json'
@@ -625,15 +625,22 @@ type WriteRequest = {
   subject: (stdout: string) => string
   /** The task a create made, read from the CLI's own words so the surface can open it. */
   task?: (stdout: string) => string | undefined
+  /** Put back what `run` changed, inside the write queue, when the write cannot commit. */
+  restore?: () => Promise<void>
 }
 
 /**
  * The ledger paths git reports as changed in the checkout, relative to it: one per entry of `git status --porcelain`.
- * A write stages only the paths that appear here because of it, so a change that was already pending, another
- * conversation's untracked task, is never committed with it.
+ * Every path is a literal path, so a name with a wildcard character matches only itself. A write stages only the
+ * paths that appear here because of it, so a change that was already pending, another conversation's untracked task,
+ * is never committed with it.
  */
 async function changedPaths(source: Source, checkout: string, paths: string): Promise<Set<string>> {
-  const out = await source.run('git', ['status', '--porcelain', '-z', '--', paths], checkout)
+  const out = await source.run(
+    'git',
+    ['--literal-pathspecs', 'status', '--porcelain', '-z', '--', paths],
+    checkout,
+  )
   return new Set(
     out
       .split('\0')
@@ -684,7 +691,13 @@ async function write(source: Source, request: WriteRequest): Promise<WriteResult
   return serial(source.host, await canonical(checkout), async () => {
     const paths = relative(checkout, root) || '.'
     const before = await changedPaths(source, checkout, paths)
-    const output = await request.run((...args) => cli(source, root, ...args), root, checkout)
+    let output: string | { stdout: string; file: string } | undefined
+    try {
+      output = await request.run((...args) => cli(source, root, ...args), root, checkout)
+    } catch (error) {
+      await request.restore?.()
+      throw error
+    }
     const stdout = typeof output === 'string' ? output : (output?.stdout ?? '')
     const file = typeof output === 'object' ? output.file : undefined
     const subject = request.subject(stdout)
@@ -695,7 +708,10 @@ async function write(source: Source, request: WriteRequest): Promise<WriteResult
         : [...(await changedPaths(source, checkout, file ?? paths))].filter(
             (path) => !before.has(path) && (!file || resolve(checkout, path) === file),
           )
-    if (file && !touched.length) throw new Error('The write produced no change to commit.')
+    if (file && !touched.length) {
+      await request.restore?.()
+      throw new Error('The task edit produced no change to commit.')
+    }
     const result: WriteResult = {
       subject,
       ledger: root,
@@ -705,10 +721,17 @@ async function write(source: Source, request: WriteRequest): Promise<WriteResult
       ...(task ? { task } : {}),
     }
     if (!touched.length) return result
-    for (const path of touched) await source.run('git', ['add', '--', path], checkout)
     try {
-      await source.run('git', ['commit', '-m', subject, '--', ...touched], checkout)
+      for (const path of touched) {
+        await source.run('git', ['--literal-pathspecs', 'add', '--', path], checkout)
+      }
+      await source.run(
+        'git',
+        ['--literal-pathspecs', 'commit', '-m', subject, '--', ...touched],
+        checkout,
+      )
     } catch (error) {
+      await request.restore?.()
       throw new Error(
         `The ledger is written in ${root}, but git could not commit it in ${checkout}: ${reasonOf(error)}`,
         { cause: error },
@@ -719,20 +742,26 @@ async function write(source: Source, request: WriteRequest): Promise<WriteResult
   })
 }
 
-/** One attachment file name: no path separator and no `..`, so the file stays inside the task's folder. */
+/** One attachment file name: no path separator, no `..`, and not a folder name. */
 function attachmentName(text: unknown) {
-  const name = value(text, 'name')
-  if (name.includes('..') || name.includes('/') || name.includes('\\') || name.includes('\0'))
+  if (typeof text !== 'string' || !text.trim()) throw new Error('name is a non-empty text value')
+  if (
+    text === '.' ||
+    text.includes('..') ||
+    text.includes('/') ||
+    text.includes('\\') ||
+    text.includes('\0')
+  )
     throw new Error('name must be one file name, without a path separator or ".."')
-  return name
+  return text
 }
 
 /** The attachment source: an existing file at an absolute path, or at a path relative to the project root. */
 async function attachmentSource(host: Host, text: unknown) {
-  const given = value(text, 'file')
-  const path = resolve(host.projectRoot, given)
+  if (typeof text !== 'string' || !text.trim()) throw new Error('file is a non-empty text value')
+  const path = resolve(host.projectRoot, text)
   const entry = await maybeStat(path)
-  if (!entry?.isFile()) throw new Error(`The attachment source ${given} is not a file.`)
+  if (!entry?.isFile()) throw new Error(`The attachment source ${text} is not a file.`)
   return path
 }
 
@@ -743,7 +772,11 @@ async function attachmentTask(source: Source, root: string, id: string): Promise
     task = await viewTask(source, root, id)
   } catch (error) {
     // Backlog.md 1.57.4 has no exit code or JSON for a missing task: only its message, "Task X not found.", says so.
-    if (error instanceof Failure && /\bnot found\b/i.test(error.message))
+    if (
+      error instanceof Failure &&
+      error.state === 'failed' &&
+      /\bnot found\b/i.test(error.message)
+    )
       throw new Error(`Task ${id} is not in the ledger.`, { cause: error })
     throw error
   }
@@ -751,112 +784,150 @@ async function attachmentTask(source: Source, root: string, id: string): Promise
   return task
 }
 
-/** The task's folder in the ledger's assets folder: an existing folder that matches the ID ignoring case keeps its case. */
-async function attachmentFolder(root: string, id: string) {
+type AttachmentFolder = {
+  /** The task's folder name: an existing folder that matches the ID ignoring case keeps its case. */
+  folder: string
+  /** Whether that folder exists, so a failed write removes only the folders it made. */
+  exists: boolean
+  /** Whether the ledger already has an assets folder, so a failed write removes only the folders it made. */
+  assets: boolean
+}
+
+/** The task's folder in the ledger's assets folder. A symbolic link is not a folder. */
+async function attachmentFolder(root: string, id: string): Promise<AttachmentFolder> {
   const assets = join(root, 'assets')
-  if (!(await maybeStat(assets))?.isDirectory()) return id
+  const entry = (await readdir(root, { withFileTypes: true })).find(
+    (item) => item.name === 'assets',
+  )
+  if (!entry) return { folder: id, exists: false, assets: false }
+  if (!entry.isDirectory()) throw new Error(`The ledger's ${assets} is not a folder.`)
   const entries = await readdir(assets, { withFileTypes: true })
   const match = entries.find(
-    (entry) => entry.isDirectory() && entry.name.toLowerCase() === id.toLowerCase(),
+    (item) => item.isDirectory() && item.name.toLowerCase() === id.toLowerCase(),
   )
-  return match?.name ?? id
+  return { folder: match?.name ?? id, exists: match !== undefined, assets: true }
 }
+
+/** The link a task note uses for a stored attachment: its path relative to the ledger's tasks folder, encoded for Markdown. */
+const attachmentLink = (folder: string, name: string) =>
+  `../assets/${encodeURIComponent(folder)}/${encodeURIComponent(name)}`
 
 type AttachmentWrite =
   | { operation: 'detach'; id: string; name: string }
-  | { operation: 'attach' | 'replace'; id: string; name?: string; file: string }
+  | { operation: 'attach' | 'replace'; id: string; name: string; file: string }
 
 /**
- * Run one attachment write through the ledger write queue: check the task and the assets folder inside the queue,
- * write or delete one file, and commit only that file. A write that cannot commit puts the assets folder and the
- * index entry back as they were.
+ * Run one attachment write through the ledger write queue: check the task, the assets folder and the target inside
+ * the queue, write or delete one file, and commit only that file. A write that cannot commit puts the file, the
+ * folders it made and the index entry back as they were.
  */
 async function attachmentWrite(source: Source, request: AttachmentWrite) {
   let undo: (() => Promise<void>) | undefined
   let link: string | undefined
-  try {
-    const result = await write(source, {
-      run: async (_backlog, root, checkout) => {
-        const task = await attachmentTask(source, root, request.id)
-        const folder = await attachmentFolder(root, task.id)
-        const assets = join(root, 'assets')
-        const reset = async (path: string) => {
-          try {
-            await source.run('git', ['reset', '--quiet', '--', path], checkout)
-          } catch {
-            // The write fails already, and resetting the index of a path git never staged adds nothing to report.
-          }
+  // Cleanup must finish when the caller's signal is already aborted, so its git commands ignore that signal.
+  const clean: Source = {
+    host: source.host,
+    run: async (command, args, cwd) =>
+      (await exec(command, args, { cwd, timeout: TIMEOUT, maxBuffer: MAX_BUFFER })).stdout,
+  }
+  const result = await write(source, {
+    run: async (_backlog, root, checkout) => {
+      const task = await attachmentTask(source, root, request.id)
+      const { folder, exists, assets: assetsExisted } = await attachmentFolder(root, task.id)
+      const assets = join(root, 'assets')
+      const folderPath = join(assets, folder)
+      const name = request.name
+      const stored = join(folderPath, name)
+      const shown = relative(root, stored)
+      const reset = async (path: string) => {
+        try {
+          await clean.run('git', ['--literal-pathspecs', 'reset', '--quiet', '--', path], checkout)
+        } catch {
+          // The write fails already, and resetting the index of a path git never staged adds nothing to report.
         }
-        const changed = async (path: string) =>
-          (await changedPaths(source, checkout, path)).size > 0
-        const exists = async (path: string) => (await maybeStat(path)) !== null
+      }
+      const changed = async (path: string) =>
+        (await changedPaths(source, checkout, path)).size > 0
+      const entries = exists ? await readdir(folderPath, { withFileTypes: true }) : undefined
+      const entry = entries?.find((item) => item.name === name)
 
-        if (request.operation === 'detach') {
-          const name = request.name
-          const stored = join(assets, folder, name)
-          const shown = relative(root, stored)
-          if (!(await exists(stored))) throw new Error(`Task ${task.id} has no file ${shown}.`)
-          if (await changed(stored)) throw new Error(`The file ${shown} has uncommitted changes.`)
-          const before = await readFile(stored)
-          undo = async () => {
-            await writeFile(stored, before)
-            await reset(stored)
-          }
-          await rm(stored)
-          return { stdout: `Ledger: detach ${task.id} - ${name}`, file: stored }
-        }
-
-        const name = request.name ?? basename(request.file)
-        const stored = join(assets, folder, name)
-        const shown = relative(root, stored)
-        const bytes = await readFile(request.file)
-
-        if (request.operation === 'replace') {
-          if (!(await exists(stored))) throw new Error(`Task ${task.id} has no file ${shown}.`)
-          if (await changed(stored)) throw new Error(`The file ${shown} has uncommitted changes.`)
-          const before = await readFile(stored)
-          if (before.equals(bytes))
-            throw new Error(`The file ${shown} already holds the same bytes.`)
-          undo = async () => {
-            await writeFile(stored, before)
-            await reset(stored)
-          }
-          await writeFile(stored, bytes)
-          link = relative(join(root, 'tasks'), stored)
-          return { stdout: `Ledger: replace ${task.id} - ${name}`, file: stored }
-        }
-
-        if (await exists(stored))
-          throw new Error(
-            `Task ${task.id} already has the file ${shown}. Use replace to change it.`,
-          )
+      if (request.operation === 'detach') {
+        if (!entry) throw new Error(`Task ${task.id} has no file ${shown}.`)
+        if (!entry.isFile()) throw new Error(`The file ${shown} is not a regular file.`)
         if (await changed(stored)) throw new Error(`The file ${shown} has uncommitted changes.`)
-        await mkdir(dirname(stored), { recursive: true })
-        await writeFile(stored, bytes)
+        const before = await readFile(stored)
+        const { mode } = await stat(stored)
         undo = async () => {
-          await rm(stored)
+          await writeFile(stored, before)
+          await chmod(stored, mode)
+          await reset(stored)
+        }
+        await rm(stored)
+        return { stdout: `Ledger: detach ${task.id} - ${name}`, file: stored }
+      }
+
+      const bytes = await readFile(request.file)
+
+      if (request.operation === 'replace') {
+        if (!entry) throw new Error(`Task ${task.id} has no file ${shown}.`)
+        if (!entry.isFile()) throw new Error(`The file ${shown} is not a regular file.`)
+        if (await changed(stored)) throw new Error(`The file ${shown} has uncommitted changes.`)
+        const before = await readFile(stored)
+        if (before.equals(bytes))
+          throw new Error(`The file ${shown} already holds the same bytes.`)
+        undo = async () => {
+          await writeFile(stored, before)
+          await reset(stored)
+        }
+        await writeFile(stored, bytes)
+        link = attachmentLink(folder, name)
+        return { stdout: `Ledger: replace ${task.id} - ${name}`, file: stored }
+      }
+
+      if (await changed(stored)) throw new Error(`The file ${shown} has uncommitted changes.`)
+      await mkdir(folderPath, { recursive: true })
+      undo = async () => {
+        await rm(stored, { force: true })
+        if (!exists) {
           try {
-            await rmdir(dirname(stored))
+            await rmdir(folderPath)
           } catch {
             // A folder that is not empty stays as it is.
           }
+        }
+        if (!assetsExisted) {
           try {
             await rmdir(assets)
           } catch {
             // The assets folder holds other files, so it stays as it is.
           }
-          await reset(stored)
         }
-        link = relative(join(root, 'tasks'), stored)
-        return { stdout: `Ledger: attach ${task.id} - ${name}`, file: stored }
-      },
-      subject: (stdout) => stdout,
-    })
-    return { ...result, link }
-  } catch (error) {
-    await undo?.()
-    throw error
-  }
+        await reset(stored)
+      }
+      try {
+        // An exclusive create writes through no link and overwrites no file: a target that appeared since the
+        // folder was read is reported as a file that the task already holds.
+        await writeFile(stored, bytes, { flag: 'wx' })
+      } catch (error) {
+        if (codeOf(error) === 'EEXIST') {
+          // The file belongs to the task already, so putting the folder back must keep it.
+          undo = undefined
+          throw new Error(
+            `Task ${task.id} already has the file ${shown}. Use replace to change it.`,
+            { cause: error },
+          )
+        }
+        throw error
+      }
+      link = attachmentLink(folder, name)
+      return { stdout: `Ledger: attach ${task.id} - ${name}`, file: stored }
+    },
+    subject: (stdout) => stdout,
+    restore: async () => {
+      await undo?.()
+    },
+  })
+  return { ...result, link }
 }
 
 type CloseDetails = {
@@ -1085,7 +1156,7 @@ export function backlogTool(host: Host) {
           return answer(await attachmentWrite(source, { operation: action, id, name }))
         }
         const file = await attachmentSource(host, args.file)
-        const name = args.name === undefined ? undefined : attachmentName(args.name)
+        const name = attachmentName(args.name === undefined ? basename(file) : args.name)
         return answer(await attachmentWrite(source, { operation: action, id, file, name }))
       }
       if (action === 'close') {
