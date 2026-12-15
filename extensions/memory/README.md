@@ -11,7 +11,7 @@ The provider rules follow from that ownership:
   coordinator to refuse other writers and to answer in @ultimate's conversation.
 - `lineage` and `workspaces` want `memory`. Neither needs it, so disabling `memory` leaves the project running with no
   missing provider. `lineage` reads the branch memory line, the note tool's memory advice and the compaction brief only
-  while `memory` is enabled; the project bar's memory button is absent while it is disabled. `workspaces` asks
+  while `memory` is enabled; the `memory.button` contribution to `sidebar.title.actions` is absent while it is disabled. `workspaces` asks
   `memory` for the landing update on its own, so a landing still distils the memory when `lineage` is disabled.
 - `memory` is an optional extension enabled by default. Disabling it removes the `memory` and `remember` tools, the
   `forget` action, the Memory surface, the landing update, the compaction brief and recall.
@@ -60,7 +60,7 @@ On the first input in a project, record its purpose, commands, architecture, and
 
 When `compact` is offered and the context is large or a phase ends, request compaction with any details to preserve. Then end the turn.
 
-The **Memory** surface (`MEMORY_SURFACE` in `ui.tsx`, id `memory`, opened from the project bar's brain while `memory` is
+The **Memory** surface (`MEMORY_SURFACE` in `ui.tsx`, id `memory`, opened from the `memory.button` of the title row while `memory` is
 enabled) shows the project memory grouped into Decisions, Facts and Lessons, newest first, with a filter, the count, and
 the `memory.header` point (formerly `lineage.memory-header`; no extension in this repository fills it). A row expands
 to its body and source; its trash icon calls `memory/forget`. `useOpenMemory(slug?)` and `MemoryChip` open it on one

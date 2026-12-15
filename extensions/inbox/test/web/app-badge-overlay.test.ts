@@ -65,7 +65,6 @@ vi.mock('@ultimate/ext/messages/ui.tsx', () => ({
   stateTone: { waits: '' },
 }))
 vi.mock('@ultimate/ext/questions/card.tsx', () => ({ MessageQuestions: () => null }))
-vi.mock('@ultimate/ext/sidebar/ui.tsx', () => ({ UnderUltimate: {} }))
 vi.mock('@ultimate/ext/subagents/ui.tsx', () => ({
   openDefaultConversation: () => {},
   useDefaultConversation: () => ({}),

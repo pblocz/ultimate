@@ -60,6 +60,13 @@ vi.mock('../../ui.tsx', () => ({
   RunName: () => null,
 }))
 vi.mock('../../section.tsx', () => ({ useAgentsSection: () => ({ id: 'agents' }) }))
+vi.mock('../../standing.tsx', () => ({
+  StandingAgents: () => null,
+  useStandingListed: () => new Set(),
+}))
+vi.mock('@ultimate/ext/conversations/ui.tsx', () => ({
+  ConversationsListed: { point: 'conversations.listed' },
+}))
 
 const facet = (await import('../../web.tsx')).default
 
@@ -75,7 +82,25 @@ it('declares no panel for the agents list', () => {
   expect(facet.panels ?? []).toEqual([])
 })
 
-it('adds the Agents & model families section to the Settings page', () => {
-  expect((facet.provides ?? []).map((provision) => provision.point)).toEqual(['settings.section'])
+it('adds the Agents & model families section to the Settings page, claims standing rows, and adds its sidebar contribution', () => {
+  expect((facet.provides ?? []).map((provision) => provision.point)).toEqual([
+    'settings.section',
+    'conversations.listed',
+  ])
   expect((facet.commands ?? []).map((command) => command.id)).toEqual(['subagents.open'])
+  expect(facet.slots?.['sidebar.header']).toEqual([
+    { id: 'subagents.standing', component: expect.any(Function) },
+  ])
+  const removed = [
+    'sidebar.top',
+    'sidebar.unlisted',
+    'sidebar.under-source',
+    'sidebar.under-ultimate',
+    'lineage.ultimate-row',
+    'lineage.lander-row',
+  ]
+  for (const name of removed) {
+    expect(Object.keys(facet.slots ?? {})).not.toContain(name)
+    expect((facet.provides ?? []).map((item) => item.point)).not.toContain(name)
+  }
 })

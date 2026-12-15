@@ -6,7 +6,10 @@ import type { ConversationSummary } from '../../../shared/protocol.ts'
 /** Named places in the shell that extensions fill with components. */
 export type SlotName =
   | 'sidebar'
-  | 'sidebar.top'
+  | 'sidebar.header'
+  | 'sidebar.main'
+  | 'sidebar.footer'
+  | 'sidebar.title.actions'
   | 'titlebar.brand'
   | 'titlebar.project'
   | 'titlebar.left'
@@ -25,12 +28,13 @@ export type SlotName =
   | 'shell.rail'
 
 /**
- * A slot component, optionally with an `order` (default 0; ties keep folder-name order). In the status line, `phone`
- * keeps the item on the line on a phone; the others move behind its ⋯ popover there.
+ * A slot component, optionally with an `id` (used by a slot with a layout map), an `order` (default 0; ties keep
+ * folder-name order) and `phone`. In the status line, `phone` keeps the item on the line on a phone; the others move
+ * behind its ⋯ popover there.
  */
 export type Contribution =
   | ComponentType
-  | { component: ComponentType; order?: number; phone?: boolean }
+  | { id?: string; component: ComponentType; order?: number; phone?: boolean }
 
 /** A tab in the right panel. */
 export interface PanelContribution {

@@ -2,17 +2,18 @@ import type { ReactNode } from 'react'
 import { useRef, useState } from 'react'
 import { cn, formatAgo, Provided, useDocOf } from '@/sdk'
 import type { ConversationSummary } from '@/sdk'
-import { MessagesDoc, conversationState, emptyMessages } from '@ultimate/ext/messages/ui.tsx'
+import { ConversationLogDoc, conversationState, emptyConversationLog } from '@ultimate/lib/message-state.ts'
 import { useCoordinator } from '@ultimate/ext/subagents/ui.tsx'
 import {
   ConversationPhase,
   FeatureTag,
   SummaryHistory,
+  UnderRow,
   useOverview,
 } from '@ultimate/ext/conversations/ui.tsx'
+import { useShell } from '@ultimate/ext/sidebar/ui.tsx'
 import { RowMenu, saveTitle } from './rows.tsx'
 import { Section } from './section.tsx'
-import { UnderRow, useShell } from '@ultimate/ext/sidebar/ui.tsx'
 
 /** Where an open branch stands, in a word or two, and how loud to say it. */
 function useBranchState(
@@ -22,7 +23,7 @@ function useBranchState(
   parked: boolean,
   queued: 'submitted' | 'landing' | undefined,
 ) {
-  const log = useDocOf(1, MessagesDoc) ?? emptyMessages
+  const log = useDocOf(1, ConversationLogDoc) ?? emptyConversationLog
   const runState = useOverview()[conversation.id]?.runState
   const primary = useCoordinator()?.id
   if (queued === 'landing') return { label: 'landing', tone: 'success' } as const

@@ -45,10 +45,10 @@ would stop naming one thread.
 - **The composer mode** (`ComposerModes`): `Thread` follows `Normal` in a conversation's composer, never in a thread's own
   composer. Its send forks a thread at the source's last finished answer, posts the draft as the thread's first message and
   opens the panel.
-- **Sidebar rows** (`sidebar.under-source`): an open thread is a row under its source's own row, in the ordinary chat list,
-  the pinned list and the coding tree. The two-bubble icon is in the brand colour, then the title, then the age, at most
+- **Sidebar rows** (`conversations.under-row`): an open thread is a row under its source's own row, in the ordinary chat list,
+  the pinned list, the header rows and In flight. The two-bubble icon is in the brand colour, then the title, then the age, at most
   three rows and then `+N more`. A concluded thread leaves the list.
-- **Unlisted** (`sidebar.unlisted`): every thread, and every stored side chat of the earlier design, is named here, so no
+- **Claimed conversations** (`conversations.listed`): every thread, and every stored side chat of the earlier design, is named here, so no
   section draws one as a branch, in In flight, in Earlier or in Concluded.
 
 `logic.ts` holds the parts the tests exercise without a store: `unlistedIds`, `threadsBySource`, `threadsByMessage`,

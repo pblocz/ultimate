@@ -1,6 +1,6 @@
 /**
- * What `workspaces` provides to the browser: the lander row and the phone landing mark, plus the worktree state of
- * lineage's branch rows.
+ * What `workspaces` provides to the browser: the lander row in the sidebar header, the phone landing mark, the
+ * child-row checkout icon and the worktree state of lineage's branch rows.
  */
 import { expect, it, vi } from 'vitest'
 
@@ -13,8 +13,11 @@ const hooks = vi.hoisted(() => ({
 vi.mock('@/sdk', () => ({
   LandingMark: { point: 'ultimate.landingMark' },
   ProjectLabel: { point: 'ultimate.projectLabel' },
+  AllProvided: () => null,
+  Provided: () => null,
   cn: (...values: unknown[]) => values.filter(Boolean).join(' '),
   column: () => '',
+  definePoint: (point: string) => ({ point }),
   defineWebExtension: (facet: unknown) => facet,
   provide: (point: { point: string }, use: unknown) => ({ point: point.point, use }),
   useConversation: () => undefined,
@@ -29,12 +32,22 @@ vi.mock('@/components/ui/collapsible', () => ({
 }))
 vi.mock('@ultimate/ext/lineage/ui.tsx', () => ({
   BranchRow: { point: 'lineage.branch-row' },
-  LanderRow: { point: 'lineage.lander-row' },
+}))
+vi.mock('@ultimate/ext/conversations/ui.tsx', () => ({
+  topOf: () => undefined,
+  UnderRow: () => null,
+  useLiveConversations: () => ({ conversations: [], working: new Map(), overview: {} }),
+  useShownId: () => undefined,
+  ConversationsListed: { point: 'conversations.listed' },
 }))
 vi.mock('@ultimate/ext/messages/ui.tsx', () => ({ AgentName: () => null }))
 vi.mock('@ultimate/ext/subagents/ui.tsx', () => ({
   ChildBadge: { point: 'subagents.childBadge' },
+  ChildIsolated: { point: 'subagents.child-isolated' },
   ChildResult: { point: 'subagents.childResult' },
+  CompactMenu: () => null,
+  standingStateOf: () => () => 'idle',
+  useCoordinator: () => undefined,
 }))
 vi.mock('../../branch-row.tsx', () => ({ useBranchRow: hooks.useBranchRow }))
 vi.mock('../../landed.tsx', () => ({ useLanderRow: hooks.useLanderRow }))
@@ -51,15 +64,38 @@ vi.mock('../../log.tsx', () => ({
   LanderReport: () => null,
   WorkspaceCall: () => null,
 }))
-vi.mock('../../child.tsx', () => ({ IsolateBadge: () => null, Landed: () => null }))
+vi.mock('../../child.tsx', () => ({
+  IsolateBadge: () => null,
+  IsolatedIcon: () => null,
+  Landed: () => null,
+}))
 vi.mock('../../project-label.ts', () => ({ worktreeLabel: () => undefined }))
 
-it('provides the lander row, the landing mark and the branch-row worktree state', async () => {
-  const facet = (await import('../../web.tsx')).default as unknown as {
-    provides: { point: string; use: unknown }[]
+it('provides the lander row in the header, the landing mark, the child checkout icon and the branch-row state', async () => {
+  const facet = (await import('../../web.tsx')).default as {
+    slots?: Record<string, { id?: string; component: unknown }[]>
+    provides?: { point: string; use: unknown }[]
   }
-  const provider = (point: string) => facet.provides.find((entry) => entry.point === point)?.use
+  const provider = (point: string) => facet.provides?.find((entry) => entry.point === point)?.use
   expect(provider('ultimate.landingMark')).toBe(hooks.useLandingMark)
-  expect(provider('lineage.lander-row')).toBe(hooks.useLanderRow)
   expect(provider('lineage.branch-row')).toBe(hooks.useBranchRow)
+  expect(provider('subagents.child-isolated')).toBeDefined()
+  expect(provider('conversations.listed')).toBeDefined()
+  expect(provider('lineage.lander-row')).toBeUndefined()
+  expect(facet.slots?.['sidebar.header']).toEqual([
+    { id: 'workspaces.lander', component: expect.any(Function) },
+  ])
+  expect(Object.keys(facet.slots ?? {})).not.toContain('sidebar')
+  const removed = [
+    'sidebar.top',
+    'sidebar.unlisted',
+    'sidebar.under-source',
+    'sidebar.under-ultimate',
+    'lineage.ultimate-row',
+    'lineage.lander-row',
+  ]
+  for (const name of removed) {
+    expect(facet.provides?.map((item) => item.point)).not.toContain(name)
+    expect(Object.keys(facet.slots ?? {})).not.toContain(name)
+  }
 })

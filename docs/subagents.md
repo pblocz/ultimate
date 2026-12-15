@@ -103,7 +103,7 @@ families** section, Ultimate saves its definition. For a built-in definition, it
 ## Standing agents
 
 A definition with `resident: true` has one standing conversation in each project. The subagents service reaches it, and
-the lineage project tree pins it in its agents group.
+`subagents.standing` shows it in the sidebar header's standing agents group.
 
 ## Personas
 

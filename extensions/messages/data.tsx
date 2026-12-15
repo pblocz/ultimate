@@ -3,6 +3,8 @@ import { isOpen, isOwed, openQuestion } from '@ultimate/lib/message-state.ts'
 import type { MessagesData, Message, Remote } from './refs.ts'
 
 export { isOpen, isOwed, openQuestion }
+export { conversationState, stateTone, stateWord } from '@ultimate/lib/message-state.ts'
+export type { ConversationState } from '@ultimate/lib/message-state.ts'
 
 /** How another project's Ultimate is named; the server says the same in its model text. */
 export const remoteLabel = (remote: Pick<Remote, 'project' | 'machine'>) =>
@@ -17,71 +19,6 @@ export const emptyMessages: MessagesData = { messages: [], next: 1 }
 /** What waits on the user: each question to the user they have neither answered nor dismissed. */
 export const waitingOnUser = (log: MessagesData) => log.messages.filter(openQuestion).length
 
-/**
- * Where a conversation stands, the one state every view shows, first match wins:
- * - `paused`: the host is paused and its run is parked: no task of it executes until Play;
- * - `waits`: one of its own questions waits on the user, even while it or a subagent of it works, since the question
- *   asks the user to act: for any non-subagent conversation, one that it asked itself; a card another conversation
- *   asked belongs to that conversation's row and to the Inbox row under @ultimate's, which counts every open
- *   question, never to this one; views that can keep showing the work (a pulsing mark) do;
- * - `working`: it runs, or has input queued;
- * - `awaiting`: a non-subagent has an open reply-expected message to the primary agent (@ultimate);
- * - `done`: a subagent answered, and its answer went to its parent;
- * - `failed`: its latest input ended without an answer;
- * - `idle`: everything else.
- */
-export type ConversationState =
-  | 'paused'
-  | 'working'
-  | 'waits'
-  | 'awaiting'
-  | 'done'
-  | 'failed'
-  | 'idle'
-
-export function conversationState(
-  conversation: {
-    id: number
-    /** `primary`: the agent that talks to the user; `subagent`: owned by a task of its parent. */
-    kind: 'primary' | 'subagent' | 'other'
-    runState?: 'working' | 'queued' | 'idle' | 'answered' | 'error'
-    busy?: boolean
-    /** A pause of the host parked its run (the `ParkedRuns` point). */
-    parked?: boolean
-    /** The primary agent's conversation, which a branch's open question waits on. */
-    primary?: number
-  },
-  log: MessagesData,
-): ConversationState {
-  const { id, kind, runState } = conversation
-  if (conversation.parked) return 'paused'
-  if (kind !== 'subagent' && log.messages.some((m) => m.from === id && openQuestion(m)))
-    return 'waits'
-  if (conversation.busy || runState === 'working' || runState === 'queued') return 'working'
-  if (
-    kind !== 'subagent' &&
-    log.messages.some((m) => m.from === id && m.to === conversation.primary && isOpen(m))
-  )
-    return 'awaiting'
-  if (runState === 'error') return 'failed'
-  if (kind === 'subagent' && runState === 'answered') return 'done'
-  return 'idle'
-}
-
-/** A state in the sidebar's and System's lower-case words. */
-export function stateWord(state: ConversationState) {
-  return state === 'waits' ? 'waits on you' : state === 'awaiting' ? 'awaiting @ultimate' : state
-}
-
-/** The text colour each state is said in; working's comes from its phase, idle is quiet. */
-export const stateTone: Partial<Record<ConversationState, string>> = {
-  paused: 'text-warning',
-  working: 'text-brand',
-  waits: 'text-amber-700 dark:text-amber-300',
-  awaiting: 'text-brand',
-  done: 'text-success',
-  failed: 'text-error',
-}
 
 /**
  * The active coordinator's conversation, which uses compact mode with the user. It is read from the standing index and

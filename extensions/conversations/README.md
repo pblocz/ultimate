@@ -10,10 +10,16 @@ and a definition with `summaries: false` turns off the conversations it configur
 
 ## Sidebar
 
-The sidebar and its rows live in the [sidebar](../sidebar/README.md) extension, which
-reads this extension's overview, titles and actions. `ui.tsx` declares the points it renders for optional extensions:
-`ConversationPhase` (a working conversation's phase).
+The sidebar column and its rows live in the [sidebar](../sidebar/README.md) extension, which reads this extension's
+overview, titles and actions. `ui.tsx` declares the points this extension renders for optional extensions:
+`ConversationPhase` (a working conversation's phase), `conversations.under-row` (`UnderRow`, the rows another extension
+nests under a conversation row; `threads` fills it) and `conversations.listed` (the conversations each sidebar section
+claims for its rows; `lineage`'s fallback lists leave them out).
 `summaries.tsx` holds `SummaryHistory`, the popover a row opens on hover to read its summary history.
+
+The `conversations.summary` contribution to `sidebar.main` (`sidebar.tsx`) shows the shown top-level conversation's
+summary and its pending and error status; it shows nothing for a standing agent, a lander or a concluded conversation.
+`state.tsx` and `@ultimate/lib/message-state.ts` hold the conversation state and `StateMark` rows share.
 
 ## Server facet
 
@@ -113,7 +119,7 @@ The `GenerationTask.onYield` hook schedules a background observer. It waits for 
 only counts an exchange when an input submission completed with that answer (not an intermediate yield).
 The [summary model](#summary-model) describes each completed reply in one `activity` line, including subagent replies,
 in a background task. It judges nothing: whether a conversation waits, is done or failed comes from committed records
-(messages’ `conversationState`).
+(the conversation state shared from `@ultimate/lib/message-state.ts`).
 Top-level conversations also get a title and summary with every completed exchange, in the same request.
 A branch's summary reads the intent the branch started from: lineage's `lineage.branch` document on that conversation,
 read by document kind (`branchIntent`), so conversations holds without lineage. A reply summary and a steer refresh

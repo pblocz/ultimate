@@ -6,14 +6,18 @@ import { topLevelRows } from '../../listed.ts'
 import { unlistedIds } from '@ultimate/ext/threads/logic.ts'
 
 /**
- * The rows this tree lists in its sections (In flight, Earlier and Concluded): every top-level conversation that is
- * not one the sidebar's `unlisted` point names. It draws them as a section row would.
+ * The rows the fallback lists can show: every top-level conversation no section claims through
+ * `conversations.listed`, and never conversation 1.
  */
 function Sections({ conversations }: { conversations: readonly ConversationSummary[] }) {
+  const claimed = new Set([
+    ...unlistedIds(conversations),
+    ...conversations.filter((item) => item.label === 'chat').map((item) => item.id),
+  ])
   return h(
     'div',
     null,
-    topLevelRows(conversations, unlistedIds(conversations)).map((conversation) =>
+    topLevelRows(conversations, claimed).map((conversation) =>
       h('span', { 'data-row': conversation.id, key: conversation.id }, conversation.title),
     ),
   )
@@ -27,9 +31,10 @@ const chat = (id: number, extra: Partial<ConversationSummary> = {}): Conversatio
   ...extra,
 })
 
-it('draws no section row for a thread or for a stored side chat, and leaves other forks alone', () => {
+it('leaves out a claimed thread, side chat, chat or conversation 1, and keeps unclaimed rows and branches', () => {
   const conversations = [
-    chat(3, { title: 'A listed chat' }),
+    chat(1, { title: 'Project keeper', label: 'agent' }),
+    chat(3, { title: 'A claimed chat' }),
     chat(60, {
       label: 'coordinator',
       title: 'A landing branch',
@@ -41,8 +46,9 @@ it('draws no section row for a thread or for a stored side chat, and leaves othe
       title: 'A stored side chat',
       branchOf: { conversationId: 3, at: 9 },
     }),
+    chat(91, { label: 'automation', title: 'An automation run' }),
   ]
-  // Without the unlisted names every fork would be a row of a section.
+  // Without the claimed ids every unclaimed conversation would be a row of a fallback list.
   const without = renderToStaticMarkup(
     h(
       'div',
@@ -52,13 +58,15 @@ it('draws no section row for a thread or for a stored side chat, and leaves othe
       ),
     ),
   )
+  expect(without).not.toContain('data-row="1"')
+  expect(without).toContain('data-row="3"')
   expect(without).toContain('data-row="82"')
-  expect(without).toContain('data-row="90"')
 
   const html = renderToStaticMarkup(h(Sections, { conversations }))
-  expect(html).toContain('data-row="3"')
-  // A branch is still a row: only threads and side chats are named.
+  expect(html).not.toContain('data-row="1"')
+  expect(html).not.toContain('data-row="3"')
   expect(html).toContain('data-row="60"')
+  expect(html).toContain('data-row="91"')
   expect(html).not.toContain('data-row="82"')
   expect(html).not.toContain('data-row="90"')
 })

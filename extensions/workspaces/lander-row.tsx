@@ -5,7 +5,7 @@ import type { Presence } from '@ultimate/ext/conversations/ui.tsx'
 import { stateTone, stateWord } from '@ultimate/ext/messages/ui.tsx'
 import type { ConversationState } from '@ultimate/ext/messages/ui.tsx'
 import { useShell } from '@ultimate/ext/sidebar/ui.tsx'
-import { CompactMenu } from '@ultimate/ext/lineage/ui.tsx'
+import { CompactMenu } from '@ultimate/ext/subagents/ui.tsx'
 import { useWorkspaceIndex } from './data.tsx'
 import { landerName } from './lander-name.ts'
 

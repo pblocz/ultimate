@@ -14,8 +14,9 @@ messages, and schedules continue to work when this extension is absent.
 - The `board.route` drain. It finishes old pending tasks without sending text.
 - No web UI and no extension point. It has no extension dependency.
 
-The branch start, the coordinator, the project tree, the branch rows and Branch mode belong to `lineage`
-([README](../lineage/README.md)). The lander, the lander row and the landing mark belong to `workspaces`
+The branch start, the coordinator, the branch rows, In flight and the Earlier/Concluded lists and Branch mode belong
+to `lineage` ([README](../lineage/README.md)). The sidebar column and its sections belong to `sidebar`
+([README](../sidebar/README.md)). The lander, the lander row and the landing mark belong to `workspaces`
 ([README](../workspaces/README.md)). @ultimate's row and `messages.workflow` belong to `supercoordinator`
 ([README](../supercoordinator/README.md)). `watchdog` reads branch work from `lineage` only.
 

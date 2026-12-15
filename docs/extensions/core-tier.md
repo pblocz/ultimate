@@ -39,15 +39,17 @@ extension depending on an optional one. The core layers, lowest first, each depe
 6. extensions and agent. Extensions is the extension list and the project decision, and registers no tool: it is UI over
    settings and project trust. It imports `settings` (the section point) and `secrets` (the secret list and the panel it
    opens).
-7. sidebar: the ordinary conversation list and the sidebar's points. `lineage` adds the project tree, and
-   `supercoordinator` adds the title-bar shortcut.
+7. sidebar: the sidebar column and its three sections (`sidebar.header`, `sidebar.main`, `sidebar.footer`), the title
+   row, the pinned chats, the ordinary conversation list and the `sidebar.layout` point. `lineage` adds In flight and
+   the Earlier and Concluded lists, and `supercoordinator` adds the title-bar shortcut.
 
 Where a lower extension needs something a higher one knows, it declares the contract and the higher one fills it:
 server extension points (`conversations.release` from conversations, `lineage.branch-work` from lineage,
 `messages.workflow` and `messages.posted` from messages, `subagents.workflow` and `subagents.child-operations` from
-subagents), web points (`conversations.phase`, `messages.answers`, `memory.header`, `lineage.ultimate-row`,
-`lineage.lander-row`, `lineage.branch-row`, `workspaces.review`, `subagents.child-badge`, `subagents.child-result`,
-`messages.agent-name`, `extensions.extension-details`, `coding-tools.file-preview`, `sidebar.unlisted`), or durable events (`workspaces.landed`, `models.login-changed`). Optional extensions plug into the
+subagents), web points (`conversations.phase`, `conversations.under-row`, `conversations.listed`, `messages.answers`,
+`memory.header`, `lineage.branch-row`, `workspaces.review`, `subagents.child-badge`, `subagents.child-result`,
+`subagents.child-isolated`, `messages.agent-name`, `extensions.extension-details`, `coding-tools.file-preview`,
+`sidebar.layout`), or durable events (`workspaces.landed`, `models.login-changed`). Optional extensions plug into the
 core the same way: questions, `lineage`, `workspaces` and `supercoordinator` provide points and react to events; the core never imports them. A
 web point is `definePoint` in the owner's `ui.tsx`, rendered with `<Provided>` and filled by `provides` in another
 facet (see [Web points](contracts.md#web-points)). The Settings page combines every provider of `settings.section` with
@@ -59,8 +61,8 @@ disabling `memory` leaves them working with no missing provider.
 `coding-workflow` has no extension dependency; `lineage` names no coding extension and asks the shared
 `ultimate.persona-application` point for a checkout. Branching is an agent strategy and isolation a development
 strategy, so neither loads only for a worktree: without `workspaces`, a branch runs in the shared folder. Core requires
-none of them. `workspaces` fills `lineage.branch-work` and `lineage.branch-row`; `supercoordinator` fills
-`lineage.ultimate-row` and `messages.workflow`; `watchdog` reads `lineage` only.
+none of them. `workspaces` fills `lineage.branch-work` and `lineage.branch-row`; `supercoordinator` contributes
+`supercoordinator.ultimate-row` to the sidebar and fills `messages.workflow`; `watchdog` reads `lineage` only.
 
 `workspaces` implements the shared `ultimate.persona-application` point for ordinary chats, children and branch starts
 (`branch-start`, applied by `lineage` in its forking transaction). It also implements

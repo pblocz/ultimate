@@ -21,8 +21,7 @@ import {
 } from '@/sdk'
 import type { ComposerMode } from '@/sdk'
 import { store } from '@/sdk/client'
-import { ConcludeAction } from '@ultimate/ext/conversations/ui.tsx'
-import { UnderSource, Unlisted } from '@ultimate/ext/sidebar/ui.tsx'
+import { ConcludeAction, ConversationUnderRow, ConversationsListed } from '@ultimate/ext/conversations/ui.tsx'
 import {
   isMessageEntry,
   lineText,
@@ -247,7 +246,7 @@ function useThreadMode({ conversation }: { conversation: number | undefined; doc
 // ---- the sidebar: open threads under their source's row ------------------------------------------------------------
 
 /** Rows for the open threads of `source`, under its own row; a closed thread leaves the list. */
-function useThreadRows(source: number | undefined): ReactNode {
+function useThreadRows(source: number): ReactNode {
   const threads = useSourceThreads(source)
   const [open] = useOpenThread()
   const conversations = useConversations()
@@ -262,6 +261,7 @@ function useThreadRows(source: number | undefined): ReactNode {
       aria-label="Threads"
       className="flex flex-col gap-px pt-0.5 pb-0.5 pl-[30px]"
       data-thread-rows={source}
+      key={`threads-${source}`}
       role="group"
     >
       {shown.map((thread) => {
@@ -325,8 +325,8 @@ export default defineWebExtension({
     { component: ThreadPanel, icon: MessagesSquareIcon, id: panel, tab: false, title: 'Thread' },
   ],
   provides: [
-    provide(UnderSource, useThreadRows),
-    provide(Unlisted, useUnlisted),
+    provide(ConversationUnderRow, useThreadRows),
+    provide(ConversationsListed, useUnlisted),
     provide(ComposerModes, useThreadMode),
   ],
 })

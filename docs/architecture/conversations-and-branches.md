@@ -42,10 +42,12 @@ The word "coordinator" has two meanings. Use the full name each time.
 
 | Part               | Responsibility                                                                                                                                                               |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `lineage`          | Starts the branch, forks the source into it, applies its isolation, and draws the project tree, branch rows and Branch mode.                                                 |
+| `lineage`          | Starts the branch, forks the source into it, applies its isolation, and draws the In flight and Earlier/Concluded lists, the branch rows and Branch mode.                 |
 | `memory`           | Owns the project memory kept in conversation 1, recall, the `memory` and `remember` tools, the landing distiller and the Memory surface.                                     |
 | `coding-workflow`  | Keeps the coding agents, skills and prompt rules of the coding flow.                                                                                                         |
 | `workspaces`       | Supplies Git worktree isolation, integrates submitted changes into the target repository, and draws the lander row, the Landed fold and the landing mark.                    |
+| `sidebar`          | Owns the sidebar column and its three sections, the title row, the pinned chats, the ordinary chat list and `sidebar.layout`.                                                |
+| `conversations`    | Owns the summary line, the rows under a conversation row (`conversations.under-row`) and the claimed conversations (`conversations.listed`).                                 |
 | `supercoordinator` | Names the standing coordinator as the starter and owns its row and `messages.workflow`. The starter receives updates but does not define whether a conversation is a branch. |
 
 ## How a branch starts
@@ -83,8 +85,8 @@ sidebar reads its landings through the `landings` action of `workspaces`. The me
 `MemoryApi.landingMemory`, which `workspaces` asks for independently of `lineage` (`extensions/memory/README.md`). The
 extension's provider rules follow from its ownership: `memory` needs `conversations` and wants `classify` and
 `subagents`; `lineage` and `workspaces` want `memory`, so disabling it leaves both working, and a landing still distils
-the memory while `lineage` is off. The `memory` extension's Memory surface shows the memory; the project bar's memory
-button in `lineage` is absent while `memory` is disabled. The stored names keep their `lineage` and `recall` prefixes,
+the memory while `lineage` is off. The `memory` extension's Memory surface shows the memory; the memory button
+(`memory.button`) in the sidebar title row's `sidebar.title.actions` slot is absent while `memory` is disabled. The stored names keep their `lineage` and `recall` prefixes,
 so existing projects and transcripts need no migration; the `recall` extension was fused into `memory`, and settings
 that still name `recall` report the unknown-extension notice.
 

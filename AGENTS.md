@@ -10,8 +10,8 @@ A project is its keeper conversation (conversation 1), its standing agents, and 
 
 - **Conversation 1 keeps the project.** It holds the project memory (decisions, facts, lessons by slug), the note of
   every landing, and the sidebar's index. The `memory` extension owns the project memory and recall. The sidebar shows
-  no row for conversation 1: the project bar stands for it, and while the `memory` extension is enabled, the bar's
-  brain with the memory count opens the Memory surface.
+  no row for conversation 1: the title row stands for it, and while the `memory` extension is enabled, its
+  `memory.button` contribution to `sidebar.title.actions` opens the Memory surface with the memory count.
   Start a project at Get ready: connect a model provider, choose a model, then Continue. Continue saves the default
   model and thinking, writes the first-run marker, and opens this conversation empty, with focus in its composer;
   nothing is sent here. The user's first input is what makes @ultimate read the project: its `README.md`, its
@@ -25,7 +25,7 @@ A project is its keeper conversation (conversation 1), its standing agents, and 
   only: while the `memory` extension is enabled, it reads the project memory in conversation 1 with the `memory` tool.
   A branch is never a subagent.
 - **Talk to @ultimate in its conversation.** The user's standing agent starts and steers branches there.
-  Its row in the lineage project tree, below the ordinary conversations (on phones, the top-bar **@ultimate**
+  Its row in the sidebar header, contributed by `supercoordinator` (on phones, the top-bar **@ultimate**
   button), opens it; its messages and questions to you appear in that transcript. Branches are not created by
   hand. **New conversation** creates an ordinary chat, which shares the workspace files but not the history.
 - **Branches ask you in their own conversation.** Only you decide. A branch asks you each decision on a card with

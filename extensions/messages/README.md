@@ -133,7 +133,7 @@ line listing them; @ultimate's lists every open question to the user and names `
 
 ## Ultimate and branches
 
-Talk to `@ultimate` in its own conversation (its row in the lineage project tree, below the ordinary conversations; on phones, the
+Talk to `@ultimate` in its own conversation (its row in the sidebar header; on phones, the
 top-bar button). It is the standing
 orchestrator, not a coding worker. Model-facing text names standing senders `#12 (@ultimate)`, user replies `user`.
 

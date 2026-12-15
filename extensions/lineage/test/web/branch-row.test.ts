@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   conversations: [] as ConversationSummary[],
   overview: {} as Record<number, { runState?: string; feature?: string; activity?: string }>,
   docs: {} as Record<string, unknown>,
+  claimed: new Set<number>(),
   workspaceIndex: {
     items: {},
     queue: [],
@@ -60,13 +61,7 @@ vi.mock('@/sdk', async () => {
       point?: Point
       children: (values: readonly unknown[]) => ReactNode
     }) =>
-      children(
-        point?.point === 'sidebar.unlisted'
-          ? [new Set()]
-          : point?.point === 'sidebar.under-ultimate'
-            ? []
-            : [],
-      ),
+      children(point?.point === 'conversations.listed' ? [state.claimed] : []),
     api: {
       action: async (ref: { name: string }, args: unknown) => {
         state.actions.push({ name: ref.name, args })
@@ -115,25 +110,21 @@ vi.mock('@/sdk', async () => {
     useConversationSummary: () => undefined,
     useConversations: () => state.conversations,
     useDocOf: (_conversation: number, ref: { kind: string }) =>
-      ref.kind === 'messages'
+      ref.kind === 'board'
         ? { messages: [], next: 1 }
-        : ref.kind === 'subagents.standing'
-          ? {}
-          : ref.kind === 'lineage.memory'
-            ? { memories: {} }
+        : ref.kind === 'ultimate.conversation-overview'
+          ? { conversations: state.overview }
+          : ref.kind === 'subagents.standing'
+            ? {}
             : undefined,
     useEvents: () => undefined,
     useExtensions: () => [],
     useNow: () => state.now,
-    useSidebarState: (key: string, initial: unknown) => [
-      Object.hasOwn(state.sidebarState, key) ? state.sidebarState[key] : initial,
-      () => {},
-    ],
     useStore: (select: (value: typeof state.store) => unknown) => select(state.store),
     useSystem: () => undefined,
     useTasks: () => undefined,
     useUiState: (_key: string, initial: unknown) => [initial, () => {}],
-    useUltimate: () => state.actionsForShell,
+    useUltimate: () => ({ ...state.actionsForShell, surface: 'agent' }),
   }
 })
 vi.mock('@/sdk/client', () => ({ store: { notify: () => {} } }))
@@ -162,44 +153,17 @@ vi.mock('@/components/ui/dropdown-menu', () => ({
   DropdownMenuTrigger: pass,
 }))
 vi.mock('@ultimate/ext/coding-tools/ui.tsx', () => ({ Committed: { name: 'committed' } }))
-vi.mock('@ultimate/ext/conversations/ui.tsx', () => ({
-  AgentMark: ({ presence }: { presence: string }) =>
-    createElement('span', { 'data-presence': presence }),
-  ConcludeAction: { extension: 'conversations', name: 'conclude' },
-  ConversationPhase: { point: 'conversations.phase' },
-  FeatureTag: ({ feature }: { feature: string }) =>
-    createElement('span', { 'data-feature': feature }, feature),
-  RenameAction: { extension: 'conversations', name: 'rename' },
-  ResumeAction: { extension: 'conversations', name: 'resume' },
-  SummaryHistory: pass,
-  hiddenConversationIds: (_conversations: unknown, ids: number[]) => new Set(ids),
-  useAgentTitle: (name: string) => ({ title: name.replace(/^./, (c) => c.toUpperCase()) }),
-  useOverview: () => state.overview,
-  useStandingName: () => undefined,
-}))
-vi.mock('@ultimate/ext/messages/ui.tsx', async () => {
-  const data = await import('@ultimate/ext/messages/data.tsx')
-  return {
-    MessagesDoc: { kind: 'messages' },
-    StateMark: () => null,
-    conversationState: data.conversationState,
-    emptyMessages: data.emptyMessages,
-    isSettledState: () => false,
-    settledState: {},
-    stateTone: data.stateTone,
-    stateWord: data.stateWord,
-  }
-})
 vi.mock('@ultimate/ext/subagents/ui.tsx', () => ({
-  RunName: () => null,
-  StandingDoc: { kind: 'subagents.standing' },
+  CompactMenu: () => null,
+  StandingPhase: () => null,
+  StandingRow: pass,
+  SubagentFold: () => null,
+  SubagentLines: () => null,
+  standingStateOf: () => () => 'idle',
   talkToCoordinator: async () => undefined,
   useCoordinator: () => undefined,
 }))
 vi.mock('@ultimate/ext/sidebar/ui.tsx', () => ({
-  UnderRow: () => null,
-  UnderUltimate: { point: 'sidebar.under-ultimate' },
-  Unlisted: { point: 'sidebar.unlisted' },
   useShell: () => state.actionsForShell,
   useSidebarState: (key: string, initial: unknown) => [
     Object.hasOwn(state.sidebarState, key) ? state.sidebarState[key] : initial,
@@ -220,7 +184,12 @@ vi.mock('@ultimate/ext/workspaces/landing.tsx', () => ({
   Review: { point: 'workspaces.review' },
 }))
 
-import { Conversations, concludeAfterPending, concludeWarningText } from '../../sidebar.tsx'
+import {
+  concludeAfterPending,
+  concludeWarningText,
+  HistoryContribution,
+  InFlightContribution,
+} from '../../sidebar.tsx'
 import type { ConcludeWarning } from '../../sidebar.tsx'
 import { Row } from '../../rows.tsx'
 import { useBranchRow } from '@ultimate/ext/workspaces/branch-row.tsx'
@@ -268,10 +237,19 @@ const input = (): BranchRowInput => ({
   })),
 })
 
+const Lineage = () =>
+  createElement(
+    'div',
+    null,
+    createElement(InFlightContribution),
+    createElement(HistoryContribution),
+  )
+
 beforeEach(() => {
   state.conversations = [branch12, branch20, branch30]
   state.overview = {}
   state.docs = {}
+  state.claimed = new Set()
   state.landings = [
     { type: 'landed', entry: 5, at: 2_000, sha: 'b', base: 'a', commits: 1, from: 20, lander: 9 },
   ]
@@ -304,7 +282,7 @@ beforeEach(() => {
 })
 
 it('draws the worktree state of an isolated branch with the workspaces provider, and nothing without it', async () => {
-  const html = renderToStaticMarkup(createElement(Conversations))
+  const html = renderToStaticMarkup(createElement(Lineage))
   // In flight: the landing state, the commits and edits line, and the menu items from workspaces.
   expect(html).toContain('Fix the bug')
   expect(html).toContain('text-success">landing</span>')
@@ -362,7 +340,7 @@ it('draws the worktree state of an isolated branch with the workspaces provider,
 
   // With the point unfilled, the worktree state and its items are absent.
   state.branchEnabled = false
-  const without = renderToStaticMarkup(createElement(Conversations))
+  const without = renderToStaticMarkup(createElement(Lineage))
   expect(without).not.toContain('data-flight-work')
   expect(without).not.toContain('>landing<')
   expect(without).not.toContain('Workspace details')

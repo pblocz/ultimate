@@ -11,7 +11,7 @@ import { isUnseen, splitPinned } from './chats.ts'
 import { useChatRows } from './ordinary.tsx'
 import { ChatMenu, saveTitle } from './row.tsx'
 import { usePins, useShell } from './state.tsx'
-import { UnderRow } from './ui.tsx'
+import { UnderRow } from '@ultimate/ext/conversations/ui.tsx'
 
 /** A pinned row's state dot, drawn as the In flight branch row draws its own; `unseen` keeps a new answer amber. */
 const dots: Record<ConversationState | 'unseen', { className: string; status: string }> = {

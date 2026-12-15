@@ -150,15 +150,18 @@ once (`btrfs filesystem du`). Measuring takes seconds, so one runs at a time and
 
 ## UI and points
 
-The extension owns the lander UI and the worktree state of branch rows. Its web facet provides:
+The extension owns the lander UI and the worktree state of branch rows. Its web facet contributes the
+`workspaces.lander` section to `sidebar.header` and provides:
 
-- `lineage.lander-row`: a lander's row with its state, queue count, when it last landed and its Landed fold, the
-  landings of that lander grouped by feature with their commits summed, the DiffsHub compare links and `+N more`.
+- `workspaces.lander`: a lander's row with its state, queue count, when it last landed and its Landed fold, the
+  landings of that lander grouped by feature with their commits summed, the DiffsHub compare links and `+N more`, and
+  the `conversations.under-row` rows under it. It claims the lander conversations through `conversations.listed`.
 - `lineage.branch-row`: the worktree state of branch rows: the isolated `#id` badge, the commits and edits line, the
   `submitted` or `landing` state, the pending-work check, and the Workspace details and Review changes menu items.
 - `ultimate.landingMark`: the phone's landing mark (`landing`, `landed` or none), stored as seen in
   `ext.workspaces.landingSeen`. `ext.coding-workflow.landingSeen` is not migrated.
-- `AgentName`, `ProjectLabel`, `subagents.child-badge` and `subagents.child-result`.
+- `AgentName`, `ProjectLabel`, `subagents.child-badge`, `subagents.child-result` and `subagents.child-isolated` (the
+  isolated-checkout icon of a child row).
 
 The server facet fills `lineage.branch-work` with `submitting` and `queued` (the lander queue conversation ids), so
 `lineage` answers `working` and `queued` for the watchdog. The lander reads the starter from `Started.by` in `messages`,

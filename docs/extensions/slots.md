@@ -3,7 +3,7 @@
 Part of the [extension guide](../../extensions/README.md).
 
 `defineWebExtension({ slots, panels, panelBadges, surfaces, tools, toolLines, entries, link, messageActions, messageDetails, answerLabels, userBubble, compact, documents, commands })`; every key is optional. Extensions load
-in parallel, installing independently; contributions follow discovery order: built-in → user → project, then folder name within each source. Give a slot item `{ component, order }` to move it (default order 0, lower first).
+in parallel, installing independently; contributions follow discovery order: built-in → user → project, then folder name within each source. Give a slot item `{ id, component, order }` to move it (default order 0, lower first); `id` names a contribution in a slot ordered by a layout map (the [sidebar sections](#the-sidebar)).
 Renderers (`tools`, `toolLines`, `entries`, `link`, `inlineCode`, `codeBlocks`, `messageActions`, `messageDetails`,
 `answerLabels`, `userBubble`, `compact`, `inbox`, `composer`) are in [renderers](renderers.md), `documents` in
 [documents](documents.md), `commands` in [commands](commands.md) and `provides` in [web points](contracts.md#web-points).
@@ -16,7 +16,10 @@ title bar the host shows above every surface.
 | Slot                   | Where                                                                                                        |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `sidebar`              | Left column (`<Sidebar />`); it disappears while nothing is in it                                            |
-| `sidebar.top`          | Agent sidebar, after the Agents group and before the In flight list: background work such as watches         |
+| `sidebar.header`       | Top of the sidebar column: the title row, @ultimate, Inbox, the lander and standing agents                   |
+| `sidebar.main`         | Middle of the sidebar column, taking its free height: Automations, pinned chats, In flight and the summary   |
+| `sidebar.footer`       | Bottom of the sidebar column: Earlier and Concluded, then the ordinary conversation list                     |
+| `sidebar.title.actions`| Right of the project title row: the memory button                                                           |
 | `titlebar.brand`       | Title bar, the wordmark beyond a phone; render `Wordmark` from `@/sdk` with an `onClick`                     |
 | `titlebar.project`     | Title bar, in place of the project chip; render `ProjectChip` from `@/sdk` with a menu                       |
 | `titlebar.left`        | Title bar above every surface, after the project chip; monospace, one line                                   |
@@ -37,6 +40,47 @@ title bar the host shows above every surface.
 ```tsx
 slots: { 'header.right': [Badge], sidebar: { component: Conversations, order: -1 } }
 ```
+
+## The sidebar
+
+The `sidebar` extension owns the sidebar column and registers it in the `sidebar` slot. The column renders three
+section slots in order: `sidebar.header`, then `sidebar.main`, then `sidebar.footer`. Each extension contributes its
+own part to a section as `{ id, component }`, with an id that starts with the extension's name, or to
+`sidebar.title.actions` inside the title row.
+
+The `sidebar` extension holds the default layout table, by section, id and owner:
+
+| Section               | Id                             | Owner             |
+| --------------------- | ------------------------------ | ----------------- |
+| `sidebar.header`      | `sidebar.title`                | `sidebar`         |
+| `sidebar.title.actions` | `memory.button`              | `memory`          |
+| `sidebar.header`      | `supercoordinator.ultimate-row`| `supercoordinator`|
+| `sidebar.header`      | `inbox.row`                    | `inbox`           |
+| `sidebar.header`      | `workspaces.lander`            | `workspaces`      |
+| `sidebar.header`      | `subagents.standing`           | `subagents`       |
+| `sidebar.main`        | `automations.section`          | `automations`     |
+| `sidebar.main`        | `sidebar.pinned`               | `sidebar`         |
+| `sidebar.main`        | `lineage.in-flight`            | `lineage`         |
+| `sidebar.main`        | `conversations.summary`        | `conversations`   |
+| `sidebar.footer`      | `lineage.history`              | `lineage`         |
+| `sidebar.footer`      | `sidebar.chats`                | `sidebar`         |
+
+The `sidebar.layout` point (`SidebarLayout` in `extensions/sidebar/ui.tsx`) lets an extension add a new contribution id
+or override a built-in id's priority without a change to `sidebar`. A provider returns a map of contribution id to
+priority. The sidebar merges the default table with every provider's map in discovery order (built-in, user, project);
+a later value wins an id. Inside a section, mapped contributions come first in priority order (lower first, then the
+contribution's `order` and discovery order). A contribution whose id is in no entry comes after the mapped
+contributions of its section, in its own `order`.
+
+A part shows only while its owner extension is enabled. The sidebar sections claim the conversations they list as rows
+through the `conversations.listed` point (`extensions/conversations/ui.tsx`): chats (`sidebar`), threads (`threads`),
+standing agents (`subagents`), the coordinator's row (`supercoordinator`) and landers (`workspaces`). `lineage`'s
+fallback lists show every other top-level conversation except conversation 1.
+
+Rows under a conversation's row use the `conversations.under-row` point (`UnderRow` in
+`extensions/conversations/ui.tsx`): branch rows, standing rows, @ultimate's row, the lander row and ordinary chat rows
+render it for their conversation. `threads` fills it with the source's open threads. The child-row checkout icon of
+the subagent fold comes through the `subagents.child-isolated` point, which `workspaces` fills.
 
 ## Panels
 
