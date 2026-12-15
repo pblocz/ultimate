@@ -691,60 +691,59 @@ async function write(source: Source, request: WriteRequest): Promise<WriteResult
   return serial(source.host, await canonical(checkout), async () => {
     const paths = relative(checkout, root) || '.'
     const before = await changedPaths(source, checkout, paths)
-    let output: string | { stdout: string; file: string } | undefined
+    let committed = false
     try {
-      output = await request.run((...args) => cli(source, root, ...args), root, checkout)
-    } catch (error) {
-      await request.restore?.()
-      throw error
-    }
-    const stdout = typeof output === 'string' ? output : (output?.stdout ?? '')
-    const file = typeof output === 'object' ? output.file : undefined
-    const subject = request.subject(stdout)
-    const task = request.task?.(stdout)
-    const touched =
-      output === undefined
-        ? []
-        : [...(await changedPaths(source, checkout, file ?? paths))].filter(
-            (path) => !before.has(path) && (!file || resolve(checkout, path) === file),
-          )
-    if (file && !touched.length) {
-      await request.restore?.()
-      throw new Error('The task edit produced no change to commit.')
-    }
-    const result: WriteResult = {
-      subject,
-      ledger: root,
-      checkout,
-      branch,
-      commit: null,
-      ...(task ? { task } : {}),
-    }
-    if (!touched.length) return result
-    try {
+      const output = await request.run((...args) => cli(source, root, ...args), root, checkout)
+      // Stryker disable next-line StringLiteral: an output-less run's subject ignores this text, so it is unobservable.
+      const stdout = typeof output === 'string' ? output : (output?.stdout ?? '')
+      const file = typeof output === 'object' ? output.file : undefined
+      const subject = request.subject(stdout)
+      const task = request.task?.(stdout)
+      const touched =
+        output === undefined
+          ? []
+          : [...(await changedPaths(source, checkout, file ?? paths))].filter(
+              (path) => !before.has(path),
+            )
+      if (file && !touched.length)
+        throw new Error('The task edit produced no change to commit.')
+      const result: WriteResult = {
+        subject,
+        ledger: root,
+        checkout,
+        branch,
+        commit: null,
+        ...(task ? { task } : {}),
+      }
+      if (!touched.length) return result
       for (const path of touched) {
         await source.run('git', ['--literal-pathspecs', 'add', '--', path], checkout)
       }
-      await source.run(
-        'git',
-        ['--literal-pathspecs', 'commit', '-m', subject, '--', ...touched],
-        checkout,
-      )
+      try {
+        await source.run(
+          'git',
+          ['--literal-pathspecs', 'commit', '-m', subject, '--', ...touched],
+          checkout,
+        )
+      } catch (error) {
+        throw new Error(
+          `The ledger is written in ${root}, but git could not commit it in ${checkout}: ${reasonOf(error)}`,
+          { cause: error },
+        )
+      }
+      committed = true
+      result.commit = (await source.run('git', ['rev-parse', '--short', 'HEAD'], checkout)).trim()
+      return result
     } catch (error) {
-      await request.restore?.()
-      throw new Error(
-        `The ledger is written in ${root}, but git could not commit it in ${checkout}: ${reasonOf(error)}`,
-        { cause: error },
-      )
+      if (!committed) await request.restore?.()
+      throw error
     }
-    result.commit = (await source.run('git', ['rev-parse', '--short', 'HEAD'], checkout)).trim()
-    return result
   })
 }
 
 /** One attachment file name: no path separator, no `..`, and not a folder name. */
 function attachmentName(text: unknown) {
-  if (typeof text !== 'string' || !text.trim()) throw new Error('name is a non-empty text value')
+  if (typeof text !== 'string' || text === '') throw new Error('name is a non-empty text value')
   if (
     text === '.' ||
     text.includes('..') ||
@@ -758,7 +757,7 @@ function attachmentName(text: unknown) {
 
 /** The attachment source: an existing file at an absolute path, or at a path relative to the project root. */
 async function attachmentSource(host: Host, text: unknown) {
-  if (typeof text !== 'string' || !text.trim()) throw new Error('file is a non-empty text value')
+  if (typeof text !== 'string' || text === '') throw new Error('file is a non-empty text value')
   const path = resolve(host.projectRoot, text)
   const entry = await maybeStat(path)
   if (!entry?.isFile()) throw new Error(`The attachment source ${text} is not a file.`)
@@ -805,12 +804,20 @@ async function attachmentFolder(root: string, id: string): Promise<AttachmentFol
   const match = entries.find(
     (item) => item.isDirectory() && item.name.toLowerCase() === id.toLowerCase(),
   )
-  return { folder: match?.name ?? id, exists: match !== undefined, assets: true }
+  const folder = match?.name ?? id
+  const named = entries.find((item) => item.name.toLowerCase() === folder.toLowerCase())
+  if (named?.isSymbolicLink())
+    throw new Error(`The ledger's ${join(assets, named.name)} is not a folder.`)
+  return { folder, exists: match !== undefined, assets: true }
 }
 
-/** The link a task note uses for a stored attachment: its path relative to the ledger's tasks folder, encoded for Markdown. */
+/** One link segment: percent-encoded for Markdown, parentheses included. */
+const linkSegment = (text: string) =>
+  encodeURIComponent(text).replaceAll('(', '%28').replaceAll(')', '%29')
+
+/** The link a task note uses for a stored attachment: its path relative to the ledger's tasks folder. */
 const attachmentLink = (folder: string, name: string) =>
-  `../assets/${encodeURIComponent(folder)}/${encodeURIComponent(name)}`
+  `../assets/${linkSegment(folder)}/${linkSegment(name)}`
 
 type AttachmentWrite =
   | { operation: 'detach'; id: string; name: string }
@@ -885,7 +892,6 @@ async function attachmentWrite(source: Source, request: AttachmentWrite) {
       }
 
       if (await changed(stored)) throw new Error(`The file ${shown} has uncommitted changes.`)
-      await mkdir(folderPath, { recursive: true })
       undo = async () => {
         await rm(stored, { force: true })
         if (!exists) {
@@ -904,6 +910,7 @@ async function attachmentWrite(source: Source, request: AttachmentWrite) {
         }
         await reset(stored)
       }
+      await mkdir(folderPath, { recursive: true })
       try {
         // An exclusive create writes through no link and overwrites no file: a target that appeared since the
         // folder was read is reported as a file that the task already holds.

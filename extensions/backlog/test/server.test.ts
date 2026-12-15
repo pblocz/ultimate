@@ -107,6 +107,23 @@ function runner(script?: Script) {
   }
 }
 
+/** A runner whose git command that holds `part` fails after `allowed` successful calls of it. */
+function failingGit(script: Script, part: string, allowed = 0, first?: string) {
+  const run = runner(script)
+  let seen = 0
+  return async (
+    command: string,
+    args: readonly string[] = [],
+    options?: ExecFileOptions,
+  ): Promise<{ stdout: string; stderr: string }> => {
+    if (command === 'git' && args.includes(part) && (first === undefined || args[0] === first)) {
+      seen += 1
+      if (seen > allowed) throw new Error(`${part} failed`)
+    }
+    return run(command, args, options)
+  }
+}
+
 const cliCalls = (fake: { mock: { calls: unknown[][] } }) =>
   fake.mock.calls.filter(([command]) => command === 'backlog')
 
@@ -601,12 +618,49 @@ describe('Backlog writes', () => {
     vi.mocked(exec).mockImplementation(runner(writeTask))
     const head = (await git(root, 'rev-parse', 'HEAD')).trim()
 
-    await expect(
-      tool(root)({ action: 'edit', id: 'WORK-1.2', status: 'In Progress' }),
-    ).rejects.toThrow(/git could not commit it in .*Hook refused the commit/)
+    const failure = await tool(root)({
+      action: 'edit',
+      id: 'WORK-1.2',
+      status: 'In Progress',
+    }).then(
+      () => undefined,
+      (error: unknown) => error,
+    )
 
+    expect(failure).toMatchObject({
+      message: expect.stringMatching(/git could not commit it in .*Hook refused the commit/),
+    })
+    expect((failure as Error).cause).toMatchObject({
+      message: expect.stringContaining('Hook refused the commit'),
+    })
     expect((await git(root, 'rev-parse', 'HEAD')).trim()).toBe(head)
     expect(await status(root)).toContain('backlog/tasks/work-1.2 - Open-the-board.md')
+  })
+
+  it('reports a git status failure after the write with its own reason', async () => {
+    const root = await repository()
+    await ledgerIn(root)
+    vi.mocked(exec).mockImplementation(failingGit(writeTask, 'status', 1))
+    const head = (await git(root, 'rev-parse', 'HEAD')).trim()
+
+    await expect(
+      tool(root)({ action: 'edit', id: 'WORK-1.2', status: 'In Progress' }),
+    ).rejects.toThrow('status failed')
+
+    expect((await git(root, 'rev-parse', 'HEAD')).trim()).toBe(head)
+  })
+
+  it('reports a git add failure with its own reason', async () => {
+    const root = await repository()
+    await ledgerIn(root)
+    vi.mocked(exec).mockImplementation(failingGit(writeTask, 'add'))
+    const head = (await git(root, 'rev-parse', 'HEAD')).trim()
+
+    await expect(
+      tool(root)({ action: 'edit', id: 'WORK-1.2', status: 'In Progress' }),
+    ).rejects.toThrow('add failed')
+
+    expect((await git(root, 'rev-parse', 'HEAD')).trim()).toBe(head)
   })
 
   it.each<[Partial<Parameters<ReturnType<typeof tool>>[0]>, string[]]>([
@@ -743,32 +797,44 @@ describe('Backlog attachments', () => {
     expect(text).toContain('Link: ../assets/work-1.2/shot.png')
   })
 
-  it('takes a source path and a name that start with a hyphen', async () => {
+  it('takes a source path and a name that start with a hyphen, and a name of only spaces', async () => {
     const { root, dir } = await assetLedger()
     await writeFile(join(root, '-shot.png'), 'Shot.\n')
     vi.mocked(exec).mockImplementation(runner(attachmentService))
+    const call = tool(root)
 
-    const { text } = await tool(root)({ action: 'attach', id: 'WORK-1.2', file: '-shot.png' })
+    const { text } = await call({ action: 'attach', id: 'WORK-1.2', file: '-shot.png' })
 
     expect(await readFile(join(dir, 'assets', 'work-1.2', '-shot.png'), 'utf8')).toBe('Shot.\n')
     expect(text).toContain('Link: ../assets/work-1.2/-shot.png')
+
+    // A name is a file name, not a CLI argument: a name of spaces is a valid file name.
+    const spaces = await fileWith('Spaces.\n')
+    const second = await call({ action: 'attach', id: 'WORK-1.2', file: spaces, name: ' ' })
+    expect(second.text).toContain('Link: ../assets/work-1.2/%20')
+    expect(await readFile(join(dir, 'assets', 'work-1.2', ' '), 'utf8')).toBe('Spaces.\n')
   })
 
-  it('encodes a name with a space or a hash in the link it returns', async () => {
+  it('encodes a name with a space, a hash or a parenthesis in the link it returns', async () => {
     const { root, dir } = await assetLedger()
     const source = await fileWith('Note.\n')
     vi.mocked(exec).mockImplementation(runner(attachmentService))
+    const call = tool(root)
 
-    const { text } = await tool(root)({
+    const first = await call({ action: 'attach', id: 'WORK-1.2', file: source, name: 'note #1.png' })
+    expect(first.text).toContain('Link: ../assets/work-1.2/note%20%231.png')
+    const link = join(dir, 'tasks', decodeURIComponent('../assets/work-1.2/note%20%231.png'))
+    expect(await readFile(link, 'utf8')).toBe('Note.\n')
+
+    // Markdown ends a link at a parenthesis, so both parentheses are encoded.
+    const second = await call({
       action: 'attach',
       id: 'WORK-1.2',
       file: source,
-      name: 'note #1.png',
+      name: 'board(1).png',
     })
-
-    expect(text).toContain('Link: ../assets/work-1.2/note%20%231.png')
-    const link = join(dir, 'tasks', decodeURIComponent('../assets/work-1.2/note%20%231.png'))
-    expect(await readFile(link, 'utf8')).toBe('Note.\n')
+    expect(second.text).toContain('Link: ../assets/work-1.2/board%281%29.png')
+    expect(await readFile(join(dir, 'assets', 'work-1.2', 'board(1).png'), 'utf8')).toBe('Note.\n')
   })
 
   it('keeps the case of an existing assets folder and takes the given name', async () => {
@@ -949,6 +1015,92 @@ describe('Backlog attachments', () => {
     )
     expect(await readFile(join(outside, 'secret.png'), 'utf8')).toBe('Secret.\n')
     expect((await git(root, 'rev-parse', 'HEAD')).trim()).toBe(head)
+  })
+
+  it('refuses a linked task folder', async () => {
+    const outside = await temp()
+    await writeFile(join(outside, 'keep.png'), 'Keep.\n')
+    const root = await repository()
+    const dir = await ledgerIn(root)
+    await mkdir(join(dir, 'assets'))
+    await symlink(outside, join(dir, 'assets', 'work-1.2'))
+    const source = await fileWith('Board.\n')
+    vi.mocked(exec).mockImplementation(runner(attachmentService))
+    const head = (await git(root, 'rev-parse', 'HEAD')).trim()
+
+    await expect(
+      tool(root)({ action: 'attach', id: 'WORK-1.2', file: source, name: 'board.png' }),
+    ).rejects.toThrow(`The ledger's ${join(dir, 'assets', 'work-1.2')} is not a folder.`)
+
+    expect(await readdir(outside)).toEqual(['keep.png'])
+    expect((await git(root, 'rev-parse', 'HEAD')).trim()).toBe(head)
+  })
+
+  it('ignores a linked entry that is not the task folder', async () => {
+    const outside = await temp()
+    await writeFile(join(outside, 'keep.png'), 'Keep.\n')
+    const root = await repository()
+    const dir = await ledgerIn(root)
+    await mkdir(join(dir, 'assets'))
+    await symlink(outside, join(dir, 'assets', 'other'))
+    const source = await fileWith('Board.\n')
+    vi.mocked(exec).mockImplementation(runner(attachmentService))
+
+    const { text } = await tool(root)({
+      action: 'attach',
+      id: 'WORK-1.2',
+      file: source,
+      name: 'board.png',
+    })
+
+    expect(await readFile(join(dir, 'assets', 'WORK-1.2', 'board.png'), 'utf8')).toBe('Board.\n')
+    expect(await readdir(outside)).toEqual(['keep.png'])
+    expect(text).toContain('Link: ../assets/WORK-1.2/board.png')
+  })
+
+  it('puts the file back when git status fails after the write', async () => {
+    const { root, folder } = await assetLedger({ 'old.png': 'Old.\n' })
+    const source = await fileWith('Board.\n')
+    vi.mocked(exec).mockImplementation(failingGit(attachmentService, 'status', 1))
+    const head = (await git(root, 'rev-parse', 'HEAD')).trim()
+
+    await expect(
+      tool(root)({ action: 'attach', id: 'WORK-1.2', file: source, name: 'board.png' }),
+    ).rejects.toThrow('status failed')
+
+    expect(await readdir(folder)).toEqual(['old.png'])
+    expect((await git(root, 'rev-parse', 'HEAD')).trim()).toBe(head)
+    expect(await status(root)).toBe('')
+  })
+
+  it('puts the file back when git staging fails', async () => {
+    const { root, folder } = await assetLedger({ 'old.png': 'Old.\n' })
+    const source = await fileWith('Board.\n')
+    vi.mocked(exec).mockImplementation(failingGit(attachmentService, 'add'))
+    const head = (await git(root, 'rev-parse', 'HEAD')).trim()
+
+    await expect(
+      tool(root)({ action: 'attach', id: 'WORK-1.2', file: source, name: 'board.png' }),
+    ).rejects.toThrow('add failed')
+
+    expect(await readdir(folder)).toEqual(['old.png'])
+    expect((await git(root, 'rev-parse', 'HEAD')).trim()).toBe(head)
+    expect(await status(root)).toBe('')
+  })
+
+  it('keeps a committed file when the commit ID lookup fails', async () => {
+    const root = await repository()
+    const dir = await ledgerIn(root)
+    const source = await fileWith('Board.\n')
+    vi.mocked(exec).mockImplementation(failingGit(attachmentService, '--short', 0, 'rev-parse'))
+
+    await expect(
+      tool(root)({ action: 'attach', id: 'WORK-1.2', file: source, name: 'board.png' }),
+    ).rejects.toThrow('--short failed')
+
+    expect(await readFile(join(dir, 'assets', 'WORK-1.2', 'board.png'), 'utf8')).toBe('Board.\n')
+    expect(await status(root)).toBe('')
+    expect(await subject(root)).toBe('Ledger: attach WORK-1.2 - board.png')
   })
 
   it('keeps the permissions of a file that a failed detach puts back', async () => {
@@ -1334,12 +1486,12 @@ describe('Backlog attachments', () => {
       call({ action: 'attach', id: 'WORK-1.2', file: join(root, 'missing.png') }),
     ).rejects.toThrow(`The attachment source ${join(root, 'missing.png')} is not a file.`)
     await expect(
-      call({ action: 'attach', id: 'WORK-1.2', file: source, name: ' ' }),
+      call({ action: 'attach', id: 'WORK-1.2', file: source, name: '' }),
     ).rejects.toThrow('name is a non-empty text value')
     await expect(
       call({ action: 'attach', id: 'WORK-1.2', file: source, name: '.' }),
     ).rejects.toThrow('name must be one file name, without a path separator or ".."')
-    await expect(call({ action: 'attach', id: 'WORK-1.2', file: ' ' })).rejects.toThrow(
+    await expect(call({ action: 'attach', id: 'WORK-1.2', file: '' })).rejects.toThrow(
       'file is a non-empty text value',
     )
     // A default name from the source is held to the same rule as a given name.
@@ -1350,7 +1502,7 @@ describe('Backlog attachments', () => {
   })
 })
 
-async function branchLedger() {
+async function branchLedger(onView?: (cwd: string) => Promise<void>) {
   const root = await repository()
   const ledger = await ledgerIn(root)
   const id = 'WORK-2'
@@ -1368,11 +1520,13 @@ async function branchLedger() {
   })
   vi.mocked(exec).mockImplementation(
     runner(async (args, cwd) => {
-      if (args[1] === 'view' && args[2].toUpperCase() === id)
+      if (args[1] === 'view' && args[2].toUpperCase() === id) {
+        await onView?.(cwd)
         return JSON.stringify({
           kind: 'task-view',
           task: { id, status: await readStatus(), path: relative(root, file), archived: false },
         })
+      }
       return edit(args, cwd)
     }),
   )
@@ -1451,6 +1605,38 @@ describe('Backlog task branch starts', () => {
     expect(ledger.notice).toHaveBeenCalledExactlyOnceWith(
       expect.stringMatching(/branch #44.*WORK-2.*The task edit produced no change to commit/),
     )
+  })
+
+  it('writes nothing when the task is already in progress, even when the view leaves a file', async () => {
+    const ledger = await branchLedger(async (cwd) => {
+      await writeFile(join(cwd, 'tasks', 'side.md'), 'Side.\n')
+    })
+    await ledger.setStatus('In progress')
+    await git(ledger.root, 'commit', '-qam', 'In progress')
+    const before = await ledger.head()
+
+    await ledger.started(46)
+
+    expect(await ledger.head()).toBe(before)
+    expect(await status(ledger.root)).toContain('side.md')
+    expect(ledger.notice).not.toHaveBeenCalled()
+  })
+
+  it('commits only the task file when the CLI writes another ledger file', async () => {
+    const ledger = await branchLedger()
+    ledger.edit.mockImplementation(async (_args, cwd) => {
+      await ledger.setStatus('In progress')
+      await writeFile(join(cwd, 'tasks', 'work-9.md'), 'Other.\n')
+      return 'Updated task WORK-2'
+    })
+
+    await ledger.started(45)
+
+    expect(await ledger.readStatus()).toBe('In progress')
+    expect(await git(ledger.root, 'show', '--name-only', '--pretty=format:', 'HEAD')).toBe(
+      'backlog/tasks/work-2.md\n',
+    )
+    expect(await status(ledger.root)).toContain('work-9.md')
   })
 
   it('reports a failed write, processes the next event, and makes no commit on replay', async () => {
