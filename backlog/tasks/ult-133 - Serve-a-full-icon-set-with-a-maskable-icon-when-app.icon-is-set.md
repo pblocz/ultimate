@@ -1,10 +1,10 @@
 ---
 id: ULT-133
 title: Serve a full icon set with a maskable icon when app.icon is set
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-15T02:38:11Z'
-updated_date: '2026-12-15T21:42:30Z'
+updated_date: '2026-12-15T21:47:37Z'
 labels:
   - ui
   - web
@@ -40,18 +40,18 @@ The fix, in the user's words: "keep the stock 192 and 512 entries, add a `purpos
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 When `app.icon` is set, the manifest lists three icons: 192×192, 512×512, and 512×512 with `"purpose": "maskable"`; the first two have no maskable purpose. Check: one fast test in `extensions/web/test/`: with a square `app.icon` PNG set, the served manifest's `icons` array holds those three entries in that order with those `sizes` and `purpose` values.
-- [ ] #2 Each manifest icon URL serves a PNG whose width and height equal its declared size, scaled from the right source. Check: one fast test with a source PNG that is red above and blue below: the 192 URL serves a 192×192 PNG with red above blue, the 512 URL serves a 512×512 PNG with red above blue, and the maskable URL serves 512×512 with red above blue when no maskable key is set.
-- [ ] #3 `app.iconMaskable` supplies the maskable picture, and the any icons keep coming from `app.icon`. Check: one fast test with a red `app.icon` and a blue `app.iconMaskable`: the 192 and 512 any URLs serve red PNGs at their declared sizes and the maskable URL serves a blue 512×512 PNG.
-- [ ] #4 The page's favicon and apple-touch links serve sized PNGs from `app.icon`, and the favicon link carries `type="image/png"`. Check: one fast test over the served page and icon URLs: the favicon URL serves a 32×32 PNG, the apple-touch URL serves a 180×180 PNG, and the favicon link tag's `type` reads `image/png`.
-- [ ] #5 An unusable `app.iconMaskable` falls back to the `app.icon` picture for the maskable entry. Check: one fast test with a blank path, a missing file, a non-PNG file, a PNG whose data cannot decode and a path outside the project: the maskable URL serves the 512×512 PNG made from `app.icon`.
-- [ ] #6 A usable `app.iconMaskable` without a usable `app.icon` leaves the stock manifest, page links and icons. Check: one fast test: with only `app.iconMaskable` set, the served manifest equals the stock manifest and the page links stay `/favicon.svg` and `/icons/icon-180.png`.
-- [ ] #7 A PNG that passes the chunk check but fails to decode keeps the stock icons. Check: one fast test with an `app.icon` PNG whose image data is not valid zlib data: the served manifest equals the stock manifest.
-- [ ] #8 A non-square PNG scales to fit and centers on a transparent square. Check: one fast test with a 96×48 source PNG that is red on the left and blue on the right: the 192×192 icon has transparent rows above and below, and its middle rows hold the red left half and the blue right half.
-- [ ] #9 An edited source icon shows on the next request, without a restart. Check: one fast test: request the icon, rewrite the source PNG with different pixels, and request it again; the second response holds the new pixels.
-- [ ] #10 Stock icons and page links stay unchanged when no `app.icon` is usable, including with only `app.name` set. Check: the existing stock and `app.name` tests in `extensions/web/test/` pass unchanged.
-- [ ] #11 `docs/settings.md` and `extensions/web/README.md` describe the new icon set. Check: read both files: they state that `app.iconMaskable` is a string path inside the project, applies only once the project is chosen, and an unset or unusable value uses `app.icon`; that `app.icon` fills the 192×192 and 512×512 any icons, the 512×512 maskable fallback, the 32×32 favicon and the 180×180 apple-touch icon; that both paths are validated inside the project; and neither file still calls `app.icon` the manifest's only icon or says the manifest lists the size read from the file.
-- [ ] #12 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 When `app.icon` is set, the manifest lists three icons: 192×192, 512×512, and 512×512 with `"purpose": "maskable"`; the first two have no maskable purpose. Check: one fast test in `extensions/web/test/`: with a square `app.icon` PNG set, the served manifest's `icons` array holds those three entries in that order with those `sizes` and `purpose` values.
+- [x] #2 Each manifest icon URL serves a PNG whose width and height equal its declared size, scaled from the right source. Check: one fast test with a source PNG that is red above and blue below: the 192 URL serves a 192×192 PNG with red above blue, the 512 URL serves a 512×512 PNG with red above blue, and the maskable URL serves 512×512 with red above blue when no maskable key is set.
+- [x] #3 `app.iconMaskable` supplies the maskable picture, and the any icons keep coming from `app.icon`. Check: one fast test with a red `app.icon` and a blue `app.iconMaskable`: the 192 and 512 any URLs serve red PNGs at their declared sizes and the maskable URL serves a blue 512×512 PNG.
+- [x] #4 The page's favicon and apple-touch links serve sized PNGs from `app.icon`, and the favicon link carries `type="image/png"`. Check: one fast test over the served page and icon URLs: the favicon URL serves a 32×32 PNG, the apple-touch URL serves a 180×180 PNG, and the favicon link tag's `type` reads `image/png`.
+- [x] #5 An unusable `app.iconMaskable` falls back to the `app.icon` picture for the maskable entry. Check: one fast test with a blank path, a missing file, a non-PNG file, a PNG whose data cannot decode and a path outside the project: the maskable URL serves the 512×512 PNG made from `app.icon`.
+- [x] #6 A usable `app.iconMaskable` without a usable `app.icon` leaves the stock manifest, page links and icons. Check: one fast test: with only `app.iconMaskable` set, the served manifest equals the stock manifest and the page links stay `/favicon.svg` and `/icons/icon-180.png`.
+- [x] #7 A PNG that passes the chunk check but fails to decode keeps the stock icons. Check: one fast test with an `app.icon` PNG whose image data is not valid zlib data: the served manifest equals the stock manifest.
+- [x] #8 A non-square PNG scales to fit and centers on a transparent square. Check: one fast test with a 96×48 source PNG that is red on the left and blue on the right: the 192×192 icon has transparent rows above and below, and its middle rows hold the red left half and the blue right half.
+- [x] #9 An edited source icon shows on the next request, without a restart. Check: one fast test: request the icon, rewrite the source PNG with different pixels, and request it again; the second response holds the new pixels.
+- [x] #10 Stock icons and page links stay unchanged when no `app.icon` is usable, including with only `app.name` set. Check: the existing stock and `app.name` tests in `extensions/web/test/` pass unchanged.
+- [x] #11 `docs/settings.md` and `extensions/web/README.md` describe the new icon set. Check: read both files: they state that `app.iconMaskable` is a string path inside the project, applies only once the project is chosen, and an unset or unusable value uses `app.icon`; that `app.icon` fills the 192×192 and 512×512 any icons, the 512×512 maskable fallback, the 32×32 favicon and the 180×180 apple-touch icon; that both paths are validated inside the project; and neither file still calls `app.icon` the manifest's only icon or says the manifest lists the size read from the file.
+- [x] #12 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -209,3 +209,11 @@ Landing audit #248746 checked f4df7aa: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 1acf963fdc939530cd58a9ff806e95576de8a1a2 on ulti-agent-main (#24069), 5 commits.
+
+The branch serves a full icon set when app.icon is set: 192×192 and 512×512 any manifest icons, a 512×512 maskable icon from app.iconMaskable or app.icon, a 32×32 favicon and a 180×180 apple-touch icon. The identity module and bundle handler scale the PNGs with an averaging filter, cache the resized bytes by source content, and validate both paths inside the project. Fast tests in extensions/web/test/ prove criteria 1 to 10, both docs describe the keys, and a recorded review covers the tip f4df7aa18 with no blocking finding left. Limits remain: the resize cache has no size bound, the averaging filter does not weight colour by alpha, and the installed-app manifest check stays a manual post-landing check. No landing or push has happened yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
