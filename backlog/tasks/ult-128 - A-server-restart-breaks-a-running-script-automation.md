@@ -4,7 +4,7 @@ title: A server restart breaks a running script automation
 status: In progress
 assignee: []
 created_date: '2026-12-14T17:24:26Z'
-updated_date: '2026-12-15T03:12:30Z'
+updated_date: '2026-12-15T09:05:54Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -254,6 +254,8 @@ Merged tip 0df3fe62a evidence (main merge resolved extensions/automations/test/f
 Review of merge commit 0df3fe62a: APPROVED by reviewer (anthropic/claude-sonnet-5-5) on 0df3fe62a. Findings: none (no P0-P2). It verified fixture.ts keeps main facet lifecycle and runs onClose before harness close, close is idempotent, reload.test.ts mock matches spawnOutputGroup, and ULT-128 criterion 6 keeps the approved boundary. This review covers the merge commit following #226124 approval at 852c1c23e.
 
 Formatting commit b6d70c7d7: `pnpm exec vp check --fix lib/process-group.ts extensions/automations extensions/processes test/process-group.test.ts test/process-table.test.ts test/e2e/automations-command.test.ts` -> formatting completed and 42 files pass; `pnpm test --run extensions/automations/ extensions/processes/ test/process-group.test.ts test/process-table.test.ts` -> 11 files, 156 tests passed. Review of b6d70c7d7: APPROVED by reviewer (anthropic/claude-sonnet-5-5) on b6d70c7d7; formatting only, no behavior change, no findings.
+
+Scope change approved by user in message 2411: add test-only merge repair in extensions/activity/test/web/activity.test.ts, extensions/project-git/test/web/chip.test.ts and extensions/project-git/test/web/panel.test.ts: mock @/sdk/client store because merged main lineage rows import it while these tests mock only @/sdk. This fixes main breakage from d149ac712/c313cfb83, not ULT-128 code. Three suites -> 46 tests passed.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
