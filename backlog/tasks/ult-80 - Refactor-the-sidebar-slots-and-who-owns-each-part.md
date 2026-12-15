@@ -4,7 +4,7 @@ title: Refactor the sidebar slots and who owns each part
 status: To refine
 assignee: []
 created_date: '2026-12-09T23:35:25Z'
-updated_date: '2026-12-15T21:34:22Z'
+updated_date: '2026-12-15T21:45:26Z'
 labels:
   - ui
   - sidebar
@@ -62,4 +62,6 @@ Refinement in progress, #244765. Refinement review findings resolved as draft fi
 Open user questions from the review: a landed branch of @ultimate under its row and in Earlier; a part's row when its owner extension is disabled.
 
 Refinement in progress, #244765. User answer (message 2466) on the landed branch of @ultimate: the user sees no branch under the @ultimate row; branches show in Earlier or Concluded (In flight while open). Source of the behavior I described: `tree()` in `extensions/lineage/sidebar.tsx` draws `ownBranches` under any row it renders when the branch is not open and not concluded, so a branch forked from @ultimate's own conversation would show under @ultimate's row and also in Earlier. In practice branches fork conversation 1 (the keeper) from the board, the Git dialog and a chat, so the user never sees that case. Settled by the user's answer: a branch shows in In flight, Earlier or Concluded, not nested under the @ultimate or a standing agent row. Draft updated.
+
+Refinement in progress, #244765. User confirmation (message 2478): the nesting of a branch under the @ultimate row that I found in `tree()` is legacy behavior; the user sees branches in In flight, Earlier or Concluded only. So a branch shows in those lists and never nests under the @ultimate row or a standing agent row. Draft updated.
 <!-- SECTION:NOTES:END -->
