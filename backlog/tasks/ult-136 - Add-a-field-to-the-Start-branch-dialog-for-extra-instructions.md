@@ -1,10 +1,10 @@
 ---
 id: ULT-136
 title: Add a field to the Start branch dialog for extra instructions
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-15T21:32:41Z'
-updated_date: '2026-12-15T21:40:49Z'
+updated_date: '2026-12-15T21:55:59Z'
 labels:
   - backlog
   - ui
