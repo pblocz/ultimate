@@ -4,7 +4,7 @@ title: Add a flag that disables the git commit trailers
 status: In progress
 assignee: []
 created_date: '2026-12-12T13:53:01Z'
-updated_date: '2026-12-16T22:17:30Z'
+updated_date: '2026-12-16T22:18:49Z'
 labels:
   - project-git
 milestone: m-1
@@ -185,6 +185,11 @@ Decisions: none
 Review follow-up, #267167, range 0abe6f5a9..6df748aba: APPROVED
 - [P3] Swallowed settings error has no reason comment, lib/commit-trailers.ts:41: fixed in 6df748aba; reviewer confirmed the comment is the only change in the range
 New findings: none. Reviews now cover 0c7c64eb5c96ea1d8921d9fe46efc30a704d938c..6df748aba.
+
+Review follow-up, #267167, range 6df748aba..bcd16f2f0: APPROVED
+- Formatting only after the first submit failed the lander's pnpm check on four files; vp check --fix changed no behavior. Reviewer confirmed the earlier P3 comment stays fixed. New findings: none.
+Reviews now cover 0c7c64eb5c96ea1d8921d9fe46efc30a704d938c..bcd16f2f0. Criterion 7 still met at the submitted tip bcd16f2f0.
+Submission 266379-6df748a-mxqowvvo was not landed at the lander's pnpm check: formatting issues in extensions/project-git/bash.ts, extensions/workspaces/test/lander.test.ts, lib/commit-trailers.ts and test/commit-trailers.test.ts. Fixed in bcd16f2f0; vp check passed on the four files, the three fast tests passed (21 tests), and the mutation rerun passed (41 killed, 0 survived, 100%).
 <!-- SECTION:NOTES:END -->
 
 ## Comments
