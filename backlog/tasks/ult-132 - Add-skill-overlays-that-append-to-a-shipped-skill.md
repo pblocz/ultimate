@@ -4,7 +4,7 @@ title: Add skill overlays that append to a shipped skill
 status: In progress
 assignee: []
 created_date: '2026-12-14T20:21:24Z'
-updated_date: '2026-12-16T01:39:58Z'
+updated_date: '2026-12-16T01:40:26Z'
 labels:
   - skills
   - agents
@@ -308,6 +308,29 @@ Landing audit #260060 checked 07faffb: passed.
 - Criterion 12: met. Commit 07faffb59 records the passing run of extensions/info/test/web/sections.test.ts, which holds `shows the overlay count on a skill row` and finds `extension · overlays one</span>` and `project · overlays 2</span>`.
 - Criterion 13: met. I read the diffs of docs/settings.md, docs/extensions/places.md, docs/extensions/server.md, docs/running.md, extensions/prompt/README.md and extensions/info/README.md at 07faffb59. Each states the parts that apply to it, including the old skill replacement sentence now naming the overlay exception.
 - Criterion 14: met. The Review sections for #258723 cover 55092f8b..ab1ad3bba, ab1ad3bba..d79782d5d and d79782d5d..07faffb59, ending at the submitted tip. Every P0 to P2 finding has a result fixed in d79782d5d or 07faffb59, both in the range.
+
+---
+
+author: landing-audit
+created: 2026-12-16T01:40:26Z
+
+---
+
+Landing audit #260060 checked 135d57e: passed.
+- Criterion 1: met. Audit #260060 checked commit 07faffb. I compared the diff 07faffb...135d57e8: it changes only table whitespace in docs/running.md, not the skills test or code that criterion 1 rests on.
+- Criterion 2: met. Audit #260060 checked commit 07faffb. The only later commit 135d57e8 reformats docs/running.md, so the passing prepend test result that criterion 2 rests on is unchanged.
+- Criterion 3: met. Audit #260060 checked commit 07faffb. The diff 07faffb...135d57e8 does not touch server/skills.ts or test/skills.test.ts, so the layer-order test result that criterion 3 rests on is unchanged.
+- Criterion 4: met. Audit #260060 checked commit 07faffb. The diff 07faffb...135d57e8 does not touch the supporting-file test or its code, so the result that criterion 4 rests on is unchanged.
+- Criterion 5: met. Audit #260060 checked commit 07faffb. The diff 07faffb...135d57e8 does not touch the change-detection tests or the merge code, so the result that criterion 5 rests on is unchanged.
+- Criterion 6: met. Audit #260060 checked commit 07faffb. The diff 07faffb...135d57e8 changes no code or test, so the marker-warning test result that criterion 6 rests on is unchanged.
+- Criterion 7: met. Audit #260060 checked commit 07faffb. The diff 07faffb...135d57e8 changes no code or test, so the orphan-warning test result that criterion 7 rests on is unchanged.
+- Criterion 8: met. Audit #260060 checked commit 07faffb. The diff 07faffb...135d57e8 changes no code or test, so the scope-override test result that criterion 8 rests on is unchanged.
+- Criterion 9: met. Audit #260060 checked commit 07faffb. The diff 07faffb...135d57e8 changes no code or test, so the /skill:name expansion result that criterion 9 rests on is unchanged.
+- Criterion 10: met. Audit #260060 checked commit 07faffb. The diff 07faffb...135d57e8 changes no code or test, so the trust and alwaysBody test result that criterion 10 rests on is unchanged.
+- Criterion 11: met. Audit #260060 checked commit 07faffb. The diff 07faffb...135d57e8 changes no code or test, so the skill-row test result that criterion 11 rests on is unchanged.
+- Criterion 12: met. Audit #260060 checked commit 07faffb. The diff 07faffb...135d57e8 changes no code or test, so the Info overlay count test result that criterion 12 rests on is unchanged.
+- Criterion 13: met. Audit #260060 checked commit 07faffb. I compared the diff 07faffb...135d57e8: the docs/running.md change only pads the table cells, and its words, including the Runtime home row, stay the same.
+- Criterion 14: met. The new `Review follow-up, #258723, range 07faffb59..135d57e8e: APPROVED` section covers the commit added since audit #260060, so the ranges end at the tip 135d57e8e and every P0 to P2 finding has a result fixed in the branch range.
 
 ---
 <!-- COMMENTS:END -->
