@@ -1,10 +1,10 @@
 ---
 id: ULT-98
 title: Add a flag that disables the git commit trailers
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-12T13:53:01Z'
-updated_date: '2026-12-16T22:19:09Z'
+updated_date: '2026-12-16T22:24:06Z'
 labels:
   - project-git
 milestone: m-1
@@ -25,13 +25,13 @@ The user's words: "add a task to create a flag that disabled the trailers, the g
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 With `commitTrailers` set to `false`, a `bash` call installs no hook that adds the `Ultimate-Conversation` trailer, and its commit-log hooks stay installed. Check: one fast test in `extensions/project-git/`: prepare a call with the flag off; the prepared environment holds no `prepare-commit-msg` hook command with `Ultimate-Conversation`, and still holds the `post-commit` hook command that logs the commit.
-- [ ] #2 With `commitTrailers` absent, a `bash` call installs the hook that writes `Ultimate-Conversation: <conversation id>`. Check: the same fast test in `extensions/project-git/` prepares a call with the setting absent and with it `false`; the `prepare-commit-msg` hook that writes `Ultimate-Conversation: <conversation id>` is present only when the setting is absent.
-- [ ] #3 With `commitTrailers` set to `false`, the lander's two merge commit messages carry no `Ultimate-Conversation` trailer: the merge on the target and the merge with a moved target. Check: one fast test in `extensions/workspaces/`: the lander's merge messages for a landing have no trailer with the flag off.
-- [ ] #4 With `commitTrailers` absent, a landing merge commit message keeps the `Ultimate-Conversation` trailer. Check: the existing fast test in `extensions/workspaces/` that expects `Merge main into <tip>\n\nUltimate-Conversation: 7` passes unchanged.
-- [ ] #5 The setting resolves from `~/.ultimate/settings.json` and the trusted project's `.ultimate/settings.json` through `host.projectSettings()`, with the project value over the user value, on when neither sets it, and each read sees a changed file. Check: one fast test in `test/` over the shared reader with real settings files and the real `projectSettings` read: user `false` with no project value gives off; project `true` over user `false` gives on; project `false` over user `true` gives off; an untrusted project's value is ignored; no value gives on; a value that is not a boolean counts as unset in its layer, falls through to the other, and reports one notice; a rewritten settings file gives its new value on the next read.
-- [ ] #6 The documentation explains the setting and its result: `docs/settings.md` names `commitTrailers`, says it is on unless `false`, and says the trusted project's value overrides the user's; `extensions/project-git/README.md` names `commitTrailers` and says `false` removes the trailer from bash commits and lander merges while the commit events, the Git chip and the Git panel stay; `extensions/source-git/README.md` says the landings view names the common lander merge by its `from #N into` subject and lists a target-moved merge as its own row when the trailer is off; `extensions/source-git/landings.ts` says the same in its comment; `extensions/coding-tools/README.md` says a provider's prepare step may be asynchronous; `AGENTS.md` names `commitTrailers` where it says commits carry the trailer. Check: observation of those statements in the six files.
-- [ ] #7 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 With `commitTrailers` set to `false`, a `bash` call installs no hook that adds the `Ultimate-Conversation` trailer, and its commit-log hooks stay installed. Check: one fast test in `extensions/project-git/`: prepare a call with the flag off; the prepared environment holds no `prepare-commit-msg` hook command with `Ultimate-Conversation`, and still holds the `post-commit` hook command that logs the commit.
+- [x] #2 With `commitTrailers` absent, a `bash` call installs the hook that writes `Ultimate-Conversation: <conversation id>`. Check: the same fast test in `extensions/project-git/` prepares a call with the setting absent and with it `false`; the `prepare-commit-msg` hook that writes `Ultimate-Conversation: <conversation id>` is present only when the setting is absent.
+- [x] #3 With `commitTrailers` set to `false`, the lander's two merge commit messages carry no `Ultimate-Conversation` trailer: the merge on the target and the merge with a moved target. Check: one fast test in `extensions/workspaces/`: the lander's merge messages for a landing have no trailer with the flag off.
+- [x] #4 With `commitTrailers` absent, a landing merge commit message keeps the `Ultimate-Conversation` trailer. Check: the existing fast test in `extensions/workspaces/` that expects `Merge main into <tip>\n\nUltimate-Conversation: 7` passes unchanged.
+- [x] #5 The setting resolves from `~/.ultimate/settings.json` and the trusted project's `.ultimate/settings.json` through `host.projectSettings()`, with the project value over the user value, on when neither sets it, and each read sees a changed file. Check: one fast test in `test/` over the shared reader with real settings files and the real `projectSettings` read: user `false` with no project value gives off; project `true` over user `false` gives on; project `false` over user `true` gives off; an untrusted project's value is ignored; no value gives on; a value that is not a boolean counts as unset in its layer, falls through to the other, and reports one notice; a rewritten settings file gives its new value on the next read.
+- [x] #6 The documentation explains the setting and its result: `docs/settings.md` names `commitTrailers`, says it is on unless `false`, and says the trusted project's value overrides the user's; `extensions/project-git/README.md` names `commitTrailers` and says `false` removes the trailer from bash commits and lander merges while the commit events, the Git chip and the Git panel stay; `extensions/source-git/README.md` says the landings view names the common lander merge by its `from #N into` subject and lists a target-moved merge as its own row when the trailer is off; `extensions/source-git/landings.ts` says the same in its comment; `extensions/coding-tools/README.md` says a provider's prepare step may be asynchronous; `AGENTS.md` names `commitTrailers` where it says commits carry the trailer. Check: observation of those statements in the six files.
+- [x] #7 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -227,3 +227,11 @@ Landing audit #267297 checked bcd16f2: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 356250b4a0c2208539858d00b9fa000657cedf81 on ulti-agent-main (#24069), 4 commits.
+
+The branch adds the `commitTrailers` setting, read by the shared reader in `lib/commit-trailers.ts`. With the setting off, the bash hook adds no `Ultimate-Conversation` trailer and the two lander merge messages omit it. The fast tests prove criteria 1 to 5, the six named files hold the statements of criterion 6, and the code review covers the new tip bcd16f2f0 for criterion 7. The new commit changes formatting only, and the changed files stay inside the areas of the Files list. The landing and the push have not happened yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
