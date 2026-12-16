@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import { removeTemps, temp } from '@ultimate/test/helpers.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
-import projectsExtension, { actions, list } from '@ultimate/ext/projects/server.ts'
+import projectsExtension, { actions, list, pollActions } from '@ultimate/ext/projects/server.ts'
 
 type Listed = { name: string; current: boolean; running?: { pid: number; url: string } }
 
@@ -149,4 +149,8 @@ it('shares the pin between the instances on one machine, and refuses a pin that 
 
 it('installs under its folder name', () => {
   expect(projectsExtension()).toMatchObject({ name: 'projects' })
+})
+
+it('marks both actions as polls, so the trace counts the rail’s reads instead of writing each', () => {
+  expect(pollActions.toSorted()).toEqual(Object.keys(actions).toSorted())
 })

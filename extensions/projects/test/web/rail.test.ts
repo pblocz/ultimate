@@ -175,6 +175,14 @@ it('stays collapsed until the shared pin is read', () => {
   expect(render()).not.toContain('data-wide')
 })
 
+it('keeps the pinned rail beside the app, and the collapsed one over it', () => {
+  // The outer box takes the rail's width in the layout: 272 px pinned, the 56 px column otherwise.
+  const outer = () => /^<div class="([^"]*)"/.exec(render())?.[1].split(' ')
+  expect(outer()).toEqual(['relative', 'shrink-0', 'w-14'])
+  shell.pin = { pinned: true }
+  expect(outer()).toEqual(['relative', 'shrink-0', 'w-68'])
+})
+
 it('polls every 4 s only while the tab is visible', () => {
   render()
   // A failed poll stays quiet: the rail keeps its last answer.
