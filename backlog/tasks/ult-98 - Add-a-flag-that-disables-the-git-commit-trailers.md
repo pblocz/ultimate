@@ -4,7 +4,7 @@ title: Add a flag that disables the git commit trailers
 status: In progress
 assignee: []
 created_date: '2026-12-12T13:53:01Z'
-updated_date: '2026-12-16T21:58:58Z'
+updated_date: '2026-12-16T22:13:56Z'
 labels:
   - project-git
 milestone: m-1
@@ -155,4 +155,22 @@ Refinement review report (from the refinement-review subagent, on the approved d
 Documentation check: docs/settings.md, extensions/project-git/README.md, extensions/source-git/README.md, extensions/source-git/landings.ts, extensions/coding-tools/README.md and AGENTS.md are in the Files list with criterion 6. None can be true before the implementation, so the refinement branch lands no document.
 
 Milestone: m-1 "Decoupling coding and Git workflows" added with the user's approval on the approval card. No dependency change. No follow-up task.
+
+Implementation in commit 0abe6f5a9 (range 0c7c64eb..0abe6f5a9).
+
+Acceptance criteria evidence:
+1. Pass: extensions/project-git/test/bash.test.ts "installs the trailer hook only while commitTrailers is on, and keeps the commit-log hooks" prepares a call through trackBashCommits with settings {commitTrailers:false}. It asserts no prepare-commit-msg event and no command containing Ultimate-Conversation, and that post-commit still contains ULTIMATE_COMMIT_LOG with the other commit-log hooks. Failing before the change on base 0c7c64e: "expected true to be false"; passing after.
+2. Pass: the same test prepares with the setting absent and with it false. The prepare-commit-msg command "git interpret-trailers --in-place --if-exists doNothing --trailer \"Ultimate-Conversation: 7\" \"$1\" #" is present only when absent; the hook list has post-applypatch, post-commit, post-merge, post-rewrite in both.
+3. Pass: extensions/workspaces/test/lander.test.ts "writes no Ultimate-Conversation trailer on the lander merges when commitTrailers is off" runs the lander land phase with host.projectSettings {commitTrailers:false} and a target that moved after the branch fork and again during checks (queue off). It asserts main is "Merge main into <tip7>" and main^1 is "Merge <tip7> from #7 into main", with no trailer; it also asserts landingMergeMessage and arrivedMergeMessage keep the trailer with the setting on. Failing before the change: the old lander wrote "Merge main into <tip7>\n\nUltimate-Conversation: 7"; passing after.
+4. Pass: the unchanged test "lands on a moved target with the queue off, without a new attempt" expecting "Merge main into <tip7>\n\nUltimate-Conversation: 7" passed on base 0c7c64e (18 tests) and after the change (19 tests).
+5. Pass: test/commit-trailers.test.ts "resolves commitTrailers from the user and the trusted project settings and rereads changed files" uses real settings files, the real projectSettings read and ProjectTrustStore. It asserts on with no value and an invalid file; user false off; untrusted project false ignored over user true; trusted project false over user true off; project true over user false on; invalid project value falls through to user false with one notice; a rewritten project file gives false then true; an invalid user value falls through to on with one notice; the resource key is commitTrailers.reported. Result passed.
+6. Observed in the six files: docs/settings.md names commitTrailers, on unless false, trusted project over user, not-boolean ignored in its layer with one notice, commit events/chip/panel stay, read per call and landing; extensions/project-git/README.md names commitTrailers and says false removes the trailer from bash commits and lander merges while commit events, Git state chip and Git panel stay; extensions/source-git/README.md and extensions/source-git/landings.ts say the landings view names the common lander merge by its from #N into subject and lists a target-moved merge as its own row with the trailer off; extensions/coding-tools/README.md says the prepare step may be asynchronous; AGENTS.md names commitTrailers where it says commits carry the trailer.
+7. Pending code review.
+
+Checks:
+- Failing run before change: pnpm test --run test/commit-trailers.test.ts extensions/project-git/test/bash.test.ts extensions/workspaces/test/lander.test.ts: commit-trailers failed to load (missing ../lib/commit-trailers.ts); bash test failed "expected true to be false"; lander test failed with the trailer present.
+- Passing run: same command, 3 files / 21 tests passed; pnpm test --run extensions/project-git/ extensions/workspaces/ test/commit-trailers.test.ts passed 31 files / 182 tests; pnpm exec vp check --no-fmt on the changed paths passed.
+- Mutation: stryker on the changed line ranges with test/commit-trailers.test.ts, extensions/project-git/test/bash.test.ts, extensions/workspaces/test/lander.test.ts: final 41 killed, 0 survived, 0 no coverage, 0 timeout (100%); first run had 2 survivors in lib/commit-trailers.ts, fixed in the tests. Ignored static mutant lib/commit-trailers.ts:5 (StringLiteral 'commitTrailers') covered by test/commit-trailers.test.ts.
+
+Drift: none.
 <!-- SECTION:NOTES:END -->
