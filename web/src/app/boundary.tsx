@@ -361,6 +361,7 @@ export function Slot({
   separator,
   phone,
   errors,
+  layout,
 }: {
   name: SlotName
   variant?: 'inline' | 'block'
@@ -369,8 +370,10 @@ export function Slot({
   phone?: boolean
   /** Where failed items show, for a slot outside the sized shell; see `ExtensionBoundary`. */
   errors?: HTMLElement | null
+  /** Orders contributions with ids first by layout priority, then the others by their own `order`. */
+  layout?: Readonly<Record<string, number>>
 }) {
-  const items = slotItems(useExtensions(), name).filter(
+  const items = slotItems(useExtensions(), name, layout).filter(
     (item) => phone === undefined || item.phone === phone,
   )
   return items.map(({ key, extension, version, component: Item }, index) => (

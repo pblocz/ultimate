@@ -1,27 +1,9 @@
+/** A conversation row's state mark; the state comes from `@ultimate/lib/message-state.ts`. */
 import { CircleCheckIcon, CircleHelpIcon, CircleXIcon, PauseIcon } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/sdk'
-import { stateTone } from './data.tsx'
-import type { ConversationState } from './data.tsx'
-
-/**
- * What a row's mark and state word say for each settled state; `working` and `idle` show no icon. The tone is
- * `stateTone`'s.
- */
-export const settledState = {
-  waits: { label: 'Waits on you', word: 'Waits on you' },
-  awaiting: { label: 'Awaiting @ultimate', word: 'Awaiting @ultimate' },
-  done: { label: 'Done: its answer went to its parent', word: 'Done' },
-  failed: { label: 'Its latest run failed', word: 'Failed' },
-  paused: { label: 'Paused: its run continues on Play', word: 'Paused' },
-} as const
-
-/** A state its row's mark shows an icon for. */
-export type SettledState = keyof typeof settledState
-
-/** Whether `state` is one a row's mark shows an icon for. */
-export const isSettledState = (state: ConversationState): state is SettledState =>
-  state in settledState
+import { isSettledState, settledState, stateTone } from '@ultimate/lib/message-state.ts'
+import type { ConversationState } from '@ultimate/lib/message-state.ts'
 
 /**
  * A row's leading mark: working (pulsing), a settled state's icon, an unseen answer (solid), or an empty slot that
@@ -32,7 +14,7 @@ export function StateMark({
   working,
   unseen,
   state,
-  unseenTone = 'brand',
+  unseenTone,
 }: {
   working?: 'self' | 'subagents'
   unseen: boolean

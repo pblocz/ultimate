@@ -185,25 +185,24 @@ for the two question events: `messages` calls it with each message it admits, ex
 
 ## UI
 
-`lineage` owns the browser project tree and Branch mode. Its web facet registers the `sidebar` slot at order 100
-(`sidebar.tsx`), the `composer.toolbar` folder picker at order -1 (`branchmode.tsx`) and the `Seen` overlay. It
-provides `ultimate.composerModes`, the model target point (`models.target`) and `sidebar.unlisted` for conversation 1.
+`lineage` owns the branch rows, In flight, the Earlier and Concluded lists and Branch mode. Its web facet registers
+two sidebar contributions (`sidebar.tsx`): `lineage.in-flight` in `sidebar.main` and `lineage.history` in
+`sidebar.footer`. It also registers the `composer.toolbar` folder picker at order -1 (`branchmode.tsx`). It provides
+`ultimate.composerModes` and the model target point (`models.target`).
 
-The tree draws the project bar, the Agents group shell and other standing-agent rows, In flight, subagent rows,
-Earlier and Concluded, the summary line and `Seen`. It declares three web points:
+In flight lists the open branches, with their subagent rows and `conversations.under-row` rows below each. Earlier and
+Concluded list every other top-level conversation that no section claims through `conversations.listed`, except
+conversation 1; a branch shows in In flight while open, else in Earlier or Concluded, and never nests under the
+@ultimate or a standing agent row. It declares the web point:
 
-- `lineage.ultimate-row`: @ultimate's row; `supercoordinator` fills it. The tree keeps drawing the
-  `sidebar.under-ultimate` rows below it, also when `supercoordinator` is disabled.
-- `lineage.lander-row`: a lander's row and its Landed fold; `workspaces` fills it. Without a provider the tree draws
-  the generic standing row for a lander.
 - `lineage.branch-row`: the worktree state of branch rows: the isolate badge, the commits and edits line, the
   `submitted` and `landing` state, the pending check, and the Workspace details and Review changes items;
   `workspaces` fills it. Without a provider branches show no worktree state.
 
-The project bar shows a brain with the memory count from the `lineage.memory` document that opens the Memory
-surface; it is absent while `memory` is disabled. The user talks to @ultimate in its own conversation (its row in the
-project tree; on phones, the top-bar button); it reads the project memory and starts branches. A branch's
-header and System lanes label it `branch · coordinator`. There is no manual creation page.
+The sidebar title row belongs to `sidebar` and its memory button belongs to `memory` (`memory.button`). The user
+talks to @ultimate in its own conversation (its row in the sidebar header, contributed by `supercoordinator`; on
+phones, the top-bar button); it reads the project memory and starts branches. A branch's header and System lanes label
+it `branch · coordinator`. There is no manual creation page.
 
 The conversation that a branch forked from shows the start as a quiet divider, `Branched → #<branch>`, which opens
 the branch. It renders the `lineage.branched` entry and is never a model message. Received notes and finished

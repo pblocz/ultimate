@@ -19,7 +19,8 @@ import {
   useUltimate,
 } from '@/sdk'
 import { SYSTEM_TAB_KEY, SystemTab } from './ui.tsx'
-import { MessagesDoc, conversationState, emptyMessages } from '@ultimate/ext/messages/ui.tsx'
+import { conversationState } from '@ultimate/ext/conversations/ui.tsx'
+import { MessagesDoc, emptyMessages } from '@ultimate/ext/messages/ui.tsx'
 import { useOverview } from '@ultimate/ext/conversations/ui.tsx'
 import { useDefaultConversation } from '@ultimate/ext/subagents/ui.tsx'
 import { LaneTree } from './hierarchy.tsx'

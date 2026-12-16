@@ -147,7 +147,7 @@ export default defineWebExtension({
   tools: { automation: AutomationCall },
   slots: {
     'statusline.right': [{ component: Chip, order: -2 }],
-    'sidebar.top': [{ component: AutomationsSection, order: -20 }],
+    'sidebar.main': [{ id: 'automations.section', component: AutomationsSection }],
   },
   entries: { 'automations.fired': AutomationEntry },
   panels: [

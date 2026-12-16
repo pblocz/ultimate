@@ -119,7 +119,7 @@ One file each in `docs/extensions/`:
 - [core-tier](../docs/extensions/core-tier.md): the always-on core tier, its layers, one-way dependencies,
   `pnpm deps`.
 - [coding workflow](coding-workflow/README.md): the optional coding agents, skills, and prompt rules.
-- [lineage](lineage/README.md): branches, notes, the project tree and Branch mode.
+- [lineage](lineage/README.md): branches, notes, In flight, the Earlier and Concluded lists and Branch mode.
 - [memory](memory/README.md): the project memory, recall, the memory tools and the Memory surface.
 - [workspaces](workspaces/README.md): Git checkouts, the lander, the lander row and the landing mark.
 - [supercoordinator](supercoordinator/README.md): the standing coordinator, its row and `messages.workflow`.

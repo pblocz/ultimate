@@ -32,6 +32,7 @@ import { ConversationRef } from '@ultimate/ext/conversations/ui.tsx'
 import { ForgetAction, MemoryDoc, RecallDoc } from './refs.ts'
 import type { MemoryItem } from './refs.ts'
 import { MEMORY_FOCUS, MEMORY_SURFACE, MemoryChip, MemoryHeader } from './ui.tsx'
+import { MemoryButton } from './button.tsx'
 import { RECALL_ENTRY } from './types.ts'
 import type { Recalled } from './types.ts'
 import { MemoryCall, RememberCall } from './calls.tsx'
@@ -345,6 +346,9 @@ function Chips({ recalled, animate }: { recalled: Recalled; animate: boolean }) 
 
 export default defineWebExtension({
   tools: { memory: MemoryCall, remember: RememberCall },
+  slots: {
+    'sidebar.title.actions': [{ id: 'memory.button', component: MemoryButton }],
+  },
   // The bubble shows what was recalled; the entry carries the memories for the model.
   entries: { [RECALL_ENTRY]: () => null },
   userBubble: [RecallBubble],

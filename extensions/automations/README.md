@@ -130,6 +130,6 @@ A wake fire also delivers `automations.fired` `{id, name, text}` to each target 
 ## UI
 
 - **Automations tab** (right panel, after Activity; palette "Automations…"): every automation, worst first, with its trigger, condition and action in words, a state line, an enable switch, Run now, `…` with Edit and Delete, and its runs. A row whose kind is not registered says so and offers no Run now.
-- **Sidebar** (`sidebar.top`): up to five active automations, hidden when none; **status-line chip**: the active count in the worst colour. Both open the panel.
+- **Sidebar** (`automations.section` in `sidebar.main`): up to five active automations, hidden when none; **status-line chip**: the active count in the worst colour. Both open the panel.
 - **Transcript**: the `automation` call and the `automations.fired` input render as folding cards.
 - **Dialog**: New asks for a name, a trigger kind, an optional condition and an action kind. It draws each kind's fields from the registered contract, suggests the schedule presets, and previews the next fire times.

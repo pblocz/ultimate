@@ -1,14 +1,16 @@
 /**
- * The top-level conversations the sidebar lists as rows, roots or branches. `unlisted` are the ones another extension
- * shows elsewhere (the `sidebar.unlisted` point): a thread is a conversation forked at a message of another one, so it
- * never shows in In flight, Earlier or Concluded; the `threads` extension nests it under its source's row instead, and
- * shows the stored side chats of an earlier design nowhere. Browser-safe.
+ * The top-level conversations lineage's fallback lists can show: every top-level conversation no section claims
+ * (`conversations.listed`), and never conversation 1, the project's keeper, whose title row stands for it. Browser-safe.
  */
+import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
+
 export const topLevelRows = <T extends { id: number; parentConversationId?: number }>(
   conversations: readonly T[],
-  unlisted: ReadonlySet<number>,
+  claimed: ReadonlySet<number>,
 ) =>
   conversations.filter(
     (conversation) =>
-      conversation.parentConversationId === undefined && !unlisted.has(conversation.id),
+      conversation.parentConversationId === undefined &&
+      conversation.id !== ROOT_CONVERSATION_ID &&
+      !claimed.has(conversation.id),
   )

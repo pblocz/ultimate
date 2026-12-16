@@ -1,6 +1,6 @@
 /**
- * What `lineage` contributes as a web facet: the project tree in the sidebar, Branch mode and its folder picker, the
- * seen overlay, and the points other extensions' browser code reads. `coding-workflow` contributes no web facet.
+ * What `lineage` contributes as a web facet: the In flight and Earlier/Concluded sidebar contributions, Branch mode
+ * and its folder picker. `coding-workflow` contributes no web facet, and lineage registers no removed sidebar point.
  */
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -8,8 +8,8 @@ import { expect, it, vi } from 'vitest'
 
 const components = vi.hoisted(() => ({
   BranchFolderPicker: () => null,
-  Conversations: () => null,
-  Seen: () => null,
+  HistoryContribution: () => null,
+  InFlightContribution: () => null,
   useBranchMode: () => undefined,
   useBranchTarget: () => undefined,
 }))
@@ -43,15 +43,14 @@ vi.mock('@/components/ui/tooltip', () => ({
 }))
 vi.mock('@ultimate/ext/conversations/ui.tsx', () => ({ ConversationRef: () => null }))
 vi.mock('@ultimate/ext/models/ui.tsx', () => ({ ModelTargetPoint: { point: 'models.target' } }))
-vi.mock('@ultimate/ext/sidebar/ui.tsx', () => ({ Unlisted: { point: 'sidebar.unlisted' } }))
 vi.mock('../../branchmode.tsx', () => ({
   BranchFolderPicker: components.BranchFolderPicker,
   useBranchMode: components.useBranchMode,
   useBranchTarget: components.useBranchTarget,
 }))
 vi.mock('../../sidebar.tsx', () => ({
-  Conversations: components.Conversations,
-  Seen: components.Seen,
+  HistoryContribution: components.HistoryContribution,
+  InFlightContribution: components.InFlightContribution,
 }))
 vi.mock('../../refs.ts', () => ({
   ForgetAction: { extension: 'lineage', name: 'forget' },
@@ -65,27 +64,44 @@ vi.mock('../../ui.tsx', () => ({
 }))
 
 type Facet = {
-  slots: Record<string, { component: unknown; order?: number }[]>
+  slots: Record<string, { component: unknown; order?: number; id?: string }[]>
   provides: { point: string; use: unknown }[]
   tools: Record<string, unknown>
 }
 
-it('registers the project tree, Branch mode and the composer folder picker, and provides their points', async () => {
+it('registers the in-flight and history sections and the composer folder picker, and provides its points', async () => {
   const facet = (await import('../../web.tsx')).default as unknown as Facet
-  expect(facet.slots.sidebar).toEqual([{ component: components.Conversations, order: 100 }])
+  expect(facet.slots['sidebar.main']).toEqual([
+    { id: 'lineage.in-flight', component: components.InFlightContribution },
+  ])
+  expect(facet.slots['sidebar.footer']).toEqual([
+    { id: 'lineage.history', component: components.HistoryContribution },
+  ])
   expect(facet.slots['composer.toolbar']).toEqual([
     { component: components.BranchFolderPicker, order: -1 },
   ])
-  expect(facet.slots.overlay).toEqual([components.Seen])
-  expect(facet.provides.map(({ point }) => point)).toEqual(
-    expect.arrayContaining(['ultimate.composerModes', 'models.target', 'sidebar.unlisted']),
-  )
+  const removed = [
+    'sidebar',
+    'sidebar.top',
+    'sidebar.unlisted',
+    'sidebar.under-source',
+    'sidebar.under-ultimate',
+    'lineage.ultimate-row',
+    'lineage.lander-row',
+  ]
+  for (const name of removed) {
+    expect(Object.keys(facet.slots)).not.toContain(name)
+    expect(facet.provides.map((item) => item.point)).not.toContain(name)
+  }
+  const points = facet.provides.map(({ point }) => point)
+  expect(points).toEqual(expect.arrayContaining(['ultimate.composerModes', 'models.target']))
+  expect(points).not.toContain('sidebar.unlisted')
+  expect(points).not.toContain('lineage.ultimate-row')
+  expect(points).not.toContain('lineage.lander-row')
   const provider = (point: string) => facet.provides.find((entry) => entry.point === point)?.use
   expect(provider('ultimate.composerModes')).toBe(components.useBranchMode)
   expect(provider('models.target')).toBe(components.useBranchTarget)
   expect(facet.tools).toBeUndefined()
-  // Conversation 1 is the project's keeper: the project bar stands for it, so no list shows it.
-  expect([...(provider('sidebar.unlisted') as () => ReadonlySet<number>)()]).toEqual([1])
 })
 
 it('has no web facet in coding-workflow', () => {

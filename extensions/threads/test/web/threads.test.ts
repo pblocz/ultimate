@@ -218,7 +218,7 @@ const Line = threads.entries!['pi.assistant'] as unknown as Props<{
 }>
 const Action = threads.messageActions![0] as unknown as Props<{ entry: EntryRecord }>
 const threadMode = threads.provides!.find((item) => item.point === ComposerModes.point)!
-const rows = threads.provides!.find((item) => item.point === 'sidebar.under-source')!
+const rows = threads.provides!.find((item) => item.point === 'conversations.under-row')!
 
 /** The mode the threads facet offers the composer of `conversation`. */
 const modeOf = (conversation: number | undefined) => {
@@ -440,7 +440,11 @@ it('draws an open thread under a branch in the In flight list', () => {
   expect(html).not.toContain('data-in-flight="90"')
 })
 
-it('draws an open thread as a row under its source and drops it when it is concluded', async () => {
+it('provides conversations.under-row and draws an open thread as a row under its source, dropping it when concluded', async () => {
+  expect(threads.provides!.some((item) => item.point === 'conversations.under-row')).toBe(true)
+  expect(threads.provides!.some((item) => item.point === 'conversations.listed')).toBe(true)
+  expect(threads.provides!.some((item) => item.point === 'sidebar.under-source')).toBe(false)
+  expect(threads.provides!.some((item) => item.point === 'sidebar.unlisted')).toBe(false)
   state([chat(source), threadOf(thread, 40)])
   const open = rowsOf(source)
   expect(open).toContain(`data-thread-row="${thread}"`)
