@@ -699,12 +699,19 @@ describe('web extension registry', () => {
         name: 'phone',
         loading: false,
         version: 1,
-        extension: { slots: { 'statusline.right': [{ component: component('p'), phone: true }] } },
+        extension: {
+          slots: {
+            'statusline.right': [
+              { component: component('p'), phone: true },
+              { component: component('q') },
+            ],
+          },
+        },
       },
     ] as unknown as Parameters<typeof slotItems>[0]
     expect(slotItems(records, 'sidebar.header')).toEqual([])
     const items = slotItems(records, 'statusline.right')
-    expect(items.map((item) => item.phone)).toEqual([true])
+    expect(items.map((item) => item.phone)).toEqual([true, false])
     expect(provisionsOf(records, 'x')).toEqual([])
     expect(provisionOf(records, 'x')).toBeUndefined()
   })
