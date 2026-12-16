@@ -4,6 +4,7 @@ title: Continue from refinement into implementation in one branch for small task
 status: To refine
 assignee: []
 created_date: '2026-12-16T00:23:25Z'
+updated_date: '2026-12-16T00:34:52Z'
 labels:
   - ledger
   - workflow
@@ -25,3 +26,9 @@ User's words: "Right now we have the refinement and implementation as completely
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #255778. User decision (answer to "How should the user choose to continue in the same branch?"): the third option on the approval card is always shown, with no size check and no code logic. No check that the caller is the refinement branch of the task: the context tells that. The click does two things only: it moves the task directly to `In progress` (it skips `To implement`) and it sets `BranchSettingsDoc.task` of the branch to kind `implementation`. After that the branch follows the normal coding workflow. This replaces my draft proposal of a size check and a caller check.
+<!-- SECTION:NOTES:END -->
