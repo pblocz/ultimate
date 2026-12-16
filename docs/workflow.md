@@ -17,16 +17,16 @@ The specifics are yours. Put them in the `AGENTS.md` of your project, or in a us
 
 Each row is a rule that the workflow states without a command. Your `AGENTS.md` gives the value.
 
-| The workflow says | Your `AGENTS.md` names |
-| --- | --- |
-| Run the targeted checks for the paths you changed. | The check command, and the command that runs the tests for one folder or file. |
-| Follow the project's testing policy. | The page that holds the policy, and the suites that your landing checks run. |
-| Mutate the changed lines and name their tests. | The mutation command, the option for ranges and for the test list, and the command that prints the changed line ranges. |
-| Ignore static mutants. | The configuration setting or flag that does it. |
-| Keep the report folder and the incremental file. | Their paths, and when a run needs no recorded result. |
-| Triage each survivor by its status. | The page that explains the statuses. |
-| Record the mutation run, or `Mutation: not run, no repository command`. | Whether the project has a mutation command. |
-| Get a review before submit. | Nothing, if you use the `reviewer` agent as shipped. |
+| The workflow says                                                       | Your `AGENTS.md` names                                                                                                  |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Run the targeted checks for the paths you changed.                      | The check command, and the command that runs the tests for one folder or file.                                          |
+| Follow the project's testing policy.                                    | The page that holds the policy, and the suites that your landing checks run.                                            |
+| Mutate the changed lines and name their tests.                          | The mutation command, the option for ranges and for the test list, and the command that prints the changed line ranges. |
+| Ignore static mutants.                                                  | The configuration setting or flag that does it.                                                                         |
+| Keep the report folder and the incremental file.                        | Their paths, and when a run needs no recorded result.                                                                   |
+| Triage each survivor by its status.                                     | The page that explains the statuses.                                                                                    |
+| Record the mutation run, or `Mutation: not run, no repository command`. | Whether the project has a mutation command.                                                                             |
+| Get a review before submit.                                             | Nothing, if you use the `reviewer` agent as shipped.                                                                    |
 
 If your project has no mutation command, leave those rows out. The workflow then records `Mutation: not run, no repository command`. If your project has no landing checks, state which gates a branch runs before it reports success.
 
