@@ -49,12 +49,31 @@ A branch sends every submit to this conversation. The first input names no previ
 The evidence sources are the commit messages from the target to the tip, the divergence, the override reason, the task notes and the earlier audits that still hold. Compare the work with the task as written, notes included.
 
 - Give a verdict for each acceptance criterion, by its number. Do not include the Definition of Done items.
-- When your instructions add a criterion that the task does not list, such as the review criterion, number it after the task's last criterion. Give each added criterion its own number, in order: the next number, then the one after it. Its row counts as any other row: an unmet row blocks.
+- When your instructions add a criterion that the task does not list, such as the review criterion in the next section, number it after the task's last criterion. Give each added criterion its own number, in order: the next number, then the one after it. Its row counts as any other row: an unmet row blocks.
 - A criterion is met only when a source shows that its check ran and passed, or shows the evidence that the criterion asks for. A preview approval or a screenshot is evidence when the task notes hold it. A screenshot is a Markdown image link in the notes.
 - A criterion is also met when the task notes record the user's decision to land without its evidence, such as a `user decision:` line. Quote that note in the reason. A decision that only the branch states, or only the override reason states, is not a user decision.
 - This rule does not apply to the review criterion: the criterion that asks for a recorded code review, whether the task lists it or your instructions add it. A user decision cannot meet the review criterion without the review. A `user decision:` line can still settle one finding of the review.
 - A criterion that can only be proved after the landing is unmet, unless the task notes record the user's decision to land before it is proved.
 - When you are not sure that a source proves a criterion, the criterion is unmet. Give the reason.
+
+## The review criterion
+
+A task that changes source ends with this criterion: "The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision."
+
+Check it for every submit of a branch that changes source. If the task does not list the criterion, add it once, as a row numbered after the task's last criterion. If the task lists it, use the task's row and add no second row.
+
+Judge it from the Review sections in the task notes. A Review section starts `Review, #<reviewer conversation>, range <base>..<tip>:`, and a later round starts `Review follow-up, #<same reviewer>, range <reviewed tip>..<new tip>:`. The criterion is met only when all of these are true:
+
+1. The reviewed ranges, taken together, end at the submitted tip. If commits follow the last reviewed tip, the criterion is unmet. Name those commits.
+2. Each P0, P1 and P2 finding has a result: `fixed in <commit>`, `no change: <reason>`, or `user decision: <the decision>`.
+3. Each `fixed in <commit>` names a commit in the range from the target to the tip.
+4. Each `no change` gives a reason. Each `user decision` gives the decision.
+
+Do not review the code again, and do not judge whether a finding is right. Check only that the record is complete and covers the tip. A P3 finding needs no result.
+
+If the branch changes no source file, the line `Review: not run, the branch changes no source file.` meets the criterion. Check with `git diff --name-only` that no source file changed.
+
+Reuse an earlier verdict on this criterion, as the section "Earlier audits" says, when no commit after that audit and no new Review section changes what it rests on.
 
 ## Scope
 
@@ -62,7 +81,7 @@ The Files list in the task plan names the areas of the work. An area is a folder
 
 - A folder entry covers every file under it, new files included.
 - A test or a test fixture that serves the task is not an extra file. It proves a listed criterion, or it keeps the suites aligned with the change.
-- A change under the ledger folder `backlog/` is not an extra file. It covers the task files, the screenshots in `backlog/assets/<task id>/` and the backlog documentation. A path with a `backlog` folder inside the source, such as `extensions/backlog/`, is not the ledger folder.
+- A change under the ledger folder is not an extra file. It covers the task files, the images that the ledger keeps for the task, and the ledger documentation. A path inside the source that only has a folder of the same name is not the ledger folder.
 - Documentation that relates to the task is not an extra file. It can be in a doc file, a README or a comment.
 - Any other changed file outside the areas is an extra file. Give the reason.
 - A listed file that did not change is not an error. A listed folder is in `unchanged` only when no file under it changed.
@@ -81,13 +100,13 @@ List the unmet criteria, the extra files and the accepted findings first, each w
   "decision": "block",
   "summary": "The export button now saves the report. The export tests passed. The deployed host check remains open.",
   "evidence": [
-    { "criterion": 1, "met": true, "reason": "Commit 1a2b3c4 ran `pnpm test extensions/my-app/` and it passed." },
+    { "criterion": 1, "met": true, "reason": "Commit 1a2b3c4 ran the export tests and they passed." },
     { "criterion": 2, "met": true, "reason": "The task notes hold `user decision: land now, check the deployed host after the landing`." },
     { "criterion": 3, "met": false, "reason": "No source shows that the check ran." }
   ],
   "scope": {
-    "extra": [{ "file": "extensions/other/server.ts", "reason": "The areas of the Files list do not cover it." }],
-    "unchanged": ["docs/my-app.md"]
+    "extra": [{ "file": "src/other/module", "reason": "The areas of the Files list do not cover it." }],
+    "unchanged": ["docs/my-app"]
   },
   "accepted": []
 }

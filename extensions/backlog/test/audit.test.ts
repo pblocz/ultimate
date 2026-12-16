@@ -761,16 +761,40 @@ describe('the record of a landing audit', () => {
 })
 
 describe('the refinement review definition', () => {
+  it('reports the four kinds of findings in order, with the evidence and documentation piles', async () => {
+    const definition = await readFile(join(import.meta.dirname, '../agents/refinement-review.md'), 'utf8')
+    expect(definition).toContain('Report four kinds of findings, in this order: Evidence gap, Documentation gap, Gaps and Too much.')
+    const order = ['**Evidence gap.**', '**Documentation gap.**', '**Gaps.**', '**Too much.**'].map((kind) =>
+      definition.indexOf(kind),
+    )
+    expect(order.every((at) => at >= 0)).toBe(true)
+    expect(order).toEqual(order.toSorted((a, b) => a - b))
+    expect(definition).toContain('put it in a pile: `minor` when a sensible implementer can settle it, and `the user`')
+    expect(definition).toContain('Put each one in the `the user` pile, because the user agrees to the text of each document.')
+  })
+
   it('asks for a Files list of areas, and flags single tests, fixtures, screenshots and backlog files', async () => {
     const definition = await readFile(join(import.meta.dirname, '../agents/refinement-review.md'), 'utf8')
     expect(definition).toContain('The Files list names areas: a folder or a file')
     expect(definition).toContain(
-      'a Files list that names single tests, fixtures, screenshots or files under `backlog/`',
+      'a Files list that names single tests, fixtures, screenshots or files in the task ledger',
     )
   })
 })
 
 describe('the landing audit definition', () => {
+  it('judges the review criterion itself: it adds the row once, and a user decision cannot waive the review', async () => {
+    const definition = await readFile(join(import.meta.dirname, '../agents/landing-audit.md'), 'utf8')
+    expect(definition).toContain('## The review criterion')
+    expect(definition).toContain(
+      'If the task does not list the criterion, add it once, as a row numbered after the task\'s last criterion. If the task lists it, use the task\'s row and add no second row.',
+    )
+    expect(definition).toContain('Review follow-up, #<same reviewer>, range <reviewed tip>..<new tip>:')
+    expect(definition).toContain('A user decision cannot meet the review criterion without the review.')
+    expect(definition).toContain('A P3 finding needs no result.')
+    expect(definition).toContain('Review: not run, the branch changes no source file.')
+  })
+
   /** The definition, as the audit conversation reads it: its frontmatter, and its instructions. */
   const read = async () => {
     const definition = await readFile(join(import.meta.dirname, '../agents/landing-audit.md'), 'utf8')
@@ -848,7 +872,7 @@ describe('the landing audit definition', () => {
     expect(definition).toContain('A folder entry covers every file under it, new files included')
     // Three kinds of change need no entry.
     expect(definition).toContain('A test or a test fixture that serves the task is not an extra file')
-    expect(definition).toContain('A change under the ledger folder `backlog/` is not an extra file')
+    expect(definition).toContain('A change under the ledger folder is not an extra file')
     expect(definition).toContain(
       'Documentation that relates to the task is not an extra file. It can be in a doc file, a README or a comment',
     )

@@ -24,8 +24,8 @@
 **Non-goals:**
 - Do not <a change that a reader might expect, and that this task does not make>. <ULT-n owns it, when another task does.>
 
-**Files:** <the repository, when it is not the one that holds the ledger>
-- `<path>`: <what changes there>
+**Files:** <the repository, when it is not the one that holds the ledger. Name areas: the narrowest folder that holds the work, or a file. Do not list tests, fixtures, screenshots or files in the task ledger.>
+- `<folder or file>`: <what changes there>
 
 **Related tasks:** <only when a task matters without an order requirement>
 - ULT-<n> <title>: <why it matters to this work>
@@ -40,6 +40,10 @@
 
 ### Acceptance criteria
 
-One requirement each, about behavior, with a repeatable check. This section goes in the acceptance criteria field, not in the plan.
+One requirement each, about behavior, with the check that proves it. Each check is one fast test that fails without the behavior, a fast regression test that passes after the change (and before it, when the same test runs on the base revision), or the observation of the value that the user sees. This section goes in the acceptance criteria field, not in the plan.
 
-1. <what will be true>. Check: `<command, test or observation>`
+1. <what will be true>. Check: <the one fast test that fails without this behavior, or the observation and the value that shows it>
+
+If the task changes source, add this last criterion, word for word:
+
+n. The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
