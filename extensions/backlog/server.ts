@@ -1097,7 +1097,15 @@ const answer = (result: WriteResult & { link?: string }) => ({
 })
 
 /** What each write action needs, in the words the tool tells the model. */
-const WRITE_ACTIONS = ['create', 'edit', 'close', 'attach', 'detach', 'replace'] as const
+const WRITE_ACTIONS = [
+  'create',
+  'edit',
+  'close',
+  'attach',
+  'detach',
+  'replace',
+  'implement',
+] as const
 
 /** A source for work that runs outside an action: the tool runs its commands itself, with the run's own signal. */
 const toolSource = (host: Host, signal?: AbortSignal): Source => ({
@@ -1117,10 +1125,10 @@ const toolSource = (host: Host, signal?: AbortSignal): Source => ({
 export function backlogTool(host: Host) {
   return defineTool({
     name: 'backlog',
-    description: `Create, edit or close a task in the project's Backlog.md ledger, and attach, detach or replace a task note file. A write commits in the checkout that holds the ledger, so a conversation in a worktree writes the main checkout. Read the ledger with the backlog actions board and task (codemode: ultimate.action('backlog', 'task', 'ULT-1')) and the location action for where it lives. create {title, description?, type?, labels?, priority?, milestone?, parent?, deps?}. edit {id, title?, description?, type?, labels?, priority?, milestone?, parent?, deps?, status?, assignee?, notes?, plan?, acceptanceCriteria?}: labels and deps replace their lists; [] clears a list. A parent edit keeps the task ID. Notes are appended, plan replaces, and acceptanceCriteria are added. close {id, summary, checkAcceptance?, checkDefinitionOfDone?} writes the final summary and moves the task to the last configured status; the acceptance criteria and the definition of done are checked by their 1-based index. attach {id, file, name?} copies a file into the ledger's assets/<task id>/ folder and answers with the link for the task note; replace {id, file, name?} writes over an existing file; detach {id, name} deletes a file. name is one file name and defaults to the source file's name. The commit message says what changed, such as "Ledger: close ULT-10".`,
+    description: `Create, edit or close a task in the project's Backlog.md ledger, and attach, detach or replace a task note file. A write commits in the checkout that holds the ledger, so a conversation in a worktree writes the main checkout. Read the ledger with the backlog actions board and task (codemode: ultimate.action('backlog', 'task', 'ULT-1')) and the location action for where it lives. create {title, description?, type?, labels?, priority?, milestone?, parent?, deps?}. edit {id, title?, description?, type?, labels?, priority?, milestone?, parent?, deps?, status?, assignee?, notes?, plan?, acceptanceCriteria?}: labels and deps replace their lists; [] clears a list. A parent edit keeps the task ID. Notes are appended, plan replaces, and acceptanceCriteria are added. close {id, summary, checkAcceptance?, checkDefinitionOfDone?} writes the final summary and moves the task to the last configured status; the acceptance criteria and the definition of done are checked by their 1-based index. attach {id, file, name?} copies a file into the ledger's assets/<task id>/ folder and answers with the link for the task note; replace {id, file, name?} writes over an existing file; detach {id, name} deletes a file. name is one file name and defaults to the source file's name. implement {id} moves the task to In progress and makes the calling branch the implementation branch of the task, so the landing audit runs and the task closes after landing. The commit message says what changed, such as "Ledger: close ULT-10".`,
     parameters: obj({
       action: strEnum(WRITE_ACTIONS),
-      id: opt(str({ description: 'Task ID, such as ULT-10. Required by edit, close, attach, detach and replace.' })),
+      id: opt(str({ description: 'Task ID, such as ULT-10. Required by edit, close, attach, detach, replace and implement.' })),
       title: opt(str({ description: 'Task title. Required by create.' })),
       description: opt(str({ description: 'Why the task exists, in the requester’s words.' })),
       type: opt(str({ description: 'A configured task type, such as epic.' })),
@@ -1163,7 +1171,7 @@ export function backlogTool(host: Host) {
       ),
     }),
     // Not replay safe (the default): a rerun would write the ledger again.
-    async execute(args, _api, context) {
+    async execute(args, api, context) {
       const source = toolSource(host, context.abortSignal)
       const { action } = args
       if (action === 'create') {
@@ -1190,6 +1198,18 @@ export function backlogTool(host: Host) {
         return answer(result)
       }
       const id = taskId(args.id)
+      if (action === 'implement') {
+        const workflow = await workflowOf(host)
+        const { result, id: task } = await moveToInProgress(source, id, workflow, [
+          workflow.refine,
+          workflow.implement,
+        ])
+        await api.commit(async (tx) => {
+          const settings = await tx.doc(BranchSettingsDoc, api.conversationId)
+          settings.task = { id: task, kind: 'implementation' }
+        }, context)
+        return answer(result)
+      }
       if (action === 'attach' || action === 'detach' || action === 'replace') {
         if (action === 'detach') {
           const name = attachmentName(args.name)
@@ -1268,6 +1288,36 @@ async function activeTask(source: Source, root: string, id: string) {
   const task = await viewTask(source, root, id)
   if (task.archived) throw new Error(`Task ${task.id} is archived.`)
   return task
+}
+
+/**
+ * Move the task to `inProgress` and commit only its file. A task already in progress makes no commit. The task must be
+ * active and its status must be one of `allowed`.
+ */
+async function moveToInProgress(
+  source: Source,
+  id: string,
+  workflow: Workflow,
+  allowed: readonly string[],
+): Promise<{ result: WriteResult; id: string }> {
+  let canonicalId = id
+  const result = await write(source, {
+    run: async (backlog, root) => {
+      const task = await activeTask(source, root, id)
+      canonicalId = task.id
+      if (task.status === workflow.inProgress) return undefined
+      if (!allowed.includes(task.status))
+        throw new Error(`Expected ${allowed.join(' or ')}, but the task has status ${task.status}.`)
+      const path = resolve(dirname(root), task.path)
+      // The write path leaves pre-existing changes out of its commit. Do not edit a file it cannot commit.
+      if ((await changedPaths(source, root, path)).size)
+        throw new Error('The task file has uncommitted changes.')
+      const stdout = await backlog('task', 'edit', canonicalId, '-s', workflow.inProgress)
+      return { stdout, file: path }
+    },
+    subject: () => `Ledger: edit ${canonicalId} - status ${workflow.inProgress}`,
+  })
+  return { result, id: canonicalId }
 }
 
 async function parseBranchTask(source: Source, setting: JsonValue) {
@@ -1445,27 +1495,13 @@ export default function backlogExtension(host: ExtensionHost) {
     if (link?.kind !== 'implementation') return
     const { id } = link
     const source = toolSource(host)
-    const { implement, inProgress } = await workflowOf(host)
+    const workflow = await workflowOf(host)
     try {
-      await write(source, {
-        run: async (backlog, root) => {
-          const task = await activeTask(source, root, id)
-          if (task.status === inProgress) return undefined
-          if (task.status !== implement)
-            throw new Error(`Expected ${implement}, but the task has status ${task.status}.`)
-          const path = resolve(dirname(root), task.path)
-          // The write path leaves pre-existing changes out of its commit. Do not edit a file it cannot commit.
-          if ((await changedPaths(source, root, path)).size)
-            throw new Error('The task file has uncommitted changes.')
-          const stdout = await backlog('task', 'edit', id, '-s', inProgress)
-          return { stdout, file: path }
-        },
-        subject: () => `Ledger: edit ${id} - status ${inProgress}`,
-      })
+      await moveToInProgress(source, id, workflow, [workflow.implement])
     } catch (error) {
       // Advance the event cursor after the notice. Do not retry a failed write.
       host.notice(
-        `Backlog: branch #${branch} could not move task ${id} to ${inProgress}: ${reasonOf(error) || String(error)}`,
+        `Backlog: branch #${branch} could not move task ${id} to ${workflow.inProgress}: ${reasonOf(error) || String(error)}`,
       )
     }
   })
