@@ -4,7 +4,7 @@ title: Port the upstream projects rail to React
 status: In progress
 assignee: []
 created_date: '2026-12-15T15:47:55Z'
-updated_date: '2026-12-16T11:38:33Z'
+updated_date: '2026-12-16T11:47:35Z'
 labels: []
 dependencies: []
 type: feature
@@ -231,4 +231,6 @@ Decisions: none on findings. Open: the user's approval of the `tsconfig.web.json
 Review follow-up, #9323, range 72e3fcaf..c5c91f9f: APPROVED. Earlier findings 1, 2, 3 and 5 fixed; finding 4 closed with the recorded Back check, the cache-restore path accepted as unobservable. No new finding. The reviews cover 9fc5c677..c5c91f9f.
 
 Back check (#7912): on the scratch servers, a real row click from :4791 to :4792, then Back: the page reloaded (`restoredFromCache: false`), no opening bar, no "opening…".
+
+Scope decision of the user (#7912, card 73): approved the `tsconfig.web.json` line `"extensions/projects/links.ts"`, outside the Files list. Rejected: rename `links.ts` to `links.tsx`.
 <!-- SECTION:NOTES:END -->
