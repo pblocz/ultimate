@@ -73,6 +73,7 @@ const { pass } = vi.hoisted(() => ({
 vi.mock('react', async (original) => ({
   ...(await original<typeof import('react')>()),
   useEffect: (effect: EffectCallback) => state.effects.push(effect),
+  // State survives between renders by hook call order, so opening a fold shows its rows on the next render.
   useState: (initial: unknown) => {
     const index = state.hooks.index++
     if (!state.hooks.values.has(index)) state.hooks.values.set(index, initial)
@@ -563,6 +564,8 @@ it('keeps a concluded branch of @ultimate and of a standing agent in Concluded',
   expect(html).toContain('Concluded · 2')
   expect(occurrences(concluded, 'data-conversation="10"')).toBe(1)
   expect(occurrences(concluded, 'data-conversation="11"')).toBe(1)
+  expect(occurrences(html, 'data-conversation="10"')).toBe(1)
+  expect(occurrences(html, 'data-conversation="11"')).toBe(1)
   expect(html).not.toContain('data-branches-of')
 })
 
@@ -606,7 +609,11 @@ it('keeps every open branch in In flight and never nests it under its source row
     results: {},
   }
   const html = render()
-  for (const id of [10, 11, 12, 13]) expect(html).toContain(`data-in-flight="${id}"`)
+  for (const id of [10, 11, 12, 13]) {
+    expect(html).toContain(`data-in-flight="${id}"`)
+    expect(occurrences(html, `data-in-flight="${id}"`)).toBe(1)
+    expect(occurrences(html, `data-conversation="${id}"`)).toBe(0)
+  }
   expect(html).not.toContain('data-branches-of')
   expect(html).not.toContain('Earlier ·')
   expect(html).not.toContain('Concluded ·')
