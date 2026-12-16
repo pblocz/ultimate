@@ -4,6 +4,7 @@ title: Show live output of a running script automation in the Automations panel
 status: To refine
 assignee: []
 created_date: '2026-12-14T19:05:40Z'
+updated_date: '2026-12-16T21:10:46Z'
 labels: []
 dependencies: []
 ordinal: 161000
@@ -24,3 +25,13 @@ Follow-up to ULT-128 (A server restart breaks a running script automation), whic
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #263217
+
+User decision (message 2592): while a script run is running, its run row in the Automations panel shows its Output open and live. The panel refreshes the tail of `output.log` about each second while the output view is open, and the output folds when the run ends. The user can fold it. The user chose this over an Output disclosure that stays folded until clicked (the approved look is mock option A).
+
+Facts found in the code: ULT-128 makes the command write straight to `output.log`, but the run record gets `output` only at settle. The panel renders `run.output`, so a running script run shows no Output disclosure. A polled `output` action is the pattern for a read that runs while a surface shows it (docs/architecture/patterns.md, docs/extensions/actions.md). The processes card already shows live output through `AnsiOutput` and a caret, reading a polled `output` action each second.
+<!-- SECTION:NOTES:END -->
