@@ -4,7 +4,7 @@ title: Do not nest a landed branch under the @ultimate or standing agent row
 status: To refine
 assignee: []
 created_date: '2026-12-15T21:53:25Z'
-updated_date: '2026-12-16T00:12:35Z'
+updated_date: '2026-12-16T00:15:42Z'
 labels:
   - ui
   - sidebar
@@ -60,4 +60,10 @@ Refinement in progress, #253542. Code check at 6922680f2 for the user's question
 - Today's data: all 201 branches in this project are concluded. 190 fork conversation 1 (unlisted), 8 fork @ultimate #185592, 2 fork #166947 (an old standing agent not in the current standing index) and 1 forks the ordinary chat #196723. No branch is nested today because no concluded branch has a concluded source in the same list.
 - Consequence: removing the branch-nesting code changes the behavior of the reachable cases above; it does not preserve them. Removing only the nesting under @ultimate and standing agent rows fixes the duplicate and keeps ordinary nesting, but leaves the legacy code.
 - The draft is paused pending the user's choice on which of these results the task should produce.
+
+Refinement in progress, #253542. Follow-up check for the reproduction question (message 2534):
+- The workspaces document on conversation 1 has 50 results, 23 landed, all 23 for branches forked from conversation 1. Conversation 1 is unlisted from the sidebar, so resuming one of those landed branches puts it in Earlier as its own row and does not nest it under any row. No landed branch in this project forks @ultimate, a standing agent or an ordinary chat.
+- Concluding a conversation that has a concluded branch reproduces nesting now with existing data: #166947 ("Close ULT-95.9 and Reconcile Ledger Records", an old standing agent not in the current standing index) has concluded branches #176525 and #176671; #196723 ("Document Settings Keys in Self-Docs", an ordinary chat) has concluded branch #197797. Clicking the row menu's Conclude on #166947 or #196723 moves it to Concluded, and its concluded branches then nest under it in Concluded instead of showing as rows.
+- The duplicate under @ultimate or a standing agent row needs a landed branch whose source is that row. None exists today. It needs a new branch forked from @ultimate (the Branch mode in @ultimate's composer or the `branch` tool) or from a standing agent or ordinary chat, then a landing, then the row menu's Resume without a new message. The branch leaves Concluded, is not open because its latest input is before the landing, and enters Earlier; its source row is also in a list, so the tree nests it there, and for @ultimate or a standing agent source it also shows as an Earlier row.
+- So the nesting code is not unused. The Concluded case is reachable now by concluding a conversation that has a concluded branch; the Earlier and duplicate cases need a landed branch whose source is not conversation 1, plus Resume without a new message.
 <!-- SECTION:NOTES:END -->
