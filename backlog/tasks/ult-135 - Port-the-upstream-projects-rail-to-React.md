@@ -4,7 +4,7 @@ title: Port the upstream projects rail to React
 status: To refine
 assignee: []
 created_date: '2026-12-15T15:47:55Z'
-updated_date: '2026-12-16T00:34:54Z'
+updated_date: '2026-12-16T00:35:34Z'
 labels: []
 dependencies: []
 type: feature
@@ -51,4 +51,16 @@ Refinement in progress, #6376. Link decision of the user: on a page that is not 
 Refinement in progress, #6376. Follow-up decision of the user: no follow-up task for the upstream parts that scope B leaves out (other machines through `remotes`, GitHub labels, the failed, behind and broken-extension stats bar, the phone button, "+ New project"). They go into the Non-goals of ULT-135. The five mocks of the full upstream feature (`/tmp/ult-135-mock/*.png`, made in #6376 from upstream commit 97fccf5d) are attached to ULT-135 as reference after approval. Verified fact: another instance's `status` action answers over loopback when the request has an `Origin` header (tested on :4748); without one it answers 403 "Extension actions require a browser request".
 
 Refinement in progress, #6376. Colour decision of the user (review finding 1, the swatch colour clash): the rail uses the sidebar's existing rule (`projectSwatch` in `extensions/lineage/sidebar.tsx`: one cool hue from the folder name, `hsl(190 + hash % 90, 55%, 58%)`), so a project has one colour everywhere. This replaces my draft choice to copy upstream's `colourOf` (brand purple for Ultimate's family, joined shades for a shared name stem). No brand purple and no joined strips in the rail. `extensions/lineage/` does not change.
+
+Refinement in progress, #6376. Refinement review (refinement-review subagent #6875) of the first draft: 12 findings and 4 "too much" findings. Two went to the user (the colour rule, decided above; the loopback `status` call against `docs/extensions/actions.md:103-104`, asked). Draft fixes for the minor findings (agent choices, not user decisions):
+- Evidence server: a preview sees only its own home, so the screenshots use three supervised scratch servers on one scratch `ULTIMATE_USER_HOME`, each with its own `ULTIMATE_HOME` under `$U/.ultimate/projects/<name>-<8hex>` and `"onboarding": false` (source: `docs/running.md`, `server/project.ts:41-47`).
+- Picker check split: a fast test that the picker offers one entry per running project, a fast test of the key rule (Enter this tab, mod+Enter new tab), and a browser check on the scratch servers for the filter and Enter. The filter itself is the command library's.
+- "opening…" check: a fast test that the state clears on `pageshow` with `persisted: true`, and a screenshot with the target's response held back. The state also clears after 15 s, as upstream (`NAVIGATION_EXPIRY_MS`).
+- Pin check reads the shared file through a second fake host on the same user home, so an in-memory pin fails it.
+- The status time limit is injected, so the fast test does not wait in real time (`docs/testing.md`).
+- Polling stops while the tab is hidden; `useAction` `every` does not do this alone (`web/src/sdk/reads.ts`), so the extension gates it.
+- The glow uses an existing animation only, such as Tailwind `animate-pulse`; no style or CSS file in the extension (`docs/extensions/styling.md:12`).
+- Mock parts: include the "Projects N" header with the pin and the amber dot in the collapsed footer. Rows show the folder name, as the sidebar header does (the fork has no `prettyName`). Leave out the row menu, the stats tooltip, the loading skeleton and upstream's four extension points.
+- Link rule: the page's own protocol; loopback means `127.0.0.1`, `localhost`, `[::1]` and `*.localhost`, as upstream `links.web.ts`.
+- Removed as too much: the command-dialog helper and `useAction` mechanism lines, the "another rail wins" case (no extension fills `shell.rail` here; AGENTS.md forbids fallbacks for absent cases), and the separate `Origin` header criterion (merged into the status criterion).
 <!-- SECTION:NOTES:END -->
