@@ -32,7 +32,8 @@ in the folder are ignored. The merged text is the base frontmatter, then the pre
 order, then the base body, then the appended text in layer order; a blank line separates the parts. The base
 `SKILL.md` keeps its frontmatter settings (`name`, `description`, `always`, `disable-model-invocation`). With at least
 one overlay, `projectSkills()` writes a copy of the base skill folder under the runtime home's `skills/` folder, keyed
-by its sources: a `SKILL.md` with the merged text and every supporting file of the base. The skill's path, the system
+by its sources: a folder named after the skill with a `SKILL.md` holding the merged text and every supporting file of
+the base, and a manifest beside it naming its source files. The skill's path, the system
 prompt and `/skill:name` point to that copy, so relative references resolve in it; neither source folder changes. A
 change to the base, to an overlay, or the removal of an overlay updates or removes the copy on the next load, with no
 restart.

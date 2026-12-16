@@ -4,6 +4,7 @@ import {
   existsSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -65,6 +66,15 @@ function mergedText(baseText: string, overlays: readonly OverlayPart[]) {
   return `${frontmatter}\n\n${mergedParts(body, overlays)}\n`
 }
 
+/** The file's text, or undefined when it is gone or unreadable, as after a source folder changes mid-load. */
+function readText(path: string) {
+  try {
+    return readFileSync(path, 'utf8')
+  } catch /* Stryker disable next-line BlockStatement: an empty catch returns undefined too */ {
+    // The file changed since it was listed. Treat it as absent.
+    return undefined
+  }
+}
 /** The immediate subfolders of a skill layer; a hidden folder or a broken link holds no skill. */
 function childFolders(dir: string) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -87,17 +97,18 @@ function pruneMerged(root: string) {
   if (!existsSync(root)) return
   for (const name of readdirSync(root)) {
     if (!name.endsWith('.json')) continue
-    const sources = JSON.parse(readFileSync(join(root, name), 'utf8')) as string[]
+    const manifest = join(root, name)
+    const sources = readFileSync(manifest, 'utf8').split('\n')
     if (sources.every((source) => existsSync(source))) continue
-    rmSync(join(root, name))
-    rmSync(join(root, name.slice(0, -'.json'.length)), { recursive: true })
+    rmSync(manifest)
+    rmSync(join(root, name.slice(0, -'.json'.length)), { recursive: true, force: true })
   }
 }
 
 /**
- * Write the merged skill folder under `root`: a copy of the base skill folder with the merged `SKILL.md`. The folder
- * is keyed by its source files, so working directories with different overlays keep their own copies, and a manifest
- * beside it records them for `pruneMerged`.
+ * Write the merged skill folder under `root`: a copy of the base skill folder with the merged `SKILL.md`, under a
+ * folder named after the skill. The parent folder is keyed by the source files, so working directories with different
+ * overlays keep their own copies, and a manifest beside it records those sources for `pruneMerged`.
  */
 function materialize(
   root: string,
@@ -106,12 +117,13 @@ function materialize(
   overlays: readonly OverlayPart[],
 ) {
   const sources = [skill.basePath, ...overlays.map((part) => part.path)]
-  const key = `${skill.name}-${createHash('sha256').update(JSON.stringify(sources)).digest('hex').slice(0, 12)}`
-  const dir = join(root, key)
+  const key = createHash('sha256').update(JSON.stringify(sources)).digest('hex').slice(0, 12)
+  const dir = join(root, key, skill.name)
   rmSync(dir, { recursive: true, force: true })
-  cpSync(skill.baseDir, dir, { recursive: true })
+  // Resolve a linked base folder so the copy is a real folder and the write cannot reach the linked source.
+  cpSync(realpathSync(skill.baseDir), dir, { recursive: true })
   writeFileSync(join(dir, 'SKILL.md'), mergedText(baseText, overlays))
-  writeFileSync(join(root, `${key}.json`), JSON.stringify(sources))
+  writeFileSync(join(root, `${key}.json`), sources.join('\n'))
   return join(dir, 'SKILL.md')
 }
 
@@ -240,12 +252,13 @@ export function projectSkills(
       if (existsSync(join(folder.path, 'SKILL.md'))) continue
       const parts = MARKERS.flatMap(({ file, side }): OverlayPart[] => {
         const marker = join(folder.path, file)
-        const text = existsSync(marker) ? readFileSync(marker, 'utf8').trim() : undefined
+        const text = readText(marker)?.trim()
         return text === undefined ? [] : [{ path: marker, side, text, automatic }]
       })
       if (parts.length === 0) continue
       const entry = byName.get(folder.name)
-      if (!entry) {
+      // Only a `SKILL.md` folder skill has a folder of its own to copy and merge into.
+      if (!entry || basename(entry.skill.basePath) !== 'SKILL.md') {
         diagnostics.push({
           type: 'warning',
           message: `An overlay needs an earlier skill named ${folder.name}`,
@@ -259,8 +272,10 @@ export function projectSkills(
   const root = join(host.home, 'skills')
   pruneMerged(root)
   const skills = [...byName.values()].map(({ skill, automatic, overlays }) => {
-    const baseText = readFileSync(skill.basePath, 'utf8')
+    const baseText = readText(skill.basePath)
     let merged: ScopedSkill = { ...skill, overlays: overlays.map((part) => part.path) }
+    // Stryker disable next-line ConditionalExpression: baseText is absent only when the base file vanished mid-load
+    if (baseText === undefined) return merged
     if (overlays.length > 0) {
       const filePath = materialize(root, skill, baseText, overlays)
       merged = { ...merged, filePath, baseDir: dirname(filePath) }

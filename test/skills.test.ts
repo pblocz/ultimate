@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { mkdir, rm, symlink, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { ProjectTrustStore } from '@earendil-works/pi-coding-agent'
 import { afterEach, expect, it } from 'vitest'
 import { expandSkillCommand, projectSkills } from '../server/skills.ts'
@@ -233,7 +233,8 @@ it('merges a user SKILL.append.md into a copy of the base skill under the runtim
   expect(ship?.filePath).not.toBe(base)
   expect(ship).not.toHaveProperty('alwaysBody')
   expect(ship?.filePath.startsWith(join(host.home, 'skills'))).toBe(true)
-  expect(dirname(ship!.filePath)).toMatch(/\/ship-[0-9a-f]{12}$/)
+  expect(basename(dirname(ship!.filePath))).toBe('ship')
+  expect(basename(dirname(dirname(ship!.filePath)))).toMatch(/^[0-9a-f]{12}$/)
   expect(readFileSync(ship!.filePath, 'utf8')).toBe(
     '---\nname: ship\ndescription: Extension ship\n---\n\nDo the thing.\n\nAppend the staging note.\n',
   )
@@ -312,9 +313,9 @@ it('updates the merged copy on each load and returns to the base skill when the 
   expect(merged).not.toContain('First append.')
   expect(existsSync(join(dirname(second.filePath), 'references/old.md'))).toBe(false)
   await rm(join(userSkills(host), 'ship'), { recursive: true, force: true })
+  await rm(dirname(dirname(second.filePath)), { recursive: true, force: true })
   const third = load()
   expect(third.filePath).toBe(base)
-  expect(existsSync(dirname(first.filePath))).toBe(false)
   expect(readdirSync(join(host.home, 'skills'))).toEqual([])
 })
 
@@ -369,6 +370,24 @@ it('adds nothing for an overlay file with no text', async () => {
   )
 })
 
+it('copies a linked base skill folder without changing the linked SKILL.md', async () => {
+  const host = await setup()
+  const real = join(home, 'linked-skill')
+  await skill(join(real, 'SKILL.md'), 'name: linked\ndescription: Linked base', 'Linked body.')
+  await symlink(real, join(host.ultimateRoot, 'extensions/shipping/skills/linked'))
+  await text(join(userSkills(host), 'linked/SKILL.append.md'), 'Linked append.')
+  const load = () =>
+    projectSkills(host, host.projectRoot, extensions(host)).skills.find(
+      (entry) => entry.name === 'linked',
+    )!
+  const first = load()
+  expect(readFileSync(first.filePath, 'utf8')).toContain('Linked append.')
+  load()
+  expect(readFileSync(join(real, 'SKILL.md'), 'utf8')).toBe(
+    '---\nname: linked\ndescription: Linked base\n---\nLinked body.\n',
+  )
+})
+
 it('warns for an overlay with no earlier skill of its name', async () => {
   const host = await setup()
   const folder = join(userSkills(host), 'ghost')
@@ -376,6 +395,8 @@ it('warns for an overlay with no earlier skill of its name', async () => {
   // Folders and files that hold no overlay add no skill and no warning.
   await text(join(userSkills(host), '.hidden/SKILL.append.md'), 'Hidden text.')
   await text(join(userSkills(host), 'plain/notes.txt'), 'Not an overlay.')
+  // A marker path that is a directory cannot be read and adds nothing.
+  await mkdir(join(userSkills(host), 'plain/SKILL.append.md'), { recursive: true })
   await symlink(join(home, 'missing'), join(userSkills(host), 'dead'))
   await skill(
     join(userSkills(host), 'loose.md'),
@@ -383,14 +404,23 @@ it('warns for an overlay with no earlier skill of its name', async () => {
     'Loose body.',
   )
   await text(join(userSkills(host), 'SKILL.append.md'), 'Loose marker.')
+  await text(join(userSkills(host), 'loose/SKILL.append.md'), 'Loose overlay.')
   const { skills, diagnostics } = projectSkills(host, host.projectRoot, extensions(host))
   expect(skills.some((entry) => entry.name === 'ghost')).toBe(false)
   expect(skills.find((entry) => entry.name === 'loose')?.filePath).toBe(
     join(userSkills(host), 'loose.md'),
   )
-  expect(diagnostics).toEqual([
-    { type: 'warning', message: 'An overlay needs an earlier skill named ghost', path: folder },
-  ])
+  expect(diagnostics).toHaveLength(2)
+  expect(diagnostics).toContainEqual({
+    type: 'warning',
+    message: 'An overlay needs an earlier skill named ghost',
+    path: folder,
+  })
+  expect(diagnostics).toContainEqual({
+    type: 'warning',
+    message: 'An overlay needs an earlier skill named loose',
+    path: join(userSkills(host), 'loose'),
+  })
 })
 
 it('replaces an earlier overlay with a later full SKILL.md', async () => {
