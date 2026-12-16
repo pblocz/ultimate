@@ -4,7 +4,7 @@ title: Port the upstream projects rail to React
 status: To refine
 assignee: []
 created_date: '2026-12-15T15:47:55Z'
-updated_date: '2026-12-16T00:35:34Z'
+updated_date: '2026-12-16T00:40:50Z'
 labels: []
 dependencies: []
 type: feature
@@ -63,4 +63,6 @@ Refinement in progress, #6376. Refinement review (refinement-review subagent #68
 - Mock parts: include the "Projects N" header with the pin and the amber dot in the collapsed footer. Rows show the folder name, as the sidebar header does (the fork has no `prettyName`). Leave out the row menu, the stats tooltip, the loading skeleton and upstream's four extension points.
 - Link rule: the page's own protocol; loopback means `127.0.0.1`, `localhost`, `[::1]` and `*.localhost`, as upstream `links.web.ts`.
 - Removed as too much: the command-dialog helper and `useAction` mechanism lines, the "another rail wins" case (no extension fills `shell.rail` here; AGENTS.md forbids fallbacks for absent cases), and the separate `Origin` header criterion (merged into the status criterion).
+
+Refinement in progress, #6376. Status-read decision of the user (review finding 3, the conflict with `docs/extensions/actions.md:103-104`): the server calls each other local instance's `status` action over loopback with that instance's own origin, as upstream does. `docs/extensions/actions.md` joins the Files list with one sentence that permits one instance's server to read another local instance's `status` this way, with the reason (no other read path: `host.projects()` never reads another project's SQLite). Only the implementation makes that sentence true, so it is a criterion of this task, not a landing from the refinement branch. Rejected: no live state for other projects, because the live state is the main value of scope B.
 <!-- SECTION:NOTES:END -->
