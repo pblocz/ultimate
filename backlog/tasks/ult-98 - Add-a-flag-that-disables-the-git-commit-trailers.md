@@ -4,7 +4,7 @@ title: Add a flag that disables the git commit trailers
 status: In progress
 assignee: []
 created_date: '2026-12-12T13:53:01Z'
-updated_date: '2026-12-16T22:16:15Z'
+updated_date: '2026-12-16T22:17:30Z'
 labels:
   - project-git
 milestone: m-1
@@ -186,3 +186,23 @@ Review follow-up, #267167, range 0abe6f5a9..6df748aba: APPROVED
 - [P3] Swallowed settings error has no reason comment, lib/commit-trailers.ts:41: fixed in 6df748aba; reviewer confirmed the comment is the only change in the range
 New findings: none. Reviews now cover 0c7c64eb5c96ea1d8921d9fe46efc30a704d938c..6df748aba.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-16T22:17:30Z
+
+---
+
+Landing audit #267297 checked 6df748a: passed.
+- Criterion 1: met. Commit 0abe6f5a9 adds the fast test in `extensions/project-git/test/bash.test.ts`. It prepares a call with `commitTrailers` false and asserts no `prepare-commit-msg` hook and no command with `Ultimate-Conversation`, and that `post-commit` still holds `ULTIMATE_COMMIT_LOG`. The commit message records the test passing and the failing run before the change.
+- Criterion 2: met. The same fast test in `extensions/project-git/test/bash.test.ts` prepares one call with the setting absent and one with it false. It asserts the `prepare-commit-msg` command with `Ultimate-Conversation: 7` is present only when the setting is absent. Commit 0abe6f5a9 records the test passing.
+- Criterion 3: met. Commit 0abe6f5a9 adds the fast test in `extensions/workspaces/test/lander.test.ts` that runs the land phase with `projectSettings {commitTrailers:false}` and a moved target. It asserts `main` is `Merge main into <tip7>` and `main^1` is `Merge <tip7> from #7 into main`, with no trailer. The commit message records the failing run before the change and the passing run after it.
+- Criterion 4: met. The existing test `lands on a moved target with the queue off, without a new attempt` keeps the unchanged expectation `Merge main into <tip7>\n\nUltimate-Conversation: 7`. The diff of `extensions/workspaces/test/lander.test.ts` only adds imports and a new test, and the commit message records 18 tests on the base and 19 tests passing after the change.
+- Criterion 5: met. Commit 0abe6f5a9 adds `test/commit-trailers.test.ts`, which uses real settings files, the real `projectSettings` read and `ProjectTrustStore`. It asserts user false alone, untrusted project ignored, project true over user false, project false over user true, no value as on, a non-boolean value falling through with one notice, and a rewritten file giving its new value. The commit message records it passing.
+- Criterion 6: met. In the diff of 0abe6f5a9: `docs/settings.md` names `commitTrailers`, on unless `false`, with the trusted project over the user; `extensions/project-git/README.md` names it and keeps the commit events, chip and panel; `extensions/source-git/README.md` and `extensions/source-git/landings.ts` state the `from #N into` subject and the target-moved row; `extensions/coding-tools/README.md` states the asynchronous prepare step; `AGENTS.md` names `commitTrailers` in the trailer sentence.
+- Criterion 7: met. The Review section `Review, #267167, range 0c7c64eb..0abe6f5a9` and the follow-up `range 0abe6f5a9..6df748aba` end at the submitted tip 6df748aba. The record lists only P3 findings, and each gives a result.
+
+---
+<!-- COMMENTS:END -->
