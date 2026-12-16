@@ -4,7 +4,7 @@ title: Port the upstream projects rail to React
 status: To refine
 assignee: []
 created_date: '2026-12-15T15:47:55Z'
-updated_date: '2026-12-16T00:12:27Z'
+updated_date: '2026-12-16T00:34:54Z'
 labels: []
 dependencies: []
 type: feature
@@ -49,4 +49,6 @@ Refinement in progress, #6376. Scope decision of the user: option B, "Rail, live
 Refinement in progress, #6376. Link decision of the user: on a page that is not on loopback, a rail row links to the page's own host on the other project's port (for example `http://192.168.1.151:4748/` from a page on `192.168.1.151:4747`). This replaces upstream's rule (Tailscale port or no link), because the `tailscale` extension is off and the user reaches the UI through `remoteAccess.origins`. On a loopback page a row links to the project's loopback URL, as upstream does. A project whose origin `remoteAccess.origins` does not list opens a 403 page; that is accepted.
 
 Refinement in progress, #6376. Follow-up decision of the user: no follow-up task for the upstream parts that scope B leaves out (other machines through `remotes`, GitHub labels, the failed, behind and broken-extension stats bar, the phone button, "+ New project"). They go into the Non-goals of ULT-135. The five mocks of the full upstream feature (`/tmp/ult-135-mock/*.png`, made in #6376 from upstream commit 97fccf5d) are attached to ULT-135 as reference after approval. Verified fact: another instance's `status` action answers over loopback when the request has an `Origin` header (tested on :4748); without one it answers 403 "Extension actions require a browser request".
+
+Refinement in progress, #6376. Colour decision of the user (review finding 1, the swatch colour clash): the rail uses the sidebar's existing rule (`projectSwatch` in `extensions/lineage/sidebar.tsx`: one cool hue from the folder name, `hsl(190 + hash % 90, 55%, 58%)`), so a project has one colour everywhere. This replaces my draft choice to copy upstream's `colourOf` (brand purple for Ultimate's family, joined shades for a shared name stem). No brand purple and no joined strips in the rail. `extensions/lineage/` does not change.
 <!-- SECTION:NOTES:END -->
