@@ -3,10 +3,10 @@ id: ULT-34.14
 title: >-
   Use areas in the Files list so the landing audit blocks drift, not tests and
   docs
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-15T20:53:15Z'
-updated_date: '2026-12-15T21:49:35Z'
+updated_date: '2026-12-16T09:09:48Z'
 labels:
   - workflow
 milestone: m-0
@@ -39,25 +39,25 @@ The change touches `/repo` (the shared skills and the user agents) and `/repo/sr
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The audit definition says that a folder entry in the Files list covers every file under it, new files included. Check: one new assertion in the audit definition test (`describe('the landing audit definition')`) on that sentence. The branch records its run against the base `landing-audit.md` (fails) and after the change (passes).
-- [ ] #2 The audit definition says that a test or fixture that serves the task is not an extra file. Check: one new assertion in the same test, with the same two runs.
-- [ ] #3 The audit definition says that a change under the ledger folder `backlog/` is not an extra file. Check: one new assertion in the same test, with the same two runs.
-- [ ] #4 The audit definition says that documentation that relates to the task, in a doc file, a README or a comment, is not an extra file. Check: one new assertion in the same test, with the same two runs.
-- [ ] #5 The audit definition says that any other changed file outside the areas is an extra file, and that a folder entry is in `scope.unchanged` only when no file under it changed. Check: one new assertion on each sentence in the same test, with the same two runs.
-- [ ] #6 The audit definition keeps the sentence that an approved scope change in the task notes adds a file. Check: one assertion in the same test on that sentence; it passes on the base revision and after the change.
-- [ ] #7 The refinement-review definition asks for a Files list of areas and flags a list of single tests, fixtures, screenshots or backlog files as too much detail. Check: one new assertion in a test that reads `agents/refinement-review.md`, with the two runs.
-- [ ] #8 The Backlog README (the Scope verdict in the audit steps and the blocking rule) and the ledger skill (steps 5 and 6) state the same rule: areas, the folder rule, the three kinds without an entry, and the extra file. Check: `grep` of both files for the folder rule and the three kinds, and the output in the task notes.
-- [ ] #9 The active refine-task skill (`data/shared/skills/refine-task/`) tells the refinement, in step 5, to name the narrowest folder and not to list tests, fixtures, screenshots or backlog files. Its `assets/ready-task.md` says the Files list names areas, and no example Files list in `references/examples.md` names a single test. Its overlay `README.md` records the change. Check: `grep` of `Files` in those files, with the output in the task notes.
-- [ ] #10 `coding-review` and `coding-execution` apply the same rule: the review lists only changes outside the areas that the task did not approve, and the drift line asks for approval only for a file outside the areas. Their overlay `README.md` files record the change. Check: `grep` of the two lines and the two README entries, with the output in the task notes.
-- [ ] #11 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 The audit definition says that a folder entry in the Files list covers every file under it, new files included. Check: one new assertion in the audit definition test (`describe('the landing audit definition')`) on that sentence. The branch records its run against the base `landing-audit.md` (fails) and after the change (passes).
+- [x] #2 The audit definition says that a test or fixture that serves the task is not an extra file. Check: one new assertion in the same test, with the same two runs.
+- [x] #3 The audit definition says that a change under the ledger folder `backlog/` is not an extra file. Check: one new assertion in the same test, with the same two runs.
+- [x] #4 The audit definition says that documentation that relates to the task, in a doc file, a README or a comment, is not an extra file. Check: one new assertion in the same test, with the same two runs.
+- [x] #5 The audit definition says that any other changed file outside the areas is an extra file, and that a folder entry is in `scope.unchanged` only when no file under it changed. Check: one new assertion on each sentence in the same test, with the same two runs.
+- [x] #6 The audit definition keeps the sentence that an approved scope change in the task notes adds a file. Check: one assertion in the same test on that sentence; it passes on the base revision and after the change.
+- [x] #7 The refinement-review definition asks for a Files list of areas and flags a list of single tests, fixtures, screenshots or backlog files as too much detail. Check: one new assertion in a test that reads `agents/refinement-review.md`, with the two runs.
+- [x] #8 The Backlog README (the Scope verdict in the audit steps and the blocking rule) and the ledger skill (steps 5 and 6) state the same rule: areas, the folder rule, the three kinds without an entry, and the extra file. Check: `grep` of both files for the folder rule and the three kinds, and the output in the task notes.
+- [x] #9 The active refine-task skill (`data/shared/skills/refine-task/`) tells the refinement, in step 5, to name the narrowest folder and not to list tests, fixtures, screenshots or backlog files. Its `assets/ready-task.md` says the Files list names areas, and no example Files list in `references/examples.md` names a single test. Its overlay `README.md` records the change. Check: `grep` of `Files` in those files, with the output in the task notes.
+- [x] #10 `coding-review` and `coding-execution` apply the same rule: the review lists only changes outside the areas that the task did not approve, and the drift line asks for approval only for a file outside the areas. Their overlay `README.md` files record the change. Check: `grep` of the two lines and the two README entries, with the output in the task notes.
+- [x] #11 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -174,3 +174,9 @@ Decisions: none
 
 Review follow-up, #249168, range 98b526ecf..709fc35d1 (src) and e206d6d4..2e809d84 (data/shared): APPROVED. Each earlier finding is fixed or has a result above. The reviews now cover 98b526ecf..709fc35d1 in src and 2dd6b70f..2e809d84 in data/shared. Commands for the fixes: `pnpm vitest run extensions/backlog` -> 172 passed; `pnpm check` -> exit 0.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Work landed in `/repo` branch `main` at merge `bf42dbf2` on 2026-12-15 (conversation #246629). That merge points `/repo/src` at `709fc35d1` and includes the shared-skill changes in `2e809d84`. Review `#249168` approved the change. Evidence in the task notes: `pnpm vitest run extensions/backlog` passed (172 tests) and `pnpm check` exited 0. The task stayed `In progress` after the landing, so it was closed here.
+<!-- SECTION:FINAL_SUMMARY:END -->
