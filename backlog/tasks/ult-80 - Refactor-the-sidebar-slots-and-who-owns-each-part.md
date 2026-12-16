@@ -4,7 +4,7 @@ title: Refactor the sidebar slots and who owns each part
 status: In progress
 assignee: []
 created_date: '2026-12-09T23:35:25Z'
-updated_date: '2026-12-16T00:36:00Z'
+updated_date: '2026-12-16T00:37:59Z'
 labels:
   - ui
   - sidebar
@@ -236,3 +236,29 @@ Review section for submitted tip 9485f12d0: follow-up review of 93e32769..667488
 
 Review P3 record (follow-up review of 9485f12d0, APPROVED): (1) `web/src/sdk/registry.ts:356` had a no-coverage mutant (`phone: item.phone ?? false` -> true) before the added `[true, false]` assertion; a narrow re-run after that assertion was not repeated, so this mutant is waived with the user's blanket waiver of residual changed-line survivors. Its line 378 survivors are outside the changed range. (2) `extensions/supercoordinator/ultimate-row.tsx` has three remaining survivors at 94.34%: line 25 conditional false, line 46 conditional false, and line 48 conditional true. These are covered by the same user waiver recorded above.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-16T00:37:59Z
+
+---
+
+Landing audit #256235 checked 9485f12: passed.
+- Criterion 1: met. extensions/sidebar/test/web/composed.test.ts asserts each owner's slot and id, including memory.button in sidebar.title.actions, the DOM order of the parts and the three sections. Commit 9485f12d0 reports the composed sidebar test passed.
+- Criterion 2: met. The composed test 'orders a new id between built-ins, moves an overridden built-in, and places an unlisted contribution after them' provides a sidebar.layout map and asserts the resulting order. test/web/registry.test.ts also covers unmapped contributions and ties.
+- Criterion 3: met. test/deps.test.ts asserts subagents has no edge to supercoordinator, workspaces, lineage, inbox or sidebar and no cycle. The composed test checks every real facet, including the named ones, registers none of the six removed points, and grep finds no removed name in the source, docs or READMEs.
+- Criterion 4: met. The composed test 'keeps the header, Automations, pinned chats, the summary and chats while lineage is disabled, with no In flight or Earlier' composes all real facets except lineage.
+- Criterion 5: met. extensions/memory/test/web/button.test.ts asserts the count and that the click calls showSurface('memory'). The composed test asserts the button in the title row and that the title row shows without a button when memory is absent.
+- Criterion 6: met. extensions/conversations/test/web/under-row.test.ts renders UnderRow with two providers. extensions/threads/test/web/threads.test.ts asserts the facet provides conversations.under-row and renders an open thread row under its source id.
+- Criterion 7: met. extensions/subagents/test/web/fold.test.ts renders the fold for one child and the isolated-checkout icon only with the provider. The composed test asserts the fold under the @ultimate row and under an Earlier branch row.
+- Criterion 8: met. extensions/conversations/test/web/summary-line.test.ts covers the summary, the pending and error states, a standing agent, a lander and a concluded conversation.
+- Criterion 9: met. extensions/lineage/test/web/tree.test.ts seeds one standing, one lander, one chat, one thread, one branch and one unclaimed conversation and asserts the branch lists show only the branch and the unclaimed conversation, never conversation 1.
+- Criterion 10: met. The composed test 'shows no lander row and lists the lander conversation in Earlier without workspaces, and no @ultimate row without supercoordinator' composes the real facets except those two.
+- Criterion 11: met. The task notes record 'User waived criterion 11 preview screenshots; the look evidence is the composed sidebar DOM/class test and all 711 fast tests passing. (user, 2026-12-15).' The divergence repeats this waiver.
+- Criterion 12: met. docs/extensions/slots.md lists the three sections, sidebar.title.actions, the sidebar.layout point with its merge order, every contribution id and owner, conversations.under-row and conversations.listed. The other listed docs and READMEs name the new points, and grep finds no removed name in docs/ or the READMEs.
+- Criterion 13: met. The task notes record the review of the tip 9485f12d0 by conversation #255906, which I opened: range 667488c..9485f12d0, APPROVED, no P0 to P2 finding. Earlier findings F2 and F4 are fixed in 9485f12d0 and F1 and F3 have recorded user waivers.
+
+---
+<!-- COMMENTS:END -->
