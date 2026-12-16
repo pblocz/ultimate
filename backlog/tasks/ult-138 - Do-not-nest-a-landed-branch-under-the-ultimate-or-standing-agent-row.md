@@ -4,7 +4,7 @@ title: Do not nest a landed branch under the @ultimate or standing agent row
 status: In progress
 assignee: []
 created_date: '2026-12-15T21:53:25Z'
-updated_date: '2026-12-16T00:37:57Z'
+updated_date: '2026-12-16T00:50:22Z'
 labels:
   - ui
   - sidebar
@@ -132,4 +132,31 @@ Refinement review (independent review skipped): the change touches one module, `
 - Evidence is obtainable before submission: criteria 1 to 7 are fast render tests in `extensions/lineage/test/web/`, criterion 8 is a document read, criterion 9 is the review record. No post-landing check.
 - Each test is a fast test at the smallest boundary: the sidebar tree renders to static markup with its real branch-list logic; no browser, server or e2e test is needed.
 No finding needed a change. Documentation check: no document states the old nesting. The lasting rule becomes true with the code change, so `extensions/lineage/README.md` is in Files with criterion 8.
+
+Implementation ULT-138, src range cb2c85817..167a29166 (root branch tip d7a80abf).
+
+Acceptance:
+1. PASS. `extensions/lineage/test/web/tree.test.ts`, "shows a landed branch of @ultimate once in Earlier and never under the @ultimate row": renders @ultimate with landed un-concluded branch 12, opens Earlier, asserts data-standing="ultimate", Earlier · 1, branch row once in the Earlier region, data-conversation="12" count 1 in the whole HTML, and no data-branches-of. Base cb2c85817: failed (count 2). Tip 167a29166: passed.
+2. PASS. Same file, "shows a landed branch of a standing agent once in Earlier and never under the agent row": renders standing agent 1 with landed un-concluded branch 12, opens Earlier, asserts data-standing="worker", Earlier · 1, branch row once in Earlier, data-conversation="12" count 1 in the whole HTML, no data-branches-of. Base cb2c85817: failed (count 2). Tip 167a29166: passed.
+3. PASS. Same file, "shows a landed child branch of a landed branch as its own row in Earlier": renders landed un-concluded branch 5 and its landed un-concluded child 6, opens Earlier, asserts Earlier · 2, each row once in Earlier, child once in the whole HTML, no data-branches-of. Base cb2c85817: failed (Earlier · 1, child nested under 5). Tip 167a29166: passed.
+4. PASS. Same file, "shows a concluded branch of a concluded conversation as its own row in Concluded": renders former standing agent 50 and its concluded branch 60, both in the concluded list, opens Concluded, asserts Concluded · 2, each row once in Concluded and branch once in the whole HTML, no data-branches-of. Base cb2c85817: failed (data-branches-of under 50). Tip 167a29166: passed.
+5. PASS. Same file, "keeps a concluded branch of @ultimate and of a standing agent in Concluded": renders @ultimate and standing agent 2 each with a concluded branch, opens Concluded, asserts Concluded · 2, each branch row once in Concluded and in the whole HTML, no data-branches-of. Base cb2c85817: passed. Tip 167a29166: passed.
+6. PASS. Same file, "keeps every open branch in In flight and never nests it under its source row": renders @ultimate, standing agent 2 and branch 12 each with an open branch, asserts each open branch 10..13 has data-in-flight once and no data-conversation row, no data-branches-of, and no Earlier or Concluded fold. Base cb2c85817: passed. Tip 167a29166: passed.
+7. PASS. Existing tests in `extensions/lineage/test/web/tree.test.ts` pass unchanged: "keeps the tree structure..." and "keeps the subagent and under-source rows of a bound @ultimate under its provided row" (asserts data-ultimate-row, Sub-agents · 1, data-under-source="1"). Base cb2c85817: passed. Tip 167a29166: passed. An added test "draws a subagent under its conversation row only while its fold is open" covers the changed subagent tree call for mutation.
+8. PASS. Read the UI section of `extensions/lineage/README.md` at 167a29166 (lines 196-198): "A branch shows only in In flight, Earlier or Concluded, never nested under another conversation row."
+9. PASS. Review section below; APPROVED review #257366 covers cb2c85817..167a29166.
+
+Checks:
+- `pnpm test --run extensions/lineage/test/web/tree.test.ts` at tip 167a29166: 9 passed. At base cb2c85817 with the new tests: 4 failed, 4 passed.
+- `pnpm test --run extensions/lineage/` at tip 167a29166: 26 files, 94 passed.
+- `pnpm exec vp check --no-fmt extensions/lineage/sidebar.tsx extensions/lineage/test/web/tree.test.ts`: passed.
+- `pnpm exec vp fmt --check extensions/lineage/sidebar.tsx extensions/lineage/test/web/tree.test.ts`: passed.
+- `pnpm test:mutation --mutate extensions/lineage/sidebar.tsx:394-395,extensions/lineage/sidebar.tsx:562-562,extensions/lineage/sidebar.tsx:756-756 --testFiles extensions/lineage/test/web/tree.test.ts --ignoreStatic`: 12 killed, 0 survived, 0 timeout, 0 no coverage, 0 errors. The first run had 3 survivors and 2 no-coverage mutants on line 562 (subagent fold); the new fold test killed them.
+
+Drift: none from the approved scope. The added subagent fold test covers a changed source line for mutation and is a test that serves the task. No source behavior outside the plan changed.
+
+Review, #257366, range cb2c85817..167a29166: APPROVED
+- [P3] Whole-HTML row counts for criteria 5 and 6 tests, extensions/lineage/test/web/tree.test.ts: fixed in 167a29166
+- [P3] useState mock hook-order key comment, extensions/lineage/test/web/tree.test.ts: fixed in 167a29166
+Decisions: none
 <!-- SECTION:NOTES:END -->
