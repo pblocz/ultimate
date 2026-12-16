@@ -35,6 +35,7 @@ export async function commitTrailers(host: Host): Promise<boolean> {
   const reported = host.resource('commitTrailers.reported', () => new Set<string>())
   const project = layerOf(await host.projectSettings(), 'project', host, reported)
   if (project !== undefined) return project
+  // A missing or invalid settings file counts as unset: it must never fail a bash call or a landing.
   const user = await readSettings(userSettingsPath(host.userHome)).catch(
     (): JsonObject => ({}),
   )
