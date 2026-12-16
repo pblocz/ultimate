@@ -4,7 +4,7 @@ title: Add a flag that disables the git commit trailers
 status: To refine
 assignee: []
 created_date: '2026-12-12T13:53:01Z'
-updated_date: '2026-12-16T21:12:36Z'
+updated_date: '2026-12-16T21:12:49Z'
 labels:
   - project-git
 dependencies: []
@@ -51,4 +51,6 @@ Refinement in progress, #263399. Refinement review resolved (draft fixes):
 - Gap: the flag for a landing in another repository. Answered by `docs/settings.md` ('The project's settings guide every branch: a folder's own `.ultimate/` is never read.') and the `folders` schema, which holds only `isolates` and `lander`: the user settings and the project's `.ultimate/settings.json` govern every landing of the project, and a `folders` entry cannot set the key. Recorded as a choice and a non-goal.
 - Gap: an unreadable settings file. Answered by the existing readers (`defaultDestination`, `sidebar.recentConversations`): a missing or invalid settings file counts as unset (on), and a bad settings file never fails a `bash` call. Recorded as a choice.
 - Gap: a non-boolean project value. Minor, settled: it counts as unset in its layer and falls through to the user value, with the notice.
+
+Refinement in progress, #263399. Draft fix: criterion 6 now also observes `extensions/coding-tools/README.md` for the asynchronous prepare step, so every file in the Files list that carries documentation has a check.
 <!-- SECTION:NOTES:END -->
