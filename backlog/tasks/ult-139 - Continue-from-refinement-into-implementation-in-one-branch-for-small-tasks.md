@@ -4,7 +4,7 @@ title: Continue from refinement into implementation in one branch for small task
 status: To refine
 assignee: []
 created_date: '2026-12-16T00:23:25Z'
-updated_date: '2026-12-16T00:34:52Z'
+updated_date: '2026-12-16T00:37:03Z'
 labels:
   - ledger
   - workflow
@@ -31,4 +31,6 @@ User's words: "Right now we have the refinement and implementation as completely
 
 <!-- SECTION:NOTES:BEGIN -->
 Refinement in progress, #255778. User decision (answer to "How should the user choose to continue in the same branch?"): the third option on the approval card is always shown, with no size check and no code logic. No check that the caller is the refinement branch of the task: the context tells that. The click does two things only: it moves the task directly to `In progress` (it skips `To implement`) and it sets `BranchSettingsDoc.task` of the branch to kind `implementation`. After that the branch follows the normal coding workflow. This replaces my draft proposal of a size check and a caller check.
+
+Refinement in progress, #255778. User decision: the task changes only the active user copy of the refine-task skill (`/repo/data/shared/skills/refine-task`) and the bundled `ledger` skill (`src/extensions/backlog/skills/ledger`). The bundled refine-task copy stays as it is (older). Because the task changes files in `/repo` and `/repo/src`, the implementation branch runs on `/repo`. Mechanism (my choice, from the user's two steps): a new `backlog` tool action `implement {id}` that moves the task to `In progress` and sets `BranchSettingsDoc.task` of the calling conversation (`api.conversationId`) to `{id, kind: 'implementation'}`. No caller check, as the user decided.
 <!-- SECTION:NOTES:END -->
