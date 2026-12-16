@@ -134,7 +134,8 @@ Never copy an extension into the clone to check it: the running host would load 
 (`agents/`); an enabled extension may also ship an `agents/` folder. Those definitions load as built-ins before
 user/project definitions and overlays, and disappear when the extension is disabled.
 An enabled extension can also supply `skills/<name>/SKILL.md`, with supporting files beside it.
-These skills load before effective-directory, user and trusted project skills; later names win.
-Disabling or removing the extension removes its skills from later discovery without rewriting history.
-Skills load as [Discovery and settings](../settings.md) describes. A project's `.ultimate/settings.json` may set `defaultSurface` (see
+These skills load before effective-directory, user and trusted project skills; later names win, except that a folder
+with a skill's name and `SKILL.append.md` or `SKILL.prepend.md`, and no `SKILL.md`, extends the earlier skill as an
+overlay. Disabling or removing the extension removes its skills from later discovery without rewriting history.
+Skills load as [Discovery and settings](../settings.md) describes, including the overlay merge. A project's `.ultimate/settings.json` may set `defaultSurface` (see
 [Surfaces](surfaces.md)).

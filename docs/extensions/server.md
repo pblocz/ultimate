@@ -33,7 +33,7 @@ Server factories receive exactly these `ExtensionHost` fields (import its type o
 - `ultimateRoot`, `projectRoot`, `userHome`, `home`: source, work, user and instance-state roots.
 - `modelRuntime`, `settings`: Pi model/auth runtime and settings.
 - `models()`: model descriptors, including availability.
-- `skills(cwd)`: the skills that folder loads, as `{ skills, diagnostics }` with Pi's warnings: enabled extensions' skills, then `cwd`'s `.pi/skills`, user and trusted project skills. Each has `scope` and `overrides`; an extension skill also names its owner in `extension`. See [skill precedence](../settings.md).
+- `skills(cwd)`: the skills that folder loads, as `{ skills, diagnostics }` with Pi's warnings and the overlay warnings: enabled extensions' skills, then `cwd`'s `.pi/skills`, user and trusted project skills. Each has `scope`, `overrides`, `basePath` (the base `SKILL.md`) and `overlays` (the merged marker file paths); with overlays, `filePath` and `baseDir` point to the merged copy under the runtime home's `skills/` folder. An extension skill also names its owner in `extension`. See [skill precedence](../settings.md).
 - `restart(approved)`: request a verified core swap; the async callback records the approved generation before activation.
 - `scanSubmissions(query, limit, cursor, caller)`: a page of committed submission records; it exists until Pi Durable exposes submission scans publicly.
 - `database`: this home's `state.sqlite`.

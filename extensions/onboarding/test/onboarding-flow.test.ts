@@ -156,7 +156,7 @@ it('reads the project on the first input, writes one memory, and starts no setup
     expect(enabled('automations')).toBe(true)
     expect(
       projectSkills(
-        { projectRoot: project, userHome: home },
+        { projectRoot: project, userHome: home, home: join(home, 'state') },
         project,
         server.extensions.info(),
       ).skills.some((skill) => skill.name === 'local-skill'),
@@ -219,7 +219,7 @@ it('reads the project on the first input, writes one memory, and starts no setup
     expect((await web()).some((path) => path.endsWith('/x/web.tsx'))).toBe(true)
     expect(
       projectSkills(
-        { projectRoot: project, userHome: home },
+        { projectRoot: project, userHome: home, home: join(home, 'state') },
         project,
         server.extensions.info(),
       ).skills.some((skill) => skill.name === 'local-skill'),
