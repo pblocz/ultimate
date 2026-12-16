@@ -1,10 +1,10 @@
 ---
 id: ULT-139
 title: Continue from refinement into implementation in one branch for small tasks
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-16T00:23:25Z'
-updated_date: '2026-12-16T02:27:39Z'
+updated_date: '2026-12-16T02:34:06Z'
 labels:
   - ledger
   - workflow
@@ -21,14 +21,14 @@ User's words: "Right now we have the refinement and implementation as completely
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `backlog implement {id}` moves the task to `In progress` and commits `Ledger: edit <id> - status In progress`. Check: a fast test in `extensions/backlog/test/server.test.ts` asserts the status and the commit subject; it fails before the change because the action does not exist.
-- [ ] #2 The action sets `BranchSettingsDoc.task` of the calling conversation to `{id, kind: 'implementation'}`. Check: a fast test starts with `kind: 'refinement'` and asserts `implementation` after the call.
-- [ ] #3 For an archived or unknown task, the action fails with the reason and leaves the doc as it was. Check: a fast test asserts the error and the unchanged doc.
-- [ ] #4 After the action, the `ledger_task` prompt section gives the implementation guidance, not "Do not write code". Check: a fast test asserts the section text for the changed doc.
-- [ ] #5 A call on a task already `In progress` writes no second commit and still sets the kind. Check: a fast test asserts one commit and the kind.
-- [ ] #6 `refine-task` Step 7 lists "Approve and implement here", and Step 8 and `references/ledger-write.md` tell the agent to write with no `status`, call `implement`, and continue. Check: read the three places in `extensions/backlog/skills/refine-task`.
-- [ ] #7 The `ledger` skill and the README describe the same-branch path and why the kind changes. Check: read `skills/ledger/SKILL.md` and `README.md`; each states the action, the two things it does, and the reason.
-- [ ] #8 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 `backlog implement {id}` moves the task to `In progress` and commits `Ledger: edit <id> - status In progress`. Check: a fast test in `extensions/backlog/test/server.test.ts` asserts the status and the commit subject; it fails before the change because the action does not exist.
+- [x] #2 The action sets `BranchSettingsDoc.task` of the calling conversation to `{id, kind: 'implementation'}`. Check: a fast test starts with `kind: 'refinement'` and asserts `implementation` after the call.
+- [x] #3 For an archived or unknown task, the action fails with the reason and leaves the doc as it was. Check: a fast test asserts the error and the unchanged doc.
+- [x] #4 After the action, the `ledger_task` prompt section gives the implementation guidance, not "Do not write code". Check: a fast test asserts the section text for the changed doc.
+- [x] #5 A call on a task already `In progress` writes no second commit and still sets the kind. Check: a fast test asserts one commit and the kind.
+- [x] #6 `refine-task` Step 7 lists "Approve and implement here", and Step 8 and `references/ledger-write.md` tell the agent to write with no `status`, call `implement`, and continue. Check: read the three places in `extensions/backlog/skills/refine-task`.
+- [x] #7 The `ledger` skill and the README describe the same-branch path and why the kind changes. Check: read `skills/ledger/SKILL.md` and `README.md`; each states the action, the two things it does, and the reason.
+- [x] #8 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -134,3 +134,11 @@ Landing audit #262703 checked 196bbfa: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 602be92c4bc6b3ae58bc986a2ab0a97a0d30bf08 on ulti-agent-main (#24069), 2 commits.
+
+The branch adds the `backlog` tool action `implement {id}`, which moves a task to `In progress` and sets `BranchSettingsDoc.task` of the calling conversation to `{id, kind: 'implementation'}`. It changes the built-in `refine-task` skill to offer "Approve and implement here" and updates the `ledger` skill and the README. The commit message and task notes record a failing test run before the code and a passing run of `extensions/backlog/test/server.test.ts` (103 passed) at the tip, and the three text criteria were read at the tip. A recorded review covers the submitted tip with no P0 to P2 findings. The landing checks and the landing itself run after this audit.
+<!-- SECTION:FINAL_SUMMARY:END -->
