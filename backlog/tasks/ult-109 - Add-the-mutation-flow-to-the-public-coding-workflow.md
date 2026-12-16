@@ -4,7 +4,7 @@ title: Add the mutation flow to the public coding workflow
 status: To implement
 assignee: []
 created_date: '2026-12-13T13:32:21Z'
-updated_date: '2026-12-16T01:20:37Z'
+updated_date: '2026-12-16T01:20:46Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -52,6 +52,7 @@ What differs in the public repository today:
 - [ ] #18 `docs/testing.md` names `pnpm test:mutation:ranges <base> <tip>` as the command that prints the changed line ranges, in place of the inline `git diff ... | awk` command, and the mutation command it shows does not carry `--ignoreStatic`. Check: read the section "Test design"; the range command appears, the inline pipeline does not, and the mutation command has no `--ignoreStatic`.
 - [ ] #19 `docs/testing.md` states the three `stryker.config.mjs` settings with their reasons and the Stryker pitfalls: a mutated `api.ts` or `refs.ts` changes text that Ultimate reads, and a run stopped by `timeout` saves only on one `SIGINT` (start `node_modules/.bin/stryker` directly and use `timeout --foreground`). Its paragraph on `ignoreStatic: true` agrees with the shown command, and the partial-report paragraph stays in "Read a mutation report". Check: read the file; each item appears.
 - [ ] #20 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [ ] #21 Each specific that the built-in skills and agents drop is in `AGENTS.md` with its option or pattern, and `AGENTS.md` links to `docs/testing.md` for the policy. Ultimate-repository specifics are in `/repo/src/AGENTS.md`, installation-only specifics in `/workspace/AGENTS.md`. Check: read `AGENTS.md`; the mutation commands, the ignore of static mutants, `related: false`, the fresh run, the kept report files, the throw assertion and the ledger folder appear, with the link to `docs/testing.md`.
 <!-- AC:END -->
 
 ## Definition of Done
