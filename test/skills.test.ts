@@ -388,6 +388,26 @@ it('copies a linked base skill folder without changing the linked SKILL.md', asy
   )
 })
 
+it('copies a linked SKILL.md file without changing the linked file', async () => {
+  const host = await setup()
+  await dropUserShip(host)
+  const original = join(home, 'original-ship.md')
+  await text(original, '---\nname: ship\ndescription: Extension ship\n---\nDo the thing.\n')
+  const base = baseShip(host)
+  await rm(base)
+  await symlink(original, base)
+  await text(join(userSkills(host), 'ship/SKILL.append.md'), 'Append marker.')
+  const load = () =>
+    projectSkills(host, host.projectRoot, extensions(host)).skills.find(
+      (entry) => entry.name === 'ship',
+    )!
+  expect(readFileSync(load().filePath, 'utf8')).toContain('Append marker.')
+  load()
+  expect(readFileSync(original, 'utf8')).toBe(
+    '---\nname: ship\ndescription: Extension ship\n---\nDo the thing.\n',
+  )
+})
+
 it('warns for an overlay with no earlier skill of its name', async () => {
   const host = await setup()
   const folder = join(userSkills(host), 'ghost')

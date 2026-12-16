@@ -39,8 +39,9 @@ change to the base, to an overlay, or the removal of an overlay updates or remov
 restart.
 
 A marker file in a folder that also has `SKILL.md` has no effect and warns `<file name> is ignored: the folder has
-SKILL.md`, with the marker file's path. An overlay with no earlier skill of its name warns `An overlay needs an earlier
-skill named <name>`, with the overlay folder's path. Warnings name the source files, not the merged copy. A skill row
+SKILL.md`, with the marker file's path. An overlay extends only a `SKILL.md` folder skill; a loose `.md` skill file in a
+layer root is not extended and gives the orphan warning. An overlay with no earlier skill of its name warns `An overlay
+needs an earlier skill named <name>`, with the overlay folder's path. Warnings name the source files, not the merged copy. A skill row
 keeps the base `SKILL.md` path, lists the marker file paths in `overlays` and shows `· overlays one` or `· overlays N`.
 A later full `SKILL.md` replaces an overlaid skill and drops its overlays, with no warning.
 

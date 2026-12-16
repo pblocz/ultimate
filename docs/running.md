@@ -44,7 +44,7 @@ The workspace argument, user configuration, and runtime state have separate purp
 | ------------------ | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | Workspace          | The existing CLI directory or server option, resolved with `realpath`.             | Shared files and trusted `.ultimate/` settings, extensions, definitions, and skills. |
 | Ultimate user home | `HostOptions.userHome`, then `ULTIMATE_USER_HOME`, then `homedir()`.               | User `.ultimate/` configuration and resources.                                       |
-| Runtime home       | `HostOptions.home`, then `ULTIMATE_HOME`, then `projectHome(workspace, userHome)`. | SQLite state, locks, traces, indexes, generated web files and merged skill copies. |
+| Runtime home       | `HostOptions.home`, then `ULTIMATE_HOME`, then `projectHome(workspace, userHome)`. | SQLite state, locks, traces, indexes, generated web files, and merged skill copies with their manifests. |
 
 `server/project.ts:runtimePaths` resolves relative user and runtime overrides against the launch working directory. The supervisor passes absolute paths to its child before the child changes directory. Direct startup, reset, and restore use the same rules. Empty explicit paths fail before writes.
 

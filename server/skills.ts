@@ -122,6 +122,8 @@ function materialize(
   rmSync(dir, { recursive: true, force: true })
   // Resolve a linked base folder so the copy is a real folder and the write cannot reach the linked source.
   cpSync(realpathSync(skill.baseDir), dir, { recursive: true })
+  // Remove a copied `SKILL.md` link before writing, so the write cannot reach the linked file either.
+  rmSync(join(dir, 'SKILL.md'))
   writeFileSync(join(dir, 'SKILL.md'), mergedText(baseText, overlays))
   writeFileSync(join(root, `${key}.json`), sources.join('\n'))
   return join(dir, 'SKILL.md')
@@ -272,10 +274,8 @@ export function projectSkills(
   const root = join(host.home, 'skills')
   pruneMerged(root)
   const skills = [...byName.values()].map(({ skill, automatic, overlays }) => {
-    const baseText = readText(skill.basePath)
+    const baseText = readFileSync(skill.basePath, 'utf8')
     let merged: ScopedSkill = { ...skill, overlays: overlays.map((part) => part.path) }
-    // Stryker disable next-line ConditionalExpression: baseText is absent only when the base file vanished mid-load
-    if (baseText === undefined) return merged
     if (overlays.length > 0) {
       const filePath = materialize(root, skill, baseText, overlays)
       merged = { ...merged, filePath, baseDir: dirname(filePath) }
