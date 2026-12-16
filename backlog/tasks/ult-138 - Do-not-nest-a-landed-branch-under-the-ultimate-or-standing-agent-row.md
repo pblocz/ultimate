@@ -4,7 +4,7 @@ title: Do not nest a landed branch under the @ultimate or standing agent row
 status: In progress
 assignee: []
 created_date: '2026-12-15T21:53:25Z'
-updated_date: '2026-12-16T00:58:43Z'
+updated_date: '2026-12-16T01:00:51Z'
 labels:
   - ui
   - sidebar
@@ -208,6 +208,24 @@ Landing audit #257775 checked d7a80ab: passed.
 - Criterion 7: met. The test 'keeps the subagent and under-source rows of a bound @ultimate under its provided row' has an unchanged body and asserts Sub-agents · 1 and data-under-source="1". The commit 1f41b4758 records it passing at base and tip.
 - Criterion 8: met. The diff of extensions/lineage/README.md at 167a29166 adds to the UI section: 'A branch shows only in In flight, Earlier or Concluded, never nested under another conversation row.'
 - Criterion 9: met. The task notes hold 'Review, #257366, range cb2c85817..167a29166: APPROVED'. The reviewed range ends at the submitted source tip 167a29166. No P0, P1 or P2 finding is recorded, and both P3 findings are fixed in 167a29166.
+
+---
+
+author: landing-audit
+created: 2026-12-16T01:00:51Z
+
+---
+
+Landing audit #257775 checked 3ac4a55: passed.
+- Criterion 1: met. Checked again because the merge changed the code and test. The test 'shows a landed branch of @ultimate once in Earlier and never under the @ultimate row' in extensions/lineage/test/web/tree.test.ts (tip d93955924) asserts Earlier · 1, the branch row once in the Earlier region and in the whole HTML, and no data-branches-of. Notes record it failing on the original base cb2c85817 (commit 1f41b4758) and passing at tip d93955924.
+- Criterion 2: met. Checked again because the merge changed the code and test. The test 'shows a landed branch of a standing agent once in Earlier and never under the agent row' asserts Earlier · 1, branch 25 once in Earlier and in the whole HTML, and no data-branches-of. Notes record the original base failure and the tip pass.
+- Criterion 3: met. Checked again because the merge changed the code and test. The test 'shows a landed child branch of a landed branch as its own row in Earlier' asserts Earlier · 2, rows 12 and 13 once each in Earlier, child 13 once in the whole HTML, and no data-branches-of. Notes record it failing on merged base 2d8982c43 and passing at tip d93955924.
+- Criterion 4: met. Checked again because the merge changed the code and test. The test 'shows a concluded branch of a concluded conversation as its own row in Concluded' asserts Concluded · 2, rows 30 and 31 once each in Concluded, branch 31 once in the whole HTML, and no data-branches-of. Notes record it failing on merged base 2d8982c43 and passing at tip d93955924.
+- Criterion 5: met. Checked again because the merge changed the test. The test 'shows concluded branches of @ultimate and a standing agent once in Concluded' asserts Concluded · 2, rows 10 and 11 once each in Concluded and in the whole HTML, and no data-branches-of. Notes record it passing at merged base 2d8982c43 and tip d93955924.
+- Criterion 6: met. Checked again because the merge changed the code and test. The test 'keeps every open branch in In flight and never nests it under its source row' renders @ultimate, a standing agent and a branch with open branches 10 to 13. It asserts one data-in-flight row each, no data-conversation row for them, no data-branches-of and no Earlier or Concluded fold. Recorded as passing at base and tip.
+- Criterion 7: met. Checked again because the merge moved the @ultimate row out of lineage (ULT-80). The subagent fold and the rows under conversation rows still show: extensions/sidebar/test/web/composed.test.ts 'shows the subagent fold under the @ultimate row and under an Earlier branch row' asserts the fold under conversation 1 and child rows 40 and 41, extensions/subagents/test/web/fold.test.ts asserts Sub-agents · 1 and the child row, and lineage's 'shows the subagent fold and conversations.under-row under an Earlier branch row' passes. Notes record these tests passing unchanged at merged base 2d8982c43 and tip d93955924. The diff keeps SubagentFold and UnderRow in the lineage row tree.
+- Criterion 8: met. The diff of extensions/lineage/README.md at d93955924 changes the UI section to: 'A branch shows only in In flight, Earlier or Concluded, never nested under another conversation row.'
+- Criterion 9: met. The task notes hold 'Review follow-up, #257366, range 2d8982c43..d93955924: APPROVED (earlier range cb2c85817..167a29166 also APPROVED)'. The reviewed range ends at the submitted source tip d93955924. Only P3 findings are recorded, with results.
 
 ---
 <!-- COMMENTS:END -->
