@@ -1,6 +1,6 @@
 /**
  * The lineage sidebar lists: In flight for open branches, and Earlier and Concluded for every other top-level
- * conversation that no section claims, except conversation 1. A branch never nests under a standing agent.
+ * conversation that no section claims, except conversation 1. A branch never nests under another conversation row.
  */
 import { createElement as h } from 'react'
 import type { EffectCallback, ReactNode } from 'react'
@@ -280,6 +280,17 @@ const flush = async () => {
   for (let round = 0; round < 5; round++) await Promise.resolve()
 }
 
+/** The markup from a region's opening marker to the next region's marker. */
+function region(html: string, label: 'Earlier' | 'Concluded') {
+  const start = html.indexOf(`aria-label="${label}"`)
+  if (start < 0) throw new Error(`no ${label} region`)
+  const rest = html.slice(start)
+  const next = rest.slice(1).search(/aria-label="(?:Earlier|Concluded)"/)
+  return next < 0 ? rest : rest.slice(0, next + 1)
+}
+
+const occurrences = (html: string, needle: string) => html.split(needle).length - 1
+
 beforeEach(() => {
   state.conversations = []
   state.overview = {}
@@ -399,7 +410,7 @@ it('lists concluded conversations under Concluded with their count', () => {
   expect(html).not.toContain('Earlier ·')
 })
 
-it('nests a concluded branch under its concluded source', () => {
+it('shows a concluded branch of a concluded conversation as its own row in Concluded', () => {
   state.conversations = [
     conversation(30, {
       label: 'coordinator',
@@ -415,11 +426,145 @@ it('nests a concluded branch under its concluded source', () => {
   state.sidebarState = { concluded: [30, 31], seen: {} }
   const html = render()
   expect(html).toContain('Concluded · 2')
-  expect(html).toContain('data-branches-of="30"')
-  expect(html).toContain('data-conversation="31"')
+  expect(occurrences(region(html, 'Concluded'), 'data-conversation="30"')).toBe(1)
+  expect(occurrences(region(html, 'Concluded'), 'data-conversation="31"')).toBe(1)
+  expect(occurrences(html, 'data-conversation="31"')).toBe(1)
+  expect(html).not.toContain('data-branches-of')
 })
 
-it('draws Earlier rows with their features, activity, working state, unseen mark, nested branches and classes', () => {
+it('shows a landed branch of @ultimate once in Earlier and never under the @ultimate row', () => {
+  state.conversations = [
+    conversation(1, { label: 'agent', title: '@ultimate' }),
+    conversation(24, {
+      label: 'coordinator',
+      title: 'Branch of @ultimate',
+      branchOf: { conversationId: 1, at: 1 },
+      inputAt: 100,
+    }),
+  ]
+  state.claimedSets = [new Set([1])]
+  const html = render()
+  expect(html).not.toContain('data-conversation="1"')
+  expect(html).toContain('Earlier · 1')
+  expect(region(html, 'Earlier')).toContain('data-conversation="24"')
+  expect(occurrences(html, 'data-conversation="24"')).toBe(1)
+  expect(html).not.toContain('data-branches-of')
+})
+
+it('shows a landed branch of a standing agent once in Earlier and never under the agent row', () => {
+  state.conversations = [
+    conversation(2, { label: 'agent', title: '@helper' }),
+    conversation(25, {
+      label: 'coordinator',
+      title: 'Branch of helper',
+      branchOf: { conversationId: 2, at: 1 },
+      inputAt: 100,
+    }),
+  ]
+  state.claimedSets = [new Set([2])]
+  const html = render()
+  expect(html).not.toContain('data-conversation="2"')
+  expect(html).toContain('Earlier · 1')
+  expect(region(html, 'Earlier')).toContain('data-conversation="25"')
+  expect(occurrences(html, 'data-conversation="25"')).toBe(1)
+  expect(html).not.toContain('data-branches-of')
+})
+
+it('shows a landed child branch of a landed branch as its own row in Earlier', () => {
+  state.conversations = [
+    conversation(12, {
+      label: 'coordinator',
+      title: 'Landed branch',
+      branchOf: { conversationId: 1, at: 1 },
+      inputAt: 100,
+    }),
+    conversation(13, {
+      label: 'coordinator',
+      title: 'Landed child',
+      branchOf: { conversationId: 12, at: 1 },
+      inputAt: 150,
+    }),
+  ]
+  state.claimedSets = [new Set([1])]
+  const html = render()
+  expect(html).toContain('Earlier · 2')
+  expect(occurrences(region(html, 'Earlier'), 'data-conversation="12"')).toBe(1)
+  expect(occurrences(region(html, 'Earlier'), 'data-conversation="13"')).toBe(1)
+  expect(occurrences(html, 'data-conversation="13"')).toBe(1)
+  expect(html).not.toContain('data-branches-of')
+})
+
+it('shows concluded branches of @ultimate and a standing agent once in Concluded', () => {
+  state.conversations = [
+    conversation(1, { label: 'agent', title: '@ultimate' }),
+    conversation(2, { label: 'agent', title: '@helper' }),
+    conversation(10, {
+      label: 'coordinator',
+      title: 'Branch of @ultimate',
+      branchOf: { conversationId: 1, at: 1 },
+    }),
+    conversation(11, {
+      label: 'coordinator',
+      title: 'Branch of helper',
+      branchOf: { conversationId: 2, at: 1 },
+    }),
+  ]
+  state.claimedSets = [new Set([1, 2])]
+  state.sidebarState = { concluded: [10, 11], seen: {} }
+  const html = render()
+  expect(html).not.toContain('data-conversation="1"')
+  expect(html).not.toContain('data-conversation="2"')
+  expect(html).toContain('Concluded · 2')
+  expect(occurrences(region(html, 'Concluded'), 'data-conversation="10"')).toBe(1)
+  expect(occurrences(region(html, 'Concluded'), 'data-conversation="11"')).toBe(1)
+  expect(occurrences(html, 'data-conversation="10"')).toBe(1)
+  expect(occurrences(html, 'data-conversation="11"')).toBe(1)
+  expect(html).not.toContain('data-branches-of')
+})
+
+it('keeps every open branch in In flight and never nests it under its source row', () => {
+  state.branchOpen = true
+  state.conversations = [
+    conversation(1, { label: 'agent', title: '@ultimate' }),
+    conversation(2, { label: 'agent', title: '@helper' }),
+    conversation(10, {
+      label: 'coordinator',
+      title: 'Branch of @ultimate',
+      branchOf: { conversationId: 1, at: 1 },
+      inputAt: 100,
+    }),
+    conversation(11, {
+      label: 'coordinator',
+      title: 'Branch of helper',
+      branchOf: { conversationId: 2, at: 1 },
+      inputAt: 100,
+    }),
+    conversation(12, {
+      label: 'coordinator',
+      title: 'Another branch',
+      branchOf: { conversationId: 3, at: 1 },
+      inputAt: 100,
+    }),
+    conversation(13, {
+      label: 'coordinator',
+      title: 'Open child',
+      branchOf: { conversationId: 12, at: 1 },
+      inputAt: 100,
+    }),
+  ]
+  state.claimedSets = [new Set([1, 2])]
+  const html = render()
+  for (const id of [10, 11, 12, 13]) {
+    expect(html).toContain(`data-in-flight="${id}"`)
+    expect(occurrences(html, `data-in-flight="${id}"`)).toBe(1)
+    expect(occurrences(html, `data-conversation="${id}"`)).toBe(0)
+  }
+  expect(html).not.toContain('data-branches-of')
+  expect(html).not.toContain('Earlier ·')
+  expect(html).not.toContain('Concluded ·')
+})
+
+it('draws Earlier rows with their features, activity, working state, unseen mark and classes', () => {
   state.conversations = [
     conversation(12, {
       label: 'coordinator',
@@ -444,18 +589,16 @@ it('draws Earlier rows with their features, activity, working state, unseen mark
   const html = render()
   expect(html).toContain('data-lineage-history')
   expect(html).toContain('pt-3 pb-2')
-  expect(html).toContain('Earlier · 2')
+  expect(html).toContain('Earlier · 3')
   expect(html).toContain('group/earlier')
   expect(html).toContain('section-label')
-  expect(html).toContain('data-branches-of="12"')
-  expect(html).toContain('ml-4 border-l border-border/60')
   expect(html).toContain('data-conversation="13"')
   expect(html).toContain('data-feature="Sidebar"')
   expect(html).toContain('Building rows')
   expect(html).toContain('New answer')
   expect(html.match(/aria-label="New answer"/g)).toHaveLength(1)
   expect(html.match(/data-selected="true"/g)).toHaveLength(1)
-  expect(html).not.toContain('data-branches-of="5"')
+  expect(html).not.toContain('data-branches-of')
   expect(html).not.toContain('Concluded ·')
   // The row keeps the history list's data attributes and the under-row slot.
   expect(html).toContain('role="region"')

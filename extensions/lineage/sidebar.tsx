@@ -112,12 +112,6 @@ function useLineageBase(parked: ReadonlySet<number>, claimed: ReadonlySet<number
     .filter((conversation) => !hiddenIds.has(conversation.id))
     .toSorted(byInput)
   const hidden = topLevel.filter((conversation) => hiddenIds.has(conversation.id)).toSorted(byInput)
-  const branchesBySource = new Map<number, ConversationSummary[]>()
-  for (const conversation of topLevel.toSorted(byInput)) {
-    if (!conversation.branchOf) continue
-    const source = conversation.branchOf.conversationId
-    branchesBySource.set(source, [...(branchesBySource.get(source) ?? []), conversation])
-  }
   return {
     conversations,
     overview,
@@ -133,7 +127,6 @@ function useLineageBase(parked: ReadonlySet<number>, claimed: ReadonlySet<number
     topLevel,
     listable,
     hidden,
-    branchesBySource,
   }
 }
 
@@ -263,16 +256,10 @@ function HistoryRows({
     .filter((conversation) => conversation.branchOf !== undefined)
     .filter((conversation) => branch?.open(conversation.id) ?? true)
     .toSorted(byInput)
-  const rest = base.listable.filter((conversation) => !openBranches.includes(conversation))
-  const earlier = rest.filter(
-    (conversation) => !rest.some((source) => source.id === conversation.branchOf?.conversationId),
-  )
-  const concludedRows = base.hidden.filter(
-    (conversation) =>
-      !base.hidden.some((source) => source.id === conversation.branchOf?.conversationId),
-  )
+  // Every branch that is not open waits in Earlier as its own row.
+  const earlier = base.listable.filter((conversation) => !openBranches.includes(conversation))
+  const concludedRows = base.hidden
   if (earlier.length === 0 && concludedRows.length === 0) return null
-  const listedIds = new Set(openBranches.map((conversation) => conversation.id))
   const row = (conversation: ConversationSummary) => {
     const recorded = base.seen[conversation.id]
     const derived = conversationState(
@@ -314,23 +301,13 @@ function HistoryRows({
       />
     )
   }
-  const rowTree = (conversation: ConversationSummary, concluded: boolean) => {
-    const ownBranches = (base.branchesBySource.get(conversation.id) ?? []).filter(
-      (child) => base.hiddenIds.has(child.id) === concluded && !listedIds.has(child.id),
-    )
-    return (
-      <div key={conversation.id}>
-        {row(conversation)}
-        <SubagentFold conversation={conversation.id} />
-        <UnderRow id={conversation.id} />
-        {ownBranches.length > 0 && (
-          <div className="ml-4 border-l border-border/60" data-branches-of={conversation.id}>
-            {ownBranches.map((own) => rowTree(own, concluded))}
-          </div>
-        )}
-      </div>
-    )
-  }
+  const rowTree = (conversation: ConversationSummary) => (
+    <div key={conversation.id}>
+      {row(conversation)}
+      <SubagentFold conversation={conversation.id} />
+      <UnderRow id={conversation.id} />
+    </div>
+  )
   return (
     <div className="flex flex-col gap-px pt-3 pb-2" data-lineage-history>
       {conclude.dialog}
@@ -345,7 +322,7 @@ function HistoryRows({
             role="region"
             className="flex flex-col gap-px pt-1"
           >
-            {earlierOpen && earlier.map((conversation) => rowTree(conversation, false))}
+            {earlierOpen && earlier.map((conversation) => rowTree(conversation))}
           </CollapsibleContent>
         </Collapsible>
       )}
@@ -360,7 +337,7 @@ function HistoryRows({
             className="flex flex-col gap-px pt-1"
             role="region"
           >
-            {concludedOpen && concludedRows.map((conversation) => rowTree(conversation, true))}
+            {concludedOpen && concludedRows.map((conversation) => rowTree(conversation))}
           </CollapsibleContent>
         </Collapsible>
       )}

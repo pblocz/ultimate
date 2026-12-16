@@ -192,8 +192,8 @@ two sidebar contributions (`sidebar.tsx`): `lineage.in-flight` in `sidebar.main`
 
 In flight lists the open branches, with their subagent rows and `conversations.under-row` rows below each. Earlier and
 Concluded list every other top-level conversation that no section claims through `conversations.listed`, except
-conversation 1; a branch shows in In flight while open, else in Earlier or Concluded, and never nests under the
-@ultimate or a standing agent row. It declares the web point:
+conversation 1. A branch shows only in In flight, Earlier or Concluded, never nested under another conversation row.
+It declares the web point:
 
 - `lineage.branch-row`: the worktree state of branch rows: the isolate badge, the commits and edits line, the
   `submitted` and `landing` state, the pending check, and the Workspace details and Review changes items;
