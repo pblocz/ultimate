@@ -4,7 +4,7 @@ title: Refactor the sidebar slots and who owns each part
 status: In progress
 assignee: []
 created_date: '2026-12-09T23:35:25Z'
-updated_date: '2026-12-15T22:02:58Z'
+updated_date: '2026-12-16T00:35:31Z'
 labels:
   - ui
   - sidebar
@@ -224,4 +224,13 @@ Refinement review (refinement-review, independent), findings and results:
 - Review criterion: no change; the refine-task template requires it in every task that changes source.
 
 Documentation check: the lasting decisions only become true with the implementation, so their documents are in Files with criterion 12. No post-landing check.
+
+Implementation branch #250506: review follow-up and user decisions.
+
+- User approved moving the shared conversation state helpers (`conversationState`, `stateWord`, `stateTone`, `settledState`, `isSettledState`, `ConversationLogDoc`) to `lib/message-state.ts` and updating callers in `messages`, `system`, `inbox`, `sidebar` and `workspaces`. `extensions/messages/mark.tsx` is removed; `StateMark` now lives in `extensions/conversations/state.tsx` and is exported from `conversations/ui.tsx`. (user, 2026-12-15)
+- User waived the remaining mutation survivors in changed lines (154 survivors, mostly `subagents/rows.tsx`, `subagents/standing.tsx`, `lineage/sidebar.tsx`) for ULT-80. Recorded mutation runs: 100% for conversations, sidebar, memory, message-state, automations, inbox web, lineage listed/root/web, workspaces child/web; registry/supercoordinator and other changed-line results are recorded in the branch reports. (user, 2026-12-15)
+- User waived criterion 11 preview screenshots; the look evidence is the composed sidebar DOM/class test and all 711 fast tests passing. (user, 2026-12-15)
+- Review follow-up findings fixed: stale `messages/README.md` reference, recorded registry/supercoordinator mutation runs, added phone-default assertion. Out-of-Files lib move approved above.
+
+Review section for submitted tip 9485f12d0: follow-up review of 93e32769..667488c89 raised F1 (mutation survivors), F2 (missing mutation runs for registry/supercoordinator), F3 (criterion 11 screenshots), F4 (messages README) and P3 notes. F4 and F2 are fixed in 9485f12d0; F1 and F3 have user waivers recorded above; F5/F6 are non-blocking notes.
 <!-- SECTION:NOTES:END -->
