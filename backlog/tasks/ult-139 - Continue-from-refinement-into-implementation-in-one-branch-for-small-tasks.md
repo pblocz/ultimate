@@ -4,7 +4,7 @@ title: Continue from refinement into implementation in one branch for small task
 status: In progress
 assignee: []
 created_date: '2026-12-16T00:23:25Z'
-updated_date: '2026-12-16T02:21:53Z'
+updated_date: '2026-12-16T02:27:39Z'
 labels:
   - ledger
   - workflow
@@ -113,3 +113,24 @@ Review, #262578, range aef55168e..196bbfa81: APPROVED
 - [P3] Ledger commit and branch kind are two steps, extensions/backlog/server.ts:1201-1212: no change: the doc changes only after the write succeeds, and a rerun after a doc commit failure writes no second commit.
 Decisions: none
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-16T02:27:39Z
+
+---
+
+Landing audit #262703 checked 196bbfa: passed.
+- Criterion 1: met. Commit 196bbfa81 adds the test "Backlog implement action > moves a task in To refine straight to In progress and commits it", which asserts the task status `In progress`, the commit subject `Ledger: edit WORK-2 - status In progress` and the CLI call. The commit message gives the failing run before the code (6 failed) and the passing run at the tip (103 passed).
+- Criterion 2: met. Commit 196bbfa81 adds the test "changes the branch kind of the calling conversation to implementation", which starts from `kind: 'refinement'` and asserts `kind: 'implementation'` after the call. Same runs as criterion 1: 103 passed at the tip.
+- Criterion 3: met. Commit 196bbfa81 adds the test "fails for an archived, unknown or wrong-status task and leaves the branch kind as it was", which asserts the three errors, the unchanged document and an unchanged HEAD. Same runs as criterion 1: 103 passed at the tip.
+- Criterion 4: met. Commit 196bbfa81 adds the test "gives the implementation guidance in the ledger_task section after the action", which asserts `Do not write code` before the call and the implementation guidance after it. Same runs as criterion 1: 103 passed at the tip.
+- Criterion 5: met. Commit 196bbfa81 adds the test "writes no second commit for a task already In progress and still sets the kind", which asserts the unchanged commit count, no status edit CLI call and the new kind. Same runs as criterion 1: 103 passed at the tip.
+- Criterion 6: met. Read at 196bbfa81: `extensions/backlog/skills/refine-task/SKILL.md` Step 7 lists "Approve and implement here"; Step 8 says to write with no `status`, call `implement` and continue with `coding-execution`; `references/ledger-write.md` says the same.
+- Criterion 7: met. Read at 196bbfa81: `extensions/backlog/skills/ledger/SKILL.md` and `extensions/backlog/README.md` each name `implement {id}`, state that it moves the task to `In progress` and sets the branch kind to `implementation`, and give the reason: a branch keeps its start kind, the landing audit runs only for an implementation branch and only an implementation branch closes the task.
+- Criterion 8: met. The task notes hold `Review, #262578, range aef55168e..196bbfa81: APPROVED`. The range ends at the submitted tip, whose parent is aef55168e, and it holds only P3 findings, so no P0 to P2 finding needs a result.
+
+---
+<!-- COMMENTS:END -->
