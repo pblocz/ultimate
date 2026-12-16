@@ -3,6 +3,9 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   commandApplies,
   commandItems,
+  compareNumbers,
+  provisionsOf,
+  provisionOf,
   createRegistry,
   documentItems,
   extensionName,
@@ -626,6 +629,97 @@ describe('web extension registry', () => {
     expect(report).toHaveBeenCalledOnce()
     expect(report.mock.calls[0][0]).toMatchObject({ id: 'broken.cmd', extension: 'broken' })
     expect(String(report.mock.calls[0][1])).toContain('predicate failed')
+  })
+
+  it('orders contributions by id in a layout map, then unmapped ones by their own order, with stable ties', async () => {
+    const registry = createRegistry()
+    await registry.setLoaders({
+      [path('a')]: async () =>
+        module({
+          slots: {
+            'sidebar.header': [
+              { component: component('a-first'), order: 0 },
+              { id: 'a.one', component: component('a-one'), order: 5 },
+              { id: 'a.two', component: component('a-two'), order: 1 },
+            ],
+          },
+        }),
+      [path('b')]: async () =>
+        module({
+          slots: {
+            'sidebar.header': [
+              { id: 'b.mapped', component: component('b-mapped'), order: 9 },
+              { id: 'b.free', component: component('b-free'), order: -1 },
+              { component: component('b-free2'), order: 0 },
+            ],
+          },
+        }),
+    })
+    const records = registry.getSnapshot()
+    const plain = slotItems(records, 'sidebar.header')
+    expect(plain.map((item) => item.id ?? item.key)).toEqual([
+      'b.free',
+      'a:0',
+      'b:2',
+      'a.two',
+      'a.one',
+      'b.mapped',
+    ])
+    expect(plain[0].key).toBe('b:b.free')
+    expect(Object.hasOwn(plain[1], 'id')).toBe(false)
+    expect(plain[4].key).toBe('a:a.one')
+    const layout = slotItems(records, 'sidebar.header', {
+      'a.one': 1,
+      'b.mapped': 1,
+      'a.two': 2,
+      undefined: -1,
+    })
+    expect(layout.map((item) => item.key)).toEqual([
+      'a:a.one',
+      'b:b.mapped',
+      'a:a.two',
+      'b:b.free',
+      'a:0',
+      'b:2',
+    ])
+    expect(layout.map((item) => item.id)).toEqual([
+      'a.one',
+      'b.mapped',
+      'a.two',
+      'b.free',
+      undefined,
+      undefined,
+    ])
+  })
+
+  it('reads a facet without slots or provides, and keeps phone contributions', () => {
+    const records = [
+      { name: 'bare', loading: false, version: 1 },
+      {
+        name: 'phone',
+        loading: false,
+        version: 1,
+        extension: {
+          slots: {
+            'statusline.right': [
+              { component: component('p'), phone: true },
+              { component: component('q') },
+            ],
+          },
+        },
+      },
+    ] as unknown as Parameters<typeof slotItems>[0]
+    expect(slotItems(records, 'sidebar.header')).toEqual([])
+    const items = slotItems(records, 'statusline.right')
+    expect(items.map((item) => item.phone)).toEqual([true, false])
+    expect(provisionsOf(records, 'x')).toEqual([])
+    expect(provisionOf(records, 'x')).toBeUndefined()
+  })
+
+  it('compares numbers and slots by their order', () => {
+    expect(compareNumbers(1, 3)).toBe(-1)
+    expect(compareNumbers(3, 1)).toBe(1)
+    expect(compareNumbers(2, 2)).toBe(0)
   })
 
   it('keeps a tabless panel out of the tab row until it is shown, and never shows it by default', () => {

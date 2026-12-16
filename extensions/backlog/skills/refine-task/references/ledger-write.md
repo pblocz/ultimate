@@ -1,17 +1,25 @@
-# Write the ledger after the approval
+# Write the refinement record
 
-Write only after the user clicked approve. Write nothing while the approval card is open, and nothing after "change".
+## Before task approval: append progress notes
 
-## The edit of the current task
+When a decision is settled or a review finding is resolved, use `backlog` with `action: 'edit'`, the current task `id`, and `notes` only. Append the note before you continue. If the write reports an error, read the task before you retry. If the note is still absent, report the failure and wait until you can save it.
+
+Start the note with `Refinement in progress, #<conversation>`. Record the decision or finding, its result, and the reason or source. Label an agent's draft fix as a draft fix, not as a user decision. Do not present an open question as a settled decision. If a new decision replaces an earlier one, name the earlier decision in the new note. Do not remove the earlier note.
+
+Do not change the plan, criteria, status, dependencies, or milestone before task approval. A `Change` answer can settle a decision and get a progress note. It does not approve the task.
+
+## After approval: edit the current task
 
 Write with the `backlog` tool, not with the CLI, so that the extension commits the ledger. One `edit` carries the whole result:
 
 - `plan`: the draft from the template, without the criteria.
 - `acceptanceCriteria`: the criteria, one entry each.
-- `status: 'To implement'` when the ledger lists that status. Read the statuses from `ultimate.action('backlog', 'board')` first, because the CLI refuses a status that the ledger does not configure.
+- `status: 'To implement'` when the user picked **Approve** and the ledger lists that status. Read the statuses from `ultimate.action('backlog', 'board')` first, because the CLI refuses a status that the ledger does not configure.
+- For **Approve and implement here**, give no `status` in this edit. After the edit, call the `backlog` tool with `action: 'implement'` and the task ID. That action moves the task to `In progress` and sets the branch kind of this conversation to `implementation`. The task is then ready for `coding-execution` in this branch.
 - `notes`, always, in one text:
   - `Approved by the user on <date> in #<conversation>.`
   - each approach that the user did not choose, as `Rejected: <approach>: <reason>.`, so that no later conversation proposes it again.
+  - the **Refinement review** report shown with the approved draft. Keep the finding, its result, and the reason or user decision. Keep the reference to the revised criterion or plan line. Do not copy the criteria or the full review into the notes.
 - `milestone`: only when the user approved a milestone change.
 - `deps`: only when the user approved a dependency change. `deps` replaces the whole list. Read the task again just before the edit, and give the full revised list: the recorded dependencies, plus each approved addition, minus each approved removal.
 
@@ -38,4 +46,24 @@ The `backlog` tool adds acceptance criteria and cannot remove them. An old crite
 
 ## Lasting decisions
 
-A decision that outlives this task belongs in the project's design documents, where the project's documentation rules say. If the task changes the design, the Files list already holds that document (Step 5). If a lasting decision came up that the task does not cover, say it in the report and propose where it goes.
+A decision that outlives this task belongs in the project's design documents, where the project's documentation rules say. Examples are a principle, a boundary between modules, a dependency rule, and the reason for a design. Decide where the text goes when the decision is settled, not at the end.
+
+### The document can be true now
+
+The document can be true before the implementation when it states a principle or a rule that the current code already follows, or a decision that does not depend on the implementation. Land it from this refinement branch:
+
+1. Propose the text to the user: name the document and give the text to add or change.
+2. After the user agrees, write the text in the branch's checkout of the repository that holds the document. Write it in the documentation style that the project instructions name.
+3. Commit only the document files, by name, with a message that names the task ID.
+4. Submit with `workspace submit`. The landing audit lets a refinement branch pass without an audit.
+5. Append a task note with the document, the commit and the decision that it records.
+
+If the branch has no worktree for that repository, do not write in the shared checkout. Put the document in the task instead, as the next section says.
+
+### Only the implementation makes it true
+
+When the document describes behavior that the implementation adds or changes, put the document in the Files list and add one criterion that checks that the document explains the decision and its reason (Step 5).
+
+### A decision outside this task
+
+If a lasting decision came up that the task does not cover, say it in the report and propose where it goes.

@@ -43,6 +43,7 @@ export interface SlotItem {
   key: string
   extension: string
   version: number
+  id?: string
   component: ComponentType
   phone: boolean
 }
@@ -93,13 +94,18 @@ const objectOf =
     isObject(value) && !Array.isArray(value) && Object.values(value).every(item)
 const isContribution: Check = (value) =>
   isFunction(value) ||
-  fields({ component: isComponent, order: optional(isNumber), phone: optional(isBoolean) })(value)
+  fields({
+    id: optional(isString),
+    component: isComponent,
+    order: optional(isNumber),
+    phone: optional(isBoolean),
+  })(value)
 
 /** What each contribution must look like; a facet that does not match keeps its previous version installed. */
 const shapes: Record<keyof WebExtension, [Check, string]> = {
   slots: [
     objectOf((value) => isContribution(value) || arrayOf(isContribution)(value)),
-    'an object of slot name → a component, { component, order?, phone? }, or an array of them',
+    'an object of slot name → a component, { id?, component, order?, phone? }, or an array of them',
   ],
   panels: [
     arrayOf(
@@ -327,21 +333,43 @@ function normalize(value: Contribution | readonly Contribution[] | undefined) {
   )
 }
 
-/** Components for a slot, by `order`, then discovery order, then position. */
-export function slotItems(records: readonly ExtensionRecord[], slot: SlotName): SlotItem[] {
-  return records
-    .flatMap(({ name, extension, version }) =>
-      normalize(extension?.slots?.[slot]).map((item, index) => ({
-        key: `${name}:${index}`,
-        extension: name,
-        version,
-        component: item.component,
-        order: item.order ?? 0,
-        phone: item.phone ?? false,
-      })),
+/** Compare two numbers for an ascending sort. */
+export const compareNumbers = (a: number, b: number) => (a < b ? -1 : a > b ? 1 : 0)
+
+/**
+ * Components for a slot. Without `layout`, by `order`, keeping discovery order for ties. With `layout`, entries mapped
+ * by id come first in their layout priority, then unmapped entries after them in their own `order`.
+ */
+export function slotItems(
+  records: readonly ExtensionRecord[],
+  slot: SlotName,
+  layout?: Readonly<Record<string, number>>,
+): SlotItem[] {
+  const items = records.flatMap(({ name, extension, version }) =>
+    normalize(extension?.slots?.[slot]).map((item, index) => ({
+      key: `${name}:${item.id ?? index}`,
+      extension: name,
+      version,
+      ...(item.id === undefined ? {} : { id: item.id }),
+      component: item.component,
+      order: item.order ?? 0,
+      phone: item.phone ?? false,
+    })),
+  )
+  if (!layout) {
+    return items
+      .toSorted((a, b) => compareNumbers(a.order, b.order))
+      .map(({ order: _order, ...item }) => item)
+  }
+  const priority = (item: SlotItem) => (item.id === undefined ? undefined : layout[item.id])
+  const byOrder = (a: { order: number }, b: { order: number }) => compareNumbers(a.order, b.order)
+  const mapped = items
+    .filter((item) => priority(item) !== undefined)
+    .toSorted(
+      (a, b) => compareNumbers(priority(a) as number, priority(b) as number) || byOrder(a, b),
     )
-    .toSorted((a, b) => a.order - b.order)
-    .map(({ order: _order, ...item }) => item)
+  const free = items.filter((item) => priority(item) === undefined).toSorted(byOrder)
+  return [...mapped, ...free].map(({ order: _order, ...item }) => item)
 }
 
 /** Every facet that provides `point`, in discovery order: for points that combine their providers' values. */

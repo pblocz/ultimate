@@ -101,5 +101,17 @@ the call trace counts their successful calls in `host.trace.polls()` instead of 
 and service calls they make; a failure, a model call or a tool call under one is written with the chain above it.
 This is an explicit opt-out from agent action dispatch, not a security sandbox against arbitrary agent code.
 
+## Design rules for actions
+
+- **A new parameter keeps today's behaviour by default.** Add new behaviour as an optional parameter whose default is
+  the behaviour before the change. Every existing caller then works as before. Example: `ask_user` got `wait`, true by
+  default (ULT-66).
+- **Take an explicit argument; do not infer it from the caller.** The browser always sends a conversation id, `#1` when
+  no conversation is shown, so `ctx.conversationId` does not say what the user means. Example: `startBranch` takes an
+  optional `starter` instead of the calling conversation (ULT-64.2).
+- **Reuse the existing action.** When an action already does the work and guards its write, call it from the new UI.
+  Do not add a second action for the same write. Example: the merge conflict button of `project-git` starts its agent
+  through the user-only `startBranch` of `lineage` (ULT-114).
+
 The HTTP endpoint remains browser-only: requests require `Sec-Fetch-Site: same-origin` or a loopback `Origin`
 matching the server's port. A plain agent `curl` receives 403; use `ultimate.action` instead of forging browser headers.

@@ -56,7 +56,7 @@ The seven kinds are the first providers of their own contracts. The engine uses 
 
 ## Extend it: a provider
 
-Register a kind through the service in `api.ts` from `onOpen`, and call the returned function in `onClose`. The registry outlives a reload of this extension. The cleanup permits the next load to register the kind again with the new provider. Without cleanup the old provider stays registered, and the next registration throws. A harness release empties the registry, and each extension registers its kinds again in `onOpen`. The six built-in kind names (`schedule`, `event`, `rate`, `wake`, `conversation`, `script`) are reserved for this extension in their groups: its open replaces any provider of the same group registered under them, and another extension must use other names.
+The kinds are a [kind registry](../../docs/extensions/registries.md). Register a kind through the service in `api.ts` from `onOpen`, and call the returned function in `onClose`. The registry outlives a reload of this extension. The cleanup permits the next load to register the kind again with the new provider. Without cleanup the old provider stays registered, and the next registration throws. A harness release empties the registry, and each extension registers its kinds again in `onOpen`. The six built-in kind names (`schedule`, `event`, `rate`, `wake`, `conversation`, `script`) are reserved for this extension in their groups: its open replaces any provider of the same group registered under them, and another extension must use other names.
 
 ```ts
 let remove: (() => void) | undefined
@@ -130,6 +130,6 @@ A wake fire also delivers `automations.fired` `{id, name, text}` to each target 
 ## UI
 
 - **Automations tab** (right panel, after Activity; palette "Automations…"): every automation, worst first, with its trigger, condition and action in words, a state line, an enable switch, Run now, `…` with Edit and Delete, and its runs. A row whose kind is not registered says so and offers no Run now.
-- **Sidebar** (`sidebar.top`): up to five active automations, hidden when none; **status-line chip**: the active count in the worst colour. Both open the panel.
+- **Sidebar** (`automations.section` in `sidebar.main`): up to five active automations, hidden when none; **status-line chip**: the active count in the worst colour. Both open the panel.
 - **Transcript**: the `automation` call and the `automations.fired` input render as folding cards.
 - **Dialog**: New asks for a name, a trigger kind, an optional condition and an action kind. It draws each kind's fields from the registered contract, suggests the schedule presets, and previews the next fire times.

@@ -10,8 +10,8 @@ A project is its keeper conversation (conversation 1), its standing agents, and 
 
 - **Conversation 1 keeps the project.** It holds the project memory (decisions, facts, lessons by slug), the note of
   every landing, and the sidebar's index. The `memory` extension owns the project memory and recall. The sidebar shows
-  no row for conversation 1: the project bar stands for it, and while the `memory` extension is enabled, the bar's
-  brain with the memory count opens the Memory surface.
+  no row for conversation 1: the title row stands for it, and while the `memory` extension is enabled, its
+  `memory.button` contribution to `sidebar.title.actions` opens the Memory surface with the memory count.
   Start a project at Get ready: connect a model provider, choose a model, then Continue. Continue saves the default
   model and thinking, writes the first-run marker, and opens this conversation empty, with focus in its composer;
   nothing is sent here. The user's first input is what makes @ultimate read the project: its `README.md`, its
@@ -25,7 +25,7 @@ A project is its keeper conversation (conversation 1), its standing agents, and 
   only: while the `memory` extension is enabled, it reads the project memory in conversation 1 with the `memory` tool.
   A branch is never a subagent.
 - **Talk to @ultimate in its conversation.** The user's standing agent starts and steers branches there.
-  Its row in the lineage project tree, below the ordinary conversations (on phones, the top-bar **@ultimate**
+  Its row in the sidebar header, contributed by `supercoordinator` (on phones, the top-bar **@ultimate**
   button), opens it; its messages and questions to you appear in that transcript. Branches are not created by
   hand. **New conversation** creates an ordinary chat, which shares the workspace files but not the history.
 - **Branches ask you in their own conversation.** Only you decide. A branch asks you each decision on a card with
@@ -89,6 +89,7 @@ New UI is a new extension folder, not a change to `web/`: follow the `write-exte
 
 ## Developer reference — read when needed
 
+- [Design patterns and decisions](docs/architecture/patterns.md): before you refine or implement a change. It names each pattern, the decision guides, and the rules by area. These are this project's design documents, with the other pages in [docs/architecture/](docs/architecture/); a refinement checks its draft against them.
 - [Running the server](docs/running.md): before starting, debugging or testing a server or core swap.
 - [Worktrees and integration](docs/worktrees.md): before previewing an isolate, landing or recovering a rejected push.
 - [Discovery and settings](docs/settings.md): before adding a settings key, or changing configuration, trust, resources or `summaryModel` (titles, summaries, reply summaries and feature labels).
@@ -128,6 +129,8 @@ see [integration details](docs/worktrees.md#standing-permission-to-push-this-rep
 - Pin `@earendil-works/*` packages to exact versions; Pi Durable is experimental.
 - Tests live with what they test: one extension's in `extensions/<name>/test/` (browser-side ones in `test/web/`, spawned-process ones in `test/e2e/` there), and the core's (`server/`, `shared/`, `lib/`, `web/`, scripts, lint) plus those that exercise several extensions together in the top-level `test/`, which also keeps the shared helpers and fixtures (`test/helpers.ts`). `pnpm test extensions/<name>/` runs one extension's fast tests, `pnpm test:e2e extensions/<name>/` its e2e tests; without a path each runs everything. An extension's `test/` folder is not part of the extension: saving a file there reloads nothing, and its imports are free of the extension import rules (except that they use names, not relative paths, outside the folder) and stay out of `pnpm deps`.
 - Checks: the tests covering your change must pass before a commit. While you work, run only the check and the tests that cover the files you changed, as the [targeted checks](docs/testing.md#targeted-checks) in the fast test policy give them. The whole repository runs in the lander at `workspace submit`, not in the branch. Keep `pnpm test` fast: no real-time waits, no spawned processes (those go to a `test/e2e` folder), and fix or delete a flaky test rather than skipping it or raising its timeout. Lint enforces this with `ultimate/no-test-timeout` and `ultimate/no-real-wait-in-fast-tests` (`test/e2e` folders are exempt); justified exceptions need a `fast-test-reason:` comment. Use the real-deadline `until` from `test/helpers.ts` (`ultimate/no-local-test-polling`). `ultimate/no-retired-ui` keeps retired UI labels and surfaces out of extensions and web code.
+- Mutation check: a branch that changes source runs it on the lines its own diff changes, as the [fast test policy](docs/testing.md) says. `pnpm test:mutation:ranges <base> <tip>` prints the changed line ranges (`.ts` and `.tsx` source files outside `test/`; the tip defaults to `HEAD`). `pnpm test:mutation --mutate <ranges> --testFiles <their test files>` runs the check. `stryker.config.mjs` ignores static mutants (`ignoreStatic: true`) and sets `vitest.related: false`, so a test that reaches the code through a fixture or the harness still counts; name every covering test in `--testFiles`: a narrow test list limits the candidates, but it does not replace `related: false`. Add `--force` after a changed dependency, environment variable or snapshot. Keep `reports/` and `reports/stryker-incremental.json`: deleting them tests every mutant again. The statuses and their dispositions are in [Read a mutation report](docs/testing.md#read-a-mutation-report).
+- Specifics that the shipped coding skills and agents leave to this file: a test asserts a throw with `toThrow` or `.rejects`; the task ledger is the folder `backlog/`, so a change under `backlog/` (task files, `backlog/assets/<task id>/`, ledger documentation) is not an extra file for the landing audit, and `extensions/backlog/` is source, not the ledger.
 - Follow the [fast test policy](docs/testing.md) when you refine or implement a change. Avoid full server starts.
   Use at most one per extension's fast suite. Share source copies only when tests do not modify them. Target less
   than 10 seconds per extension, not as a landing requirement.

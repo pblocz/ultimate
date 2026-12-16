@@ -90,6 +90,17 @@ in `catch`, an assertion that only checks that a value exists, and a test whose 
 Prove that a test can fail. Run it before the change that makes it pass, and keep the failing output. A test that
 already passed proves nothing about a bug fix. A new behavior fails because the behavior is missing.
 
+Three shapes come back in many tasks:
+
+- **Prove a removal with a search.** A criterion that a name, a rule or a part is gone is checked by a `grep` over the
+  code and the docs that prints nothing.
+- **Guard a fixture before it waits.** A fixture that needs a precondition, such as a document on a conversation,
+  asserts it before it waits. A later change then fails with a message that names the missing part, not with a
+  timeout (ULT-76).
+- **Compose the real facets for a contract between extensions.** To prove that each owner registers its part in the
+  agreed place and order, render or install the real facets in one fast test, with one owner left out when the test
+  is about its absence (ULT-80).
+
 Behavior that must not change needs a regression test that passes after the change. If the same test also runs
 unchanged on the revision before the change, record that passing run too. A new test for behavior that the base
 revision cannot run, for example because the interface changed, needs only the run after the change.
@@ -99,28 +110,37 @@ changed, not on whole files, with incremental mode on. Fix each surviving mutant
 commit message why it is equivalent and cannot die. The budget is five minutes. Skip the check when the branch changes
 no source file.
 
-The command names the changed line ranges, their tests, and `--ignoreStatic`:
+The command names the changed line ranges and their tests:
 
 ```bash
-pnpm test:mutation --mutate <changed line ranges> --testFiles <their test files> --ignoreStatic
+pnpm test:mutation --mutate <changed line ranges> --testFiles <their test files>
 ```
 
 A range is `file:start-end`, and several ranges are separated by commas. This command prints the ranges of a branch,
-without test files:
+for the `.ts` and `.tsx` source files outside `test/` folders. The tip is `HEAD` when you leave it out:
 
 ```bash
-git diff -U0 <base> <tip> -- '*.ts' '*.tsx' ':!**/test/**' ':!test/**' | awk '/^\+\+\+ b\//{f=substr($0,7)} /^@@/{split($3,a,","); s=substr(a[1],2); n=(a[2]==""?1:a[2]); if(n>0) printf "%s%s:%d-%d", (c++?",":""), f, s, s+n-1} END{print ""}'
+pnpm test:mutation:ranges <base> <tip>
 ```
 
 A whole file holds code the branch did not change, so its survivors hide the result for the change, and the run is
 slow: one whole-file run took 4 min 46 s with 71 survivors in unchanged code, and the same change as ranges took 9 s.
 If a large new file passes the budget, run one file at a time; incremental mode keeps the finished results.
 
-`--ignoreStatic` is required with this runner. A static mutant changes code that runs only when the module loads, such
-as a module-level constant or a `const f = () => ...` definition. Vitest does not load the module again for each
-mutant, so a static mutant survives with no covering test even when it breaks the code. With the flag, the report
-shows it as `Ignored`. For each ignored static mutant on a changed line, name in the commit message the test that
-asserts that value.
+`stryker.config.mjs` sets `ignoreStatic: true`, and this runner needs it. A static mutant changes code that runs only
+when the module loads, such as a module-level constant or a `const f = () => ...` definition. Vitest does not load the
+module again for each mutant, so a static mutant survives with no covering test even when it breaks the code. With the
+setting, the report shows it as `Ignored`. For each ignored static mutant on a changed line, name in the commit
+message the test that asserts that value.
+
+`stryker.config.mjs` sets two more options, so that a branch run and the nightly run behave in the same way:
+
+- `vitest.pool: 'forks'`. The runner's default pool is threads. In a worker thread, a test's `vi.stubEnv('HOME', ...)`
+  does not reach `os.homedir()`, so tests that rely on it fail, and a test can write to the real home folder before
+  it fails. With `forks` the same tests pass, and the coverage is the same.
+- `disableTypeChecks: false`. By default Stryker adds `// @ts-nocheck` to every TypeScript and HTML file in its copy,
+  and a test that reads `web/index.html` as text then fails to load. Vitest does not check types, so nothing needs
+  the default.
 
 The test list is required. The Vitest config includes every fast test, and the test list is what keeps a run small.
 `stryker.config.mjs` sets `vitest.related: false` because many tests reach the code through a fixture or the
@@ -133,6 +153,12 @@ contract files as `Ignored`: the core tier lines of `extensions/*/api.ts` and th
 `defineEvent` calls in `extensions/*/refs.ts`. The readers in `shared/extension-api.ts` and `lib/api-files.ts`
 therefore stay free of Stryker's generated `stryMutAct`/`stryCov` code. The core event names in `shared/events.ts`
 stay mutable, because that file declares `defineEvent` itself instead of importing it.
+
+Two pitfalls of the runner. First, a mutated `api.ts` or `refs.ts` changes text that Ultimate reads (the core
+tier line, the summary comment and the event names), and the contract-text ignore plugin above covers part of it.
+Second, a run that `timeout` stops saves its partial results only on one `SIGINT`. Start
+`node_modules/.bin/stryker` directly, not through `pnpm exec`, and use `timeout --foreground`. A second signal while
+Stryker saves makes it exit with nothing saved (`Forced exit. Received signal again while shutting down.`).
 
 The mutation check runs only the fast suite. If a changed source file shows `no coverage` everywhere and only an e2e
 test reaches it, the branch is missing its fast test. Write that test; do not skip the mutation check.
@@ -150,14 +176,14 @@ a line and check nothing about its result.
 
 ### Each status and what to do
 
-| Status                         | What it means                                                                                                                                                                      | What to do                                                                                                                                                                                                                               |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Killed`                       | A test failed with the mutant.                                                                                                                                                     | Nothing. The behavior is protected.                                                                                                                                                                                                      |
-| `Survived`                     | Tests ran the mutated code, and all of them passed.                                                                                                                                | Add an assertion, split a test so that one check stands alone, or delete a duplicate test. Fix it; do not explain it, unless it is equivalent.                                                                                           |
-| `NoCoverage`                   | No test ran the mutated code.                                                                                                                                                      | First check that the test list of the run includes the tests that reach the code. Then add the cheapest focused test, or move a check from a server test to a pure test. If only an e2e test reaches the code, the fast test is missing. |
-| `Timeout`                      | The tests did not end in time with the mutant. It counts as detected, but apart from `Killed`.                                                                                     | Find the cause: the mutant made a loop or a wait endless, the test is slow, or the machine was busy. Record which one.                                                                                                                   |
-| `Ignored`                      | The configuration excluded the mutant: a static mutant with `--ignoreStatic`, a `// Stryker disable` comment, or the contract-text ignore plugin (`stryker-contract-ignorer.mjs`). | Name the rule. For a static mutant on a changed line, name the test that asserts that value.                                                                                                                                             |
-| `RuntimeError`, `CompileError` | The mutant broke the run itself. It is not in the score.                                                                                                                           | The run is not valid. Fix the run and run it again.                                                                                                                                                                                      |
+| Status                         | What it means                                                                                                                                                                          | What to do                                                                                                                                                                                                                               |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Killed`                       | A test failed with the mutant.                                                                                                                                                         | Nothing. The behavior is protected.                                                                                                                                                                                                      |
+| `Survived`                     | Tests ran the mutated code, and all of them passed.                                                                                                                                    | Add an assertion, split a test so that one check stands alone, or delete a duplicate test. Fix it; do not explain it, unless it is equivalent.                                                                                           |
+| `NoCoverage`                   | No test ran the mutated code.                                                                                                                                                          | First check that the test list of the run includes the tests that reach the code. Then add the cheapest focused test, or move a check from a server test to a pure test. If only an e2e test reaches the code, the fast test is missing. |
+| `Timeout`                      | The tests did not end in time with the mutant. It counts as detected, but apart from `Killed`.                                                                                         | Find the cause: the mutant made a loop or a wait endless, the test is slow, or the machine was busy. Record which one.                                                                                                                   |
+| `Ignored`                      | The configuration excluded the mutant: a static mutant with `ignoreStatic: true`, a `// Stryker disable` comment, or the contract-text ignore plugin (`stryker-contract-ignorer.mjs`). | Name the rule. For a static mutant on a changed line, name the test that asserts that value.                                                                                                                                             |
+| `RuntimeError`, `CompileError` | The mutant broke the run itself. It is not in the score.                                                                                                                               | The run is not valid. Fix the run and run it again.                                                                                                                                                                                      |
 
 The score is the share of detected mutants (`Killed` and `Timeout`) among all valid mutants. The covered score leaves
 out `NoCoverage`. A score is a signal for where to look. It is not a target.

@@ -4,7 +4,7 @@
  * and the conversation actions, and the point where an optional extension describes a conversation's working phase.
  */
 import type { ReactNode } from 'react'
-import { definePoint, useUiState } from '@/sdk'
+import { AllProvided, definePoint, useUiState } from '@/sdk'
 
 /**
  * What a working conversation `id` is doing (`phase` provides it): `label` for a row's activity line, `word` in lower
@@ -20,6 +20,41 @@ export { AgentMark, AgentTitle, useAgentTitle } from './marks.tsx'
 export type { Presence } from './marks.tsx'
 export { SummaryHistory } from './summaries.tsx'
 export { hiddenConversationIds } from './visible.tsx'
+export { byInput, topOf, useLiveConversations, useShownId, workingByTop } from './list.tsx'
+export {
+  conversationState,
+  isSettledState,
+  settledState,
+  stateTone,
+  stateWord,
+} from '@ultimate/lib/message-state.ts'
+export type { ConversationState, SettledState } from '@ultimate/lib/message-state.ts'
+export { StateMark } from './state.tsx'
+
+/**
+ * Rows under a conversation's row (`threads` lists its open threads there); several extensions may provide it and their
+ * rows show in discovery order. Input is the id of the conversation whose row they sit under.
+ */
+export const ConversationUnderRow = definePoint<number, ReactNode>('conversations.under-row')
+
+/** The provided rows, leaving out the empty ones. */
+export const underRows = (rows: readonly ReactNode[]) =>
+  rows.filter((value) => value !== null && value !== undefined)
+
+/** The rows another extension nests under conversation `id`'s own row; nothing while none provides them. */
+export function UnderRow({ id }: { id: number }) {
+  return (
+    <AllProvided input={id} point={ConversationUnderRow}>
+      {(rows) => underRows(rows)}
+    </AllProvided>
+  )
+}
+
+/**
+ * The conversations each sidebar section lists as a row of its own; several extensions may provide it and their sets
+ * combine. A list that shows every other top-level conversation leaves the claimed ones out.
+ */
+export const ConversationsListed = definePoint<null, ReadonlySet<number>>('conversations.listed')
 
 /**
  * Since when each conversation counts as concluded: forever while it is, else when it was last concluded (kept when

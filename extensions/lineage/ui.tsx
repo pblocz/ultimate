@@ -1,49 +1,15 @@
 /**
- * Lineage for other extensions' browser code: the branch actions, the project tree's points and the branch event.
+ * Lineage for other extensions' browser code: the branch actions, the branch-row worktree point and the branch event.
  */
 import type { ReactNode } from 'react'
 import { definePoint } from '@/sdk'
 import type { ConversationSummary } from '@/sdk'
-import type { ConversationState } from '@ultimate/ext/messages/ui.tsx'
 import type { KeptWork } from '@ultimate/ext/conversations/types.ts'
 
 export { Branched } from './refs.ts'
 // The branch actions and their types, for the browser code of the extensions that start a branch.
 export { BranchDefaultsAction, BranchFoldersAction, StartBranchAction } from './refs.ts'
 export type { BranchChoices, BranchDefaults, BranchFolder } from './refs.ts'
-// A standing row and its menu, for the extensions that provide a standing-agent row.
-export { CompactMenu, StandingRow, standingStateOf } from './rows.tsx'
-// A busy standing agent's working phase.
-export { StandingPhase } from './phase.tsx'
-
-/**
- * The @ultimate row of the project tree: `supercoordinator` provides it. Its input is the row's facts from the tree;
- * without a provider the tree draws its own fallback or no row.
- */
-export type UltimateRowInput = {
-  /** @ultimate's conversation, missing until it is first opened. */
-  conversation?: ConversationSummary
-  /** It, or a subagent below it, works now. */
-  busy: boolean
-  /** A pause parked its run. */
-  parked: boolean
-  /** Its row is highlighted as the shown conversation. */
-  shown: boolean
-  now: number
-}
-export const UltimateRow = definePoint<UltimateRowInput, ReactNode>('lineage.ultimate-row')
-
-/** What the tree asks of a lander's row: the conversation and the state it shows. Absent without a provider. */
-export type LanderRowInput = {
-  conversation: ConversationSummary
-  /** Its state word, from `standingStateOf`. */
-  state: ConversationState
-  /** It, or a subagent of it, works now. */
-  busy: boolean
-  shown: boolean
-  now: number
-}
-export const LanderRow = definePoint<LanderRowInput, ReactNode>('lineage.lander-row')
 
 /** One conversation as the branch-row provider reads it: its facts, whether it works now and whether the tree lists it. */
 export type BranchRowConversation = ConversationSummary & { working: boolean; listed: boolean }

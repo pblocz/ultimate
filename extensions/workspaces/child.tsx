@@ -37,6 +37,18 @@ export function IsolateBadge({ childId }: { childId: number }) {
   )
 }
 
+/** The isolated-checkout icon of a child conversation, while it has a worktree. */
+export function IsolatedIcon({ childId }: { childId: number }) {
+  const isolate = useWorkspaces()[String(childId)]
+  if (!isolate) return null
+  return (
+    <GitBranchIcon
+      aria-label="Isolated checkout"
+      className="size-3 shrink-0 text-muted-foreground"
+    />
+  )
+}
+
 /** The `land` and `discard` actions' JSON result: what landed, at which tip, touching which paths. */
 export function Landed({ output }: { output: string }) {
   let result: LandResult

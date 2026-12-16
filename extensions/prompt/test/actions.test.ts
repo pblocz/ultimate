@@ -28,6 +28,9 @@ const host = {
   get userHome() {
     return userHome
   },
+  get home() {
+    return join(root, 'runtime')
+  },
   // The one harness call the actions make: the conversation's agent document names its folder.
   harness: () =>
     ({

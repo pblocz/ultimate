@@ -1,15 +1,19 @@
 import { defineWebExtension, provide } from '@/sdk'
+import { ConversationsListed } from '@ultimate/ext/conversations/ui.tsx'
+import { SidebarColumn } from './column.tsx'
 import { OpenLatest, OrdinaryConversations, useChatIds } from './ordinary.tsx'
 import { PinnedConversations } from './pinned.tsx'
-import { Unlisted } from './ui.tsx'
+import { Seen } from './seen.tsx'
+import { ProjectTitle } from './title.tsx'
 
 export default defineWebExtension({
   slots: {
-    sidebar: [{ component: OrdinaryConversations, order: 200 }],
-    // The coding workflow's tree draws this slot between the automations and In flight; see `pinned.tsx`.
-    'sidebar.top': [{ component: PinnedConversations, order: 0 }],
-    overlay: [OpenLatest],
+    sidebar: [{ component: SidebarColumn }],
+    'sidebar.header': [{ id: 'sidebar.title', component: ProjectTitle }],
+    'sidebar.main': [{ id: 'sidebar.pinned', component: PinnedConversations }],
+    'sidebar.footer': [{ id: 'sidebar.chats', component: OrdinaryConversations }],
+    overlay: [OpenLatest, Seen],
   },
-  // Other sidebar sections (the coding workflow's project tree) leave the ordinary conversations to this list.
-  provides: [provide(Unlisted, useChatIds)],
+  // The ordinary chats are the chat list's rows; other sidebar sections leave them to it.
+  provides: [provide(ConversationsListed, useChatIds)],
 })

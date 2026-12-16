@@ -145,7 +145,7 @@ line listing them; @ultimate's lists every open question to the user and names `
 
 ## Ultimate and branches
 
-Talk to `@ultimate` in its own conversation (its row in the lineage project tree, below the ordinary conversations; on phones, the
+Talk to `@ultimate` in its own conversation (its row in the sidebar header; on phones, the
 top-bar button). It is the standing
 orchestrator, not a coding worker. Model-facing text names standing senders `#12 (@ultimate)`, user replies `user`.
 
@@ -232,8 +232,8 @@ message files import none of them.
 ## UI
 
 There is no Messages surface: everything renders in transcripts. Every sender has a stable accent (`accent.tsx`).
-A row elsewhere shows the conversation state with `mark.tsx`'s `StateMark` and `settledState`: one icon or dot per
-state, and the words a row's state line uses.
+A row elsewhere shows the conversation state with `conversations/ui.tsx`'s `StateMark` and `lib/message-state.ts`'s
+`settledState`: one icon or dot per state, and the words a row's state line uses.
 
 - **Cards:** typed messages and replies render as compact cards with Source / Return navigation, showing whether a reply is expected and the delivery mode. An `agent_message`, `ask_user`, or `report_user` call renders as an outgoing card with its live state; an `agent_message {wake: false}` call renders as the yellow `Note → #N` card without `expects reply`; a `branch` call as a
   branch-start card. Old `lineage.note` (plain, lander, finished and main) and `lineage.finished` entries keep their cards here, and old `note` tool calls show the generic tool card.

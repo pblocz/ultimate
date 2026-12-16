@@ -14,6 +14,7 @@
     "test": "MIMALLOC_ALLOW_THP=0 MIMALLOC_PURGE_DELAY=0 vp test",
     "test:e2e": "MIMALLOC_ALLOW_THP=0 MIMALLOC_PURGE_DELAY=0 vitest run --config test/e2e/vitest.config.ts",
     "test:mutation": "stryker run",
+    "test:mutation:ranges": "node --import ./lib/node-names.ts scripts/mutation-ranges.ts",
     "setup:machine": "node scripts/setup-machine.ts",
     "reset": "node --import ./lib/node-names.ts scripts/reset.ts",
     "restore": "node --import ./lib/node-names.ts scripts/restore.ts",

@@ -1,15 +1,10 @@
 import { GitForkIcon } from 'lucide-react'
 import { ComposerModes, defineWebExtension, provide, useUltimate } from '@/sdk'
 import type { EntryRecord } from '@/sdk'
-import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import { ConversationRef } from '@ultimate/ext/conversations/ui.tsx'
 import { ModelTargetPoint } from '@ultimate/ext/models/ui.tsx'
-import { Unlisted } from '@ultimate/ext/sidebar/ui.tsx'
 import { BranchFolderPicker, useBranchMode, useBranchTarget } from './branchmode.tsx'
-import { Conversations, Seen } from './sidebar.tsx'
-
-/** The project's keeper conversation, which no sidebar list shows: the project bar stands for it. */
-const keeperRows = new Set([ROOT_CONVERSATION_ID])
+import { HistoryContribution, InFlightContribution } from './sidebar.tsx'
 
 /** A branch started from this conversation: a quiet divider, never a model message. */
 function Branched({ entry }: { entry: EntryRecord }) {
@@ -35,14 +30,10 @@ function Branched({ entry }: { entry: EntryRecord }) {
 export default defineWebExtension({
   slots: {
     'composer.toolbar': [{ component: BranchFolderPicker, order: -1 }],
-    sidebar: [{ component: Conversations, order: 100 }],
-    overlay: [Seen],
+    'sidebar.main': [{ id: 'lineage.in-flight', component: InFlightContribution }],
+    'sidebar.footer': [{ id: 'lineage.history', component: HistoryContribution }],
   },
-  provides: [
-    provide(ComposerModes, useBranchMode),
-    provide(ModelTargetPoint, useBranchTarget),
-    provide(Unlisted, () => keeperRows),
-  ],
+  provides: [provide(ComposerModes, useBranchMode), provide(ModelTargetPoint, useBranchTarget)],
   entries: {
     'lineage.branched': Branched,
   },

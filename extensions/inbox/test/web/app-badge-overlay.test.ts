@@ -53,6 +53,7 @@ vi.mock('@/components/ui/button', () => ({ Button: () => null }))
 vi.mock('@/components/ui/kbd', () => ({ Kbd: () => null }))
 vi.mock('@ultimate/ext/conversations/ui.tsx', () => ({
   FeatureTag: () => null,
+  stateTone: { waits: 'text-waits' },
   useOverview: () => ({}),
   useStandingName: () => undefined,
 }))
@@ -65,7 +66,6 @@ vi.mock('@ultimate/ext/messages/ui.tsx', () => ({
   stateTone: { waits: '' },
 }))
 vi.mock('@ultimate/ext/questions/card.tsx', () => ({ MessageQuestions: () => null }))
-vi.mock('@ultimate/ext/sidebar/ui.tsx', () => ({ UnderUltimate: {} }))
 vi.mock('@ultimate/ext/subagents/ui.tsx', () => ({
   openDefaultConversation: () => {},
   useDefaultConversation: () => ({}),

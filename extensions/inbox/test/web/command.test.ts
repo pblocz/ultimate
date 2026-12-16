@@ -34,6 +34,7 @@ vi.mock('@/sdk', () => ({
 vi.mock('@/sdk/client.ts', () => ({ store: { notify: () => {} } }))
 vi.mock('@ultimate/ext/conversations/ui.tsx', () => ({
   FeatureTag: () => null,
+  stateTone: { waits: 'text-waits' },
   useOverview: () => ({}),
   useStandingName: () => undefined,
 }))
@@ -50,9 +51,6 @@ vi.mock('@ultimate/ext/questions/ui.tsx', () => ({
   DismissAction: { extension: 'questions', name: 'dismiss' },
   MessageQuestions: () => null,
   waiting: () => [],
-}))
-vi.mock('@ultimate/ext/sidebar/ui.tsx', () => ({
-  UnderUltimate: { point: 'sidebar.under-ultimate' },
 }))
 vi.mock('@ultimate/ext/subagents/ui.tsx', () => ({
   openDefaultConversation: () => Promise.resolve(),
@@ -74,4 +72,12 @@ it('keeps Open Inbox, and adds the questions view after it', () => {
     'Open Inbox',
     'Show open questions',
   ])
+})
+
+it('contributes its row as inbox.row in sidebar.header and registers no sidebar.under-ultimate point', () => {
+  expect(facet.slots?.['sidebar.header']).toEqual([
+    { id: 'inbox.row', component: expect.any(Function) },
+  ])
+  expect(Object.keys(facet.slots ?? {})).not.toContain('sidebar.top')
+  expect((facet.provides ?? []).map((item) => item.point)).not.toContain('sidebar.under-ultimate')
 })

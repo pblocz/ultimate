@@ -95,7 +95,7 @@ finishes with `conclude`. Without a provider of `lineage.branch-work`, `LineageA
 ### Branch settings
 
 Other extensions add optional parameters to a branch start through the `lineage.branch-settings` point
-(`BranchSettings` in `api.ts`). Several extensions can register, one entry for each key:
+(`BranchSettings` in `api.ts`). It is a [kind registry](../../docs/extensions/registries.md). Several extensions can register, one entry for each key:
 `register({ key, text, parse, apply? })` returns a remover, and a second registration of a key throws. Register in
 `host.onOpen`, so the entries exist before the harness resumes interrupted calls, and call the remover in `host.onClose`.
 The list lives in a host resource, so a reload of this extension keeps it; a harness release empties it, and each
@@ -185,25 +185,24 @@ for the two question events: `messages` calls it with each message it admits, ex
 
 ## UI
 
-`lineage` owns the browser project tree and Branch mode. Its web facet registers the `sidebar` slot at order 100
-(`sidebar.tsx`), the `composer.toolbar` folder picker at order -1 (`branchmode.tsx`) and the `Seen` overlay. It
-provides `ultimate.composerModes`, the model target point (`models.target`) and `sidebar.unlisted` for conversation 1.
+`lineage` owns the branch rows, In flight, the Earlier and Concluded lists and Branch mode. Its web facet registers
+two sidebar contributions (`sidebar.tsx`): `lineage.in-flight` in `sidebar.main` and `lineage.history` in
+`sidebar.footer`. It also registers the `composer.toolbar` folder picker at order -1 (`branchmode.tsx`). It provides
+`ultimate.composerModes` and the model target point (`models.target`).
 
-The tree draws the project bar, the Agents group shell and other standing-agent rows, In flight, subagent rows,
-Earlier and Concluded, the summary line and `Seen`. It declares three web points:
+In flight lists the open branches, with their subagent rows and `conversations.under-row` rows below each. Earlier and
+Concluded list every other top-level conversation that no section claims through `conversations.listed`, except
+conversation 1. A branch shows only in In flight, Earlier or Concluded, never nested under another conversation row.
+It declares the web point:
 
-- `lineage.ultimate-row`: @ultimate's row; `supercoordinator` fills it. The tree keeps drawing the
-  `sidebar.under-ultimate` rows below it, also when `supercoordinator` is disabled.
-- `lineage.lander-row`: a lander's row and its Landed fold; `workspaces` fills it. Without a provider the tree draws
-  the generic standing row for a lander.
 - `lineage.branch-row`: the worktree state of branch rows: the isolate badge, the commits and edits line, the
   `submitted` and `landing` state, the pending check, and the Workspace details and Review changes items;
   `workspaces` fills it. Without a provider branches show no worktree state.
 
-The project bar shows a brain with the memory count from the `lineage.memory` document that opens the Memory
-surface; it is absent while `memory` is disabled. The user talks to @ultimate in its own conversation (its row in the
-project tree; on phones, the top-bar button); it reads the project memory and starts branches. A branch's
-header and System lanes label it `branch · coordinator`. There is no manual creation page.
+The sidebar title row belongs to `sidebar` and its memory button belongs to `memory` (`memory.button`). The user
+talks to @ultimate in its own conversation (its row in the sidebar header, contributed by `supercoordinator`; on
+phones, the top-bar button); it reads the project memory and starts branches. A branch's header and System lanes label
+it `branch · coordinator`. There is no manual creation page.
 
 The conversation that a branch forked from shows the start as a quiet divider, `Branched → #<branch>`, which opens
 the branch. It renders the `lineage.branched` entry and is never a model message. Received notes and finished

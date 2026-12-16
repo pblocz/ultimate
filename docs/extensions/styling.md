@@ -21,3 +21,29 @@ Part of the [extension guide](../../extensions/README.md).
   markup.
 - Dense and quiet: 12–14 px, monospace (`font-mono`) for meta such as paths, counts, ids, and durations; proportional
   for prose. Subtle borders (`border-border/70`), little motion.
+
+## Design rules for UI
+
+- **Design each result.** A result that a person waits for, such as a subagent report, a landing or a failure, gets a
+  renderer that matches the existing cards (`extensions/subagents/messages.tsx`, `extensions/workspaces/log.tsx`).
+  Never show it as plain Markdown in a message.
+- **Use an existing place first.** Put a new list or control into an existing slot, panel or the status line before
+  you add a surface, a chip or a panel.
+- **Check every state.** Use one focal point, a clear hierarchy, consistent spacing and short copy. Check the default,
+  loading, empty, error and success states. Check keyboard access, contrast, both themes and narrow widths. Prevent
+  layout shifts.
+- **Keep a control out of the row's button.** A toggle or a menu in a row is a sibling of the row's button, so a click
+  on it does not open the row (ULT-54). The same applies to a button beside a tool header
+  ([renderers](renderers.md#tool-renderers)).
+- **Show icon-only controls on hover and focus, and always on touch.** A corner control shows while its item is
+  hovered or focused, and always at phone width and on a touch screen.
+- **Cut the least important value first.** Order the values of a meta line so that a narrow row truncates the least
+  important one. Example: a commit row reads the hash, the date, then the author, so a phone cuts the email and never
+  the date (ULT-63).
+- **Keep a choice, clear a filter.** A choice that the user makes on purpose, such as the open tab or a folded column,
+  is durable UI state (`useUiState`). A filter clears when the surface closes, because an old filter hides work
+  (ULT-86).
+- **Add a surface after the built-in surfaces.** A new surface takes an order after the built-in ones, so the
+  `mod+1…9` shortcuts of the existing surfaces do not move (ULT-95.10).
+- **A refactor keeps the look.** A change that moves UI code keeps the same order, labels, wording, states and spacing.
+  Prove it with a screenshot of the change next to one of the base revision (ULT-80).

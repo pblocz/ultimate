@@ -14,7 +14,8 @@ The standing coordinator is not the branch coordinator that runs each branch
 - The `lineage.branch-starter` provider, which links a branch started without a starter to @ultimate.
 - The `messages.workflow` provider: @ultimate is the primary conversation, sees every user question with the settle
   hint, settles one for the user, and gets the agent instructions with the branch lines.
-- `lineage.ultimate-row`, the web point of @ultimate's row in the lineage project tree.
+- The `supercoordinator.ultimate-row` contribution to `sidebar.header`: @ultimate's row with its state, subagent
+  fold and `conversations.under-row` rows. It claims the coordinator's conversation through `conversations.listed`.
 - The desktop wordmark, **Talk to @ultimate** (`subagents.ultimate`, `mod+0`), and **Debug with @ultimate** (`ErrorReport`).
 - The count of questions for the **Views** button on a phone.
 

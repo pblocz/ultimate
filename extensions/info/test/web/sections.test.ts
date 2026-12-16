@@ -83,6 +83,7 @@ it('shows each skill with its description, scope, owner, overrides and manual ma
           path: '/repo/.pi/skills/inspect/SKILL.md',
           scope: 'project',
           overrides: [],
+          overlays: [],
         },
         {
           name: 'style',
@@ -91,6 +92,7 @@ it('shows each skill with its description, scope, owner, overrides and manual ma
           scope: 'extension',
           extension: 'self',
           overrides: ['/repo/extensions/self/skills/style/SKILL.md'],
+          overlays: [],
           manual: true,
         },
         {
@@ -99,6 +101,7 @@ it('shows each skill with its description, scope, owner, overrides and manual ma
           path: '/home/user/.ultimate/skills/review/SKILL.md',
           scope: 'user',
           overrides: ['/repo/a/skills/review/SKILL.md', '/repo/b/skills/review/SKILL.md'],
+          overlays: [],
         },
       ],
       skillDiagnostics: [],
@@ -114,6 +117,38 @@ it('shows each skill with its description, scope, owner, overrides and manual ma
   expect(markup).toContain('project</span>')
   expect(markup).toContain('extension · self · manual · overrides one</span>')
   expect(markup).toContain('user · overrides 2</span>')
+})
+
+it('shows the overlay count on a skill row', () => {
+  shell.answers.skills = {
+    data: {
+      skills: [
+        {
+          name: 'ship',
+          description: 'Ship the change',
+          path: '/repo/extensions/shipping/skills/ship/SKILL.md',
+          scope: 'extension',
+          overrides: [],
+          overlays: ['/home/user/.ultimate/skills/ship/SKILL.append.md'],
+        },
+        {
+          name: 'style',
+          description: 'House style',
+          path: '/repo/.ultimate/skills/style/SKILL.md',
+          scope: 'project',
+          overrides: [],
+          overlays: [
+            '/repo/.ultimate/skills/style/SKILL.append.md',
+            '/repo/.ultimate/skills/style/SKILL.prepend.md',
+          ],
+        },
+      ],
+      skillDiagnostics: [],
+    },
+  }
+  const markup = skills()
+  expect(markup).toContain('extension · overlays one</span>')
+  expect(markup).toContain('project · overlays 2</span>')
 })
 
 it('says no skills after an empty answer, and shows no row while the answer is missing', () => {

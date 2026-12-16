@@ -1,6 +1,6 @@
 /**
- * The workspaces `lineage.lander-row` provider: the lander row and its Landed fold with fixed landings, the queue
- * count, the summed commits, the DiffsHub compare link, the `+N more` toggle and the fold keys.
+ * The workspaces lander row: the row and its Landed fold with fixed landings, the queue count, the summed commits, the
+ * DiffsHub compare link, the `+N more` toggle and the fold keys.
  */
 import { createElement } from 'react'
 import type { ReactNode } from 'react'
@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { WorkspaceIndex } from '../../types.ts'
 import type { Landing } from '../../types.ts'
-import type { LanderRowInput } from '@ultimate/ext/lineage/ui.tsx'
+import type { LanderRowInput } from '../../landed.tsx'
 
 const state = vi.hoisted(() => ({
   index: {} as unknown as WorkspaceIndex,
@@ -82,22 +82,25 @@ vi.mock('@/components/ui/collapsible', () => ({
   }: { children?: ReactNode } & Record<string, unknown>) =>
     createElement('button', props, children),
 }))
-vi.mock('@ultimate/ext/lineage/ui.tsx', () => ({ CompactMenu: () => null }))
-vi.mock('@ultimate/ext/conversations/ui.tsx', () => ({
-  AgentMark: ({ presence }: { presence: string }) =>
-    createElement('span', { 'data-presence': presence }),
-  FeatureTag: ({ feature }: { feature: string }) =>
-    createElement('span', { 'data-feature': feature }, feature),
-  useAgentTitle: (name: string) => ({ title: name.replace(/^./, (c) => c.toUpperCase()) }),
-  useStandingName: () => undefined,
-}))
+vi.mock('@ultimate/ext/subagents/ui.tsx', () => ({ CompactMenu: () => null }))
+vi.mock('@ultimate/ext/conversations/ui.tsx', async () => {
+  const stateModule = await import('@ultimate/lib/message-state.ts')
+  return {
+    AgentMark: ({ presence }: { presence: string }) =>
+      createElement('span', { 'data-presence': presence }),
+    FeatureTag: ({ feature }: { feature: string }) =>
+      createElement('span', { 'data-feature': feature }, feature),
+    stateTone: stateModule.stateTone,
+    stateWord: stateModule.stateWord,
+    useAgentTitle: (name: string) => ({ title: name.replace(/^./, (c) => c.toUpperCase()) }),
+    useStandingName: () => undefined,
+  }
+})
 vi.mock('@ultimate/ext/messages/ui.tsx', async () => {
   const data = await import('@ultimate/ext/messages/data.tsx')
   return {
     AgentName: () => null,
     emptyMessages: data.emptyMessages,
-    stateTone: data.stateTone,
-    stateWord: data.stateWord,
     waitingOnUser: data.waitingOnUser,
   }
 })
