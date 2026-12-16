@@ -4,7 +4,7 @@ title: Port the upstream projects rail to React
 status: In progress
 assignee: []
 created_date: '2026-12-15T15:47:55Z'
-updated_date: '2026-12-16T10:33:18Z'
+updated_date: '2026-12-16T11:31:40Z'
 labels: []
 dependencies: []
 type: feature
@@ -188,4 +188,33 @@ Refinement review (refinement-review #6875, 12 findings, 4 too-much findings):
 - Opening state without expiry: Fixed, 15 s in Approach.
 - Too much (helper names, useAction mechanism, another-rail case, separate Origin criterion): Fixed, removed; Origin merged into criterion 2.
 Final criteria check: each criterion has one evidence kind and can be proved before submission; no post-landing check. Documentation check: the link rule goes in extensions/projects/README.md (criterion 14), the loopback status read in docs/extensions/actions.md (criterion 15); both need the implementation, so the branch writes them.
+
+Implementation, #7912, commit 72e3fcaf.
+
+Evidence per criterion (fast tests: `pnpm test extensions/projects/`, 4 files, 30 tests passed at 72e3fcaf; failing run on base 9fc5c677 with only the tests: 4 files failed, modules missing):
+1. `extensions/projects/test/server.test.ts` "lists each running project with its URL, marks this one, and leaves out a stopped one": current, running and stopped project; the answer holds the first two with their URLs, only the first `current: true`. Passed.
+2. server.test.ts "reads each other instance's status with its own origin, and lists one that does not answer in time without it": fake fetch answers 403 unless `Origin` is the instance's own origin, else `busy: 2, questions.count: 1`; injected time limit `() => AbortSignal.abort()`; row `busy: 2, waiting: 1`, the hung instance's row has neither; the request is POST `/api/extensions/status/actions/status`, JSON, `{ args: {} }`. Passed. Also "lists this instance without live state while its status fails" and "takes only counts from a status answer".
+3. server.test.ts "shares the pin between the instances on one machine, and refuses a pin that is not a boolean": two fake hosts on one temp user home; `pin {pinned: true}` on the first, `pin {}` on the second answers `{pinned: true}`; the file `~/.ultimate/projects-rail.json` holds it; `pinned: 'yes'` fails with `pinned must be a boolean`. Passed.
+4. `test/links.test.ts`: no link for the current project; `http://127.0.0.1:4748/` from `localhost` (and `127.0.0.1`, `[::1]`, `*.localhost`); `http://192.168.1.151:4748/` from `192.168.1.151`; names that only look like loopback go to the page host. Passed.
+5. `test/web/rail.test.ts` "renders nothing with fewer than two projects" and "renders nothing on a phone" (renderToStaticMarkup). Passed.
+6. rail.test.ts "shows one swatch per project in list order, in the sidebar colour, with its live state": four projects; order, `background-color` equal to the sidebar rule, `aria-current` only on the current one, the amber ring on rows 2 and 4, the glow only on row 3, the wider ringed current swatch. Passed.
+7. rail.test.ts "shows the header, each name and port, the waiting count and the footer sum when open": "Projects 4", `workspace :4748 1`, `1 for you · 2 working`. Passed.
+8. `test/web/picker.test.ts` "registers Go to project…, which opens the picker" and "offers one entry per running project, by its name, with its state". Passed.
+9. picker.test.ts "opens the chosen project in this tab on Enter and in a new tab on mod+Enter" (`openWith`, `newTabChoice`) and "goes to the project in this tab with the opening state, or in a new tab" (`go`). Passed.
+10. Three supervised scratch servers (`my-app` :4791, `billing-service` :4792, `docs-portal` :4793) from this worktree, `ULTIMATE_USER_HOME=/tmp/ult135-scratch`, each with its default `ULTIMATE_HOME` under `$U/.ultimate/projects/<name>-<8hex>`, `"onboarding": false`. Real `list` across them: each instance lists all three, with `busy` and `waiting` read over loopback. Screenshots `c7912-rail-collapsed.png` and `c7912-rail-open.png` (hover), with live states from a browser route that set `waiting: 1` on billing-service and `busy: 2` on docs-portal in the real answer: amber ring and count, footer `1 for you · 1 working`, amber dot. `c7912-zoom-a.png`/`-b.png`: the glow rises and falls. Light theme: `c7912-light.png`.
+11. ⌘K "Go to project…", typed `docs`: only docs-portal (`c7912-picker.png`); Enter opened `http://127.0.0.1:4793/` in this tab. ⌘+Enter on `billing` opened `http://127.0.0.1:4792/` in a new tab, this tab stayed, the picker closed.
+12. `c7912-opening.png`: the clicked row says "opening…", its swatch and edge bar pulse, and the brand bar runs along the top. Method drift: a held response (Playwright route that never answers) freezes the old page for CDP in headless Chromium, so no screenshot could be taken; the check instead stopped the link's default navigation with a window click listener after the rail's click handler ran, which leaves the page in the same state as a held response.
+13. rail.test.ts "clears the opening state when Back restores the page" (`pageshow` with `persisted: true` clears it, `persisted: false` does not, and the removal works) and "clears the opening state 15 s after the latest click" (fake timers). Passed.
+14. `extensions/projects/README.md` written.
+15. `docs/extensions/actions.md`: one paragraph after the browser-only rule.
+Also checked in the browser: the pin keeps the rail open at 272 px after the pointer leaves, and another instance's `pin {}` answered `{pinned: true}`; unpin wrote `false`.
+
+Screenshots are in `/tmp/playwright-cli/` on this machine (c7912-*.png).
+
+Drift from the plan:
+- `tsconfig.web.json` (outside the Files list) gains `extensions/projects/links.ts`: the web type check lists each browser-safe `.ts` file, as it does `extensions/instance/links.ts`. Without it `vp check` fails with TS6307.
+- Criterion 12 method, above.
+- The code keeps a copy of the sidebar's `projectSwatch` in `rail.tsx`, because `extensions/lineage/` must not change and does not export it.
+
+Mutation: 352 killed, 40 survived, 30 no coverage; server.ts and links.ts 100 percent. The rest are Tailwind class strings (look, screenshots) and DOM event wiring (no DOM in the fast suite; the logic is in tested functions; wiring checked in the browser). Correction to the commit message: picker.tsx:85 `useState('')` is not equivalent; it is browser-verified (the picker highlights the first entry). The two `formatKeys(...)[0]?.join` mutants were applied by hand with it and the 30 tests passed.
 <!-- SECTION:NOTES:END -->
