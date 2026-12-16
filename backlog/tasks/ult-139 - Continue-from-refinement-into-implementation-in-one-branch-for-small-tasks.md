@@ -4,7 +4,7 @@ title: Continue from refinement into implementation in one branch for small task
 status: In progress
 assignee: []
 created_date: '2026-12-16T00:23:25Z'
-updated_date: '2026-12-16T01:43:41Z'
+updated_date: '2026-12-16T02:20:44Z'
 labels:
   - ledger
   - workflow
@@ -94,4 +94,16 @@ Rejected: starting a second implementation branch from the refinement branch (ap
 Refinement review (not independent; small change, one module): no findings. Each of criteria 1 to 5 has a fast test that fails before the change; 6 and 7 are text observations; 8 is the standard review criterion; no post-landing check. Documentation check: the README, the ledger skill and the user refine-task skill are in the Files list with criteria 6 and 7; no other design document names the branch kind.
 
 Implementation in progress, #257143. User decision (2026-12-16, #257143): update the task to the paths that ULT-109 landed. ULT-109 moved `refine-task` from `data/shared/skills/refine-task/` in `/repo` into the built-in `extensions/backlog/skills/refine-task/` in `/repo/src` and removed the shared copy. All files of ULT-139 now live in `/repo/src`, so the implementation branch stays on `/repo/src` and no `/repo` branch is needed. The Files list drops the `src/` prefix, `extensions/backlog/skills/refine-task/` replaces `data/shared/skills/refine-task/`, the non-goal that protected the bundled `refine-task` copy is removed, and criterion 6 reads the three places in `extensions/backlog/skills/refine-task`. A scope change into `extensions/backlog/skills/refine-task/` has user approval in this note.
+
+Implementation in progress, #257143. Evidence at commit 196bbfa81:
+
+- Criterion 1: `extensions/backlog/test/server.test.ts` case "Backlog implement action > moves a task in To refine straight to In progress and commits it" asserts the task file reads `In progress`, the commit subject is `Ledger: edit WORK-2 - status In progress`, and the CLI received `task edit WORK-2 -s In progress`. Failing run before the code on aef55168e with the new tests: `pnpm test extensions/backlog/test/server.test.ts -t "Backlog implement action"` reported 6 failed (the action does not exist and the call takes the edit path). Passing run at 196bbfa81: `pnpm test --run extensions/backlog/test/server.test.ts` reported 103 passed.
+- Criterion 2: same file, case "changes the branch kind of the calling conversation to implementation" starts the doc with `{ task: { id: 'WORK-2', kind: 'refinement' } }` and asserts `{ task: { id: 'WORK-2', kind: 'implementation' } }` after the call. Fails before the change and passes at 196bbfa81 (same runs).
+- Criterion 3: same file, case "fails for an archived, unknown or wrong-status task and leaves the branch kind as it was" asserts the archived error, the CLI not-found reason for WORK-9, the wrong-status error for Done, and that the doc and HEAD are unchanged. It also asserts that an uncommitted task file fails without changing the doc.
+- Criterion 4: same file, case "gives the implementation guidance in the ledger_task section after the action" renders the section for the changed doc: the refinement guidance with `Do not write code` before the call, then `Ledger task: WORK-2 (implementation). Read the approved task with ...` after it.
+- Criterion 5: same file, case "writes no second commit for a task already In progress and still sets the kind" asserts the commit count and HEAD are unchanged, no status edit CLI call ran, and the doc kind becomes `implementation`.
+- Criterion 6: read at 196bbfa81. `extensions/backlog/skills/refine-task/SKILL.md` Step 7 lists "Approve and implement here"; Step 8 says to write the plan, criteria and notes with no `status`, call the `backlog` tool with `action: 'implement'`, and continue with `coding-execution`. `extensions/backlog/skills/refine-task/references/ledger-write.md` says the same for "Approve and implement here".
+- Criterion 7: read at 196bbfa81. `extensions/backlog/skills/ledger/SKILL.md` and `extensions/backlog/README.md` both state the action `implement {id}`, that it moves the task to `In progress` and sets `BranchSettingsDoc.task` to `{id, kind: 'implementation'}`, and why the kind changes: a branch keeps the kind it had at the start, the landing audit runs only for an implementation branch, and only an implementation branch closes the task after landing.
+
+Checks: `pnpm exec vp check --no-fmt extensions/backlog` found no errors; `pnpm exec vp lint extensions/backlog/server.ts extensions/backlog/test/server.test.ts` found no errors. Mutation at 196bbfa81: 38 mutants on the changed lines, 38 killed (100%), 0 survived.
 <!-- SECTION:NOTES:END -->
