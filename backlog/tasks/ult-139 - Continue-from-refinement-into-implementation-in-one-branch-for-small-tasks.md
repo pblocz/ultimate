@@ -1,10 +1,10 @@
 ---
 id: ULT-139
 title: Continue from refinement into implementation in one branch for small tasks
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-16T00:23:25Z'
-updated_date: '2026-12-16T00:44:47Z'
+updated_date: '2026-12-16T00:45:21Z'
 labels:
   - ledger
   - workflow
