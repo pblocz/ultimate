@@ -1,10 +1,10 @@
 ---
 id: ULT-132
 title: Add skill overlays that append to a shipped skill
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-14T20:21:24Z'
-updated_date: '2026-12-16T01:40:26Z'
+updated_date: '2026-12-16T02:27:02Z'
 labels:
   - skills
   - agents
@@ -22,20 +22,20 @@ The user's words: "Add a task to explore skill overlays, so similar to the agent
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A later scope folder with the base skill's name and `SKILL.append.md` extends the skill. The skill's path points to a merged `SKILL.md` under the project home with the base body then the appended text, and the shipped `SKILL.md` stays unchanged. Check: one fast test in `test/skills.test.ts`: an extension skill and a user `SKILL.append.md` return a skill whose path is under the test project home; that file holds the base body then the appended text; the shipped file does not hold the appended text.
-- [ ] #2 `SKILL.prepend.md` puts its text after the base frontmatter and before the base body. Check: one fast test in `test/skills.test.ts`: the merged file holds the base frontmatter, then the prepended text, then the base body.
-- [ ] #3 Two overlays merge in layer order: user prepend, project prepend, base body, user append, project append. Check: one fast test in `test/skills.test.ts` with a user overlay and a trusted project overlay asserts that exact order of unique marker lines.
-- [ ] #4 The merged folder holds the base skill's supporting files and none from the overlay folder. Check: one fast test in `test/skills.test.ts`: a base with `references/guide.md` and a user overlay with `SKILL.append.md` and `references/extra.md` give a merged folder with `references/guide.md` and without `references/extra.md`.
-- [ ] #5 A change to the base, to an overlay, or the removal of an overlay is seen on the next `projectSkills()` call, with no restart. Check: one fast test in `test/skills.test.ts`: edit the append file and the base between calls; each merged file holds the new text; remove the overlay folder and the skill's path returns to the base `SKILL.md`.
-- [ ] #6 A later folder with `SKILL.md` uses only its `SKILL.md`, and a marker file beside it gives the warning `<file name> is ignored: the folder has SKILL.md` with the marker file's path. Check: one fast test in `test/skills.test.ts`: a later `SKILL.md` with `SKILL.append.md` returns the later skill's text only and that warning with the marker path.
-- [ ] #7 An overlay with no earlier skill of its name gives no skill and the warning `An overlay needs an earlier skill named <name>` with the overlay folder's path. Check: one fast test in `test/skills.test.ts`: a user `ghost/SKILL.append.md` with no base gives no `ghost` skill and that warning with the `ghost` folder path.
-- [ ] #8 A later full `SKILL.md` still replaces the earlier skill and lists the earlier path in `overrides`; an earlier overlay does not survive it. Check: the existing fast test that loads every scope and checks the later skill wins and its `overrides` list stays green with the `home` field added to its fixture.
-- [ ] #9 `/skill:name` sends the merged text, with the prepended text first and the appended text last. Check: one fast test in `test/skills.test.ts`: `expandSkillCommand('/skill:ship', skills)` returns a `<skill>` block that holds the prepended text, the base body and the appended text in that order.
-- [ ] #10 A `.pi/skills` overlay in an untrusted working directory lists the merged skill and answers `/skill:` with its text; an `always: true` base loads no text from that directory into the system prompt until the working directory is trusted. Check: one fast test in `test/skills.test.ts`: without trust, the skill's `alwaysBody` holds the base body only; after trust, it holds the appended text too.
-- [ ] #11 A skill row keeps the base `SKILL.md` path and lists the marker file paths in `overlays`; a warning names the source file, not the merged file. Check: one fast test in `test/skills.test.ts` over `skillRows(projectSkills(...))`: a skill with an append overlay has `path` equal to the base `SKILL.md` and `overlays` equal to the marker path; a base with `always: true` and `disable-model-invocation: true` has its conflict warning at the base `SKILL.md` path.
-- [ ] #12 The Info panel shows `· overlays one` on a skill row with one overlay and `· overlays 2` on one with two. Check: one fast test in `extensions/info/test/web/sections.test.ts` renders the Skills section with those rows and finds both tags.
-- [ ] #13 The docs explain the overlay folder, the merge order, the merged copy under the project home, the warnings, the `overlays` field, the trust rule and the generated files in the runtime home; the stale lines no longer state the old rule alone. Check: read `docs/settings.md` (Skills section: the overlay folder, merge order, the merged copy, warnings, `overlays` field, trust rule; the sentence "A later skill replaces an earlier skill with the same name." now names the overlay exception), `docs/extensions/places.md` (the overlay folder in the project skills), `docs/extensions/server.md` (`skills(cwd)` names `overlays` and the merged path), `docs/running.md` (the Runtime home row names the generated skill files), `extensions/prompt/README.md` (the merged location in the skill list and `overlays` in `skillRows`) and `extensions/info/README.md` (the overlay count on the skill row); confirm each states the parts that apply to it.
-- [ ] #14 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 A later scope folder with the base skill's name and `SKILL.append.md` extends the skill. The skill's path points to a merged `SKILL.md` under the project home with the base body then the appended text, and the shipped `SKILL.md` stays unchanged. Check: one fast test in `test/skills.test.ts`: an extension skill and a user `SKILL.append.md` return a skill whose path is under the test project home; that file holds the base body then the appended text; the shipped file does not hold the appended text.
+- [x] #2 `SKILL.prepend.md` puts its text after the base frontmatter and before the base body. Check: one fast test in `test/skills.test.ts`: the merged file holds the base frontmatter, then the prepended text, then the base body.
+- [x] #3 Two overlays merge in layer order: user prepend, project prepend, base body, user append, project append. Check: one fast test in `test/skills.test.ts` with a user overlay and a trusted project overlay asserts that exact order of unique marker lines.
+- [x] #4 The merged folder holds the base skill's supporting files and none from the overlay folder. Check: one fast test in `test/skills.test.ts`: a base with `references/guide.md` and a user overlay with `SKILL.append.md` and `references/extra.md` give a merged folder with `references/guide.md` and without `references/extra.md`.
+- [x] #5 A change to the base, to an overlay, or the removal of an overlay is seen on the next `projectSkills()` call, with no restart. Check: one fast test in `test/skills.test.ts`: edit the append file and the base between calls; each merged file holds the new text; remove the overlay folder and the skill's path returns to the base `SKILL.md`.
+- [x] #6 A later folder with `SKILL.md` uses only its `SKILL.md`, and a marker file beside it gives the warning `<file name> is ignored: the folder has SKILL.md` with the marker file's path. Check: one fast test in `test/skills.test.ts`: a later `SKILL.md` with `SKILL.append.md` returns the later skill's text only and that warning with the marker path.
+- [x] #7 An overlay with no earlier skill of its name gives no skill and the warning `An overlay needs an earlier skill named <name>` with the overlay folder's path. Check: one fast test in `test/skills.test.ts`: a user `ghost/SKILL.append.md` with no base gives no `ghost` skill and that warning with the `ghost` folder path.
+- [x] #8 A later full `SKILL.md` still replaces the earlier skill and lists the earlier path in `overrides`; an earlier overlay does not survive it. Check: the existing fast test that loads every scope and checks the later skill wins and its `overrides` list stays green with the `home` field added to its fixture.
+- [x] #9 `/skill:name` sends the merged text, with the prepended text first and the appended text last. Check: one fast test in `test/skills.test.ts`: `expandSkillCommand('/skill:ship', skills)` returns a `<skill>` block that holds the prepended text, the base body and the appended text in that order.
+- [x] #10 A `.pi/skills` overlay in an untrusted working directory lists the merged skill and answers `/skill:` with its text; an `always: true` base loads no text from that directory into the system prompt until the working directory is trusted. Check: one fast test in `test/skills.test.ts`: without trust, the skill's `alwaysBody` holds the base body only; after trust, it holds the appended text too.
+- [x] #11 A skill row keeps the base `SKILL.md` path and lists the marker file paths in `overlays`; a warning names the source file, not the merged file. Check: one fast test in `test/skills.test.ts` over `skillRows(projectSkills(...))`: a skill with an append overlay has `path` equal to the base `SKILL.md` and `overlays` equal to the marker path; a base with `always: true` and `disable-model-invocation: true` has its conflict warning at the base `SKILL.md` path.
+- [x] #12 The Info panel shows `· overlays one` on a skill row with one overlay and `· overlays 2` on one with two. Check: one fast test in `extensions/info/test/web/sections.test.ts` renders the Skills section with those rows and finds both tags.
+- [x] #13 The docs explain the overlay folder, the merge order, the merged copy under the project home, the warnings, the `overlays` field, the trust rule and the generated files in the runtime home; the stale lines no longer state the old rule alone. Check: read `docs/settings.md` (Skills section: the overlay folder, merge order, the merged copy, warnings, `overlays` field, trust rule; the sentence "A later skill replaces an earlier skill with the same name." now names the overlay exception), `docs/extensions/places.md` (the overlay folder in the project skills), `docs/extensions/server.md` (`skills(cwd)` names `overlays` and the merged path), `docs/running.md` (the Runtime home row names the generated skill files), `extensions/prompt/README.md` (the merged location in the skill list and `overlays` in `skillRows`) and `extensions/info/README.md` (the overlay count on the skill row); confirm each states the parts that apply to it.
+- [x] #14 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -334,3 +334,11 @@ Landing audit #260060 checked 135d57e: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 1d8a15ecd805f9add0cd987d267ef303c428f83b on ulti-agent-main (#24069), 5 commits.
+
+Skill overlays extend a shipped skill with a same-named folder holding SKILL.append.md or SKILL.prepend.md, merged into a copy of the base skill under the runtime home, with layer order, source-keyed copies, warnings, the overlays row field and the Info overlay count. Fast tests prove criteria 1 to 12 and pass at 07faffb59, the six documents state the overlay rules, and the recorded review covers the submitted tip 135d57e8e. The branch has not landed.
+<!-- SECTION:FINAL_SUMMARY:END -->
