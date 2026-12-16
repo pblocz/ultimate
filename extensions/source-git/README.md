@@ -6,7 +6,9 @@ agent workspace or depend on `project-git`.
   `sourceAvailable: true`.
 - **Landing details.** It provides `prompt.build-details` (`BuildDetails` in `extensions/prompt/api.ts`). When the
   build changed, `prompt` asks it for the commits between the previous and the current `HEAD`, and the build note
-  names them by conversation title or subject (`landings.ts`).
+  names them by conversation title or subject (`landings.ts`). The landings view names the common lander merge by its
+  `from #N into` subject, so that merge still names its conversation when `commitTrailers` is off. A target-moved merge
+  has no `from #N` in its subject, so with the trailer off it is listed as its own row.
 - It reports nothing when `ultimateRoot` has no `.git`, so an unpacked installation inside another repository does not
   report that repository. It runs Git only in `ultimateRoot` (`git.ts`, a private copy of the wrapper).
 

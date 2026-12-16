@@ -5,8 +5,10 @@ import { git } from './git.ts'
 
 /**
  * The landings in the clone from commit `from` to `to`, newest first: one row per branch, named by its title, else by
- * its newest commit's subject. A commit names its conversation by trailer, a lander merge in its subject; a
- * subagent's commit counts for the branch that owns it. A commit made outside Ultimate is a row of its own.
+ * its newest commit's subject. A commit names its conversation by trailer, and the common lander merge also by its
+ * `from #N into` subject, so that merge stays named when `commitTrailers` is off; a target-moved merge has no
+ * `from #N` and is a row of its own once its trailer is gone. A subagent's commit counts for the branch that owns it.
+ * A commit made outside Ultimate is a row of its own.
  */
 export async function landings(
   cwd: string,

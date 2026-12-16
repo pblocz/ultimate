@@ -4,8 +4,9 @@ Git support for the user's repositories. It does not inspect Ultimate's own sour
 
 - **Bash instrumentation.** It provides the `coding-tools.bash` point (`BashInstrumentation` in
   `extensions/coding-tools/api.ts`). For each `bash` call it adds process-local Git config hooks:
-  - Commits made through `bash` get an `Ultimate-Conversation: <id>` trailer. Existing attribution stays when a commit
-    is rebased, cherry-picked or amended. Commits outside the tool and the repository's hook files are not changed.
+  - Commits made through `bash` get an `Ultimate-Conversation: <id>` trailer unless `commitTrailers` is `false`. Existing
+    attribution stays when a commit is rebased, cherry-picked or amended. Commits outside the tool and the repository's
+    hook files are not changed.
   - Each commit made through `bash` is recorded as the durable event `coding-tools.committed`: the conversation, the
     full sha, its parents, the repository, the linked worktree and branch, the subject, and `rewrittenFrom` for an
     amend or rebase. The `post-commit`, `post-applypatch`, `post-merge` and `post-rewrite` hooks append to a temp log
@@ -37,6 +38,11 @@ newer they run like every other test, and a failure is a failure.
 
 - `extensions.disable: ["project-git"]` turns off the Bash instrumentation, the Git state chip and the Git panel at
   runtime. A Bash call that started before the change keeps its own tracker until it ends.
+- `commitTrailers: false` in the project settings or `~/.ultimate/settings.json` removes the `Ultimate-Conversation`
+  trailer from commits made through `bash` and from the lander's merge commits. The project value overrides the user
+  value, and the setting is on unless it is `false`. The `coding-tools.committed` commit events, the Git state chip
+  and the Git panel stay on. The value is read on each `bash` call, so a change applies to the next call without a
+  restart.
 - Worktree identity follows `ultimate-startup.json`, not the disable switch. Remove the `projectIdentity` entry and
   restart to key projects by their own directory.
 - The helper package is installed, not enabled. Its consumers work whether this facet is on or off.

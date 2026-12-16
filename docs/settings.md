@@ -105,6 +105,14 @@ agent in a preview (`instance start`) runs on, fast tier included; see `extensio
 
 Use the name of an existing resident definition, a conversation ID such as `12`, or `"#12"`. This setting does not select a model or change a conversation's persona. Without the setting, `supercoordinator` supplies its standing coordinator when enabled. An invalid setting reports a notice without falling back to another recipient. An automation that already has its recipients keeps them when the default changes.
 
+`commitTrailers` (`true` or `false`; on unless `false`) removes the `Ultimate-Conversation` trailer from the commits Ultimate adds: commits made through the `bash` tool and the lander's merge commits. Set it in `~/.ultimate/settings.json` or in a trusted project's `.ultimate/settings.json`; the trusted project value overrides the user value. A value that is not a boolean is ignored in its layer, with one notice. The commit events, the Git state chip and the Git panel stay on. The settings files are read on each `bash` call and each landing, so a change needs no restart.
+
+```json
+{
+  "commitTrailers": false
+}
+```
+
 Compaction thresholds come from Pi's settings (`~/.pi/agent/settings.json`, then `<project>/.pi/settings.json`,
 key `compaction`: `enabled`, `reserveTokens`, `keepRecentTokens`) over Pi Durable's defaults (reserve 16k, keep 20k,
 background compaction 32k below the blocking threshold), which suit a ~200k window. `server/harness.ts`

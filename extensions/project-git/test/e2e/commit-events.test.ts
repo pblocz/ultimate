@@ -51,6 +51,10 @@ async function bash(
       emitted.push(data as Event)
       return undefined as never
     },
+    userHome: join(cwd, 'home'),
+    projectSettings: async () => ({}),
+    notice: () => {},
+    resource: <T>(_key: string, create: () => T) => create(),
   })
   const extension = codingTools({
     want: ((token) =>
