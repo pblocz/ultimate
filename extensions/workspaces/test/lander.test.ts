@@ -1,10 +1,21 @@
 import { chmod, mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import { afterEach, expect, it } from 'vitest'
 import { git } from 'ultimate-project-git-support/run'
+import { context } from '@ultimate/server/harness.ts'
 import { removeTemps, temp } from '@ultimate/test/helpers.ts'
-import { landedText, landTarget, movedLine, reportOf } from '../lander.ts'
+import {
+  arrivedMergeMessage,
+  createLander,
+  landedText,
+  landingMergeMessage,
+  landTarget,
+  movedLine,
+  reportOf,
+} from '../lander.ts'
 import type { Landed, LandedSubmodule } from '../types.ts'
+import { Workspaces } from '../workspaces.ts'
 
 afterEach(removeTemps)
 
@@ -332,6 +343,116 @@ it('starts the attempt again when an arrived commit moves a submodule pointer, w
       head: moved,
     })
   }
+})
+
+it('writes no Ultimate-Conversation trailer on the lander merges when commitTrailers is off', async () => {
+  const repo = await repository()
+  await git(repo.source, 'checkout', '-q', '-b', 'work')
+  await writeFile(join(repo.source, 'work.txt'), 'submitted')
+  await git(repo.source, 'add', '--', 'work.txt')
+  await git(repo.source, 'commit', '-q', '-m', 'change work.txt')
+  const tip = await git(repo.source, 'rev-parse', 'HEAD')
+  await git(repo.source, 'checkout', '-q', 'main')
+  // The target moved after the branch forked, so the lander merges the submission instead of fast-forwarding it.
+  await writeFile(join(repo.source, 'moved.txt'), 'moved')
+  await git(repo.source, 'add', '--', 'moved.txt')
+  await git(repo.source, 'commit', '-q', '-m', 'move target')
+  const entry = {
+    id: 'sub1',
+    conversationId: 7,
+    source: repo.source,
+    target: 'main',
+    tip,
+    at: 3,
+    divergence: 'None',
+    state: 'landing',
+    subject: { title: 'Test submission' },
+    steps: [],
+  }
+  const index = {
+    items: { '7': {} },
+    queue: [entry],
+    landers: {},
+    landerConversations: {},
+    results: {},
+  }
+  const resources = new Map<string, unknown>()
+  const host = {
+    home: repo.root,
+    ultimateRoot: repo.root,
+    projectRoot: repo.source,
+    userHome: join(repo.root, 'user-home'),
+    projectSettings: async () => ({ commitTrailers: false }),
+    notice: () => {},
+    resource: (key: string, create: () => unknown) => {
+      if (!resources.has(key)) resources.set(key, create())
+      return resources.get(key)
+    },
+    emit: async () => undefined,
+    metadata: 'metadata',
+    doc: () => undefined,
+    harness: () => undefined,
+  }
+  const tx = {
+    doc: async (token: unknown) => (token === Workspaces ? index : {}),
+    appendEntry: async () => 0,
+  }
+  const memos = new Map<string, unknown>()
+  let arrivedAdded = false
+  const arrive = async () => {
+    if (arrivedAdded) return
+    arrivedAdded = true
+    await writeFile(join(repo.source, 'arrived.txt'), 'arrived')
+    await git(repo.source, 'add', '--', 'arrived.txt')
+    await git(repo.source, 'commit', '-q', '-m', 'arrive')
+  }
+  const runtime = {
+    conversationId: 2,
+    signal: new AbortController().signal,
+    snapshot: async (token: unknown, id: unknown) =>
+      token === Workspaces && id === ROOT_CONVERSATION_ID ? index : undefined,
+    memo: async (...args: unknown[]) => {
+      const [key, value] = args
+      if (args.length >= 3) {
+        memos.set(key as string, value)
+        if ((key as string).startsWith('prepared:')) await arrive()
+        return value
+      }
+      return memos.get(key as string)
+    },
+    commit: async (change: unknown) =>
+      typeof change === 'function'
+        ? await (change as (tx: unknown) => unknown)(tx)
+        : change,
+  }
+  const task = createLander(host as never, Workspaces, (_source, operation) => operation(), {
+    starter: async () => undefined,
+    conclude: async () => false,
+    stop: async () => {},
+    release: async () => undefined,
+    repository: async () => ({ settings: { lander: { queue: false } } }),
+  })
+  const record = {
+    input: { source: repo.source },
+    state: { status: 'running', checkpoint: { phase: 'land', id: 'sub1', attempt: 1 } },
+    conversationId: 2,
+  }
+  const outcome = await task.definition.phases.land(record as never, runtime as never, context)
+  expect(outcome).toMatchObject({ status: 'running', checkpoint: { phase: 'report', id: 'sub1' } })
+  // Both merge commits carry no trailer: the merge on the target and the merge with the moved target.
+  expect(await git(repo.source, 'log', '-1', '--format=%B', 'main')).toBe(
+    `Merge main into ${tip.slice(0, 7)}`,
+  )
+  expect(await git(repo.source, 'log', '-1', '--format=%B', 'main^1')).toBe(
+    `Merge ${tip.slice(0, 7)} from #7 into main`,
+  )
+  // The message builders keep the trailer with the setting on.
+  expect(landingMergeMessage(tip, 7, 'main', true)).toBe(
+    `Merge ${tip.slice(0, 7)} from #7 into main\n\nUltimate-Conversation: 7`,
+  )
+  expect(arrivedMergeMessage('main', tip, 7, true)).toBe(
+    `Merge main into ${tip.slice(0, 7)}\n\nUltimate-Conversation: 7`,
+  )
 })
 
 it('reports a landing on a moved target: it moved, how many commits arrived, and no check ran again', () => {

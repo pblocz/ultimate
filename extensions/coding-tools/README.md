@@ -1,5 +1,6 @@
 `bash` has an optional instrumentation point, `coding-tools.bash` (`BashInstrumentation` in `api.ts`). A provider
-prepares each call's execution and finishes it when the call ends, also after an error or a timeout. The tool takes the
+prepares each call's execution, and its prepare step may be asynchronous. The provider finishes the call when it ends,
+also after an error or a timeout. The tool takes the
 provider when the call starts, so a reload or disable during the call does not change it. A provider failure is logged
 and does not replace the Bash result. `project-git` provides it: commit trailers, the durable event
 `coding-tools.committed` (`refs.ts`) for each commit made through `bash`, and the refusal of interruptible Git

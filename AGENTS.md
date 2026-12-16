@@ -110,7 +110,7 @@ see [integration details](docs/worktrees.md#standing-permission-to-push-this-rep
 
 ## Conventions
 
-- Commits made through Ultimate's bash tool carry `Ultimate-Conversation: <id>`; find the conversation behind a commit with `git log --format=%(trailers:key=Ultimate-Conversation)`.
+- Commits made through Ultimate's bash tool and the lander's merge commits carry `Ultimate-Conversation: <id>` unless `commitTrailers` is `false`; find the conversation behind a commit with `git log --format=%(trailers:key=Ultimate-Conversation)`.
 - Pi is the role model: minimal, readable, malleable. Prefer platform features and existing dependencies; justify every
   new dependency in its commit message.
 - Public docs, READMEs, prompts, agent definitions, skills and code comments use generic names and examples ("the
