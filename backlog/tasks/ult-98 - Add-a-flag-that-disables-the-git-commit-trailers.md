@@ -4,7 +4,7 @@ title: Add a flag that disables the git commit trailers
 status: In progress
 assignee: []
 created_date: '2026-12-12T13:53:01Z'
-updated_date: '2026-12-16T22:13:56Z'
+updated_date: '2026-12-16T22:16:15Z'
 labels:
   - project-git
 milestone: m-1
@@ -173,4 +173,16 @@ Checks:
 - Mutation: stryker on the changed line ranges with test/commit-trailers.test.ts, extensions/project-git/test/bash.test.ts, extensions/workspaces/test/lander.test.ts: final 41 killed, 0 survived, 0 no coverage, 0 timeout (100%); first run had 2 survivors in lib/commit-trailers.ts, fixed in the tests. Ignored static mutant lib/commit-trailers.ts:5 (StringLiteral 'commitTrailers') covered by test/commit-trailers.test.ts.
 
 Drift: none.
+
+Criterion 7 evidence: code review recorded below; tip submitted is 6df748aba.
+
+Review, #267167, range 0c7c64eb5c96ea1d8921d9fe46efc30a704d938c..0abe6f5a9: APPROVED
+- [P3] Swallowed settings error has no reason comment, lib/commit-trailers.ts:41: fixed in 6df748aba
+- [P3] prompt README does not mention the target-moved merge row when trailers are off, extensions/prompt/README.md:66: no change: the existing sentence stays true and criterion 6 names only the six observed files
+- [P3] Monolithic lander test fixture uses internal memo key, extensions/workspaces/test/lander.test.ts:348-456: no change: it drives the real land phase and checks the real merge messages
+Decisions: none
+
+Review follow-up, #267167, range 0abe6f5a9..6df748aba: APPROVED
+- [P3] Swallowed settings error has no reason comment, lib/commit-trailers.ts:41: fixed in 6df748aba; reviewer confirmed the comment is the only change in the range
+New findings: none. Reviews now cover 0c7c64eb5c96ea1d8921d9fe46efc30a704d938c..6df748aba.
 <!-- SECTION:NOTES:END -->
