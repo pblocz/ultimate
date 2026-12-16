@@ -4,7 +4,7 @@ title: Port the upstream projects rail to React
 status: In progress
 assignee: []
 created_date: '2026-12-15T15:47:55Z'
-updated_date: '2026-12-16T11:32:11Z'
+updated_date: '2026-12-16T11:38:33Z'
 labels: []
 dependencies: []
 type: feature
@@ -219,4 +219,16 @@ Drift from the plan:
 Mutation: 352 killed, 40 survived, 30 no coverage; server.ts and links.ts 100 percent. The rest are Tailwind class strings (look, screenshots) and DOM event wiring (no DOM in the fast suite; the logic is in tested functions; wiring checked in the browser). Correction to the commit message: picker.tsx:85 `useState('')` is not equivalent; it is browser-verified (the picker highlights the first entry). The two `formatKeys(...)[0]?.join` mutants were applied by hand with it and the 30 tests passed.
 
 Evidence screenshots attached (#7912): [rail collapsed](../assets/ULT-135/evidence-rail-collapsed.png), [rail open by hover](../assets/ULT-135/evidence-rail-open.png), [working glow frame a](../assets/ULT-135/evidence-glow-a.png) and [frame b](../assets/ULT-135/evidence-glow-b.png), [picker with filter](../assets/ULT-135/evidence-picker-filter.png), [opening state](../assets/ULT-135/evidence-opening.png), [pinned rail](../assets/ULT-135/evidence-pinned.png).
+
+Review, #9323, range 9fc5c677..72e3fcaf: APPROVED
+- [P3] Real LAN IP in the README, extensions/projects/README.md:13: fixed in c5c91f9f (192.0.2.10). The tests keep the address that criterion 4 names.
+- [P3] Ignored static `pollActions` with no named test, extensions/projects/server.ts:89: fixed in c5c91f9f (server.test.ts asserts both actions are polls).
+- [P3] Equivalent mutants without hand-applied proof, picker.tsx:74 and 124: fixed in c5c91f9f (run recorded in its message: applied by hand, 30/30 passed); picker.tsx:85 reclassified as browser-verified, not equivalent.
+- [P3] Back wiring unverified, extensions/projects/rail.tsx:65: no change: browser check recorded in c5c91f9f; Back reloads the page (no back-forward cache restore), and no opening state shows; the `pageshow` path cannot be observed in Chromium today.
+- [P3] Surviving mutant on the pinned width, extensions/projects/rail.tsx:152: fixed in c5c91f9f (rail.test.ts asserts `w-14` and `w-68`).
+Decisions: none on findings. Open: the user's approval of the `tsconfig.web.json` line (outside the Files list), asked on a card.
+
+Review follow-up, #9323, range 72e3fcaf..c5c91f9f: APPROVED. Earlier findings 1, 2, 3 and 5 fixed; finding 4 closed with the recorded Back check, the cache-restore path accepted as unobservable. No new finding. The reviews cover 9fc5c677..c5c91f9f.
+
+Back check (#7912): on the scratch servers, a real row click from :4791 to :4792, then Back: the page reloaded (`restoredFromCache: false`), no opening bar, no "opening…".
 <!-- SECTION:NOTES:END -->
