@@ -42,7 +42,24 @@ const state = vi.hoisted(() => ({
   sidebarTop: null as ReactNode,
   underSource: null as ReactNode,
   effects: [] as EffectCallback[],
+  hooks: { index: 0, values: new Map<number, unknown>() },
+  collapsibles: [] as {
+    open?: boolean
+    onOpenChange?: (next: boolean) => void
+    text: string
+  }[],
 }))
+
+/** All the text under a node, to find a Collapsible by its trigger's label. */
+function textOf(node: unknown): string {
+  if (typeof node === 'string' || typeof node === 'number') return String(node)
+  if (Array.isArray(node)) return node.map(textOf).join('')
+  if (node && typeof node === 'object' && 'props' in node) {
+    const props = (node as { props?: { children?: unknown } }).props
+    return textOf(props?.children)
+  }
+  return ''
+}
 
 const hooks = vi.hoisted(() => ({
   useBranchRow: undefined as unknown as (input: BranchRowInput) => unknown,
@@ -56,6 +73,20 @@ const { pass } = vi.hoisted(() => ({
 vi.mock('react', async (original) => ({
   ...(await original<typeof import('react')>()),
   useEffect: (effect: EffectCallback) => state.effects.push(effect),
+  useState: (initial: unknown) => {
+    const index = state.hooks.index++
+    if (!state.hooks.values.has(index)) state.hooks.values.set(index, initial)
+    return [
+      state.hooks.values.get(index),
+      (next: unknown) => {
+        const previous = state.hooks.values.get(index)
+        state.hooks.values.set(
+          index,
+          typeof next === 'function' ? (next as (value: unknown) => unknown)(previous) : next,
+        )
+      },
+    ]
+  },
 }))
 vi.mock('@/sdk', async () => {
   const format = await import('@/sdk/format')
@@ -142,9 +173,35 @@ vi.mock('@/sdk', async () => {
 vi.mock('@/sdk/client', () => ({ store: { notify: () => {} } }))
 vi.mock('@/components/ui/button', () => ({ Button: pass }))
 vi.mock('@/components/ui/collapsible', () => ({
-  Collapsible: pass,
-  CollapsibleContent: pass,
-  CollapsibleTrigger: pass,
+  Collapsible: ({
+    children,
+    open,
+    onOpenChange,
+    'aria-label': label,
+    className,
+  }: {
+    children?: ReactNode
+    open?: boolean
+    onOpenChange?: (next: boolean) => void
+    'aria-label'?: string
+    className?: string
+  }) => {
+    state.collapsibles.push({ open, onOpenChange, text: textOf(children) })
+    return createElement('div', { 'aria-label': label, className }, children)
+  },
+  CollapsibleContent: ({
+    children,
+    'aria-label': label,
+    role,
+    className,
+  }: {
+    children?: ReactNode
+    'aria-label'?: string
+    role?: string
+    className?: string
+  }) => createElement('div', { 'aria-label': label, className, role }, children),
+  CollapsibleTrigger: ({ children, className }: { children?: ReactNode; className?: string }) =>
+    createElement('button', { className }, children),
 }))
 vi.mock('@/components/ui/dialog', () => ({
   Dialog: ({ children, open }: { children?: ReactNode; open?: boolean }) =>
@@ -244,11 +301,76 @@ const branch = chat(12, {
 
 function render() {
   state.effects.length = 0
+  state.collapsibles = []
+  state.hooks.index = 0
   const html = renderToStaticMarkup(
     createElement('div', null, createElement(Conversations), createElement(Seen)),
   )
   for (const effect of state.effects.splice(0)) effect()
   return html
+}
+
+/** Clicks a folded section's trigger, so the next render draws its rows. */
+function openFold(label: 'Earlier' | 'Concluded') {
+  const fold = state.collapsibles.find((item) => item.text.startsWith(label))
+  if (!fold?.onOpenChange) throw new Error(`the ${label} fold is not on screen`)
+  fold.onOpenChange(true)
+}
+
+/** The markup from a region's opening marker to the next region's marker. */
+function region(html: string, label: 'Earlier' | 'Concluded') {
+  const start = html.indexOf(`aria-label="${label}"`)
+  if (start < 0) throw new Error(`no ${label} region`)
+  const rest = html.slice(start)
+  const next = rest.slice(1).search(/aria-label="(?:Earlier|Concluded)"/)
+  return next < 0 ? rest : rest.slice(0, next + 1)
+}
+
+const occurrences = (html: string, needle: string) => html.split(needle).length - 1
+
+const branchOf = (id: number, source: number, extra: Partial<ConversationSummary> = {}) =>
+  chat(id, {
+    label: 'coordinator',
+    title: `Branch ${id}`,
+    branchOf: { conversationId: source, at: 1 },
+    inputAt: 1_000,
+    ...extra,
+  })
+
+/** Marks the branches in `ids` as landed after their latest input, so they wait in Earlier. */
+function setLandings(ids: number[]) {
+  state.landings = ids.map((id) => ({
+    type: 'landed',
+    entry: 5,
+    at: 2_000,
+    sha: 'b',
+    base: 'a',
+    commits: 1,
+    from: id,
+    lander: 9,
+  }))
+  state.workspaceIndex = {
+    items: {},
+    queue: [],
+    landers: {},
+    landerConversations: { '/repo': 9 },
+    results: Object.fromEntries(
+      ids.map((id) => [
+        `landed-${id}`,
+        {
+          outcome: 'landed',
+          conversationId: id,
+          lander: 9,
+          sha: 'b',
+          steps: [{ step: 'landed', at: 2_000 }],
+          at: 2_000,
+          target: 'main',
+          tip: 't',
+          divergence: 'None',
+        },
+      ]),
+    ),
+  }
 }
 
 beforeEach(() => {
@@ -286,6 +408,9 @@ beforeEach(() => {
   state.sidebarTop = createElement('div', { 'data-scheduled': true, key: 'scheduled' }, 'Scheduled')
   state.underSource = createElement('span', { 'data-thread-row': true, key: 'thread' }, 'Thread')
   state.effects = []
+  state.hooks.values.clear()
+  state.hooks.index = 0
+  state.collapsibles = []
 })
 
 it('keeps the tree structure, slots, summary, Seen, Earlier and Concluded, and moves a landed branch to Earlier', () => {
@@ -345,4 +470,144 @@ it('keeps the subagent and under-source rows of a bound @ultimate under its prov
   expect(html).toContain('data-ultimate-row')
   expect(html).toContain('Sub-agents · 1')
   expect(html).toContain('data-under-source="1"')
+})
+
+it('shows a landed branch of @ultimate once in Earlier and never under the @ultimate row', () => {
+  state.conversations = [
+    chat(1, { label: 'agent', title: '@ultimate', inputAt: 100 }),
+    branchOf(12, 1),
+  ]
+  state.docs = { 'subagents.standing': { ultimate: 1 } }
+  state.coordinator = { name: 'ultimate', id: 1 }
+  state.sidebarState = { concluded: [], seen: {}, expanded: [] }
+  state.store = { view: { conversation: { id: 1 } }, requested: 1 }
+  setLandings([12])
+  render()
+  openFold('Earlier')
+  const html = render()
+  expect(html).toContain('data-standing="ultimate"')
+  expect(html).toContain('Earlier · 1')
+  expect(region(html, 'Earlier')).toContain('data-conversation="12"')
+  expect(occurrences(html, 'data-conversation="12"')).toBe(1)
+  expect(html).not.toContain('data-branches-of')
+})
+
+it('shows a landed branch of a standing agent once in Earlier and never under the agent row', () => {
+  state.conversations = [
+    chat(1, { label: 'agent', title: 'Worker', inputAt: 100 }),
+    branchOf(12, 1),
+  ]
+  state.docs = { 'subagents.standing': { worker: 1 } }
+  state.sidebarState = { concluded: [], seen: {}, expanded: [] }
+  state.store = { view: { conversation: { id: 1 } }, requested: 1 }
+  setLandings([12])
+  render()
+  openFold('Earlier')
+  const html = render()
+  expect(html).toContain('data-standing="worker"')
+  expect(html).toContain('Earlier · 1')
+  expect(region(html, 'Earlier')).toContain('data-conversation="12"')
+  expect(occurrences(html, 'data-conversation="12"')).toBe(1)
+  expect(html).not.toContain('data-branches-of')
+})
+
+it('shows a landed child branch of a landed branch as its own row in Earlier', () => {
+  state.conversations = [branchOf(5, 3), branchOf(6, 5)]
+  state.sidebarState = { concluded: [], seen: {}, expanded: [] }
+  setLandings([5, 6])
+  render()
+  openFold('Earlier')
+  const html = render()
+  const earlier = region(html, 'Earlier')
+  expect(html).toContain('Earlier · 2')
+  expect(occurrences(earlier, 'data-conversation="5"')).toBe(1)
+  expect(occurrences(earlier, 'data-conversation="6"')).toBe(1)
+  expect(occurrences(html, 'data-conversation="6"')).toBe(1)
+  expect(html).not.toContain('data-branches-of')
+})
+
+it('shows a concluded branch of a concluded conversation as its own row in Concluded', () => {
+  state.conversations = [
+    chat(50, { label: 'agent', title: 'Old standing agent', inputAt: 100 }),
+    branchOf(60, 50),
+  ]
+  state.sidebarState = { concluded: [50, 60], seen: {}, expanded: [] }
+  setLandings([60])
+  render()
+  openFold('Concluded')
+  const html = render()
+  const concluded = region(html, 'Concluded')
+  expect(html).toContain('Concluded · 2')
+  expect(occurrences(concluded, 'data-conversation="50"')).toBe(1)
+  expect(occurrences(concluded, 'data-conversation="60"')).toBe(1)
+  expect(occurrences(html, 'data-conversation="60"')).toBe(1)
+  expect(html).not.toContain('data-branches-of')
+})
+
+it('keeps a concluded branch of @ultimate and of a standing agent in Concluded', () => {
+  state.conversations = [
+    chat(1, { label: 'agent', title: '@ultimate', inputAt: 100 }),
+    chat(2, { label: 'agent', title: 'Worker', inputAt: 100 }),
+    branchOf(10, 1),
+    branchOf(11, 2),
+  ]
+  state.docs = { 'subagents.standing': { ultimate: 1, worker: 2 } }
+  state.coordinator = { name: 'ultimate', id: 1 }
+  state.sidebarState = { concluded: [10, 11], seen: {}, expanded: [] }
+  render()
+  openFold('Concluded')
+  const html = render()
+  const concluded = region(html, 'Concluded')
+  expect(html).toContain('data-standing="ultimate"')
+  expect(html).toContain('data-standing="worker"')
+  expect(html).toContain('Concluded · 2')
+  expect(occurrences(concluded, 'data-conversation="10"')).toBe(1)
+  expect(occurrences(concluded, 'data-conversation="11"')).toBe(1)
+  expect(html).not.toContain('data-branches-of')
+})
+
+it('draws a subagent under its conversation row only while its fold is open', () => {
+  state.conversations = [
+    chat(1, { label: 'agent', title: '@ultimate', inputAt: 100 }),
+    chat(2, { label: 'worker', title: 'Child', parentConversationId: 1, ownerTaskId: 5 }),
+  ]
+  state.docs = { 'subagents.standing': { ultimate: 1 } }
+  state.coordinator = { name: 'ultimate', id: 1 }
+  state.sidebarState = { concluded: [], seen: {}, expanded: [] }
+  state.store = { view: { conversation: { id: 1 } }, requested: 1 }
+  const closed = render()
+  expect(closed).toContain('Sub-agents · 1')
+  expect(closed).not.toContain('data-child-conversation="2"')
+  state.sidebarState.expanded = [1]
+  const open = render()
+  expect(open).toContain('data-child-conversation="2"')
+  expect(open).toContain('Child')
+  expect(open).not.toContain('data-conversation="2"')
+})
+
+it('keeps every open branch in In flight and never nests it under its source row', () => {
+  state.conversations = [
+    chat(1, { label: 'agent', title: '@ultimate', inputAt: 100 }),
+    chat(2, { label: 'agent', title: 'Worker', inputAt: 100 }),
+    branchOf(10, 1),
+    branchOf(11, 2),
+    branchOf(12, 3),
+    branchOf(13, 12),
+  ]
+  state.docs = { 'subagents.standing': { ultimate: 1, worker: 2 } }
+  state.coordinator = { name: 'ultimate', id: 1 }
+  state.sidebarState = { concluded: [], seen: {}, expanded: [] }
+  state.landings = []
+  state.workspaceIndex = {
+    items: {},
+    queue: [],
+    landers: {},
+    landerConversations: {},
+    results: {},
+  }
+  const html = render()
+  for (const id of [10, 11, 12, 13]) expect(html).toContain(`data-in-flight="${id}"`)
+  expect(html).not.toContain('data-branches-of')
+  expect(html).not.toContain('Earlier ·')
+  expect(html).not.toContain('Concluded ·')
 })

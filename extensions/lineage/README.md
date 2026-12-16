@@ -194,7 +194,8 @@ for the two question events: `messages` calls it with each message it admits, ex
 provides `ultimate.composerModes`, the model target point (`models.target`) and `sidebar.unlisted` for conversation 1.
 
 The tree draws the project bar, the Agents group shell and other standing-agent rows, In flight, subagent rows,
-Earlier and Concluded, the summary line and `Seen`. It declares three web points:
+Earlier and Concluded, the summary line and `Seen`. A branch shows only in In flight, Earlier or Concluded, never
+nested under another conversation row. It declares three web points:
 
 - `lineage.ultimate-row`: @ultimate's row; `supercoordinator` fills it. The tree keeps drawing the
   `sidebar.under-ultimate` rows below it, also when `supercoordinator` is disabled.

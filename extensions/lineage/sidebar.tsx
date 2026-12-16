@@ -307,12 +307,6 @@ function useTreeBase(parked: ReadonlySet<number>, unlisted: readonly ReadonlySet
   const hidden = topLevel
     .filter((conversation) => !isPinned(conversation) && hiddenIds.has(conversation.id))
     .toSorted(byInput)
-  const branchesBySource = new Map<number, ConversationSummary[]>()
-  for (const conversation of topLevel.toSorted(byInput)) {
-    if (!conversation.branchOf) continue
-    const source = conversation.branchOf.conversationId
-    branchesBySource.set(source, [...(branchesBySource.get(source) ?? []), conversation])
-  }
   return {
     overview,
     log,
@@ -332,7 +326,6 @@ function useTreeBase(parked: ReadonlySet<number>, unlisted: readonly ReadonlySet
     agents,
     listed,
     hidden,
-    branchesBySource,
   }
 }
 
@@ -390,7 +383,6 @@ function TreeRows({
     agents,
     listed,
     hidden,
-    branchesBySource,
   } = base
   const actions = useShell()
   const [expanded, setExpanded] = useSidebarState<number[]>('expanded', [])
@@ -399,13 +391,8 @@ function TreeRows({
     .filter((conversation) => conversation.branchOf !== undefined)
     .filter((conversation) => branch?.open(conversation.id) ?? true)
     .toSorted(byInput)
-  const rest = listed.filter(
-    (conversation) => !isPinned(conversation) && !openBranches.includes(conversation),
-  )
-  // The rest, with branches nested under their source when it is there too.
-  const earlier = rest.filter(
-    (conversation) => !rest.some((source) => source.id === conversation.branchOf?.conversationId),
-  )
+  // Every branch that is not open waits in Earlier as its own row.
+  const earlier = listed.filter((conversation) => !openBranches.includes(conversation))
 
   const [warning, setWarning] = useState<ConcludeWarning>()
   const [pending, setPending] = useState(false)
@@ -548,16 +535,11 @@ function TreeRows({
   const tree = (
     conversation: ConversationSummary,
     nested = false,
-    concluded = false,
     /** The row drawn for a top-level conversation, when another owner's provider supplies it. */
     suppliedRow?: ReactNode,
   ) => {
     const children = childrenByParent.get(conversation.id) ?? []
     const open = expanded.includes(conversation.id)
-    // Open branches are listed in In flight: the rest nest under their source.
-    const ownBranches = (branchesBySource.get(conversation.id) ?? []).filter(
-      (child) => hiddenIds.has(child.id) === concluded && !openBranches.includes(child),
-    )
     const subagents = children.length > 0 && (
       <Collapsible
         open={open}
@@ -577,7 +559,7 @@ function TreeRows({
         </CollapsibleTrigger>
         <CollapsibleContent className="ml-4 border-l border-border/60">
           {/* Closed sections mount nothing, so their rows are not built either: a long history has thousands. */}
-          {open && children.map((child) => tree(child, true, concluded))}
+          {open && children.map((child) => tree(child, true))}
         </CollapsibleContent>
       </Collapsible>
     )
@@ -597,11 +579,6 @@ function TreeRows({
         )}
         {subagents}
         {!nested && <UnderRow id={conversation.id} />}
-        {!nested && ownBranches.length > 0 && (
-          <div className="ml-4 border-l border-border/60" data-branches-of={conversation.id}>
-            {ownBranches.map((own) => tree(own, false, concluded))}
-          </div>
-        )}
       </div>
     )
   }
@@ -686,7 +663,6 @@ function TreeRows({
                 {ultimate ? (
                   tree(
                     ultimate,
-                    false,
                     false,
                     <Provided input={ultimateInput} point={UltimateRow}>
                       {(element) => element ?? row(ultimate)}
@@ -777,13 +753,7 @@ function TreeRows({
               className="flex flex-col gap-px pt-1"
               role="region"
             >
-              {concludedOpen &&
-                hidden
-                  .filter(
-                    (conversation) =>
-                      !hidden.some((source) => source.id === conversation.branchOf?.conversationId),
-                  )
-                  .map((conversation) => tree(conversation, false, true))}
+              {concludedOpen && hidden.map((conversation) => tree(conversation))}
             </CollapsibleContent>
           </Collapsible>
         )}
