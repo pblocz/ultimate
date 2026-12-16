@@ -421,9 +421,7 @@ it('writes no Ultimate-Conversation trailer on the lander merges when commitTrai
       return memos.get(key as string)
     },
     commit: async (change: unknown) =>
-      typeof change === 'function'
-        ? await (change as (tx: unknown) => unknown)(tx)
-        : change,
+      typeof change === 'function' ? await (change as (tx: unknown) => unknown)(tx) : change,
   }
   const task = createLander(host as never, Workspaces, (_source, operation) => operation(), {
     starter: async () => undefined,

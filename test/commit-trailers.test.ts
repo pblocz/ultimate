@@ -57,7 +57,9 @@ it('resolves commitTrailers from the user and the trusted project settings and r
   await write(projectPath, { commitTrailers: 'no' })
   expect(await commitTrailers(host)).toBe(false)
   expect(await commitTrailers(host)).toBe(false)
-  expect(notices).toEqual(['commitTrailers in the project settings must be true or false; ignoring it'])
+  expect(notices).toEqual([
+    'commitTrailers in the project settings must be true or false; ignoring it',
+  ])
 
   // A rewritten settings file gives its new value on the next read.
   await write(projectPath, { commitTrailers: false })

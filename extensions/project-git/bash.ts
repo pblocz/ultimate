@@ -142,8 +142,7 @@ export function trackBashCommits(
       // Task IDs can repeat in different projects or on retries. Each invocation has its own log.
       const log = join(tmpdir(), `ultimate-commits-${randomUUID()}.log`)
       return {
-        prepare: async (execution) =>
-          prepareBash(execution, api, await commitTrailers(host), log),
+        prepare: async (execution) => prepareBash(execution, api, await commitTrailers(host), log),
         async finish(context) {
           const commits = await madeCommits(log, api.conversationId)
           if (!commits.length) return
