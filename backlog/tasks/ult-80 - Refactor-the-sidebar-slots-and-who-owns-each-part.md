@@ -4,7 +4,7 @@ title: Refactor the sidebar slots and who owns each part
 status: In progress
 assignee: []
 created_date: '2026-12-09T23:35:25Z'
-updated_date: '2026-12-16T00:35:31Z'
+updated_date: '2026-12-16T00:36:00Z'
 labels:
   - ui
   - sidebar
@@ -233,4 +233,6 @@ Implementation branch #250506: review follow-up and user decisions.
 - Review follow-up findings fixed: stale `messages/README.md` reference, recorded registry/supercoordinator mutation runs, added phone-default assertion. Out-of-Files lib move approved above.
 
 Review section for submitted tip 9485f12d0: follow-up review of 93e32769..667488c89 raised F1 (mutation survivors), F2 (missing mutation runs for registry/supercoordinator), F3 (criterion 11 screenshots), F4 (messages README) and P3 notes. F4 and F2 are fixed in 9485f12d0; F1 and F3 have user waivers recorded above; F5/F6 are non-blocking notes.
+
+Review P3 record (follow-up review of 9485f12d0, APPROVED): (1) `web/src/sdk/registry.ts:356` had a no-coverage mutant (`phone: item.phone ?? false` -> true) before the added `[true, false]` assertion; a narrow re-run after that assertion was not repeated, so this mutant is waived with the user's blanket waiver of residual changed-line survivors. Its line 378 survivors are outside the changed range. (2) `extensions/supercoordinator/ultimate-row.tsx` has three remaining survivors at 94.34%: line 25 conditional false, line 46 conditional false, and line 48 conditional true. These are covered by the same user waiver recorded above.
 <!-- SECTION:NOTES:END -->
