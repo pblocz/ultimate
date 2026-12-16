@@ -4,7 +4,7 @@ title: Explore skill overlays that append to a shipped skill
 status: To refine
 assignee: []
 created_date: '2026-12-14T20:21:24Z'
-updated_date: '2026-12-16T00:13:38Z'
+updated_date: '2026-12-16T00:18:16Z'
 labels:
   - skills
   - agents
@@ -88,4 +88,20 @@ Refinement in progress, #249958. Shape: the user chose `SKILL.append.md` and `SK
 Refinement in progress, #249958. Supporting files: the user chose option c. An overlay folder holds only `SKILL.append.md` and `SKILL.prepend.md`. Other files in the folder, such as `references/project-rules.md`, are ignored. An overlay can add text only; it cannot add or replace a supporting file. The user also asked how agent overlays work today: a later `.md` file with `addTools` extends the earlier definition of its name. Its settings replace, its tool lists add, and its body is appended under `## User additions` or `## Project additions`. An agent is one file, so it has no supporting files.
 
 Refinement in progress, #249958. Mechanism: the user chose approach A. `projectSkills()` writes one merged `SKILL.md` under the project home (`host.home`, where the web bundle also lives), and the skill list points to it, so the agent reads the prepend, base body and append in one read. The base folder stays the source and the merged folder holds a copy of the base's supporting files, so relative references work. The user asked how other systems and Hermes Agent do it. Almost all surveyed tools materialize a merged skill file (boost, muster, harness-kit, skillcraft, nightgauge, kube-agents, dotfiles); agentskills#220 (closed) had the client load overlay files; dikology edits the skill text to point to an overlay file. nightgauge inserts at an optional `<!-- overlay -->` anchor in the base skill, the only middle-insert pattern found. Hermes Agent has no overlay: it copies bundled skills into `~/.hermes/skills/`, records origin hashes, and skips an update when the user copy changed. It picks one copy by tier precedence and does not merge.
+
+Refinement in progress, #249958. Refinement review (one independent refinement-review subagent over the draft): 3 for the user, 10 minor, 2 too much. Results:
+- Earlier overlay under a later full `SKILL.md` (user pile): answered. The approved playback said "A later full `SKILL.md` of the same name replaces the merged skill", and agent definitions replace an overlaid definition with no warning (`lib/agents.ts`, `discoverAgents`). The draft states it in Approach and Choices; criterion 8 says an earlier overlay does not survive.
+- `docs/running.md` becomes false (user pile): fixed. Added to Files and the docs criterion; the Runtime home row names generated skill files.
+- Trust rule missing from the docs criterion (user pile): fixed. The criterion and Choices name the `always` trust rule.
+- `projectSkills()` has no `home` (minor): fixed. Approach says the loader takes `home` from its host; the test fixtures pass it; criterion 8 notes the fixture change.
+- Merged folder keyed by skill name only (minor): fixed. Approach and Choices key it by its sources, so two working directories do not overwrite each other.
+- Folder name vs loaded skill name (minor): fixed. Approach says the overlay folder name is the skill's loaded name.
+- `always` rule for untrusted layers (minor): fixed. Choices states that an `always` body includes text only from layers trusted for bodies; an untrusted base has no always body, and an untrusted `.pi/skills` overlay leaves the base text in the always body.
+- Criterion 8 base-revision run (minor): fixed. Criterion 8 is the regression guard with the `home` field added.
+- Criterion 11 vacuous warning (minor): fixed. Uses `skillRows` and an `always: true` plus `disable-model-invocation: true` base, and asserts the warning path is the base `SKILL.md`.
+- Criterion 10 prompt test too big (minor and too much): fixed. The `test/prompt.test.ts` criterion is removed; criteria 1, 9 and 10 prove the path and the body.
+- Docs criterion read check (minor): fixed. It names the facts and stale lines for each document.
+- Criterion 5 change detection (minor): fixed. It adds a base edit and an overlay removal that returns the path to the base `SKILL.md`.
+- Review criterion wording (minor): no change. `refine-task` and `coding-execution` require the standard review criterion word for word and a follow-up review round when a fix changes the tip.
+- `overlays` field order (too much): fixed. Approach and criterion 11 say the marker file paths only.
 <!-- SECTION:NOTES:END -->
