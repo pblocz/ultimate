@@ -1,4 +1,4 @@
-/** A branch's work: its own run, queued input, pending reporter, waking `notify` task and busy subagents. */
+/** A branch's work: its own run, queued input, pending reporter and busy subagents. */
 import { InboxDoc, LiveDoc } from '@earendil-works/pi-durable'
 import type { ConversationId, Tx } from '@earendil-works/pi-durable'
 import { Subagents } from '@ultimate/ext/subagents/api.ts'
@@ -24,14 +24,11 @@ async function live(tx: Tx, kind: string, conversationId?: ConversationId) {
 }
 /**
  * Whether `id` runs or has input queued, or one of its tasks will wake it: a subagent's report until its input is
- * admitted, or a waking `notify` on another conversation. Matched by kind, so messages needs neither extension.
+ * admitted. Matched by kind, so messages needs neither extension.
  */
 async function busy(tx: Tx, id: ConversationId) {
   if ((await tx.doc(LiveDoc, id)).run || (await tx.doc(InboxDoc, id)).items.length) return true
-  if ((await live(tx, 'ultimate.subagent-reporter', id)).length) return true
-  return (await live(tx, 'lineage.notify', id)).some(
-    (task) => (task.input as { wake?: unknown }).wake !== false,
-  )
+  return (await live(tx, 'ultimate.subagent-reporter', id)).length > 0
 }
 /** Whether `id` or a descendant is busy. An open message alone is not work. */
 export async function working(tx: Tx, id: ConversationId): Promise<boolean> {

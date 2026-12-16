@@ -1,4 +1,4 @@
-import { LiveDoc, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
+import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
 import type { ConversationId } from '@earendil-works/pi-durable'
 import { expect, it } from 'vitest'
@@ -163,7 +163,7 @@ it.concurrent('marks only the source of a branch of a branch, whose context star
   ])
 })
 
-it.concurrent('runs turns in conversation 1 and keeps notes as writes', async () => {
+it.concurrent('runs turns in conversation 1', async () => {
   const { server } = await echoFixture()
   const first = await branchFrom(server, { from: 1, prompt: 'Start' })
   await settled(server, first)
@@ -174,18 +174,6 @@ it.concurrent('runs turns in conversation 1 and keeps notes as writes', async ()
   const view = await server.root.context(context)
   const own = view.entries.filter((entry) => entry.conversationId === ROOT_CONVERSATION_ID)
   expect(own.at(-1)!.model?.[0]).toMatchObject({ role: 'assistant' })
-  // A note is a write, placed without a run of its own.
-  const note = server.host.registry.snapshot().extension('lineage')!.tools![0]
-  await note.execute(
-    { to: 1, text: 'Landed something.' },
-    { conversationId: first } as Parameters<typeof note.execute>[1],
-    context,
-  )
-  const after = await server.root.context(context)
-  expect(after.entries.at(-1)!.kind).toBe('lineage.note')
-  expect(
-    (await server.harness.snapshot(LiveDoc, ROOT_CONVERSATION_ID, context))?.run,
-  ).toBeUndefined()
 })
 
 it.concurrent('delivers a branch’s prompt once when the process stops before it is submitted', async () => {

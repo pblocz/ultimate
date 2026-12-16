@@ -91,10 +91,6 @@ export function meaning(
       return phase === 'deliver'
         ? { group: 'waiting', text: 'Waiting on subagent', who: facts?.conversation }
         : { group: 'background', text: 'Reporting back from', who: facts?.conversation }
-    case 'lineage.notify':
-      return phase === 'wait'
-        ? { group: 'waiting', text: 'Watching until it finishes', who: facts?.conversation }
-        : { group: 'background', text: 'Telling that it finished', who: facts?.conversation }
     case 'conversations.release-after-turn':
       return phase === 'wait'
         ? { group: 'waiting', text: 'Waiting to release a checkout' }

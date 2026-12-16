@@ -617,6 +617,7 @@ function StartBranchSession({
   const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState<string>()
   const [chosen, setChosen] = useState<string>()
+  const [extra, setExtra] = useState('')
   // The family and level the user chose; absent ones are the coordinator's, as the composer's Branch mode sends them.
   const [family, setFamily] = useState<string>()
   const [level, setLevel] = useState<string>()
@@ -675,9 +676,14 @@ function StartBranchSession({
     const surface = getState().ui.surface?.id
     // No `path` is the project root, and no `starter` lets the branch-starter point name one, as the composer does not.
     const path = selected && selected.path !== list?.[0]?.path ? selected.path : undefined
+    // The extra instructions follow the start sentence as a second paragraph; a blank field adds nothing.
+    const instructions = extra.trim()
+    const text = instructions
+      ? `Start work on ledger task ${task.id}.\n\n${instructions}`
+      : `Start work on ledger task ${task.id}.`
     api
       .action(StartBranchAction, {
-        text: `Start work on ledger task ${task.id}.`,
+        text,
         settings: { task: task.id },
         ...(family ? { family } : {}),
         ...(level ? { thinkingLevel: level } : {}),
@@ -784,6 +790,16 @@ function StartBranchSession({
             )}
           </div>
         </div>
+        <Field htmlFor="backlog-start-branch-extra" label="Extra instructions (optional)">
+          <textarea
+            className={cn(input, 'h-auto min-h-16 resize-y py-2 leading-relaxed')}
+            id="backlog-start-branch-extra"
+            onChange={(event) => setExtra(event.target.value)}
+            placeholder="Anything the branch should know before it starts"
+            rows={3}
+            value={extra}
+          />
+        </Field>
         {folders.error && (
           <p className="text-[12px] leading-snug text-error" role="alert">
             {errorMessage(folders.error)} The branch starts at the project root.

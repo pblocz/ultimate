@@ -19,7 +19,10 @@ const state = vi.hoisted(() => ({
   conversations: [] as ConversationSummary[],
   overview: {} as Record<number, Record<string, unknown>>,
   ui: new Map<string, unknown>(),
-  store: { view: undefined as { conversation: { id: number } } | undefined, requested: undefined as number | undefined },
+  store: {
+    view: undefined as { conversation: { id: number } } | undefined,
+    requested: undefined as number | undefined,
+  },
   surface: 'agent',
   shown: [] as string[],
   now: 1_700_000_000_000,
@@ -109,7 +112,7 @@ vi.mock('@/sdk', async () => {
   }) {
     return render(use(input as never))
   }
-  const uiState = <T,>(key: string, initial: T) => {
+  const uiState = <T>(key: string, initial: T) => {
     if (!state.ui.has(key))
       state.ui.set(key, typeof initial === 'function' ? (initial as () => T)() : initial)
     return [
@@ -217,8 +220,7 @@ vi.mock('@/sdk', async () => {
     },
     StatusLine: () => null,
     useAction: (ref?: { extension?: string; name?: string }) => ({
-      data:
-        ref?.extension === 'sidebar' && ref.name === 'config' ? { recent: 5 } : undefined,
+      data: ref?.extension === 'sidebar' && ref.name === 'config' ? { recent: 5 } : undefined,
       error: undefined,
       loading: false,
       refetch: async () => undefined,
@@ -265,8 +267,7 @@ vi.mock('@/components/ui/collapsible', () => ({
     if (onOpenChange) state.toggles.push(onOpenChange)
     return h('div', props, children)
   },
-  CollapsibleContent: ({ children }: { children?: ReactNode }) =>
-    h(Fragment, null, children),
+  CollapsibleContent: ({ children }: { children?: ReactNode }) => h(Fragment, null, children),
   CollapsibleTrigger: ({
     children,
     ...props
@@ -345,11 +346,6 @@ vi.mock('@ultimate/ext/lineage/branchmode.tsx', () => ({
   useBranchMode: () => undefined,
   useBranchTarget: () => undefined,
 }))
-vi.mock('@ultimate/ext/lineage/calls.tsx', () => ({
-  MemoryCall: () => null,
-  NotifyCall: () => null,
-  RememberCall: () => null,
-}))
 vi.mock('@ultimate/ext/automations/panel.tsx', () => ({ AutomationsPanel: () => null }))
 vi.mock('@ultimate/ext/automations/chip.tsx', () => ({ Chip: () => null }))
 vi.mock('@ultimate/ext/automations/parts.tsx', async (original) => ({
@@ -402,7 +398,10 @@ type Facet = {
 const facet = (name: string, list: readonly (readonly [string, unknown])[] = allFacets) =>
   list.find(([id]) => id === name)![1] as Facet
 
-const conversation = (id: number, extra: Partial<ConversationSummary> = {}): ConversationSummary => ({
+const conversation = (
+  id: number,
+  extra: Partial<ConversationSummary> = {},
+): ConversationSummary => ({
   id,
   label: 'chat',
   title: `Conversation ${id}`,

@@ -101,6 +101,22 @@ export const OnConclude = defineApi<{
   ): Promise<() => Promise<void>>
 }>()('conversations.on-conclude')
 
+export type CompactionBriefService = {
+  /**
+   * The brief that ends compaction summary `id`'s prompt and stored summary: `instruction` for the prompt, `text` for
+   * the end of the stored summary. Undefined for no brief.
+   */
+  brief(
+    id: ConversationId,
+    caller: Context,
+  ): Promise<{ instruction: string; text: string } | undefined>
+}
+/**
+ * The brief ending a compaction summary; `memory` fills it for @ultimate. `conversations` declares and wants it, so the
+ * core holds without `memory`.
+ */
+export const CompactionBrief = defineApi<CompactionBriefService>()('conversations.compaction-brief')
+
 export type ReleaseService = {
   /** Free what concluded conversations `ids` and their owned descendants hold; returns the work kept, and why. */
   release(ids: number[], caller: Context): Promise<KeptWork[]>

@@ -241,6 +241,10 @@ async function recentLandings(tx: Tx, limit: number) {
   return lines
 }
 
+/** What @ultimate's compaction summary prompt says about the project memory brief that follows it. */
+export const MEMORY_BRIEF_INSTRUCTION =
+  'The project memory below follows your summary as it stands; leave out what it already states.'
+
 /**
  * The model text @ultimate's compaction summary ends with, read inside `tx` before its first table write; undefined
  * while the project has no memories.

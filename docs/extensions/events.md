@@ -34,10 +34,18 @@ Each distinct `host.notice` message of a facet, and every notice the host or the
 and recorded when it does. `host.notice(message, { record: false })` records none. Keep events few and small: they are
 history.
 
+Notes and compaction are not events: `messages` owns notes through `agent_message {wake: false}` and
+`MessagesApi.leaveNote`, whose agent notes are `lineage.note` entries outside the message log while a subagent's
+`reply: false` message stays a `board.message` delivery note; `conversations` owns the `compact` tool and the
+`lineage.woken` wake-up, and declares the optional `conversations.compaction-brief` point that `memory` fills with
+the brief ending @ultimate's summary. The stored names `lineage.note`, `lineage.finished`, `lineage.woken`,
+`lineage.woken-receipt` and `lineage.summary` stay for old transcripts, pending tasks and readers; `lineage.notify`
+is retired and its pending tasks are ended when `messages` opens.
+
 The events today: `lineage.branched` (a branch started: lineage has conversations mark the intent title as
 generated), `workspaces.landed` (`workspaces` writes a landing note in conversation 1 for every landing but its own,
-wants `LineageApi.leaveNote` for the note, and asks `MemoryApi.landingMemory` for the project memory update,
-[memory](../../extensions/memory/README.md)),
+calls `MessagesApi.leaveNote` (`messages`) for the note, and asks `MemoryApi.landingMemory` for the project memory
+update, [memory](../../extensions/memory/README.md)),
 `workspaces.landing-noted` (that note reached conversation 1, `{ submission }`: the sidebar reads the landings again),
 `models.login-changed` (limits clears
 the provider's record), and `coding-workflow.branch-question-asked` and `coding-workflow.branch-question-resolved`

@@ -1,6 +1,6 @@
 /**
  * The landing history of the project on the extension harness: the note each landing of another conversation leaves in
- * conversation 1, and the project memory update it asks lineage for. The note reactor is `lineage`'s before ULT-116.2
+ * conversation 1, and the project memory update it asks `memory` for. The note reactor is `lineage`'s before ULT-116.2
  * moved it into `workspaces`; the checks of the first two files hold on either revision.
  */
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
@@ -72,7 +72,7 @@ it.concurrent('notes a landing of another conversation once, with its text and d
   expect(await notes(server)).toHaveLength(2)
 })
 
-it.concurrent('writes no note without lineage, and still distils the project memory', async () => {
+it.concurrent('writes the landing note with lineage disabled, and still distils the project memory', async () => {
   const { server } = await fixture({
     lineage: false,
     memorize: JSON.stringify({
@@ -90,9 +90,22 @@ it.concurrent('writes no note without lineage, and still distils the project mem
   const chat = await submitter(server)
   const event = await land(server, landing('s1', chat.id))
   await handled(server, event)
-  // No note and no note task: lineage is off. The memory update still starts once per landing.
-  expect(await notes(server)).toHaveLength(0)
-  expect(await noteTasks(server)).toHaveLength(0)
+  // The note is `messages`' now, so a landing still leaves it while lineage is off.
+  expect(await noteTasks(server)).toHaveLength(1)
+  const [landed] = await noted(server, 1)
+  expect(landed.kind).toBe('lineage.note')
+  expect(landed.data).toMatchObject({
+    from: chat.id,
+    source: 'lander',
+    sha: 's1abcdef0123',
+    title: 'Land me',
+    feature: 'Landing',
+    text: `Landed s1abcde on main from #${chat.id}/3 Land me (Landing):\nDiverged: None\nfeat: s1\nand 11 more\nChanged: landed.txt`,
+  })
+  expect(landed.model?.[0]?.content).toBe(
+    `Note from the lander: ${(landed.data as { text: string }).text}`,
+  )
+  // The memory update still starts once per landing.
   expect(await updates(server)).toHaveLength(1)
   await until(async () => Object.keys(await storedMemories(server)).length === 1)
   expect((await storedMemories(server))['landed-memory']).toMatchObject({
@@ -109,7 +122,7 @@ it.concurrent('writes no memory update while memory is disabled', async () => {
   const event = await land(server, landing('s1', chat.id))
   await handled(server, event)
   await notesSettled(server)
-  // The landing note is still written by lineage; memory is off, so no memory update is asked.
+  // The landing note is written by `messages`; memory is off, so no memory update is asked.
   expect(await notes(server)).toHaveLength(1)
   expect(await updates(server)).toHaveLength(0)
   expect(await storedMemories(server)).toEqual({})
@@ -124,7 +137,7 @@ it.concurrent('leaves the landing conversation 1 makes itself unnoted', async ()
   expect(await noteTasks(server)).toHaveLength(0)
 })
 
-it.concurrent('asks lineage for one memory update per landing, and none for the landing of conversation 1', async () => {
+it.concurrent('asks memory for one update per landing, and none for the landing of conversation 1', async () => {
   const { server } = await fixture()
   const chat = await submitter(server)
   const event = await land(server, landing('s1', chat.id))

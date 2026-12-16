@@ -37,13 +37,24 @@ extension. `memory` needs `conversations` and wants `classify` and `subagents`. 
 `memory` and neither needs it, so disabling `memory` leaves the project running with no missing provider: the memory
 tools, surface, landing update, compaction brief and recall are absent, while branches and landings still work. The
 stored names keep their `lineage` and `recall` prefixes so existing projects and transcripts need no migration.
+`conversations` declares the optional `conversations.compaction-brief` point, which `memory` fills for @ultimate's
+compaction summary; `memory` also wraps `messages`' `agent_message` description while enabled, because core `messages`
+cannot import optional `memory`.
+
+`messages` owns notes and `conversations` owns compaction. An agent's note is `agent_message {wake: false}`, which
+writes a `lineage.note` entry outside the message log; a subagent's `reply: false` message stays a `board.message`
+delivery note inside the log, because it is a message delivery. The stored names `lineage.note`, `lineage.finished`,
+`lineage.woken`, `lineage.woken-receipt` and `lineage.summary` stay, so old transcripts, the landing card, the memory
+brief and pending work keep working without a migration. `messages` renders the old note and finished cards and
+`conversations` renders the wake-up divider, both with `lineage` disabled; `messages` ends stored pending
+`lineage.notify` tasks on open because `notify` is retired. `notes` and `compaction` are no branch concern: `lineage`
+holds only the branch tools and its `conversations` and `messages` services.
 
 One optional extension may still call another's contract without depending on the extension. `workspaces` owns the landing
 history: it writes the landing note in conversation 1, emits the event that says the note arrived, and serves the
-`landings` action. It imports `LineageApi`'s and `MemoryApi`'s contracts, the way the coding flow may depend on the
-agentic flow, and calls them as optional services: one call leaves the note, another asks for the project memory
-update of one landing. Without `lineage`, a landing writes no note; without `memory`, it writes no memory update; with
-both off it writes nothing. A landing still updates the memory while `lineage` is off, and `lineage` itself imports no
+`landings` action. It imports `MessagesApi`'s and `MemoryApi`'s contracts: `messages` is core, so `MessagesApi` leaves
+the note, and the optional `MemoryApi` asks for the project memory update of one landing. Without `memory`, a landing
+still writes its note and writes no memory update; `lineage` does not affect the note. `lineage` itself imports no
 coding code (ULT-116.2).
 
 ### Inside one flow

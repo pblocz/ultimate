@@ -56,11 +56,11 @@ vi.mock('../../refs.ts', () => ({
   ForgetAction: { extension: 'lineage', name: 'forget' },
   MemoryDoc: { kind: 'lineage.memory' },
 }))
-vi.mock('../../ui.tsx', () => ({}))
-vi.mock('../../calls.tsx', () => ({
-  MemoryCall: () => null,
-  NotifyCall: () => null,
-  RememberCall: () => null,
+vi.mock('../../ui.tsx', () => ({
+  MEMORY_FOCUS: 'ext.lineage.memoryFocus',
+  MEMORY_SURFACE: 'memory',
+  MemoryHeader: { point: 'lineage.memory-header' },
+  useOpenMemory: () => () => {},
 }))
 
 type Facet = {
@@ -101,7 +101,7 @@ it('registers the in-flight and history sections and the composer folder picker,
   const provider = (point: string) => facet.provides.find((entry) => entry.point === point)?.use
   expect(provider('ultimate.composerModes')).toBe(components.useBranchMode)
   expect(provider('models.target')).toBe(components.useBranchTarget)
-  expect(Object.keys(facet.tools).toSorted()).toEqual(['note', 'notify'])
+  expect(facet.tools).toBeUndefined()
 })
 
 it('has no web facet in coding-workflow', () => {

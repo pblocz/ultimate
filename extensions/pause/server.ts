@@ -76,7 +76,6 @@ const PASSIVE: Record<string, string[]> = {
   'watchdog.quiet': ['settle', 'check', 'stale', 'answer'],
   'board.route': ['observe'],
   'conversations.summary': ['observe'],
-  'lineage.notify': ['wait'],
 }
 export const passive = (record: { kind: string; state: unknown }) => {
   const phase = (record.state as { checkpoint?: { phase?: string } }).checkpoint?.phase

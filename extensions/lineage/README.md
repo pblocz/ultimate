@@ -1,6 +1,6 @@
-Lineage gives a project its branches and its notes. A branch forks a conversation for one feature or fix and starts
-from its own prompt. Notes carry news between conversations without waking them. The project memory belongs to the
-[memory](../memory/README.md) extension.
+Lineage gives a project its branches. A branch forks a conversation for one feature or fix and starts from its own
+prompt. Notes belong to [messages](../messages/README.md) through `agent_message {wake: false}`, compaction belongs to
+[conversations](../conversations/README.md), and the project memory belongs to [memory](../memory/README.md).
 
 ## Concepts
 
@@ -18,22 +18,19 @@ from its own prompt. Notes carry news between conversations without waking them.
 - **Landings.** `lineage` does not own the landing history: `workspaces` writes the landing note in conversation 1,
   emits `workspaces.landing-noted` (`extensions/workspaces/README.md`), and asks `memory` for the project memory
   update. `lineage` imports nothing of the coding flow.
-- **Notes.** `note { to, text }` writes a `lineage.note` in conversation `to` without waking it; its model reads
-  `Note from #N: …` with its next input. Note cards use the `--note` theme token.
-- **Notify.** `notify { id, wake? }` waits until the target and its subagents are idle, then delivers `#id finished ·
-  <title>` with its last own answer (at most 1500 characters): as a follow-up (`lineage.finished`), or with
-  `wake: false` as a note. Calling again for the same id replaces the pending request; an answer already delivered
-  waits for the target's next one.
+- **Notes and notify.** `messages` owns notes through `agent_message {to, text, wake: false}`: it writes the stored
+  `lineage.note` entry without waking its target and answers `Left a note in #N.`. The `note` and `notify` tools are
+  retired; the stored names `lineage.note` and `lineage.finished` stay, and `messages` renders their cards with
+  `lineage` disabled. `messages` keeps the two note forms: an agent note is `lineage.note` outside the message log,
+  while a subagent's `reply: false` message stays a `board.message` note in the log.
+- **Compaction.** `conversations` owns the `compact` tool, the summary hook and the `lineage.woken` wake-up; the
+  stored names `lineage.woken`, `lineage.woken-receipt` and `lineage.summary` stay. Its optional
+  `conversations.compaction-brief` point ends @ultimate's summary with the project memory brief, filled by `memory`.
+  With `memory` disabled there is no brief, and @ultimate wakes with the no-memory text.
 - **Prompt.** A branch is told the conversation it forked and its intent. While `memory` is enabled it is also told
   that the project memory is kept in conversation 1 and is read with `memory`. Every top-level conversation is told
   how to follow `#conversation/entry` breadcrumbs with `ultimate.entries(id)` and `ultimate.search()`; owned
   conversations such as subagents get nothing.
-- **Compaction.** The `compact` tool runs the harness's compaction on the caller's conversation: older entries are
-  summarized, recent entries stay verbatim, and `instructions` guide the summary. A branch's summary keeps its intent
-  and its progress: decisions, changed files, verification, and what remains. While `memory` is enabled, the summary
-  that lineage writes for @ultimate ends with the project memory and the recent landings from `MemoryApi.brief`; the
-  wake-up after a manual compaction names the project memory. To correct a decision, change the project memory
-  instead. Subagents keep Pi's default.
 
 ## The branch start
 
@@ -147,8 +144,9 @@ provider, or without a bound conversation, the branch has no starter.
 
 The [memory](../memory/README.md) extension owns the project memory, its `memory` and `remember` tools, the user's
 `forget` action, the landing distillation, recall and the Memory surface. `lineage` reads the memory only through
-`MemoryApi` while `memory` is enabled, and falls back to a branch prompt, note tool description, compaction summary and
-wake-up without any memory text when it is disabled.
+`MemoryApi` while `memory` is enabled, and falls back to a branch prompt without the memory line when it is disabled.
+The compaction brief, the `agent_message` memory advice and the memory block of @ultimate's summary belong to
+`memory` and `conversations`.
 
 ## Actions
 
@@ -166,10 +164,8 @@ wake-up without any memory text when it is disabled.
   (default: the project root). `receipt: { taskId, callId }` makes it replay-safe. `deliver: false` leaves the first
   input to the caller (the branch tool sends a message with `reply: false`). `setup(tx, id)` runs in the forking
   transaction, after the fork and before the branch's first input.
-- `leaveNote(to, text, source?)` writes a note in conversation `to` without waking it.
-- `working(tx, id)`: whether the conversation works: a live run, queued input, a pending subagent reporter, a waking
-  `notify` task, a busy subagent, or a submission the lander holds (from `lineage.branch-work`, filled by
-  `workspaces`).
+- `working(tx, id)`: whether the conversation works: a live run, queued input, a pending subagent reporter, a busy
+  subagent, or a submission the lander holds (from `lineage.branch-work`, filled by `workspaces`).
 - `queued(tx)`: the conversations with a submission in the lander queue, in queue order; empty without a provider of
   `lineage.branch-work`.
 
@@ -209,5 +205,5 @@ phones, the top-bar button); it reads the project memory and starts branches. A 
 it `branch · coordinator`. There is no manual creation page.
 
 The conversation that a branch forked from shows the start as a quiet divider, `Branched → #<branch>`, which opens
-the branch. It renders the `lineage.branched` entry and is never a model message. A received note, a finished
-conversation and the wake-up after a compaction render as their own quiet cards.
+the branch. It renders the `lineage.branched` entry and is never a model message. Received notes and finished
+conversations render as `messages` cards, and the wake-up after a compaction renders as a `conversations` divider.

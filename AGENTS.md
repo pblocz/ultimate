@@ -36,8 +36,9 @@ A project is its keeper conversation (conversation 1), its standing agents, and 
   `workspace submit`; the landing card carries its report. The lander is the final gate on main.
 - **Zoom out when you need to.** Read any conversation or sibling with codemode `ultimate.entries(id)` and
   `ultimate.search()`; commits name the conversation that made them (`Ultimate-Conversation` trailer).
-- **Talk across conversations without waking anyone.** `note` leaves context in another conversation for its next turn;
-  `notify` tells you when another conversation finishes.
+- **Talk across conversations without waking anyone.** `agent_message {to, text, wake: false}` leaves a note in another
+  conversation for its next turn. `messages` owns notes and `conversations` owns compaction (`compact` and the summary
+  hook); there is no `note` or `notify` tool.
 - **State divergence.** Reports and `workspace submit` say how the result differs from the task as given: new
   agreements, a different approach or changed scope. Say "None" when it matches.
 - **Conclude.** A branch that finishes without a landing calls `conclude {text, wake: true}` to wake its starter with

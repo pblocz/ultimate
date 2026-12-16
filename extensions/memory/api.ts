@@ -1,7 +1,6 @@
 /**
- * Project memory: the memories kept in conversation 1, their batch write, the update each landing distils and the
- * brief @ultimate's compaction summary ends with. `lineage` and `workspaces` want this service, so disabling memory
- * leaves them working.
+ * Project memory: the memories kept in conversation 1, their batch write and the update each landing distils.
+ * `lineage` and `workspaces` want this service, so disabling memory leaves them working.
  */
 import type { Context } from '@earendil-works/chord/context'
 import type { Tx } from '@earendil-works/pi-durable'
@@ -29,12 +28,7 @@ export type MemoryService = {
    * picks the summary model, created once per `submission` however many calls name it.
    */
   landingMemory: (input: LandingMemory, tx: Tx) => Promise<void>
-  /**
-   * Inside `tx`, before its first table write: the model text @ultimate's compaction summary ends with, or undefined
-   * while the project has no memories.
-   */
-  brief: (tx: Tx) => Promise<{ text: string } | undefined>
 }
 
-/** The project memory, its landing distillation and the brief for @ultimate's compaction summary. `want` it: it is optional. */
+/** The project memory and its landing distillation. `want` it: it is optional. */
 export const MemoryApi = defineApi<MemoryService>()('memory')

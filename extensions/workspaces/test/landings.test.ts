@@ -6,8 +6,7 @@
 import { expect, it } from 'vitest'
 import type { JsonValue } from '@earendil-works/chord/json'
 import type { JsonObject } from '@earendil-works/pi-durable'
-import { leaveNote } from '@ultimate/ext/lineage/server.ts'
-import { context } from '@ultimate/server/harness.ts'
+import { leaveNote } from '@ultimate/ext/messages/notes.ts'
 import { eventHost } from '@ultimate/test/helpers.ts'
 import {
   fixture,
@@ -39,18 +38,17 @@ it.concurrent("emits the noted event once the note is stored, with the landing's
   expect(await notes(server)).toHaveLength(1)
 })
 
-it.concurrent('emits no noted event without lineage to write the note', async () => {
+it.concurrent('writes the note and emits its noted event with lineage disabled', async () => {
   const { server } = await fixture({ lineage: false })
   const chat = await submitter(server)
   const event = await land(server, landing('s1', chat.id))
   await handled(server, event)
-  // The reactor schedules nothing without its provider: no task can write the note later.
-  await server.harness.waitForIdle(context)
-  // No note, no note task and no event that would say one arrived; the memory update is asked without lineage.
-  expect(await notes(server)).toHaveLength(0)
-  expect(await noteTasks(server)).toHaveLength(0)
+  // `messages` writes the note, so lineage being off changes nothing.
+  expect(await noteTasks(server)).toHaveLength(1)
+  await noted(server, 1)
+  await notesSettled(server)
+  expect((await notedEvents(server)).map((item) => item.data)).toEqual([{ submission: 's1' }])
   expect(await updates(server)).toHaveLength(1)
-  expect(await notedEvents(server)).toHaveLength(0)
 })
 
 /** A landing note conversation 1 holds, written as the lander writes it: `body` is the note's data. */
