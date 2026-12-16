@@ -4,7 +4,7 @@ title: Add a flag that disables the git commit trailers
 status: In progress
 assignee: []
 created_date: '2026-12-12T13:53:01Z'
-updated_date: '2026-12-16T22:18:49Z'
+updated_date: '2026-12-16T22:19:09Z'
 labels:
   - project-git
 milestone: m-1
@@ -208,6 +208,22 @@ Landing audit #267297 checked 6df748a: passed.
 - Criterion 5: met. Commit 0abe6f5a9 adds `test/commit-trailers.test.ts`, which uses real settings files, the real `projectSettings` read and `ProjectTrustStore`. It asserts user false alone, untrusted project ignored, project true over user false, project false over user true, no value as on, a non-boolean value falling through with one notice, and a rewritten file giving its new value. The commit message records it passing.
 - Criterion 6: met. In the diff of 0abe6f5a9: `docs/settings.md` names `commitTrailers`, on unless `false`, with the trusted project over the user; `extensions/project-git/README.md` names it and keeps the commit events, chip and panel; `extensions/source-git/README.md` and `extensions/source-git/landings.ts` state the `from #N into` subject and the target-moved row; `extensions/coding-tools/README.md` states the asynchronous prepare step; `AGENTS.md` names `commitTrailers` in the trailer sentence.
 - Criterion 7: met. The Review section `Review, #267167, range 0c7c64eb..0abe6f5a9` and the follow-up `range 0abe6f5a9..6df748aba` end at the submitted tip 6df748aba. The record lists only P3 findings, and each gives a result.
+
+---
+
+author: landing-audit
+created: 2026-12-16T22:19:09Z
+
+---
+
+Landing audit #267297 checked bcd16f2: passed.
+- Criterion 1: met. Audit #267297 in this conversation checked commit 6df748a. The commits since it (`6df748a..bcd16f2f0`) reformat one line of `extensions/project-git/bash.ts` and do not change `extensions/project-git/test/bash.test.ts`; token comparison shows no semantic change. The fast test still prepares a call with `commitTrailers` false, asserts no `prepare-commit-msg` hook and no command with `Ultimate-Conversation`, and asserts `post-commit` keeps `ULTIMATE_COMMIT_LOG`.
+- Criterion 2: met. Audit #267297 in this conversation checked commit 6df748a. The commits since it touch `extensions/project-git/bash.ts` by line wrapping only and do not change `extensions/project-git/test/bash.test.ts`. The same fast test still asserts the `Ultimate-Conversation: 7` hook command exists only when the setting is absent.
+- Criterion 3: met. Audit #267297 in this conversation checked commit 6df748a. The commit since it collapses one arrow function body in the new lander test to a single line; token comparison shows identical content. The test still runs the land phase with `projectSettings {commitTrailers:false}` and a moved target, and asserts `main` and `main^1` carry no trailer.
+- Criterion 4: met. Audit #267297 in this conversation checked commit 6df748a. `git diff 6df748a...bcd16f2f0` changes only the new test in `extensions/workspaces/test/lander.test.ts`, so the existing test that expects `Merge main into <tip7>\n\nUltimate-Conversation: 7` stays unchanged.
+- Criterion 5: met. Audit #267297 in this conversation checked commit 6df748a. The commit since it wraps the expected notice array in `test/commit-trailers.test.ts` and joins one line in `lib/commit-trailers.ts`; token comparison shows no behavior change. The test still covers the user and trusted project layers, the untrusted project, the non-boolean value with one notice, and the rewritten file.
+- Criterion 6: met. Audit #267297 in this conversation checked commit 6df748a. `git diff --name-only 6df748a...bcd16f2f0` lists no documentation file, so the six statements of `docs/settings.md`, `extensions/project-git/README.md`, `extensions/source-git/README.md`, `extensions/source-git/landings.ts`, `extensions/coding-tools/README.md` and `AGENTS.md` are the same.
+- Criterion 7: met. The Review sections `Review, #267167, range 0c7c64eb..0abe6f5a9`, `Review follow-up, range 0abe6f5a9..6df748aba` and `Review follow-up, range 6df748aba..bcd16f2f0` end at the submitted tip bcd16f2f0. The record lists only P3 findings, and each gives a result.
 
 ---
 <!-- COMMENTS:END -->
