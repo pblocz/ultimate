@@ -9,7 +9,8 @@ Disabling the extension removes its definitions too.
 Skills use [Agent Skills](https://agentskills.io) folders with a `SKILL.md`, as Pi loads them.
 They load from enabled extensions' `skills/<name>/` folders, then the shown conversation's folder's `.pi/skills/`,
 then `~/.ultimate/skills/`, and finally the trusted project's `.agents/skills/` and `.ultimate/skills/`.
-A later skill replaces an earlier skill with the same name.
+A later skill replaces an earlier skill with the same name. An exception is a folder with the skill's name and
+`SKILL.append.md` or `SKILL.prepend.md`, and no `SKILL.md`: it extends the earlier skill as an overlay.
 Extension skills follow discovery order: built-in, user, project; names sort within each source.
 Facet load priority does not change this order.
 The installed application's top-level `skills/` folder no longer loads.
@@ -19,11 +20,30 @@ when a task matches. `disable-model-invocation: true` leaves a skill out of that
 can narrow the list. The expanded Agent card shows the listed skills. The user runs one with
 `/skill:name request` in the composer or ⌘K → Run a skill: the server sends the skill's body in Pi's `<skill>` block
 ahead of the request. The Info tab lists the skills of the shown conversation's folder, with their scope (`extension`,
-`user`, or `project`), owner, overrides and Pi's load warnings, and so does ⌘K → Run a skill; a read of a
+`user`, or `project`), owner, overrides, overlay count and Pi's load warnings, and so does ⌘K → Run a skill; a read of a
 `SKILL.md` shows as `skill <name>` in the transcript. Personal instructions load from `~/.ultimate/AGENTS.md`
 (or `CLAUDE.md`) ahead of the project's, and the Info tab's Context files section lists the files the shown
 conversation reads: the user's, the project's, then those of the folder it works in.
 Pi's own `~/.pi/agent/skills/` and `~/.pi/agent/AGENTS.md` and the shared `~/.agents/skills/` are not read: they belong to other agents, so link a skill into `~/.ultimate/skills/` to use it here.
+
+A folder in a later scope with an earlier skill's name and `SKILL.append.md` or `SKILL.prepend.md`, and no `SKILL.md`,
+is an overlay: it extends the earlier skill instead of replacing it. The marker files are body text only, and other files
+in the folder are ignored. The merged text is the base frontmatter, then the prepended text from each overlay in layer
+order, then the base body, then the appended text in layer order; a blank line separates the parts. The base
+`SKILL.md` keeps its frontmatter settings (`name`, `description`, `always`, `disable-model-invocation`). With at least
+one overlay, `projectSkills()` writes a copy of the base skill folder under the runtime home's `skills/` folder, keyed
+by its sources: a folder named after the skill with a `SKILL.md` holding the merged text and every supporting file of
+the base, and a manifest beside it naming its source files. The skill's path, the system
+prompt and `/skill:name` point to that copy, so relative references resolve in it; neither source folder changes. A
+change to the base, to an overlay, or the removal of an overlay updates or removes the copy on the next load, with no
+restart.
+
+A marker file in a folder that also has `SKILL.md` has no effect and warns `<file name> is ignored: the folder has
+SKILL.md`, with the marker file's path. An overlay extends only a `SKILL.md` folder skill; a loose `.md` skill file in a
+layer root is not extended and gives the orphan warning. An overlay with no earlier skill of its name warns `An overlay
+needs an earlier skill named <name>`, with the overlay folder's path. Warnings name the source files, not the merged copy. A skill row
+keeps the base `SKILL.md` path, lists the marker file paths in `overlays` and shows `· overlays one` or `· overlays N`.
+A later full `SKILL.md` replaces an overlaid skill and drops its overlays, with no warning.
 
 `always: true` in a `SKILL.md` frontmatter sends the skill's whole body in the system prompt from the first turn. No
 task has to match, and nobody types `/skill:`. The body takes context in every prompt of every conversation that lists
@@ -32,9 +52,13 @@ still expands for any skill.
 
 An always skill is left out of the on-demand list, because its text is already present, and its body loads even for an
 agent with no file reader tool. A skill in the working directory's `.pi/skills` lists and answers `/skill:` without
-project trust, as before. Its `always` body requires trust for the project that owns the working directory.
+project trust, as before. Its `always` body requires trust for the project that owns the working directory. An
+`always` body includes overlay text only from layers trusted for bodies: an untrusted `.pi/skills` overlay stays out of
+the `always` body until trust, while the merged skill still lists and answers `/skill:` with its text. A base skill in
+an untrusted `.pi/skills` has no `always` body at all.
 
-The winner of an override decides: a later skill of the same name replaces the mark with its own. The persona's
+The winner of an override decides: a later skill of the same name replaces the mark with its own. An overlay keeps the
+base skill's frontmatter. The persona's
 **Skills** field narrows the always bodies as it narrows the list, so an agent whose field omits the skill gets no body.
 `disable-model-invocation: true` blocks automatic use, but `/skill:name` still works. The Info tab warns if a file sets
 both flags to `true`.
@@ -45,7 +69,8 @@ its token estimate. A mark takes effect on the next request. It does not require
 In this container, built-in skills live below `/opt/ultimate/extensions/<owner>/skills/`.
 Personal skills live in `data/.ultimate/skills/`, mounted at `/home/node/.ultimate/skills/`.
 Workspace skills live in `data/workspace/.ultimate/skills/`, mounted at `/workspace/.ultimate/skills/`.
-These are separate folders; the loader does not copy files between them.
+These are separate folders; the loader does not copy files between them. It writes merged skill copies only under the
+runtime home's `skills/` folder.
 The existing bundled skills belong to `backlog`, `coding-workflow`, `lineage`, `messages` and `self`, and follow those
 extensions' enabled state.
 

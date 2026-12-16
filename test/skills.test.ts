@@ -1,5 +1,6 @@
-import { mkdir, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { mkdir, rm, symlink, writeFile } from 'node:fs/promises'
+import { basename, dirname, join } from 'node:path'
 import { ProjectTrustStore } from '@earendil-works/pi-coding-agent'
 import { afterEach, expect, it } from 'vitest'
 import { expandSkillCommand, projectSkills } from '../server/skills.ts'
@@ -14,12 +15,18 @@ async function skill(path: string, frontmatter: string, body = 'Do the thing.') 
   await writeFile(path, `---\n${frontmatter}\n---\n${body}\n`)
 }
 
+async function text(path: string, content: string) {
+  await mkdir(dirname(path), { recursive: true })
+  await writeFile(path, content)
+}
+
 async function setup() {
   home = await temp()
   const host = {
     ultimateRoot: join(home, 'clone'),
     projectRoot: join(home, 'project'),
     userHome: join(home, 'user'),
+    home: join(home, 'runtime'),
   }
   await mkdir(host.projectRoot, { recursive: true })
   // The installed application's own skills/ folder is not a skill source: skills come from extensions.
@@ -206,6 +213,312 @@ it('expands /skill:name args as Pi does and leaves anything else alone', async (
   expect(expandSkillCommand('/skill:ship', skills)).toMatch(/<\/skill>$/)
   expect(expandSkillCommand('/skill:unknown go', skills)).toBe('/skill:unknown go')
   expect(expandSkillCommand('please /skill:ship', skills)).toBe('please /skill:ship')
+})
+
+const baseShip = (host: { ultimateRoot: string }) =>
+  join(host.ultimateRoot, 'extensions/shipping/skills/ship/SKILL.md')
+const userSkills = (host: { userHome: string }) => join(host.userHome, '.ultimate/skills')
+/** The fixture's user `ship` copy would replace the extension base; drop it to overlay the base. */
+const dropUserShip = (host: { userHome: string }) =>
+  rm(join(userSkills(host), 'ship'), { recursive: true, force: true })
+
+it('merges a user SKILL.append.md into a copy of the base skill under the runtime home', async () => {
+  const host = await setup()
+  await dropUserShip(host)
+  const base = baseShip(host)
+  await text(join(userSkills(host), 'ship/SKILL.append.md'), '\n  Append the staging note.  \n')
+  const ship = projectSkills(host, host.projectRoot, extensions(host)).skills.find(
+    (entry) => entry.name === 'ship',
+  )
+  expect(ship?.filePath).not.toBe(base)
+  expect(ship).not.toHaveProperty('alwaysBody')
+  expect(ship?.filePath.startsWith(join(host.home, 'skills'))).toBe(true)
+  expect(basename(dirname(ship!.filePath))).toBe('ship')
+  expect(basename(dirname(dirname(ship!.filePath)))).toMatch(/^[0-9a-f]{12}$/)
+  expect(readFileSync(ship!.filePath, 'utf8')).toBe(
+    '---\nname: ship\ndescription: Extension ship\n---\n\nDo the thing.\n\nAppend the staging note.\n',
+  )
+  expect(readFileSync(base, 'utf8')).not.toContain('Append the staging note.')
+})
+
+it('puts SKILL.prepend.md after the base frontmatter and before the base body', async () => {
+  const host = await setup()
+  await dropUserShip(host)
+  await text(join(userSkills(host), 'ship/SKILL.prepend.md'), 'Prepend the staging note.')
+  const ship = projectSkills(host, host.projectRoot, extensions(host)).skills.find(
+    (entry) => entry.name === 'ship',
+  )
+  expect(readFileSync(ship!.filePath, 'utf8')).toBe(
+    '---\nname: ship\ndescription: Extension ship\n---\n\nPrepend the staging note.\n\nDo the thing.\n',
+  )
+})
+
+it('merges user and trusted project overlays in layer order around the base body', async () => {
+  const host = await setup()
+  await dropUserShip(host)
+  await text(join(userSkills(host), 'ship/SKILL.prepend.md'), 'user-prepend')
+  await text(join(userSkills(host), 'ship/SKILL.append.md'), 'user-append')
+  new ProjectTrustStore(join(host.userHome, '.ultimate')).set(host.projectRoot, true)
+  await text(join(host.projectRoot, '.ultimate/skills/ship/SKILL.prepend.md'), 'project-prepend')
+  await text(join(host.projectRoot, '.ultimate/skills/ship/SKILL.append.md'), 'project-append')
+  const ship = projectSkills(host, host.projectRoot, extensions(host)).skills.find(
+    (entry) => entry.name === 'ship',
+  )
+  const merged = readFileSync(ship!.filePath, 'utf8')
+  const order = [
+    'user-prepend',
+    'project-prepend',
+    'Do the thing.',
+    'user-append',
+    'project-append',
+  ].map((marker) => merged.indexOf(marker))
+  expect(order).not.toContain(-1)
+  expect(order).toEqual(order.toSorted((left, right) => left - right))
+})
+
+it('copies the base supporting files into the merged folder and none from the overlay folder', async () => {
+  const host = await setup()
+  await dropUserShip(host)
+  await text(join(dirname(baseShip(host)), 'references/guide.md'), 'Base guide.')
+  await text(join(userSkills(host), 'ship/SKILL.append.md'), 'Append.')
+  await text(join(userSkills(host), 'ship/references/extra.md'), 'Overlay extra.')
+  const ship = projectSkills(host, host.projectRoot, extensions(host)).skills.find(
+    (entry) => entry.name === 'ship',
+  )
+  const dir = dirname(ship!.filePath)
+  expect(readFileSync(join(dir, 'references/guide.md'), 'utf8')).toBe('Base guide.')
+  expect(existsSync(join(dir, 'references/extra.md'))).toBe(false)
+})
+
+it('updates the merged copy on each load and returns to the base skill when the overlay is removed', async () => {
+  const host = await setup()
+  await dropUserShip(host)
+  const base = baseShip(host)
+  await text(join(dirname(base), 'references/old.md'), 'Old reference.')
+  await text(join(userSkills(host), 'ship/SKILL.append.md'), 'First append.')
+  const load = () =>
+    projectSkills(host, host.projectRoot, extensions(host)).skills.find(
+      (entry) => entry.name === 'ship',
+    )!
+  const first = load()
+  expect(readFileSync(first.filePath, 'utf8')).toContain('First append.')
+  await skill(base, 'name: ship\ndescription: Extension ship', 'Changed base.')
+  await rm(join(dirname(base), 'references/old.md'))
+  await writeFile(join(userSkills(host), 'ship/SKILL.append.md'), 'Second append.')
+  const second = load()
+  expect(second.filePath).toBe(first.filePath)
+  const merged = readFileSync(second.filePath, 'utf8')
+  expect(merged).toContain('Changed base.')
+  expect(merged).toContain('Second append.')
+  expect(merged).not.toContain('First append.')
+  expect(existsSync(join(dirname(second.filePath), 'references/old.md'))).toBe(false)
+  await rm(join(userSkills(host), 'ship'), { recursive: true, force: true })
+  await rm(dirname(dirname(second.filePath)), { recursive: true, force: true })
+  const third = load()
+  expect(third.filePath).toBe(base)
+  expect(readdirSync(join(host.home, 'skills'))).toEqual([])
+})
+
+it('keeps merged folders of two working directories apart and prunes only the one whose overlay is gone', async () => {
+  const host = await setup()
+  await dropUserShip(host)
+  const a = join(host.projectRoot, 'a')
+  const b = join(host.projectRoot, 'b')
+  await text(join(a, '.pi/skills/ship/SKILL.append.md'), 'A append.')
+  await text(join(b, '.pi/skills/ship/SKILL.append.md'), 'B append.')
+  const load = (cwd: string) =>
+    projectSkills(host, cwd, extensions(host)).skills.find((entry) => entry.name === 'ship')!
+  const first = load(a)
+  const second = load(b)
+  expect(second.filePath).not.toBe(first.filePath)
+  expect(readFileSync(first.filePath, 'utf8')).toContain('A append.')
+  expect(readFileSync(second.filePath, 'utf8')).toContain('B append.')
+  expect(existsSync(dirname(first.filePath))).toBe(true)
+  expect(existsSync(dirname(second.filePath))).toBe(true)
+  await rm(join(a, '.pi/skills/ship'), { recursive: true, force: true })
+  expect(load(a).filePath).toBe(baseShip(host))
+  expect(existsSync(dirname(first.filePath))).toBe(false)
+  expect(existsSync(dirname(second.filePath))).toBe(true)
+})
+
+it('uses only a later full SKILL.md and warns that the marker beside it is ignored', async () => {
+  const host = await setup()
+  const marker = join(userSkills(host), 'ship/SKILL.append.md')
+  await writeFile(marker, 'Ignored text.')
+  const { skills, diagnostics } = projectSkills(host, host.projectRoot, extensions(host))
+  const ship = skills.find((entry) => entry.name === 'ship')!
+  expect(ship.description).toBe('User ship')
+  expect(ship.filePath).toBe(join(userSkills(host), 'ship/SKILL.md'))
+  expect(readFileSync(ship.filePath, 'utf8')).not.toContain('Ignored text.')
+  expect(ship.overlays).toEqual([])
+  expect(diagnostics).toContainEqual({
+    type: 'warning',
+    message: 'SKILL.append.md is ignored: the folder has SKILL.md',
+    path: marker,
+  })
+})
+
+it('adds nothing for an overlay file with no text', async () => {
+  const host = await setup()
+  await dropUserShip(host)
+  await text(join(userSkills(host), 'ship/SKILL.append.md'), '  \n')
+  const ship = projectSkills(host, host.projectRoot, extensions(host)).skills.find(
+    (entry) => entry.name === 'ship',
+  )
+  expect(readFileSync(ship!.filePath, 'utf8')).toBe(
+    '---\nname: ship\ndescription: Extension ship\n---\n\nDo the thing.\n',
+  )
+})
+
+it('copies a linked base skill folder without changing the linked SKILL.md', async () => {
+  const host = await setup()
+  const real = join(home, 'linked-skill')
+  await skill(join(real, 'SKILL.md'), 'name: linked\ndescription: Linked base', 'Linked body.')
+  await symlink(real, join(host.ultimateRoot, 'extensions/shipping/skills/linked'))
+  await text(join(userSkills(host), 'linked/SKILL.append.md'), 'Linked append.')
+  const load = () =>
+    projectSkills(host, host.projectRoot, extensions(host)).skills.find(
+      (entry) => entry.name === 'linked',
+    )!
+  const first = load()
+  expect(readFileSync(first.filePath, 'utf8')).toContain('Linked append.')
+  load()
+  expect(readFileSync(join(real, 'SKILL.md'), 'utf8')).toBe(
+    '---\nname: linked\ndescription: Linked base\n---\nLinked body.\n',
+  )
+})
+
+it('copies a linked SKILL.md file without changing the linked file', async () => {
+  const host = await setup()
+  await dropUserShip(host)
+  const original = join(home, 'original-ship.md')
+  await text(original, '---\nname: ship\ndescription: Extension ship\n---\nDo the thing.\n')
+  const base = baseShip(host)
+  await rm(base)
+  await symlink(original, base)
+  await text(join(userSkills(host), 'ship/SKILL.append.md'), 'Append marker.')
+  const load = () =>
+    projectSkills(host, host.projectRoot, extensions(host)).skills.find(
+      (entry) => entry.name === 'ship',
+    )!
+  expect(readFileSync(load().filePath, 'utf8')).toContain('Append marker.')
+  load()
+  expect(readFileSync(original, 'utf8')).toBe(
+    '---\nname: ship\ndescription: Extension ship\n---\nDo the thing.\n',
+  )
+})
+
+it('warns for an overlay with no earlier skill of its name', async () => {
+  const host = await setup()
+  const folder = join(userSkills(host), 'ghost')
+  await text(join(folder, 'SKILL.append.md'), 'Ghost text.')
+  // Folders and files that hold no overlay add no skill and no warning.
+  await text(join(userSkills(host), '.hidden/SKILL.append.md'), 'Hidden text.')
+  await text(join(userSkills(host), 'plain/notes.txt'), 'Not an overlay.')
+  // A marker path that is a directory cannot be read and adds nothing.
+  await mkdir(join(userSkills(host), 'plain/SKILL.append.md'), { recursive: true })
+  await symlink(join(home, 'missing'), join(userSkills(host), 'dead'))
+  await skill(
+    join(userSkills(host), 'loose.md'),
+    'name: loose\ndescription: Loose skill',
+    'Loose body.',
+  )
+  await text(join(userSkills(host), 'SKILL.append.md'), 'Loose marker.')
+  await text(join(userSkills(host), 'loose/SKILL.append.md'), 'Loose overlay.')
+  const { skills, diagnostics } = projectSkills(host, host.projectRoot, extensions(host))
+  expect(skills.some((entry) => entry.name === 'ghost')).toBe(false)
+  expect(skills.find((entry) => entry.name === 'loose')?.filePath).toBe(
+    join(userSkills(host), 'loose.md'),
+  )
+  expect(diagnostics).toHaveLength(2)
+  expect(diagnostics).toContainEqual({
+    type: 'warning',
+    message: 'An overlay needs an earlier skill named ghost',
+    path: folder,
+  })
+  expect(diagnostics).toContainEqual({
+    type: 'warning',
+    message: 'An overlay needs an earlier skill named loose',
+    path: join(userSkills(host), 'loose'),
+  })
+})
+
+it('replaces an earlier overlay with a later full SKILL.md', async () => {
+  const host = await setup()
+  await dropUserShip(host)
+  await text(join(userSkills(host), 'ship/SKILL.append.md'), 'User append.')
+  new ProjectTrustStore(join(host.userHome, '.ultimate')).set(host.projectRoot, true)
+  const projectFile = join(host.projectRoot, '.ultimate/skills/ship/SKILL.md')
+  await skill(projectFile, 'name: ship\ndescription: Project ship', 'Project text.')
+  const { skills, diagnostics } = projectSkills(host, host.projectRoot, extensions(host))
+  const ship = skills.find((entry) => entry.name === 'ship')!
+  expect(ship.filePath).toBe(projectFile)
+  expect(ship.overrides).toEqual([baseShip(host)])
+  expect(ship.overlays).toEqual([])
+  expect(diagnostics.filter((entry) => entry.path?.includes('ship'))).toEqual([])
+})
+
+it('expands /skill:name with the prepended text, base body and appended text in that order', async () => {
+  const host = await setup()
+  await dropUserShip(host)
+  await text(join(userSkills(host), 'ship/SKILL.prepend.md'), 'Prepend marker.')
+  await text(join(userSkills(host), 'ship/SKILL.append.md'), 'Append marker.')
+  const { skills } = projectSkills(host, host.projectRoot, extensions(host))
+  const block = expandSkillCommand('/skill:ship', skills)
+  const order = ['Prepend marker.', 'Do the thing.', 'Append marker.'].map((marker) =>
+    block.indexOf(marker),
+  )
+  expect(order).not.toContain(-1)
+  expect(order).toEqual(order.toSorted((left, right) => left - right))
+})
+
+it('keeps an untrusted working directory overlay out of the always body until trust', async () => {
+  const host = await setup()
+  await skill(
+    join(host.ultimateRoot, 'extensions/shipping/skills/deploy/SKILL.md'),
+    'name: deploy\ndescription: Extension deploy\nalways: true',
+    'Base always text.',
+  )
+  const cwd = join(host.projectRoot, 'checkout')
+  await text(join(cwd, '.pi/skills/deploy/SKILL.append.md'), 'Checkout append text.')
+  const load = () =>
+    projectSkills(host, cwd, extensions(host)).skills.find((entry) => entry.name === 'deploy')!
+  const untrusted = load()
+  expect(untrusted.alwaysBody).toBe('Base always text.')
+  expect(expandSkillCommand('/skill:deploy', [untrusted])).toContain('Checkout append text.')
+  new ProjectTrustStore(join(host.userHome, '.ultimate')).set(host.projectRoot, true)
+  expect(load().alwaysBody).toBe('Base always text.\n\nCheckout append text.')
+})
+
+it('keeps the base path in the skill row, lists overlay markers, and names the base file in a warning', async () => {
+  const host = await setup()
+  await dropUserShip(host)
+  const base = baseShip(host)
+  const marker = join(userSkills(host), 'ship/SKILL.append.md')
+  await text(marker, 'Append.')
+  const guard = join(host.ultimateRoot, 'extensions/shipping/skills/guard/SKILL.md')
+  await skill(
+    guard,
+    'name: guard\ndescription: Guarded\nalways: true\ndisable-model-invocation: true',
+    'Guarded body.',
+  )
+  const guardMarker = join(userSkills(host), 'guard/SKILL.prepend.md')
+  await text(guardMarker, 'Guard prepend.')
+  const rows = skillRows(projectSkills(host, host.projectRoot, extensions(host)))
+  expect(rows.skills.find((entry) => entry.name === 'ship')).toMatchObject({
+    path: base,
+    overlays: [marker],
+  })
+  expect(rows.skills.find((entry) => entry.name === 'guard')).toMatchObject({
+    path: guard,
+    overlays: [guardMarker],
+  })
+  expect(rows.skillDiagnostics).toContainEqual({
+    type: 'warning',
+    message: 'always is ignored with disable-model-invocation',
+    path: guard,
+  })
+  expect(rows.skillDiagnostics.some((entry) => entry.path?.startsWith(host.home))).toBe(false)
 })
 
 it('loads enabled extensions in order below user and workspace skills, and nothing from a disabled one', async () => {

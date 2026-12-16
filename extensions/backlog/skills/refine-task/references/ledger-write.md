@@ -14,7 +14,8 @@ Write with the `backlog` tool, not with the CLI, so that the extension commits t
 
 - `plan`: the draft from the template, without the criteria.
 - `acceptanceCriteria`: the criteria, one entry each.
-- `status: 'To implement'` when the ledger lists that status. Read the statuses from `ultimate.action('backlog', 'board')` first, because the CLI refuses a status that the ledger does not configure.
+- `status: 'To implement'` when the user picked **Approve** and the ledger lists that status. Read the statuses from `ultimate.action('backlog', 'board')` first, because the CLI refuses a status that the ledger does not configure.
+- For **Approve and implement here**, give no `status` in this edit. After the edit, call the `backlog` tool with `action: 'implement'` and the task ID. That action moves the task to `In progress` and sets the branch kind of this conversation to `implementation`. The task is then ready for `coding-execution` in this branch.
 - `notes`, always, in one text:
   - `Approved by the user on <date> in #<conversation>.`
   - each approach that the user did not choose, as `Rejected: <approach>: <reason>.`, so that no later conversation proposes it again.

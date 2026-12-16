@@ -66,6 +66,8 @@ export function Skills() {
                 {skill.manual && ' · manual'}
                 {skill.overrides.length > 0 &&
                   ` · overrides ${skill.overrides.length === 1 ? 'one' : skill.overrides.length}`}
+                {skill.overlays.length > 0 &&
+                  ` · overlays ${skill.overlays.length === 1 ? 'one' : skill.overlays.length}`}
               </span>
             }
           />

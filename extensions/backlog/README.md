@@ -109,6 +109,7 @@ An agent writes the ledger with the `backlog` tool. Its actions are:
 - `create {title, description?, type?, labels?, priority?, milestone?, parent?, deps?}` starts a task in the default status.
 - `edit {id, title?, description?, type?, labels?, priority?, milestone?, parent?, deps?, status?, assignee?, notes?, plan?, acceptanceCriteria?}` updates an existing task. It appends `notes`, replaces `plan`, and adds `acceptanceCriteria`. It replaces the `labels` and `deps` lists. Use `[]` to clear either list.
 - `close {id, summary, checkAcceptance?, checkDefinitionOfDone?}` writes the final summary, checks the items it names by their 1-based index, and moves the task to the last configured status.
+- `implement {id}` moves the task to `In progress` and sets the branch kind of the calling conversation to `implementation`. It writes no commit when the task is already `In progress`. See [Continue from refinement into implementation](#continue-from-refinement-into-implementation).
 - `attach {id, file, name?}` copies a file into the ledger's `assets/<task id>/` folder and commits it. `file` is an absolute path or a path relative to the project root. `name` is one file name and defaults to the source file's name. The answer adds a second line, `Link: ../assets/<task id>/<name>`, the relative link that the task note uses. The link is percent-encoded for Markdown, so a space or a `#` in a name works.
 - `replace {id, file, name?}` writes a file over an existing name in the task's folder and commits it. The folder keeps one file, and the answer gives the same relative link.
 - `detach {id, name}` deletes one file from the task's folder and commits the deletion. Its answer gives no link.
@@ -154,6 +155,14 @@ Use the [ledger skill](skills/ledger/SKILL.md) for the workflow from idea to clo
 Pass `settings: {task: 'ULT-1'}` to the `branch` tool or to `lineage.startBranch`, or select **Start branch** on the task in the Backlog surface. The ledger status selects the branch type: `To refine` starts refinement, and `To implement` starts implementation. The start rejects an invalid ID, an unknown or archived task, or a different status.
 
 The branch stores `{id, kind}` in `BranchSettingsDoc.task`: Backlog registers its `task` branch setting with `lineage`. The ledger does not store the branch ID. After the branch starts, Backlog moves an implementation task to `In progress` and commits its task file. A refinement start does not change the ledger. If the status check or write fails after the start, the branch stays open and the host reports a notice without a retry.
+
+### Continue from refinement into implementation
+
+A refinement branch can continue as the implementation branch of the same task. On the approval card of `refine-task`, the user selects **Approve and implement here**. The skill writes the plan, criteria and notes with no `status`, then calls the `backlog` tool with `action: 'implement'` and the task ID.
+
+The action does two things. It moves the task to `In progress` and commits its task file as `Ledger: edit <id> - status In progress`. A task already in `In progress` gets no second commit. The action also sets `BranchSettingsDoc.task` of the calling conversation to `{id, kind: 'implementation'}`. It accepts a task in `To refine`, `To implement` or `In progress`. It fails for an unknown or archived task, or a task in another status, before it changes the branch kind.
+
+The kind changes because a branch keeps the kind it had at the start. The landing gate `backlog.audit` audits only an implementation branch, and the close after landing runs only for an implementation branch. Without the change to `implementation`, the same branch would land without an audit and the task would stay open. The action starts no new branch and does not change the branch folder.
 
 Find a branch by task ID in codemode:
 
@@ -228,7 +237,7 @@ The extension ships the `refine-task` skill in `skills/refine-task/`. It turns a
 
 The method comes from the `brainstorming` skill of `obra/superpowers`. `SKILL.md` keeps its point: when the agent knows why the user wants the work, it makes the small choices itself and asks the user only what changes the build. The skill reads the project before the first question, sends a first message of about 200 words, and discusses from the scope to the details, one question per message. It shows a visual without a request. `references/` holds the material that applies at one step only: the relationship check, the visuals, the annotated examples and the ledger write.
 
-The skill writes the refined spec into the plan field and the criteria into the acceptance criteria field. This keeps the description as the idea in the user's words. The approval goes into the task: the status `To implement` when the ledger configures it, and an approval note in every case.
+The skill writes the refined spec into the plan field and the criteria into the acceptance criteria field. This keeps the description as the idea in the user's words. The approval goes into the task: the status `To implement` when the ledger configures it, and an approval note in every case. The approval card also offers **Approve and implement here**: the skill writes no `status`, calls `implement {id}`, and continues with `coding-execution` in the same branch.
 
 ## The refinement review
 

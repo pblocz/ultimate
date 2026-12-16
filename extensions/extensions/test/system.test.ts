@@ -44,7 +44,7 @@ it('applies the choice to the running system: its setup, its skills and its own 
     server.extensions.info().find((entry) => entry.name === name)?.enabled
   const skill = () =>
     projectSkills(
-      { projectRoot, userHome: home },
+      { projectRoot, userHome: home, home: join(home, 'state') },
       projectRoot,
       server.extensions.info(),
     ).skills.some((entry) => entry.name === 'local-skill')

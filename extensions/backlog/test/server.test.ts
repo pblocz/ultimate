@@ -1,8 +1,6 @@
 // fast-test-reason: a ledger write is committed in a real git checkout, so these tests make real temporary repositories and real linked worktrees. The Backlog CLI itself is scripted.
 import { execFile } from 'node:child_process'
 import type { ExecFileOptions } from 'node:child_process'
-import { mkdtempSync, existsSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { chmod, mkdir, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { join, relative, resolve } from 'node:path'
 import { promisify } from 'node:util'
@@ -35,18 +33,6 @@ vi.mock('@ultimate/lib/exec.ts', async (original) => ({
   ...(await original<typeof import('@ultimate/lib/exec.ts')>()),
   exec: vi.fn<typeof exec>(),
 }))
-
-// Two names that differ only in case name one entry on a case-insensitive file system (the macOS default).
-// The two tests below that need both names skip there.
-const caseInsensitive = (() => {
-  const dir = mkdtempSync(join(tmpdir(), 'ultimate-case-'))
-  try {
-    writeFileSync(join(dir, 'a'), '')
-    return existsSync(join(dir, 'A'))
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
-})()
 
 const git = async (cwd: string, ...args: string[]) => {
   const { stdout } = await promisify(execFile)('git', args, { cwd, encoding: 'utf8' })
@@ -338,6 +324,14 @@ const wrote = async (call: Promise<unknown>): Promise<WriteResult> => {
     throw new Error('Expected a write result')
   return result as WriteResult
 }
+
+// Two names that differ only by case cannot exist on a file system that ignores case (the macOS default). The tests that
+// need both run only where the file system keeps case.
+const keepsCase = await (async () => {
+  const dir = await temp()
+  await writeFile(join(dir, 'a'), '')
+  return (await readdir(dir)).length === 1 && (await stat(join(dir, 'A')).then(() => false, () => true))
+})()
 
 describe('Backlog reads', () => {
   it('keeps the configured order and includes active and completed milestone progress', async () => {
@@ -916,7 +910,7 @@ describe('Backlog attachments', () => {
     expect(text).toContain('Link: ../assets/work-1.2/board.png')
   })
 
-  it.skipIf(caseInsensitive)('takes the folder whose name matches the task ID ignoring case, not another folder or a file', async () => {
+  it.skipIf(!keepsCase)('takes the folder whose name matches the task ID ignoring case, not another folder or a file', async () => {
     const root = await repository()
     const dir = await ledgerIn(root)
     await mkdir(join(dir, 'assets', 'other-9'), { recursive: true })
@@ -1120,7 +1114,7 @@ describe('Backlog attachments', () => {
     expect(text).toContain('Link: ../assets/WORK-1.2/board.png')
   })
 
-  it.skipIf(caseInsensitive)('uses the real task folder beside a link with another case', async () => {
+  it.skipIf(!keepsCase)('uses the real task folder beside a link with another case', async () => {
     const outside = await temp()
     await writeFile(join(outside, 'keep.png'), 'Keep.\n')
     const root = await repository()
@@ -1709,6 +1703,201 @@ describe('Backlog attachments', () => {
   })
 })
 
+/** A ledger with one committed task whose status is the task file's text. */
+async function statusTask(state: string) {
+  const root = await repository()
+  const dir = await ledgerIn(root)
+  const file = join(dir, 'tasks', 'work-2.md')
+  await writeFile(file, state)
+  await git(root, 'add', '--', file)
+  await git(root, 'commit', '-q', '-m', `Task ${state}`)
+  return { root, dir, file }
+}
+
+/** A scripted CLI over the task whose status is the task file's text; `view` overrides or marks a task missing. */
+function statusScript(
+  root: string,
+  file: string,
+  view: (id: string) => Record<string, unknown> | 'missing' | undefined = () => undefined,
+): Script {
+  return async (args) => {
+    if (args[0] === 'task' && args[1] === 'view') {
+      const id = args[2].toUpperCase()
+      const task = view(id) ?? {
+        id,
+        status: await readFile(file, 'utf8'),
+        path: relative(root, file),
+        archived: false,
+      }
+      if (task === 'missing') throw new Error(`Task ${id} not found.`)
+      return JSON.stringify({ kind: 'task-view', task })
+    }
+    if (args[0] === 'task' && args[1] === 'edit') {
+      const at = args.indexOf('-s')
+      if (at < 0) throw new Error(`Expected a status edit: ${args.join(' ')}`)
+      await writeFile(file, args[at + 1])
+      return `Updated task ${args[2]}`
+    }
+    throw new Error(`Unexpected CLI command: ${args.join(' ')}`)
+  }
+}
+
+/** The `implement` tool and the `ledger_task` section for calling conversation 7, over in-memory branch settings. */
+function implementFixture(root: string, docs: Map<number, Record<string, unknown>>) {
+  const host = {
+    projectRoot: root,
+    projectSettings: async (): Promise<{ backlog: { root: string } }> => ({
+      backlog: { root: LEDGER },
+    }),
+    resource: resources(),
+    harness: () => ({ snapshot: async (_document: unknown, id: number) => docs.get(id) }),
+    want: () => undefined,
+    onOpen: vi.fn<ExtensionHost['onOpen']>(),
+    onClose: vi.fn<ExtensionHost['onClose']>(),
+    react: vi.fn<ExtensionHost['react']>(),
+    notice: vi.fn<ExtensionHost['notice']>(),
+  }
+  const registration = backlogTool(host)
+  const conversationId = 7
+  const call = async (args: Parameters<typeof registration.execute>[0]) => {
+    const api = {
+      conversationId,
+      commit: async (change: (tx: unknown) => unknown) =>
+        change({ doc: async (_document: unknown, id: number) => docs.get(id) }),
+    }
+    const result = await registration.execute(
+      args,
+      api as unknown as ToolExecutionApi,
+      { abortSignal: new AbortController().signal } as unknown as Context,
+    )
+    const output = result.output?.[0]
+    return { text: output && 'text' in output ? output.text : '' }
+  }
+  const section = backlogExtension(host as unknown as ExtensionHost).sections!.find(
+    (candidate) => candidate.key === 'ledger_task',
+  )!
+  const ledgerSection = (id: number) =>
+    section.render({ conversationId: id } as never, BACKGROUND_CONTEXT)
+  return { call, ledgerSection }
+}
+
+describe('Backlog implement action', () => {
+  it('moves a task in To refine straight to In progress and commits it', async () => {
+    const { root, dir, file } = await statusTask('To refine')
+    const script = vi.fn<Script>(statusScript(root, file))
+    vi.mocked(exec).mockImplementation(runner(script))
+    const docs = new Map([[7, { task: { id: 'WORK-2', kind: 'refinement' } }]])
+    const { call } = implementFixture(root, docs)
+
+    await call({ action: 'implement', id: 'WORK-2' })
+
+    expect(await readFile(file, 'utf8')).toBe('In progress')
+    expect(await subject(root)).toBe('Ledger: edit WORK-2 - status In progress')
+    expect(script).toHaveBeenCalledWith(['task', 'edit', 'WORK-2', '-s', 'In progress'], dir)
+  })
+
+  it('changes the branch kind of the calling conversation to implementation', async () => {
+    const { root, file } = await statusTask('To refine')
+    vi.mocked(exec).mockImplementation(runner(statusScript(root, file)))
+    const docs = new Map([[7, { task: { id: 'WORK-2', kind: 'refinement' } }]])
+    const { call } = implementFixture(root, docs)
+
+    await call({ action: 'implement', id: 'WORK-2' })
+
+    expect(docs.get(7)).toEqual({ task: { id: 'WORK-2', kind: 'implementation' } })
+  })
+
+  it('fails for an archived, unknown or wrong-status task and leaves the branch kind as it was', async () => {
+    const { root, file } = await statusTask('Done')
+    const script = vi.fn<Script>(
+      statusScript(root, file, (id) =>
+        id === 'WORK-1.3'
+          ? { id, status: 'To refine', path: relative(root, file), archived: true }
+          : id === 'WORK-9'
+            ? 'missing'
+            : undefined,
+      ),
+    )
+    vi.mocked(exec).mockImplementation(runner(script))
+    const docs = new Map([[7, { task: { id: 'WORK-2', kind: 'refinement' } }]])
+    const { call } = implementFixture(root, docs)
+    const before = await shortHead(root)
+
+    await expect(call({ action: 'implement', id: 'WORK-1.3' })).rejects.toThrow(
+      'Task WORK-1.3 is archived.',
+    )
+    await expect(call({ action: 'implement', id: 'WORK-9' })).rejects.toThrow(
+      /Task WORK-9 not found/,
+    )
+    await expect(call({ action: 'implement', id: 'WORK-2' })).rejects.toThrow(
+      'Expected To refine or To implement, but the task has status Done.',
+    )
+
+    expect(docs.get(7)).toEqual({ task: { id: 'WORK-2', kind: 'refinement' } })
+    expect(await shortHead(root)).toBe(before)
+    expect(await status(root)).toBe('')
+  })
+
+  it('refuses a task file with an uncommitted change without changing the branch kind', async () => {
+    const { root, file } = await statusTask('To implement')
+    await writeFile(file, 'Pending.\n')
+    vi.mocked(exec).mockImplementation(
+      runner(
+        statusScript(root, file, () => ({
+          id: 'WORK-2',
+          status: 'To implement',
+          path: relative(root, file),
+          archived: false,
+        })),
+      ),
+    )
+    const docs = new Map([[7, { task: { id: 'WORK-2', kind: 'refinement' } }]])
+    const { call } = implementFixture(root, docs)
+    const before = await shortHead(root)
+
+    await expect(call({ action: 'implement', id: 'WORK-2' })).rejects.toThrow(
+      'The task file has uncommitted changes.',
+    )
+
+    expect(docs.get(7)).toEqual({ task: { id: 'WORK-2', kind: 'refinement' } })
+    expect(await shortHead(root)).toBe(before)
+    expect(await status(root)).toContain('backlog/tasks/work-2.md')
+  })
+
+  it('gives the implementation guidance in the ledger_task section after the action', async () => {
+    const { root, file } = await statusTask('To refine')
+    vi.mocked(exec).mockImplementation(runner(statusScript(root, file)))
+    const docs = new Map([[7, { task: { id: 'WORK-2', kind: 'refinement' } }]])
+    const { call, ledgerSection } = implementFixture(root, docs)
+
+    expect(await ledgerSection(7)).toBe(
+      'Ledger task: WORK-2 (refinement). Use the `refine-task` skill. Do not write code.',
+    )
+    await call({ action: 'implement', id: 'WORK-2' })
+    const text = await ledgerSection(7)
+    expect(text).toBe(
+      "Ledger task: WORK-2 (implementation). Read the approved task with `ultimate.action('backlog', 'task', 'WORK-2')` before work starts.",
+    )
+    expect(text).not.toContain('Do not write code')
+  })
+
+  it('writes no second commit for a task already In progress and still sets the kind', async () => {
+    const { root, file } = await statusTask('In progress')
+    const script = vi.fn<Script>(statusScript(root, file))
+    vi.mocked(exec).mockImplementation(runner(script))
+    const docs = new Map([[7, { task: { id: 'WORK-2', kind: 'refinement' } }]])
+    const { call } = implementFixture(root, docs)
+    const before = (await git(root, 'rev-list', '--count', 'HEAD')).trim()
+
+    await call({ action: 'implement', id: 'WORK-2' })
+
+    expect((await git(root, 'rev-list', '--count', 'HEAD')).trim()).toBe(before)
+    expect(await status(root)).toBe('')
+    expect(docs.get(7)).toEqual({ task: { id: 'WORK-2', kind: 'implementation' } })
+    expect(script.mock.calls.every(([args]) => args[1] !== 'edit')).toBe(true)
+  })
+})
+
 async function branchLedger(onView?: (cwd: string) => Promise<void>) {
   const root = await repository()
   const ledger = await ledgerIn(root)
@@ -1878,7 +2067,7 @@ describe('Backlog task branch starts', () => {
     expect(ledger.edit).toHaveBeenCalledOnce()
     expect(await ledger.head()).toBe(before)
     expect(ledger.notice).toHaveBeenCalledExactlyOnceWith(
-      expect.stringMatching(/branch #42.*WORK-2.*Cannot write the task/),
+      'Backlog: branch #42 could not move task WORK-2 to In progress: The Backlog CLI could not run “backlog task edit WORK-2 -s In progress”. Cannot write the task',
     )
 
     await ledger.started(43)
