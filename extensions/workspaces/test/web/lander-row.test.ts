@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
-import type { ConversationState } from '@ultimate/ext/messages/ui.tsx'
+import type { ConversationState } from '@ultimate/ext/conversations/ui.tsx'
 import type { useWorkspaceIndex } from '@ultimate/ext/workspaces/ui.tsx'
 import { LanderRow, landingOf, landerPresence } from '../../lander-row.tsx'
 

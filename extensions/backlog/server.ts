@@ -16,8 +16,8 @@ import {
   BranchSettings,
   BranchSettingsDoc,
   BranchStarted,
-  LineageApi,
 } from '@ultimate/ext/lineage/api.ts'
+import { MessagesApi } from '@ultimate/ext/messages/api.ts'
 import { SubagentsApi } from '@ultimate/ext/subagents/api.ts'
 import { SubmissionLanded, WorkspacesApi } from '@ultimate/ext/workspaces/api.ts'
 import type { LandedData } from '@ultimate/ext/workspaces/refs.ts'
@@ -1369,8 +1369,8 @@ async function closeLandedTask(host: ExtensionHost, landing: LandedData, audit: 
   return note
 }
 
-/** Deliver the note outside the reactor transaction. Lineage must start its own transaction to write it. */
-function closeNoteTask(host: ExtensionHost) {
+/** Deliver the note outside the reactor transaction. `messages` starts its own transaction to write it. */
+export function closeNoteTask(host: ExtensionHost) {
   return defineTask<
     { branch: number; task: string; submission: string; note: string },
     { phase: 'deliver' },
@@ -1383,7 +1383,7 @@ function closeNoteTask(host: ExtensionHost) {
       deliver: async ({ input }, runtime, ctx) => {
         const { branch, task, submission, note } = input
         try {
-          await host.want(LineageApi)?.leaveNote(branch, note, {
+          await host.need(MessagesApi).leaveNote(branch, note, {
             from: runtime.conversationId,
             requestId: `backlog.close-note:${submission}`,
           })
@@ -1410,7 +1410,6 @@ export default function backlogExtension(host: ExtensionHost) {
   host.want(BranchSettings)
   host.want(WorkspacesApi)
   host.want(SubagentsApi)
-  host.want(LineageApi)
   let unregister: (() => void)[] = []
   host.onOpen(async () => {
     for (const remove of unregister.splice(0)) remove()

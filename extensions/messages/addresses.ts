@@ -22,7 +22,7 @@ export async function senderName(host: ExtensionHost, id: number | 'user', ctx: 
   return `#${id}${name ? ` (@${name})` : ''}`
 }
 export async function resolve(
-  host: ExtensionHost,
+  host: Pick<ExtensionHost, 'harness' | 'need'>,
   to: string,
   from: number | 'user',
   ctx: Context,

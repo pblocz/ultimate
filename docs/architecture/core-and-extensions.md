@@ -29,7 +29,7 @@ The coding flow depends on the agentic flow. The agentic flow never depends on t
 
 Each extension has one concern. If an extension holds two concerns, move one of them to its own owner. If two extensions hold the same concern, fuse them. There is no current exception; ULT-116 removed the last one.
 
-`lineage` owns the project tree, its project bar, the branch rows and Branch mode. It declares `lineage.branch-work` (the server point) and `lineage.branch-row` (the web point), which `workspaces` fills with the submission state, the isolate badge, the commits and edits line, the row menu items and the pending check. `lineage` also declares `lineage.ultimate-row` and `lineage.lander-row`, filled by `supercoordinator` and `workspaces`. `supercoordinator` owns the @ultimate row and `messages.workflow`. `workspaces` owns the lander row, the Landed fold and the phone landing mark. `memory` owns the project memory and recall, and declares `memory.header`. `coding-workflow` keeps only its coding agents, skills and prompt rules, and has no extension dependency. `watchdog` reads branch work from `lineage` only.
+`sidebar` owns the sidebar column and its three sections, the title row, the pinned chats, the ordinary conversation list and the `sidebar.layout` point. `lineage` owns the branch rows, In flight, the Earlier and Concluded lists and Branch mode. It declares `lineage.branch-work` (the server point) and `lineage.branch-row` (the web point), which `workspaces` fills with the submission state, the isolate badge, the commits and edits line, the row menu items and the pending check. `supercoordinator` owns the @ultimate row (`supercoordinator.ultimate-row`) and `messages.workflow`. `inbox` owns its row (`inbox.row`). `subagents` owns the standing agents group (`subagents.standing`), the subagent fold and the `subagents.child-isolated` point; `workspaces` owns the lander row (`workspaces.lander`), the Landed fold, the phone landing mark and fills `subagents.child-isolated`. `conversations` owns the summary line (`conversations.summary`), the rows under a conversation row (`conversations.under-row`) and the claimed conversations (`conversations.listed`). `automations` owns its section (`automations.section`); `threads` owns the thread rows through `conversations.under-row`. `memory` owns the project memory and recall, the memory button (`memory.button`) in the title actions and declares `memory.header`. `coding-workflow` keeps only its coding agents, skills and prompt rules, and has no extension dependency. `watchdog` reads branch work from `lineage` only.
 
 `memory` exists because the project memory and recall are one concept, and keeping them beside the branch code in
 `lineage` gave them two owners: `recall` read memory through `lineage`, and every memory change touched the branch
@@ -37,13 +37,24 @@ extension. `memory` needs `conversations` and wants `classify` and `subagents`. 
 `memory` and neither needs it, so disabling `memory` leaves the project running with no missing provider: the memory
 tools, surface, landing update, compaction brief and recall are absent, while branches and landings still work. The
 stored names keep their `lineage` and `recall` prefixes so existing projects and transcripts need no migration.
+`conversations` declares the optional `conversations.compaction-brief` point, which `memory` fills for @ultimate's
+compaction summary; `memory` also wraps `messages`' `agent_message` description while enabled, because core `messages`
+cannot import optional `memory`.
+
+`messages` owns notes and `conversations` owns compaction. An agent's note is `agent_message {wake: false}`, which
+writes a `lineage.note` entry outside the message log; a subagent's `reply: false` message stays a `board.message`
+delivery note inside the log, because it is a message delivery. The stored names `lineage.note`, `lineage.finished`,
+`lineage.woken`, `lineage.woken-receipt` and `lineage.summary` stay, so old transcripts, the landing card, the memory
+brief and pending work keep working without a migration. `messages` renders the old note and finished cards and
+`conversations` renders the wake-up divider, both with `lineage` disabled; `messages` ends stored pending
+`lineage.notify` tasks on open because `notify` is retired. `notes` and `compaction` are no branch concern: `lineage`
+holds only the branch tools and its `conversations` and `messages` services.
 
 One optional extension may still call another's contract without depending on the extension. `workspaces` owns the landing
 history: it writes the landing note in conversation 1, emits the event that says the note arrived, and serves the
-`landings` action. It imports `LineageApi`'s and `MemoryApi`'s contracts, the way the coding flow may depend on the
-agentic flow, and calls them as optional services: one call leaves the note, another asks for the project memory
-update of one landing. Without `lineage`, a landing writes no note; without `memory`, it writes no memory update; with
-both off it writes nothing. A landing still updates the memory while `lineage` is off, and `lineage` itself imports no
+`landings` action. It imports `MessagesApi`'s and `MemoryApi`'s contracts: `messages` is core, so `MessagesApi` leaves
+the note, and the optional `MemoryApi` asks for the project memory update of one landing. Without `memory`, a landing
+still writes its note and writes no memory update; `lineage` does not affect the note. `lineage` itself imports no
 coding code (ULT-116.2).
 
 ### Inside one flow
@@ -87,6 +98,14 @@ The same rule applies to text. A sentence that describes how a tool behaves belo
 - [ULT-28: Show Git status in a status-line chip](../../backlog/tasks/ult-28%20-%20Show-the-Git-state-of-a-checkout-in-a-status-line-chip.md). The task rejected a Git helper in `lib/` and kept the chip in `project-git`. Other extensions can use the shared Git helpers from the [Git support package](../../extensions/project-git/README.md), which lives with `project-git`.
 - [ULT-82: Render Markdown in the `ask_user` card](../../backlog/tasks/ult-82%20-%20Render-Markdown-in-the-ask_user-card-instead-of-raw-text.md). This is an example of how to apply the rule. Keep the reply parser and the one-line question format in `messages`, which owns the question and reply format. Keep card rendering in `questions`. Let `questions` supply the answered card through a point that `messages` declares, so `messages` does not import `questions`.
 - [ULT-95.4: Make automations a generic trigger and action extension](../../backlog/tasks/ult-95.4%20-%20Make-automations-a-generic-trigger-and-action-extension.md). The engine keeps the durable parts and every feature behaviour arrives as a registered kind. Another extension adds a trigger, a condition or an action through the automations service, and the dialog draws it from the same registration.
+
+## Text that works in any project
+
+A skill, an agent definition or a prompt section that ships with Ultimate gives rules to a model in every project that installs it. This text is the same in each project, but the commands, paths and tools differ. The text therefore states the rule in generic terms and points to the project instructions for the details. The project instructions are the project's `AGENTS.md`, or a user overlay that adds to them.
+
+A built-in file that names a command of one repository gives a wrong instruction in another project. For example, the `ledger` skill tells a branch to follow the project's rules for approvals, placement and status changes, and this repository's `AGENTS.md` names the commands that these rules need.
+
+The rule covers text that a model reads as instructions. A `README.md` or a page in `docs/` describes an extension to a person. Text that describes Ultimate's own files may name them, because they are the same in every installation.
 
 ## Related guides
 

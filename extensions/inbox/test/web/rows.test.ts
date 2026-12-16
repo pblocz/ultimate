@@ -15,7 +15,7 @@ vi.mock('@/sdk', () => ({
     return minutes < 60 ? `${minutes}m` : `${Math.round(minutes / 60)}h`
   },
 }))
-vi.mock('@ultimate/ext/messages/ui.tsx', () => ({ stateTone: { waits: 'text-waits' } }))
+vi.mock('@ultimate/ext/conversations/ui.tsx', () => ({ stateTone: { waits: 'text-waits' } }))
 vi.mock('@ultimate/ext/questions/card.tsx', () => ({
   MessageAnswered: () => null,
   MessageQuestions: () => null,

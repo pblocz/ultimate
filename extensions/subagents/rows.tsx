@@ -1,0 +1,463 @@
+/** Subagent rows: a standing agent's row, the fold of its subagents, and one-line subagent rows. */
+import { ChevronRightIcon, EllipsisIcon, FoldVerticalIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
+  api,
+  cn,
+  ParkedRuns,
+  Provided,
+  useConversations,
+  useDocOf,
+  useUiState,
+  useUltimate,
+} from '@/sdk'
+import type { ConversationSummary } from '@/sdk'
+import {
+  AgentMark,
+  conversationState,
+  ConversationPhase,
+  isSettledState,
+  settledState,
+  StateMark,
+  stateTone,
+  stateWord,
+  useAgentTitle,
+  useOverview,
+  useShownId,
+} from '@ultimate/ext/conversations/ui.tsx'
+import type { ConversationState, Presence } from '@ultimate/ext/conversations/ui.tsx'
+import { ConversationLogDoc, emptyConversationLog } from '@ultimate/lib/message-state.ts'
+import type { ConversationLog } from '@ultimate/lib/message-state.ts'
+import { useCoordinator } from './coordinator.tsx'
+import { ChildIsolated } from './points.tsx'
+import { RunName } from './run.tsx'
+
+const none: ReadonlySet<number> = new Set()
+
+/** The shell's actions for sidebar rows: opening a row brings the Agent surface back. */
+export function useRowShell() {
+  const actions = useUltimate()
+  return {
+    ...actions,
+    switchConversation: (id: number, options?: { replace?: boolean }) => {
+      actions.showSurface('agent')
+      actions.switchConversation(id, options)
+    },
+  }
+}
+
+/**
+ * A standing agent or the lander: its fixed `@name`, a leading status mark and one quiet line of state, never a
+ * summary or feature. Click opens it; the menu only compacts its context: it is never cleared, renamed or
+ * concluded.
+ */
+export function StandingRow({
+  conversation,
+  name,
+  shown,
+  presence,
+  onOpen,
+  children,
+}: {
+  /** Missing until @ultimate's conversation is first opened. */
+  conversation?: { id: number; busy: boolean }
+  /** The agent's name without `@`: `ultimate`, `lander`, `sync`, … */
+  name: string
+  shown: boolean
+  presence: Presence
+  onOpen: () => void
+  children: ReactNode
+}) {
+  const { title, brand } = useAgentTitle(name)
+  return (
+    <div
+      className={cn(
+        'group relative mx-2 flex h-11 items-center rounded-md transition-colors',
+        shown ? 'bg-sidebar-accent' : 'hover:bg-sidebar-accent/50',
+      )}
+      data-conversation={conversation?.id}
+      data-selected={shown || undefined}
+      data-standing={name}
+      data-ui="sidebar-row"
+    >
+      <button
+        aria-current={shown ? 'true' : undefined}
+        className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-md pr-2 pl-2 text-left outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset"
+        onClick={onOpen}
+        type="button"
+      >
+        <AgentMark name={name} presence={presence} />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="flex min-w-0 items-baseline gap-1.5">
+            {brand ? (
+              // The title bar's wordmark: Ultimate's own name is the brand.
+              <span
+                className="truncate font-sans text-[11.5px] leading-5 font-semibold tracking-[0.28em] text-brand"
+                data-ui="wordmark"
+              >
+                ULTIMATE
+              </span>
+            ) : (
+              <span className="truncate text-[13px] leading-5 font-semibold text-foreground">
+                {title}
+              </span>
+            )}
+            <span className="shrink-0 font-mono text-[10px] text-muted-foreground/70">@{name}</span>
+          </span>
+          <span className="flex w-full min-w-0 items-center gap-2 pr-5 font-mono text-[10px] leading-4 text-muted-foreground">
+            {children}
+          </span>
+        </span>
+      </button>
+      {conversation && (
+        <CompactMenu className="absolute right-1 bottom-1" conversation={conversation} />
+      )}
+    </div>
+  )
+}
+
+/**
+ * A standing conversation's `…` menu, at the row's corner on hover or focus: only Compact context, since a standing
+ * agent or the lander is never cleared, renamed or concluded.
+ */
+export function CompactMenu({
+  conversation,
+  className,
+}: {
+  conversation: { id: number; busy: boolean }
+  /** Where on the row the trigger sits. */
+  className: string
+}) {
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger
+        aria-label="Conversation actions"
+        className={cn(
+          'invisible flex size-5 cursor-pointer items-center justify-center rounded-sm text-muted-foreground outline-none group-focus-within:visible group-hover:visible pointer-coarse:visible hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring data-[state=open]:visible data-[state=open]:bg-sidebar-accent data-[state=open]:text-foreground',
+          className,
+        )}
+      >
+        <EllipsisIcon className="size-3.5" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-44 [&_[role=menuitem]]:cursor-pointer">
+        <CompactItem conversation={conversation} />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+/** Compacts a conversation's context: the gist stays, older turns leave it; the history stays stored. */
+function CompactItem({ conversation }: { conversation: { id: number; busy: boolean } }) {
+  return (
+    <DropdownMenuItem
+      className="text-[12.5px]"
+      disabled={conversation.busy}
+      onSelect={() => void api.compact(undefined, conversation.id)}
+    >
+      <FoldVerticalIcon />
+      Compact context
+    </DropdownMenuItem>
+  )
+}
+
+/** A standing row's generic mark: pulsing brand while it works or is busy while it waits on you, amber while it waits. */
+export const standingPresence = (state: ConversationState, busy: boolean): Presence =>
+  state === 'working' || (busy && state === 'waits')
+    ? 'working'
+    : state === 'waits'
+      ? 'waiting'
+      : 'idle'
+
+/** A standing row's second line: its working phase while it works, else its state word. */
+export function StandingState({ id, state }: { id?: number; state: ConversationState }) {
+  return state === 'working' && id !== undefined ? (
+    <StandingPhase id={id} />
+  ) : (
+    // No count: the Inbox row under it carries how many wait on the user.
+    <span className={cn('shrink-0', stateTone[state])}>{stateWord(state)}</span>
+  )
+}
+
+/** A busy standing agent's working phase in the sidebar. */
+export function StandingPhase({ id }: { id: number }) {
+  return (
+    <Provided input={id} point={ConversationPhase}>
+      {(phase) => (
+        <span className="shrink-0 text-brand">
+          {phase && !phase.waiting ? phase.word : 'working'}
+        </span>
+      )}
+    </Provided>
+  )
+}
+
+/**
+ * A standing row's state: @ultimate is the primary conversation, and a row that has no conversation yet asked no card
+ * with the user, so it idles. `runStates` is each conversation's run state, as the overview keeps it.
+ */
+export const standingStateOf =
+  (
+    ultimateId: number | undefined,
+    runStates: ReturnType<typeof useOverview>,
+    parked: ReadonlySet<number>,
+    log: ConversationLog,
+  ) =>
+  (conversation: { id: number } | undefined, busy: boolean): ConversationState => {
+    if (!conversation) return 'idle'
+    return conversationState(
+      {
+        id: conversation.id,
+        kind: conversation.id === ultimateId ? 'primary' : 'other',
+        runState: runStates[conversation.id]?.runState,
+        busy,
+        parked: parked.has(conversation.id),
+        primary: ultimateId,
+      },
+      log,
+    )
+  }
+
+/** One subagent of `parent`, with its own subagents under it when it has any. */
+function FoldChild({
+  conversation,
+  parked,
+}: {
+  conversation: ConversationSummary
+  parked: boolean
+}) {
+  return (
+    <div key={conversation.id}>
+      <ChildRow conversation={conversation} parked={parked} />
+      <SubagentFold conversation={conversation.id} />
+    </div>
+  )
+}
+
+/**
+ * The subagent fold under a conversation row: a `Sub-agents · N` toggle that unfolds the conversation's children, with
+ * each child's checkout icon from `subagents.child-isolated` when an extension provides it.
+ */
+export function SubagentFold({ conversation }: { conversation: number }) {
+  return (
+    <Provided input={null} point={ParkedRuns}>
+      {(parked) => <Fold id={conversation} parked={parked ?? none} />}
+    </Provided>
+  )
+}
+
+function Fold({ id, parked }: { id: number; parked: ReadonlySet<number> }) {
+  const conversations = useConversations()
+  const [expanded, setExpanded] = useUiState<number[]>('ext.conversations.expanded', [])
+  const children = conversations.filter(
+    (candidate) => candidate.ownerTaskId !== undefined && candidate.parentConversationId === id,
+  )
+  if (!children.length) return null
+  const open = expanded.includes(id)
+  return (
+    <Collapsible
+      open={open}
+      onOpenChange={(next) =>
+        setExpanded((previous) => [...previous.filter((key) => key !== id), ...(next ? [id] : [])])
+      }
+    >
+      <CollapsibleTrigger
+        aria-label={`Sub-agents of conversation ${id}`}
+        className="group/agents ml-5 flex cursor-pointer items-center gap-1 py-1 text-[10.5px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+      >
+        <ChevronRightIcon className="size-3 transition-transform group-data-[state=open]/agents:rotate-90" />
+        Sub-agents · {children.length}
+      </CollapsibleTrigger>
+      <CollapsibleContent className="ml-4 border-l border-border/60">
+        {/* Closed sections mount nothing, so their rows are not built either: a long history has thousands. */}
+        {open &&
+          children.map((child) => (
+            <FoldChild conversation={child} key={child.id} parked={parked.has(child.id)} />
+          ))}
+      </CollapsibleContent>
+    </Collapsible>
+  )
+}
+
+/** A subagent under its conversation. */
+export function ChildRow({
+  conversation,
+  parked = false,
+}: {
+  conversation: ConversationSummary
+  parked?: boolean
+}) {
+  const actions = useRowShell()
+  const log = useDocOf(1, ConversationLogDoc) ?? emptyConversationLog
+  const overview = useOverview()
+  const primary = useCoordinator()?.id
+  const shown = useShownId()
+  const row = overview[conversation.id]
+  const state = conversationState(
+    {
+      id: conversation.id,
+      kind: 'subagent',
+      runState: row?.runState,
+      busy: conversation.busy,
+      parked,
+      primary,
+    },
+    log,
+  )
+  const working = state === 'working'
+  return (
+    <button
+      aria-current={shown === conversation.id ? 'true' : undefined}
+      className={cn(
+        'mx-1 flex w-[calc(100%-0.5rem)] cursor-pointer flex-col gap-1 rounded-md px-2 py-1.5 text-left outline-none hover:bg-sidebar-accent/50 focus-visible:ring-1 focus-visible:ring-ring',
+        shown === conversation.id && 'bg-sidebar-accent',
+      )}
+      data-child-conversation={conversation.id}
+      data-selected={shown === conversation.id || undefined}
+      data-ui="sidebar-row"
+      onClick={() => actions.switchConversation(conversation.id)}
+      title={conversation.title}
+      type="button"
+    >
+      <span className="flex w-full items-center gap-1.5">
+        <StateMark state={state} unseen={false} working={working ? 'self' : undefined} />
+        <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-foreground/80">
+          <RunName id={conversation.id} label={conversation.label ?? 'Agent'} /> · #
+          {conversation.id}
+        </span>
+        <Provided input={conversation.id} point={ChildIsolated}>
+          {(icon) => icon}
+        </Provided>
+        <span
+          className={cn(
+            'shrink-0 text-[10px]',
+            working
+              ? 'text-brand'
+              : isSettledState(state)
+                ? (stateTone[state] ?? 'text-muted-foreground')
+                : 'text-muted-foreground',
+          )}
+        >
+          {working ? 'Working' : isSettledState(state) ? settledState[state].word : 'Idle'}
+        </span>
+      </span>
+      <span className="line-clamp-2 pl-[18px] text-[11px] leading-relaxed break-words text-muted-foreground">
+        {row?.activity
+          ? `${working ? 'Last reply: ' : ''}${row.activity}`
+          : (conversation.title ?? 'No reply yet')}
+      </span>
+    </button>
+  )
+}
+
+/**
+ * A subagent in one line under an In flight branch: its mark, role and `#id`, and its state word; its latest activity on
+ * hover. `depth` indents a subagent's own subagents.
+ */
+export function SubagentLine({
+  conversation,
+  depth,
+  parked = false,
+}: {
+  conversation: ConversationSummary
+  depth: number
+  parked?: boolean
+}) {
+  const actions = useRowShell()
+  const log = useDocOf(1, ConversationLogDoc) ?? emptyConversationLog
+  const row = useOverview()[conversation.id]
+  const primary = useCoordinator()?.id
+  const shown = useShownId()
+  const state = conversationState(
+    {
+      id: conversation.id,
+      kind: 'subagent',
+      runState: row?.runState,
+      busy: conversation.busy,
+      parked,
+      primary,
+    },
+    log,
+  )
+  const working = state === 'working'
+  const known = isSettledState(state) ? settledState[state] : undefined
+  return (
+    <button
+      aria-current={shown === conversation.id ? 'true' : undefined}
+      className={cn(
+        'mx-2 flex h-6 w-[calc(100%-1rem)] min-w-0 cursor-pointer items-center gap-1.5 rounded-md pr-2 text-left font-mono text-[10.5px] outline-none hover:bg-sidebar-accent/50 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset',
+        shown === conversation.id && 'bg-sidebar-accent',
+      )}
+      data-child-conversation={conversation.id}
+      data-selected={shown === conversation.id || undefined}
+      data-ui="sidebar-row"
+      onClick={() => actions.switchConversation(conversation.id)}
+      style={{ paddingLeft: 20 + depth * 12 }}
+      title={[
+        `${conversation.label ?? 'Agent'} · #${conversation.id}`,
+        row?.activity ?? conversation.title,
+      ]
+        .filter(Boolean)
+        .join('\n')}
+      type="button"
+    >
+      <span className="w-2 shrink-0 text-muted-foreground/40">└</span>
+      <StateMark state={state} unseen={false} working={working ? 'self' : undefined} />
+      <span className="min-w-0 flex-1 truncate text-foreground/75">
+        <RunName id={conversation.id} label={conversation.label ?? 'agent'} />
+        <span className="text-muted-foreground/60"> #{conversation.id}</span>
+      </span>
+      <span
+        className={cn(
+          'shrink-0 text-[10px]',
+          working
+            ? 'text-brand'
+            : isSettledState(state)
+              ? (stateTone[state] ?? 'text-muted-foreground/70')
+              : 'text-muted-foreground/70',
+        )}
+      >
+        {working ? 'working' : (known?.word.toLowerCase() ?? 'idle')}
+      </span>
+    </button>
+  )
+}
+
+/** One-line rows for every subagent below `conversation`, each at its depth. */
+export function SubagentLines({ conversation }: { conversation: number }) {
+  return (
+    <Provided input={null} point={ParkedRuns}>
+      {(parked) => <LineList id={conversation} depth={0} parked={parked ?? none} />}
+    </Provided>
+  )
+}
+
+function LineList({
+  id,
+  depth,
+  parked,
+}: {
+  id: number
+  depth: number
+  parked: ReadonlySet<number>
+}) {
+  const conversations = useConversations()
+  const children = conversations.filter(
+    (child) => child.ownerTaskId !== undefined && child.parentConversationId === id,
+  )
+  return children.flatMap((child) => [
+    <SubagentLine
+      conversation={child}
+      depth={depth}
+      key={child.id}
+      parked={parked.has(child.id)}
+    />,
+    <LineList depth={depth + 1} id={child.id} key={`lines-${child.id}`} parked={parked} />,
+  ])
+}

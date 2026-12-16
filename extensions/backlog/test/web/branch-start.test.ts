@@ -467,6 +467,19 @@ function select() {
     onChange: (event: { target: { value: string } }) => void
   }
 }
+/** The Extra instructions text area, as a person reaches it. */
+function extra() {
+  const found = state.records.filter(
+    (item) => item.type === 'textarea' && item.props.id === 'backlog-start-branch-extra',
+  )
+  expect(found, 'no Extra instructions field').toHaveLength(1)
+  return found[0].props as {
+    value: string
+    rows?: number
+    className?: string
+    onChange: (event: { target: { value: string } }) => void
+  }
+}
 /** The options of the folder select, as it lists them: a select's children are its options. */
 function choicesOf(id: string) {
   const found = state.records.filter((item) => item.type === 'select' && item.props.id === id)
@@ -816,6 +829,79 @@ it('sends the agreed request: the task text, its ID as the task setting, the sho
     settings: { task: refine.id },
     path: notes.path,
   })
+})
+
+it('shows an empty Extra instructions text area labelled below the Model controls', async () => {
+  await openStart(refine.id)
+  const labels = state.records.filter(
+    (item) => item.type === 'label' && item.props.htmlFor === 'backlog-start-branch-extra',
+  )
+  expect(labels).toHaveLength(1)
+  expect(textOf(labels[0].props.children)).toBe('Extra instructions (optional)')
+  expect(extra().value).toBe('')
+  expect(extra().rows).toBe(3)
+  // The field wears the New task description's look: three rows tall, with vertical resize.
+  expect(String(extra().className)).toContain('h-auto min-h-16 resize-y py-2 leading-relaxed')
+  const order = state.records.map((item) => item.props['aria-labelledby'] ?? item.props.id)
+  expect(order.indexOf('backlog-start-branch-model')).toBeLessThan(
+    order.indexOf('backlog-start-branch-extra'),
+  )
+})
+
+it('starts each opening with an empty Extra instructions field', async () => {
+  await openStart(refine.id)
+  extra().onChange({ target: { value: 'Check it before implementation.' } })
+  render()
+  expect(extra().value).toBe('Check it before implementation.')
+  button('Cancel').onClick()
+  render()
+  remount()
+  await openStart(refine.id)
+  expect(extra().value).toBe('')
+})
+
+it('sends only the start sentence when Extra instructions holds no text or only whitespace', async () => {
+  await openStart(refine.id)
+  extra().onChange({ target: { value: ' \n\n  ' } })
+  render()
+  button('Start').onClick()
+  await settled()
+  expect(startCalls()).toHaveLength(1)
+  expect(startCalls()[0]).toEqual({
+    text: `Start work on ledger task ${refine.id}.`,
+    settings: { task: refine.id },
+    path: src.path,
+  })
+})
+
+it('appends the trimmed Extra instructions after a blank line, keeping inner line breaks', async () => {
+  await openStart(refine.id)
+  extra().onChange({
+    target: {
+      value: '  The task may have drifted since it was refined.\nCheck it against the code first.  ',
+    },
+  })
+  render()
+  button('Start').onClick()
+  await settled()
+  expect(startCalls()).toHaveLength(1)
+  expect(startCalls()[0].text).toBe(
+    `Start work on ledger task ${refine.id}.\n\nThe task may have drifted since it was refined.\nCheck it against the code first.`,
+  )
+})
+
+it('keeps the typed Extra instructions when the start fails', async () => {
+  answers.startBranch = async () => {
+    throw new Error('the branch failed to start')
+  }
+  await openStart(refine.id)
+  extra().onChange({ target: { value: 'Check it before implementation.' } })
+  render()
+  button('Start').onClick()
+  await settled()
+  const html = render()
+  expect(html).toContain('the branch failed to start')
+  expect(extra().value).toBe('Check it before implementation.')
 })
 
 it('stays open while the start runs, and sends one request however often Start is pressed', async () => {

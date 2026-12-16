@@ -14,8 +14,9 @@ messages, and schedules continue to work when this extension is absent.
 - The `board.route` drain. It finishes old pending tasks without sending text.
 - No web UI and no extension point. It has no extension dependency.
 
-The branch start, the coordinator, the project tree, the branch rows and Branch mode belong to `lineage`
-([README](../lineage/README.md)). The lander, the lander row and the landing mark belong to `workspaces`
+The branch start, the coordinator, the branch rows, In flight and the Earlier/Concluded lists and Branch mode belong
+to `lineage` ([README](../lineage/README.md)). The sidebar column and its sections belong to `sidebar`
+([README](../sidebar/README.md)). The lander, the lander row and the landing mark belong to `workspaces`
 ([README](../workspaces/README.md)). @ultimate's row and `messages.workflow` belong to `supercoordinator`
 ([README](../supercoordinator/README.md)). `watchdog` reads branch work from `lineage` only.
 
@@ -28,7 +29,8 @@ isolation and the settings are `lineage`'s ([Where a branch runs](../lineage/REA
 The landing concludes the branch and wakes its starter with the card. Without a landing, the branch uses
 `conclude {text, wake: true}` to finish and wake the starter with the result. The watchdog can wake the starter when a
 branch goes quiet. Final answers stay in the branch: use `agent_message` to ask the user for a decision and
-`agent_message {re}` to answer one, and `note` for progress and for the report before `workspace submit`.
+`agent_message {re}` to answer one, and `agent_message {wake: false}` for a note of progress and for the report before
+`workspace submit`. `messages` owns notes and `conversations` owns compaction; neither belongs to the coding flow.
 
 ## Prompt and skills
 

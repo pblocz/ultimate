@@ -12,7 +12,6 @@ import {
   formatTime,
   Header,
   PhonePaletteButton,
-  provide,
   Sidebar,
   useDocOf,
   useEvent,
@@ -30,7 +29,6 @@ import {
 } from '@ultimate/ext/messages/ui.tsx'
 import type { Message } from '@ultimate/ext/messages/refs.ts'
 import { DismissAction, MessageQuestions } from '@ultimate/ext/questions/ui.tsx'
-import { UnderUltimate } from '@ultimate/ext/sidebar/ui.tsx'
 import { openDefaultConversation, useDefaultConversation } from '@ultimate/ext/subagents/ui.tsx'
 import { amber, InboxSidebarLabel, ItemRow, KindTag, Waited } from './row.tsx'
 import {
@@ -698,16 +696,22 @@ function InboxSidebarRow({ provided }: { provided: readonly ProvidedItem[] }) {
   )
 }
 
-function useInboxRow(): ReactNode {
+/** The Inbox row of the sidebar header, under @ultimate's row. */
+export function InboxRow() {
   return (
-    <AllProvided input={null} point={ProvidedItems}>
-      {(isolated) => <InboxSidebarRow provided={isolated.flat()} />}
-    </AllProvided>
+    <div className="-mt-px mb-1 border-b border-border/60 pb-1" data-inbox-row>
+      <AllProvided input={null} point={ProvidedItems}>
+        {(isolated) => <InboxSidebarRow provided={isolated.flat()} />}
+      </AllProvided>
+    </div>
   )
 }
 
 export default defineWebExtension({
-  slots: { overlay: [InboxLink, AppBadge] },
+  slots: {
+    overlay: [InboxLink, AppBadge],
+    'sidebar.header': [{ id: 'inbox.row', component: InboxRow }],
+  },
   surfaces: [
     {
       id: SURFACE,
@@ -726,5 +730,4 @@ export default defineWebExtension({
       run: (context) => showQuestions(context.showSurface),
     },
   ],
-  provides: [provide(UnderUltimate, useInboxRow)],
 })

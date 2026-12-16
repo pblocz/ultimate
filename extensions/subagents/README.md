@@ -172,7 +172,7 @@ Existing conversations keep their stored configuration; nothing migrates.
 ## Standing agents
 
 A `resident: true` definition is a standing agent: one ownerless conversation in the project directory (whatever its
-`isolate`), pinned in the lineage project tree's agents group as `@name`. It starts on the default model and the root's thinking
+`isolate`), shown in the sidebar header's standing agents group as `@name`. It starts on the default model and the root's thinking
 level, then keeps what is chosen in it; a refresh changes model or thinking only where the definition pins them. A
 standing agent whose definition is gone is retired, once every definition parses: its conversation stays readable as an
 ordinary one.
@@ -182,6 +182,15 @@ conversation and moves the `@name` address to it in one transaction. The old con
 `agent` label, re-enables automatic summaries (unless the definition sets `summaries: false`), and requests a summary so
 the summary model replaces its `@name` title with one naming what it was about. The label records how a conversation
 started, not whether it is standing now: read the `Standing` document for that.
+
+## Sidebar and points
+
+`subagents` contributes `subagents.standing` to `sidebar.header`: the standing agents group with each standing row, the
+subagent fold under it and the `conversations.under-row` rows. It claims those conversations through
+`conversations.listed`. The subagent fold under a conversation row is a component of this extension: it shows the
+child count, unfolds the conversation's children and each child's own subagents, and keeps its fold state in
+`ext.conversations.expanded`. A child's isolated-checkout icon comes through the `subagents.child-isolated` point,
+which `workspaces` fills.
 
 ## Contract
 

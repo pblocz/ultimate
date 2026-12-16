@@ -8,12 +8,49 @@ Explicit `askSummaryModel` calls are unaffected. Standing agents and landers are
 and a definition with `summaries: false` turns off the conversations it configures (see the
 [subagents README](../subagents/README.md)).
 
+## Compaction
+
+`conversations` owns compaction: `compaction.ts` holds the `compact` tool, the `lineage.woken` task and the
+`beforeCompact` summary hook. `lineage` no longer registers any of them.
+
+- **The tool.** `compact { instructions? }` (deferred) starts a manual compaction of the caller's conversation and
+  answers `{ taskId }`. It refuses a subagent with `A subagent does not compact itself: its automatic compaction
+  continues the run. Finish and report instead.` and a second call while one runs with `Already compacting`. The
+  compaction and its wake-up task commit together.
+- **The summary.** The `beforeCompact` hook summarizes every top-level conversation with its own model and the
+  conversation's provider session id, with `disableContinuation: true` and `cacheRetention: 'none'`, and keeps the
+  memo name `lineage.summary`. A branch's summary keeps its intent as focus, read from the `lineage.branch` document by
+  kind as the automatic summaries do (`branchIntent`). Owned conversations (subagents) keep Pi's default.
+- **The wake-up.** A manual compaction of @ultimate wakes it once after the summary is placed, with a `lineage.woken`
+  entry and the task `lineage.woken`. The `compact` tool also wakes any other caller, with `Your context was just
+  compacted. Read the summary above, then continue where you left off.`. An automatic compaction wakes nothing, a
+  summary that goes stale wakes nothing, and a manual compaction of another conversation that no tool call starts
+  wakes nothing. @ultimate gets `Read the summary above and your project memory, then check what is open: … Tell the
+  user in one or two lines that you are back and what is open.` while a `conversations.compaction-brief` provider is
+  registered, even when it returns no brief; without a provider it gets the same text without the project memory.
+- **The brief point.** `conversations` declares the optional `conversations.compaction-brief` point: `brief(id, ctx)`
+  returns `{ instruction, text } | undefined`. `memory` fills it for @ultimate with its project memory brief. The
+  prompt carries `instruction` and the stored summary ends with `text`; without a provider the summary has no brief.
+- **Finding @ultimate.** `conversations` cannot import `subagents` (subagents needs conversations). For the wake-up
+  and the wake text it finds @ultimate from the stored standing index (`ultimate.standing-agents`) and the coordinator
+  document (`subagents.coordinator`) by kind with `host.doc`.
+- **Kept stored names.** The task `lineage.woken`, the entry `lineage.woken`, the receipt document
+  `lineage.woken-receipt` and the memo `lineage.summary` stay, so a compaction in flight across the move keeps
+  working. The `lineage.woken` entry renderer ("woke after compaction") lives in this extension's web facet
+  (`woken.tsx`), so a transcript still shows the divider with `lineage` disabled.
+
 ## Sidebar
 
-The sidebar and its rows live in the [sidebar](../sidebar/README.md) extension, which
-reads this extension's overview, titles and actions. `ui.tsx` declares the points it renders for optional extensions:
-`ConversationPhase` (a working conversation's phase).
+The sidebar column and its rows live in the [sidebar](../sidebar/README.md) extension, which reads this extension's
+overview, titles and actions. `ui.tsx` declares the points this extension renders for optional extensions:
+`ConversationPhase` (a working conversation's phase), `conversations.under-row` (`UnderRow`, the rows another extension
+nests under a conversation row; `threads` fills it) and `conversations.listed` (the conversations each sidebar section
+claims for its rows; `lineage`'s fallback lists leave them out).
 `summaries.tsx` holds `SummaryHistory`, the popover a row opens on hover to read its summary history.
+
+The `conversations.summary` contribution to `sidebar.main` (`sidebar.tsx`) shows the shown top-level conversation's
+summary and its pending and error status; it shows nothing for a standing agent, a lander or a concluded conversation.
+`state.tsx` and `@ultimate/lib/message-state.ts` hold the conversation state and `StateMark` rows share.
 
 ## Server facet
 
@@ -113,7 +150,7 @@ The `GenerationTask.onYield` hook schedules a background observer. It waits for 
 only counts an exchange when an input submission completed with that answer (not an intermediate yield).
 The [summary model](#summary-model) describes each completed reply in one `activity` line, including subagent replies,
 in a background task. It judges nothing: whether a conversation waits, is done or failed comes from committed records
-(messages’ `conversationState`).
+(the conversation state shared from `@ultimate/lib/message-state.ts`).
 Top-level conversations also get a title and summary with every completed exchange, in the same request.
 A branch's summary reads the intent the branch started from: lineage's `lineage.branch` document on that conversation,
 read by document kind (`branchIntent`), so conversations holds without lineage. A reply summary and a steer refresh
@@ -183,7 +220,8 @@ which workspaces snapshots for each submission. `concluded(caller)` returns a `P
 from the server-owned concluded list, used by workspaces to release checkouts on open.
 `generatedTitle(tx, id, title)` marks a new branch's intent title as generated, so its summary may replace
 it; lineage calls it from its `named` reactor. It also declares the points `conversations.release` (workspaces
-provides it) and `conversations.previews`, so it depends on neither lineage nor workspaces.
+provides it), `conversations.previews` and the optional `conversations.compaction-brief` (memory provides it), so it
+depends on neither lineage nor workspaces nor memory.
 
 ## How status and summaries flow
 

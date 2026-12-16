@@ -12,11 +12,23 @@ import { groupLandings, groupRange, landedKeys, landingsOf } from './landing-lis
 import type { LandingGroup } from './landing-list.ts'
 import { CommitCount } from './landing.tsx'
 import { FeatureTag } from '@ultimate/ext/conversations/ui.tsx'
+import type { ConversationSummary } from '@/sdk'
+import type { ConversationState } from '@ultimate/lib/message-state.ts'
 import { useShell, useSidebarState } from '@ultimate/ext/sidebar/ui.tsx'
 import { LanderRow, landerPresence, landingOf } from './lander-row.tsx'
 import type { LanderRowProps } from './lander-row.tsx'
 import { useWorkspaceIndex } from './data.tsx'
-import type { LanderRowInput } from '@ultimate/ext/lineage/ui.tsx'
+
+/** What a lander's row shows: the conversation and the state it shows. */
+export type LanderRowInput = {
+  conversation: ConversationSummary
+  /** Its state word, from `standingStateOf`. */
+  state: ConversationState
+  /** It, or a subagent of it, works now. */
+  busy: boolean
+  shown: boolean
+  now: number
+}
 
 /**
  * The project's latest landings (up to 20), newest first. Read again whenever a landing note reaches conversation 1,
@@ -206,8 +218,7 @@ function More({ hidden, all, onToggle }: { hidden: number; all: boolean; onToggl
 }
 
 /**
- * A lander's row and its Landed fold, from `lineage.lander-row`: the landings that lander made, the state of its
- * queue and when it last landed.
+ * A lander's row and its Landed fold: the landings that lander made, the state of its queue and when it last landed.
  */
 export function useLanderRow(input: LanderRowInput): ReactNode {
   const index = useWorkspaceIndex()

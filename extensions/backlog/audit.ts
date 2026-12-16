@@ -16,7 +16,7 @@ import {
   ROOT_CONVERSATION_ID,
 } from '@earendil-works/pi-durable'
 import type { ConversationId } from '@earendil-works/pi-durable'
-import { LineageApi } from '@ultimate/ext/lineage/api.ts'
+import { MessagesApi } from '@ultimate/ext/messages/api.ts'
 import { SubagentsApi } from '@ultimate/ext/subagents/api.ts'
 import type { LandingGate, LandingGateContext } from '@ultimate/ext/workspaces/api.ts'
 import { discoverAgents, hostDefault } from '@ultimate/lib/agents.ts'
@@ -704,7 +704,7 @@ export async function keepFindings(
     const reports = await tx.doc(AuditReports, gate.conversationId as ConversationId)
     reports[String(gate.sourceEntry)] = found
   }, ctx)
-  await host.want(LineageApi)?.leaveNote(gate.conversationId, noteText(found), {
+  await host.need(MessagesApi).leaveNote(gate.conversationId, noteText(found), {
     from: found.audit,
     requestId: `backlog.audit-note:${gate.submissionId}`,
   })

@@ -8,9 +8,7 @@ import {
   backgroundRow,
   branchAsked,
   branchStarted,
-  conversationState,
   counterparts,
-  stateWord,
   messageStatus,
   offscreen,
   openMessages,
@@ -22,6 +20,7 @@ import {
   ultimateCompact,
   waitingOnUser,
 } from '../../data.tsx'
+import { conversationState, stateWord } from '@ultimate/lib/message-state.ts'
 import type { Message } from '../../refs.ts'
 
 const response = (id: number, calls: string[]) =>

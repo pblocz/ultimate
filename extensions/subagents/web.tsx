@@ -29,6 +29,9 @@ import { useAgentsSection } from './section.tsx'
 import { Tag } from './parts.tsx'
 import { AgentInbox, AgentInput, AgentMessages } from './messages.tsx'
 import { ChildBadge, ChildResult, openAgentSource, RunName } from './ui.tsx'
+import { ConversationsListed } from '@ultimate/ext/conversations/ui.tsx'
+import { useStandingListed } from './standing.tsx'
+import { StandingAgents } from './standing.tsx'
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
 
@@ -190,13 +193,17 @@ function ChildList({ output }: { output: string }) {
 
 export default defineWebExtension({
   tools: { subagent: SubagentCall },
-  provides: [provide(SettingsSection, useAgentsSection)],
+  provides: [
+    provide(SettingsSection, useAgentsSection),
+    provide(ConversationsListed, useStandingListed),
+  ],
   entries: { 'subagents.instruction': AgentInput, 'subagents.report': AgentInput },
   inbox: AgentInbox,
   slots: {
     overlay: [DefinitionDialog],
     'header.right': [AgentMessages],
     'composer.toolbar': [PersonaButton],
+    'sidebar.header': [{ id: 'subagents.standing', component: StandingAgents }],
   },
   commands: [
     {

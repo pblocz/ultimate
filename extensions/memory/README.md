@@ -3,16 +3,19 @@
 The `memory` extension owns the project memory and recall. The project memory is durable decisions, facts and lessons
 kept in conversation 1; every conversation of the project reads the one memory. Recall brings a memory back to
 @ultimate when a message calls for it. Keeping the memory and recall together gives the one concept one owner:
-`lineage` keeps branches, notes and compaction, and `workspaces` keeps checkouts and landings.
+`lineage` keeps branches, `messages` keeps notes and `conversations` keeps compaction, and `workspaces` keeps checkouts and landings.
 
 The provider rules follow from that ownership:
 
 - `memory` needs `conversations` and wants `classify` and `subagents`. It reads `classify` for recall and the standing
   coordinator to refuse other writers and to answer in @ultimate's conversation.
-- `lineage` and `workspaces` want `memory`. Neither needs it, so disabling `memory` leaves the project running with no
-  missing provider. `lineage` reads the branch memory line, the note tool's memory advice and the compaction brief only
-  while `memory` is enabled; the project bar's memory button is absent while it is disabled. `workspaces` asks
-  `memory` for the landing update on its own, so a landing still distils the memory when `lineage` is disabled.
+- `lineage`, `messages` and `conversations` work with `memory` without importing an optional extension.
+  `lineage` wants `MemoryApi` for the branch memory line. `memory` wraps `messages`' `agent_message` description to
+  recommend `remember` for a note, and fills `conversations.compaction-brief` for @ultimate's compaction summary.
+  Disabling `memory` removes the memory advice and the brief, and the `memory.button` contribution to
+  `sidebar.title.actions` is absent; `lineage`, `messages` and `conversations` keep working with no missing provider.
+  `workspaces` asks `memory` for the landing update on its own, so a landing still distils the memory when `lineage` is
+  disabled.
 - `memory` is an optional extension enabled by default. Disabling it removes the `memory` and `remember` tools, the
   `forget` action, the Memory surface, the landing update, the compaction brief and recall.
 
@@ -54,13 +57,13 @@ the project reads this one memory.
   on it. `workspaces` asks for it through `MemoryApi.landingMemory`, and one submission is one update: a receipt for
   the submission makes a second call a no-op.
 
-Record durable decisions, facts, and lessons with `remember`, not with a `note` to @ultimate. Do not copy live settings or catalogue data into memory. If `codemode` is offered, use `ultimate.entries(id)` and `ultimate.search(text)` to read a conversation when you need its history.
+Record durable decisions, facts, and lessons with `remember`, not with an `agent_message {wake: false}` note to @ultimate. Do not copy live settings or catalogue data into memory. If `codemode` is offered, use `ultimate.entries(id)` and `ultimate.search(text)` to read a conversation when you need its history.
 
 On the first input in a project, record its purpose, commands, architecture, and current state as one `project-overview` memory while the memory extension is enabled. Keep the user's instructions verbatim. Split long instructions across numbered memories if necessary. Record relevant user preferences separately. Write one batch. If a batch is refused, correct it before you retry.
 
 When `compact` is offered and the context is large or a phase ends, request compaction with any details to preserve. Then end the turn.
 
-The **Memory** surface (`MEMORY_SURFACE` in `ui.tsx`, id `memory`, opened from the project bar's brain while `memory` is
+The **Memory** surface (`MEMORY_SURFACE` in `ui.tsx`, id `memory`, opened from the `memory.button` of the title row while `memory` is
 enabled) shows the project memory grouped into Decisions, Facts and Lessons, newest first, with a filter, the count, and
 the `memory.header` point (formerly `lineage.memory-header`; no extension in this repository fills it). A row expands
 to its body and source; its trash icon calls `memory/forget`. `useOpenMemory(slug?)` and `MemoryChip` open it on one
@@ -124,5 +127,8 @@ borderline messages can flip; each input is asked once.
     the project memory; the memory extension's own tools and recall read the document directly.
   - `landingMemory({ submission, from, at, note }, tx)`: inside the caller's transaction, one background task that
     distils the landing into the project memory, once per `submission`.
-  - `brief(tx)`: inside `tx`, before its first table write, the model text @ultimate's compaction summary ends with:
-    the memory index, the recent landings, and where to read them; undefined while the project has no memories.
+- `memory` provides the optional `conversations.compaction-brief` point: `brief(id, ctx)` returns
+  `{ instruction, text }` for @ultimate while the project has memories, and `undefined` for every other conversation
+  and while the project has no memories. `instruction` tells the summary to leave out what the project memory already
+  states; `text` is the memory index, the recent landings and where to read them, which ends the stored summary.
+  `conversations` keeps the stored names `lineage.summary`, `lineage.woken` and `lineage.woken-receipt`.

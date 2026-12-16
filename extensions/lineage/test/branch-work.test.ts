@@ -1,6 +1,6 @@
 /**
- * The branch facts `lineage` answers for `watchdog`: a live run, queued input, a pending reporter, a waking notify,
- * a busy subagent and a submission the lander holds (`lineage.branch-work`, implemented by `workspaces`).
+ * The branch facts `lineage` answers for `watchdog`: a live run, queued input, a pending reporter, a busy subagent and
+ * a submission the lander holds (`lineage.branch-work`, implemented by `workspaces`).
  */
 import { resolve } from 'node:path'
 import { expect, it } from 'vitest'
@@ -152,13 +152,10 @@ it('reports working for every kind of branch work and queued lander ids, with wo
   await call(server, 'seed', { kind: 'reporter', id: reporter })
   expect(await call(server, 'working', { id: reporter })).toBe(true)
 
-  // A waking notify task; a notify that does not wake is not work.
+  // A retired notify task is no branch work.
   const notify = await conversation(server)
   await call(server, 'seed', { kind: 'notify', id: notify })
-  expect(await call(server, 'working', { id: notify })).toBe(true)
-  const asleep = await conversation(server)
-  await call(server, 'seed', { kind: 'notify-asleep', id: asleep })
-  expect(await call(server, 'working', { id: asleep })).toBe(false)
+  expect(await call(server, 'working', { id: notify })).toBe(false)
 
   // A busy subagent below it.
   const parent = await conversation(server)

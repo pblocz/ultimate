@@ -5,12 +5,20 @@
  */
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
 import { obj, arr, opt, str } from '@earendil-works/pi-schema'
-import { defineExtension, defineTool, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
+import {
+  defineExtension,
+  defineTool,
+  ROOT_CONVERSATION_ID,
+  wrapTool,
+} from '@earendil-works/pi-durable'
+import type { ToolRegistration } from '@earendil-works/pi-durable'
 import { strEnum } from '@ultimate/lib/schema.ts'
 import { implementAction } from '@ultimate/lib/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { ClassifyApi } from '@ultimate/ext/classify/api.ts'
 import { SubagentsApi } from '@ultimate/ext/subagents/api.ts'
+import { CompactionBrief } from '@ultimate/ext/conversations/api.ts'
+import type { AgentMessageTool } from '@ultimate/ext/messages/tools.ts'
 import { MemoryApi } from './api.ts'
 import { ForgetAction } from './refs.ts'
 import {
@@ -20,6 +28,7 @@ import {
   Memorized,
   Memory,
   memoryBrief,
+  MEMORY_BRIEF_INSTRUCTION,
   MEMORY_RULES,
   MEMORY_SLUG,
   memoryIndex,
@@ -69,12 +78,30 @@ export default function memoryExtension(host: ExtensionHost) {
         },
       )
     },
-    brief: (tx) => memoryBrief(tx),
   })
+  // The brief @ultimate's compaction summary ends with: undefined for every other conversation and while the project
+  // has no memories.
+  host.implement(CompactionBrief, {
+    brief: async (id, ctx) => {
+      if ((await host.want(SubagentsApi)?.coordinator(ctx))?.id !== id) return undefined
+      const brief = await host.harness().commit((tx) => memoryBrief(tx), ctx)
+      return brief && { instruction: MEMORY_BRIEF_INSTRUCTION, text: brief.text }
+    },
+  })
+  // Core `messages` cannot import optional `memory`: wrap its `agent_message` tool to recommend `remember` for a note.
+  // A type-only import names its registration; the wrapper targets it by name, as `wrapTool` does.
+  const agentMessage = { name: 'agent_message' } as unknown as AgentMessageTool
   return defineExtension({
     name: 'memory',
     tasks: [Memorize],
     hooks: [recallHook(host)],
+    wraps: [
+      wrapTool(agentMessage, (tool) => ({
+        ...tool,
+        description: `${tool.description} The project memory is kept in #1: read it with \`memory\`, and write it with \`remember\` rather than a note.`,
+      })),
+    ],
+    // Each tool keeps its own parameters; the list is read through the base registration.
     tools: [
       defineTool({
         name: 'memory',
@@ -149,6 +176,6 @@ export default function memoryExtension(host: ExtensionHost) {
           return { output: [{ type: 'text', text: summary }] }
         },
       }),
-    ],
+    ] as ToolRegistration[],
   })
 }

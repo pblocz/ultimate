@@ -32,7 +32,7 @@ import { ConfigAction } from './refs.ts'
 import { OrdinaryRow } from './row.tsx'
 import { Section } from './section.tsx'
 import { usePins, useShell, useSidebarState } from './state.tsx'
-import { UnderRow } from './ui.tsx'
+import { UnderRow } from '@ultimate/ext/conversations/ui.tsx'
 
 /**
  * The ordinary conversation list at the sidebar's bottom: New conversation, the most recent chats directly below it
@@ -166,7 +166,7 @@ export function useChatRows(parked?: ReadonlySet<number>) {
   return { conversations, docked, list, log, now, overview, primary, seen, setSeen, shownId }
 }
 
-/** The ordinary conversations, which the coding tree leaves to this list (`Unlisted`). */
+/** The ordinary chats this list claims for its rows (`conversations.listed`). */
 export function useChatIds(): ReadonlySet<number> {
   const conversations = useConversations()
   return useMemo(() => new Set(chats(conversations).map((chat) => chat.id)), [conversations])

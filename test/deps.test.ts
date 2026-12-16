@@ -81,3 +81,11 @@ it('leaves coding-workflow with no extension dependency', () => {
   const graph = extensionGraph(resolve('extensions'))
   expect([...graph.get('coding-workflow')!.deps.keys()]).toEqual([])
 })
+
+it('keeps subagents clear of supercoordinator, workspaces, lineage, inbox and sidebar, without a cycle', () => {
+  const graph = extensionGraph(resolve('extensions'))
+  const deps = [...graph.get('subagents')!.deps.keys()]
+  for (const name of ['supercoordinator', 'workspaces', 'lineage', 'inbox', 'sidebar'])
+    expect(deps).not.toContain(name)
+  expect(problems(graph)).toEqual([])
+})

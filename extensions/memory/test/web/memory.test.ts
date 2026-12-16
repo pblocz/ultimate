@@ -180,6 +180,8 @@ import { MemoryChip, useOpenMemory } from '../../ui.tsx'
 import { MemoryCall, RememberCall } from '../../calls.tsx'
 
 type Facet = {
+  slots?: Record<string, { id?: string; component: unknown }[]>
+  provides?: { point: string }[]
   surfaces: { id: string; title: string; component: (props: unknown) => ReactNode }[]
   tools?: Record<string, (props: { call: ToolCallView; core: ReactNode }) => ReactNode>
   userBubble?: ((props: { entry: EntryRecord }) => ReactNode)[]
@@ -435,4 +437,22 @@ it('shows the chips of a stored recall entry on the input bubble and opens the m
   state.transcript = []
   const plain = html(h(facet.userBubble![0], { entry: input }))
   expect(plain).not.toContain('data-recall=')
+})
+
+it('contributes memory.button to sidebar.title.actions and registers no removed sidebar point', () => {
+  expect(facet.slots?.['sidebar.title.actions']).toEqual([
+    { id: 'memory.button', component: expect.any(Function) },
+  ])
+  const removed = [
+    'sidebar.top',
+    'sidebar.unlisted',
+    'sidebar.under-source',
+    'sidebar.under-ultimate',
+    'lineage.ultimate-row',
+    'lineage.lander-row',
+  ]
+  for (const name of removed) {
+    expect(Object.keys(facet.slots ?? {})).not.toContain(name)
+    expect((facet.provides ?? []).map((item) => item.point)).not.toContain(name)
+  }
 })

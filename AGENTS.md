@@ -10,8 +10,8 @@ A project is its keeper conversation (conversation 1), its standing agents, and 
 
 - **Conversation 1 keeps the project.** It holds the project memory (decisions, facts, lessons by slug), the note of
   every landing, and the sidebar's index. The `memory` extension owns the project memory and recall. The sidebar shows
-  no row for conversation 1: the project bar stands for it, and while the `memory` extension is enabled, the bar's
-  brain with the memory count opens the Memory surface.
+  no row for conversation 1: the title row stands for it, and while the `memory` extension is enabled, its
+  `memory.button` contribution to `sidebar.title.actions` opens the Memory surface with the memory count.
   Start a project at Get ready: connect a model provider, choose a model, then Continue. Continue saves the default
   model and thinking, writes the first-run marker, and opens this conversation empty, with focus in its composer;
   nothing is sent here. The user's first input is what makes @ultimate read the project: its `README.md`, its
@@ -25,7 +25,7 @@ A project is its keeper conversation (conversation 1), its standing agents, and 
   only: while the `memory` extension is enabled, it reads the project memory in conversation 1 with the `memory` tool.
   A branch is never a subagent.
 - **Talk to @ultimate in its conversation.** The user's standing agent starts and steers branches there.
-  Its row in the lineage project tree, below the ordinary conversations (on phones, the top-bar **@ultimate**
+  Its row in the sidebar header, contributed by `supercoordinator` (on phones, the top-bar **@ultimate**
   button), opens it; its messages and questions to you appear in that transcript. Branches are not created by
   hand. **New conversation** creates an ordinary chat, which shares the workspace files but not the history.
 - **Branches ask you in their own conversation.** Only you decide. A branch asks you each decision on a card with
@@ -36,8 +36,9 @@ A project is its keeper conversation (conversation 1), its standing agents, and 
   `workspace submit`; the landing card carries its report. The lander is the final gate on main.
 - **Zoom out when you need to.** Read any conversation or sibling with codemode `ultimate.entries(id)` and
   `ultimate.search()`; commits name the conversation that made them (`Ultimate-Conversation` trailer).
-- **Talk across conversations without waking anyone.** `note` leaves context in another conversation for its next turn;
-  `notify` tells you when another conversation finishes.
+- **Talk across conversations without waking anyone.** `agent_message {to, text, wake: false}` leaves a note in another
+  conversation for its next turn. `messages` owns notes and `conversations` owns compaction (`compact` and the summary
+  hook); there is no `note` or `notify` tool.
 - **State divergence.** Reports and `workspace submit` say how the result differs from the task as given: new
   agreements, a different approach or changed scope. Say "None" when it matches.
 - **Conclude.** A branch that finishes without a landing calls `conclude {text, wake: true}` to wake its starter with
@@ -121,6 +122,8 @@ see [integration details](docs/worktrees.md#standing-permission-to-push-this-rep
   properties), imports end in `.ts`. An extension imports the core and other extensions by name
   (`@ultimate/ext/<name>/<file>`, `@ultimate/lib/<file>`, …; [import by name](docs/extensions/contracts.md#import-by-name)); a relative
   import stays inside its folder (`ultimate/no-relative-escape`).
+- Skills, agent definitions and prompt sections state a rule in generic terms and point to the project instructions, the
+  project's `AGENTS.md` or a user overlay. This repository's commands stay in this file.
 - Core server/web contracts live in `shared/protocol.ts`; extension-local types live with their extension.
 - Pin `@earendil-works/*` packages to exact versions; Pi Durable is experimental.
 - Tests live with what they test: one extension's in `extensions/<name>/test/` (browser-side ones in `test/web/`, spawned-process ones in `test/e2e/` there), and the core's (`server/`, `shared/`, `lib/`, `web/`, scripts, lint) plus those that exercise several extensions together in the top-level `test/`, which also keeps the shared helpers and fixtures (`test/helpers.ts`). `pnpm test extensions/<name>/` runs one extension's fast tests, `pnpm test:e2e extensions/<name>/` its e2e tests; without a path each runs everything. An extension's `test/` folder is not part of the extension: saving a file there reloads nothing, and its imports are free of the extension import rules (except that they use names, not relative paths, outside the folder) and stay out of `pnpm deps`.

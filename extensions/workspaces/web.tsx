@@ -13,9 +13,8 @@ import {
   useConversations,
   useTranscript,
 } from '@/sdk'
-import { BranchRow, LanderRow } from '@ultimate/ext/lineage/ui.tsx'
+import { BranchRow } from '@ultimate/ext/lineage/ui.tsx'
 import { useBranchRow } from './branch-row.tsx'
-import { useLanderRow } from './landed.tsx'
 import { useLandingMark } from './landing-mark.tsx'
 import { landerName } from './lander-name.ts'
 import { useWorkspaceIndex } from './data.tsx'
@@ -23,8 +22,10 @@ import { CommitCount, LandedAt, LandingCard, useGithubRepo } from './landing.tsx
 import { LanderLogEntry, LanderReport, WorkspaceCall } from './log.tsx'
 import { compareUrl } from '@ultimate/lib/compare.ts'
 import { AgentName } from '@ultimate/ext/messages/ui.tsx'
-import { ChildBadge, ChildResult } from '@ultimate/ext/subagents/ui.tsx'
-import { IsolateBadge, Landed } from './child.tsx'
+import { ChildBadge, ChildIsolated, ChildResult } from '@ultimate/ext/subagents/ui.tsx'
+import { IsolateBadge, IsolatedIcon, Landed } from './child.tsx'
+import { ConversationsListed } from '@ultimate/ext/conversations/ui.tsx'
+import { LanderSidebar, useLanderListed } from './sidebar.tsx'
 import { worktreeLabel } from './project-label.ts'
 import type { EntryRecord } from '@earendil-works/pi-durable'
 
@@ -173,14 +174,18 @@ function useChildResult({ action, output }: { action: string; output: string }) 
 
 export default defineWebExtension({
   composer: LanderComposer,
+  slots: {
+    'sidebar.header': [{ id: 'workspaces.lander', component: LanderSidebar }],
+  },
   provides: [
     provide(ChildBadge, (id: number) => <IsolateBadge childId={id} />),
+    provide(ChildIsolated, (id: number) => <IsolatedIcon childId={id} />),
     provide(ChildResult, useChildResult),
     provide(AgentName, useLanderName),
     provide(ProjectLabel, worktreeLabel),
     provide(LandingMark, useLandingMark),
-    provide(LanderRow, useLanderRow),
     provide(BranchRow, useBranchRow),
+    provide(ConversationsListed, useLanderListed),
   ],
   tools: { workspace: WorkspaceCall },
   entries: {

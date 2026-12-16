@@ -4,14 +4,14 @@ import { cn, formatAgo, ParkedRuns, Provided } from '@/sdk'
 import type { ConversationSummary } from '@/sdk'
 import { ConversationPhase, FeatureTag, SummaryHistory } from '@ultimate/ext/conversations/ui.tsx'
 import type { OverviewRow } from '@ultimate/ext/conversations/types.ts'
-import { conversationState, stateTone, stateWord } from '@ultimate/ext/messages/ui.tsx'
-import type { ConversationState } from '@ultimate/ext/messages/ui.tsx'
+import { conversationState, stateTone, stateWord } from '@ultimate/ext/conversations/ui.tsx'
+import type { ConversationState } from '@ultimate/ext/conversations/ui.tsx'
 import type { MessagesData } from '@ultimate/ext/messages/refs.ts'
 import { isUnseen, splitPinned } from './chats.ts'
 import { useChatRows } from './ordinary.tsx'
 import { ChatMenu, saveTitle } from './row.tsx'
 import { usePins, useShell } from './state.tsx'
-import { UnderRow } from './ui.tsx'
+import { UnderRow } from '@ultimate/ext/conversations/ui.tsx'
 
 /** A pinned row's state dot, drawn as the In flight branch row draws its own; `unseen` keeps a new answer amber. */
 const dots: Record<ConversationState | 'unseen', { className: string; status: string }> = {

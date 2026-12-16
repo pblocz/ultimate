@@ -1,20 +1,24 @@
 /**
- * The @ultimate row of the project tree: `supercoordinator` provides `lineage.ultimate-row`, the row shows @ultimate's
- * own state, and the lineage tree keeps the `sidebar.under-ultimate` rows under it, also without this provider.
+ * @ultimate's row of the sidebar header: the supercoordinator facet registers `supercoordinator.ultimate-row` in
+ * `sidebar.header`, claims its conversation in `conversations.listed`, and the row shows @ultimate's own state.
  */
 import { createElement as h } from 'react'
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { ConversationSummary } from '@ultimate/shared/protocol.ts'
+import { conversationState } from '@ultimate/lib/message-state.ts'
 
 const state = vi.hoisted(() => ({
-  coordinator: undefined as { name: string; id?: number } | undefined,
+  coordinator: undefined as { name?: string; id?: number } | undefined,
   overview: {} as Record<number, { runState?: string; feature?: string; activity?: string }>,
+  parked: undefined as ReadonlySet<number> | undefined,
+  talked: 0,
+  onOpen: undefined as (() => void) | undefined,
   conversations: [] as ConversationSummary[],
   docs: {} as Record<string, unknown>,
-  underRows: [] as ReactNode[],
-  ultimateRow: undefined as ReactNode,
+  shown: undefined as number | undefined,
+  underRows: [] as number[],
   sidebarState: {} as Record<string, unknown>,
   store: {
     view: undefined as { conversation: { id: number } } | undefined,
@@ -25,14 +29,6 @@ const state = vi.hoisted(() => ({
     showSurface: () => {},
     openPanel: () => {},
     focusComposer: () => {},
-    closePanel: () => {},
-    togglePanel: () => {},
-    toggleSidebar: () => {},
-    runCommand: () => {},
-    open: () => {},
-    close: () => {},
-    openPalette: () => {},
-    setTheme: () => {},
   },
   now: 1_000,
 }))
@@ -46,20 +42,8 @@ vi.mock('@/sdk', async () => {
   const format = await import('@/sdk/format')
   return {
     ...format,
-    AllProvided: ({
-      point,
-      children,
-    }: {
-      point?: Point
-      children: (values: readonly unknown[]) => ReactNode
-    }) =>
-      children(
-        point?.point === 'sidebar.unlisted'
-          ? [new Set()]
-          : point?.point === 'sidebar.under-ultimate'
-            ? state.underRows
-            : [],
-      ),
+    AllProvided: ({ children }: { children: (values: readonly unknown[]) => ReactNode }) =>
+      children([new Set(state.underRows)]),
     api: { action: async () => ({}) },
     cn: (...values: unknown[]) => values.filter(Boolean).join(' '),
     definePoint: (point: string) => ({ point }),
@@ -70,7 +54,7 @@ vi.mock('@/sdk', async () => {
     ParkedRuns: { point: 'ultimate.parked' },
     provide: (point: Point, use: unknown) => ({ point: point.point, use }),
     Provided: ({ point, children }: { point?: Point; children: (value: unknown) => ReactNode }) =>
-      children(point?.point === 'lineage.ultimate-row' ? state.ultimateRow : undefined),
+      children(point?.point === 'ultimate.parked' ? state.parked : undefined),
     Slot: () => null,
     useAction: () => ({ data: undefined }),
     useConversation: () => undefined,
@@ -91,7 +75,7 @@ vi.mock('@/sdk', async () => {
     useSystem: () => undefined,
     useTasks: () => undefined,
     useUiState: (_key: string, initial: unknown) => [initial, () => {}],
-    useUltimate: () => state.actions,
+    useUltimate: () => ({ ...state.actions, surface: 'agent' }),
     useViewport: () => 'desktop',
     WaitingQuestions: { point: 'ultimate.waitingQuestions' },
   }
@@ -116,52 +100,113 @@ vi.mock('@/components/ui/dropdown-menu', () => ({
   DropdownMenuTrigger: pass,
 }))
 vi.mock('@ultimate/ext/conversations/ui.tsx', () => ({
-  AgentMark: () => null,
-  AgentTitle: () => null,
-  ConcludeAction: { extension: 'conversations', name: 'conclude' },
-  ConversationPhase: { point: 'conversations.phase' },
-  FeatureTag: () => null,
-  RenameAction: { extension: 'conversations', name: 'rename' },
-  ResumeAction: { extension: 'conversations', name: 'resume' },
-  SummaryHistory: pass,
-  hiddenConversationIds: () => new Set(),
-  useAgentTitle: (name: string) => ({ title: name, brand: name === 'ultimate' }),
-  useOverview: () => state.overview,
+  ConversationsListed: { point: 'conversations.listed' },
+  UnderRow: ({ id }: { id: number }) => h('div', { 'data-under-row': id }),
+  topOf: (id: number | undefined, conversations: ConversationSummary[]) => {
+    let current = conversations.find((item) => item.id === id)
+    while (current?.parentConversationId !== undefined)
+      current = conversations.find((item) => item.id === current!.parentConversationId)
+    return current
+  },
+  useLiveConversations: () => {
+    const conversations = state.conversations.map((item) => ({ ...item }))
+    const working = new Map<number, 'self' | 'subagents'>()
+    for (const conversation of conversations) {
+      if (!conversation.busy) continue
+      let top = conversation
+      while (top.parentConversationId !== undefined)
+        top = conversations.find((item) => item.id === top.parentConversationId) ?? top
+      working.set(top.id, top.id === conversation.id ? 'self' : 'subagents')
+    }
+    return { conversations, overview: state.overview, working }
+  },
+  useShownId: () => state.store.view?.conversation.id ?? state.store.requested ?? state.shown,
 }))
-vi.mock('@ultimate/ext/messages/ui.tsx', async () => {
-  const data = await import('@ultimate/ext/messages/data.tsx')
-  return {
-    MessagesDoc: { kind: 'messages' },
-    StateMark: () => null,
-    conversationState: data.conversationState,
-    emptyMessages: data.emptyMessages,
-    isSettledState: () => false,
-    settledState: {},
-    stateTone: data.stateTone,
-    stateWord: data.stateWord,
-    waitingOnUser: data.waitingOnUser,
-  }
-})
 vi.mock('@ultimate/ext/subagents/ui.tsx', () => ({
   OpenCoordinatorAction: { extension: 'subagents', name: 'openCoordinator' },
-  RunName: () => null,
-  StandingDoc: { kind: 'subagents.standing' },
-  talkToCoordinator: async () => undefined,
+  SubagentFold: ({ conversation }: { conversation: number }) =>
+    h('div', { 'data-subagent-fold': conversation }),
+  StandingPhase: () => h('span', null, 'working'),
+  StandingState: ({ id, state: status }: { id?: number; state: string }) =>
+    h(
+      'span',
+      null,
+      status === 'working' && id !== undefined
+        ? 'working'
+        : status === 'waits'
+          ? 'waits on you'
+          : status,
+    ),
+  standingPresence: (status: string, busy: boolean) =>
+    status === 'working' || (busy && status === 'waits')
+      ? 'working'
+      : status === 'waits'
+        ? 'waiting'
+        : 'idle',
+  StandingRow: ({
+    conversation,
+    name,
+    shown,
+    onOpen,
+    presence,
+    children,
+  }: {
+    conversation?: { id?: number }
+    name: string
+    shown: boolean
+    onOpen: () => void
+    presence: string
+    children?: ReactNode
+  }) => {
+    state.onOpen = onOpen
+    return h(
+      'div',
+      {
+        'data-conversation': conversation?.id,
+        'data-presence': presence,
+        'data-selected': shown || undefined,
+        'data-standing': name,
+      },
+      children,
+    )
+  },
+  standingStateOf: (
+    ultimateId: number | undefined,
+    runStates: Record<number, { runState?: string }>,
+    parked: ReadonlySet<number>,
+    log: {
+      messages: readonly {
+        from: number | 'user' | 'remote'
+        to: number | 'user' | 'remote'
+        reply: boolean
+        state: string
+      }[]
+    },
+  ) => {
+    if (!log || !Array.isArray(log.messages)) throw new Error('missing log')
+    return (conversation: { id: number } | undefined, busy: boolean) =>
+      conversation === undefined
+        ? 'idle'
+        : conversationState(
+            {
+              id: conversation.id,
+              kind: conversation.id === ultimateId ? 'primary' : 'other',
+              runState: runStates[conversation.id]?.runState as never,
+              busy,
+              parked: parked.has(conversation.id),
+              primary: ultimateId,
+            },
+            log,
+          )
+  },
+  talkToCoordinator: async () => {
+    state.talked += 1
+  },
   useCoordinator: () => state.coordinator,
 }))
-vi.mock('@ultimate/ext/sidebar/ui.tsx', () => ({
-  UnderRow: () => null,
-  UnderUltimate: { point: 'sidebar.under-ultimate' },
-  Unlisted: { point: 'sidebar.unlisted' },
-  useShell: () => state.actions,
-  useSidebarState: (key: string, initial: unknown) => [
-    Object.hasOwn(state.sidebarState, key) ? state.sidebarState[key] : initial,
-    () => {},
-  ],
-}))
 
-import { Conversations } from '@ultimate/ext/lineage/sidebar.tsx'
-import { useUltimateRow } from '../../ultimate-row.tsx'
+import facet from '../../web.tsx'
+import { UltimateSidebarRow, useUltimateListed } from '../../ultimate-row.tsx'
 
 const conversation = (extra: Partial<ConversationSummary> = {}): ConversationSummary => ({
   id: 1,
@@ -179,72 +224,112 @@ const card = (from: number) => ({
   reply: true,
   state: 'delivered',
 })
-/** The row the provider returns for `input`, rendered as the sidebar renders it. */
-function row(input: Parameters<typeof useUltimateRow>[0]) {
-  function Probe() {
-    return useUltimateRow(input)
-  }
-  return renderToStaticMarkup(h(Probe))
-}
+const render = () => renderToStaticMarkup(h(UltimateSidebarRow))
 
 beforeEach(() => {
   state.coordinator = { name: 'ultimate', id: 1 }
   state.overview = {}
   state.conversations = []
   state.docs = {}
+  state.shown = undefined
   state.underRows = []
-  state.ultimateRow = undefined
   state.sidebarState = {}
   state.store = { view: undefined, requested: undefined }
   state.now = 1_000
+  state.parked = undefined
+  state.talked = 0
+  state.onOpen = undefined
 })
 
-it('provides lineage.ultimate-row from the supercoordinator facet', async () => {
-  const facet = (await import('../../web.tsx')).default as unknown as {
-    provides: { point: string; use: unknown }[]
+it('registers supercoordinator.ultimate-row in sidebar.header and claims its conversation for conversations.listed', () => {
+  expect(facet.slots?.['sidebar.header']).toEqual([
+    { id: 'supercoordinator.ultimate-row', component: UltimateSidebarRow },
+  ])
+  const point = facet.provides?.find((item) => item.point === 'ultimate.waitingQuestions') // sanity
+  expect(point).toBeDefined()
+  expect(facet.provides?.map((item) => item.point)).toContain('conversations.listed')
+  const removed = [
+    'sidebar.top',
+    'sidebar.unlisted',
+    'sidebar.under-source',
+    'sidebar.under-ultimate',
+    'lineage.ultimate-row',
+    'lineage.lander-row',
+  ]
+  for (const name of removed) {
+    expect(Object.keys(facet.slots ?? {})).not.toContain(name)
+    expect(facet.provides?.map((item) => item.point)).not.toContain(name)
   }
-  expect(facet.provides.find((entry) => entry.point === 'lineage.ultimate-row')?.use).toBe(
-    useUltimateRow,
-  )
+})
+
+it('claims the coordinator conversation through conversations.listed', () => {
+  function Probe() {
+    return h('span', { 'data-listed': [...useUltimateListed()].join(',') })
+  }
+  expect(renderToStaticMarkup(h(Probe))).toContain('data-listed="1"')
+  state.coordinator = undefined
+  expect(renderToStaticMarkup(h(Probe))).toContain('data-listed=""')
 })
 
 it('shows @ultimate working, idle or waits on you only for its own open card, and idles with no conversation', () => {
   // A card another conversation asked does not make @ultimate wait.
-  state.docs.messages = { messages: [card(5)], next: 2 }
-  expect(
-    row({ conversation: conversation(), busy: true, parked: false, shown: false, now: 1000 }),
-  ).toContain('working')
+  state.conversations = [conversation({ busy: true })]
+  state.docs.board = { messages: [card(5)], next: 2 }
+  const busy = render()
+  expect(busy).toContain('working')
+  expect(busy).toContain('data-conversation="1"')
   // Its own open card outranks its work.
-  state.docs.messages = { messages: [card(1)], next: 2 }
-  expect(
-    row({ conversation: conversation(), busy: true, parked: false, shown: false, now: 1000 }),
-  ).toContain('waits on you')
-  state.docs.messages = { messages: [], next: 1 }
-  expect(
-    row({ conversation: conversation(), busy: false, parked: false, shown: false, now: 1000 }),
-  ).toContain('>idle<')
-  const noConversation = row({ busy: true, parked: false, shown: false, now: 1000 })
+  state.conversations = [conversation({ busy: true, inputAt: 1 })]
+  state.docs.board = { messages: [card(1)], next: 2 }
+  expect(render()).toContain('waits on you')
+  state.docs.board = { messages: [], next: 1 }
+  state.conversations = [conversation()]
+  expect(render()).toContain('>idle<')
+  state.conversations = []
+  const noConversation = render()
   expect(noConversation).toContain('>idle<')
   expect(noConversation).not.toContain('data-conversation')
+  // Without a coordinator there is no @ultimate row.
+  state.coordinator = undefined
+  expect(render()).toBe('')
 })
 
-it('draws sidebar.under-ultimate rows under the @ultimate row, also with no supercoordinator provider', () => {
-  const inbox = h('span', { 'data-inbox': 2, key: 'inbox' }, 'Inbox 2')
-  state.underRows = [inbox]
+it('draws the subagent fold and the conversations.under-row rows under the @ultimate row', () => {
   state.conversations = [conversation()]
-  state.docs['subagents.standing'] = { ultimate: 1 }
-  state.ultimateRow = h('div', { 'data-ultimate-row': true, key: 'ultimate' }, '@ultimate')
-  const withProvider = renderToStaticMarkup(h(Conversations))
-  expect(withProvider).toContain('data-ultimate-row')
-  expect(withProvider).toContain('data-inbox="2"')
-  expect(withProvider.indexOf('data-ultimate-row')).toBeLessThan(withProvider.indexOf('data-inbox'))
+  state.docs.board = { messages: [], next: 1 }
+  state.store = { view: { conversation: { id: 1 } }, requested: 1 }
+  const html = render()
+  expect(html).toContain('data-subagent-fold="1"')
+  expect(html).toContain('data-under-row="1"')
+  expect(html.indexOf('data-standing="ultimate"')).toBeLessThan(
+    html.indexOf('data-subagent-fold="1"'),
+  )
+})
 
-  state.coordinator = undefined
-  state.ultimateRow = undefined
-  state.conversations = []
-  state.docs = {}
-  const withoutProvider = renderToStaticMarkup(h(Conversations))
-  expect(withoutProvider).toContain('data-inbox="2"')
-  expect(withoutProvider).not.toContain('data-ultimate-row')
-  expect(withoutProvider).not.toContain('data-standing="ultimate"')
+it('shows the paused state, the latest age, the selected row, the fallback name and opens the coordinator', () => {
+  state.now = 1_000_000
+  state.coordinator = { id: 1 }
+  state.conversations = [conversation({ inputAt: 500_000, answerAt: 900_000 })]
+  state.parked = new Set([1])
+  state.docs.board = { messages: [], next: 1 }
+  state.docs['subagents.coordinator'] = undefined
+  state.store = { view: { conversation: { id: 1 } }, requested: 1 }
+  const html = render()
+  expect(html).toContain('data-standing="ultimate"')
+  expect(html).toContain('data-selected="true"')
+  expect(html).toContain('data-presence="idle"')
+  expect(html).toContain('>paused<')
+  expect(html).toContain('ml-auto shrink-0 text-muted-foreground/80')
+  expect(html).toContain('>1m<')
+  state.onOpen!()
+  expect(state.talked).toBe(1)
+  state.conversations = [conversation({ inputAt: 900_000, answerAt: 500_000 })]
+  expect(render()).toContain('>1m<')
+
+  state.parked = undefined
+  state.conversations = [conversation()]
+  state.store = { view: undefined, requested: undefined }
+  const plain = render()
+  expect(plain).not.toContain('data-selected')
+  expect(plain).not.toContain('ml-auto shrink-0 text-muted-foreground/80')
 })

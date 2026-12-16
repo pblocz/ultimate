@@ -103,7 +103,7 @@ provider that throws is left out behind its inline error card.
 
 ## Elsewhere
 
-- **Sidebar**: a row under @ultimate's (`sidebar.under-ultimate`), amber `Inbox · N · oldest 2h` while any row waits,
+- **Sidebar**: the `inbox.row` contribution to `sidebar.header`, a row under @ultimate's, amber `Inbox · N · oldest 2h` while any row waits,
   a quiet `Inbox` at zero; a click opens the surface. `N` counts the questions, the notices, the failed runs and every
   provided row. @ultimate's own row says `waits on you` only for a card it asked itself.
 - ⌘K **Open Inbox**, and **Show open questions** for the questions view.
