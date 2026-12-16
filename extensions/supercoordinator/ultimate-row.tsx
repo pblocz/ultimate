@@ -1,33 +1,28 @@
 /** @ultimate's row in the sidebar header. */
-import { useMemo } from 'react'
-import { cn, formatAgo, ParkedRuns, Provided, useDocOf, useNow, useUltimate } from '@/sdk'
+import { formatAgo, ParkedRuns, Provided, useDocOf, useNow, useUltimate } from '@/sdk'
 import {
   topOf,
   UnderRow,
   useLiveConversations,
   useShownId,
 } from '@ultimate/ext/conversations/ui.tsx'
-import { stateTone, stateWord } from '@ultimate/lib/message-state.ts'
+import { ConversationLogDoc, emptyConversationLog } from '@ultimate/lib/message-state.ts'
 import {
-  ConversationLogDoc,
-  emptyConversationLog,
-} from '@ultimate/lib/message-state.ts'
-import {
-  StandingPhase,
   StandingRow,
+  StandingState,
+  standingPresence,
   standingStateOf,
   SubagentFold,
   talkToCoordinator,
   useCoordinator,
 } from '@ultimate/ext/subagents/ui.tsx'
-import type { Presence } from '@ultimate/ext/conversations/ui.tsx'
 
 const none: ReadonlySet<number> = new Set()
 
 /** The conversation this row claims. */
 export function useUltimateListed(): ReadonlySet<number> {
   const id = useCoordinator()?.id
-  return useMemo(() => new Set(id === undefined ? [] : [id]), [id])
+  return new Set(id === undefined ? [] : [id])
 }
 
 /** @ultimate's row in the sidebar header, with its subagent fold and the rows under it. */
@@ -55,12 +50,7 @@ function UltimateRowBody({ parked }: { parked: ReadonlySet<number> }) {
   const parkedSet: ReadonlySet<number> =
     conversation && parked.has(conversation.id) ? new Set([conversation.id]) : none
   const state = standingStateOf(coordinator.id, overview, parkedSet, log)(conversation, busy)
-  const presence: Presence =
-    state === 'working' || (busy && state === 'waits')
-      ? 'working'
-      : state === 'waits'
-        ? 'waiting'
-        : 'idle'
+  const presence = standingPresence(state, busy)
   const latest = Math.max(conversation?.inputAt ?? 0, conversation?.answerAt ?? 0)
   const name = coordinator.name ?? 'ultimate'
   return (
@@ -72,12 +62,7 @@ function UltimateRowBody({ parked }: { parked: ReadonlySet<number> }) {
         presence={presence}
         onOpen={() => void talkToCoordinator(actions)}
       >
-        {state === 'working' && conversation ? (
-          <StandingPhase id={conversation.id} />
-        ) : (
-          // No count: the Inbox row under it carries how many wait on the user.
-          <span className={cn('shrink-0', stateTone[state])}>{stateWord(state)}</span>
-        )}
+        <StandingState id={conversation?.id} state={state} />
         {latest > 0 && (
           <span
             className="ml-auto shrink-0 text-muted-foreground/80"

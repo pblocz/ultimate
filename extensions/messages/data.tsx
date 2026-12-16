@@ -3,8 +3,6 @@ import { isOpen, isOwed, openQuestion } from '@ultimate/lib/message-state.ts'
 import type { MessagesData, Message, Remote } from './refs.ts'
 
 export { isOpen, isOwed, openQuestion }
-export { conversationState, stateTone, stateWord } from '@ultimate/lib/message-state.ts'
-export type { ConversationState } from '@ultimate/lib/message-state.ts'
 
 /** How another project's Ultimate is named; the server says the same in its model text. */
 export const remoteLabel = (remote: Pick<Remote, 'project' | 'machine'>) =>
@@ -18,7 +16,6 @@ export function answeredMessages(messages: Message[], conversation: number, entr
 export const emptyMessages: MessagesData = { messages: [], next: 1 }
 /** What waits on the user: each question to the user they have neither answered nor dismissed. */
 export const waitingOnUser = (log: MessagesData) => log.messages.filter(openQuestion).length
-
 
 /**
  * The active coordinator's conversation, which uses compact mode with the user. It is read from the standing index and

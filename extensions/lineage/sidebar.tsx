@@ -6,17 +6,8 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import {
-  AllProvided,
-  api,
-  errorMessage,
-  ParkedRuns,
-  Provided,
-  useDocOf,
-  useNow,
-} from '@/sdk'
+import { AllProvided, api, errorMessage, ParkedRuns, Provided, useDocOf, useNow } from '@/sdk'
 import type { ConversationSummary } from '@/sdk'
-import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import {
   byInput,
   ConcludeAction,
@@ -36,6 +27,7 @@ import { SubagentFold, SubagentLines, useCoordinator } from '@ultimate/ext/subag
 import { InFlight } from './root.tsx'
 import type { Flight } from './root.tsx'
 import { Row } from './rows.tsx'
+import { topLevelRows } from './listed.ts'
 import { BranchRow } from './ui.tsx'
 import type { BranchRowInput, BranchRowService } from './ui.tsx'
 import { ChevronRightIcon } from 'lucide-react'
@@ -115,16 +107,11 @@ function useLineageBase(parked: ReadonlySet<number>, claimed: ReadonlySet<number
   const [concludedIds] = useSidebarState<number[]>('concluded', [])
   const [seen] = useSidebarState<Record<string, number>>('seen', {})
   const hiddenIds = hiddenConversationIds(conversations, concludedIds)
-  const topLevel = conversations.filter(
-    (conversation) =>
-      conversation.parentConversationId === undefined &&
-      conversation.id !== ROOT_CONVERSATION_ID &&
-      !claimed.has(conversation.id),
-  )
-  const listable = topLevel.filter((conversation) => !hiddenIds.has(conversation.id)).toSorted(byInput)
-  const hidden = topLevel
-    .filter((conversation) => hiddenIds.has(conversation.id))
+  const topLevel = topLevelRows(conversations, claimed)
+  const listable = topLevel
+    .filter((conversation) => !hiddenIds.has(conversation.id))
     .toSorted(byInput)
+  const hidden = topLevel.filter((conversation) => hiddenIds.has(conversation.id)).toSorted(byInput)
   const branchesBySource = new Map<number, ConversationSummary[]>()
   for (const conversation of topLevel.toSorted(byInput)) {
     if (!conversation.branchOf) continue
@@ -174,9 +161,7 @@ export function InFlightContribution() {
     <Provided input={null} point={ParkedRuns}>
       {(parked) => (
         <AllProvided input={null} point={ConversationsListed}>
-          {(sets) => (
-            <InFlightBody claimed={claimedIds(sets)} parked={parked ?? none} />
-          )}
+          {(sets) => <InFlightBody claimed={claimedIds(sets)} parked={parked ?? none} />}
         </AllProvided>
       )}
     </Provided>
@@ -331,8 +316,7 @@ function HistoryRows({
   }
   const rowTree = (conversation: ConversationSummary, concluded: boolean) => {
     const ownBranches = (base.branchesBySource.get(conversation.id) ?? []).filter(
-      (child) =>
-        base.hiddenIds.has(child.id) === concluded && !listedIds.has(child.id),
+      (child) => base.hiddenIds.has(child.id) === concluded && !listedIds.has(child.id),
     )
     return (
       <div key={conversation.id}>

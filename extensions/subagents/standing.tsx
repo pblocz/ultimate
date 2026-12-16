@@ -1,43 +1,26 @@
 /** The standing agents group of the sidebar header, and the conversations it claims. */
 import { useMemo } from 'react'
-import {
-  cn,
-  formatAgo,
-  ParkedRuns,
-  Provided,
-  useConversations,
-  useDocOf,
-  useNow,
-} from '@/sdk'
+import { formatAgo, ParkedRuns, Provided, useConversations, useDocOf, useNow } from '@/sdk'
 import type { ConversationSummary } from '@/sdk'
 import {
-  stateTone,
-  stateWord,
   topOf,
   UnderRow,
   useLiveConversations,
   useShownId,
 } from '@ultimate/ext/conversations/ui.tsx'
-import type { Presence } from '@ultimate/ext/conversations/ui.tsx'
-import {
-  ConversationLogDoc,
-  emptyConversationLog,
-} from '@ultimate/lib/message-state.ts'
-import type { ConversationState } from '@ultimate/lib/message-state.ts'
+import { ConversationLogDoc, emptyConversationLog } from '@ultimate/lib/message-state.ts'
 import { useCoordinator } from './coordinator.tsx'
 import { StandingDoc } from './refs.ts'
-import { StandingPhase, StandingRow, standingStateOf, useRowShell } from './rows.tsx'
+import {
+  StandingRow,
+  StandingState,
+  standingPresence,
+  standingStateOf,
+  useRowShell,
+} from './rows.tsx'
 import { SubagentFold } from './rows.tsx'
 
 const none: ReadonlySet<number> = new Set()
-
-/** A standing row's generic mark: pulsing brand while it works or is busy while it waits on you, amber while it waits. */
-const standingPresence = (state: ConversationState, busy: boolean): Presence =>
-  state === 'working' || (busy && state === 'waits')
-    ? 'working'
-    : state === 'waits'
-      ? 'waiting'
-      : 'idle'
 
 /** The standing agents the sidebar lists: top-level agents in the standing index, without the coordinator. */
 export function standingAgents(
@@ -142,12 +125,7 @@ function StandingAgentItem({
         presence={standingPresence(state, working)}
         shown={shown}
       >
-        {state === 'working' ? (
-          <StandingPhase id={conversation.id} />
-        ) : (
-          // No count: the Inbox row under it carries how many wait on the user.
-          <span className={cn('shrink-0', stateTone[state])}>{stateWord(state)}</span>
-        )}
+        <StandingState id={conversation.id} state={state} />
         {latest > 0 && (
           <span
             className="ml-auto shrink-0 text-muted-foreground/80"

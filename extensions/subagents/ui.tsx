@@ -26,6 +26,8 @@ export {
   CompactMenu,
   StandingPhase,
   StandingRow,
+  StandingState,
+  standingPresence,
   standingStateOf,
   SubagentFold,
   SubagentLine,

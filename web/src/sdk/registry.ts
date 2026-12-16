@@ -333,47 +333,43 @@ function normalize(value: Contribution | readonly Contribution[] | undefined) {
   )
 }
 
+/** Compare two numbers for an ascending sort. */
+export const compareNumbers = (a: number, b: number) => (a < b ? -1 : a > b ? 1 : 0)
+
 /**
- * Components for a slot. Without `layout`, by `order`, then discovery order, then position. With `layout`, entries
- * mapped by id come first in their layout priority, then unmapped entries after them in their own `order`.
+ * Components for a slot. Without `layout`, by `order`, keeping discovery order for ties. With `layout`, entries mapped
+ * by id come first in their layout priority, then unmapped entries after them in their own `order`.
  */
 export function slotItems(
   records: readonly ExtensionRecord[],
   slot: SlotName,
   layout?: Readonly<Record<string, number>>,
 ): SlotItem[] {
-  const items = records
-    .flatMap(({ name, extension, version }) =>
-      normalize(extension?.slots?.[slot]).map((item, index) => ({
-        key: `${name}:${item.id ?? index}`,
-        extension: name,
-        version,
-        ...(item.id === undefined ? {} : { id: item.id }),
-        component: item.component,
-        order: item.order ?? 0,
-        phone: item.phone ?? false,
-      })),
-    )
-    .map((item, position) => ({ item, position }))
+  const items = records.flatMap(({ name, extension, version }) =>
+    normalize(extension?.slots?.[slot]).map((item, index) => ({
+      key: `${name}:${item.id ?? index}`,
+      extension: name,
+      version,
+      ...(item.id === undefined ? {} : { id: item.id }),
+      component: item.component,
+      order: item.order ?? 0,
+      phone: item.phone ?? false,
+    })),
+  )
   if (!layout) {
     return items
-      .toSorted((a, b) => a.item.order - b.item.order || a.position - b.position)
-      .map(({ item: { order: _order, ...item } }) => item)
+      .toSorted((a, b) => compareNumbers(a.order, b.order))
+      .map(({ order: _order, ...item }) => item)
   }
-  const priority = (item: SlotItem) =>
-    item.id === undefined ? undefined : layout[item.id]
+  const priority = (item: SlotItem) => (item.id === undefined ? undefined : layout[item.id])
+  const byOrder = (a: { order: number }, b: { order: number }) => compareNumbers(a.order, b.order)
   const mapped = items
-    .filter(({ item }) => priority(item) !== undefined)
+    .filter((item) => priority(item) !== undefined)
     .toSorted(
-      (a, b) =>
-        (priority(a.item) as number) - (priority(b.item) as number) ||
-        a.item.order - b.item.order ||
-        a.position - b.position,
+      (a, b) => compareNumbers(priority(a) as number, priority(b) as number) || byOrder(a, b),
     )
-  const free = items
-    .filter(({ item }) => priority(item) === undefined)
-    .toSorted((a, b) => a.item.order - b.item.order || a.position - b.position)
-  return [...mapped, ...free].map(({ item: { order: _order, ...item } }) => item)
+  const free = items.filter((item) => priority(item) === undefined).toSorted(byOrder)
+  return [...mapped, ...free].map(({ order: _order, ...item }) => item)
 }
 
 /** Every facet that provides `point`, in discovery order: for points that combine their providers' values. */

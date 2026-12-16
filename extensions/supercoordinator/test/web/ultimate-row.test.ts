@@ -10,8 +10,11 @@ import type { ConversationSummary } from '@ultimate/shared/protocol.ts'
 import { conversationState } from '@ultimate/lib/message-state.ts'
 
 const state = vi.hoisted(() => ({
-  coordinator: undefined as { name: string; id?: number } | undefined,
+  coordinator: undefined as { name?: string; id?: number } | undefined,
   overview: {} as Record<number, { runState?: string; feature?: string; activity?: string }>,
+  parked: undefined as ReadonlySet<number> | undefined,
+  talked: 0,
+  onOpen: undefined as (() => void) | undefined,
   conversations: [] as ConversationSummary[],
   docs: {} as Record<string, unknown>,
   shown: undefined as number | undefined,
@@ -50,8 +53,8 @@ vi.mock('@/sdk', async () => {
     insertIntoComposer: () => {},
     ParkedRuns: { point: 'ultimate.parked' },
     provide: (point: Point, use: unknown) => ({ point: point.point, use }),
-    Provided: ({ children }: { point?: Point; children: (value: unknown) => ReactNode }) =>
-      children(undefined),
+    Provided: ({ point, children }: { point?: Point; children: (value: unknown) => ReactNode }) =>
+      children(point?.point === 'ultimate.parked' ? state.parked : undefined),
     Slot: () => null,
     useAction: () => ({ data: undefined }),
     useConversation: () => undefined,
@@ -117,41 +120,71 @@ vi.mock('@ultimate/ext/conversations/ui.tsx', () => ({
     }
     return { conversations, overview: state.overview, working }
   },
-  useShownId: () => (state.store.view?.conversation.id ?? state.store.requested) ?? state.shown,
+  useShownId: () => state.store.view?.conversation.id ?? state.store.requested ?? state.shown,
 }))
 vi.mock('@ultimate/ext/subagents/ui.tsx', () => ({
   OpenCoordinatorAction: { extension: 'subagents', name: 'openCoordinator' },
   SubagentFold: ({ conversation }: { conversation: number }) =>
     h('div', { 'data-subagent-fold': conversation }),
   StandingPhase: () => h('span', null, 'working'),
+  StandingState: ({ id, state: status }: { id?: number; state: string }) =>
+    h(
+      'span',
+      null,
+      status === 'working' && id !== undefined
+        ? 'working'
+        : status === 'waits'
+          ? 'waits on you'
+          : status,
+    ),
+  standingPresence: (status: string, busy: boolean) =>
+    status === 'working' || (busy && status === 'waits')
+      ? 'working'
+      : status === 'waits'
+        ? 'waiting'
+        : 'idle',
   StandingRow: ({
     conversation,
     name,
     shown,
+    onOpen,
+    presence,
     children,
   }: {
     conversation?: { id?: number }
     name: string
     shown: boolean
+    onOpen: () => void
+    presence: string
     children?: ReactNode
-  }) =>
-    h(
+  }) => {
+    state.onOpen = onOpen
+    return h(
       'div',
       {
         'data-conversation': conversation?.id,
+        'data-presence': presence,
         'data-selected': shown || undefined,
         'data-standing': name,
       },
       children,
-    ),
-  standingStateOf:
-    (
-      ultimateId: number | undefined,
-      runStates: Record<number, { runState?: string }>,
-      parked: ReadonlySet<number>,
-      log: { messages: readonly { from: number | 'user' | 'remote'; to: number | 'user' | 'remote'; reply: boolean; state: string }[] },
-    ) =>
-    (conversation: { id: number } | undefined, busy: boolean) =>
+    )
+  },
+  standingStateOf: (
+    ultimateId: number | undefined,
+    runStates: Record<number, { runState?: string }>,
+    parked: ReadonlySet<number>,
+    log: {
+      messages: readonly {
+        from: number | 'user' | 'remote'
+        to: number | 'user' | 'remote'
+        reply: boolean
+        state: string
+      }[]
+    },
+  ) => {
+    if (!log || !Array.isArray(log.messages)) throw new Error('missing log')
+    return (conversation: { id: number } | undefined, busy: boolean) =>
       conversation === undefined
         ? 'idle'
         : conversationState(
@@ -164,8 +197,11 @@ vi.mock('@ultimate/ext/subagents/ui.tsx', () => ({
               primary: ultimateId,
             },
             log,
-          ),
-  talkToCoordinator: async () => undefined,
+          )
+  },
+  talkToCoordinator: async () => {
+    state.talked += 1
+  },
   useCoordinator: () => state.coordinator,
 }))
 
@@ -200,6 +236,9 @@ beforeEach(() => {
   state.sidebarState = {}
   state.store = { view: undefined, requested: undefined }
   state.now = 1_000
+  state.parked = undefined
+  state.talked = 0
+  state.onOpen = undefined
 })
 
 it('registers supercoordinator.ultimate-row in sidebar.header and claims its conversation for conversations.listed', () => {
@@ -236,7 +275,9 @@ it('shows @ultimate working, idle or waits on you only for its own open card, an
   // A card another conversation asked does not make @ultimate wait.
   state.conversations = [conversation({ busy: true })]
   state.docs.board = { messages: [card(5)], next: 2 }
-  expect(render()).toContain('working')
+  const busy = render()
+  expect(busy).toContain('working')
+  expect(busy).toContain('data-conversation="1"')
   // Its own open card outranks its work.
   state.conversations = [conversation({ busy: true, inputAt: 1 })]
   state.docs.board = { messages: [card(1)], next: 2 }
@@ -263,4 +304,32 @@ it('draws the subagent fold and the conversations.under-row rows under the @ulti
   expect(html.indexOf('data-standing="ultimate"')).toBeLessThan(
     html.indexOf('data-subagent-fold="1"'),
   )
+})
+
+it('shows the paused state, the latest age, the selected row, the fallback name and opens the coordinator', () => {
+  state.now = 1_000_000
+  state.coordinator = { id: 1 }
+  state.conversations = [conversation({ inputAt: 500_000, answerAt: 900_000 })]
+  state.parked = new Set([1])
+  state.docs.board = { messages: [], next: 1 }
+  state.docs['subagents.coordinator'] = undefined
+  state.store = { view: { conversation: { id: 1 } }, requested: 1 }
+  const html = render()
+  expect(html).toContain('data-standing="ultimate"')
+  expect(html).toContain('data-selected="true"')
+  expect(html).toContain('data-presence="idle"')
+  expect(html).toContain('>paused<')
+  expect(html).toContain('ml-auto shrink-0 text-muted-foreground/80')
+  expect(html).toContain('>1m<')
+  state.onOpen!()
+  expect(state.talked).toBe(1)
+  state.conversations = [conversation({ inputAt: 900_000, answerAt: 500_000 })]
+  expect(render()).toContain('>1m<')
+
+  state.parked = undefined
+  state.conversations = [conversation()]
+  state.store = { view: undefined, requested: undefined }
+  const plain = render()
+  expect(plain).not.toContain('data-selected')
+  expect(plain).not.toContain('ml-auto shrink-0 text-muted-foreground/80')
 })

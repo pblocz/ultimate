@@ -19,14 +19,26 @@ const state = vi.hoisted(() => ({
     requested: undefined as number | undefined,
   },
   actions: {
-    switchConversation: () => {},
+    switchConversation: (id: number) => {
+      state.switched.push(id)
+    },
     showSurface: () => {},
     surface: 'agent',
   },
+  switched: [] as number[],
+  actionCalls: [] as { extension?: string; name?: string; args?: unknown }[],
+  actionFail: false,
+  menuItems: [] as { children?: ReactNode; onSelect?: () => void }[],
+  buttons: [] as { children?: ReactNode; onClick?: () => unknown; disabled?: boolean }[],
+  dialogOnOpenChange: [] as ((open: boolean) => void)[],
+  actionGate: undefined as Promise<void> | undefined,
+  resolveAction: undefined as (() => void) | undefined,
   toggles: [] as ((open: boolean) => void)[],
   slots: new Map<string, unknown>(),
   branchOpen: true,
   branchEnabled: true,
+  branchPending: [] as { id: number; uncommitted: number; unlanded: number }[],
+  boardDoc: { messages: [] } as { messages: unknown[] } | undefined,
 }))
 
 type Point = { point: string }
@@ -74,7 +86,15 @@ vi.mock('@/sdk', async () => {
       point?: Point
       children: (values: readonly unknown[]) => ReactNode
     }) => children(point?.point === 'conversations.listed' ? state.claimedSets : []),
-    api: { action: async () => ({}), compact: async () => ({}) },
+    api: {
+      action: async (ref: { extension?: string; name?: string }, args?: unknown) => {
+        state.actionCalls.push({ ...ref, args })
+        if (state.actionGate) await state.actionGate
+        if (state.actionFail) throw new Error('action failed')
+        return {}
+      },
+      compact: async () => ({}),
+    },
     cn: (...values: unknown[]) => values.filter(Boolean).join(' '),
     definePoint: (point: string) => ({ point }),
     errorMessage: String,
@@ -97,7 +117,7 @@ vi.mock('@/sdk', async () => {
           open: () => state.branchOpen,
           work: () => undefined,
           menu: () => undefined,
-          pending: async () => [],
+          pending: async () => state.branchPending,
         }
         void input
         return children(service)
@@ -113,7 +133,7 @@ vi.mock('@/sdk', async () => {
       ref.kind === 'ultimate.conversation-overview'
         ? { conversations: state.overview }
         : ref.kind === 'board'
-          ? { messages: [] }
+          ? state.boardDoc
           : ref.kind === 'subagents.standing'
             ? {}
             : undefined,
@@ -128,7 +148,25 @@ vi.mock('@/sdk', async () => {
   }
 })
 vi.mock('@/sdk/client', () => ({ store: { notify: () => {} } }))
-vi.mock('@/components/ui/button', () => ({ Button: pass }))
+vi.mock('@/components/ui/tooltip', () => ({
+  Tooltip: pass,
+  TooltipContent: pass,
+  TooltipTrigger: pass,
+}))
+vi.mock('@/components/ui/button', () => ({
+  Button: ({
+    children,
+    onClick,
+    disabled,
+  }: {
+    children?: ReactNode
+    onClick?: () => unknown
+    disabled?: boolean
+  }) => {
+    state.buttons.push({ children, onClick, disabled })
+    return h('button', { disabled, onClick, type: 'button' }, children)
+  },
+}))
 vi.mock('@/components/ui/collapsible', () => ({
   Collapsible: ({
     children,
@@ -141,24 +179,52 @@ vi.mock('@/components/ui/collapsible', () => ({
     if (onOpenChange) state.toggles.push(onOpenChange)
     return h('div', props, children)
   },
-  CollapsibleContent: pass,
+  CollapsibleContent: ({
+    children,
+    ...props
+  }: { children?: ReactNode } & Record<string, unknown>) => h('div', props, children),
   CollapsibleTrigger: ({
     children,
     ...props
-  }: { children?: ReactNode } & Record<string, unknown>) =>
-    h('button', props, children),
+  }: { children?: ReactNode } & Record<string, unknown>) => h('button', props, children),
 }))
 vi.mock('@/components/ui/dialog', () => ({
-  Dialog: ({ children, open }: { children?: ReactNode; open?: boolean }) =>
-    open ? children : null,
-  DialogContent: pass,
-  DialogDescription: pass,
-  DialogTitle: pass,
+  Dialog: ({
+    children,
+    open,
+    onOpenChange,
+  }: {
+    children?: ReactNode
+    open?: boolean
+    onOpenChange?: (open: boolean) => void
+  }) => {
+    if (onOpenChange) state.dialogOnOpenChange.push(onOpenChange)
+    return open ? children : null
+  },
+  DialogContent: ({
+    children,
+    showCloseButton,
+    ...props
+  }: { children?: ReactNode; showCloseButton?: boolean } & Record<string, unknown>) =>
+    h('div', { ...props, 'data-close': String(showCloseButton) }, children),
+  DialogDescription: ({ children, ...props }: { children?: ReactNode } & Record<string, unknown>) =>
+    h('p', props, children),
+  DialogTitle: ({ children, ...props }: { children?: ReactNode } & Record<string, unknown>) =>
+    h('h2', props, children),
 }))
 vi.mock('@/components/ui/dropdown-menu', () => ({
   DropdownMenu: pass,
   DropdownMenuContent: pass,
-  DropdownMenuItem: pass,
+  DropdownMenuItem: ({
+    children,
+    onSelect,
+  }: {
+    children?: ReactNode
+    onSelect?: () => void
+  } & Record<string, unknown>) => {
+    state.menuItems.push({ children, onSelect })
+    return h('button', { onClick: onSelect, type: 'button' }, children)
+  },
   DropdownMenuTrigger: pass,
 }))
 vi.mock('@ultimate/ext/subagents/ui.tsx', () => ({
@@ -186,7 +252,10 @@ vi.mock('@ultimate/ext/workspaces/landing.tsx', () => ({
 
 import { HistoryContribution, InFlightContribution } from '../../sidebar.tsx'
 
-const conversation = (id: number, extra: Partial<ConversationSummary> = {}): ConversationSummary => ({
+const conversation = (
+  id: number,
+  extra: Partial<ConversationSummary> = {},
+): ConversationSummary => ({
   id,
   label: 'chat',
   title: `Conversation ${id}`,
@@ -196,13 +265,19 @@ const conversation = (id: number, extra: Partial<ConversationSummary> = {}): Con
 
 function render() {
   state.toggles = []
-  let html = renderToStaticMarkup(
-    h('div', null, h(InFlightContribution), h(HistoryContribution)),
-  )
+  state.menuItems = []
+  state.buttons = []
+  let html = renderToStaticMarkup(h('div', null, h(InFlightContribution), h(HistoryContribution)))
   // Open the Earlier and Concluded folds and render their rows.
   for (const toggle of state.toggles.splice(0)) toggle(true)
+  state.menuItems = []
+  state.buttons = []
   html = renderToStaticMarkup(h('div', null, h(InFlightContribution), h(HistoryContribution)))
   return html
+}
+
+const flush = async () => {
+  for (let round = 0; round < 5; round++) await Promise.resolve()
 }
 
 beforeEach(() => {
@@ -215,6 +290,16 @@ beforeEach(() => {
   state.slots = new Map()
   state.branchOpen = false
   state.branchEnabled = true
+  state.branchPending = []
+  state.switched = []
+  state.actionCalls = []
+  state.actionFail = false
+  state.menuItems = []
+  state.buttons = []
+  state.dialogOnOpenChange = []
+  state.actionGate = undefined
+  state.resolveAction = undefined
+  state.boardDoc = { messages: [] }
 })
 
 it('shows only the branch and the unclaimed conversation in the branch lists, never claimed conversations or conversation 1', () => {
@@ -285,4 +370,272 @@ it('shows the subagent fold and conversations.under-row under an Earlier branch 
   const html = render()
   expect(html).toContain('data-conversation="12"')
   expect(html).toContain('data-subagent-fold="12"')
+})
+
+it('shows open branches in In flight with no branch provider, and hides the history when there is nothing to list', () => {
+  state.branchEnabled = false
+  state.conversations = [
+    conversation(12, {
+      label: 'coordinator',
+      title: 'Open branch',
+      branchOf: { conversationId: 1, at: 1 },
+    }),
+  ]
+  const html = render()
+  expect(html).toContain('data-in-flight="12"')
+  expect(html).not.toContain('data-lineage-history')
+  expect(html).not.toContain('Earlier ·')
+  expect(html).not.toContain('Concluded ·')
+})
+
+it('lists concluded conversations under Concluded with their count', () => {
+  state.conversations = [conversation(30, { label: 'automation', title: 'Concluded run' })]
+  state.sidebarState = { concluded: [30], seen: {} }
+  const html = render()
+  expect(html).toContain('data-lineage-history')
+  expect(html).toContain('Concluded · 1')
+  expect(html).toContain('data-conversation="30"')
+  expect(html).toContain('group/concluded')
+  expect(html).not.toContain('Earlier ·')
+})
+
+it('nests a concluded branch under its concluded source', () => {
+  state.conversations = [
+    conversation(30, {
+      label: 'coordinator',
+      title: 'Landed source',
+      branchOf: { conversationId: 1, at: 1 },
+    }),
+    conversation(31, {
+      label: 'coordinator',
+      title: 'Landed child',
+      branchOf: { conversationId: 30, at: 1 },
+    }),
+  ]
+  state.sidebarState = { concluded: [30, 31], seen: {} }
+  const html = render()
+  expect(html).toContain('Concluded · 2')
+  expect(html).toContain('data-branches-of="30"')
+  expect(html).toContain('data-conversation="31"')
+})
+
+it('draws Earlier rows with their features, activity, working state, unseen mark, nested branches and classes', () => {
+  state.conversations = [
+    conversation(12, {
+      label: 'coordinator',
+      title: 'Parent branch',
+      branchOf: { conversationId: 1, at: 1 },
+      inputAt: 100,
+      answerAt: 200,
+    }),
+    conversation(13, {
+      label: 'coordinator',
+      title: 'Nested branch',
+      branchOf: { conversationId: 12, at: 1 },
+      inputAt: 150,
+    }),
+    conversation(5, { label: 'automation', title: 'Unclaimed run', inputAt: 50, answerAt: 60 }),
+  ]
+  state.overview = {
+    12: { runState: 'working', activity: 'Building rows', feature: 'Sidebar' },
+  }
+  state.sidebarState = { concluded: [], seen: { 5: 0, 12: 0 } }
+  state.store = { view: { conversation: { id: 12 } }, requested: 12 }
+  const html = render()
+  expect(html).toContain('data-lineage-history')
+  expect(html).toContain('pt-3 pb-2')
+  expect(html).toContain('Earlier · 2')
+  expect(html).toContain('group/earlier')
+  expect(html).toContain('section-label')
+  expect(html).toContain('data-branches-of="12"')
+  expect(html).toContain('ml-4 border-l border-border/60')
+  expect(html).toContain('data-conversation="13"')
+  expect(html).toContain('data-feature="Sidebar"')
+  expect(html).toContain('Building rows')
+  expect(html).toContain('New answer')
+  expect(html.match(/aria-label="New answer"/g)).toHaveLength(1)
+  expect(html.match(/data-selected="true"/g)).toHaveLength(1)
+  expect(html).not.toContain('data-branches-of="5"')
+  expect(html).not.toContain('Concluded ·')
+  // The row keeps the history list's data attributes and the under-row slot.
+  expect(html).toContain('role="region"')
+  expect(html).toContain('aria-label="Earlier"')
+  expect(html).toContain('flex flex-col gap-px pt-1')
+})
+
+it('lists an Earlier row with no message log yet', () => {
+  state.boardDoc = undefined
+  state.conversations = [conversation(5, { label: 'automation', title: 'Unclaimed run' })]
+  const html = render()
+  expect(html).toContain('data-conversation="5"')
+})
+
+it('asks before concluding a branch with pending work, and shows an error when the conclude fails', async () => {
+  state.conversations = [
+    conversation(12, {
+      label: 'coordinator',
+      title: 'Parent branch',
+      branchOf: { conversationId: 1, at: 1 },
+      inputAt: 100,
+    }),
+    conversation(5, { label: 'automation', title: 'Next conversation', inputAt: 50 }),
+  ]
+  state.store = { view: { conversation: { id: 12 } }, requested: 12 }
+  state.branchPending = [{ id: 12, uncommitted: 2, unlanded: 1 }]
+  state.actionFail = true
+  render()
+  // The first row's last menu item is Conclude.
+  const conclude = state.menuItems[2].onSelect!
+  conclude()
+  await flush()
+  let html = render()
+  expect(html).toContain('Conclude #12?')
+  expect(html).toContain('#12 has 2 uncommitted files and 1 unlanded commit.')
+  expect(html).toContain('gap-0 overflow-hidden p-0 sm:max-w-md')
+  expect(html).toContain('data-close="false"')
+  expect(html).toContain('px-5 pt-5 pb-4')
+  expect(html).toContain('text-[14px] font-medium')
+  expect(html).toContain('mt-2 text-[13px] leading-relaxed break-words')
+  expect(html).toContain('border-t border-border/70 bg-sidebar')
+  // Concluding fails: the error shows in the dialog and no conversation switches.
+  const dialogConclude = state.buttons.find((button) => button.children === 'Conclude')!
+  await dialogConclude.onClick!()
+  html = render()
+  expect(html).toContain('action failed')
+  expect(html).toContain('mt-3 font-mono text-[12px] break-words text-error')
+  expect(state.switched).toEqual([])
+  expect(html).not.toContain('disabled')
+  // Cancel closes the dialog, and closing it from its open handler does too.
+  const cancel = state.buttons.find((button) => button.children === 'Cancel')!
+  await cancel.onClick!()
+  html = render()
+  expect(html).not.toContain('Conclude #12?')
+  state.menuItems[2].onSelect!()
+  await flush()
+  render()
+  state.dialogOnOpenChange.at(-1)!(false)
+  expect(render()).not.toContain('Conclude #12?')
+})
+
+it('shows that a conclude is running while the action waits', async () => {
+  state.conversations = [
+    conversation(12, {
+      label: 'coordinator',
+      title: 'Parent branch',
+      branchOf: { conversationId: 1, at: 1 },
+      inputAt: 100,
+    }),
+  ]
+  state.store = { view: { conversation: { id: 12 } }, requested: 12 }
+  state.branchPending = [{ id: 12, uncommitted: 1, unlanded: 0 }]
+  render()
+  state.menuItems[2].onSelect!()
+  await flush()
+  render()
+  state.actionGate = new Promise((resolve) => {
+    state.resolveAction = resolve
+  })
+  const button = state.buttons.find((item) => item.children === 'Conclude')!
+  void button.onClick!()
+  await flush()
+  let html = render()
+  expect(html).toContain('Concluding…')
+  expect(html).toContain('disabled')
+  state.resolveAction!()
+  await flush()
+  html = render()
+  expect(html).not.toContain('Conclude #12?')
+  expect(state.switched).toEqual([])
+})
+
+it('concludes an In flight branch from its row menu and closes the warning from the dialog handler', async () => {
+  state.branchOpen = true
+  state.conversations = [
+    conversation(12, {
+      label: 'coordinator',
+      title: 'Open branch',
+      branchOf: { conversationId: 1, at: 1 },
+      inputAt: 100,
+    }),
+  ]
+  state.store = { view: { conversation: { id: 12 } }, requested: 12 }
+  state.branchPending = [{ id: 12, uncommitted: 1, unlanded: 0 }]
+  render()
+  state.menuItems[2].onSelect!()
+  await flush()
+  expect(render()).toContain('Conclude #12?')
+  state.dialogOnOpenChange.at(-1)!(false)
+  expect(render()).not.toContain('Conclude #12?')
+})
+
+it('concludes a shown branch without pending work and opens the next conversation outside its subtree', async () => {
+  state.conversations = [
+    conversation(6, { label: 'automation', title: 'First conversation', inputAt: 500 }),
+    conversation(12, {
+      label: 'coordinator',
+      title: 'Parent branch',
+      branchOf: { conversationId: 1, at: 1 },
+      inputAt: 400,
+    }),
+    conversation(13, {
+      label: 'coordinator',
+      title: 'Child branch',
+      branchOf: { conversationId: 12, at: 1 },
+      inputAt: 100,
+    }),
+    conversation(5, { label: 'automation', title: 'Next conversation', inputAt: 50 }),
+  ]
+  state.store = { view: { conversation: { id: 12 } }, requested: 12 }
+  render()
+  state.menuItems[5].onSelect!()
+  await flush()
+  expect(state.actionCalls).toContainEqual({
+    extension: 'conversations',
+    name: 'conclude',
+    args: { ids: [12] },
+  })
+  expect(state.switched).toEqual([5])
+})
+
+it('concludes a branch with no next conversation and one whose shown top is unknown', async () => {
+  state.conversations = [
+    conversation(12, {
+      label: 'coordinator',
+      title: 'Only branch',
+      branchOf: { conversationId: 1, at: 1 },
+      inputAt: 100,
+    }),
+  ]
+  state.store = { view: { conversation: { id: 12 } }, requested: 12 }
+  render()
+  state.menuItems[2].onSelect!()
+  await flush()
+  expect(state.switched).toEqual([])
+  state.store = { view: { conversation: { id: 99 } }, requested: 99 }
+  render()
+  state.menuItems[2].onSelect!()
+  await flush()
+  expect(state.switched).toEqual([])
+})
+
+it('resumes a concluded conversation and asks when one without pending work is not the shown one', async () => {
+  state.conversations = [
+    conversation(12, {
+      label: 'coordinator',
+      title: 'Concluded branch',
+      branchOf: { conversationId: 1, at: 1 },
+      inputAt: 100,
+    }),
+  ]
+  state.sidebarState = { concluded: [12], seen: {} }
+  state.store = { view: { conversation: { id: 99 } }, requested: 99 }
+  render()
+  state.menuItems[2].onSelect!()
+  await flush()
+  expect(state.actionCalls).toContainEqual({
+    extension: 'conversations',
+    name: 'resume',
+    args: { ids: [12] },
+  })
+  expect(state.switched).toEqual([])
 })

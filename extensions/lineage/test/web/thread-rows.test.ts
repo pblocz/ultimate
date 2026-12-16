@@ -47,6 +47,7 @@ it('leaves out a claimed thread, side chat, chat or conversation 1, and keeps un
       branchOf: { conversationId: 3, at: 9 },
     }),
     chat(91, { label: 'automation', title: 'An automation run' }),
+    chat(92, { label: 'worker', title: 'A child', parentConversationId: 3 }),
   ]
   // Without the claimed ids every unclaimed conversation would be a row of a fallback list.
   const without = renderToStaticMarkup(
@@ -69,4 +70,5 @@ it('leaves out a claimed thread, side chat, chat or conversation 1, and keeps un
   expect(html).toContain('data-row="91"')
   expect(html).not.toContain('data-row="82"')
   expect(html).not.toContain('data-row="90"')
+  expect(html).not.toContain('data-row="92"')
 })

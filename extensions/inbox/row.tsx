@@ -4,7 +4,7 @@
  */
 import { ChevronRightIcon, InboxIcon } from 'lucide-react'
 import { cn, formatAgo } from '@/sdk'
-import { stateTone } from '@ultimate/ext/messages/ui.tsx'
+import { stateTone } from '@ultimate/ext/conversations/ui.tsx'
 
 const HOUR = 60 * 60_000
 /** The amber a wait over an hour takes, and in which the sidebar row shows a waiting count. */

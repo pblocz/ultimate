@@ -80,6 +80,7 @@ it('provides the lander row in the header, the landing mark, the child checkout 
   expect(provider('ultimate.landingMark')).toBe(hooks.useLandingMark)
   expect(provider('lineage.branch-row')).toBe(hooks.useBranchRow)
   expect(provider('subagents.child-isolated')).toBeDefined()
+  expect((provider('subagents.child-isolated') as (id: number) => unknown)(7)).toBeTruthy()
   expect(provider('conversations.listed')).toBeDefined()
   expect(provider('lineage.lander-row')).toBeUndefined()
   expect(facet.slots?.['sidebar.header']).toEqual([

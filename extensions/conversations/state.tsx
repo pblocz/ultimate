@@ -14,7 +14,7 @@ export function StateMark({
   working,
   unseen,
   state,
-  unseenTone = 'brand',
+  unseenTone,
 }: {
   working?: 'self' | 'subagents'
   unseen: boolean

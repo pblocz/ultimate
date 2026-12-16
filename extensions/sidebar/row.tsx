@@ -11,8 +11,13 @@ import type { ConversationSummary } from '@/sdk'
 import { store } from '@/sdk/client'
 import { ConversationPhase, RenameAction, SummaryHistory } from '@ultimate/ext/conversations/ui.tsx'
 import type { OverviewRow } from '@ultimate/ext/conversations/types.ts'
-import { conversationState, StateMark, stateTone, stateWord } from '@ultimate/ext/messages/ui.tsx'
-import type { ConversationState } from '@ultimate/ext/messages/ui.tsx'
+import {
+  conversationState,
+  StateMark,
+  stateTone,
+  stateWord,
+} from '@ultimate/ext/conversations/ui.tsx'
+import type { ConversationState } from '@ultimate/ext/conversations/ui.tsx'
 import type { MessagesData } from '@ultimate/ext/messages/refs.ts'
 import { pinToggle } from './chats.ts'
 import { usePins } from './state.tsx'

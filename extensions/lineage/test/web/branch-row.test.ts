@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   conversations: [] as ConversationSummary[],
   overview: {} as Record<number, { runState?: string; feature?: string; activity?: string }>,
   docs: {} as Record<string, unknown>,
+  boardDoc: { messages: [], next: 1 } as { messages: unknown[]; next: number } | undefined,
   claimed: new Set<number>(),
   workspaceIndex: {
     items: {},
@@ -60,8 +61,7 @@ vi.mock('@/sdk', async () => {
     }: {
       point?: Point
       children: (values: readonly unknown[]) => ReactNode
-    }) =>
-      children(point?.point === 'conversations.listed' ? [state.claimed] : []),
+    }) => children(point?.point === 'conversations.listed' ? [state.claimed] : []),
     api: {
       action: async (ref: { name: string }, args: unknown) => {
         state.actions.push({ name: ref.name, args })
@@ -111,7 +111,7 @@ vi.mock('@/sdk', async () => {
     useConversations: () => state.conversations,
     useDocOf: (_conversation: number, ref: { kind: string }) =>
       ref.kind === 'board'
-        ? { messages: [], next: 1 }
+        ? state.boardDoc
         : ref.kind === 'ultimate.conversation-overview'
           ? { conversations: state.overview }
           : ref.kind === 'subagents.standing'
@@ -249,6 +249,7 @@ beforeEach(() => {
   state.conversations = [branch12, branch20, branch30]
   state.overview = {}
   state.docs = {}
+  state.boardDoc = { messages: [], next: 1 }
   state.claimed = new Set()
   state.landings = [
     { type: 'landed', entry: 5, at: 2_000, sha: 'b', base: 'a', commits: 1, from: 20, lander: 9 },
@@ -369,4 +370,10 @@ it('draws the worktree state of an isolated branch with the workspaces provider,
     },
   })
   expect(concluded).toEqual([[12, true]])
+})
+
+it('shows an open branch while the message log has not arrived yet', () => {
+  state.boardDoc = undefined
+  const html = renderToStaticMarkup(createElement(Lineage))
+  expect(html).toContain('Fix the bug')
 })

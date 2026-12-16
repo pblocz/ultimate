@@ -27,15 +27,13 @@ import {
   settledState,
   StateMark,
   stateTone,
+  stateWord,
   useAgentTitle,
   useOverview,
   useShownId,
 } from '@ultimate/ext/conversations/ui.tsx'
 import type { ConversationState, Presence } from '@ultimate/ext/conversations/ui.tsx'
-import {
-  ConversationLogDoc,
-  emptyConversationLog,
-} from '@ultimate/lib/message-state.ts'
+import { ConversationLogDoc, emptyConversationLog } from '@ultimate/lib/message-state.ts'
 import type { ConversationLog } from '@ultimate/lib/message-state.ts'
 import { useCoordinator } from './coordinator.tsx'
 import { ChildIsolated } from './points.tsx'
@@ -169,6 +167,24 @@ function CompactItem({ conversation }: { conversation: { id: number; busy: boole
   )
 }
 
+/** A standing row's generic mark: pulsing brand while it works or is busy while it waits on you, amber while it waits. */
+export const standingPresence = (state: ConversationState, busy: boolean): Presence =>
+  state === 'working' || (busy && state === 'waits')
+    ? 'working'
+    : state === 'waits'
+      ? 'waiting'
+      : 'idle'
+
+/** A standing row's second line: its working phase while it works, else its state word. */
+export function StandingState({ id, state }: { id?: number; state: ConversationState }) {
+  return state === 'working' && id !== undefined ? (
+    <StandingPhase id={id} />
+  ) : (
+    // No count: the Inbox row under it carries how many wait on the user.
+    <span className={cn('shrink-0', stateTone[state])}>{stateWord(state)}</span>
+  )
+}
+
 /** A busy standing agent's working phase in the sidebar. */
 export function StandingPhase({ id }: { id: number }) {
   return (
@@ -209,7 +225,13 @@ export const standingStateOf =
   }
 
 /** One subagent of `parent`, with its own subagents under it when it has any. */
-function FoldChild({ conversation, parked }: { conversation: ConversationSummary; parked: boolean }) {
+function FoldChild({
+  conversation,
+  parked,
+}: {
+  conversation: ConversationSummary
+  parked: boolean
+}) {
   return (
     <div key={conversation.id}>
       <ChildRow conversation={conversation} parked={parked} />
@@ -242,10 +264,7 @@ function Fold({ id, parked }: { id: number; parked: ReadonlySet<number> }) {
     <Collapsible
       open={open}
       onOpenChange={(next) =>
-        setExpanded((previous) => [
-          ...previous.filter((key) => key !== id),
-          ...(next ? [id] : []),
-        ])
+        setExpanded((previous) => [...previous.filter((key) => key !== id), ...(next ? [id] : [])])
       }
     >
       <CollapsibleTrigger

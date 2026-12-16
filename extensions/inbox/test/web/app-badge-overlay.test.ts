@@ -53,6 +53,7 @@ vi.mock('@/components/ui/button', () => ({ Button: () => null }))
 vi.mock('@/components/ui/kbd', () => ({ Kbd: () => null }))
 vi.mock('@ultimate/ext/conversations/ui.tsx', () => ({
   FeatureTag: () => null,
+  stateTone: { waits: 'text-waits' },
   useOverview: () => ({}),
   useStandingName: () => undefined,
 }))

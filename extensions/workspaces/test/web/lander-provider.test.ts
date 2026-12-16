@@ -83,21 +83,24 @@ vi.mock('@/components/ui/collapsible', () => ({
     createElement('button', props, children),
 }))
 vi.mock('@ultimate/ext/subagents/ui.tsx', () => ({ CompactMenu: () => null }))
-vi.mock('@ultimate/ext/conversations/ui.tsx', () => ({
-  AgentMark: ({ presence }: { presence: string }) =>
-    createElement('span', { 'data-presence': presence }),
-  FeatureTag: ({ feature }: { feature: string }) =>
-    createElement('span', { 'data-feature': feature }, feature),
-  useAgentTitle: (name: string) => ({ title: name.replace(/^./, (c) => c.toUpperCase()) }),
-  useStandingName: () => undefined,
-}))
+vi.mock('@ultimate/ext/conversations/ui.tsx', async () => {
+  const stateModule = await import('@ultimate/lib/message-state.ts')
+  return {
+    AgentMark: ({ presence }: { presence: string }) =>
+      createElement('span', { 'data-presence': presence }),
+    FeatureTag: ({ feature }: { feature: string }) =>
+      createElement('span', { 'data-feature': feature }, feature),
+    stateTone: stateModule.stateTone,
+    stateWord: stateModule.stateWord,
+    useAgentTitle: (name: string) => ({ title: name.replace(/^./, (c) => c.toUpperCase()) }),
+    useStandingName: () => undefined,
+  }
+})
 vi.mock('@ultimate/ext/messages/ui.tsx', async () => {
   const data = await import('@ultimate/ext/messages/data.tsx')
   return {
     AgentName: () => null,
     emptyMessages: data.emptyMessages,
-    stateTone: data.stateTone,
-    stateWord: data.stateWord,
     waitingOnUser: data.waitingOnUser,
   }
 })

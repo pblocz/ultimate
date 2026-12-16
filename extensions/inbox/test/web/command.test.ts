@@ -34,6 +34,7 @@ vi.mock('@/sdk', () => ({
 vi.mock('@/sdk/client.ts', () => ({ store: { notify: () => {} } }))
 vi.mock('@ultimate/ext/conversations/ui.tsx', () => ({
   FeatureTag: () => null,
+  stateTone: { waits: 'text-waits' },
   useOverview: () => ({}),
   useStandingName: () => undefined,
 }))

@@ -1,5 +1,4 @@
 /** The lander rows in the sidebar header, and the conversations they claim. */
-import { useMemo } from 'react'
 import { ParkedRuns, Provided, useConversations, useDocOf, useNow } from '@/sdk'
 import type { ConversationSummary } from '@/sdk'
 import {
@@ -9,10 +8,7 @@ import {
   useShownId,
 } from '@ultimate/ext/conversations/ui.tsx'
 import { standingStateOf, useCoordinator } from '@ultimate/ext/subagents/ui.tsx'
-import {
-  ConversationLogDoc,
-  emptyConversationLog,
-} from '@ultimate/lib/message-state.ts'
+import { ConversationLogDoc, emptyConversationLog } from '@ultimate/lib/message-state.ts'
 import { useLanderRow } from './landed.tsx'
 import type { LanderRowInput } from './landed.tsx'
 
@@ -32,10 +28,7 @@ export const landerConversations = (conversations: readonly ConversationSummary[
 /** The conversations these rows claim. */
 export function useLanderListed(): ReadonlySet<number> {
   const conversations = useConversations()
-  return useMemo(
-    () => new Set(landerConversations(conversations).map((row) => row.id)),
-    [conversations],
-  )
+  return new Set(landerConversations(conversations).map((row) => row.id))
 }
 
 /** A lander's row and its Landed fold in the sidebar header, drawn only while a lander conversation exists. */
@@ -54,7 +47,6 @@ function LanderGroup({ parked }: { parked: ReadonlySet<number> }) {
   const landers = landerConversations(conversations)
   const shownTop = topOf(useShownId(), conversations)
   const now = useNow(60_000)
-  if (!landers.length) return null
   const stateOf = standingStateOf(coordinator?.id, overview, parked, log)
   return (
     <>

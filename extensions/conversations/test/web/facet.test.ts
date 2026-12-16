@@ -14,12 +14,13 @@ vi.mock('../../sidebar.tsx', () => ({ ConversationSummaryLine: () => null }))
 
 it('contributes conversations.summary to sidebar.main and registers no removed sidebar point', async () => {
   const facet = (await import('../../web.tsx')).default as {
-    slots?: Record<string, { id?: string; component: unknown }[]>
+    slots?: Record<string, unknown[]>
     provides?: { point: string }[]
   }
   expect(facet.slots?.['sidebar.main']).toEqual([
     { id: 'conversations.summary', component: expect.any(Function) },
   ])
+  expect(facet.slots?.overlay).toEqual([expect.any(Function)])
   const removed = [
     'sidebar.top',
     'sidebar.unlisted',

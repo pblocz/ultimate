@@ -12,6 +12,7 @@ function projectSwatch(name: string) {
 export function ProjectTitle() {
   const system = useSystem()
   const root = system?.project.root
+  const home = system?.machine?.home
   return (
     <div
       aria-label="Project"
@@ -32,7 +33,7 @@ export function ProjectTitle() {
           className="truncate font-mono text-[10px] leading-4 text-muted-foreground"
           title={root}
         >
-          {root && shortenPath(root, { home: system?.machine.home })}
+          {root && shortenPath(root, { home })}
         </span>
       </span>
       <Slot name="sidebar.title.actions" />
