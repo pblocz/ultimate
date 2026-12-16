@@ -4,7 +4,7 @@ title: Do not nest a landed branch under the @ultimate or standing agent row
 status: To refine
 assignee: []
 created_date: '2026-12-15T21:53:25Z'
-updated_date: '2026-12-16T00:23:04Z'
+updated_date: '2026-12-16T00:33:00Z'
 labels:
   - ui
   - sidebar
@@ -71,4 +71,8 @@ Refinement in progress, #253542. Correction of the reproduction note above (user
 - Ordinary chats are not in the lineage tree's Earlier list. The sidebar extension supplies them as unlisted (`sidebar.unlisted`), and their row menu has no Conclude. So concluding the ordinary chat #196723 is not possible, and that reproduction was wrong. Its concluded branch #197797 stays in Concluded as its own row.
 - The only nesting reachable with existing data is the old standing agent #166947 (label `agent`, not in the current standing index): it sits in Earlier with a Conclude menu. Concluding it puts its concluded branches #176525 and #176671 nested under it in Concluded.
 - The duplicate under @ultimate or a standing agent row needs a landed branch from @ultimate or a standing agent (which is in Concluded after landing), then Resume from its row menu without a new message. Manual Conclude does not cause it, because a branched concluded conversation only nests under its source when the source is also concluded; @ultimate and standing agents cannot be concluded. All 23 landed branches today fork conversation 1 (unlisted), so no landed branch from @ultimate or a standing agent exists now.
+
+Refinement in progress, #253542. User decision (message 2544): remove all branch nesting. The user asked whether anything is lost and confirmed the assumption that a concluded branch of @ultimate still concludes normally without the nesting. Answer given: nothing is lost. A branch stays in the list it is in today: open in In flight, landed and not concluded in Earlier, concluded in Concluded. Only the nested copy under a source row is removed. The subagent fold, the rows under a conversation row and the branch actions are unchanged.
+
+The final draft is the earlier all-nesting removal draft, corrected for the reproduction finding: criteria 1 and 2 cover a landed un-concluded branch of @ultimate and a standing agent; criterion 3 covers a landed un-concluded branch of another branch; criterion 4 covers a concluded branch of a concluded source (the existing-data case through the old standing agent #166947); criterion 5 keeps a concluded branch of @ultimate or a standing agent as a regression check; criterion 6 keeps an open branch in In flight; criterion 7 keeps the subagent fold and the rows under @ultimate's row; criterion 8 is the README rule; criterion 9 is the standard review criterion.
 <!-- SECTION:NOTES:END -->
