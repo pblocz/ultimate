@@ -4,7 +4,7 @@ title: Add skill overlays that append to a shipped skill
 status: In progress
 assignee: []
 created_date: '2026-12-14T20:21:24Z'
-updated_date: '2026-12-16T01:36:15Z'
+updated_date: '2026-12-16T01:38:09Z'
 labels:
   - skills
   - agents
@@ -278,3 +278,30 @@ Decisions: none
 Decisions: none
 Whole range covered: 55092f8b6d50bc5898fa46afc5fed246e9a3d8f7..07faffb59
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-16T01:38:09Z
+
+---
+
+Landing audit #260060 checked 07faffb: passed.
+- Criterion 1: met. Commit 07faffb59 records the passing run of test/skills.test.ts, which holds `merges a user SKILL.append.md into a copy of the base skill under the runtime home`. That test checks the path under the runtime home, the merged text order and that the base file stays unchanged.
+- Criterion 2: met. Commit 07faffb59 records the passing run of `puts SKILL.prepend.md after the base frontmatter and before the base body`, which asserts the exact merged text.
+- Criterion 3: met. Commit 07faffb59 records the passing run of `merges user and trusted project overlays in layer order around the base body`, which asserts the marker order user-prepend, project-prepend, base, user-append, project-append.
+- Criterion 4: met. Commit 07faffb59 records the passing run of `copies the base supporting files into the merged folder and none from the overlay folder`, which checks references/guide.md is present and references/extra.md is absent.
+- Criterion 5: met. Commit 07faffb59 records the passing run of `updates the merged copy on each load and returns to the base skill when the overlay is removed`, which edits the base and the append file and checks the path returns to the base SKILL.md after the overlay folder is removed.
+- Criterion 6: met. Commit 07faffb59 records the passing run of `uses only a later full SKILL.md and warns that the marker beside it is ignored`, which checks the user skill text only and the warning with the marker path.
+- Criterion 7: met. Commit 07faffb59 records the passing run of `warns for an overlay with no earlier skill of its name`, which checks no ghost skill and the warning with the ghost folder path.
+- Criterion 8: met. The existing test `loads every scope, lets later scopes override and keeps Pi diagnostics` gained the `home` field in setup() and passed at 55092f8b and at 07faffb59. The added test `replaces an earlier overlay with a later full SKILL.md` checks the later path wins and `overrides` lists the base path.
+- Criterion 9: met. Commit 07faffb59 records the passing run of `expands /skill:name with the prepended text, base body and appended text in that order`.
+- Criterion 10: met. Commit 07faffb59 records the passing run of `keeps an untrusted working directory overlay out of the always body until trust`, which checks alwaysBody is base only before trust and holds the appended text after trust, while expandSkillCommand holds the appended text before trust.
+- Criterion 11: met. Commit 07faffb59 records the passing run of `keeps the base path in the skill row, lists overlay markers, and names the base file in a warning`, which checks the base SKILL.md path, the marker paths in `overlays`, and the conflict warning at the base path.
+- Criterion 12: met. Commit 07faffb59 records the passing run of extensions/info/test/web/sections.test.ts, which holds `shows the overlay count on a skill row` and finds `extension · overlays one</span>` and `project · overlays 2</span>`.
+- Criterion 13: met. I read the diffs of docs/settings.md, docs/extensions/places.md, docs/extensions/server.md, docs/running.md, extensions/prompt/README.md and extensions/info/README.md at 07faffb59. Each states the parts that apply to it, including the old skill replacement sentence now naming the overlay exception.
+- Criterion 14: met. The Review sections for #258723 cover 55092f8b..ab1ad3bba, ab1ad3bba..d79782d5d and d79782d5d..07faffb59, ending at the submitted tip. Every P0 to P2 finding has a result fixed in d79782d5d or 07faffb59, both in the range.
+
+---
+<!-- COMMENTS:END -->
