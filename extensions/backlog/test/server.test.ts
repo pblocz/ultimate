@@ -1,6 +1,8 @@
 // fast-test-reason: a ledger write is committed in a real git checkout, so these tests make real temporary repositories and real linked worktrees. The Backlog CLI itself is scripted.
 import { execFile } from 'node:child_process'
 import type { ExecFileOptions } from 'node:child_process'
+import { mkdtempSync, existsSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { chmod, mkdir, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { join, relative, resolve } from 'node:path'
 import { promisify } from 'node:util'
@@ -33,6 +35,18 @@ vi.mock('@ultimate/lib/exec.ts', async (original) => ({
   ...(await original<typeof import('@ultimate/lib/exec.ts')>()),
   exec: vi.fn<typeof exec>(),
 }))
+
+// Two names that differ only in case name one entry on a case-insensitive file system (the macOS default).
+// The two tests below that need both names skip there.
+const caseInsensitive = (() => {
+  const dir = mkdtempSync(join(tmpdir(), 'ultimate-case-'))
+  try {
+    writeFileSync(join(dir, 'a'), '')
+    return existsSync(join(dir, 'A'))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})()
 
 const git = async (cwd: string, ...args: string[]) => {
   const { stdout } = await promisify(execFile)('git', args, { cwd, encoding: 'utf8' })
@@ -902,7 +916,7 @@ describe('Backlog attachments', () => {
     expect(text).toContain('Link: ../assets/work-1.2/board.png')
   })
 
-  it('takes the folder whose name matches the task ID ignoring case, not another folder or a file', async () => {
+  it.skipIf(caseInsensitive)('takes the folder whose name matches the task ID ignoring case, not another folder or a file', async () => {
     const root = await repository()
     const dir = await ledgerIn(root)
     await mkdir(join(dir, 'assets', 'other-9'), { recursive: true })
@@ -1106,7 +1120,7 @@ describe('Backlog attachments', () => {
     expect(text).toContain('Link: ../assets/WORK-1.2/board.png')
   })
 
-  it('uses the real task folder beside a link with another case', async () => {
+  it.skipIf(caseInsensitive)('uses the real task folder beside a link with another case', async () => {
     const outside = await temp()
     await writeFile(join(outside, 'keep.png'), 'Keep.\n')
     const root = await repository()
