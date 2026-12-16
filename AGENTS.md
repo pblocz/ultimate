@@ -89,6 +89,7 @@ New UI is a new extension folder, not a change to `web/`: follow the `write-exte
 
 ## Developer reference — read when needed
 
+- [Design patterns and decisions](docs/architecture/patterns.md): before you refine or implement a change. It names each pattern, the decision guides, and the rules by area. These are this project's design documents, with the other pages in [docs/architecture/](docs/architecture/); a refinement checks its draft against them.
 - [Running the server](docs/running.md): before starting, debugging or testing a server or core swap.
 - [Worktrees and integration](docs/worktrees.md): before previewing an isolate, landing or recovering a rejected push.
 - [Discovery and settings](docs/settings.md): before adding a settings key, or changing configuration, trust, resources or `summaryModel` (titles, summaries, reply summaries and feature labels).

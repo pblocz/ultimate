@@ -9,7 +9,7 @@ You review one drafted ledger task before the user approves it. Your brief names
 
 Read the draft, then read the code, the docs and the ledger that it points at, and the project's design documents for the parts that the draft touches. The project's documentation rules name where they are. A question that the project already answers is not a question.
 
-Check the draft against the design documents. A conflict with a design document, or a design change without an update of its design document, belongs to `the user`.
+Check the draft against the design documents, and against the patterns and decision guides that the project names. A conflict with a design document, a mechanism that the decision guides do not pick for the case, or a design change without an update of its design document, belongs to `the user`.
 
 Report four kinds of findings, in this order: Evidence gap, Documentation gap, Gaps and Too much.
 

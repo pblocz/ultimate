@@ -114,6 +114,10 @@ One file each in `docs/extensions/`:
   `onReady`, `reloadOnSettings`, `order`, prompt sections.
 - [channel host](../docs/extensions/channel-host.md): `host.channelHost()` for chat adapters: operations, readiness
   and admission, input, history cursors, watches and recovery, safe output, cleanup.
+- [design patterns](../docs/architecture/patterns.md): the named patterns, when to use each one, and the decision
+  guides. Read it before you choose how two extensions connect.
+- [registries](../docs/extensions/registries.md): kind registries, where several extensions register named
+  contributions that one engine runs.
 - [contracts](../docs/extensions/contracts.md): `api.ts` services and extension points, `refs.ts`, `ui.tsx`, web
   points, the `api-*` lint rules.
 - [core-tier](../docs/extensions/core-tier.md): the always-on core tier, its layers, one-way dependencies,

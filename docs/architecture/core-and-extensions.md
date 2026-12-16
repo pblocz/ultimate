@@ -109,6 +109,7 @@ The rule covers text that a model reads as instructions. A `README.md` or a page
 
 ## Related guides
 
+- [Design patterns and decisions](patterns.md): each pattern that follows from these rules, when to use it, and the decision guides.
 - [Core tier](../extensions/core-tier.md): dependency rules, the checks that enforce them, and examples of extension points.
 - [Extension host](../extensions/server.md): extension discovery, interfaces, and lifecycle.
 - [Channel host](../extensions/channel-host.md): the interface channels use to start, resume, and observe conversations.

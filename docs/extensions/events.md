@@ -76,6 +76,21 @@ call, idempotent by request id; when it calls up the layering, it goes through a
 own records (entries, tasks, submissions, conversation records, usage and live documents), which are no domain events;
 each such watcher says so in a comment above it. Do not invent an event only to replace one.
 
+## Transactions
+
+A change that crosses extensions runs in three places. Put each step in the place that its effect needs.
+
+1. **Before the transaction:** validate the input and read external state, such as a task in a ledger. A throw here
+   fails the call, and nothing is written.
+2. **Inside the transaction:** write the state, emit the event, and call each extension point whose effect must exist
+   when the transaction commits. Example: the branch start calls the starter point in the forking commit, because the
+   first turn can start before a reactor runs (ULT-64.2). After the first table write, read documents only: a table
+   read throws.
+3. **After the commit:** a reactor writes external state, such as files, processes or the network. These writes are at
+   least once, so make them safe to run again.
+
+[Branch settings](../../extensions/lineage/README.md#branch-settings) is a full example of the three places.
+
 ## Browser events
 
 The browser

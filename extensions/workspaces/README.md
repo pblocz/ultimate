@@ -234,7 +234,8 @@ Failed submissions leave no note in conversation 1; a note never wakes its reade
 
 ### Landing gates and overrides
 
-The lander runs the registered gates before it merges. A block or technical error prevents the merge, but the lander
+The lander runs the registered gates before it merges. The gates are a
+[kind registry](../../docs/extensions/registries.md). A block or technical error prevents the merge, but the lander
 still runs the remaining gates. The submit card and lander log show one row per gate. Only technical errors also send
 a warning notice and a diagnostic.
 

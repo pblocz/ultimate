@@ -90,6 +90,17 @@ in `catch`, an assertion that only checks that a value exists, and a test whose 
 Prove that a test can fail. Run it before the change that makes it pass, and keep the failing output. A test that
 already passed proves nothing about a bug fix. A new behavior fails because the behavior is missing.
 
+Three shapes come back in many tasks:
+
+- **Prove a removal with a search.** A criterion that a name, a rule or a part is gone is checked by a `grep` over the
+  code and the docs that prints nothing.
+- **Guard a fixture before it waits.** A fixture that needs a precondition, such as a document on a conversation,
+  asserts it before it waits. A later change then fails with a message that names the missing part, not with a
+  timeout (ULT-76).
+- **Compose the real facets for a contract between extensions.** To prove that each owner registers its part in the
+  agreed place and order, render or install the real facets in one fast test, with one owner left out when the test
+  is about its absence (ULT-80).
+
 Behavior that must not change needs a regression test that passes after the change. If the same test also runs
 unchanged on the revision before the change, record that passing run too. A new test for behavior that the base
 revision cannot run, for example because the interface changed, needs only the run after the change.

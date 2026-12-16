@@ -95,7 +95,7 @@ finishes with `conclude`. Without a provider of `lineage.branch-work`, `LineageA
 ### Branch settings
 
 Other extensions add optional parameters to a branch start through the `lineage.branch-settings` point
-(`BranchSettings` in `api.ts`). Several extensions can register, one entry for each key:
+(`BranchSettings` in `api.ts`). It is a [kind registry](../../docs/extensions/registries.md). Several extensions can register, one entry for each key:
 `register({ key, text, parse, apply? })` returns a remover, and a second registration of a key throws. Register in
 `host.onOpen`, so the entries exist before the harness resumes interrupted calls, and call the remover in `host.onClose`.
 The list lives in a host resource, so a reload of this extension keeps it; a harness release empties it, and each

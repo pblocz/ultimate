@@ -40,7 +40,7 @@ Write the context of each step (the explainer, the playback, the approaches, a c
 1. Read the task with `ultimate.action('backlog', 'task', 'ULT-n')`, then its parent, its dependencies and the board with `ultimate.action('backlog', 'board')`.
 2. Find the closed decisions. Start with the task's **Refinement in progress** notes, especially if you resume a refinement. Use the latest note when it replaces an earlier decision. Also read the plan, the parent's notes, the conversations named in the notes, and the design documents. Do not ask a closed decision again.
 3. If the task does not say what the user wants, skip to Step 2 now: read the code after the answer.
-4. Read the code, the design documents, the docs, the testing document and the tests that the idea touches, until you can explain how the parts work today, why they are designed that way, and what the change touches.
+4. Read the code, the design documents, the docs, the testing document and the tests that the idea touches, until you can explain how the parts work today, why they are designed that way, and what the change touches. The project instructions name the design documents, and the page among them that names the project's patterns and decision guides. Pick each mechanism of the design from that page, and name the pattern in the draft.
 5. Find the existing behavior that the change can reuse.
 6. Run the relationship check in `references/relationships.md`.
 

@@ -16,3 +16,22 @@ least once and must tolerate a rerun.
 
 The web SDK's `useUiState(key, initial)` stores shared durable UI state; scroll positions and drafts stay in the browser.
 The host owns `ultimate.ui` on the root conversation, persisted in SQLite and copied as of the fork entry.
+
+## Stored data and compatibility
+
+These rules apply when a change moves, renames or removes a part that stored data. They keep every existing project
+and transcript readable with no migration.
+
+- **Keep stored names.** Document kinds, entry kinds, event names and task kinds keep their name after their code moves
+  to another extension. Examples: `messages` writes `lineage.note` entries, `conversations` writes `lineage.woken`, and
+  `lineage` emits `coding-workflow.branch-started`. A browser UI state key can move to its new owner when the task
+  records the decision.
+- **Rename code names.** Tokens, action refs, point names and facet ids follow their new owner. Add no alias and no
+  fallback for the old name.
+- **Never delete stored history.** A removed feature leaves its entries and documents in place. An old tool call still
+  shows as a tool card, and an entry of a removed kind shows as the core's unknown-entry block (ULT-95.6).
+- **Write no migration for a retired shape.** A stored record of a shape that the code no longer accepts does nothing
+  and does not break its surface. One notice names it (ULT-95.4).
+- **Add no backfill.** A record from before a change shows no new value and no empty place for it (ULT-90).
+- **Change live data through the owner's action.** A one-off data change goes through the extension's own action,
+  never through a hand edit of `state.sqlite` (ULT-95.1).

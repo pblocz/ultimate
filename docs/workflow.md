@@ -19,6 +19,8 @@ Each row is a rule that the workflow states without a command. Your `AGENTS.md` 
 
 | The workflow says                                                       | Your `AGENTS.md` names                                                                                                  |
 | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Read the design documents, and check the design against its patterns.   | The pages that hold the design documents, and the page that names the patterns and the decision guides.                 |
+| Put each lasting decision in the design documents.                      | Where each kind of decision goes.                                                                                       |
 | Run the targeted checks for the paths you changed.                      | The check command, and the command that runs the tests for one folder or file.                                          |
 | Follow the project's testing policy.                                    | The page that holds the policy, and the suites that your landing checks run.                                            |
 | Mutate the changed lines and name their tests.                          | The mutation command, the option for ranges and for the test list, and the command that prints the changed line ranges. |

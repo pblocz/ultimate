@@ -37,8 +37,12 @@ Read the table at the top of `extensions/README.md` and open the extension it na
 
 Open in `docs/extensions/` only what you use: `slots.md` (slots, panels), `renderers.md` (tool, entry, link and
 composer renderers), `commands.md`, `documents.md`, `surfaces.md`, `actions.md`, `contracts.md` (`api.ts`, `refs.ts`,
-`ui.tsx`), `events.md`, `server.md` (host, tools, prompt sections), `sdk.md`, `styling.md`. For a full app,
-`example-app.md`. The index's Topics table says what each covers.
+`ui.tsx`), `events.md`, `server.md` (host, tools, prompt sections), `registries.md` (kind registries), `sdk.md`,
+`styling.md`. For a full app, `example-app.md`. The index's Topics table says what each covers.
+
+Before your extension calls another extension, or another extension calls it, read
+`docs/architecture/patterns.md`. Pick the pattern from its decision guides: a service, an extension point, a web point,
+a kind registry, a durable event, a document or an action.
 
 ## 4. Rules that bite
 
