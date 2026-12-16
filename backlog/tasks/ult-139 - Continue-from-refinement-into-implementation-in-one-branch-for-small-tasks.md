@@ -4,7 +4,7 @@ title: Continue from refinement into implementation in one branch for small task
 status: In progress
 assignee: []
 created_date: '2026-12-16T00:23:25Z'
-updated_date: '2026-12-16T00:45:21Z'
+updated_date: '2026-12-16T01:43:00Z'
 labels:
   - ledger
   - workflow
@@ -56,25 +56,24 @@ The approval card of a refinement has a third option, "Approve and implement her
 - In `refine-task`, Step 7 always shows the third option. For that option, Step 8 writes the plan, criteria and notes with no `status`, calls `implement`, and continues with the coding workflow.
 
 ### Scope
-**Size:** small, one branch on `/repo` (files in `/repo` and `/repo/src`).
+**Size:** small, one branch on `/repo/src`.
 
 **Non-goals:**
 - Do not add a size check or a caller check. The option always shows.
-- Do not change the bundled `src/extensions/backlog/skills/refine-task` copy.
 - Do not change the landing audit, the close after landing, the Start branch dialog or the board.
 - Do not change ULT-8 (Explore an automated workflow around ledger tasks). It has no order or code overlap.
 
 **Files:**
-- `src/extensions/backlog/server.ts`: the `implement` action.
-- `src/extensions/backlog/README.md`: the action and why the kind changes.
-- `src/extensions/backlog/skills/ledger/`: steps 2 to 4 name the same-branch path.
-- `data/shared/skills/refine-task/`: the third option in Step 7 and Step 8, and the write in `references/ledger-write.md`.
+- `extensions/backlog/server.ts`: the `implement` action.
+- `extensions/backlog/README.md`: the action and why the kind changes.
+- `extensions/backlog/skills/ledger/`: steps 2 to 4 name the same-branch path.
+- `extensions/backlog/skills/refine-task/`: the third option in Step 7 and Step 8, and the write in `references/ledger-write.md`.
 
 ### Decisions
 1. How does the user choose this path? The third option always shows, with no size check. [user]
 2. Is a check needed that the caller is the refinement branch of the task? No, the context tells. [user]
 3. What does the click do? Two steps: the task goes straight to `In progress`, and the kind becomes `implementation`. [user]
-4. Which skill copies change? Only the active user `refine-task` copy and the bundled `ledger` skill. [user]
+4. Which skill copies change? The built-in `refine-task` and `ledger` skills. [user]
 
 ### Choices I made
 - The action name is `implement`: it says what the branch becomes.
@@ -93,4 +92,6 @@ Approved by the user on 2026-12-15 in #255778.
 Rejected: a size check that offers the option only for small tasks, and a check that the caller is the refinement branch: the user called both needless logic.
 Rejected: starting a second implementation branch from the refinement branch (approach A in #255374): the user chose one branch for both.
 Refinement review (not independent; small change, one module): no findings. Each of criteria 1 to 5 has a fast test that fails before the change; 6 and 7 are text observations; 8 is the standard review criterion; no post-landing check. Documentation check: the README, the ledger skill and the user refine-task skill are in the Files list with criteria 6 and 7; no other design document names the branch kind.
+
+Implementation in progress, #257143. User decision (2026-12-16, #257143): update the task to the paths that ULT-109 landed. ULT-109 moved `refine-task` from `data/shared/skills/refine-task/` in `/repo` into the built-in `extensions/backlog/skills/refine-task/` in `/repo/src` and removed the shared copy. All files of ULT-139 now live in `/repo/src`, so the implementation branch stays on `/repo/src` and no `/repo` branch is needed. The Files list drops the `src/` prefix, `extensions/backlog/skills/refine-task/` replaces `data/shared/skills/refine-task/`, the non-goal that protected the bundled `refine-task` copy is removed, and criterion 6 reads the three places in `extensions/backlog/skills/refine-task`. A scope change into `extensions/backlog/skills/refine-task/` has user approval in this note.
 <!-- SECTION:NOTES:END -->
