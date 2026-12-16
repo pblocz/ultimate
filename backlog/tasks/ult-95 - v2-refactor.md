@@ -1,10 +1,10 @@
 ---
 id: ULT-95
 title: v2 refactor
-status: To refine
+status: Done
 assignee: []
 created_date: '2026-12-12T00:12:08Z'
-updated_date: '2026-12-12T03:04:46Z'
+updated_date: '2026-12-16T09:20:52Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -20,10 +20,10 @@ Reduce the scope and complexity of our Ultimate fork. Start by removing extensio
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -64,3 +64,9 @@ The principle: remove first, change storage second, change behavior third, chang
 - Our design rules: [Core and extensions](../../docs/architecture/core-and-extensions.md), [Conversations and branches](../../docs/architecture/conversations-and-branches.md), and the parent repository's `plans/agent-core-decoupling.md` and `docs/agent-core.md`. Keep Pi Durable and the existing extension host. Do not make ordinary conversations depend on Git, worktrees, the browser, or a coding coordinator.
 - Investigation and scope decisions: conversation #124345. The children are independent deliverables. Their notes distinguish upstream behavior from our requested scope.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Epic closed after its subtasks. All 12 subtasks have status Done: ULT-95.1 to ULT-95.11 and ULT-107. The other tasks in milestone m-7 are also Done: ULT-120, ULT-127, ULT-128, ULT-131 and ULT-133. All 18 tasks of milestone m-7 are Done.
+<!-- SECTION:FINAL_SUMMARY:END -->
