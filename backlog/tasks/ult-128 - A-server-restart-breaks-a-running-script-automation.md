@@ -1,10 +1,10 @@
 ---
 id: ULT-128
 title: A server restart breaks a running script automation
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-14T17:24:26Z'
-updated_date: '2026-12-15T09:07:11Z'
+updated_date: '2026-12-16T09:09:44Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -27,24 +27,24 @@ The mutation script now writes its own log file in the state folder, so it does 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A script command writes its stdout and stderr to the run's `output.log` while it runs, with no pipe to the server. Check: one fast test in `extensions/automations/` with a fake process launcher: the launcher receives the run's `output.log` as the child's stdout and stderr, and writes to both streams reach `output.log` before the child ends.
-- [ ] #2 A run still going when the server starts again stays `running`, a second open starts and stops nothing, and the next server records its real end. Check: one fast test in `extensions/automations/` over the extension open path with temporary files, a fake process and a fake clock: `recover` leaves a run with a matching live pid and no `exit` file `running`; a second open starts and stops nothing; when the command writes `exit` with `5` and its output, the run settles `done` with exit code 5 and that output.
-- [ ] #3 A run whose command wrote its `exit` file before the server started again keeps its exit code and output, and its command does not start again. Check: regression fast test in `extensions/automations/`: `recover` with an `exit` file holding `4` and an `output.log` returns `done` with exit code 4 and that output, and starts no command. The test passes after the change and before it when it runs unchanged on the base revision.
-- [ ] #4 A run whose process is gone when the server starts again records its real exit code if the command wrote `exit`, and otherwise records `failed` with the reason `the command ended without an exit code`; a gone pid or a different start time signals nothing. Check: one fast test in `extensions/automations/` with a fake process and a fake clock: for a gone pid and for a pid whose start time differs, `recover` settles `failed` with that reason and calls no stop; when `exit` appears after the liveness check, it settles `done` with that code.
-- [ ] #5 A run keeps its first end result; a second settle cannot overwrite it or add a stale exit code. Check: one fast test in `extensions/automations/` over `settleRun`: after a running run settles `failed` with `stopped` and no exit code, a second settle with `done` and exit code 4 changes neither the outcome nor adds an exit code.
-- [ ] #6 Stopping a command stops the command's process tree within the approved boundary (user decisions in messages 2393, 2402 and 2404): the command leader, every descendant in its session including a descendant in its own process group such as the command GNU `timeout` starts, and on Linux every descendant that inherits the run's ownership marker descriptor; it leaves unrelated groups alone. The marker lookup is Linux-only (/proc/<pid>/fd/3). On macOS stop uses pid start time, process groups, and parent-chain tracking only; a macOS descendant that loses its parent before a scan, even in the original session, is outside the guarantee. A descendant that starts a new session after its parent exits and closes inherited descriptors on Linux, a macOS descendant that loses its parent before a scan, and an unrelated session that reuses the session id between scans are outside this guarantee. Check: one fast test in `test/` with a fake process table and a fake clock: the wrapper leads group 10, `timeout` leads group 11 under it, a grandchild is in group 12, and an unrelated group 20 exists; the process-tree stop signals groups 10, 11 and 12, does not signal group 20, and returns after those groups are gone.
-- [ ] #7 `pause` stops the command of a run this server adopted and records the run `failed` with the reason `stopped`; `delete` stops the adopted command and removes the automation record. Check: one fast test in `extensions/automations/` with an adopted run: `pause` calls the recorded stop and the run settles `failed` with reason `stopped`; `delete` calls the recorded stop and the record is gone.
-- [ ] #8 A command this server started still stops on `pause` and `delete`; `pause` records `failed` with the reason `stopped` and `delete` removes the automation record. Check: regression fast test in `extensions/automations/` over a fake live group: the stop signals the group, the run records `failed` with reason `stopped` after `pause`, and the record is gone after `delete`. The test passes after the change and before it when it runs unchanged on the base revision.
-- [ ] #9 The `Commands` section of `extensions/automations/README.md` states the rules and their reasons: a command writes directly to `output.log`, so its output does not depend on the server that started it; it continues when the server restarts and the next server adopts it, so long-running work is not lost; `pause` and `delete` stop the whole command. The provider contract describes `recover` as adopting or settling a run a restart left. Check: read the section and the contract; they state these rules and reasons, and no line says that a server restart stops a running command.
-- [ ] #10 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 A script command writes its stdout and stderr to the run's `output.log` while it runs, with no pipe to the server. Check: one fast test in `extensions/automations/` with a fake process launcher: the launcher receives the run's `output.log` as the child's stdout and stderr, and writes to both streams reach `output.log` before the child ends.
+- [x] #2 A run still going when the server starts again stays `running`, a second open starts and stops nothing, and the next server records its real end. Check: one fast test in `extensions/automations/` over the extension open path with temporary files, a fake process and a fake clock: `recover` leaves a run with a matching live pid and no `exit` file `running`; a second open starts and stops nothing; when the command writes `exit` with `5` and its output, the run settles `done` with exit code 5 and that output.
+- [x] #3 A run whose command wrote its `exit` file before the server started again keeps its exit code and output, and its command does not start again. Check: regression fast test in `extensions/automations/`: `recover` with an `exit` file holding `4` and an `output.log` returns `done` with exit code 4 and that output, and starts no command. The test passes after the change and before it when it runs unchanged on the base revision.
+- [x] #4 A run whose process is gone when the server starts again records its real exit code if the command wrote `exit`, and otherwise records `failed` with the reason `the command ended without an exit code`; a gone pid or a different start time signals nothing. Check: one fast test in `extensions/automations/` with a fake process and a fake clock: for a gone pid and for a pid whose start time differs, `recover` settles `failed` with that reason and calls no stop; when `exit` appears after the liveness check, it settles `done` with that code.
+- [x] #5 A run keeps its first end result; a second settle cannot overwrite it or add a stale exit code. Check: one fast test in `extensions/automations/` over `settleRun`: after a running run settles `failed` with `stopped` and no exit code, a second settle with `done` and exit code 4 changes neither the outcome nor adds an exit code.
+- [x] #6 Stopping a command stops the command's process tree within the approved boundary (user decisions in messages 2393, 2402 and 2404): the command leader, every descendant in its session including a descendant in its own process group such as the command GNU `timeout` starts, and on Linux every descendant that inherits the run's ownership marker descriptor; it leaves unrelated groups alone. The marker lookup is Linux-only (/proc/<pid>/fd/3). On macOS stop uses pid start time, process groups, and parent-chain tracking only; a macOS descendant that loses its parent before a scan, even in the original session, is outside the guarantee. A descendant that starts a new session after its parent exits and closes inherited descriptors on Linux, a macOS descendant that loses its parent before a scan, and an unrelated session that reuses the session id between scans are outside this guarantee. Check: one fast test in `test/` with a fake process table and a fake clock: the wrapper leads group 10, `timeout` leads group 11 under it, a grandchild is in group 12, and an unrelated group 20 exists; the process-tree stop signals groups 10, 11 and 12, does not signal group 20, and returns after those groups are gone.
+- [x] #7 `pause` stops the command of a run this server adopted and records the run `failed` with the reason `stopped`; `delete` stops the adopted command and removes the automation record. Check: one fast test in `extensions/automations/` with an adopted run: `pause` calls the recorded stop and the run settles `failed` with reason `stopped`; `delete` calls the recorded stop and the record is gone.
+- [x] #8 A command this server started still stops on `pause` and `delete`; `pause` records `failed` with the reason `stopped` and `delete` removes the automation record. Check: regression fast test in `extensions/automations/` over a fake live group: the stop signals the group, the run records `failed` with reason `stopped` after `pause`, and the record is gone after `delete`. The test passes after the change and before it when it runs unchanged on the base revision.
+- [x] #9 The `Commands` section of `extensions/automations/README.md` states the rules and their reasons: a command writes directly to `output.log`, so its output does not depend on the server that started it; it continues when the server restarts and the next server adopts it, so long-running work is not lost; `pause` and `delete` stop the whole command. The provider contract describes `recover` as adopting or settling a run a restart left. Check: read the section and the contract; they state these rules and reasons, and no line says that a server restart stops a running command.
+- [x] #10 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -341,3 +341,9 @@ Landing audit #239707 checked da82f86: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Work landed in `/repo/src` branch `ulti-agent-main` at merge `993991e80` on 2026-12-15 (conversation #222444). Landing audit `#239707` passed at `da82f86c1` and found all 10 acceptance criteria met. Evidence in the task notes: the fast suite passed (11 files, 156 tests), `vp check` passed, the e2e suite passed (5 tests), and the mutation results are recorded. The task stayed `In progress` after the landing, so it was closed here.
+<!-- SECTION:FINAL_SUMMARY:END -->
