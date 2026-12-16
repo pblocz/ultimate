@@ -4,7 +4,7 @@ title: Do not nest a landed branch under the @ultimate or standing agent row
 status: To refine
 assignee: []
 created_date: '2026-12-15T21:53:25Z'
-updated_date: '2026-12-15T23:56:33Z'
+updated_date: '2026-12-16T00:12:35Z'
 labels:
   - ui
   - sidebar
@@ -51,4 +51,13 @@ Refinement in progress, #253542. User decision (message 2514, after the clarific
 The revised draft makes every branch its own row in In flight, Earlier or Concluded. It removes the legacy branch-nesting code, the branch list under a conversation row, and the filters that kept a branch out of Earlier and Concluded while its source was in the same list. `extensions/lineage/README.md` states the rule in general terms: a branch shows only in In flight, Earlier or Concluded, never nested under another conversation row.
 
 Revised criteria: 1 and 2 keep the landed @ultimate and standing agent cases (fail on the base revision); 3 covers a landed branch of an ordinary conversation as its own row in Earlier (fails on the base revision); 4 covers a concluded branch of an ordinary conversation or another branch as its own row in Concluded (fails on the base revision); 5 keeps the concluded @ultimate and standing agent case as a regression check (passes before and after); 6 keeps an open branch in In flight (passes before and after); 7 keeps the subagent fold and the rows under @ultimate's row (passes before and after); 8 is the README check; 9 is the standard review criterion.
+
+Refinement in progress, #253542. Code check at 6922680f2 for the user's question whether the code that nests branches under another row is actually legacy and unused:
+- Origin: the branch list under a source row comes from the October 2026 project tree (`e70785fff`, `13cfe2379`). It is old code, kept through the later sidebar moves.
+- Reachability today: it is not dead code. It still runs in two cases:
+  1. Earlier: a landed branch can leave Concluded without a new input through the row menu's Resume (the Resume action clears the concluded state; its latest input stays before the landing, so the branch is neither open nor concluded). If its source is an ordinary chat or branch in Earlier, the branch nests under that source row. If its source is @ultimate or a standing agent, the branch nests under the standing row and also shows as an Earlier row, which is the ULT-138 duplicate.
+  2. Concluded: a concluded branch whose source conversation is also concluded (for example, the user concludes an ordinary chat that has a concluded branch) nests under that source row and is left out of the top-level Concluded list.
+- Today's data: all 201 branches in this project are concluded. 190 fork conversation 1 (unlisted), 8 fork @ultimate #185592, 2 fork #166947 (an old standing agent not in the current standing index) and 1 forks the ordinary chat #196723. No branch is nested today because no concluded branch has a concluded source in the same list.
+- Consequence: removing the branch-nesting code changes the behavior of the reachable cases above; it does not preserve them. Removing only the nesting under @ultimate and standing agent rows fixes the duplicate and keeps ordinary nesting, but leaves the legacy code.
+- The draft is paused pending the user's choice on which of these results the task should produce.
 <!-- SECTION:NOTES:END -->
