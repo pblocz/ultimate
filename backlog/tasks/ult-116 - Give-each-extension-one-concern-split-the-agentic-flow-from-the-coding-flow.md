@@ -1,10 +1,10 @@
 ---
 id: ULT-116
 title: 'Give each extension one concern: split the agentic flow from the coding flow'
-status: To refine
+status: Done
 assignee: []
 created_date: '2026-12-13T19:20:52Z'
-updated_date: '2026-12-13T19:33:55Z'
+updated_date: '2026-12-16T09:20:56Z'
 labels:
   - lineage
   - coding-workflow
@@ -79,8 +79,14 @@ Open candidates, not decided: fuse `questions` into `messages`; remove the `boar
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Epic closed after its subtasks. All 6 subtasks have status Done: ULT-116.1 to ULT-116.6. The other task in milestone m-8 is also Done: ULT-134. All 8 tasks of milestone m-8 are Done.
+<!-- SECTION:FINAL_SUMMARY:END -->
