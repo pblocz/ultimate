@@ -3,13 +3,14 @@
  * carries the identity, through `host.projectSettings()`, so an unchosen project serves the stock name and icons.
  * `createWeb` is stubbed, so no bundle is built and nothing listens.
  */
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
-import type { AppIdentity } from '../identity.ts'
+import { type AppIdentity, iconUrls } from '../identity.ts'
 import web from '../server.ts'
+import { makePng, red } from './png.ts'
 
 /** What `createWeb` was given, and the identity it would call for a request. */
 const created = vi.hoisted(() => ({
@@ -71,14 +72,18 @@ it('serves the stock identity while the project settings are empty', async () =>
 })
 
 it("reads the project's app settings for the installed app", async () => {
-  const png = await readFile(new URL('../../../web/public/icons/icon-180.png', import.meta.url))
+  const png = makePng(64, 64, () => red)
   const root = await project({ '.ultimate/icon.png': png })
-  // The gated reader returns this project's settings; the facet adds the icon's bytes and its size.
+  // The gated reader returns this project's settings; the facet adds the resized icons.
   await web(
     host(root, async () => ({ app: { name: 'Ultimate - my-app', icon: '.ultimate/icon.png' } })),
   )
-  expect(await created.identity!()).toEqual({
-    name: 'Ultimate - my-app',
-    icon: { url: '/app-icon.png', type: 'image/png', sizes: '180x180', bytes: png },
-  })
+  const identity = await created.identity!()
+  expect(identity.name).toBe('Ultimate - my-app')
+  expect(identity.icons?.map((icon) => icon.url)).toEqual([
+    iconUrls.icon192,
+    iconUrls.icon512,
+    iconUrls.maskable512,
+  ])
+  expect(identity.pageIcons?.favicon.url).toBe(iconUrls.favicon)
 })

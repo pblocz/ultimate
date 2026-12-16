@@ -28,7 +28,8 @@ import type { LanderEntry, LanderStep, WorkspaceIndex } from '../../types.ts'
 import { createLander, landerCheckout, landerPath } from '../../lander.ts'
 import { CheckRan, SubmissionFailed, SubmissionLanded, WorkspacesApi } from '../../api.ts'
 import type { LandingGateContext, LandingGateVerdict } from '../../api.ts'
-import lineage, { forkBranch, leaveNote } from '@ultimate/ext/lineage/server.ts'
+import lineage, { forkBranch } from '@ultimate/ext/lineage/server.ts'
+import { leaveNote } from '@ultimate/ext/messages/notes.ts'
 import { Branch, LineageApi } from '@ultimate/ext/lineage/api.ts'
 import {
   default as conversationsExtension,

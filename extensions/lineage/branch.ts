@@ -29,7 +29,7 @@ import { LineageApi } from './api.ts'
 import { describeSettings, settingsText } from './settings.ts'
 import type { Settings } from './settings.ts'
 
-const workflowTools = ['conclude', 'agent_message', 'note', 'workspace']
+const workflowTools = ['conclude', 'agent_message', 'workspace']
 
 /**
  * A `branch` call's mode for its result and the card: `in a worktree [of <folder>]`, or

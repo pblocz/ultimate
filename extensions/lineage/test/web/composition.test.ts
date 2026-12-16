@@ -264,11 +264,6 @@ vi.mock('@ultimate/ext/lineage/branchmode.tsx', () => ({
   useBranchMode: () => undefined,
   useBranchTarget: () => undefined,
 }))
-vi.mock('@ultimate/ext/lineage/calls.tsx', () => ({
-  MemoryCall: () => null,
-  NotifyCall: () => null,
-  RememberCall: () => null,
-}))
 vi.mock('@ultimate/ext/workspaces/data.tsx', () => ({
   useWorkspaceIndex: () => state.workspaceIndex,
 }))

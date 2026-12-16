@@ -30,6 +30,7 @@ import {
   ultimateCompact,
 } from './data.tsx'
 import { callerOf } from './caller.ts'
+import { AgentMessageCall, Finished, Note } from './notes.tsx'
 import { OpenMessages } from './open.tsx'
 import { QuestionPointer } from './pointer.tsx'
 import { OffscreenQuestions } from './waiting.tsx'
@@ -138,6 +139,9 @@ export default defineWebExtension({
   entries: {
     'board.message': MessageInput,
     'board.reply': MessageInput,
+    // Kept stored entry names: old transcripts keep their note and finished cards here.
+    'lineage.note': Note,
+    'lineage.finished': Finished,
     'board.asked': attention(QuestionPointer),
     'board.answered': () => null,
     'board.user-input': () => null,
@@ -148,7 +152,7 @@ export default defineWebExtension({
     'pi.assistant': CompactAnswer,
   },
   tools: {
-    agent_message: MessageCall,
+    agent_message: AgentMessageCall,
     ask_user: MessageCall,
     report_user: MessageCall,
     branch: BranchCall,

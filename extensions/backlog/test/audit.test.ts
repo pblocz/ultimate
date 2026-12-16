@@ -760,6 +760,16 @@ describe('the record of a landing audit', () => {
   })
 })
 
+describe('the refinement review definition', () => {
+  it('asks for a Files list of areas, and flags single tests, fixtures, screenshots and backlog files', async () => {
+    const definition = await readFile(join(import.meta.dirname, '../agents/refinement-review.md'), 'utf8')
+    expect(definition).toContain('The Files list names areas: a folder or a file')
+    expect(definition).toContain(
+      'a Files list that names single tests, fixtures, screenshots or files under `backlog/`',
+    )
+  })
+})
+
 describe('the landing audit definition', () => {
   /** The definition, as the audit conversation reads it: its frontmatter, and its instructions. */
   const read = async () => {
@@ -828,6 +838,29 @@ describe('the landing audit definition', () => {
     expect(definition).toContain('say why you checked the criterion again')
     expect(definition).toContain(
       'When you cannot recover the earlier text or the commit, check the criterion again',
+    )
+  })
+
+  it('reads the Files list as areas, and tells the audit what needs no entry', async () => {
+    const { definition } = await read()
+    // The Files list names areas: a folder entry covers every file under it, new files included.
+    expect(definition).toContain('names the areas of the work. An area is a folder or a file')
+    expect(definition).toContain('A folder entry covers every file under it, new files included')
+    // Three kinds of change need no entry.
+    expect(definition).toContain('A test or a test fixture that serves the task is not an extra file')
+    expect(definition).toContain('A change under the ledger folder `backlog/` is not an extra file')
+    expect(definition).toContain(
+      'Documentation that relates to the task is not an extra file. It can be in a doc file, a README or a comment',
+    )
+    // Any other file outside the areas is extra, and a folder is unchanged only when no file under it changed.
+    expect(definition).toContain('Any other changed file outside the areas is an extra file')
+    expect(definition).toContain('is in `unchanged` only when no file under it changed')
+  })
+
+  it('keeps the approved scope change in the task notes as a way to add a file', async () => {
+    const { definition } = await read()
+    expect(definition).toContain(
+      'When the task notes record an approved scope change that adds a file, that file is not extra.',
     )
   })
 

@@ -36,8 +36,9 @@ A project is its keeper conversation (conversation 1), its standing agents, and 
   `workspace submit`; the landing card carries its report. The lander is the final gate on main.
 - **Zoom out when you need to.** Read any conversation or sibling with codemode `ultimate.entries(id)` and
   `ultimate.search()`; commits name the conversation that made them (`Ultimate-Conversation` trailer).
-- **Talk across conversations without waking anyone.** `note` leaves context in another conversation for its next turn;
-  `notify` tells you when another conversation finishes.
+- **Talk across conversations without waking anyone.** `agent_message {to, text, wake: false}` leaves a note in another
+  conversation for its next turn. `messages` owns notes and `conversations` owns compaction (`compact` and the summary
+  hook); there is no `note` or `notify` tool.
 - **State divergence.** Reports and `workspace submit` say how the result differs from the task as given: new
   agreements, a different approach or changed scope. Say "None" when it matches.
 - **Conclude.** A branch that finishes without a landing calls `conclude {text, wake: true}` to wake its starter with
@@ -121,6 +122,8 @@ see [integration details](docs/worktrees.md#standing-permission-to-push-this-rep
   properties), imports end in `.ts`. An extension imports the core and other extensions by name
   (`@ultimate/ext/<name>/<file>`, `@ultimate/lib/<file>`, …; [import by name](docs/extensions/contracts.md#import-by-name)); a relative
   import stays inside its folder (`ultimate/no-relative-escape`).
+- Skills, agent definitions and prompt sections state a rule in generic terms and point to the project instructions, the
+  project's `AGENTS.md` or a user overlay. This repository's commands stay in this file.
 - Core server/web contracts live in `shared/protocol.ts`; extension-local types live with their extension.
 - Pin `@earendil-works/*` packages to exact versions; Pi Durable is experimental.
 - Tests live with what they test: one extension's in `extensions/<name>/test/` (browser-side ones in `test/web/`, spawned-process ones in `test/e2e/` there), and the core's (`server/`, `shared/`, `lib/`, `web/`, scripts, lint) plus those that exercise several extensions together in the top-level `test/`, which also keeps the shared helpers and fixtures (`test/helpers.ts`). `pnpm test extensions/<name>/` runs one extension's fast tests, `pnpm test:e2e extensions/<name>/` its e2e tests; without a path each runs everything. An extension's `test/` folder is not part of the extension: saving a file there reloads nothing, and its imports are free of the extension import rules (except that they use names, not relative paths, outside the folder) and stay out of `pnpm deps`.

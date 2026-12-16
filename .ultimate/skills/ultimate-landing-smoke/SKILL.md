@@ -14,7 +14,8 @@ read back (memory `verify-cross-project-status`): the sha, the errors, the model
 2. **Restart only when needed:** the landing changed `server/`, `shared/`, `patches/` or `pnpm-lock.yaml`
    (`git diff --stat <before>..<sha> -- server shared patches pnpm-lock.yaml`). `web/`, `extensions/`, `agents/`,
    skills and docs reload on their own. Before restarting, list running previews and busy branches: a restart stops
-   every preview. Tell each preview's owner (`note` its `conversationId`) before calling `restart`.
+   every preview. Tell each preview's owner with `agent_message {to, text, wake: false}` to its `conversationId`
+   before calling `restart`.
 3. **Health, after any restart:** the build generation went up and left no facet out, no extension has a load
    error, Claude Code is logged in with its models, and your own model in `pi.agent` is the one you expect.
 4. **Feature proof:** one read that shows the landed behaviour itself: the file on main, a document, an action's

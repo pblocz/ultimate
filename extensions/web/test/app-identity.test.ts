@@ -1,12 +1,14 @@
 /**
  * The installed app's own name and icon from the project's `app` settings, over the stock files the bundle serves:
- * what `bundle.ts` answers for `/manifest.webmanifest`, `/app-icon.png` and the page. No listener, no build.
+ * what `bundle.ts` answers for `/manifest.webmanifest`, the icon URLs and the page. No listener, no build.
  */
 import { mkdir, mkdtemp, readFile, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, it } from 'vitest'
-import { appIdentity, carriesIdentity, manifestOf, pageOf } from '../identity.ts'
+import { PNG } from 'pngjs'
+import { expect, it, vi } from 'vitest'
+import { appIdentity, carriesIdentity, iconUrls, manifestOf, pageOf } from '../identity.ts'
+import { badScanlinePng, blue, inspectPng, makePng, red, undecodablePng } from './png.ts'
 
 /** The files the bundle serves for a project that sets no `app` setting. */
 async function stock() {
@@ -32,8 +34,6 @@ async function project(files: Record<string, string | Buffer> = {}) {
   }
   return root
 }
-/** The 180×180 PNG an installed app falls back to. */
-const stockIcon = () => readFile(new URL('../../../web/public/icons/icon-180.png', import.meta.url))
 
 const homeScreenTitle = (page: string) =>
   /<meta name="apple-mobile-web-app-title" content="([^"]*)"/.exec(page)?.[1]
@@ -65,28 +65,79 @@ it('serves app.name as the installed app name, and changes nothing else', async 
   expect(/<title>([^<]*)<\/title>/.exec(page)?.[1]).toBe('Ultimate')
 })
 
-it('serves app.icon as the only icon, with the PNG size read from the file', async () => {
+it('turns app.icon into the three manifest icons and the two page icons', async () => {
   const files = await stock()
-  const png = await stockIcon()
+  const png = makePng(64, 64, () => red)
   const root = await project({ '.ultimate/icon.png': png })
   const identity = await appIdentity(root, { app: { icon: '.ultimate/icon.png' } })
-  expect(identity.icon).toEqual({
-    url: '/app-icon.png',
-    type: 'image/png',
-    sizes: '180x180',
-    bytes: png,
-  })
+  expect(identity.icons?.map(({ url, sizes, purpose }) => ({ url, sizes, purpose }))).toEqual([
+    { url: iconUrls.icon192, sizes: '192x192', purpose: undefined },
+    { url: iconUrls.icon512, sizes: '512x512', purpose: undefined },
+    { url: iconUrls.maskable512, sizes: '512x512', purpose: 'maskable' },
+  ])
+  expect(identity.pageIcons?.favicon.url).toBe(iconUrls.favicon)
+  expect(identity.pageIcons?.appleTouch.url).toBe(iconUrls.appleTouch)
   const manifest = JSON.parse(manifestOf(files.manifest, identity))
-  expect(manifest.icons).toEqual([{ src: '/app-icon.png', sizes: '180x180', type: 'image/png' }])
+  expect(manifest.icons).toEqual([
+    { src: iconUrls.icon192, sizes: '192x192', type: 'image/png' },
+    { src: iconUrls.icon512, sizes: '512x512', type: 'image/png' },
+    {
+      src: iconUrls.maskable512,
+      sizes: '512x512',
+      type: 'image/png',
+      purpose: 'maskable',
+    },
+  ])
   expect(iconLinks(pageOf(files.page, identity))).toEqual({
-    favicon: '/app-icon.png',
-    appleTouch: '/app-icon.png',
+    favicon: iconUrls.favicon,
+    appleTouch: iconUrls.appleTouch,
   })
+})
+
+it('reuses the decoded and resized icons while the source file does not change', async () => {
+  const source = makePng(40, 40, (x, y) => [(x * 7) % 256, (y * 11) % 256, 128, 255])
+  const root = await project({ 'icon.png': source })
+  const settings = { app: { icon: 'icon.png' } }
+  const read = vi.spyOn(PNG.sync, 'read')
+  const write = vi.spyOn(PNG.sync, 'write')
+  try {
+    const first = await appIdentity(root, settings)
+    expect(read).toHaveBeenCalledTimes(1)
+    // 192, one 512 shared by the any and maskable entries, 32 and 180.
+    expect(write).toHaveBeenCalledTimes(4)
+    const second = await appIdentity(root, settings)
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(write).toHaveBeenCalledTimes(4)
+    expect(second.icons?.[0].bytes.equals(first.icons![0].bytes)).toBe(true)
+  } finally {
+    read.mockRestore()
+    write.mockRestore()
+  }
+})
+
+it('uses app.iconMaskable for the maskable icon and app.icon for the any icons', async () => {
+  const png = makePng(64, 64, () => red)
+  const maskable = makePng(64, 64, () => blue)
+  const root = await project({
+    '.ultimate/icon.png': png,
+    '.ultimate/maskable.png': maskable,
+  })
+  const identity = await appIdentity(root, {
+    app: { icon: '.ultimate/icon.png', iconMaskable: '.ultimate/maskable.png' },
+  })
+  expect(identity.icons?.map(({ url }) => url)).toEqual([
+    iconUrls.icon192,
+    iconUrls.icon512,
+    iconUrls.maskable512,
+  ])
+  expect(inspectPng(identity.icons![0].bytes).at(0, 0)).toEqual(red)
+  expect(inspectPng(identity.icons![1].bytes).at(0, 0)).toEqual(red)
+  expect(inspectPng(identity.icons![2].bytes).at(0, 0)).toEqual(blue)
 })
 
 it('keeps the one setting that is unusable stock, beside the one that works', async () => {
   const files = await stock()
-  const png = await stockIcon()
+  const png = makePng(64, 64, () => red)
   // The same PNG with its signature broken: an IHDR chunk alone is no PNG.
   const corrupt = Buffer.from(png)
   corrupt[1] = 0
@@ -138,11 +189,15 @@ it('keeps the one setting that is unusable stock, beside the one that works', as
       Buffer.from('IDAT'),
       Buffer.alloc(16),
     ]),
+    // Passes the chunk check but its image data is not valid zlib data.
+    'bad-data.png': undecodablePng(),
+    // Passes the chunk and inflate checks but its scanlines cannot decode.
+    'bad-scanline.png': badScanlinePng(),
   })
   // A blank name falls back; the icon beside it applies.
   const blankName = await appIdentity(root, { app: { name: '   ', icon: '.ultimate/icon.png' } })
   expect(blankName.name).toBeUndefined()
-  expect(blankName.icon?.bytes).toEqual(png)
+  expect(blankName.icons).toHaveLength(3)
   // A missing icon, a file that is no PNG, an icon that is a folder and a path outside the project fall back; the
   // name beside them applies.
   const outside = join(root, '..', 'outside.png')
@@ -163,6 +218,8 @@ it('keeps the one setting that is unusable stock, beside the one that works', as
     'after-end.png',
     'long-end.png',
     'other-chunk.png',
+    'bad-data.png',
+    'bad-scanline.png',
     'corrupt.png',
     '.',
     '../outside.png',
@@ -170,7 +227,8 @@ it('keeps the one setting that is unusable stock, beside the one that works', as
   ]) {
     const identity = await appIdentity(root, { app: { name: 'Ultimate - my-app', icon } })
     expect(identity.name).toBe('Ultimate - my-app')
-    expect(identity.icon).toBeUndefined()
+    expect(identity.icons).toBeUndefined()
+    expect(identity.pageIcons).toBeUndefined()
     expect(JSON.parse(manifestOf(files.manifest, identity)).icons).toHaveLength(3)
     expect(iconLinks(pageOf(files.page, identity))).toEqual({
       favicon: '/favicon.svg',
@@ -179,14 +237,31 @@ it('keeps the one setting that is unusable stock, beside the one that works', as
   }
 })
 
-it('trims the name and the icon path', async () => {
-  const png = await stockIcon()
-  const root = await project({ '.ultimate/icon.png': png })
+it('keeps the stock icons when only app.iconMaskable is usable', async () => {
+  const root = await project({ '.ultimate/maskable.png': makePng(64, 64, () => blue) })
+  const identity = await appIdentity(root, { app: { iconMaskable: '.ultimate/maskable.png' } })
+  expect(identity.icons).toBeUndefined()
+  expect(identity.pageIcons).toBeUndefined()
+})
+
+it('trims the name and the icon paths', async () => {
+  const png = makePng(64, 64, () => red)
+  const maskable = makePng(64, 64, () => blue)
+  const root = await project({
+    '.ultimate/icon.png': png,
+    '.ultimate/maskable.png': maskable,
+  })
   const identity = await appIdentity(root, {
-    app: { name: '  Ultimate - my-app  ', icon: ' .ultimate/icon.png ' },
+    app: {
+      name: '  Ultimate - my-app  ',
+      icon: ' .ultimate/icon.png ',
+      iconMaskable: ' .ultimate/maskable.png ',
+    },
   })
   expect(identity.name).toBe('Ultimate - my-app')
-  expect(identity.icon?.bytes).toEqual(png)
+  expect(identity.icons).toHaveLength(3)
+  expect(inspectPng(identity.icons![2].bytes).at(0, 0)).toEqual(blue)
+  expect(identity.pageIcons?.favicon.url).toBe(iconUrls.favicon)
 })
 
 it('escapes the name in the page attribute', async () => {
@@ -201,9 +276,20 @@ it('keeps a $1 in the name literal in the page attribute', async () => {
   expect(pageOf((await stock()).page, identity)).toContain('content="Ultimate $1 my-app"')
 })
 
-it('reads the identity only for the manifest, the icon and the app', () => {
-  for (const path of ['/manifest.webmanifest', '/app-icon.png', '/', '/index.html', '/share'])
+it('reads the identity only for the manifest, the icons and the app', () => {
+  for (const path of [
+    '/manifest.webmanifest',
+    ...Object.values(iconUrls),
+    '/',
+    '/index.html',
+    '/share',
+  ])
     expect(carriesIdentity(path)).toBe(true)
-  for (const path of ['/favicon.svg', '/icons/icon-180.png', '/assets/index-1a2b3c.js'])
+  for (const path of [
+    '/app-icon.png',
+    '/favicon.svg',
+    '/icons/icon-180.png',
+    '/assets/index-1a2b3c.js',
+  ])
     expect(carriesIdentity(path)).toBe(false)
 })

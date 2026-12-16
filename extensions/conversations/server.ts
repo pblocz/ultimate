@@ -35,6 +35,7 @@ import { activityBehavior } from './activity.ts'
 import { compactionEvents } from './compactions.ts'
 import { contextBehavior } from './context.ts'
 import {
+  CompactionBrief,
   ContextUsageDoc,
   ConversationsApi,
   Marks,
@@ -43,6 +44,7 @@ import {
   Release,
   Resumed,
 } from './api.ts'
+import { selfCompaction } from './compaction.ts'
 import {
   ConcludeAction,
   RenameAction,
@@ -455,6 +457,7 @@ export default (host: ExtensionHost) => {
   host.want(Release)
   host.want(Previews)
   host.want(OnConclude)
+  host.want(CompactionBrief)
   host.implement(ConversationsApi, {
     subject: (id, caller) => subject(host, id, caller),
     conclude: (ids, options, ctx) => conclude(host, ids, options, ctx),
@@ -494,12 +497,15 @@ export default (host: ExtensionHost) => {
   /** Whether each conversation is top-level, read once: `owner` and `parent` never change after creation. */
   const topLevel = new Map<ConversationId, boolean>()
   const summaries = summaryBehavior(host)
+  const self = selfCompaction(host)
   return defineExtension({
     name: 'conversations',
     ...summaries,
-    tasks: [...summaries.tasks, releaseAfterTurn(host)],
+    tasks: [...summaries.tasks, self.Woken, releaseAfterTurn(host)],
+    tools: [self.tool],
     hooks: [
       ...summaries.hooks,
+      self.hook,
       // Pi upstream: @earendil-works/pi-durable@1.7.0 — patched transactional beforeInput hook. Drop when Pi ships input-placement hooks.
       // Any input that starts a run (typed, message or reply, report, automation) brings the conversation and its
       // concluded ancestors back, in the commit that places it. Writes (notes) start no run and never get here.

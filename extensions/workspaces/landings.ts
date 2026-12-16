@@ -5,8 +5,8 @@
 import { defineTask, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { Context } from '@earendil-works/chord/context'
 import type { ConversationId, Cursor, EntryRecord, Tx } from '@earendil-works/pi-durable'
-import { LineageApi } from '@ultimate/ext/lineage/api.ts'
-import type { LineageService } from '@ultimate/ext/lineage/api.ts'
+import { MessagesApi } from '@ultimate/ext/messages/api.ts'
+import type { NoteSource } from '@ultimate/ext/messages/api.ts'
 import { MemoryApi } from '@ultimate/ext/memory/api.ts'
 import { compareUrl } from '@ultimate/lib/compare.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
@@ -14,9 +14,6 @@ import { githubRepo } from 'ultimate-project-git-support/github'
 import { LandingNoted } from './refs.ts'
 import type { LandedData } from './refs.ts'
 import type { Landing } from './types.ts'
-
-/** What `leaveNote` of `LineageApi` takes as a note's source. */
-type NoteSource = NonNullable<Parameters<LineageService['leaveNote']>[2]>
 
 /** The note a landing leaves in its submitter's tree root: what landed, how it diverged, and the card's data. */
 export function landingNote(landing: LandedData) {
@@ -143,12 +140,11 @@ export async function withCompare(
 
 /**
  * The landing notes of the project: each landing of another conversation than conversation 1 leaves one note there
- * while lineage is enabled and updates the project memory once whenever memory is enabled, and the note's arrival
- * emits `workspaces.landing-noted`.
+ * through `messages` and updates the project memory once whenever memory is enabled, and the note's arrival emits
+ * `workspaces.landing-noted`.
  */
 export function landingNotes(host: ExtensionHost) {
   // Resolved at each use: an optional provider that is gone by then must leave its part out, not stop the reactor.
-  const lineage = () => host.want(LineageApi)
   const memory = () => host.want(MemoryApi)
   const done = { status: 'terminal', outcome: { status: 'completed', result: null } } as const
   /**
@@ -165,9 +161,7 @@ export function landingNotes(host: ExtensionHost) {
     phases: {
       deliver: async (task, runtime, ctx) => {
         const { to, text, source, submission } = task.input
-        const wrote = await lineage()?.leaveNote(to, text, source)
-        // Without lineage there is no note, so nothing arrived either.
-        if (wrote === undefined) return runtime.commit(() => done, ctx)
+        await host.need(MessagesApi).leaveNote(to, text, source)
         await runtime.commit(async (tx) => {
           // The note is there: a sidebar reading the project's landings reads them again.
           await host.emit(tx, LandingNoted, { submission })
@@ -179,32 +173,29 @@ export function landingNotes(host: ExtensionHost) {
       runtime.commit(() => ({ status: 'terminal', outcome: { status: 'aborted' } }), ctx),
   })
   /**
-   * Inside `tx`: the note of landing `landing` while lineage is enabled and its memory update while memory is enabled,
-   * unless it landed in conversation 1 itself, which already holds it. Both are tasks, so each survives the reload
-   * that would drop a submission made here.
+   * Inside `tx`: the note of landing `landing` and its memory update while memory is enabled, unless it landed in
+   * conversation 1 itself, which already holds it. Both are tasks, so each survives the reload that would drop a
+   * submission made here.
    */
   async function note(tx: Tx, landing: LandedData) {
     const from = landing.conversationId
     if (from === ROOT_CONVERSATION_ID) return
     const { text, data } = landingNote(landing)
-    // Nothing writes the note nor reads it while lineage is off: a landing of that time stays unnoted for good.
-    if (lineage()) {
-      const source = {
-        from,
-        source: 'lander' as const,
-        requestId: `lander-root:${landing.submission}`,
-        data,
-      }
-      await tx.createTask(
-        LandingNote,
-        { to: ROOT_CONVERSATION_ID, text, source, submission: landing.submission },
-        {
-          conversationId: ROOT_CONVERSATION_ID,
-          ownership: { kind: 'conversation' },
-          background: true,
-        },
-      )
+    const source = {
+      from,
+      source: 'lander' as const,
+      requestId: `lander-root:${landing.submission}`,
+      data,
     }
+    await tx.createTask(
+      LandingNote,
+      { to: ROOT_CONVERSATION_ID, text, source, submission: landing.submission },
+      {
+        conversationId: ROOT_CONVERSATION_ID,
+        ownership: { kind: 'conversation' },
+        background: true,
+      },
+    )
     await memory()?.landingMemory(
       { submission: landing.submission, from, at: landing.at, note: text },
       tx,
