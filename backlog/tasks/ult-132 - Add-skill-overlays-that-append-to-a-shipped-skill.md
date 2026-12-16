@@ -4,7 +4,7 @@ title: Add skill overlays that append to a shipped skill
 status: In progress
 assignee: []
 created_date: '2026-12-14T20:21:24Z'
-updated_date: '2026-12-16T01:38:09Z'
+updated_date: '2026-12-16T01:39:58Z'
 labels:
   - skills
   - agents
@@ -277,6 +277,12 @@ Decisions: none
 - [P3] Docs for loose skill and manifests: fixed in 07faffb59.
 Decisions: none
 Whole range covered: 55092f8b6d50bc5898fa46afc5fed246e9a3d8f7..07faffb59
+
+## Review follow-up, #258723, range 07faffb59..135d57e8e: APPROVED
+
+- Formatting only: vp fmt realigns the docs/running.md runtime-home table, whose wider row failed pnpm check at the lander. No code or test changed; earlier test and mutation records still apply.
+Decisions: none
+Whole range covered: 55092f8b6d50bc5898fa46afc5fed246e9a3d8f7..135d57e8e
 <!-- SECTION:NOTES:END -->
 
 ## Comments
