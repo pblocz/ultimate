@@ -13,29 +13,29 @@ Renderers (`tools`, `toolLines`, `entries`, `link`, `inlineCode`, `codeBlocks`, 
 Components mounted in named places of the shell, on every surface that renders the primitive holding them, and in the
 title bar the host shows above every surface.
 
-| Slot                   | Where                                                                                                        |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `sidebar`              | Left column (`<Sidebar />`); it disappears while nothing is in it                                            |
-| `sidebar.header`       | Top of the sidebar column: the title row, @ultimate, Inbox, the lander and standing agents                   |
-| `sidebar.main`         | Middle of the sidebar column, taking its free height: Automations, pinned chats, In flight and the summary   |
-| `sidebar.footer`       | Bottom of the sidebar column: Earlier and Concluded, then the ordinary conversation list                     |
-| `sidebar.title.actions`| Right of the project title row: the memory button                                                           |
-| `titlebar.brand`       | Title bar, the wordmark beyond a phone; render `Wordmark` from `@/sdk` with an `onClick`                     |
-| `titlebar.project`     | Title bar, in place of the project chip; render `ProjectChip` from `@/sdk` with a menu                       |
-| `titlebar.left`        | Title bar above every surface, after the project chip; monospace, one line                                   |
-| `titlebar.right`       | Title bar, right, before the palette button                                                                  |
-| `header.right`         | Right side of the header, before the panel toggle (`<Header>`)                                               |
-| `statusline.left`      | Bottom status line, left; monospace, one line (`<StatusLine />`)                                             |
-| `statusline.right`     | Bottom status line, right (`<StatusLine />`); on a phone only `phone: true` items stay, the rest go behind ⋯ |
-| `composer.toolbar`     | Left of the composer's footer; a size container, condense with `@max-md:` (`<Conversation />`)               |
-| `composer.status`      | Line under the composer; conversation-specific, monospace, one line (`<Conversation />`)                     |
-| `composer.actions`     | Composer footer, beside Send; input helpers that write into the draft with `insertIntoComposer`              |
-| `conversation.overlay` | Over the transcript and the composer (`<Conversation />`); position it `absolute inset-0`                    |
-| `transcript.top`       | At the top of a transcript's view as it scrolls, over its rows; `useTranscript()`, `useTranscriptScroll()`   |
-| `transcript.start`     | Above a transcript's first row once its whole history is loaded; `useTranscript()` inside                    |
-| `transcript.end`       | After a transcript's last row, before the working line: a turn still forming, such as live speech            |
-| `overlay`              | Always mounted at the root, above every surface: dialogs, toasts, global effects                             |
-| `shell.rail`           | Full-height column at the window's left edge, beside the title bar and every surface; not in a frame         |
+| Slot                    | Where                                                                                                        |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `sidebar`               | Left column (`<Sidebar />`); it disappears while nothing is in it                                            |
+| `sidebar.header`        | Top of the sidebar column: the title row, @ultimate, Inbox, the lander and standing agents                   |
+| `sidebar.main`          | Middle of the sidebar column, taking its free height: Automations, pinned chats, In flight and the summary   |
+| `sidebar.footer`        | Bottom of the sidebar column: Earlier and Concluded, then the ordinary conversation list                     |
+| `sidebar.title.actions` | Right of the project title row: the memory button                                                            |
+| `titlebar.brand`        | Title bar, the wordmark beyond a phone; render `Wordmark` from `@/sdk` with an `onClick`                     |
+| `titlebar.project`      | Title bar, in place of the project chip; render `ProjectChip` from `@/sdk` with a menu                       |
+| `titlebar.left`         | Title bar above every surface, after the project chip; monospace, one line                                   |
+| `titlebar.right`        | Title bar, right, before the palette button                                                                  |
+| `header.right`          | Right side of the header, before the panel toggle (`<Header>`)                                               |
+| `statusline.left`       | Bottom status line, left; monospace, one line (`<StatusLine />`)                                             |
+| `statusline.right`      | Bottom status line, right (`<StatusLine />`); on a phone only `phone: true` items stay, the rest go behind ⋯ |
+| `composer.toolbar`      | Left of the composer's footer; a size container, condense with `@max-md:` (`<Conversation />`)               |
+| `composer.status`       | Line under the composer; conversation-specific, monospace, one line (`<Conversation />`)                     |
+| `composer.actions`      | Composer footer, beside Send; input helpers that write into the draft with `insertIntoComposer`              |
+| `conversation.overlay`  | Over the transcript and the composer (`<Conversation />`); position it `absolute inset-0`                    |
+| `transcript.top`        | At the top of a transcript's view as it scrolls, over its rows; `useTranscript()`, `useTranscriptScroll()`   |
+| `transcript.start`      | Above a transcript's first row once its whole history is loaded; `useTranscript()` inside                    |
+| `transcript.end`        | After a transcript's last row, before the working line: a turn still forming, such as live speech            |
+| `overlay`               | Always mounted at the root, above every surface: dialogs, toasts, global effects                             |
+| `shell.rail`            | Full-height column at the window's left edge, beside the title bar and every surface; not in a frame         |
 
 ```tsx
 slots: { 'header.right': [Badge], sidebar: { component: Conversations, order: -1 } }
@@ -50,20 +50,20 @@ own part to a section as `{ id, component }`, with an id that starts with the ex
 
 The `sidebar` extension holds the default layout table, by section, id and owner:
 
-| Section               | Id                             | Owner             |
-| --------------------- | ------------------------------ | ----------------- |
-| `sidebar.header`      | `sidebar.title`                | `sidebar`         |
-| `sidebar.title.actions` | `memory.button`              | `memory`          |
-| `sidebar.header`      | `supercoordinator.ultimate-row`| `supercoordinator`|
-| `sidebar.header`      | `inbox.row`                    | `inbox`           |
-| `sidebar.header`      | `workspaces.lander`            | `workspaces`      |
-| `sidebar.header`      | `subagents.standing`           | `subagents`       |
-| `sidebar.main`        | `automations.section`          | `automations`     |
-| `sidebar.main`        | `sidebar.pinned`               | `sidebar`         |
-| `sidebar.main`        | `lineage.in-flight`            | `lineage`         |
-| `sidebar.main`        | `conversations.summary`        | `conversations`   |
-| `sidebar.footer`      | `lineage.history`              | `lineage`         |
-| `sidebar.footer`      | `sidebar.chats`                | `sidebar`         |
+| Section                 | Id                              | Owner              |
+| ----------------------- | ------------------------------- | ------------------ |
+| `sidebar.header`        | `sidebar.title`                 | `sidebar`          |
+| `sidebar.title.actions` | `memory.button`                 | `memory`           |
+| `sidebar.header`        | `supercoordinator.ultimate-row` | `supercoordinator` |
+| `sidebar.header`        | `inbox.row`                     | `inbox`            |
+| `sidebar.header`        | `workspaces.lander`             | `workspaces`       |
+| `sidebar.header`        | `subagents.standing`            | `subagents`        |
+| `sidebar.main`          | `automations.section`           | `automations`      |
+| `sidebar.main`          | `sidebar.pinned`                | `sidebar`          |
+| `sidebar.main`          | `lineage.in-flight`             | `lineage`          |
+| `sidebar.main`          | `conversations.summary`         | `conversations`    |
+| `sidebar.footer`        | `lineage.history`               | `lineage`          |
+| `sidebar.footer`        | `sidebar.chats`                 | `sidebar`          |
 
 The `sidebar.layout` point (`SidebarLayout` in `extensions/sidebar/ui.tsx`) lets an extension add a new contribution id
 or override a built-in id's priority without a change to `sidebar`. A provider returns a map of contribution id to

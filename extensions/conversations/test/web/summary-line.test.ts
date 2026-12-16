@@ -22,8 +22,13 @@ vi.mock('@/sdk', () => ({
   useConversations: () => state.conversations,
   useDocOf: (_conversation: number, ref: { kind: string }) =>
     ref.kind === 'ultimate.conversation-overview' ? { conversations: state.overview } : undefined,
-  useStore: (select: (value: { view?: { conversation: { id: number } }; requested?: number }) => unknown) =>
-    select({ view: state.shown === undefined ? undefined : { conversation: { id: state.shown } }, requested: state.shown }),
+  useStore: (
+    select: (value: { view?: { conversation: { id: number } }; requested?: number }) => unknown,
+  ) =>
+    select({
+      view: state.shown === undefined ? undefined : { conversation: { id: state.shown } },
+      requested: state.shown,
+    }),
   useTasks: () => undefined,
   useUiState: (key: string, initial: unknown) => {
     if (key === 'ext.conversations.concluded') {
@@ -39,7 +44,10 @@ vi.mock('@/sdk/client', () => ({ api: {}, store: { notify: () => {} } }))
 
 import { ConversationSummaryLine } from '../../sidebar.tsx'
 
-const conversation = (id: number, extra: Partial<ConversationSummary> = {}): ConversationSummary => ({
+const conversation = (
+  id: number,
+  extra: Partial<ConversationSummary> = {},
+): ConversationSummary => ({
   id,
   label: 'coordinator',
   title: `Conversation ${id}`,

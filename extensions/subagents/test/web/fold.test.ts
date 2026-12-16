@@ -32,13 +32,7 @@ vi.mock('@/sdk', async () => {
     errorMessage: String,
     events: { emit: () => {} },
     ParkedRuns: { point: 'ultimate.parked' },
-    Provided: ({
-      point,
-      children,
-    }: {
-      point?: Point
-      children: (value: unknown) => ReactNode
-    }) =>
+    Provided: ({ point, children }: { point?: Point; children: (value: unknown) => ReactNode }) =>
       children(point?.point === 'subagents.child-isolated' ? state.isolated : undefined),
     useConversations: () => state.conversations,
     useDocOf: () => undefined,
@@ -85,7 +79,14 @@ import { SubagentFold } from '../../rows.tsx'
 beforeEach(() => {
   state.conversations = [
     { id: 1, label: 'agent', title: 'Parent', busy: false },
-    { id: 2, label: 'worker', title: 'A child', busy: false, parentConversationId: 1, ownerTaskId: 5 },
+    {
+      id: 2,
+      label: 'worker',
+      title: 'A child',
+      busy: false,
+      parentConversationId: 1,
+      ownerTaskId: 5,
+    },
   ]
   state.isolated = null
   state.overview = {}

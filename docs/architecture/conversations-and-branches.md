@@ -42,7 +42,7 @@ The word "coordinator" has two meanings. Use the full name each time.
 
 | Part               | Responsibility                                                                                                                                                               |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `lineage`          | Starts the branch, forks the source into it, applies its isolation, and draws the In flight and Earlier/Concluded lists, the branch rows and Branch mode.                 |
+| `lineage`          | Starts the branch, forks the source into it, applies its isolation, and draws the In flight and Earlier/Concluded lists, the branch rows and Branch mode.                    |
 | `memory`           | Owns the project memory kept in conversation 1, recall, the `memory` and `remember` tools, the landing distiller and the Memory surface.                                     |
 | `coding-workflow`  | Keeps the coding agents, skills and prompt rules of the coding flow.                                                                                                         |
 | `workspaces`       | Supplies Git worktree isolation, integrates submitted changes into the target repository, and draws the lander row, the Landed fold and the landing mark.                    |

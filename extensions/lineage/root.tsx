@@ -2,7 +2,11 @@ import type { ReactNode } from 'react'
 import { useRef, useState } from 'react'
 import { cn, formatAgo, Provided, useDocOf } from '@/sdk'
 import type { ConversationSummary } from '@/sdk'
-import { ConversationLogDoc, conversationState, emptyConversationLog } from '@ultimate/lib/message-state.ts'
+import {
+  ConversationLogDoc,
+  conversationState,
+  emptyConversationLog,
+} from '@ultimate/lib/message-state.ts'
 import { useCoordinator } from '@ultimate/ext/subagents/ui.tsx'
 import {
   ConversationPhase,

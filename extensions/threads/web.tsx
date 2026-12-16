@@ -21,7 +21,11 @@ import {
 } from '@/sdk'
 import type { ComposerMode } from '@/sdk'
 import { store } from '@/sdk/client'
-import { ConcludeAction, ConversationUnderRow, ConversationsListed } from '@ultimate/ext/conversations/ui.tsx'
+import {
+  ConcludeAction,
+  ConversationUnderRow,
+  ConversationsListed,
+} from '@ultimate/ext/conversations/ui.tsx'
 import {
   isMessageEntry,
   lineText,

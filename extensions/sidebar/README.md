@@ -10,20 +10,20 @@ column renders three section slots in order: `sidebar.header` at the top, `sideb
 Each extension contributes its own part with `{ id, component }`, where the id starts with the extension's name. The
 sidebar holds the default layout table and orders each section by the merged `sidebar.layout` point. The default table:
 
-| Section          | Id                              | Owner              |
-| ---------------- | ------------------------------- | ------------------ |
-| `sidebar.header` | `sidebar.title`                 | `sidebar`          |
-| `sidebar.title.actions` | `memory.button`          | `memory`           |
-| `sidebar.header` | `supercoordinator.ultimate-row` | `supercoordinator` |
-| `sidebar.header` | `inbox.row`                     | `inbox`            |
-| `sidebar.header` | `workspaces.lander`             | `workspaces`       |
-| `sidebar.header` | `subagents.standing`            | `subagents`        |
-| `sidebar.main`   | `automations.section`           | `automations`      |
-| `sidebar.main`   | `sidebar.pinned`                | `sidebar`          |
-| `sidebar.main`   | `lineage.in-flight`             | `lineage`          |
-| `sidebar.main`   | `conversations.summary`         | `conversations`    |
-| `sidebar.footer` | `lineage.history`               | `lineage`          |
-| `sidebar.footer` | `sidebar.chats`                 | `sidebar`          |
+| Section                 | Id                              | Owner              |
+| ----------------------- | ------------------------------- | ------------------ |
+| `sidebar.header`        | `sidebar.title`                 | `sidebar`          |
+| `sidebar.title.actions` | `memory.button`                 | `memory`           |
+| `sidebar.header`        | `supercoordinator.ultimate-row` | `supercoordinator` |
+| `sidebar.header`        | `inbox.row`                     | `inbox`            |
+| `sidebar.header`        | `workspaces.lander`             | `workspaces`       |
+| `sidebar.header`        | `subagents.standing`            | `subagents`        |
+| `sidebar.main`          | `automations.section`           | `automations`      |
+| `sidebar.main`          | `sidebar.pinned`                | `sidebar`          |
+| `sidebar.main`          | `lineage.in-flight`             | `lineage`          |
+| `sidebar.main`          | `conversations.summary`         | `conversations`    |
+| `sidebar.footer`        | `lineage.history`               | `lineage`          |
+| `sidebar.footer`        | `sidebar.chats`                 | `sidebar`          |
 
 The title row (`sidebar.title`, `title.tsx`) shows the project's swatch, name and path from home, then the
 `sidebar.title.actions` slot: `memory` contributes the memory count button there and opens the Memory surface. The

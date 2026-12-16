@@ -7,8 +7,13 @@ import type { ConversationSummary } from '@ultimate/shared/protocol.ts'
 const state = vi.hoisted(() => ({
   conversations: [] as ConversationSummary[],
   overview: {} as Record<number, { runState?: string }>,
-  tasks: undefined as undefined | { tasks?: Record<string, { conversationId: number; background?: boolean }> },
-  store: { view: undefined as { conversation: { id: number } } | undefined, requested: undefined as number | undefined },
+  tasks: undefined as
+    | undefined
+    | { tasks?: Record<string, { conversationId: number; background?: boolean }> },
+  store: {
+    view: undefined as { conversation: { id: number } } | undefined,
+    requested: undefined as number | undefined,
+  },
   surface: 'agent',
 }))
 
@@ -23,7 +28,10 @@ vi.mock('@/sdk', () => ({
 
 import { byInput, topOf, useLiveConversations, useShownId, workingByTop } from '../../list.tsx'
 
-const conversation = (id: number, extra: Partial<ConversationSummary> = {}): ConversationSummary => ({
+const conversation = (
+  id: number,
+  extra: Partial<ConversationSummary> = {},
+): ConversationSummary => ({
   id,
   label: 'chat',
   title: `Conversation ${id}`,
@@ -101,7 +109,11 @@ it('computes the live busy state from foreground tasks, the overview and parked 
     conversation(5, { busy: false }),
     conversation(6, { busy: true }),
   ]
-  state.overview = { 1: { runState: 'working' }, 3: { runState: 'working' }, 4: { runState: 'working' } }
+  state.overview = {
+    1: { runState: 'working' },
+    3: { runState: 'working' },
+    4: { runState: 'working' },
+  }
   state.tasks = {
     tasks: {
       a: { conversationId: 2, background: false },

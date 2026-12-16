@@ -36,9 +36,7 @@ export function ConversationSummaryLine() {
       className="mx-4 mt-[15px] border-t border-border/60 pt-3"
       data-summary-conversation={shownTop.id}
     >
-      <p className="text-xs leading-relaxed break-words text-muted-foreground">
-        {summary.summary}
-      </p>
+      <p className="text-xs leading-relaxed break-words text-muted-foreground">{summary.summary}</p>
       {(summary.summaryStatus === 'pending' || summary.assessmentStatus === 'pending') && (
         <p className="mt-1 text-[10.5px] text-muted-foreground/70" role="status">
           {summary.summaryStatus === 'pending' ? 'Updating summary…' : 'Assessing reply…'}
@@ -46,10 +44,8 @@ export function ConversationSummaryLine() {
       )}
       {(summary.summaryStatus === 'error' || summary.assessmentStatus === 'error') && (
         <p className="mt-1 text-[10.5px] text-muted-foreground/70" role="status">
-          {summary.summaryStatus === 'error'
-            ? 'Summary unavailable'
-            : 'Assessment unavailable'}{' '}
-          · retries after next reply
+          {summary.summaryStatus === 'error' ? 'Summary unavailable' : 'Assessment unavailable'} ·
+          retries after next reply
         </p>
       )}
     </section>

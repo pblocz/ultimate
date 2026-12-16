@@ -33,10 +33,7 @@ export default defineWebExtension({
     'sidebar.main': [{ id: 'lineage.in-flight', component: InFlightContribution }],
     'sidebar.footer': [{ id: 'lineage.history', component: HistoryContribution }],
   },
-  provides: [
-    provide(ComposerModes, useBranchMode),
-    provide(ModelTargetPoint, useBranchTarget),
-  ],
+  provides: [provide(ComposerModes, useBranchMode), provide(ModelTargetPoint, useBranchTarget)],
   entries: {
     'lineage.branched': Branched,
   },

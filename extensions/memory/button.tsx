@@ -20,8 +20,7 @@ export function MemoryButton() {
       aria-label={`Open the project memory, ${Object.keys(memories).length} memories`}
       className={cn(
         'flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 font-mono text-[10px] text-muted-foreground outline-none hover:bg-sidebar-accent/50 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring',
-        shown &&
-          'bg-sidebar-accent text-foreground hover:bg-sidebar-accent hover:text-foreground',
+        shown && 'bg-sidebar-accent text-foreground hover:bg-sidebar-accent hover:text-foreground',
       )}
       data-project-memory={ROOT_CONVERSATION_ID}
       onClick={() => openMemory()}

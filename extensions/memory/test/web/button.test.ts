@@ -93,5 +93,7 @@ it('marks the button as the current page while the Memory surface shows', () => 
   state.surface = 'memory'
   const html = renderToStaticMarkup(h(MemoryButton))
   expect(html).toContain('aria-current="page"')
-  expect(html).toContain('bg-sidebar-accent text-foreground hover:bg-sidebar-accent hover:text-foreground')
+  expect(html).toContain(
+    'bg-sidebar-accent text-foreground hover:bg-sidebar-accent hover:text-foreground',
+  )
 })
