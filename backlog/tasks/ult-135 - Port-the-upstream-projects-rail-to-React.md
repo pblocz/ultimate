@@ -1,10 +1,10 @@
 ---
 id: ULT-135
 title: Port the upstream projects rail to React
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-15T15:47:55Z'
-updated_date: '2026-12-16T00:40:50Z'
+updated_date: '2026-12-16T00:43:09Z'
 labels: []
 dependencies: []
 type: feature
@@ -33,6 +33,26 @@ What this fork lacks, as found by comparing the code (not tried): upstream's UI 
 The scope is open: a minimal version first (one swatch for each running project, linked to its running URL) or the full feature. The user has not chosen. Decide in refinement.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 `list` returns each running project on this machine with its URL, marks the current one, and leaves out a project that does not run. Check: a fast test of `list` with a fake host whose `projects()` gives one current, one running and one stopped project: the answer holds the first two with their URLs, and only the first has `current: true`.
+- [ ] #2 `list` adds `busy` and `waiting` from each other instance's `status`, read with that instance's own `Origin`, and lists an instance that does not answer in time without them. Check: a fast test with a fake `fetch` and an injected time limit: an instance that answers 403 when `Origin` is missing and `busy: 2, questions.count: 1` otherwise gives a row with `busy: 2, waiting: 1`; an instance that never answers gives a row with neither, and the call returns without a real wait.
+- [ ] #3 The pin is shared by every instance on the machine, and a value that is not a boolean fails. Check: a fast test with two fake hosts on one temporary user home: `pin {pinned: true}` on the first, then `pin {}` on the second answers `{pinned: true}`; `pin {pinned: 'yes'}` fails with `pinned must be a boolean`.
+- [ ] #4 A row's link follows decision 2. Check: a fast test of the link rule: no link for the current project; `http://127.0.0.1:4748/` from a page on `http://localhost:4747`; `http://192.168.1.151:4748/` from a page on `http://192.168.1.151:4747`.
+- [ ] #5 The rail renders nothing with fewer than two projects or on a phone viewport. Check: a fast render test (`renderToStaticMarkup`) for each of the two cases.
+- [ ] #6 The collapsed rail shows one swatch per project in list order with the sidebar's colour, marks the current one, shows the amber ring on a project with `waiting` > 0 and the glow on a project with `busy` > 0 and nothing waiting. Check: a fast render test with four projects (current, waiting, working, waiting and working): four swatches in order, each with the colour of the sidebar rule for its name, and the states of the table, with the ring and no glow on the fourth.
+- [ ] #7 The open rail shows the header "Projects N", each row's folder name and `:port`, the amber count beside a waiting project, and the footer `1 for you · 2 working` for one waiting and two working projects. Check: a fast render test of the open rail.
+- [ ] #8 The command "Go to project…" opens a picker with one entry per running project. Check: a fast test that the command is registered and that its list holds one entry per project with its name.
+- [ ] #9 Enter opens the chosen project in this tab, and ⌘/Ctrl+Enter in a new tab. Check: a fast test of the key rule: Enter gives this tab, mod+Enter a new tab.
+- [ ] #10 The rail looks as the table shows. Check: on three supervised scratch servers that share one scratch `ULTIMATE_USER_HOME` (each with its own `ULTIMATE_HOME` under it), two screenshots: the rail collapsed and the rail open by hover, next to `rail-collapsed.png` and `rail-open.png`.
+- [ ] #11 The picker filters by name and opens the chosen project. Check: on the same scratch servers, a screenshot of ⌘K "Go to project…" with a filter typed, then Enter opens the other project's page.
+- [ ] #12 A click shows "opening…" on the row and the brand bar at the top of the window. Check: on the scratch servers, a screenshot after a click while the target's response is held back.
+- [ ] #13 Back clears the opening state. Check: a fast test that the opening state clears on `pageshow` with `persisted: true`.
+- [ ] #14 The extension README says what the rail and the picker do, the link rule of decision 2 and its reason, the two actions with their arguments, the pin file, and that `list` reads other instances' `status` over loopback. Check: read `extensions/projects/README.md`.
+- [ ] #15 `docs/extensions/actions.md` permits one instance's server to read another local instance's `status` over loopback with that instance's own origin, and gives the reason. Check: read the document near its browser-only rule.
+- [ ] #16 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -40,6 +60,85 @@ The scope is open: a minimal version first (one swatch for each running project,
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+Ultimate runs one process for each project. `host.projects()` knows which projects run and on which URL, but no screen shows that list. The user cannot see the other running projects, whether one of them waits on an answer, or switch to one in one click. Today three run on this machine: `ulti-agent` :4747, `workspace` :4748 and `migration-tooling` :4749.
+
+**Why:** the user wants upstream's project switcher (`HazAT/ultimate`, `extensions/projects/`) in this fork, "but port it to react". The Solid files must not come into the fork. Success: a rail at the left edge shows each running project with its live state, and one click opens it.
+
+### Outcome
+
+A new React `projects` extension fills the empty `shell.rail` slot with a rail of the running projects on this machine, and adds the command palette entry "Go to project…".
+
+### Approach
+
+Port upstream's `projects` extension at commit `97fccf5d` (the reference) to React, limited to scope B.
+
+- **Server:** the `list` action returns each project that `host.projects()` reports as running, with its URL. It adds the live state from each instance's `status` action: `busy` (working) and `questions.count` (waiting). The current instance answers in process. Every other instance answers over loopback, with that instance's own origin as the `Origin` header and a time limit of 1.5 s. Without that header an instance refuses with 403 "Extension actions require a browser request" (checked on :4748). The `pin` action reads and writes the shared pin in `~/.ultimate/projects-rail.json`.
+- **Rail:** it shows only while two or more projects run, and not on a phone. Collapsed, it is a column of colour swatches. Hover opens it to 272 px over the app, with the header "Projects N" and the pin button. The pin keeps it open beside the app. It reads `list` every 4 s while the tab is visible, and stops while the tab is hidden.
+- **Picker:** ⌘K "Go to project…" lists the same projects and filters them by name. Enter opens one in this tab, ⌘/Ctrl+Enter in a new tab.
+- **Links:** on a loopback page (`127.0.0.1`, `localhost`, `[::1]`, `*.localhost`), a row links to the project's loopback URL. On any other page, a row links to the page's own protocol and host, on the project's port, for example `http://192.168.1.151:4748/`.
+- **Colour:** the sidebar header's rule (`projectSwatch` in `extensions/lineage/sidebar.tsx`), so a project has the same colour in the sidebar and the rail. Rows show the folder name, as the sidebar header does.
+
+The look follows upstream for the parts in scope. The reference mocks [rail-collapsed.png](../assets/ULT-135/rail-collapsed.png) and [rail-open.png](../assets/ULT-135/rail-open.png) are attached to this task. They also show parts that are out of scope, and they use upstream's colours, not the sidebar's.
+
+| State | Collapsed swatch | Open row |
+| --- | --- | --- |
+| Current project | wider, full colour, ringed, brand bar on the edge | same swatch, no link |
+| Other project | slightly faded until hover | folder name, `:port` |
+| Waiting (`questions.count` > 0) | amber ring with a faint halo | amber count beside the name |
+| Working (`busy` > 0, nothing waiting) | soft glow of its own colour that rises and falls | same |
+| `status` did not answer | plain swatch | folder name, `:port`, no state |
+
+Footer: `N for you · M working` in the open rail, and an amber dot in the collapsed rail while a project waits.
+
+A click pulses the swatch, the row says "opening…", and a thin brand bar runs along the top of the window until the new page paints. Back clears it, and it clears after 15 s if the page never paints.
+
+### Scope
+
+**Size:** one branch, one new extension and one sentence in a design document.
+
+**Non-goals:**
+- Do not list other machines (`remotes` in user settings) or show machine groups.
+- Do not show GitHub `owner/repo` labels or read `gh`.
+- Do not show the stats bar (`3 running · 2 idle · 1 waiting`), the problem line (failed, behind, broken extensions) or the stats tooltip.
+- Do not add the phone button or show the rail on a phone.
+- Do not add "+ New project" (upstream's `launcher` extension, absent here), the row menu, or upstream's extension points (`RailKeepOpen`, `RailEnd`, `RowActions`, `PickerItems`).
+- Do not use upstream's colour rule, the brand purple for Ultimate, or joined strips for related projects.
+- Do not use the Tailscale port registry for links, and do not change the `tailscale` extension.
+- Do not add a `projects.order` setting. The order is the order of `host.projects()`.
+- Do not change the `status` or `lineage` extensions, `web/` or `server/`.
+- Do not copy any `*.solid.tsx` file or add `solid-js`.
+
+**Files:**
+- `extensions/projects/`: the new extension (server, refs, web components, `README.md`, `test/`).
+- `docs/extensions/actions.md`: one sentence that permits one instance's server to read another local instance's `status` over loopback with that instance's own origin, and why.
+
+### Decisions
+
+1. Scope B: the rail with swatches, the hover panel with names and ports, the shared pin, the working glow and the amber waiting ring, the footer sum, and ⌘K "Go to project…". [user]
+2. On a page that is not on loopback, a row links to the page's own host on the project's port. Rejected: upstream's rule (a Tailscale port or no link), because Tailscale is off here and the user reaches the UI through `remoteAccess.origins`. A project whose origin `remoteAccess.origins` does not list opens a 403 page; that is accepted. [user]
+3. No follow-up task for the parts that scope B leaves out. They are the non-goals above. The five mocks of the full feature are attached to this task as reference. [user]
+4. The rail uses the sidebar's colour rule. Rejected: upstream's rule, because the current project would show two colours on one screen. [user]
+5. The server reads the other instances' `status` over loopback, and `docs/extensions/actions.md` says that this is permitted. Rejected: no live state for other projects, because the live state is the main value of scope B. [user]
+
+### Choices I made
+
+- The extension is on by default, as upstream's is. It shows nothing while fewer than two projects run.
+- The pin is one value for every instance on this machine, as upstream does, so a jump keeps the rail as it was.
+- A click keeps upstream's "opening…" feedback, because otherwise a click shows nothing for seconds while the target builds its web bundle.
+- A row is a plain link, so mod-click or middle-click opens a new tab.
+- The glow uses an animation that the web core already has, such as `animate-pulse`. The extension adds no CSS (`docs/extensions/styling.md`).
+- The five upstream helper files are not copied. The extension keeps the few lines it needs in its own folder.
+- The rail shows nothing until the first `list` answer. Upstream's loading skeleton is left out.
+- No preview approval gate: the project instructions land a larger UI feature as usual. The branch report carries the screenshots of criteria 10 to 12.
+
+**Reference mocks of the full upstream feature** (scope C, made in #6376 from upstream `97fccf5d`; they use upstream colours): [rail-collapsed.png](../assets/ULT-135/rail-collapsed.png), [rail-open.png](../assets/ULT-135/rail-open.png), [rail-stats.png](../assets/ULT-135/rail-stats.png), [picker.png](../assets/ULT-135/picker.png), [phone.png](../assets/ULT-135/phone.png).
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -65,4 +164,28 @@ Refinement in progress, #6376. Refinement review (refinement-review subagent #68
 - Removed as too much: the command-dialog helper and `useAction` mechanism lines, the "another rail wins" case (no extension fills `shell.rail` here; AGENTS.md forbids fallbacks for absent cases), and the separate `Origin` header criterion (merged into the status criterion).
 
 Refinement in progress, #6376. Status-read decision of the user (review finding 3, the conflict with `docs/extensions/actions.md:103-104`): the server calls each other local instance's `status` action over loopback with that instance's own origin, as upstream does. `docs/extensions/actions.md` joins the Files list with one sentence that permits one instance's server to read another local instance's `status` this way, with the reason (no other read path: `host.projects()` never reads another project's SQLite). Only the implementation makes that sentence true, so it is a criterion of this task, not a landing from the refinement branch. Rejected: no live state for other projects, because the live state is the main value of scope B.
+
+Approved by the user on 2026-12-16 in #6376.
+Rejected: scope A (minimal swatches only): the user chose scope B with live state and the picker.
+Rejected: scope C (full port with remotes, GitHub labels, stats bar, phone button): the user chose scope B.
+Rejected: upstream's link rule (Tailscale port or no link): Tailscale is off and the user reaches the UI through remoteAccess.origins.
+Rejected: upstream's colour rule (colourOf): the current project would show two colours next to the sidebar's swatch.
+Rejected: no live state for other projects: the live state is the main value of scope B.
+Rejected: a follow-up task for the parts that scope B leaves out: the user declined it; they are non-goals.
+
+Refinement review (refinement-review #6875, 12 findings, 4 too-much findings):
+- Colour clash with the sidebar swatch: User decision, Decision 4, Non-goal on upstream's colour rule, criterion 6.
+- Loopback status call against docs/extensions/actions.md:103-104: User decision, Decision 5, Files line for actions.md, criterion 15.
+- A preview sees only its own home: Fixed, criteria 10 to 12 use three supervised scratch servers on one scratch ULTIMATE_USER_HOME.
+- Picker check did not test Enter and tested the command library filter: Fixed, split into criteria 8, 9 and 11.
+- Opening check could pass without the pageshow handler: Fixed, criteria 12 and 13; the state also clears after 15 s (Approach).
+- Pin check did not prove sharing: Fixed, criterion 3 uses two fake hosts on one user home.
+- Status check waited in real time: Fixed, criterion 2 uses an injected time limit.
+- useAction every does not stop while hidden: Fixed, Approach states the behavior without the mechanism.
+- Glow style inside the extension conflicts with docs/extensions/styling.md: Fixed, Choices: an existing animation, no CSS.
+- Mock parts without stated scope: Fixed, header and footer dot in Approach; row menu, stats tooltip, skeleton and extension points in Non-goals and Choices; folder names as the sidebar.
+- Link rule protocol and loopback hosts unnamed: Fixed, Approach Links line.
+- Opening state without expiry: Fixed, 15 s in Approach.
+- Too much (helper names, useAction mechanism, another-rail case, separate Origin criterion): Fixed, removed; Origin merged into criterion 2.
+Final criteria check: each criterion has one evidence kind and can be proved before submission; no post-landing check. Documentation check: the link rule goes in extensions/projects/README.md (criterion 14), the loopback status read in docs/extensions/actions.md (criterion 15); both need the implementation, so the branch writes them.
 <!-- SECTION:NOTES:END -->
