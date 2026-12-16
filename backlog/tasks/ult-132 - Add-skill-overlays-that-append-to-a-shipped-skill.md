@@ -1,10 +1,10 @@
 ---
 id: ULT-132
 title: Add skill overlays that append to a shipped skill
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-14T20:21:24Z'
-updated_date: '2026-12-16T00:37:11Z'
+updated_date: '2026-12-16T00:47:00Z'
 labels:
   - skills
   - agents
