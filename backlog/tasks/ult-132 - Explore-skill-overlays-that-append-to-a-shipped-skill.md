@@ -4,7 +4,7 @@ title: Explore skill overlays that append to a shipped skill
 status: To refine
 assignee: []
 created_date: '2026-12-14T20:21:24Z'
-updated_date: '2026-12-16T00:18:16Z'
+updated_date: '2026-12-16T00:26:55Z'
 labels:
   - skills
   - agents
@@ -104,4 +104,6 @@ Refinement in progress, #249958. Refinement review (one independent refinement-r
 - Criterion 5 change detection (minor): fixed. It adds a base edit and an overlay removal that returns the path to the base `SKILL.md`.
 - Review criterion wording (minor): no change. `refine-task` and `coding-execution` require the standard review criterion word for word and a follow-up review round when a fix changes the tip.
 - `overlays` field order (too much): fixed. Approach and criterion 11 say the marker file paths only.
+
+Refinement in progress, #249958. The user asked whether the merged folder must copy the whole skill folder, or relative paths would break. The draft already did that; the Approach now states it directly: the merged folder is a complete copy of the base skill folder (the merged `SKILL.md` plus every supporting file, such as `references/`, `assets/` and `scripts/`). Only the overlay's other files are not copied, per the user's text-files-only choice. A relative path that leaves the base skill folder, such as the `ledger` skill's Markdown link `../refine-task/SKILL.md`, does not resolve in the merged copy; added to Non-goals and Choices.
 <!-- SECTION:NOTES:END -->
