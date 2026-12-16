@@ -1,10 +1,10 @@
 ---
 id: ULT-138
 title: Do not nest a landed branch under the @ultimate or standing agent row
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-15T21:53:25Z'
-updated_date: '2026-12-16T01:00:51Z'
+updated_date: '2026-12-16T01:00:53Z'
 labels:
   - ui
   - sidebar
@@ -30,15 +30,15 @@ Related: ULT-80 (Refactor the sidebar slots and who owns each part) records the 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A landed branch forked from @ultimate that is not concluded shows once as its own row in Earlier and never under the @ultimate row. Check: one fast test in `extensions/lineage/test/web/` renders @ultimate with its landed, un-concluded branch, opens Earlier, and asserts the branch row appears once in the Earlier region and no branch list is drawn under the @ultimate row. Fails on the base revision: the branch also sits under the @ultimate row.
-- [ ] #2 A landed branch forked from a standing agent that is not concluded shows once as its own row in Earlier and never under that agent's row. Check: one fast test in `extensions/lineage/test/web/` renders a standing agent with its landed, un-concluded branch, opens Earlier, and asserts the branch row appears once in the Earlier region and no branch list is drawn under the agent's row. Fails on the base revision: the branch also sits under the agent's row.
-- [ ] #3 A landed branch forked from another branch that is not concluded shows once as its own row in Earlier, never under the source branch's row. Check: one fast test in `extensions/lineage/test/web/` renders a landed, un-concluded branch and its landed, un-concluded child branch, opens Earlier, and asserts both appear once as rows in the Earlier region and no branch list is drawn under the source branch's row. Fails on the base revision: Earlier lists only the source branch and the child sits under its row.
-- [ ] #4 A concluded branch forked from a concluded conversation that the tree lists shows once as its own row in Concluded, not under that conversation's row. Check: one fast test in `extensions/lineage/test/web/` renders a concluded conversation (a former standing agent) and its concluded branch, opens Concluded, and asserts both appear once as rows in the Concluded region and no branch list is drawn under the source's row. Fails on the base revision: Concluded counts only the source row and the branch sits under it.
-- [ ] #5 A concluded branch forked from @ultimate or a standing agent shows once in Concluded and does not nest under the standing row. Check: one fast test in `extensions/lineage/test/web/` renders @ultimate and a standing agent, each with a concluded branch, opens Concluded, and asserts each branch row appears once in the Concluded region and no branch list is drawn under either standing row. Passes unchanged before and after the change.
-- [ ] #6 An open branch stays in In flight and does not nest under any conversation row. Check: one fast test in `extensions/lineage/test/web/` renders @ultimate, a standing agent and another branch, each with an open branch, and asserts each open branch is in the In flight region and no branch list is drawn under any of the three source rows. Passes unchanged before and after the change.
-- [ ] #7 The subagent fold and the rows under @ultimate's row still show under it. Check: the existing fast test in `extensions/lineage/test/web/` that asserts `Sub-agents · 1` and the row under @ultimate's conversation passes unchanged before and after the change.
-- [ ] #8 The lineage README states the rule. Check: read the UI section of `extensions/lineage/README.md`; it says a branch shows only in In flight, Earlier or Concluded, never nested under another conversation row.
-- [ ] #9 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 A landed branch forked from @ultimate that is not concluded shows once as its own row in Earlier and never under the @ultimate row. Check: one fast test in `extensions/lineage/test/web/` renders @ultimate with its landed, un-concluded branch, opens Earlier, and asserts the branch row appears once in the Earlier region and no branch list is drawn under the @ultimate row. Fails on the base revision: the branch also sits under the @ultimate row.
+- [x] #2 A landed branch forked from a standing agent that is not concluded shows once as its own row in Earlier and never under that agent's row. Check: one fast test in `extensions/lineage/test/web/` renders a standing agent with its landed, un-concluded branch, opens Earlier, and asserts the branch row appears once in the Earlier region and no branch list is drawn under the agent's row. Fails on the base revision: the branch also sits under the agent's row.
+- [x] #3 A landed branch forked from another branch that is not concluded shows once as its own row in Earlier, never under the source branch's row. Check: one fast test in `extensions/lineage/test/web/` renders a landed, un-concluded branch and its landed, un-concluded child branch, opens Earlier, and asserts both appear once as rows in the Earlier region and no branch list is drawn under the source branch's row. Fails on the base revision: Earlier lists only the source branch and the child sits under its row.
+- [x] #4 A concluded branch forked from a concluded conversation that the tree lists shows once as its own row in Concluded, not under that conversation's row. Check: one fast test in `extensions/lineage/test/web/` renders a concluded conversation (a former standing agent) and its concluded branch, opens Concluded, and asserts both appear once as rows in the Concluded region and no branch list is drawn under the source's row. Fails on the base revision: Concluded counts only the source row and the branch sits under it.
+- [x] #5 A concluded branch forked from @ultimate or a standing agent shows once in Concluded and does not nest under the standing row. Check: one fast test in `extensions/lineage/test/web/` renders @ultimate and a standing agent, each with a concluded branch, opens Concluded, and asserts each branch row appears once in the Concluded region and no branch list is drawn under either standing row. Passes unchanged before and after the change.
+- [x] #6 An open branch stays in In flight and does not nest under any conversation row. Check: one fast test in `extensions/lineage/test/web/` renders @ultimate, a standing agent and another branch, each with an open branch, and asserts each open branch is in the In flight region and no branch list is drawn under any of the three source rows. Passes unchanged before and after the change.
+- [x] #7 The subagent fold and the rows under @ultimate's row still show under it. Check: the existing fast test in `extensions/lineage/test/web/` that asserts `Sub-agents · 1` and the row under @ultimate's conversation passes unchanged before and after the change.
+- [x] #8 The lineage README states the rule. Check: read the UI section of `extensions/lineage/README.md`; it says a branch shows only in In flight, Earlier or Concluded, never nested under another conversation row.
+- [x] #9 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -229,3 +229,11 @@ Landing audit #257775 checked 3ac4a55: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 5de5a91fdb55b3cb62481ca8b6515379ba9adab2 on main (#30170), 4 commits.
+
+The branch merges the landed ulti-agent-main work (ULT-80 sidebar refactor) and reapplies the ULT-138 change on top: the lineage history lists no longer draw a branch list under a conversation row, and every branch shows once as its own row in In flight, Earlier or Concluded. The lineage README states the rule. Fast render tests at source tip d93955924 cover criteria 1 to 6, the subagent fold tests in sidebar, subagents and lineage pass, and review #257366 covers 2d8982c43..d93955924 with only P3 findings. No limit remains open before landing.
+<!-- SECTION:FINAL_SUMMARY:END -->
