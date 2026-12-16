@@ -4,7 +4,7 @@ title: Add skill overlays that append to a shipped skill
 status: In progress
 assignee: []
 created_date: '2026-12-14T20:21:24Z'
-updated_date: '2026-12-16T00:47:00Z'
+updated_date: '2026-12-16T01:36:15Z'
 labels:
   - skills
   - agents
@@ -218,4 +218,63 @@ Refinement review (one independent refinement-review subagent over the draft):
 - Two too-much findings: the removed prompt test criterion and the removed `overlays` order detail.
 - Review criterion wording (minor): no change; the project requires the criterion word for word and a follow-up review round covers a new tip.
 - The user asked whether the merged folder must copy the whole skill folder so relative paths do not break. Approach, Choices and Non-goals now state that the merged folder is a complete copy of the base skill folder, and that a path leaving it, such as `ledger`'s `../refine-task/SKILL.md` link, does not resolve.
+
+## Implementation evidence (tip 07faffb59)
+
+Acceptance criteria at 07faffb59; commands run in worktree /home/node/.ultimate/projects/workspace-c52ddf65/worktrees/257321. Failing run at base 55092f8b with the new tests: `pnpm test --run test/skills.test.ts` 11 failed / 10 passed; `pnpm test --run extensions/info/test/web/sections.test.ts` 1 failed / 9 passed.
+
+1. **Overlay append and merged copy.** `test/skills.test.ts > merges a user SKILL.append.md into a copy of the base skill under the runtime home`: filePath under `<home>/skills/<12-hex>/ship/SKILL.md`, exact text frontmatter + base body + append, base `SKILL.md` unchanged. Pass 07faffb59; failed 55092f8b (no merge).
+2. **Prepend after frontmatter.** `test/skills.test.ts > puts SKILL.prepend.md after the base frontmatter and before the base body`: exact merged text frontmatter, prepend, base body. Pass 07faffb59; failed 55092f8b.
+3. **Layer order.** `test/skills.test.ts > merges user and trusted project overlays in layer order around the base body`: unique markers in order user-prepend, project-prepend, base, user-append, project-append. Pass 07faffb59; failed 55092f8b.
+4. **Supporting files.** `test/skills.test.ts > copies the base supporting files into the merged folder and none from the overlay folder`: `references/guide.md` copied; `references/extra.md` absent. Pass 07faffb59; failed 55092f8b.
+5. **Change detection and removal.** `test/skills.test.ts > updates the merged copy on each load and returns to the base skill when the overlay is removed`: edited base and append show in the merged file, stale supporting file removed, removed overlay returns base path and prunes copy and manifest. `keeps merged folders of two working directories apart and prunes only the one whose overlay is gone`: two cwd overlay sets have different paths, both copies survive until one overlay is removed, then only that copy is pruned. Pass 07faffb59; first failed 55092f8b.
+6. **Later full SKILL.md with marker.** `test/skills.test.ts > uses only a later full SKILL.md and warns that the marker beside it is ignored`: user skill wins, marker text absent, `overlays: []`, warning `SKILL.append.md is ignored: the folder has SKILL.md` with marker path. Pass 07faffb59; failed 55092f8b.
+7. **Overlay with no base.** `test/skills.test.ts > warns for an overlay with no earlier skill of its name`: no `ghost` skill, warning `An overlay needs an earlier skill named ghost` at the ghost folder; hidden folder, marker-less folder, broken link, loose skill and directory marker add no skill or warning; a loose root-level skill gives the same orphan warning. Pass 07faffb59; failed 55092f8b.
+8. **Later full skill replaces.** Existing `test/skills.test.ts > loads every scope, lets later scopes override and keeps Pi diagnostics` stays green with `home` added to the fixture (passed at 55092f8b with new tests and at 07faffb59). Added `replaces an earlier overlay with a later full SKILL.md`: project `SKILL.md` path wins, `overrides` lists the extension base path, `overlays: []`, no ship warnings.
+9. **/skill:name.** `test/skills.test.ts > expands /skill:name with the prepended text, base body and appended text in that order`: block holds prepend, base body, append in order. Pass 07faffb59; failed 55092f8b.
+10. **Untrusted .pi/skills overlay.** `test/skills.test.ts > keeps an untrusted working directory overlay out of the always body until trust`: before trust alwaysBody is base only while expandSkillCommand holds the appended text; after trust alwaysBody is base + append. Pass 07faffb59; failed 55092f8b.
+11. **Skill row and warning paths.** `test/skills.test.ts > keeps the base path in the skill row, lists overlay markers, and names the base file in a warning`: `skillRows` path is base `SKILL.md`, `overlays` is the marker paths, always/disable warning path is the base `SKILL.md` and not under the runtime home. Pass 07faffb59; failed 55092f8b.
+12. **Info overlay count.** `extensions/info/test/web/sections.test.ts > shows the overlay count on a skill row`: finds `extension · overlays one</span>` and `project · overlays 2</span>`. Pass 07faffb59; failed 55092f8b.
+13. **Docs.** docs/settings.md states the overlay folder, layer merge order, merged copy under `<runtime home>/skills/<hash>/<name>/` with manifest and supporting files, warnings, `overlays` row field, trust rule, loose-skill rule, and the old "A later skill replaces an earlier skill with the same name." sentence now names the overlay exception. docs/extensions/places.md names the overlay folder in project skills. docs/extensions/server.md `skills(cwd)` names `overlays`, `basePath` and the merged path. docs/running.md Runtime home row names merged skill copies with their manifests. extensions/prompt/README.md names the merged location and `overlays` in `skillRows`. extensions/info/README.md names the overlay count on the skill row. Verified by reading these sections at 07faffb59.
+14. **Review.** Below; APPROVED for tip 07faffb59.
+
+Extra tests: symlinked base folder and symlinked `SKILL.md` leave the linked file unchanged after two loads; empty overlay adds no blank line; merged folder is named after the skill under its 12-hex source-key folder.
+
+Checks at 07faffb59: `pnpm test --run test/skills.test.ts extensions/info/ extensions/prompt/` 7 files, 45 passed; `pnpm test --run test/prompt.test.ts` 8 passed; `pnpm test --run test/workspace-configuration.test.ts extensions/extensions/test/system.test.ts` passed; `pnpm test --run extensions/onboarding/test/onboarding-flow.test.ts` 2 passed; `pnpm exec vp check --no-fmt` on changed source and test files passed; `vp fmt --check` on server/skills.ts and test/skills.test.ts passed.
+
+Mutation at 07faffb59: `pnpm test:mutation --mutate <changed line ranges of 55092f8b..07faffb59> --testFiles test/skills.test.ts,extensions/info/test/web/sections.test.ts,extensions/prompt/test/actions.test.ts --ignoreStatic --force`: 153 killed, 0 survived, 0 no coverage, 0 timeout, 1 ignored. Ignored: server/skills.ts:73 BlockStatement from the inline disable comment; an empty catch returns undefined too and the directory-marker test runs the catch path. No ignored static mutants.
+
+## Drift from the approved plan
+
+- The merged copy is `<runtime home>/skills/<hash>/<name>/SKILL.md`: the name folder is named after the skill as the plan says, and its parent folder is keyed by the source files. A plain-line manifest `<hash>.json` beside it records the sources so a copy is pruned when one source is gone; this manifest is an implementation addition.
+- An overlay extends only a `SKILL.md` folder skill. A loose root-level `.md` skill gets the orphan warning; the plan did not cover it.
+- A base file that vanishes between Pi's load and the merge read throws; the earlier read guard was removed because it had no test and its Stryker disable hid a non-equivalent mutant. No user-visible path changes this.
+- Extra tests beyond the criteria: symlinked base folder and linked `SKILL.md`, empty overlay, loose skill, hidden/plain/broken folders, two working directories.
+
+## Review, #258723, range 55092f8b..ab1ad3bba: NEEDS CHANGES
+
+- [P1] Symlinked base skill folder overwrote the linked SKILL.md, server/skills.ts:112-113: fixed in d79782d5d.
+- [P2] Merged folder name made the transcript show the hash suffix, server/skills.ts:109: fixed in d79782d5d (folder named after the skill).
+- [P2] Cache upkeep could throw on a bad manifest, a missing copy, or a vanished base file, server/skills.ts:90,93,262: fixed in d79782d5d and 07faffb59 (plain-line manifest, force prune, guard then removed with direct read).
+- [P3] Loose root-level skill could be overlaid, server/skills.ts:247: fixed in d79782d5d (orphan warning).
+- [P3] Stale copy after a later full SKILL.md and rewriting on every load: no change; kept as non-blocking accepted behavior.
+- [P3] Manifest not documented: docs updated in 07faffb59.
+Decisions: none
+
+## Review follow-up, #258723, range ab1ad3bba..d79782d5d: NEEDS CHANGES
+
+- [P2] A symlinked SKILL.md was still overwritten, server/skills.ts:124-126: fixed in 07faffb59.
+- [P2] Stryker disable on the untested base-read guard hid a non-equivalent mutant, server/skills.ts:277-278: fixed in 07faffb59 (guard and disable removed).
+- [P3] docs/settings.md loose skill rule and docs/running.md manifests: fixed in 07faffb59.
+- [P3] Update test no longer checks copy removal: no change; keeps merged folders of two working directories apart and prunes only the one whose overlay is gone covers removal.
+- Earlier findings: linked folder P1 fixed; folder naming P2 fixed; cache safety P2 fixed; loose skill P3 fixed; stale copy and rewrite kept non-blocking.
+Decisions: none
+
+## Review follow-up, #258723, range d79782d5d..07faffb59: APPROVED
+
+- [P2] Symlinked SKILL.md overwritten, server/skills.ts:125-126: fixed in 07faffb59; test failed on d79782d5d and passes on the tip.
+- [P2] Untested base-read guard and Stryker disable, server/skills.ts:277: fixed in 07faffb59; throw accepted as the option without a test.
+- [P3] Docs for loose skill and manifests: fixed in 07faffb59.
+Decisions: none
+Whole range covered: 55092f8b6d50bc5898fa46afc5fed246e9a3d8f7..07faffb59
 <!-- SECTION:NOTES:END -->
