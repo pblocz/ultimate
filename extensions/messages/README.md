@@ -12,11 +12,11 @@ Open questions and replies due enter as `board.open` notes, not persona text.
 
 Three tools send messages. Each returns the message ID at once. There is no `message` tool.
 
-| Tool            | Arguments                                       | Use                                                                                          |
-| --------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `agent_message` | `{ to, text, reply?, re?, steer?, images? }`    | Send to another conversation. Address it as `#123` or as a standing agent `@name`.           |
-| `ask_user`      | `{ text, questions, images?, timeout?, wait? }` | Ask the user structured questions; the call parks and resumes with the answer as its result. |
-| `report_user`   | `{ text, images? }`                             | Write a one-way update to the user. It opens no question and starts no Inbox item.           |
+| Tool            | Arguments                                           | Use                                                                                                |
+| --------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `agent_message` | `{ to, text, reply?, re?, steer?, images?, wake? }` | Send to another conversation, or leave a note with `wake: false`. Address it as `#123` or `@name`. |
+| `ask_user`      | `{ text, questions, images?, timeout?, wait? }`     | Ask the user structured questions; the call parks and resumes with the answer as its result.       |
+| `report_user`   | `{ text, images? }`                                 | Write a one-way update to the user. It opens no question and starts no Inbox item.                 |
 
 A final answer stays in its conversation. Subagents still report their final answers to their parents.
 
@@ -26,11 +26,23 @@ A final answer stays in its conversation. Subagents still report their final ans
   - A subagent is a conversation in its owner's `Subagents` record. It can send only to its parent. Its user-facing
     calls fail and go nowhere else.
   - Automation runs and other top-level conversations can send `agent_message` to any agent. Self-messages and unknown conversations are
-    refused. With the standing coordinator, tallies are also refused (use `note`). The workspaces lander takes no model input.
+    refused. With the standing coordinator, tallies are also refused (leave a note with `agent_message {wake: false}`). The workspaces lander takes no model input.
     An unknown standing name lists the valid ones.
 - **Delivery.** An idle recipient wakes. A busy one gets a follow-up after its current run, or steering with
   `steer: true`. With the standing coordinator, steering stays the default for @ultimate's messages. A message to a concluded
   conversation resumes it.
+- **Notes.** `agent_message {to, text, wake: false}` leaves a note in another conversation without waking it: it writes
+  one `lineage.note` entry there with `{ from, text }`, its model reads `Note from #N: …` with its next input, no run
+  starts there, and the call answers `Left a note in #N.`. Its call id is the note's request id, so a repeated run
+  writes one note. `to` takes `#id` or `@name` as other sends do. With `wake: false`, the call refuses `reply: true`,
+  `steer: true`, `re`, `images` and `to: 'user'` before writing anything: a note expects no reply, has nothing to
+  steer, is not a reply, is text, and the user is reached through `report_user`. The message tools are the only tools
+  for notes: `note` and `notify` are retired.
+- **Two note forms.** An agent's note through `agent_message {wake: false}` is a `lineage.note` entry, outside the
+  message log: the landing card, the memory brief and older transcripts read that entry, and a note stays out of the
+  message log. A subagent's `reply: false` message to its parent stays a `board.message` delivery note inside the log,
+  because it is a message delivery. The stored entry names `lineage.note` and `lineage.finished` stay, and this
+  extension's web facet renders their cards even while `lineage` is disabled.
 - **Answers.** `reply: true` is the default except from a parent to its own subagent. It records an expected reply.
   The recipient answers with `agent_message {to, re: id, text}`. This closes the record, wakes the sender with
   `board.reply`, and does not end the recipient's turn. A message without `re` starts a new exchange. Use `reply: false`
@@ -99,9 +111,9 @@ The schema lists only valid fields. A check before schema validation gives a tar
 
 ### Branch messages
 
-A branch and its starter exchange text with `agent_message`, `note`, and `conclude`. A `reply: false` message from a
-branch wakes its starter. `note` leaves progress for the next run without waking the starter. The landing card wakes
-the starter with the report. Without a landing, `conclude {text, wake: true}` sends
+A branch and its starter exchange text with `agent_message` and `conclude`. A `reply: false` message from a branch
+wakes its starter, and `agent_message {wake: false}` leaves progress for the next run without waking the starter. The
+landing card wakes the starter with the report. Without a landing, `conclude {text, wake: true}` sends
 the result and ends the branch. A branch shows `awaiting @ultimate` while its reply-expected message to @ultimate is open.
 
 A branch can have no starter (`startBranch` without `starter`). It still asks the user with `ask_user`, and its
@@ -181,8 +193,11 @@ are a conversation id, `'user'` or, in old messages, `'remote'`; `state` is `sen
   messages.
 
 There is no user posting action: users type in a conversation or answer a card. `host.want(MessagesApi)` (`api.ts`)
-exposes `send` for messages from a conversation, `answer` for the user's reply to a question, and `oneLine` for a
-question's text in one line without its Markdown marks (a push body, a notice, a spoken line).
+exposes `send` for messages from a conversation, `leaveNote(to, text, source?)` for a note without waking its target,
+`answer` for the user's reply to a question, and `oneLine` for a question's text in one line without its Markdown
+marks (a push body, a notice, a spoken line). `leaveNote` carries `NoteSource` (`from`, `source`, `data`, `requestId`);
+`lineage`'s `conclude`, `workspaces`' landing note and `backlog`'s audit and close notes call it, so those notes no
+longer depend on `lineage`.
 
 `messages.posted` (`MessagesPosted`) is the point for the facts about an admitted message: `messages` calls it in the
 admission transaction for a message to the user that expects a reply, and for an answer or a dismissal of one, each
@@ -194,8 +209,12 @@ message that belongs to a branch.
 
 Server side, imported in one direction (`log`, `images`, `addresses`, `questions` → `delivery` → `send`):
 
-- `server.ts`: wiring: the prompt section, hooks, thin actions and `MessagesApi`.
-- `tools.ts`: the `agent_message`, `ask_user`, and `report_user` tools.
+- `server.ts`: wiring: the prompt section, hooks, the open cleanup of retired `lineage.notify` tasks, thin actions
+  and `MessagesApi`.
+- `tools.ts`: the `agent_message` tool (with its `wake` option; `memory` wraps it while enabled), `ask_user`, and
+  `report_user`.
+- `notes.ts`: `leaveNote()` and `noteTo()`: the `lineage.note` entry of a note and the text its reader's model sees.
+- `notes.tsx`: the note and finished cards, and the `agent_message {wake: false}` note call card.
 - `send.ts`: `send()`, validation, receipts, and matching explicit agent replies.
 - `delivery.ts`: the `board.delivery` task, its `deliver`, `open`, and `reply` phases.
 - `addresses.ts`: resolving `to`, sender names, and a subagent's parent.
@@ -216,8 +235,8 @@ There is no Messages surface: everything renders in transcripts. Every sender ha
 A row elsewhere shows the conversation state with `mark.tsx`'s `StateMark` and `settledState`: one icon or dot per
 state, and the words a row's state line uses.
 
-- **Cards:** typed messages and replies render as compact cards with Source / Return navigation, showing whether a reply is expected and the delivery mode. An `agent_message`, `ask_user`, or `report_user` call renders as an outgoing card with its live state; a `branch` call as a
-  branch-start card.
+- **Cards:** typed messages and replies render as compact cards with Source / Return navigation, showing whether a reply is expected and the delivery mode. An `agent_message`, `ask_user`, or `report_user` call renders as an outgoing card with its live state; an `agent_message {wake: false}` call renders as the yellow `Note → #N` card without `expects reply`; a `branch` call as a
+  branch-start card. Old `lineage.note` (plain, lander, finished and main) and `lineage.finished` entries keep their cards here, and old `note` tool calls show the generic tool card.
 - **Points:** `questions` provides the open card on `messages.answers` and the answered card on `messages.answered`;
   messages renders either in place of its own text. A message that asked no question gets messages' own plain reply:
   the settled heading and the words the user sent. It is also the fallback when no extension provides the card.

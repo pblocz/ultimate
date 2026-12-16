@@ -349,7 +349,7 @@ it.concurrent('starts a lineage branch with a one-way task, keeps its answer loc
   )
 })
 
-it.concurrent.each(['denyTools: [agent_message, note, workspace]', 'tools: [read]'])(
+it.concurrent.each(['denyTools: [agent_message, workspace]', 'tools: [read]'])(
   'offers the workflow tools to a branch with %s',
   async (tools) => {
     const f = await fixture()
@@ -364,7 +364,7 @@ it.concurrent.each(['denyTools: [agent_message, note, workspace]', 'tools: [read
     const branch = (await f.server.harness.conversation(message.to as ConversationId, context))!
     const offered = (await branch.agent(context)).tools.map((tool) => tool.name)
     expect(offered).toContain('agent_message')
-    expect(offered).toContain('note')
+    expect(offered).not.toContain('note')
     expect(offered).toContain('workspace')
     expect(offered).toContain('conclude')
     expect((await f.server.root.agent(context)).tools.map((tool) => tool.name)).not.toContain(

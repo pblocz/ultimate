@@ -1,11 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import type { Message } from '@earendil-works/pi-ai'
-import {
-  fauxAssistantMessage,
-  fauxProvider,
-  fauxToolCall,
-} from '@earendil-works/pi-ai/providers/faux'
+import { fauxAssistantMessage, fauxProvider } from '@earendil-works/pi-ai/providers/faux'
 import type { FauxProviderHandle, FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
 import { estimateMessageTokens } from '@earendil-works/pi-ai/utils/estimate'
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
@@ -234,11 +230,6 @@ export async function echoFixture(options: Omit<FixtureOptions, 'route'> = {}) {
       const final = transcript.messages.at(-1)!
       if (final.role === 'toolResult') return fauxAssistantMessage(`Tool: ${textOf(final.content)}`)
       const last = transcript.messages.findLast((message) => message.role === 'user')
-      if (textOf(last?.content).startsWith('NOTIFY '))
-        return fauxAssistantMessage(
-          [fauxToolCall('notify', JSON.parse(textOf(last?.content).slice(7)))],
-          { stopReason: 'toolUse' },
-        )
       return fauxAssistantMessage(`echo ${textOf(last?.content)}`)
     }
     return respond
@@ -249,46 +240,6 @@ export async function echoFixture(options: Omit<FixtureOptions, 'route'> = {}) {
     route,
   })
   return { server, home, ...state }
-}
-
-/**
- * A fixture where `NOTIFY {json}` calls the notify tool, `SEND {json}` the message tool, and `HOLD` answers only once
- * released.
- */
-export async function notifyFixture(options: Omit<FixtureOptions, 'route'> = {}) {
-  const hold = Promise.withResolvers<void>()
-  const route = (faux: FauxProviderHandle): FauxResponseFactory => {
-    const respond: FauxResponseFactory = async (transcript, stream) => {
-      faux.appendResponses([respond])
-      // A system prompt that changed since the last run follows the history.
-      const last = transcript.messages.findLast((message) => message.role !== 'system')!
-      const text = textOf(last.content)
-      if (last.role === 'toolResult') return fauxAssistantMessage(`Tool: ${text}`)
-      if (text.startsWith('NOTIFY '))
-        return fauxAssistantMessage([fauxToolCall('notify', JSON.parse(text.slice(7)))], {
-          stopReason: 'toolUse',
-        })
-      if (text.startsWith('SEND '))
-        return fauxAssistantMessage([fauxToolCall('agent_message', JSON.parse(text.slice(5)))], {
-          stopReason: 'toolUse',
-        })
-      if (text === 'HOLD')
-        await Promise.race([
-          hold.promise,
-          new Promise((_, fail) =>
-            stream?.signal?.addEventListener('abort', () => fail(new Error('aborted'))),
-          ),
-        ])
-      return fauxAssistantMessage(`echo ${text}`)
-    }
-    return respond
-  }
-  const { server, home } = await fixture({
-    ...options,
-    settings: { ...defaultSettings, ...options.settings },
-    route,
-  })
-  return { server, home, release: () => hold.resolve() }
 }
 
 /** Start a branch from `args.from`, as the `branch` tool does. */
@@ -321,15 +272,6 @@ export const tallyTokens = async (server: Hosted, id: ConversationId) =>
 
 export const image = { type: 'image', data: 'aW1n', mimeType: 'image/png' } as const
 
-/** A second top-level conversation with the root's model. */
-export async function second(server: Server) {
-  const { model } = await server.root.agent(context)
-  return server.harness.createConversation(
-    { ownership: { kind: 'ownerless' }, agent: { model } },
-    context,
-  )
-}
-
 export const ask = async (server: Server, id: ConversationId, content: string) =>
   (
     await (await server.harness.conversation(id, context))!.submit(
@@ -337,15 +279,6 @@ export const ask = async (server: Server, id: ConversationId, content: string) =
       context,
     )
   ).wait(context)
-
-export const pendingNotifies = (server: Server) =>
-  server.harness.commit(
-    async (tx) =>
-      (
-        await tx.scanTasks({ conversationId: ROOT_CONVERSATION_ID, kind: 'lineage.notify' }, 50)
-      ).items.filter((task) => task.state.status !== 'terminal'),
-    context,
-  )
 
 export const kinds = async (server: Server, id: ConversationId) =>
   (await (await server.harness.conversation(id, context))!.context(context)).entries.map(

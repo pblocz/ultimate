@@ -1,7 +1,7 @@
 import { bool, obj, opt, str } from '@earendil-works/pi-schema'
 import { defineTool, GenerationTask } from '@earendil-works/pi-durable'
 import { ConversationsApi } from '@ultimate/ext/conversations/api.ts'
-import { Branch, LineageApi } from './api.ts'
+import { Branch } from './api.ts'
 import { MessagesApi, Started } from '@ultimate/ext/messages/api.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 
@@ -38,7 +38,7 @@ export function concludeTool(host: ExtensionHost) {
               callId: api.callId,
             })
         else
-          await host.need(LineageApi).leaveNote(starter, text, {
+          await host.need(MessagesApi).leaveNote(starter, text, {
             from: id,
             requestId: `conclude:${api.taskId}:${api.callId}`,
           })

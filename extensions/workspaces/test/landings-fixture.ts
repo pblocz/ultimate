@@ -23,7 +23,7 @@ afterAll(async () => {
 /**
  * The extensions over one durable home, as the server opens them, with a project that is a Git repository on GitHub: a
  * landing of it has a compare link, and a landing of another repository can refuse one. `lineage` is off only where a
- * test says so: the landing notes are its service's.
+ * test says so; the landing note goes through `messages` and needs no `lineage`.
  */
 export async function fixture(
   options: { lineage?: boolean; memory?: boolean; memorize?: string } = {},

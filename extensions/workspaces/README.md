@@ -162,8 +162,9 @@ The extension owns the lander UI and the worktree state of branch rows. Its web 
 
 The server facet fills `lineage.branch-work` with `submitting` and `queued` (the lander queue conversation ids), so
 `lineage` answers `working` and `queued` for the watchdog. The lander reads the starter from `Started.by` in `messages`,
-so a recorded starter wakes on its landing without `lineage`; without `lineage` a landing writes no note, while
-`memory` still distils the project memory through its own optional service.
+so a recorded starter wakes on its landing without `lineage`. The landing note goes through `MessagesApi.leaveNote`, so
+it is written with `lineage` disabled too, and `memory` still distils the project memory through its own optional
+service.
 
 ## Lander
 
@@ -212,16 +213,16 @@ submitter, target and `reason`; it `fails` `workspaces.landed`, so a browser `un
 commit that logs its result.
 
 **The landing history.** `workspaces` owns it. A reactor on `workspaces.landed` writes one note in conversation 1 for
-each landing that is not conversation 1's own, through a `workspaces.landing-note` task and `LineageApi.leaveNote`. The
-note has `source: 'lander'`, with `at`, `sha`, `base`, `target`, `commits`, `paths`, `divergence`, `lander`, and the
+each landing that is not conversation 1's own, through a `workspaces.landing-note` task and `MessagesApi.leaveNote`. The
+note keeps the stored entry name `lineage.note`, because the landing cards, the memory brief and old readers read it;
+it has `source: 'lander'`, with `at`, `sha`, `base`, `target`, `commits`, `paths`, `divergence`, `lander`, and the
 submit-time `summary`, `feature` and `title` when the landing has them. Its text names the `#N/at` breadcrumb and
 `Diverged: …` (also "None"), and leaves the submit-time summary out because that summary is often stale. Its request
 id names the submission, so a landing notes itself once. Once the note is there the task emits
 `workspaces.landing-noted` `{ submission }`, which is when the sidebar reads the landings again. The same reactor asks
-`MemoryApi.landingMemory` once per landing for the project memory update. Both providers are optional: `lineage`
-writes the note, and `memory` distils the memory on its own, so a landing still updates the memory while `lineage` is
-disabled, and writes no memory update while `memory` is disabled. With both disabled a landing writes nothing. A first
-start of the reactor leaves the landings already in the log
+`MemoryApi.landingMemory` once per landing for the project memory update. `messages` is core, so the note is written
+whether `lineage` or `memory` is enabled; `memory` is optional and distils the memory on its own, so a landing writes
+no memory update while `memory` is disabled. A first start of the reactor leaves the landings already in the log
 alone: it begins after the newest event.
 The shared landing card in conversation 1 and in the submitter shows a quiet Diverged line and the breadcrumb; the
 note's card shows the landing's time at the right end of its landed line.
