@@ -1,10 +1,10 @@
 ---
 id: ULT-98
 title: Add a flag that disables the git commit trailers
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-12T13:53:01Z'
-updated_date: '2026-12-16T21:46:00Z'
+updated_date: '2026-12-16T21:58:58Z'
 labels:
   - project-git
 milestone: m-1
