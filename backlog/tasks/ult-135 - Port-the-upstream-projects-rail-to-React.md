@@ -1,10 +1,10 @@
 ---
 id: ULT-135
 title: Port the upstream projects rail to React
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-15T15:47:55Z'
-updated_date: '2026-12-16T11:48:17Z'
+updated_date: '2026-12-16T11:50:05Z'
 labels: []
 dependencies: []
 type: feature
@@ -35,22 +35,22 @@ The scope is open: a minimal version first (one swatch for each running project,
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `list` returns each running project on this machine with its URL, marks the current one, and leaves out a project that does not run. Check: a fast test of `list` with a fake host whose `projects()` gives one current, one running and one stopped project: the answer holds the first two with their URLs, and only the first has `current: true`.
-- [ ] #2 `list` adds `busy` and `waiting` from each other instance's `status`, read with that instance's own `Origin`, and lists an instance that does not answer in time without them. Check: a fast test with a fake `fetch` and an injected time limit: an instance that answers 403 when `Origin` is missing and `busy: 2, questions.count: 1` otherwise gives a row with `busy: 2, waiting: 1`; an instance that never answers gives a row with neither, and the call returns without a real wait.
-- [ ] #3 The pin is shared by every instance on the machine, and a value that is not a boolean fails. Check: a fast test with two fake hosts on one temporary user home: `pin {pinned: true}` on the first, then `pin {}` on the second answers `{pinned: true}`; `pin {pinned: 'yes'}` fails with `pinned must be a boolean`.
-- [ ] #4 A row's link follows decision 2. Check: a fast test of the link rule: no link for the current project; `http://127.0.0.1:4748/` from a page on `http://localhost:4747`; `http://192.168.1.151:4748/` from a page on `http://192.168.1.151:4747`.
-- [ ] #5 The rail renders nothing with fewer than two projects or on a phone viewport. Check: a fast render test (`renderToStaticMarkup`) for each of the two cases.
-- [ ] #6 The collapsed rail shows one swatch per project in list order with the sidebar's colour, marks the current one, shows the amber ring on a project with `waiting` > 0 and the glow on a project with `busy` > 0 and nothing waiting. Check: a fast render test with four projects (current, waiting, working, waiting and working): four swatches in order, each with the colour of the sidebar rule for its name, and the states of the table, with the ring and no glow on the fourth.
-- [ ] #7 The open rail shows the header "Projects N", each row's folder name and `:port`, the amber count beside a waiting project, and the footer `1 for you · 2 working` for one waiting and two working projects. Check: a fast render test of the open rail.
-- [ ] #8 The command "Go to project…" opens a picker with one entry per running project. Check: a fast test that the command is registered and that its list holds one entry per project with its name.
-- [ ] #9 Enter opens the chosen project in this tab, and ⌘/Ctrl+Enter in a new tab. Check: a fast test of the key rule: Enter gives this tab, mod+Enter a new tab.
-- [ ] #10 The rail looks as the table shows. Check: on three supervised scratch servers that share one scratch `ULTIMATE_USER_HOME` (each with its own `ULTIMATE_HOME` under it), two screenshots: the rail collapsed and the rail open by hover, next to `rail-collapsed.png` and `rail-open.png`.
-- [ ] #11 The picker filters by name and opens the chosen project. Check: on the same scratch servers, a screenshot of ⌘K "Go to project…" with a filter typed, then Enter opens the other project's page.
-- [ ] #12 A click shows "opening…" on the row and the brand bar at the top of the window. Check: on the scratch servers, a screenshot after a click while the target's response is held back.
-- [ ] #13 Back clears the opening state. Check: a fast test that the opening state clears on `pageshow` with `persisted: true`.
-- [ ] #14 The extension README says what the rail and the picker do, the link rule of decision 2 and its reason, the two actions with their arguments, the pin file, and that `list` reads other instances' `status` over loopback. Check: read `extensions/projects/README.md`.
-- [ ] #15 `docs/extensions/actions.md` permits one instance's server to read another local instance's `status` over loopback with that instance's own origin, and gives the reason. Check: read the document near its browser-only rule.
-- [ ] #16 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 `list` returns each running project on this machine with its URL, marks the current one, and leaves out a project that does not run. Check: a fast test of `list` with a fake host whose `projects()` gives one current, one running and one stopped project: the answer holds the first two with their URLs, and only the first has `current: true`.
+- [x] #2 `list` adds `busy` and `waiting` from each other instance's `status`, read with that instance's own `Origin`, and lists an instance that does not answer in time without them. Check: a fast test with a fake `fetch` and an injected time limit: an instance that answers 403 when `Origin` is missing and `busy: 2, questions.count: 1` otherwise gives a row with `busy: 2, waiting: 1`; an instance that never answers gives a row with neither, and the call returns without a real wait.
+- [x] #3 The pin is shared by every instance on the machine, and a value that is not a boolean fails. Check: a fast test with two fake hosts on one temporary user home: `pin {pinned: true}` on the first, then `pin {}` on the second answers `{pinned: true}`; `pin {pinned: 'yes'}` fails with `pinned must be a boolean`.
+- [x] #4 A row's link follows decision 2. Check: a fast test of the link rule: no link for the current project; `http://127.0.0.1:4748/` from a page on `http://localhost:4747`; `http://192.168.1.151:4748/` from a page on `http://192.168.1.151:4747`.
+- [x] #5 The rail renders nothing with fewer than two projects or on a phone viewport. Check: a fast render test (`renderToStaticMarkup`) for each of the two cases.
+- [x] #6 The collapsed rail shows one swatch per project in list order with the sidebar's colour, marks the current one, shows the amber ring on a project with `waiting` > 0 and the glow on a project with `busy` > 0 and nothing waiting. Check: a fast render test with four projects (current, waiting, working, waiting and working): four swatches in order, each with the colour of the sidebar rule for its name, and the states of the table, with the ring and no glow on the fourth.
+- [x] #7 The open rail shows the header "Projects N", each row's folder name and `:port`, the amber count beside a waiting project, and the footer `1 for you · 2 working` for one waiting and two working projects. Check: a fast render test of the open rail.
+- [x] #8 The command "Go to project…" opens a picker with one entry per running project. Check: a fast test that the command is registered and that its list holds one entry per project with its name.
+- [x] #9 Enter opens the chosen project in this tab, and ⌘/Ctrl+Enter in a new tab. Check: a fast test of the key rule: Enter gives this tab, mod+Enter a new tab.
+- [x] #10 The rail looks as the table shows. Check: on three supervised scratch servers that share one scratch `ULTIMATE_USER_HOME` (each with its own `ULTIMATE_HOME` under it), two screenshots: the rail collapsed and the rail open by hover, next to `rail-collapsed.png` and `rail-open.png`.
+- [x] #11 The picker filters by name and opens the chosen project. Check: on the same scratch servers, a screenshot of ⌘K "Go to project…" with a filter typed, then Enter opens the other project's page.
+- [x] #12 A click shows "opening…" on the row and the brand bar at the top of the window. Check: on the scratch servers, a screenshot after a click while the target's response is held back.
+- [x] #13 Back clears the opening state. Check: a fast test that the opening state clears on `pageshow` with `persisted: true`.
+- [x] #14 The extension README says what the rail and the picker do, the link rule of decision 2 and its reason, the two actions with their arguments, the pin file, and that `list` reads other instances' `status` over loopback. Check: read `extensions/projects/README.md`.
+- [x] #15 `docs/extensions/actions.md` permits one instance's server to read another local instance's `status` over loopback with that instance's own origin, and gives the reason. Check: read the document near its browser-only rule.
+- [x] #16 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -263,3 +263,11 @@ Landing audit #9654 checked c5c91f9: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 191fadf171f1e22f20c9d8bd803dbe1797b0b6f3 on ulti-agent-main (#4903), 3 commits.
+
+The new React `projects` extension fills the `shell.rail` slot and adds the command palette entry "Go to project…". `list` reports each running project with its URL and, from loopback `status` reads, its `busy` and `waiting` state. `pin` is shared through `~/.ultimate/projects-rail.json`. The README and `docs/extensions/actions.md` document the link rule and the loopback `status` read. The fast tests passed (32 tests at the tip, 30 at the first commit). Screenshots from three scratch servers show the rail, the picker and the opening state. A recorded code review covers the tip and has only P3 findings, all closed. Limits: the held-back response in criterion 12 was simulated by stopping the navigation, and the `pageshow` cache-restore path cannot be observed in Chromium, so only a fast test covers it.
+<!-- SECTION:FINAL_SUMMARY:END -->
