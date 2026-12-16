@@ -6,4 +6,5 @@ files and Skills sections and the ⌘K → Run a skill picker come from prompt's
 `AGENTS.md` and `.pi/skills` of its own checkout, and the picker offers the skills its command will find. The panel
 asks again when it mounts, when the window regains focus and after a server restart, not while a file changes.
 Paths copy on click; which sections are collapsed is kept in durable UI state. `rows.tsx` holds the section, row, and
-copy primitives.
+copy primitives. A skill row shows its scope, owner, manual mark, override count and overlay count (`· overlays one`,
+`· overlays 2`).

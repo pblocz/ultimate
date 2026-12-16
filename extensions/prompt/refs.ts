@@ -23,8 +23,9 @@ export interface BuildNote {
 
 /**
  * A loaded skill as the Info panel lists it and the ⌘K Run a skill picker offers it: `scope` is where the winner came
- * from (`extension` with the owner's name), `overrides` the paths of same-named skills in earlier scopes, and `manual`
- * a skill with `disable-model-invocation` that the system prompt does not expose.
+ * from (`extension` with the owner's name), `overrides` the paths of same-named skills in earlier scopes, `overlays`
+ * the marker files merged into it and `manual` a skill with `disable-model-invocation` that the system prompt does not
+ * expose. `path` is always the base `SKILL.md`, not the merged copy.
  */
 export interface SkillRow {
   name: string
@@ -34,6 +35,7 @@ export interface SkillRow {
   /** The extension that supplies an `extension` skill. */
   extension?: string
   overrides: string[]
+  overlays: string[]
   manual?: true
 }
 

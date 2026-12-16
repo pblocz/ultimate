@@ -29,13 +29,16 @@ can supply reduced STE rules without a file reader. The full `asd-ste100` skill 
 The `contextFiles` and `skills` actions answer the same files and skills for one folder, without prompting: the folder
 the shown conversation works in, else the project root. The Info panel's Context files and Skills sections and the
 ⌘K → Run a skill picker read them, since the browser cannot read files. `skillRows` in `server.ts` maps a loaded skill
-to the row the browser lists, with Pi's warnings, and `ui.tsx` is the contract other browser code imports. Nothing else
+to the row the browser lists, with Pi's warnings, the base `SKILL.md` path and the overlay marker files in `overlays`,
+and `ui.tsx` is the contract other browser code imports. Nothing else
 reports skills or instruction files: the `system` event carries neither.
 
 Use `test/prompt.test.ts` and `test/profile-prompt.test.ts` to check composition in disposable fixtures.
 Use `test/server-reload.test.ts` to check build-note placement. These checks do not measure model behavior.
 
 Skills come from enabled extensions and the existing configuration folders, with only summaries in the system prompt.
+A skill with overlays is listed at its merged copy under the runtime home's `skills/` folder, which holds the prepended
+text, the base body and the appended text; its row keeps the base `SKILL.md` path and lists the overlay markers.
 A skill with `always: true` in its `SKILL.md` is the exception: the `skills` section carries its whole body in Pi's
 `<skill>` block, and the on-demand list holds the other skills only, so nothing is listed for a read as well. The body
 needs no file reader, so it loads for an agent without one too. The persona's Skills field narrows the body as it

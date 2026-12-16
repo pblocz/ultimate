@@ -121,10 +121,11 @@ export function skillRows({ skills, diagnostics }: ReturnType<typeof projectSkil
     skills: skills.map((skill) => ({
       name: skill.name,
       description: skill.description,
-      path: skill.filePath,
+      path: skill.basePath,
       scope: skill.scope,
       ...(skill.extension && { extension: skill.extension }),
       overrides: skill.overrides,
+      overlays: skill.overlays,
       ...(skill.disableModelInvocation && { manual: true as const }),
     })),
     skillDiagnostics: diagnostics.map((diagnostic) => ({

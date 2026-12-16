@@ -17,7 +17,12 @@ async function skills(disabled: string[]) {
   home = await temp('ultimate-lineage-skills-')
   const projectRoot = join(home, 'project')
   await mkdir(projectRoot, { recursive: true })
-  const roots = { ultimateRoot: resolve('.'), projectRoot, userHome: join(home, 'user') }
+  const roots = {
+    ultimateRoot: resolve('.'),
+    projectRoot,
+    userHome: join(home, 'user'),
+    home: join(home, 'runtime'),
+  }
   const owners = (await managerList(roots)).map((owner) => ({
     name: owner.name,
     path: owner.path,
