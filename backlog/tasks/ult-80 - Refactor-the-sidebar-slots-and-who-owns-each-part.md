@@ -4,7 +4,7 @@ title: Refactor the sidebar slots and who owns each part
 status: In progress
 assignee: []
 created_date: '2026-12-09T23:35:25Z'
-updated_date: '2026-12-16T00:37:59Z'
+updated_date: '2026-12-16T00:42:17Z'
 labels:
   - ui
   - sidebar
@@ -259,6 +259,28 @@ Landing audit #256235 checked 9485f12: passed.
 - Criterion 11: met. The task notes record 'User waived criterion 11 preview screenshots; the look evidence is the composed sidebar DOM/class test and all 711 fast tests passing. (user, 2026-12-15).' The divergence repeats this waiver.
 - Criterion 12: met. docs/extensions/slots.md lists the three sections, sidebar.title.actions, the sidebar.layout point with its merge order, every contribution id and owner, conversations.under-row and conversations.listed. The other listed docs and READMEs name the new points, and grep finds no removed name in docs/ or the READMEs.
 - Criterion 13: met. The task notes record the review of the tip 9485f12d0 by conversation #255906, which I opened: range 667488c..9485f12d0, APPROVED, no P0 to P2 finding. Earlier findings F2 and F4 are fixed in 9485f12d0 and F1 and F3 have recorded user waivers.
+
+---
+
+author: landing-audit
+created: 2026-12-16T00:42:17Z
+
+---
+
+Landing audit #256235 checked c6367d2: blocked.
+- Criterion 1: met. Audit #256235 checked commit 9485f12. Commit b381c5cf changed extensions/sidebar/test/web/composed.test.ts only by removing a stale calls mock and by formatting, so I checked again: the test still asserts each owner's slot and id, the memory button, the DOM order and the three sections. The merge commit reports the composed sidebar test passed.
+- Criterion 2: met. Audit #256235 checked commit 9485f12. The layout test in composed.test.ts is unchanged apart from formatting in commit b381c5cf, and test/web/registry.test.ts is unchanged. The merge commit reports the composed sidebar test passed.
+- Criterion 3: met. Audit #256235 checked commit 9485f12. test/deps.test.ts is unchanged and extensions/subagents/web.tsx imports only settings and conversations. The removed-points test in composed.test.ts is still present after the merge, and grep finds no removed name in extensions, docs or the READMEs.
+- Criterion 4: met. Audit #256235 checked commit 9485f12. The lineage-disabled test in composed.test.ts remains after the mock removal in commit b381c5cf, and the merge commit reports the composed sidebar test passed.
+- Criterion 5: met. Audit #256235 checked commit 9485f12. Commit b381c5cf changed memory button.test.ts and button.tsx by formatting only, so the count and showSurface('memory') assertions remain. The composed test still checks the title row without a button.
+- Criterion 6: met. Audit #256235 checked commit 9485f12. under-row.test.ts and threads.test.ts are unchanged. Commit b381c5cf only reformatted the imports of extensions/threads/web.tsx, which still provides ConversationUnderRow.
+- Criterion 7: met. Audit #256235 checked commit 9485f12. Commit b381c5cf changed fold.test.ts and composed.test.ts by formatting and mock cleanup only, so the fold, the icon with its provider and the Earlier branch fold assertions remain.
+- Criterion 8: met. Audit #256235 checked commit 9485f12. Commit b381c5cf changed summary-line.test.ts and conversations/sidebar.tsx by formatting only. The merge commit reports the conversations list tests passed.
+- Criterion 9: met. Audit #256235 checked commit 9485f12. Commit b381c5cf changed lineage peer files and conversations/web.tsx for main's note changes, and tree.test.ts is unchanged. The claims providers in sidebar, threads, subagents, supercoordinator and workspaces remain, and the merge commit reports 823 affected fast tests passed.
+- Criterion 10: met. Audit #256235 checked commit 9485f12. The workspaces and supercoordinator removal test in composed.test.ts remains after the mock cleanup in commit b381c5cf, and the composed sidebar test passed per the merge commit.
+- Criterion 11: met. Audit #256235 checked commit 9485f12, and the task notes are unchanged: 'User waived criterion 11 preview screenshots; the look evidence is the composed sidebar DOM/class test and all 711 fast tests passing. (user, 2026-12-15).' The divergence repeats the waiver.
+- Criterion 12: met. Commit b381c5cf changed the docs to resolve conflicts. I checked again: docs/extensions/slots.md still lists the three sections, sidebar.title.actions, sidebar.layout with its merge order and every contribution id, and the listed architecture docs and READMEs name the new points. Grep finds no removed name in docs or the READMEs.
+- Criterion 13: unmet. The last review, by conversation #255906, covers the range 667488c..9485f12d0. Commits b381c5cf112834dd5083a57dbab962c5a5befaaf and c6367d24740563b5c64e0d374c94fdfc4e342b9b follow that tip, and no review section covers them.
 
 ---
 <!-- COMMENTS:END -->
