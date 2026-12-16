@@ -4,7 +4,7 @@ title: Refactor the sidebar slots and who owns each part
 status: In progress
 assignee: []
 created_date: '2026-12-09T23:35:25Z'
-updated_date: '2026-12-16T00:42:17Z'
+updated_date: '2026-12-16T00:43:14Z'
 labels:
   - ui
   - sidebar
@@ -235,6 +235,8 @@ Implementation branch #250506: review follow-up and user decisions.
 Review section for submitted tip 9485f12d0: follow-up review of 93e32769..667488c89 raised F1 (mutation survivors), F2 (missing mutation runs for registry/supercoordinator), F3 (criterion 11 screenshots), F4 (messages README) and P3 notes. F4 and F2 are fixed in 9485f12d0; F1 and F3 have user waivers recorded above; F5/F6 are non-blocking notes.
 
 Review P3 record (follow-up review of 9485f12d0, APPROVED): (1) `web/src/sdk/registry.ts:356` had a no-coverage mutant (`phone: item.phone ?? false` -> true) before the added `[true, false]` assertion; a narrow re-run after that assertion was not repeated, so this mutant is waived with the user's blanket waiver of residual changed-line survivors. Its line 378 survivors are outside the changed range. (2) `extensions/supercoordinator/ultimate-row.tsx` has three remaining survivors at 94.34%: line 25 conditional false, line 46 conditional false, and line 48 conditional true. These are covered by the same user waiver recorded above.
+
+Review section for the merged tip c6367d247: follow-up review of 9485f12d0..c6367d247 (merge commit b381c5cf1 and formatting commit c6367d247) returned APPROVED with no P0-P2 findings. Conflict resolutions kept main's notes/compaction changes and the new sidebar ownership; docs search confirms old sidebar names are absent; removal of lineage calls mock and formatting are covered. P3 notes: focused 15 tests were run after the stale calls mock fix rather than all 823 affected tests (lander runs full check and fast suite); the three `extensions/supercoordinator/ultimate-row.tsx` mutation survivors at lines 25, 46 and 48 are covered by the user's mutation waiver recorded above.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
