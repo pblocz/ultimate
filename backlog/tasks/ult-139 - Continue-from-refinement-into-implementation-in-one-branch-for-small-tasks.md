@@ -4,7 +4,7 @@ title: Continue from refinement into implementation in one branch for small task
 status: In progress
 assignee: []
 created_date: '2026-12-16T00:23:25Z'
-updated_date: '2026-12-16T02:20:44Z'
+updated_date: '2026-12-16T02:21:53Z'
 labels:
   - ledger
   - workflow
@@ -106,4 +106,10 @@ Implementation in progress, #257143. Evidence at commit 196bbfa81:
 - Criterion 7: read at 196bbfa81. `extensions/backlog/skills/ledger/SKILL.md` and `extensions/backlog/README.md` both state the action `implement {id}`, that it moves the task to `In progress` and sets `BranchSettingsDoc.task` to `{id, kind: 'implementation'}`, and why the kind changes: a branch keeps the kind it had at the start, the landing audit runs only for an implementation branch, and only an implementation branch closes the task after landing.
 
 Checks: `pnpm exec vp check --no-fmt extensions/backlog` found no errors; `pnpm exec vp lint extensions/backlog/server.ts extensions/backlog/test/server.test.ts` found no errors. Mutation at 196bbfa81: 38 mutants on the changed lines, 38 killed (100%), 0 survived.
+
+Review, #262578, range aef55168e..196bbfa81: APPROVED
+- [P3] Criterion 8 is open until the review is recorded, task notes: fixed in this Review section for 196bbfa81.
+- [P3] Wrong-status guard, extensions/backlog/server.ts:1204: no change: the action matches the guard of the start-task reactor and the README states the accepted statuses.
+- [P3] Ledger commit and branch kind are two steps, extensions/backlog/server.ts:1201-1212: no change: the doc changes only after the write succeeds, and a rerun after a doc commit failure writes no second commit.
+Decisions: none
 <!-- SECTION:NOTES:END -->
