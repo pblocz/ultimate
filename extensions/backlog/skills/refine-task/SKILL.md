@@ -127,7 +127,13 @@ Then do the documentation check. List each lasting decision of rule 9 in the dra
 
 ### 7. Ask for the approval
 
-Show the whole draft from the template, with its visuals and the **Refinement review** report, as your message. Then ask one `ask_user`: "Approve ULT-n as ready to implement?", with the options approve and change. The card text holds a short summary: the outcome, the size, the decisions, the follow-up tasks, and each dependency or milestone change. Say what the click does: it records the plan, criteria and review report and moves the task on.
+Show the whole draft from the template, with its visuals and the **Refinement review** report, as your message. Then ask one `ask_user`: "Approve ULT-n as ready to implement?", with three options:
+
+- **Approve:** records the plan, criteria and review report, and moves the task to `To implement`. Start a separate implementation branch later.
+- **Approve and implement here:** records the plan, criteria and review report, moves the task straight to `In progress`, and makes this branch the implementation branch of the task. Continue with the coding workflow in this branch.
+- **Change:** the user gives the lines to change.
+
+The card text holds a short summary: the outcome, the size, the decisions, the follow-up tasks, and each dependency or milestone change. Say what each option does.
 
 If the user picks change, revise the draft with the user's words and mark the changed lines. Check the final criteria again and update the report before you ask again. After you settle the scope questions, ask for approval of the whole draft, not each line. The user can change any line on the approval card.
 
@@ -135,7 +141,11 @@ If no user can answer, stop before the approval. Report the draft and the open q
 
 ### 8. Write the ledger and report
 
-After the click, write the ledger as `references/ledger-write.md` says. Report the task ID, the number of criteria, the files the work may change, the new status, the follow-up tasks, and each document that this branch landed.
+After the click, write the ledger as `references/ledger-write.md` says.
+
+If the user picked **Approve and implement here**, write the plan, criteria and notes with no `status`. Then call the `backlog` tool with `action: 'implement'` and the task ID. The action moves the task to `In progress` and sets the branch kind of this conversation to `implementation`. Report the result, then continue with `coding-execution` in this branch. Do not start a second branch.
+
+Report the task ID, the number of criteria, the files the work may change, the new status, the follow-up tasks, and each document that this branch landed.
 
 ## Reference files
 
