@@ -1,12 +1,13 @@
 ---
 id: ULT-98
 title: Add a flag that disables the git commit trailers
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-12T13:53:01Z'
-updated_date: '2026-12-16T21:12:49Z'
+updated_date: '2026-12-16T21:46:00Z'
 labels:
   - project-git
+milestone: m-1
 dependencies: []
 type: feature
 ordinal: 124000
@@ -22,6 +23,17 @@ Today there is no such setting. The trailer is added by config-based Git hooks t
 The user's words: "add a task to create a flag that disabled the trailers, the git commit trailers".
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 With `commitTrailers` set to `false`, a `bash` call installs no hook that adds the `Ultimate-Conversation` trailer, and its commit-log hooks stay installed. Check: one fast test in `extensions/project-git/`: prepare a call with the flag off; the prepared environment holds no `prepare-commit-msg` hook command with `Ultimate-Conversation`, and still holds the `post-commit` hook command that logs the commit.
+- [ ] #2 With `commitTrailers` absent, a `bash` call installs the hook that writes `Ultimate-Conversation: <conversation id>`. Check: the same fast test in `extensions/project-git/` prepares a call with the setting absent and with it `false`; the `prepare-commit-msg` hook that writes `Ultimate-Conversation: <conversation id>` is present only when the setting is absent.
+- [ ] #3 With `commitTrailers` set to `false`, the lander's two merge commit messages carry no `Ultimate-Conversation` trailer: the merge on the target and the merge with a moved target. Check: one fast test in `extensions/workspaces/`: the lander's merge messages for a landing have no trailer with the flag off.
+- [ ] #4 With `commitTrailers` absent, a landing merge commit message keeps the `Ultimate-Conversation` trailer. Check: the existing fast test in `extensions/workspaces/` that expects `Merge main into <tip>\n\nUltimate-Conversation: 7` passes unchanged.
+- [ ] #5 The setting resolves from `~/.ultimate/settings.json` and the trusted project's `.ultimate/settings.json` through `host.projectSettings()`, with the project value over the user value, on when neither sets it, and each read sees a changed file. Check: one fast test in `test/` over the shared reader with real settings files and the real `projectSettings` read: user `false` with no project value gives off; project `true` over user `false` gives on; project `false` over user `true` gives off; an untrusted project's value is ignored; no value gives on; a value that is not a boolean counts as unset in its layer, falls through to the other, and reports one notice; a rewritten settings file gives its new value on the next read.
+- [ ] #6 The documentation explains the setting and its result: `docs/settings.md` names `commitTrailers`, says it is on unless `false`, and says the trusted project's value overrides the user's; `extensions/project-git/README.md` names `commitTrailers` and says `false` removes the trailer from bash commits and lander merges while the commit events, the Git chip and the Git panel stay; `extensions/source-git/README.md` says the landings view names the common lander merge by its `from #N into` subject and lists a target-moved merge as its own row when the trailer is off; `extensions/source-git/landings.ts` says the same in its comment; `extensions/coding-tools/README.md` says a provider's prepare step may be asynchronous; `AGENTS.md` names `commitTrailers` where it says commits carry the trailer. Check: observation of those statements in the six files.
+- [ ] #7 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -29,6 +41,71 @@ The user's words: "add a task to create a flag that disabled the trailers, the g
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+Ultimate adds `Ultimate-Conversation: <id>` to commits it makes. Two places do this: the `prepare-commit-msg` hook that `extensions/project-git/bash.ts` installs on each `bash` call, and the merge commit messages that the lander writes in `extensions/workspaces/lander.ts`. A repository with a fixed commit format cannot accept that extra trailer. Today the only way to stop it is `extensions.disable: ["project-git"]`, which also removes the Git state chip and the Git panel.
+
+**Why:** "add a task to create a flag that disabled the trailers, the git commit trailers". The user works on external projects with strict commit formats that cannot accept extra information in their commits.
+
+### Outcome
+
+A setting named `commitTrailers` turns off every `Ultimate-Conversation` trailer that Ultimate adds, on commits made through `bash` and on the lander's merge commits. The commit events, the Git state chip and the Git panel stay on. A change to the setting applies to the next `bash` call and the next landing, with no restart.
+
+### Approach
+
+A shared reader resolves `commitTrailers` from `~/.ultimate/settings.json` and from the trusted project's `.ultimate/settings.json`, with the project value over the user value and on when neither sets it. It reads the settings files when called, so a change applies without a restart. The project's settings govern every landing of the project, including a landing in a repository named in `folders`; a `folders` entry holds only `isolates` and `lander` and cannot set this key (`docs/settings.md`: "The project's settings guide every branch: a folder's own `.ultimate/` is never read.").
+
+`extensions/project-git/bash.ts` reads the value when it prepares each `bash` call and installs the `prepare-commit-msg` hook only when the value is on; the commit-log hooks stay installed either way. The two lander merge messages in `extensions/workspaces/lander.ts` add the trailer only when the value is on, and an existing landing that does not name the flag keeps today's trailer. `BashInstrumentationService.prepare` in `extensions/coding-tools/api.ts` may return a promise, as Pi's `BashPrepare` already allows, so the bash hook can read the current setting for its call. The setting is a top-level boolean:
+
+```json
+{ "commitTrailers": false }
+```
+
+### Scope
+
+**Size:** one branch, `extensions/project-git`, `extensions/workspaces`, `lib`, `extensions/coding-tools/api.ts`, and the docs.
+
+**Non-goals:**
+- Do not change the `coding-tools.committed` event or its commit-log hooks.
+- Do not add a control to the Settings page or the Git panel.
+- Do not change commits made outside the `bash` tool and the lander.
+- Do not change the landings code; do not add another source for it to name a merge.
+- Do not let a `folders` entry set `commitTrailers`.
+- Do not check the Git version here. ULT-99 installs Git 2.54, which config hooks need.
+
+**Files:**
+- `extensions/project-git/`: the bash hook install, its settings and its README.
+- `extensions/workspaces/`: the two lander merge messages and reading the user settings.
+- `extensions/coding-tools/api.ts`: the `prepare` return type of `BashInstrumentationService`.
+- `extensions/coding-tools/README.md`: the prepare step allows a promise.
+- `lib/commit-trailers.ts` (new): the shared reader of `commitTrailers` for both extensions.
+- `docs/settings.md`: the `commitTrailers` key.
+- `extensions/source-git/README.md`: the landings view when the trailer is off.
+- `extensions/source-git/landings.ts`: the comment on how a commit names its conversation.
+- `AGENTS.md`: the trailer sentence names the switch.
+
+**Related tasks:**
+- ULT-99 Install Git 2.54 or newer in the base Docker image: the config hooks need Git 2.54. No order requirement: the setting and its fast tests work on the Git 2.39 in the image.
+
+### Decisions
+
+1. Which commits lose the trailer: all `Ultimate-Conversation` trailers, both the `bash` hook and the two lander merge messages. The landings view reads the `from #N into` subject of the common merge and lists a target-moved merge as its own row. [user]
+2. Where the setting lives: in `~/.ultimate/settings.json` and the trusted project's `.ultimate/settings.json`, with the project value over the user value. [user]
+
+### Choices I made
+
+- The key is `commitTrailers`, a boolean, on unless `false`. `trackedRepos` is the other top-level key of `project-git`, and the project docs call the value a trailer.
+- A value that is not a boolean counts as unset in its layer, falls through to the other layer, and reports one notice.
+- A missing, unreadable or invalid settings file counts as unset (on), like `defaultDestination` and `sidebar.recentConversations`: a bad settings file never fails a `bash` call.
+- The `coding-tools.committed` events stay on: the flag names trailers, and the events write nothing into the repository.
+- No UI control: the setting is edited in `settings.json`, like `trackedRepos`.
+- The shared reader lives in `lib/commit-trailers.ts`: two extensions read the same setting, and the lander honors it also when `project-git` is disabled.
+- A `folders` entry cannot set `commitTrailers`: the project's settings guide every landing of the project, as `docs/settings.md` states, and the `folders` schema holds only `isolates` and `lander`.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -53,4 +130,29 @@ Refinement in progress, #263399. Refinement review resolved (draft fixes):
 - Gap: a non-boolean project value. Minor, settled: it counts as unset in its layer and falls through to the user value, with the notice.
 
 Refinement in progress, #263399. Draft fix: criterion 6 now also observes `extensions/coding-tools/README.md` for the asynchronous prepare step, so every file in the Files list that carries documentation has a check.
+
+Approved by the user on 2026-12-16 in #263399.
+
+Rejected: Agent commits only: the lander merge commits would keep the trailer, and repositories with strict commit formats must have no Ultimate-Conversation trailer.
+Rejected: Project settings only: a user could not set a personal default for all projects.
+Rejected: User settings only: a project could not set its own value over the user's.
+
+Refinement review report (from the refinement-review subagent, on the approved draft):
+- Evidence gap: criteria 2 and 3 could pass before the change. Fixed: criterion 1 also asserts the commit-log hook stays installed, and criterion 2 uses one test that prepares a call with the setting absent and with it false.
+- Evidence gap: criterion 4 named only one of the two lander merge messages. Fixed: criterion 3 names both the merge on the target and the merge with a moved target.
+- Evidence gap: criterion 5 could break if the flag field were required. Fixed: the Approach states an existing landing that does not name the flag keeps today's trailer, and criterion 4 checks the existing fast test unchanged.
+- Evidence gap: criterion 6 lacked the trust-gated project read and the non-boolean value. Fixed: criterion 5 reads the project value through host.projectSettings(), and a non-boolean value counts as unset in its layer, falls through to the other layer, and reports one notice.
+- Evidence gap: criterion 7 named no value to observe. Fixed: criterion 6 lists the statements to observe in each of the six files.
+- Documentation gap: AGENTS.md missing from Files. Fixed: added AGENTS.md to Files and criterion 6.
+- Documentation gap: the landings view with the trailer off had no document. Fixed: added extensions/source-git/README.md and the comment in extensions/source-git/landings.ts to Files and criterion 6.
+- Documentation gap: extensions/coding-tools/README.md not in Files. Fixed: added it to Files and criterion 6.
+- Gap: which setting governs a landing in another repository from folders. Answered by docs/settings.md ("The project's settings guide every branch: a folder's own .ultimate/ is never read.") and the folders schema in lib/folders-settings.ts, which holds only isolates and lander: the user settings and the project's .ultimate/settings.json govern every landing of the project, and a folders entry cannot set the key. Recorded in the Approach, Non-goals and Choices I made.
+- Gap: an unreadable settings file. Answered by the existing readers (defaultDestination, sidebar.recentConversations): it counts as unset (on), and a bad settings file never fails a bash call. Recorded as a choice.
+- Gap: a non-boolean project value. Minor, settled: it counts as unset in its layer and falls through to the user layer, with one notice. Recorded in criterion 5.
+- Gap: the lander host has no userHome field. Answered: add userHome to its Pick<ExtensionHost, ...> in extensions/workspaces/workspaces.ts; the Files entry extensions/workspaces/ covers it.
+- Too much: none. Post-landing checks: none.
+
+Documentation check: docs/settings.md, extensions/project-git/README.md, extensions/source-git/README.md, extensions/source-git/landings.ts, extensions/coding-tools/README.md and AGENTS.md are in the Files list with criterion 6. None can be true before the implementation, so the refinement branch lands no document.
+
+Milestone: m-1 "Decoupling coding and Git workflows" added with the user's approval on the approval card. No dependency change. No follow-up task.
 <!-- SECTION:NOTES:END -->
