@@ -4,7 +4,7 @@ title: Do not nest a landed branch under the @ultimate or standing agent row
 status: In progress
 assignee: []
 created_date: '2026-12-15T21:53:25Z'
-updated_date: '2026-12-16T00:50:22Z'
+updated_date: '2026-12-16T00:51:15Z'
 labels:
   - ui
   - sidebar
@@ -160,3 +160,25 @@ Review, #257366, range cb2c85817..167a29166: APPROVED
 - [P3] useState mock hook-order key comment, extensions/lineage/test/web/tree.test.ts: fixed in 167a29166
 Decisions: none
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-16T00:51:15Z
+
+---
+
+Landing audit #257775 checked d7a80ab: passed.
+- Criterion 1: met. The test 'shows a landed branch of @ultimate once in Earlier and never under the @ultimate row' asserts data-standing="ultimate", Earlier · 1, one data-conversation="12" in the whole HTML and no data-branches-of. The commit 1f41b4758 records it failed on base cb2c85817 (count 2), and the checks at the tip record 9 passed.
+- Criterion 2: met. The test 'shows a landed branch of a standing agent once in Earlier and never under the agent row' asserts data-standing="worker", Earlier · 1, one data-conversation="12" and no data-branches-of. Commit 1f41b4758 records the base failure (count 2) and the tip pass.
+- Criterion 3: met. The test 'shows a landed child branch of a landed branch as its own row in Earlier' asserts Earlier · 2, one row each for conversations 5 and 6 in Earlier, one data-conversation="6" in the whole HTML and no data-branches-of. Commit 1f41b4758 records the base failure and the tip pass.
+- Criterion 4: met. The test 'shows a concluded branch of a concluded conversation as its own row in Concluded' asserts Concluded · 2, one row each for conversations 50 and 60 in Concluded and no data-branches-of. Commit 1f41b4758 records the base failure and the tip pass.
+- Criterion 5: met. The test 'keeps a concluded branch of @ultimate and of a standing agent in Concluded' asserts Concluded · 2, one row each for conversations 10 and 11 in Concluded and in the whole HTML, and no data-branches-of. Commit 1f41b4758 and commit 167a29166 record it passing at base and tip.
+- Criterion 6: met. The test 'keeps every open branch in In flight and never nests it under its source row' asserts one data-in-flight row for each open branch 10 to 13, no data-conversation row for them, no data-branches-of and no Earlier or Concluded fold. It is recorded as passing at base and tip.
+- Criterion 7: met. The test 'keeps the subagent and under-source rows of a bound @ultimate under its provided row' has an unchanged body and asserts Sub-agents · 1 and data-under-source="1". The commit 1f41b4758 records it passing at base and tip.
+- Criterion 8: met. The diff of extensions/lineage/README.md at 167a29166 adds to the UI section: 'A branch shows only in In flight, Earlier or Concluded, never nested under another conversation row.'
+- Criterion 9: met. The task notes hold 'Review, #257366, range cb2c85817..167a29166: APPROVED'. The reviewed range ends at the submitted source tip 167a29166. No P0, P1 or P2 finding is recorded, and both P3 findings are fixed in 167a29166.
+
+---
+<!-- COMMENTS:END -->
