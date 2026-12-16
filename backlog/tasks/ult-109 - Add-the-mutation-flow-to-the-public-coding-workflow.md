@@ -4,7 +4,7 @@ title: Add the mutation flow to the public coding workflow
 status: To implement
 assignee: []
 created_date: '2026-12-13T13:32:21Z'
-updated_date: '2026-12-14T21:49:43Z'
+updated_date: '2026-12-16T01:20:37Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -198,4 +198,19 @@ Refinement review, #225531 (refinement-review):
 - Gap, task that omits the review criterion: Fixed in criterion 8. The audit adds the criterion once when absent and uses the task's row when present.
 - Too much, exact git arguments in criterion 16: Fixed. Criterion 16 checks the revision range, the `HEAD` default and the file scope by their effect.
 Final criteria check and documentation check done before approval; no gaps remained.
+
+2026-12-16, conversation #257576: review of the task against the generic-text rule of ULT-137 (State the rule that skills and agent text is generic and the project holds the specifics). User decisions:
+- Specifics of Ultimate's repository (commands, options, patterns) go to `/repo/src/AGENTS.md`. Installation-only specifics go to `/workspace/AGENTS.md`.
+- Added criterion: each specific that the skills drop is in the chosen `AGENTS.md`, with its option or pattern, and `AGENTS.md` links to `docs/testing.md` for the policy.
+- Five amendments from the review: criterion 10 covers the `refine-task` assets and references and the examples use generic names (`my-app`); `coding-review` points to the project's testing policy for the report statuses; `docs/workflow.md` links to "Text that works in any project" and explains agents against skills; the ledger folder is named generically; this task is the revisit of the memory `backlog-legacy-refine-skill-frozen` (the older `refine-task` copy in `src/` is now replaced).
+- The user asked for a hotfix: the work ran in the worktree `/home/node/worktrees/ult-109` (branch `ult-109-workflow`), outside the lander, and the user asked for a manual merge. The policy question (can a project turn the review criterion off) was not answered; the approved text stays: the review criterion is built-in and a user decision or an override cannot waive the review.
+- Parent repository stage: the five overlays are removed in `/repo`, the mutation commands go to `data/agents/server/workspace/AGENTS.md`, `docs/nightly-mutation.md` is updated, and the new `src` pointer is recorded.
+
+Review, #259113, range 73c7e5339..91fe2d44f: NEEDS CHANGES
+- [P2] AGENTS.md lacks specifics that the skills dropped (throw assertion, ledger folder and its asset path, the related: false sentence), AGENTS.md:131: fixed in 3e7cb0b80
+- [P3] Missing article in refine-task/SKILL.md:114: fixed in 3e7cb0b80
+- [P3] docs/workflow.md example is a shortened copy of the AGENTS.md paragraph: fixed in 3e7cb0b80
+- [P3] `lander` and `ULT-n` stay in the generic files: no change: they are Ultimate and ledger concepts, not repository specifics
+Decisions: none
+Review follow-up, #259113, range 91fe2d44f..3e7cb0b80: APPROVED. The reviews cover 73c7e5339..3e7cb0b80. A later commit, d31dbed92, only formats docs/testing.md and docs/workflow.md.
 <!-- SECTION:NOTES:END -->
