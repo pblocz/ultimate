@@ -4,7 +4,7 @@ title: Port the upstream projects rail to React
 status: In progress
 assignee: []
 created_date: '2026-12-15T15:47:55Z'
-updated_date: '2026-12-16T11:47:35Z'
+updated_date: '2026-12-16T11:48:17Z'
 labels: []
 dependencies: []
 type: feature
@@ -234,3 +234,32 @@ Back check (#7912): on the scratch servers, a real row click from :4791 to :4792
 
 Scope decision of the user (#7912, card 73): approved the `tsconfig.web.json` line `"extensions/projects/links.ts"`, outside the Files list. Rejected: rename `links.ts` to `links.tsx`.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-16T11:48:17Z
+
+---
+
+Landing audit #9654 checked c5c91f9: passed.
+- Criterion 1: met. The notes name the passing server.test.ts test that covers current, running and stopped projects. The commit shows 30 tests passed at 72e3fcaf and 32 at c5c91f9f.
+- Criterion 2: met. server.test.ts uses a fake fetch with Origin-dependent 403, busy 2 and waiting 1, and an injected abort signal for the hung instance. The tests passed.
+- Criterion 3: met. server.test.ts uses two fake hosts on one temporary user home and checks the `pinned must be a boolean` failure. The tests passed.
+- Criterion 4: met. links.test.ts covers the three link cases of the criterion and passed.
+- Criterion 5: met. rail.test.ts has renderToStaticMarkup tests for fewer than two projects and for a phone. They passed.
+- Criterion 6: met. rail.test.ts renders four projects and checks order, colour, current marker, amber ring and glow. It passed.
+- Criterion 7: met. rail.test.ts checks the open rail for 'Projects 4', `workspace :4748 1` and `1 for you · 2 working`. It passed.
+- Criterion 8: met. picker.test.ts checks that the command is registered and that the list holds one entry per project. It passed.
+- Criterion 9: met. picker.test.ts checks Enter for this tab and mod+Enter for a new tab. It passed.
+- Criterion 10: met. The notes link evidence-rail-collapsed.png and evidence-rail-open.png. The commit and notes say they came from three scratch servers that share one scratch ULTIMATE_USER_HOME. The files exist in the ledger assets.
+- Criterion 11: met. The notes link evidence-picker-filter.png and record that Enter opened the other project's page in this tab. The commit and notes record the ⌘Enter new-tab check as well.
+- Criterion 12: met. The notes link evidence-opening.png, which shows the 'opening…' row and the brand bar. The held-back response was simulated by stopping navigation, and the notes and divergence disclose this. The screenshot shows the required state.
+- Criterion 13: met. rail.test.ts has a test that the opening state clears on `pageshow` with `persisted: true` and does not clear with `persisted: false`. It passed.
+- Criterion 14: met. I read extensions/projects/README.md at the tip. It covers the rail, the picker, the link rule with its reason, the two actions with arguments, the pin file and the loopback `status` read.
+- Criterion 15: met. The diff to docs/extensions/actions.md adds a paragraph after the browser-only rule. It permits the loopback `status` read with the instance's own Origin and gives the reason.
+- Criterion 16: met. The Review sections cover 9fc5c677..72e3fcaf and 72e3fcaf..c5c91f9f, so they end at the tip. All findings are P3; the notes record four as 'fixed in c5c91f9f' and one as 'no change' with a reason. The commit c5c91f9f is in the range.
+
+---
+<!-- COMMENTS:END -->
