@@ -4,7 +4,7 @@ title: Explore skill overlays that append to a shipped skill
 status: To refine
 assignee: []
 created_date: '2026-12-14T20:21:24Z'
-updated_date: '2026-12-15T23:45:19Z'
+updated_date: '2026-12-16T00:13:38Z'
 labels:
   - skills
   - agents
@@ -86,4 +86,6 @@ Refinement in progress, #249958. Scope: the user chose that ULT-132 adds skill o
 Refinement in progress, #249958. Shape: the user chose `SKILL.append.md` and `SKILL.prepend.md` in a same-named folder without `SKILL.md` (option a). A folder with its own `SKILL.md` still replaces the skill. The user asked whether the research found insertion in the middle. The answer: laravel/boost#537 prepends text after the frontmatter, and gke-labs/kube-agents edits the middle with numbered patch files and a three-way merge. No other pattern in the research inserts in the middle.
 
 Refinement in progress, #249958. Supporting files: the user chose option c. An overlay folder holds only `SKILL.append.md` and `SKILL.prepend.md`. Other files in the folder, such as `references/project-rules.md`, are ignored. An overlay can add text only; it cannot add or replace a supporting file. The user also asked how agent overlays work today: a later `.md` file with `addTools` extends the earlier definition of its name. Its settings replace, its tool lists add, and its body is appended under `## User additions` or `## Project additions`. An agent is one file, so it has no supporting files.
+
+Refinement in progress, #249958. Mechanism: the user chose approach A. `projectSkills()` writes one merged `SKILL.md` under the project home (`host.home`, where the web bundle also lives), and the skill list points to it, so the agent reads the prepend, base body and append in one read. The base folder stays the source and the merged folder holds a copy of the base's supporting files, so relative references work. The user asked how other systems and Hermes Agent do it. Almost all surveyed tools materialize a merged skill file (boost, muster, harness-kit, skillcraft, nightgauge, kube-agents, dotfiles); agentskills#220 (closed) had the client load overlay files; dikology edits the skill text to point to an overlay file. nightgauge inserts at an optional `<!-- overlay -->` anchor in the base skill, the only middle-insert pattern found. Hermes Agent has no overlay: it copies bundled skills into `~/.hermes/skills/`, records origin hashes, and skips an update when the user copy changed. It picks one copy by tier precedence and does not merge.
 <!-- SECTION:NOTES:END -->
