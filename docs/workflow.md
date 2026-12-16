@@ -39,7 +39,7 @@ If your project has no mutation command, leave those rows out. The workflow then
 
 ## An example
 
-This is the paragraph in Ultimate's own `AGENTS.md` for the mutation check:
+This is a shortened version of the paragraph in Ultimate's own `AGENTS.md` for the mutation check:
 
 ```text
 - Mutation check: a branch that changes source runs it on the lines its own diff changes, as the fast test policy says.

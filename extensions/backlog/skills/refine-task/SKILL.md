@@ -111,7 +111,7 @@ Otherwise, start the `refinement-review` subagent with `isolate: 'none'`, the dr
 - **minor:** a sensible implementer can settle it without a change to what the user gets. Settle it, and add it to **Choices I made**.
 - **the user:** only the user can answer it, and the answer changes what gets built. Ask each one on its own, the most important first.
 
-A finding that adds scope, or that conflicts with a design document, is a question for the user, not a minor point. Remove each detail that the review reports as too much, unless the user decided it. Do not run the review again unless the scope changed. If the `subagent` tool is not available, read the draft with the instructions in `refinement-review` agent file of the installed application yourself. Ask the same three questions about each check. Say that the review was not independent.
+A finding that adds scope, or that conflicts with a design document, is a question for the user, not a minor point. Remove each detail that the review reports as too much, unless the user decided it. Do not run the review again unless the scope changed. If the `subagent` tool is not available, read the draft with the instructions in the `refinement-review` agent file of the installed application yourself. Ask the same three questions about each check. Say that the review was not independent.
 
 Before approval, prepare a **Refinement review** report. Work through every finding, including findings about excess detail. For each one, name the concern and record one result:
 
