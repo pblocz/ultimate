@@ -228,6 +228,7 @@ conventions. Everything that is not core plumbing is an extension folder with a 
 
 - [Core and extensions](docs/architecture/core-and-extensions.md): what the core owns and why the coding workflow stays optional.
 - [Conversations and branches](docs/architecture/conversations-and-branches.md): why conversation history, Git worktrees, and landings are separate.
+- [Make the coding workflow fit your project](docs/workflow.md): what the shipped coding workflow states in generic terms, and how your project's `AGENTS.md` makes it specific.
 
 ## Develop
 

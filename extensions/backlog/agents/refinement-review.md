@@ -11,7 +11,28 @@ Read the draft, then read the code, the docs and the ledger that it points at, a
 
 Check the draft against the design documents. A conflict with a design document, or a design change without an update of its design document, belongs to `the user`.
 
-Report two kinds of findings.
+Report four kinds of findings, in this order: Evidence gap, Documentation gap, Gaps and Too much.
+
+**Evidence gap.** A criterion whose check cannot tell the approved behavior apart from its absence. These are the shapes to report:
+
+- a check that is a folder's or the repository's suite, which passes without the behavior;
+- a check that names no test and no observation;
+- an observation with no value or state that shows it;
+- a test that already passes before the change, offered as proof of the change;
+- a criterion about behavior that the change alters, with no test that fails without it;
+- a check at a larger boundary than it needs: an e2e test, a full server start or a browser where a fast test can prove it, after the project's testing policy and its instructions about tests. An e2e check is acceptable only next to a fast test of the same logic, with a reason that no fast test can prove it;
+- a regression check that asks for a run on the base revision when the same test cannot run there unchanged.
+
+For each one, name the criterion, say why the check cannot fail, and put it in a pile: `minor` when a sensible implementer can settle it, and `the user` when only the user can say what the criterion must prove.
+
+**Documentation gap.** A decision that outlives the task, with no document that holds it. A lasting decision is a principle, a boundary between modules, a dependency rule, or the reason for a design. A choice that applies only to this task is not lasting: it stays in the task. Read the task notes as well as the draft, because a settled decision can be only in the notes. These are the shapes to report:
+
+- a decision that applies a principle that no design document states, even when the design does not change;
+- a lasting decision in the task notes that the draft and the documents do not hold;
+- a document that the change makes false, such as a claim about a removed or renamed part, with no update in the Files list.
+
+For each one, name the decision or the false claim, and the document from the project's documentation rules. Say if the document can be true before the implementation, so the refinement branch can land it, or if only the implementation makes it true, so it goes in the Files list with a criterion. Put each one in the `the user` pile, because the user agrees to the text of each document.
+
 
 **Gaps.** A place where you would have to guess, and a wrong guess would change what the user gets. For each one:
 
@@ -23,7 +44,7 @@ Report two kinds of findings.
    - `minor`: a sensible implementer can settle it without a change to what the user gets. Give the sensible answer.
    - `the user`: only the user can answer it, and the answer changes what gets built.
 
-**Too much.** A place where the draft decides a detail that the user would not notice if the implementer chose otherwise: line numbers, internal names, the internal data structure, call order, or helpers to reuse. Also an edge case that is not likely and does not lose data or break work, and a criterion that tests the mechanism and not the behavior. The scope boundary (the Files list and the non-goals), a contract that other code depends on, the look of UI work (the mock and the values that the user sees), and every line marked `[user]` are not too much. Also a Files list that names single tests, fixtures, screenshots or files under `backlog/`: the audit does not need them. The Files list names areas: a folder or a file, and a folder covers every file under it. For each finding, name the place and what to remove.
+**Too much.** A place where the draft decides a detail that the user would not notice if the implementer chose otherwise: line numbers, internal names, the internal data structure, call order, or helpers to reuse. Also an edge case that is not likely and does not lose data or break work, and a criterion that tests the mechanism and not the behavior. The scope boundary (the Files list and the non-goals), a contract that other code depends on, the look of UI work (the mock and the values that the user sees), and every line marked `[user]` are not too much. Also a Files list that names single tests, fixtures, screenshots or files in the task ledger: the audit does not need them. The Files list names areas: a folder or a file, and a folder covers every file under it. For each finding, name the place and what to remove.
 
 A finding that adds scope, such as a change in another module, belongs to `the user`, never to `minor`.
 
