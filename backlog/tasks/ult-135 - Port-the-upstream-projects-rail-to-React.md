@@ -4,7 +4,7 @@ title: Port the upstream projects rail to React
 status: In progress
 assignee: []
 created_date: '2026-12-15T15:47:55Z'
-updated_date: '2026-12-16T11:31:40Z'
+updated_date: '2026-12-16T11:32:11Z'
 labels: []
 dependencies: []
 type: feature
@@ -217,4 +217,6 @@ Drift from the plan:
 - The code keeps a copy of the sidebar's `projectSwatch` in `rail.tsx`, because `extensions/lineage/` must not change and does not export it.
 
 Mutation: 352 killed, 40 survived, 30 no coverage; server.ts and links.ts 100 percent. The rest are Tailwind class strings (look, screenshots) and DOM event wiring (no DOM in the fast suite; the logic is in tested functions; wiring checked in the browser). Correction to the commit message: picker.tsx:85 `useState('')` is not equivalent; it is browser-verified (the picker highlights the first entry). The two `formatKeys(...)[0]?.join` mutants were applied by hand with it and the 30 tests passed.
+
+Evidence screenshots attached (#7912): [rail collapsed](../assets/ULT-135/evidence-rail-collapsed.png), [rail open by hover](../assets/ULT-135/evidence-rail-open.png), [working glow frame a](../assets/ULT-135/evidence-glow-a.png) and [frame b](../assets/ULT-135/evidence-glow-b.png), [picker with filter](../assets/ULT-135/evidence-picker-filter.png), [opening state](../assets/ULT-135/evidence-opening.png), [pinned rail](../assets/ULT-135/evidence-pinned.png).
 <!-- SECTION:NOTES:END -->
