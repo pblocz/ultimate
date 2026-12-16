@@ -1,10 +1,10 @@
 ---
 id: ULT-138
 title: Do not nest a landed branch under the @ultimate or standing agent row
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-15T21:53:25Z'
-updated_date: '2026-12-16T00:35:37Z'
+updated_date: '2026-12-16T00:37:57Z'
 labels:
   - ui
   - sidebar
