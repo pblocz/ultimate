@@ -6,7 +6,7 @@ title: >-
 status: To refine
 assignee: []
 created_date: '2026-12-17T01:27:43Z'
-updated_date: '2026-12-17T02:58:15Z'
+updated_date: '2026-12-17T10:14:53Z'
 labels:
   - ledger
   - workflow
@@ -61,4 +61,6 @@ Refinement in progress, #270686. Independent refinement review (`refinement-revi
 - Too much: the review criterion. No change: required by the `refine-task` skill for a source change.
 
 Refinement in progress, #270686. Correction [user, message 2668]: the task is documentation only. The user rejected the earlier draft fixes in `extensions/lineage/agents/coordinator.md` and `extensions/lineage/branch.ts`, and the design page change. The behavior is documented in the skills: the refinement branch starts the implementation branch itself when it can, and asks its starter when it cannot. The draft keeps only the `refine-task` skill, `references/ledger-write.md`, the `ledger` skill and the Backlog README. The earlier draft fixes and the independent review findings about code, the coordinator definition, the folder and the architecture page no longer apply. This replaces the draft fix in the note before the review note.
+
+Refinement in progress, #270686. Decision [user, message 2670]: when the implementation branch starts, the refinement branch decides the folder or repository it starts in. The folder follows the task's Files list and the project instructions: if the work is only in built-in (`/repo/src`) changes, the branch starts in `/repo/src`; if it includes context files or general documentation from the parent repository, the branch starts in the parent repository (`/repo`), which holds `/repo/src`. The refinement passes that folder as `path` to the `branch` tool and names it in the request to its starter. This stays documentation only; the generic skill rule points to the project instructions for the folder names. Draft fix [agent, not a user decision]: Step 8 and `references/ledger-write.md` add the folder choice; the ledger skill and the Backlog README name it.
 <!-- SECTION:NOTES:END -->
