@@ -4,6 +4,7 @@ title: Upgrade Pi Durable to 1.9.0, a version more than seven days old
 status: To refine
 assignee: []
 created_date: '2026-12-17T11:44:52Z'
+updated_date: '2026-12-17T12:44:58Z'
 labels:
   - dependencies
   - pi
@@ -38,3 +39,9 @@ Related record: ULT-68 "Upgrade Pi Durable to the newest version" is open in `To
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #275048: The user chose to close ULT-68 "Upgrade Pi Durable to the newest version" as replaced by ULT-148. Apply this at approval: move ULT-68 to Done with a summary that points to ULT-148 as its replacement. Reason: ULT-68 describes the same upgrade to then-newest 1.8.0; ULT-148 sets the target to 1.9.0, the newest release that was published more than seven days ago.
+<!-- SECTION:NOTES:END -->
