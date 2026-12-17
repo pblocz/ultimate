@@ -93,7 +93,7 @@ it('refuses an automation or run the ledger does not hold, including a path-like
 })
 
 it('marks the output read as polled and registers its server action', () => {
-  expect(pollActions).toContain('output')
+  expect(pollActions).toEqual(['list', 'kinds', 'output'])
   expect(actions.output.ref).toMatchObject({ extension: 'automations', name: 'output' })
 })
 
