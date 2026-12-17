@@ -1,10 +1,10 @@
 ---
 id: ULT-147
 title: Show the last input the agent is replying to in the top strip
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-17T11:37:12Z'
-updated_date: '2026-12-17T14:51:25Z'
+updated_date: '2026-12-17T14:58:27Z'
 labels:
   - ui
   - conversations
@@ -26,22 +26,22 @@ The gap: other inputs start a turn and are not in the strip. Examples: a branch 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The strip shows the newest input entry of the shown conversation, not only the newest typed user message. Check: a fast web test renders a typed user message, an agent message input, an assistant reply and a row from another conversation; the strip shows the agent message's label and text, not the user's earlier words.
-- [ ] #2 A typed user message keeps today's text: label `You`, its words, `/skill:name request` for a skill input, and a count such as `1 image` or `2 files` for attachments. Check: a fast web test renders each case and asserts the label and text.
-- [ ] #3 A message from the user through the inbox or an ended answer card shows label `You` and the message words in the neutral row. Check: a fast web test renders a `board.message` from the user as the newest input over an older typed user turn; the strip shows `You` and the new words, with no accent class.
-- [ ] #4 A message or reply from another conversation shows the sender as its message card names it, the sender's accent fill, hairline edge and 14 px mail icon, and the message words. Check: a fast web test renders a `board.message` from the default standing agent, a `board.reply` from another conversation and a `board.message` from a remote Ultimate; it asserts each address, the accent classes from the message card's accent helper, the mail icon and the words.
-- [ ] #5 A subagent instruction or report shows the sender as its card names it, the brand fill and edge, the 14 px bot icon and the body. Check: a fast web test renders a `subagents.report` as the newest input; it asserts the sender (agent and number), the brand classes, the bot icon and the body.
-- [ ] #6 A lander report shows label `lander`, its outcome tone in the fill, edge, icon and label, and the report card's landing headline. Check: a fast web test with the workspaces provider installed renders a landed, a push-failed and a failed `workspaces.lander-report`; it asserts the label, the headline and each tone's color and icon.
-- [ ] #7 An automation fire shows the automation's name in success, the success fill and edge, a green dot, and `fired` with `: text` when the fire has text. Check: a fast web test with the automations provider installed renders an `automations.fired` entry with text and one without; it asserts the name, `fired`, the text when present, the success classes and the dot.
-- [ ] #8 Any other typed input, and a lander report when its provider is not installed, shows label `system` in the neutral row and the first line of its text without Markdown marks. Check: a fast web test renders a `watchdog.quiet` input whose text has Markdown and a `workspaces.lander-report` without the provider; it asserts `system`, the first line without marks and no accent class or icon.
-- [ ] #9 The strip shows for any newest input while its own row is above the view, and hides while the row is in the view or the view is above it. Check: a fast web test places an agent message input's row above, inside and below the view and asserts the strip on the first case only; a separate case with no matching row asserts no strip.
-- [ ] #10 A click on the strip hides it and asks the transcript to reveal the newest input's row; its accessible name is `Jump to the last input`. Check: a fast web test fires the click handler for an agent message input and asserts `ultimate:reveal-entry` with the shown conversation id and that entry id; it asserts the button's `aria-label`.
-- [ ] #11 The button's `title` holds the full one-line text that the strip shows, before the ellipsis. Check: a fast web test renders a long agent message and asserts the title equals its full one-line text.
-- [ ] #12 In the branch preview in dark and light themes at desktop and 390 px width, the strip for a typed user message and for a message from another agent matches the approved mock: the user row stays the neutral `You` row; the agent row shows its 14 px mail icon, accent fill, hairline edge and colored label; the label and text stay on one line with an ellipsis; the text is readable on the fill; a row passes when it matches the mock. Check: screenshots of the branch preview at desktop and 390 px in dark and light themes, compared with `mock.png` and `mock-light.png`.
-- [ ] #13 In the branch preview the strip sits below the pinned prompt card, has a height of 32 px on desktop and 34 px at 390 px width, and runs edge to edge at 390 px width. Check: a screenshot shows the prompt card directly above the strip, the height at each width, and the strip at full viewport width.
-- [ ] #14 The extension README explains the newest input rule, each source's label, color, icon and text, the one-line label and text cuts, the unchanged show and hide rule, the click jump, the folded background case in a compact transcript, and what a source shows when its owning extension is off. Check: read `extensions/last-user/README.md`; it states each behavior.
-- [ ] #15 The web point list in `docs/extensions/core-tier.md` names the new input-summary point that `extensions/last-user/ui.tsx` declares. Check: read `docs/extensions/core-tier.md`; the list names that point.
-- [ ] #16 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 The strip shows the newest input entry of the shown conversation, not only the newest typed user message. Check: a fast web test renders a typed user message, an agent message input, an assistant reply and a row from another conversation; the strip shows the agent message's label and text, not the user's earlier words.
+- [x] #2 A typed user message keeps today's text: label `You`, its words, `/skill:name request` for a skill input, and a count such as `1 image` or `2 files` for attachments. Check: a fast web test renders each case and asserts the label and text.
+- [x] #3 A message from the user through the inbox or an ended answer card shows label `You` and the message words in the neutral row. Check: a fast web test renders a `board.message` from the user as the newest input over an older typed user turn; the strip shows `You` and the new words, with no accent class.
+- [x] #4 A message or reply from another conversation shows the sender as its message card names it, the sender's accent fill, hairline edge and 14 px mail icon, and the message words. Check: a fast web test renders a `board.message` from the default standing agent, a `board.reply` from another conversation and a `board.message` from a remote Ultimate; it asserts each address, the accent classes from the message card's accent helper, the mail icon and the words.
+- [x] #5 A subagent instruction or report shows the sender as its card names it, the brand fill and edge, the 14 px bot icon and the body. Check: a fast web test renders a `subagents.report` as the newest input; it asserts the sender (agent and number), the brand classes, the bot icon and the body.
+- [x] #6 A lander report shows label `lander`, its outcome tone in the fill, edge, icon and label, and the report card's landing headline. Check: a fast web test with the workspaces provider installed renders a landed, a push-failed and a failed `workspaces.lander-report`; it asserts the label, the headline and each tone's color and icon.
+- [x] #7 An automation fire shows the automation's name in success, the success fill and edge, a green dot, and `fired` with `: text` when the fire has text. Check: a fast web test with the automations provider installed renders an `automations.fired` entry with text and one without; it asserts the name, `fired`, the text when present, the success classes and the dot.
+- [x] #8 Any other typed input, and a lander report when its provider is not installed, shows label `system` in the neutral row and the first line of its text without Markdown marks. Check: a fast web test renders a `watchdog.quiet` input whose text has Markdown and a `workspaces.lander-report` without the provider; it asserts `system`, the first line without marks and no accent class or icon.
+- [x] #9 The strip shows for any newest input while its own row is above the view, and hides while the row is in the view or the view is above it. Check: a fast web test places an agent message input's row above, inside and below the view and asserts the strip on the first case only; a separate case with no matching row asserts no strip.
+- [x] #10 A click on the strip hides it and asks the transcript to reveal the newest input's row; its accessible name is `Jump to the last input`. Check: a fast web test fires the click handler for an agent message input and asserts `ultimate:reveal-entry` with the shown conversation id and that entry id; it asserts the button's `aria-label`.
+- [x] #11 The button's `title` holds the full one-line text that the strip shows, before the ellipsis. Check: a fast web test renders a long agent message and asserts the title equals its full one-line text.
+- [x] #12 In the branch preview in dark and light themes at desktop and 390 px width, the strip for a typed user message and for a message from another agent matches the approved mock: the user row stays the neutral `You` row; the agent row shows its 14 px mail icon, accent fill, hairline edge and colored label; the label and text stay on one line with an ellipsis; the text is readable on the fill; a row passes when it matches the mock. Check: screenshots of the branch preview at desktop and 390 px in dark and light themes, compared with `mock.png` and `mock-light.png`.
+- [x] #13 In the branch preview the strip sits below the pinned prompt card, has a height of 32 px on desktop and 34 px at 390 px width, and runs edge to edge at 390 px width. Check: a screenshot shows the prompt card directly above the strip, the height at each width, and the strip at full viewport width.
+- [x] #14 The extension README explains the newest input rule, each source's label, color, icon and text, the one-line label and text cuts, the unchanged show and hide rule, the click jump, the folded background case in a compact transcript, and what a source shows when its owning extension is off. Check: read `extensions/last-user/README.md`; it states each behavior.
+- [x] #15 The web point list in `docs/extensions/core-tier.md` names the new input-summary point that `extensions/last-user/ui.tsx` declares. Check: read `docs/extensions/core-tier.md`; the list names that point.
+- [x] #16 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -237,3 +237,11 @@ Landing audit #278995 checked 664aeb6: blocked.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as ba8d06f842d65c8e406fee465e4aa93530f22679 on ulti-agent-main (#24069), 3 commits.
+
+The strip in extensions/last-user now shows the newest input entry with its source label, tone, icon and one-line text. The new last-user.input-summary point is declared by last-user and filled by workspaces and automations. Fast web tests cover criteria 1 to 11, the preview screenshots cover 12 and 13, the README and core-tier document cover 14 and 15, and the recorded review covers the submitted tip. The task notes record the user's approved scope change that adds extensions/workspaces/log.tsx to the Files list, so no extra file remains.
+<!-- SECTION:FINAL_SUMMARY:END -->
