@@ -4,7 +4,7 @@ title: Show live output of a running script automation in the Automations panel
 status: In progress
 assignee: []
 created_date: '2026-12-14T19:05:40Z'
-updated_date: '2026-12-17T01:13:03Z'
+updated_date: '2026-12-17T04:25:49Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -154,4 +154,29 @@ Refinement review report shown with the approved draft (independent refinement-r
 Documentation check: no lasting rule beyond the extension's own behavior. `extensions/automations/README.md` is in the Files list and criterion 13 checks its UI and Commands sections. No architecture document becomes false.
 
 Approved mocks attached: `../assets/ULT-129/live-output.png` and `../assets/ULT-129/live-output-phone.png`.
+
+## Implementation 2026-12-17
+
+Commits `c46a60085` (live output, settled output tails, README) and `d63c69899` (full pollActions assertion), branch `ultimate/2d418b-269583`, base `639be44db`.
+
+- Criterion 1: `extensions/automations/test/web/automations-panel.test.ts` > `shows the live tail of a running script run and hides an empty Output block`. Expands a running script automation; with an empty mocked read the markup has no Output summary, and with lines it has an open details block with the summary Output and the lines. Fails on base 639be44db (no Output rendered for a running run).
+- Criterion 2: same file > `reads the live tail each second while open and running, and stops while folded or ended`. The SDK mock records `enabled` and `every` and the summary click drives fold and unfold. Open and running: enabled true, every 1000. Folded and running: enabled false and details closed; unfolding enables it again. Ended with the user toggle still open: enabled false and block stays open; fresh ended render: enabled false and details closed.
+- Criterion 3: same file > `keeps a finished script run output inside a closed Output block`. Unchanged test passed on base 639be44db and passes after the change; asserts the output text is inside a closed details block with summary Output.
+- Criterion 4: same file > `renders ANSI colour codes as colours in live and finished script output`. Running and finished script outputs with `\u001b[32mgreen\u001b[39m` render green with no raw `\u001b` in the markup. Fails on base (running showed no output; finished showed raw escape text). The built preview also showed green text in the terminal block.
+- Criterion 5: same file > `shows no Output block and enables no live read for a running conversation run`. No Output block and no enabled output read. Passed on base as required for unchanged behavior.
+- Criterion 6: `extensions/automations/test/output.test.ts` > `reads the current tail of a running log and sees lines added after it`. Stores a running script run with output.log, asserts empty text while missing or empty, reads `first line\n` with no exit file, appends `second line\n`, and asserts the second read is exactly both lines.
+- Criterion 7: same file > `bounds the read to the last 2000 lines and 256 KiB and keeps the last line`. A 2001-line log without and with a trailing newline returns exactly the last 2000 lines (0002..2001) and keeps the newline; a log over 256 KiB returns exactly 262144 bytes ending `last line\n`.
+- Criterion 8: same file > `refuses an automation or run the ledger does not hold, including a path-like run id`. Missing automation, missing id and run, and `../x` reject with the exact Unknown automation/Unknown run messages, including when a file exists at the traversal path.
+- Criterion 9: same file > `marks the output read as polled and registers its server action`. Asserts exported `pollActions` equals `['list', 'kinds', 'output']` and `actions.output.ref` is the automations output action.
+- Criterion 10: same file > `keeps the tail of output.log when pause stops a live command or an adopted one`. Pauses a live script command and an adopted running run, each with log output; each settles failed, reason stopped, output tail, no exit code.
+- Criterion 11: same file > `keeps the tail of output.log when a command ends without an exit code`. Covers a live command whose shell ends without a code, a gone process at recovery, and a running adopted process that disappears, each with log output; each settles failed with reason `the command ended without an exit code`, the output tail and no exit code.
+- Criterion 12: built Automations panel on a scratch preview of the branch at `http://127.0.0.1:4799`, dark theme. Desktop 1280x800 ![built desktop](../assets/ULT-129/live-output-built.png) and 390x844 ![built phone](../assets/ULT-129/live-output-built-phone.png), compared with the approved mocks `live-output.png` and `live-output-phone.png`: a running script run shows Output open below the run line in the terminal block with ANSI colours and a pulsing caret; finished runs show Output folded. No browser console errors. Fold and unfold in the running panel closed and reopened the block.
+- Criterion 13: `extensions/automations/README.md` UI section now states that a running script run shows the live tail of output.log, refreshed about each second while open, stops when folded or ended, folds at the end unless toggled, finished output shows folded, and ANSI output renders as colours; Commands section states pause-stopped and no-exit runs keep the tail of output.log in the record (stopped with no exit code).
+- Criterion 14: pending code review.
+
+Drift: `trimLog` previously kept 2001 lines when a log had no trailing newline. Criterion 7 requires the last 2000 lines, so it now counts lines with the trailing newline excluded and keeps the last 2000, preserving a trailing newline.
+
+Checks: `pnpm exec vp check --no-fmt extensions/automations` passed. `pnpm test --run extensions/automations/` passed 71 tests at final source. Base run of the new tests on 639be44db failed 8 of 20 (live Output, live read, ANSI web tests and server output action/settled output tests) while the criterion 3 and 5 regression tests passed.
+
+Mutation: `pnpm test:mutation --mutate <changed ranges of 639be44db..c46a60085> --testFiles extensions/automations/test/output.test.ts,extensions/automations/test/web/automations-panel.test.ts,extensions/automations/test/runner.test.ts,extensions/automations/test/restart.test.ts,extensions/automations/test/live-command.test.ts` ran 117 mutants: 110 killed, 1 survived, 0 no coverage, 6 static ignored. The survived mutant is equivalent: `extensions/automations/runner.ts:248:20` ObjectLiteral replaces the stopped finish settle object with `{}`; applying that exact mutant by hand passed all 37 tests in output, live-command, runner and restart suites because stopCommand settles the same stopped record when the finish write leaves the run running. Ignored static mutants on changed lines: `refs.ts:49` extension and name strings are asserted by `actions.output.ref` in `marks the output read as polled and registers its server action`; `server.ts:115` pollActions ArrayDeclaration and the three literals are asserted by the full array equality in the same test.
 <!-- SECTION:NOTES:END -->
