@@ -4,17 +4,17 @@ import { ArrowUpIcon, BotIcon, MailIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
+  AllProvided,
   cn,
   defineWebExtension,
   events,
-  Provided,
   UserText,
   useConversation,
   useTranscript,
 } from '@/sdk'
-import { Address, useAccentOf } from '@ultimate/ext/messages/ui.tsx'
+import { Address, plainText, useAccentOf } from '@ultimate/ext/messages/ui.tsx'
 import { AgentSender } from '@ultimate/ext/subagents/ui.tsx'
-import { firstLine, lastInput, oneLine, pinText } from './message.tsx'
+import { firstLine, lastInput, pinText } from './message.tsx'
 import { useRowAbove } from './place.tsx'
 import { InputSummary } from './ui.tsx'
 
@@ -65,21 +65,6 @@ function PinButton({
   )
 }
 
-/** The neutral row: a typed user message, a message from the user, or any input with no source of its own. */
-function NeutralPin({
-  label,
-  text,
-  marked,
-  onJump,
-}: {
-  label: string
-  text: string
-  marked?: boolean
-  onJump: () => void
-}) {
-  return <PinButton label={label} marked={marked} onJump={onJump} text={text} />
-}
-
 type MessageData = {
   from: number | 'user' | 'remote'
   text: string
@@ -105,7 +90,7 @@ function MessagePin({
         tone: accent.name,
         icon: <MailIcon aria-hidden="true" className={cn(PIN_ICON, accent.name)} />,
       }}
-      text={oneLine(origin.text)}
+      text={plainText(origin.text)}
     />
   )
 }
@@ -128,7 +113,7 @@ function SubagentPin({ entry, onJump }: { entry: EntryRecord; onJump: () => void
         tone: 'text-brand',
         icon: <BotIcon aria-hidden="true" className={cn(PIN_ICON, 'text-brand')} />,
       }}
-      text={oneLine(origin.body)}
+      text={plainText(origin.body)}
     />
   )
 }
@@ -138,26 +123,27 @@ function Pin({ entry, onJump }: { entry: EntryRecord; onJump: () => void }) {
   if (entry.kind === 'pi.user') {
     // `lastInput` keeps only a `pi.user` entry whose first model message is the user's.
     const message = entry.model![0] as UserMessage
-    return <NeutralPin label="You" marked onJump={onJump} text={pinText(message)} />
+    return <PinButton label="You" marked onJump={onJump} text={pinText(message)} />
   }
   if (entry.kind === 'board.message' || entry.kind === 'board.reply') {
     const data = entry.data as MessageData
     if (data.from === 'user')
-      return <NeutralPin label="You" onJump={onJump} text={oneLine(data.text)} />
+      return <PinButton label="You" onJump={onJump} text={plainText(data.text)} />
     return <MessagePin origin={data as MessageData & { from: number | 'remote' }} onJump={onJump} />
   }
   if (entry.kind === 'subagents.instruction' || entry.kind === 'subagents.report')
     return <SubagentPin entry={entry} onJump={onJump} />
   return (
-    <Provided input={entry} point={InputSummary}>
-      {(line) =>
-        line ? (
+    <AllProvided input={entry} point={InputSummary}>
+      {(lines) => {
+        const line = lines.find((value) => value !== undefined)
+        return line ? (
           <PinButton label={line.label} onJump={onJump} row={line} text={line.text} />
         ) : (
-          <NeutralPin label="system" onJump={onJump} text={firstLine(entry)} />
+          <PinButton label="system" onJump={onJump} text={firstLine(entry)} />
         )
-      }
-    </Provided>
+      }}
+    </AllProvided>
   )
 }
 

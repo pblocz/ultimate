@@ -37,9 +37,6 @@ export function firstLine(entry: EntryRecord): string {
   return line ? plainText(line) : ''
 }
 
-/** A message's or a body's words on one line, without Markdown marks. */
-export const oneLine = (text: string) => plainText(text)
-
 /** What the strip shows for a user message: its words, a skill's name and request, or an attachment count. */
 export function pinText(message: Pick<UserMessage, 'content'>): string {
   const words = textOf(message.content)

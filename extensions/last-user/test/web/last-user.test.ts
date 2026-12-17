@@ -498,6 +498,45 @@ it('shows an automation fire with its name, success row, dot and fired text when
   expect(html).not.toContain('fired:')
 })
 
+it('shows each optional source when both providers are installed, in either order', () => {
+  const report = lander(2, {
+    outcome: 'landed',
+    sha: '1a2b3c4d5e6f',
+    commits: ['1a2b3c4d5e6f'],
+    target: 'main',
+  })
+  const fire = input(3, 7, 'automations.fired', {
+    id: 'A1',
+    name: 'Daily checks',
+    text: 'Run the test suite.',
+  })
+  const other = input(
+    4,
+    7,
+    'watchdog.quiet',
+    { conversation: 4, text: 'Waiting' },
+    'Waiting for quiet',
+  )
+  for (const records of [
+    [installed('workspaces', workspacesFacet), installed('automations', automationsFacet)],
+    [installed('automations', automationsFacet), installed('workspaces', workspacesFacet)],
+  ]) {
+    shell.records = records
+    shell.entries = [report]
+    let html = render()
+    expect(html).toContain('>lander</span>')
+    expect(html).toContain('Landed 1a2b3c4 on main · not pushed')
+    shell.entries = [fire]
+    html = render()
+    expect(html).toContain('Daily checks')
+    expect(html).toContain('fired: Run the test suite.')
+    shell.entries = [other]
+    html = render()
+    expect(html).toContain('>system</span>')
+    expect(html).not.toContain('data-extension-error')
+  }
+})
+
 it('shows system for another typed input and for a lander report without its provider', () => {
   shell.entries = [
     input(

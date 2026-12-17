@@ -38,8 +38,9 @@ The strip finds the newest input entry itself and reads the source's label, colo
   report's outcome tone, icon, label and headline.
 - `automations` fills the same point with a fire's name, success color, dot and `fired` text.
 
-Without the owning extension, a lander report or an automation fire shows the neutral `system` row. `last-user`
-imports no coding extension.
+Both providers answer only for their own entries, so a lander report and an automation fire each get their row while both
+extensions are on. Without the owning extension, a lander report or an automation fire shows the neutral `system`
+row. `last-user` imports no coding extension.
 
 ## Show and hide
 
