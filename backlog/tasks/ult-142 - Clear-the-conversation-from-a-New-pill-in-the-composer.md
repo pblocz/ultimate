@@ -1,10 +1,10 @@
 ---
 id: ULT-142
 title: Clear the conversation from a New pill in the composer
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-16T21:08:52Z'
-updated_date: '2026-12-17T01:19:27Z'
+updated_date: '2026-12-17T01:26:07Z'
 labels:
   - ui
   - conversations
@@ -24,14 +24,14 @@ Today the Clear conversation action is in the Ctrl-K command palette (`agent.cle
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The New pill is offered wherever Clear conversation applies: on an ordinary chat and on the current conversation of a standing agent, after Normal and before Thread and Branch. It is absent on a branch, a thread, conversation 1 and an old conversation of a standing agent. Check: one fast web test over the real New mode provider: it returns the mode for the ordinary chat and current standing agent, with an order before Thread, and returns none for each other conversation.
-- [ ] #2 With New selected and text in the draft, Send clears the conversation, sends that text as the first message of the fresh conversation, and opens the fresh conversation. Check: one fast web test over the New mode provider with the action, submit and switch APIs mocked: Send with `Review the ledger layout` calls Clear conversation for the current conversation, submits that text to the fresh conversation, and switches to it.
-- [ ] #3 With New selected and an empty draft, Send is enabled with the label and title `Start a new conversation`, even while the conversation is busy or has no usable model; a New draft with text and no usable model is blocked. Check: one fast web test over the New mode and composer Send state: an empty New Send reports enabled with that label while busy and without a usable model, and a New draft with text and no usable model reports blocked.
-- [ ] #4 With New selected and an empty draft, invoking Send clears the conversation and opens the empty fresh conversation in Normal, with no input sent. Check: one fast web test over the New mode provider: an empty Send calls Clear conversation for the current conversation, makes no submit call, and switches to the fresh conversation, whose composer starts in Normal.
-- [ ] #5 If Clear conversation fails before the fresh conversation opens, the New mode rejects with that error and does not open another conversation. Check: one fast web test over the New mode provider with a failing Clear conversation action: Send rejects with the error and the shown conversation does not change.
-- [ ] #6 The look matches the approved mocks `new-pill-desktop.png` and `new-pill-phone.png`: the New pill with its plus icon and active style, the order Normal, New, Thread, Branch where all modes are offered, the placeholder `Write a first message, or press ↵ to start empty…`, and the plus Send icon. Check: screenshots at desktop and 390 px width next to those mocks.
-- [ ] #7 The documentation explains the New pill and the composer mode empty Send. Check: read the Composer renderers section of `docs/extensions/renderers.md` for the mode option that accepts an empty Send and the Send button label and icon; read the Clear conversation text in `extensions/agent/README.md` and `extensions/subagents/README.md` for the New pill, where it appears, its standing-agent and ordinary-chat behavior, and empty Send.
-- [ ] #8 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 The New pill is offered wherever Clear conversation applies: on an ordinary chat and on the current conversation of a standing agent, after Normal and before Thread and Branch. It is absent on a branch, a thread, conversation 1 and an old conversation of a standing agent. Check: one fast web test over the real New mode provider: it returns the mode for the ordinary chat and current standing agent, with an order before Thread, and returns none for each other conversation.
+- [x] #2 With New selected and text in the draft, Send clears the conversation, sends that text as the first message of the fresh conversation, and opens the fresh conversation. Check: one fast web test over the New mode provider with the action, submit and switch APIs mocked: Send with `Review the ledger layout` calls Clear conversation for the current conversation, submits that text to the fresh conversation, and switches to it.
+- [x] #3 With New selected and an empty draft, Send is enabled with the label and title `Start a new conversation`, even while the conversation is busy or has no usable model; a New draft with text and no usable model is blocked. Check: one fast web test over the New mode and composer Send state: an empty New Send reports enabled with that label while busy and without a usable model, and a New draft with text and no usable model reports blocked.
+- [x] #4 With New selected and an empty draft, invoking Send clears the conversation and opens the empty fresh conversation in Normal, with no input sent. Check: one fast web test over the New mode provider: an empty Send calls Clear conversation for the current conversation, makes no submit call, and switches to the fresh conversation, whose composer starts in Normal.
+- [x] #5 If Clear conversation fails before the fresh conversation opens, the New mode rejects with that error and does not open another conversation. Check: one fast web test over the New mode provider with a failing Clear conversation action: Send rejects with the error and the shown conversation does not change.
+- [x] #6 The look matches the approved mocks `new-pill-desktop.png` and `new-pill-phone.png`: the New pill with its plus icon and active style, the order Normal, New, Thread, Branch where all modes are offered, the placeholder `Write a first message, or press ↵ to start empty…`, and the plus Send icon. Check: screenshots at desktop and 390 px width next to those mocks.
+- [x] #7 The documentation explains the New pill and the composer mode empty Send. Check: read the Composer renderers section of `docs/extensions/renderers.md` for the mode option that accepts an empty Send and the Send button label and icon; read the Clear conversation text in `extensions/agent/README.md` and `extensions/subagents/README.md` for the New pill, where it appears, its standing-agent and ordinary-chat behavior, and empty Send.
+- [x] #8 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -198,3 +198,11 @@ Landing audit #269917 checked bfac78a: blocked.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 82696188a7a97f076be5e0e8020789b3a39268b7 on ulti-agent-main (#24069), 2 commits.
+
+The branch adds a New pill to the composer mode switch wherever Clear conversation applies. Send clears the conversation, sends a draft with text as the first message of the fresh conversation, and opens it; an empty Send clears and opens an empty fresh conversation in Normal. Fast web tests prove criteria 1 to 5 and passed, and the docs cover the New pill and the empty-Send contract. The notes now hold the four preview screenshots as Markdown image links; they show the approved look at desktop width and at 390 px. The recorded review covers the tip with no P0 to P2 findings. No landing or push has happened yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
