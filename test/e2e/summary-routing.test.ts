@@ -138,6 +138,7 @@ it.each([
         userHome,
         projectSettings: async () => project,
         notice: () => {},
+        resource: <T>(_key: string, make: () => T) => make(),
         modelRuntime: { getAvailableSnapshot: () => available },
       }),
     }),
