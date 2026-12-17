@@ -4,7 +4,7 @@ title: Edit a task from the Backlog board
 status: In progress
 assignee: []
 created_date: '2026-12-05T20:34:33Z'
-updated_date: '2026-12-17T16:49:37Z'
+updated_date: '2026-12-17T16:50:42Z'
 labels:
   - ui
   - ledger
@@ -230,3 +230,32 @@ The reviewer reviewed the earlier tip ef215f5e0 and APPROVED, then reviewed the 
 
 User decision, card 2729, 2026-12-17: "Approve as is" on the ULT-14 look check. Criteria 14 and 15: met. The user approved the six built screenshots against the approved mocks detail-status-milestone-desktop.png, detail-status-milestone-phone.png and board-drag.png: the detail view with the Status and Milestone choices at 1280 px and 390 px, the failed change state at both widths, the board during the drag and the board after the drop with the detail view closed.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-17T16:50:42Z
+
+---
+
+Landing audit #281519 checked 7d024b8: passed.
+- Criterion 1: met. edit.test.ts "shows the board statuses as the Status choice, with the task status chosen" asserts the Status select options are the board statuses in order and its value is To refine.
+- Criterion 2: met. edit.test.ts "writes a chosen status at once, reads the board again and shows the commit subject" asserts the editTask call {id: ULT-1, status: Done}, the board refetch and the info notice that holds the commit subject.
+- Criterion 3: met. edit.test.ts "shows the reason under the header and the recorded values when a change fails" rejects editTask with boom once for Status and once for Milestone; both alerts sit under the header and read boom, and both choices keep the recorded values.
+- Criterion 4: met. edit.test.ts "offers None then the board milestones with their IDs and titles, with the task milestone chosen" covers a listed milestone, no milestone, and the unlisted ID m-9 chosen.
+- Criterion 5: met. edit.test.ts "writes a chosen milestone and clears it with None, reading the board after each and showing each subject" asserts the m-0 write, then the null write, a board read after each, and the subject notice after each.
+- Criterion 6: met. server.test.ts "changes a task status in one commit that holds only the task file" uses the scripted CLI with task edit WORK-1.2 -s Done, the subject Ledger: edit WORK-1.2 - status Done, and a commit that holds only the task file.
+- Criterion 7: met. server.test.ts "sets a task milestone in one commit that holds only the task file" uses the scripted CLI with task edit WORK-1.2 -m m-0, the subject Ledger: edit WORK-1.2 - milestone, and a commit that holds only the task file.
+- Criterion 8: met. server.test.ts "clears a task milestone with --clear-milestone in one commit that holds only the task file" uses task edit WORK-1.2 --clear-milestone, the subject Ledger: edit WORK-1.2 - milestone, and a commit that holds only the task file.
+- Criterion 9: met. edit.test.ts "writes the status of the column a dragged card drops on and ignores a release on its own column or outside" drags ULT-3 from To refine and releases it over To implement; editTask receives {id: ULT-3, status: To implement}, the board reads again, and the notice holds the subject.
+- Criterion 10: met. The same edit.test.ts test releases a dragged card on the source column and four times outside every column after the drop; editCalls stays at length 1, with one board read and one notice.
+- Criterion 11: met. edit.test.ts "shows a failed drag in an error notice and starts no refresh" rejects editTask with boom; notify receives {level: error, message: boom} and no board read runs.
+- Criterion 12: met. board.test.ts is not in the diff, so its test "shows the type chip in the task view header after the status, and none for a task without a type" stays unchanged; the commit message records 8 board.test.ts tests passed on the base and on the tip.
+- Criterion 13: met. extensions/backlog/README.md "Writing from the board" says five actions, matching the five write actions in refs.ts (createTask, archiveTask, editTask, addMilestone, removeMilestone), and it describes the Status and Milestone choices, the drag, and the editTask commit subjects.
+- Criterion 14: met. The task notes hold the built screenshots at desktop width and 390 px as Markdown image links and `user decision: card 2729, 2026-12-17: "Approve as is" on the ULT-14 look check. Criteria 14 and 15: met.`
+- Criterion 15: met. The task notes hold the drag and after-drop screenshots as Markdown image links and `user decision: card 2729, 2026-12-17: "Approve as is" on the ULT-14 look check. Criteria 14 and 15: met.`
+- Criterion 16: met. The Review section for #281052 covers range a44f69a444c9b45559023a9a7e3e387c77d29711..7d024b8b4, which ends at the submitted tip, and it holds only P3 findings, each with a result.
+
+---
+<!-- COMMENTS:END -->
