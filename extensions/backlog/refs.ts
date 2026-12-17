@@ -114,6 +114,9 @@ export type ArchiveTask = { id: string }
 /** The milestone to start from the board. */
 export type NewMilestone = { title: string }
 
+/** A task field the board edits: its status, or its milestone where `null` clears the milestone. */
+export type EditTask = { id: string; status?: string; milestone?: string | null }
+
 /** The milestone to remove, by ID or title. Its tasks keep the milestone value they have. */
 export type RemovedMilestone = { milestone: string }
 
@@ -161,6 +164,8 @@ export const LocationAction = actionRef<null, LedgerLocation>('backlog', 'locati
 export const CreateTaskAction = actionRef<NewTask, WriteResult>('backlog', 'createTask')
 /** Archive a task: it leaves the board, keeps its ID and links, and the CLI can restore it. */
 export const ArchiveTaskAction = actionRef<ArchiveTask, WriteResult>('backlog', 'archiveTask')
+/** Change a task's status or milestone, and return what the write committed. */
+export const EditTaskAction = actionRef<EditTask, WriteResult>('backlog', 'editTask')
 /** Start a milestone in the ledger, and return what the write committed. */
 export const AddMilestoneAction = actionRef<NewMilestone, WriteResult>('backlog', 'addMilestone')
 /** Remove a milestone. Its tasks stay and keep the milestone value they have. */
