@@ -14,8 +14,9 @@ Write with the `backlog` tool, not with the CLI, so that the extension commits t
 
 - `plan`: the draft from the template, without the criteria.
 - `acceptanceCriteria`: the criteria, one entry each.
-- `status: 'To implement'` when the user picked **Approve** and the ledger lists that status. Read the statuses from `ultimate.action('backlog', 'board')` first, because the CLI refuses a status that the ledger does not configure.
+- `status: 'To implement'` when the user picked **Approve** or **Approve and request implementation** and the ledger lists that status. Read the statuses from `ultimate.action('backlog', 'board')` first, because the CLI refuses a status that the ledger does not configure.
 - For **Approve and implement here**, give no `status` in this edit. After the edit, call the `backlog` tool with `action: 'implement'` and the task ID. That action moves the task to `In progress` and sets the branch kind of this conversation to `implementation`. The task is then ready for `coding-execution` in this branch.
+- For **Approve and request implementation**, this edit carries `status: 'To implement'`. After the edit, choose the implementation branch's folder from the task's Files list and the project's instructions: the folder whose repository holds the files the task changes, or the folder that contains them when the work spans repositories. When the `branch` tool is offered, start the implementation branch with it: pass the chosen folder as `path`, the prompt `Start work on ledger task ULT-n.` and `settings: {task: 'ULT-n'}`. Report the new branch and conclude. When the `branch` tool is not offered or the call fails, conclude with a message to your starter that asks it to start the implementation branch with the `branch` tool, `settings: {task: 'ULT-n'}` and the chosen folder, and names the task ID. Do not retry the call.
 - `notes`, always, in one text:
   - `Approved by the user on <date> in #<conversation>.`
   - each approach that the user did not choose, as `Rejected: <approach>: <reason>.`, so that no later conversation proposes it again.
