@@ -4,6 +4,7 @@ title: Show the last input the agent is replying to in the top strip
 status: To refine
 assignee: []
 created_date: '2026-12-17T11:37:12Z'
+updated_date: '2026-12-17T12:11:25Z'
 labels:
   - ui
   - conversations
@@ -30,3 +31,9 @@ The gap: other inputs start a turn and are not in the strip. Examples: a branch 
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #274275. Decision (user, message 2683): the strip's labels take the colors and labels of the source cards. The user said the first mock is more or less what they want and asked to align the colors and labels. Updated mock: labels colored from their source card (message sender accent from accentOf/useAccentOf, including purple for @ultimate, palette for other conversations and violet for a remote Ultimate; subagent sender in brand like its bot icon; lander in the report outcome tone green/amber/red with label `lander`; automation name in success green like its dot and fired word; `You` keeps today's muted grey; `system` stays muted). The mock is at /home/node/refine/ULT-147/mock.html with mock.png and mock-light.png. Draft proposal: the strip finds the newest input entry of the shown conversation with the shared isInput rule (pi.user or a typed input entry), shows the source label and one line of text, and keeps its place, sizes, show/hide rule, click jump and no stored state.
+<!-- SECTION:NOTES:END -->
