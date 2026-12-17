@@ -4,7 +4,7 @@ title: Telegram keeps reporting a polling or transport warning
 status: In progress
 assignee: []
 created_date: '2026-12-17T23:26:21Z'
-updated_date: '2026-12-17T23:45:08Z'
+updated_date: '2026-12-17T23:46:03Z'
 labels: []
 dependencies: []
 ordinal: 190000
@@ -127,3 +127,22 @@ Review, #289260, range 63c513fd4c59e6db7bbead8c3d5d249d1ad06a0b..15a28c818: APPR
 - [P3] logger.ts:25-27: the one-minute timer starts at the first warning, not the first failed request. no change: the README says "about a minute", and the task's boundary is measured from the first warning.
 Decisions: none
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-17T23:46:03Z
+
+---
+
+Landing audit #290628 checked 15a28c8: passed.
+- Criterion 1: met. The commit message of 15a28c818 records a passing run of extensions/telegram/test/logger.test.ts and adapter.test.ts with 7 tests. The case 'writes one log line without SDK metadata and raises no notice for a recoverable polling warning' uses fake timers and metadata that holds the token URL, asserts notices is empty, one log line exactly 'Telegram polling request failed', and no 'fake-token'.
+- Criterion 2: met. The commit message of 15a28c818 records the same passing run. The case 'raises one notice when polling keeps failing for a minute' sends warnings at 0 s, 59 s, 60 s and 120 s with a fake clock, asserts no notice at 59 s and exactly one notice with 'Telegram: polling is failing. Check the bot connection and the host logs.' at 60 s and at 120 s.
+- Criterion 3: met. The commit message of 15a28c818 records the passing run. The case 'starts a new failure run after a successful poll' resets the run through pollingSucceeded after a notice, asserts the next warning raises no notice and writes a log line, and asserts a later one-minute run raises the notice again. adapter.test.ts proves that only a successful getUpdates call invokes the callback, and server.ts wires that callback as onPollingSuccess.
+- Criterion 4: met. The commit message of 15a28c818 records the passing run. The case 'keeps the notice for other SDK warnings and SDK errors' uses another warning name and an SDK error, asserts the two notices 'Telegram: the SDK reported a polling or transport warning.' and 'Telegram: the SDK could not process an update.', and asserts no host log line.
+- Criterion 5: met. extensions/telegram/README.md at the tip holds the section 'Polling warnings'. It states that a recoverable warning goes to the host log only, that the Inbox shows the notice when polling keeps failing for about a minute, and it quotes 'Telegram: polling is failing. Check the bot connection and the host logs.'.
+- Criterion 6: met. The task notes hold 'Review, #289260, range 63c513fd4c59e6db7bbead8c3d5d249d1ad06a0b..15a28c818: APPROVED'. That range ends at the submitted tip, and 63c513fd4 is the merge base of the branch. No commit follows the reviewed tip. Both findings are P3 and each one gives a reason for no change, so no P0 to P2 finding is open.
+
+---
+<!-- COMMENTS:END -->
