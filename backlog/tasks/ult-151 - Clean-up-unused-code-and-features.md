@@ -4,7 +4,7 @@ title: Clean up unused code and features
 status: To refine
 assignee: []
 created_date: '2026-12-17T17:39:17Z'
-updated_date: '2026-12-17T17:54:08Z'
+updated_date: '2026-12-17T17:57:02Z'
 labels:
   - cleanup
 dependencies: []
@@ -42,4 +42,6 @@ Decision for finding 3 (`mcp`): keep the `mcp` extension for now. It stays idle 
 Decision for finding 4 (`projects`): keep the `projects` extension for now. It stays hidden while only one project runs.
 
 Decision for finding 5 (`status`): keep the `status` extension for now. It is idle and serves the `projects` extension and dashboards.
+
+Decision for finding 6 (`attachments`): keep the `attachments` extension for now. It stays the non-image upload path for the composer.
 <!-- SECTION:NOTES:END -->
