@@ -4,7 +4,7 @@ title: Clean up unused code and features
 status: To refine
 assignee: []
 created_date: '2026-12-17T17:39:17Z'
-updated_date: '2026-12-17T19:58:32Z'
+updated_date: '2026-12-17T20:10:31Z'
 labels:
   - cleanup
 dependencies: []
@@ -69,4 +69,6 @@ Decision for finding 11 (`instance`): keep the `instance` extension disabled for
 Decision for finding 12 (`update`): record the removal of the `update` extension for later implementation. Remove `extensions/update` with its server, web, clone, fast-forward, API, refs, README and tests. Repair references in `status` (it imports `UpdateApi` optionally for `head`), docs and tests. Note the lost behaviors: automatic `pnpm install` and the `onBeforeLoad` wait, the behind/update status item and summaries, merge assistance, and auto-restart on an extension load error after a core change. Core restart detection (`coreStale` plus `self`) and landing `Needs restart.` are not part of `update`.
 
 Decision for finding 13 (`pi-claude-bridge`): keep the user extension disabled for now.
+
+Decision for finding 14 (`classify`): record the removal of the `classify` extension for later implementation. Remove `extensions/classify`; update `extensions/memory` (`server.ts`, `recall.ts` and its test fixture) which imports `ClassifyApi`; update the `defaultOff` entry and the docs that describe the `classify` and memory recall dependency. Memory recall then has no provider and stays idle.
 <!-- SECTION:NOTES:END -->
