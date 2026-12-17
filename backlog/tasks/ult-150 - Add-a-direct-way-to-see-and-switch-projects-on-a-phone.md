@@ -4,7 +4,7 @@ title: Add a direct way to see and switch projects on a phone
 status: To refine
 assignee: []
 created_date: '2026-12-17T17:27:32Z'
-updated_date: '2026-12-17T18:08:05Z'
+updated_date: '2026-12-17T18:17:45Z'
 labels:
   - ui
   - phone
@@ -43,4 +43,21 @@ Refinement in progress, #282246. Ledger repair with the user's approval: two ULT
 Refinement in progress, #282246. Views button decision of the user: project state shows only inside the open Views menu. The Views button does not show a dot for another project that waits, and the projects extension does not poll the project list while the menu is closed. The existing amber dot and number on the Views button stay the current project's waiting questions.
 
 Refinement in progress, #282246. One-project layout decision of the user: the Views menu uses the two-column Views tile grid on every phone, with or without the Projects column. The Projects column joins it only while two or more projects run. This replaces my earlier draft line that the menu keeps today's single-column look with fewer than two projects. Rejected: keeping today's one-column view list when fewer than two projects run, because the menu shape would change with the project count and the list is taller.
+
+Refinement in progress, #282246. Refinement review (refinement-review subagent) of draft 1: findings resolved as draft fixes unless noted.
+
+- Criterion 10 had no measurable values, no one-project state, no way to obtain three projects, and asked for light theme. Fixed: created phone-projects-one-mock.png; measured both mocks in the browser (374 x 241 px with three projects, 198 x 205 px with one, bottom 52 px above the viewport bottom, 44 px tiles and rows); criterion 10 names those values, a stubbed list answer with three projects (current, one waiting, one working), and both mock images. Dark comparison only; light uses existing tokens.
+- No check proved that the menu is not polling while closed. Fixed: criterion 2 checks that the slot item does not render while the menu is closed; criterion 7 checks the poll while open and visible.
+- Radix portal renders nothing in static markup and static markup cannot show hidden width. Fixed: criteria 1 and 2 name the dropdown mock and the exported menu content, assert the empty-hidden class on the column, and criterion 10 observes real widths.
+- Criterion 5 mixed the anchor link and go navigation; current row behavior had no check. Fixed: criterion 5 uses the rail anchor rule (target href, plain click sets opening state); the current row is a non-selectable item with no link, in Choices.
+- Criterion 6 could not observe the menu closing. Fixed: criterion 6 asserts opening projects.picker; criterion 10 preview confirms the menu closes and the picker shows.
+- Criterion 12 claimed the Views waiting count with no listed test. Fixed: criterion 12 covers the rail phone test, picker tests and ViewsMark test; the Views button look is in criterion 10 and the non-goal.
+- Criterion 11 named no text. Fixed: criterion 11 names the views.menu row facts, the surface paragraph and the README section.
+- Criterion 9 had no height bound. Fixed: 176 px (four 44 px rows) in criterion 9; the menu stays within about 280 px with many projects.
+- Documentation gap: slot or core point. No change: docs/extensions/slots.md documents slots as components mounted in named shell places, and core slots such as shell.rail and statusline.* are filled by extensions; web points pass one value. Existing slot pattern; no patterns.md change.
+- Documentation gap: slot contract and documents made false. Fixed: criterion 11 includes mounting only while open, no width while empty, menu content items, surfaces.md and README changes; all are in the Files list.
+- Loading versus fewer than two projects. Fixed as a draft choice (not a user decision): the Projects column renders nothing until the first read answers, and an error with no answer shows "Could not read the projects."; criterion 8.
+- Port on the current row. Fixed: every row shows its port ("this tab · :4748").
+- Menu header. Fixed: Approach keeps the ULTIMATE and project label header above both columns.
+- Files list named tests; duplicated sizes; extra clause in criterion 8. Fixed: Files lists extensions/projects/ only; sizes live in Approach and criterion 10 only; the extra clause was removed.
 <!-- SECTION:NOTES:END -->
