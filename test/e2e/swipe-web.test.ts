@@ -57,7 +57,8 @@ async function centre(page: Page, selector: string) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 }
 
-it('opens and closes the drawers with a sideways swipe on a phone', async () => {
+/** A phone-sized Chromium page on the standing conversation, with scripted replies. */
+async function openPhone(setup?: (server: Awaited<ReturnType<typeof fauxServer>>) => void) {
   const home = await temp('ultimate-swipe-web-')
   cleanup.push(() => removeTemp(home))
   const server = await fauxServer({
@@ -68,9 +69,7 @@ it('opens and closes the drawers with a sideways swipe on a phone', async () => 
     port: 0,
   })
   cleanup.push(() => server.close())
-  server.host.faux!.setResponses([
-    () => fauxAssistantMessage(`Here:\n\n\`\`\`text\n${'wide '.repeat(60)}\n\`\`\`\n`),
-  ])
+  setup?.(server)
   const browser = await chromium.launch({
     executablePath: await browserBinary(),
     headless: true,
@@ -88,8 +87,17 @@ it('opens and closes the drawers with a sideways swipe on a phone', async () => 
     args: { name: 'ultimate' },
   })
   await page.goto(`${server.url}/?conversation=${data.result}`)
+  return { page, cdp, conversation: data.result as number }
+}
+
+it('opens and closes the drawers with a sideways swipe on a phone', async () => {
+  const { page, cdp, conversation } = await openPhone((server) =>
+    server.host.faux!.setResponses([
+      () => fauxAssistantMessage(`Here:\n\n\`\`\`text\n${'wide '.repeat(60)}\n\`\`\`\n`),
+    ]),
+  )
   const editor = page.locator(
-    `#app [data-ui="composer"] textarea[data-conversation="${data.result}"]`,
+    `#app [data-ui="composer"] textarea[data-conversation="${conversation}"]`,
   )
   await editor.waitFor()
   await editor.fill('Show me something wide')
@@ -144,4 +152,33 @@ it('opens and closes the drawers with a sideways swipe on a phone', async () => 
   const wide = (await page.locator('#app [role="log"]').boundingBox())!
   await swipe(cdp, { x: wide.x + wide.width / 2, y: wide.y + wide.height - 40, dx: -160 })
   expect(await isOpen(page, 'right')).toBe(true)
+})
+
+it('opens Views with an upward swipe from the phone bottom row and keeps taps on the row', async () => {
+  const { page, cdp } = await openPhone()
+  const row = page.locator('#app [data-ui="status-line"]')
+  await row.waitFor()
+  const box = (await row.boundingBox())!
+  // A point on the empty part of the row, clear of its buttons.
+  const x = box.x + box.width - 80
+  const y = box.y + box.height / 2
+  await swipe(cdp, { x, y, dx: 0, dy: -160, steps: 10, ms: 16 })
+  const menu = page.locator('[role="menu"]')
+  await menu.waitFor()
+  expect(await menu.isVisible()).toBe(true)
+  await page.keyboard.press('Escape')
+  await menu.waitFor({ state: 'detached' })
+
+  // A tap on More status still opens its popover.
+  await page.getByRole('button', { name: 'More status' }).tap()
+  const popover = page.locator('[data-radix-popper-content-wrapper]')
+  await popover.waitFor()
+  expect(await popover.isVisible()).toBe(true)
+  await page.keyboard.press('Escape')
+  await popover.waitFor({ state: 'hidden' })
+
+  // A tap on Views still opens the Views menu.
+  await page.getByRole('button', { name: 'Views', exact: true }).tap()
+  await menu.waitFor()
+  expect(await menu.isVisible()).toBe(true)
 })
