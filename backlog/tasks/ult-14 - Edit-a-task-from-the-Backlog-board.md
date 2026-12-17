@@ -1,10 +1,10 @@
 ---
 id: ULT-14
 title: Edit a task from the Backlog board
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-05T20:34:33Z'
-updated_date: '2026-12-17T16:19:45Z'
+updated_date: '2026-12-17T16:20:15Z'
 labels:
   - ui
   - ledger
