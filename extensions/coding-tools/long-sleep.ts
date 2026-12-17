@@ -104,7 +104,7 @@ export function longSleep(command: string) {
     const token = list[i]
     if (token === null) atCommand = true
     else if (!atCommand) continue
-    else if (!token.quoted && (keywords.has(token.word) || /^\w+=/.test(token.word))) continue
+    else if ((!token.quoted && keywords.has(token.word)) || /^\w+=/.test(token.word)) continue
     else {
       atCommand = false
       if (token.word !== 'sleep') continue
