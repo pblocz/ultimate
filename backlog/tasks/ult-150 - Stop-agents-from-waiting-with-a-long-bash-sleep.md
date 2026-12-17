@@ -4,7 +4,7 @@ title: Stop agents from waiting with a long bash sleep
 status: In progress
 assignee: []
 created_date: '2026-12-17T14:56:39Z'
-updated_date: '2026-12-17T15:59:16Z'
+updated_date: '2026-12-17T16:00:01Z'
 labels:
   - tools
   - prompt
@@ -155,3 +155,24 @@ Review (reviewer agent), range 5bb21d3e..6bd425f9 in three rounds:
 - Round 3 NEEDS CHANGES: P2-A the three 52:36 mutants are not equivalent (`sleep 60 "\`): Fixed in 6bd425f9, the new test fails with the `true` mutant applied by hand. P3-A a quoted `FOO=1` word counts as an assignment: no change, documented in the comment at long-sleep.ts:4; bash fails that command anyway.
 No finding is open.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-17T16:00:01Z
+
+---
+
+Landing audit #13005 checked 6bd425f: blocked.
+- Criterion 1: met. coding-tools.test.ts runs the registered bash tool over a fake shell. Each listed command, including sleep 240, sleep 4m, sleep infinity and sleep 25, is refused and the shell gets no call. The check is in bashTool.execute in server.ts.
+- Criterion 2: met. The same test refuses `sleep 300` with interruptible: true and timeout: 900, and asserts exec was not called.
+- Criterion 3: met. The test 'names the process tool in the refusal only to an agent that has it' uses an agent with bash only. It asserts the exact message with the until poll sentence and no process wait sentence.
+- Criterion 4: met. The 'as before' test passes all seven listed commands plus three more through the fake shell unchanged. The notes record a run of it on the base server.ts, with 1 passed.
+- Criterion 5: met. prompt/server.ts holds the until-loop sentence with interruptible: true and a timeout. tools-section.test.ts asserts it and asserts the absence of 'keep each sleep at 30 s'.
+- Criterion 6: met. The codemode test renders the note with and without the process tool. It asserts the poll sentence and the absence of 'pause with a bash sleep' and 'wait with a bash sleep'.
+- Criterion 7: met. extensions/coding-tools/README.md states the 25 s limit, the command positions the check reads, the refusal message, and why the tool refuses instead of only advising.
+- Criterion 8: unmet. The Review section gives no reviewer conversation number. The round 3 finding P2-A is 'Fixed in 6bd425f9', which is the submitted tip and changes long-sleep.ts and long-sleep.test.ts. No Review follow-up section records a review of that commit, so the reviewed ranges do not end at the tip. Commit 6bd425f9 follows the last review finding.
+
+---
+<!-- COMMENTS:END -->
