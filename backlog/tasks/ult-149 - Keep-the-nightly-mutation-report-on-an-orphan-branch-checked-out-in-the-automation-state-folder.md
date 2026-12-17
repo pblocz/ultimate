@@ -3,10 +3,10 @@ id: ULT-149
 title: >-
   Keep the nightly mutation report on an orphan branch checked out in the
   automation state folder
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-17T16:20:02Z'
-updated_date: '2026-12-17T16:23:04Z'
+updated_date: '2026-12-17T16:23:14Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -27,21 +27,21 @@ The unapproved commit c30f4ef2 in `/repo` implemented a different design: it cop
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `mutation-state` is an orphan branch that holds only `mutation/stryker-incremental.json`, checked out in the worktree `$AUTOMATION_STATE/worktree`; the source run worktree stays detached at `ulti-agent-main` and `/repo/src`'s checkout is unchanged. Check: a scratch git repository test calls `ensure_state_worktree` and shows a worktree with only `mutation/stryker-incremental.json`, an unborn branch before the first commit, and a clean source checkout.
-- [ ] #2 At the start of a run, a valid uncommitted report left by a failed run is committed as a recovery and kept for the run; an invalid report is moved to `$AUTOMATION_STATE/stryker-incremental.invalid.json` and the branch head file is restored; a missing report is restored from the branch head. Check: a scratch git repository test of `prepare_state_report` covers the valid leftover, the invalid leftover, and the missing file.
-- [ ] #3 At the end of a run, a valid report becomes one commit on `mutation-state` whose message names the `ulti-agent-main` commit the run checked out, an unchanged report makes no commit, and an invalid report is not committed. Check: a scratch git repository test of `store_report` covers a new commit, an unchanged report, and the valid check that rejects an invalid report.
-- [ ] #4 The state worktree is created by the first run, reused by later runs, and kept after the script exits, so a container recreate keeps the checkout in the state folder. Check: two `ensure_state_worktree` calls on a scratch repository keep one worktree, and a 5-second run with a temporary state folder leaves `worktree/mutation/stryker-incremental.json` there.
-- [ ] #5 The script stops before it creates a worktree or starts Stryker when free space is below `MIN_FREE_MB`. Check: run the script with a temporary state folder and `MIN_FREE_MB` above the free space; it exits 1, logs the free-space line, and leaves no run worktree.
-- [ ] #6 `docs/nightly-mutation.md` describes the orphan branch, the state worktree path, the recovery of a failed run's report, and how to read the report. Check: read the changed sections of the document.
-- [ ] #7 `bash -n` passes on `nightly.sh` and a 5-second run with a temporary automaton state folder exits 124, logs the start and stop lines, and makes no commit on `mutation-state`. Check: command output.
+- [x] #1 `mutation-state` is an orphan branch that holds only `mutation/stryker-incremental.json`, checked out in the worktree `$AUTOMATION_STATE/worktree`; the source run worktree stays detached at `ulti-agent-main` and `/repo/src`'s checkout is unchanged. Check: a scratch git repository test calls `ensure_state_worktree` and shows a worktree with only `mutation/stryker-incremental.json`, an unborn branch before the first commit, and a clean source checkout.
+- [x] #2 At the start of a run, a valid uncommitted report left by a failed run is committed as a recovery and kept for the run; an invalid report is moved to `$AUTOMATION_STATE/stryker-incremental.invalid.json` and the branch head file is restored; a missing report is restored from the branch head. Check: a scratch git repository test of `prepare_state_report` covers the valid leftover, the invalid leftover, and the missing file.
+- [x] #3 At the end of a run, a valid report becomes one commit on `mutation-state` whose message names the `ulti-agent-main` commit the run checked out, an unchanged report makes no commit, and an invalid report is not committed. Check: a scratch git repository test of `store_report` covers a new commit, an unchanged report, and the valid check that rejects an invalid report.
+- [x] #4 The state worktree is created by the first run, reused by later runs, and kept after the script exits, so a container recreate keeps the checkout in the state folder. Check: two `ensure_state_worktree` calls on a scratch repository keep one worktree, and a 5-second run with a temporary state folder leaves `worktree/mutation/stryker-incremental.json` there.
+- [x] #5 The script stops before it creates a worktree or starts Stryker when free space is below `MIN_FREE_MB`. Check: run the script with a temporary state folder and `MIN_FREE_MB` above the free space; it exits 1, logs the free-space line, and leaves no run worktree.
+- [x] #6 `docs/nightly-mutation.md` describes the orphan branch, the state worktree path, the recovery of a failed run's report, and how to read the report. Check: read the changed sections of the document.
+- [x] #7 `bash -n` passes on `nightly.sh` and a 5-second run with a temporary automaton state folder exits 124, logs the start and stop lines, and makes no commit on `mutation-state`. Check: command output.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -83,3 +83,11 @@ Commit `e81f877d` in `/repo` (`main`, not pushed). `/repo` main was reset from `
 6. Read `docs/nightly-mutation.md`: the parts table names the report branch and the state worktree; the steps name the worktree, the recovery and the commit; the results section reads `state/worktree/mutation/stryker-incremental.json` and `mutation-state`; the known problems record R16.
 7. `bash -n data/agents/server/workspace/mutation/nightly.sh` passes. The 5-second run with a temporary state folder exits 124, logs `Start` and `Stopped at the time limit`, and makes no commit on `mutation-state` (no ref exists when no report was saved).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Implemented in commit `e81f877d` in `/repo` (`main`, not pushed), which replaces the unapproved `c30f4ef2`. The nightly report now lives on an orphan branch `mutation-state` of `/repo/src` that holds only `mutation/stryker-incremental.json`, checked out in the worktree `$AUTOMATION_STATE/worktree` in the A5 state folder. The script reuses that worktree, runs Stryker in the detached `/tmp` worktree of `ulti-agent-main` with `--incrementalFile` pointing at the state worktree, commits a valid report with the run's `ulti-agent-main` commit in the message, recovers a valid uncommitted report from a failed run, moves an invalid one to `state/stryker-incremental.invalid.json`, and stops on low disk space (`MIN_FREE_MB`, default 4096). `docs/nightly-mutation.md` describes the parts, steps, recovery and reading.
+
+Verified: `bash -n`; scratch repository tests of `ensure_state_worktree`, `prepare_state_report` and `store_report`; a free-space run with `MIN_FREE_MB=99999999`; and a 5-second run with a temporary state folder (seeded report) that exits 124 and leaves the state worktree in place. Evidence is in the task notes. No branch was used because the `branch` tool is not offered in conversation #279047.
+<!-- SECTION:FINAL_SUMMARY:END -->
