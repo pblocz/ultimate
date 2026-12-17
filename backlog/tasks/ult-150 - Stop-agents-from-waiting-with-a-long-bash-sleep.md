@@ -4,6 +4,7 @@ title: Stop agents from waiting with a long bash sleep
 status: To refine
 assignee: []
 created_date: '2026-12-17T14:56:39Z'
+updated_date: '2026-12-17T15:25:00Z'
 labels:
   - tools
   - prompt
@@ -33,3 +34,9 @@ Related: ULT-115 (Let an agent wait on a background process with one call) added
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #10153. User decision: ULT-150 changes the text and adds a refusal in bash. The guidance for bash, process and codemode says what to use in each case. The bash tool refuses a command with a long sleep, and its message names `process wait` and an `until` loop. This replaces the ULT-115 decision 4 that kept the bash `interruptible` text as it was. Source: the answer to the scope card in #10153.
+<!-- SECTION:NOTES:END -->
