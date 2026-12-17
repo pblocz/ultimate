@@ -4,6 +4,7 @@ title: Clean up unused code and features
 status: To refine
 assignee: []
 created_date: '2026-12-17T17:39:17Z'
+updated_date: '2026-12-17T17:44:47Z'
 labels:
   - cleanup
 dependencies: []
@@ -28,3 +29,9 @@ Items to review so far:
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Decision for finding 1 (`compact`): remove the agent-facing `compact` tool. Remove the tool registration in `extensions/conversations/compaction.ts`, its tool tests, the `compact` entry in `deferredTools` of `extensions/supercoordinator/agents/ultimate.md`, and the tool text in `extensions/conversations/README.md`. Keep the manual-compaction wake-up task (`lineage.woken`) and the summary hook, because the user menu and automatic compaction still use them.
+<!-- SECTION:NOTES:END -->
