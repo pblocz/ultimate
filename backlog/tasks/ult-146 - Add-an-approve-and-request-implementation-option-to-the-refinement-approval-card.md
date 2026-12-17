@@ -6,7 +6,7 @@ title: >-
 status: In progress
 assignee: []
 created_date: '2026-12-17T01:27:43Z'
-updated_date: '2026-12-17T12:09:08Z'
+updated_date: '2026-12-17T12:09:36Z'
 labels:
   - ledger
   - workflow
@@ -155,3 +155,22 @@ Mutation: not run, no source file changed.
 Review: not run, the branch changes no source file.
 Divergence: None.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-17T12:09:36Z
+
+---
+
+Landing audit #274856 checked 7f8f660: passed.
+- Criterion 1: met. SKILL.md Step 7 of commit 7f8f660 asks with four options: Approve, Approve and implement here, Approve and request implementation, Change. The new option records the plan, criteria and review report, moves the task to To implement, starts an implementation branch when this branch can, and asks this branch's starter when it cannot.
+- Criterion 2: met. SKILL.md Step 8 states the write of plan, criteria and notes with the status To implement for Approve and request implementation, as Approve does. references/ledger-write.md adds the option to its To implement status bullet and repeats the write in its own bullet.
+- Criterion 3: met. Step 8 of SKILL.md and references/ledger-write.md both choose the folder from the task's Files list and the project instructions, pass it as path to the branch tool, and name it in the message to the starter.
+- Criterion 4: met. Step 8 and references/ledger-write.md both state the start with the branch tool, the prompt Start work on ledger task ULT-n. and settings {task: 'ULT-n'}, the report and conclude, and the fallback message to the starter that names the task ID and the folder with no retry.
+- Criterion 5: met. The 'Refining an idea into a task' section of extensions/backlog/README.md holds a new paragraph with the option, the To implement write, the folder choice, the branch tool start with path and settings {task}, and the request to the starter.
+- Criterion 6 (not in the task): met. git diff --name-only ulti-agent-main...7f8f660 lists only three Markdown files, so no source file changed. The task notes hold 'Review: not run, the branch changes no source file.'
+
+---
+<!-- COMMENTS:END -->
