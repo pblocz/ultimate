@@ -1,5 +1,6 @@
 import { MessagesSquareIcon } from 'lucide-react'
 import {
+  ComposerModes,
   Conversation,
   Header,
   Panels,
@@ -16,7 +17,8 @@ import {
   useUltimate,
 } from '@/sdk'
 import type { CommandContribution } from '@/sdk'
-import { ClearConversationAction, StandingDoc } from '@ultimate/ext/subagents/ui.tsx'
+import { ClearConversationAction } from '@ultimate/ext/subagents/ui.tsx'
+import { clearAvailable, clearScope, useNewMode } from './newmode.tsx'
 import { PanelActions } from './panel-actions.tsx'
 
 /** The conversation in a centred column, with the sidebar and the right panel beside it. */
@@ -52,29 +54,7 @@ const commands: CommandContribution[] = [
   {
     id: 'agent.clear',
     title: 'Clear conversation',
-    when: ({ conversationId }) => {
-      const { requested, conversations } = getState()
-      if (conversationId === undefined || conversationId === 1 || requested !== conversationId)
-        return false
-      const summary = conversations.find(({ id }) => id === conversationId)
-      if (
-        !summary ||
-        summary.parentConversationId !== undefined ||
-        summary.ownerTaskId !== undefined
-      )
-        return false
-      if (summary.label === 'chat') return true
-      // An `agent` label stays on a standing agent's old conversation after a clear: only the current one clears.
-      // Until the standing index streams, the server decides.
-      const standing = getState().docsOf[1]?.[StandingDoc.kind] as
-        | Readonly<Record<string, number>>
-        | null
-        | undefined
-      return (
-        summary.label === 'agent' &&
-        (standing === undefined || Object.values(standing ?? {}).includes(summary.id))
-      )
-    },
+    when: ({ conversationId }) => clearAvailable(conversationId, clearScope()),
     run: async ({ conversationId, switchConversation }) => {
       if (conversationId === undefined || getState().requested !== conversationId) return
       const id = await api.action(
@@ -122,7 +102,7 @@ function useErrorReport() {
 }
 
 export default defineWebExtension({
-  provides: [provide(ErrorReport, useErrorReport)],
+  provides: [provide(ErrorReport, useErrorReport), provide(ComposerModes, useNewMode)],
   // After the other items, just before the command palette button.
   slots: { 'titlebar.right': [{ component: PanelActions, order: 100 }] },
   surfaces: [
