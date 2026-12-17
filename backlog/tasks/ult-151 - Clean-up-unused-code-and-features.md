@@ -4,7 +4,7 @@ title: Clean up unused code and features
 status: To refine
 assignee: []
 created_date: '2026-12-17T17:39:17Z'
-updated_date: '2026-12-17T20:51:12Z'
+updated_date: '2026-12-17T20:52:38Z'
 labels:
   - cleanup
 dependencies: []
@@ -95,4 +95,6 @@ Finding 25 (`unused exports and exported types`) result from the two read-only s
 - Keep as a false positive: `test/fake-channel.ts: fakeChannel` (tests import generated facet source through a string knip cannot see).
 - Drop the `export` keyword only for every other listed symbol: each is used inside its own file and never imported elsewhere. `web/src/components/ui/button.tsx: buttonVariants` may keep its export as a shadcn convention.
 No public extension contract or dynamic entry was in the batch. The classification used word-match greps over `/repo/src`, not a type-aware lookup; verify any re-export or namespace use during implementation.
+
+Decision for finding 26 (`pi-codex-bridge`): keep the user extension disabled for now.
 <!-- SECTION:NOTES:END -->
