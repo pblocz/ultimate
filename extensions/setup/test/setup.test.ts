@@ -118,7 +118,8 @@ it('uses the unavailable wording when a rejected summaryModel leaves no usable m
     area: 'Summary model',
     status: 'warn',
     summary: 'openrouter/missing: no login here',
-    impact: 'Titles, codemode step lines and question cards are off: every message wakes the agent.',
+    impact:
+      'Titles, codemode step lines and question cards are off: every message wakes the agent.',
     fix: { label: 'Choose', command: 'conversations.summary-model' },
   })
 })

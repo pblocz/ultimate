@@ -43,7 +43,13 @@ export type SummaryModelHost = Pick<
 export async function summaryModelSetting(
   host: Pick<
     SummaryModelHost,
-    'userHome' | 'projectSettings' | 'projectAccess' | 'settings' | 'projectRoot' | 'notice' | 'resource'
+    | 'userHome'
+    | 'projectSettings'
+    | 'projectAccess'
+    | 'settings'
+    | 'projectRoot'
+    | 'notice'
+    | 'resource'
   >,
 ) {
   const setting = await readLayeredSetting<string>(host, 'summaryModel', {

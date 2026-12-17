@@ -13,17 +13,17 @@ update this page in the same change.
 
 These rules decide where code goes. [Core and extensions](core-and-extensions.md) explains each one.
 
-| Rule                                              | In short                                                                                                                                                                      |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| One concern per extension                         | An extension with two concerns gives one of them to its own owner. Two extensions with one concern become one.                                                                |
-| The owner of the data owns the feature            | A new feature goes into the extension that already owns its data. A new extension needs its own contract for the same data.                                                   |
-| Dependencies point toward the core                | A core-tier extension depends only on the core tier. `pnpm deps` fails on a cycle and on a core-tier extension that depends on an optional one.                               |
-| The agentic flow never depends on the coding flow | An agentic extension that needs a coding contribution declares an extension point, and the coding extension fills it.                                                         |
-| The core keeps its decisions                      | A core service applies its own rule. It does not ask an optional extension to allow or refuse an action.                                                                      |
-| The core holds no Git                             | `server/`, `shared/`, `lib/` and `web/` run no Git and hold no coding control.                                                                                                |
+| Rule                                              | In short                                                                                                                                                                                   |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| One concern per extension                         | An extension with two concerns gives one of them to its own owner. Two extensions with one concern become one.                                                                             |
+| The owner of the data owns the feature            | A new feature goes into the extension that already owns its data. A new extension needs its own contract for the same data.                                                                |
+| Dependencies point toward the core                | A core-tier extension depends only on the core tier. `pnpm deps` fails on a cycle and on a core-tier extension that depends on an optional one.                                            |
+| The agentic flow never depends on the coding flow | An agentic extension that needs a coding contribution declares an extension point, and the coding extension fills it.                                                                      |
+| The core keeps its decisions                      | A core service applies its own rule. It does not ask an optional extension to allow or refuse an action.                                                                                   |
+| The core holds no Git                             | `server/`, `shared/`, `lib/` and `web/` run no Git and hold no coding control.                                                                                                             |
 | Helpers and text belong to their owner            | `lib/` holds general helpers, and a helper keeps process state in the host resource. A feature helper and a sentence about a tool stay in the extension that owns the feature or the tool. |
-| One record of work                                | Backlog is the only record of work. A feature adds a view or a policy over it, never a second store.                                                                          |
-| One path for every conversation                   | A rule or an action applies to every kind of conversation. An exception needs the user's approval ([details](conversations-and-branches.md#one-path-for-every-conversation)). |
+| One record of work                                | Backlog is the only record of work. A feature adds a view or a policy over it, never a second store.                                                                                       |
+| One path for every conversation                   | A rule or an action applies to every kind of conversation. An exception needs the user's approval ([details](conversations-and-branches.md#one-path-for-every-conversation)).              |
 
 ## Patterns that connect extensions
 

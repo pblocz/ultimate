@@ -21,7 +21,9 @@ export const updateSettings = (path: string, modify: (value: JsonObject) => void
 export type SettingsLayer = 'project' | 'user'
 
 /** One layer's value, accepted or rejected: `{ ok: false, reason }` says what the key expects. */
-export type SettingParse<T> = (raw: unknown) => { ok: true; value: T } | { ok: false; reason: string }
+export type SettingParse<T> = (
+  raw: unknown,
+) => { ok: true; value: T } | { ok: false; reason: string }
 
 /** A value a settings layer set that the key's parse function rejected. */
 export type RejectedSetting = { source: SettingsLayer; raw: unknown; reason: string }
@@ -92,8 +94,7 @@ export async function readLayeredSetting<T>(
       source: 'user',
       ...(project?.status === 'rejected' ? { rejected: rejectedOf(project, 'project') } : {}),
     }
-  if (user?.status === 'rejected')
-    return { source: 'user', rejected: rejectedOf(user, 'user') }
+  if (user?.status === 'rejected') return { source: 'user', rejected: rejectedOf(user, 'user') }
   if (project?.status === 'rejected')
     return { source: 'project', rejected: rejectedOf(project, 'project') }
   return {}

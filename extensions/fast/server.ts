@@ -11,11 +11,7 @@ import {
 } from '@earendil-works/pi-durable'
 import { discoverAgents, previewModel } from '@ultimate/lib/agents.ts'
 import { Profile } from '@ultimate/ext/subagents/api.ts'
-import {
-  readLayeredSetting,
-  updateSettings,
-  userSettingsPath,
-} from '@ultimate/lib/settings.ts'
+import { readLayeredSetting, updateSettings, userSettingsPath } from '@ultimate/lib/settings.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { implementAction } from '@ultimate/lib/actions.ts'
 import { SetAction, StatusAction } from './refs.ts'
@@ -34,8 +30,7 @@ const userFile = (host: Pick<ExtensionHost, 'userHome'>) => userSettingsPath(hos
 
 const readFastModels = (host: FastHost) =>
   readLayeredSetting<string[]>(host, 'fastModels', {
-    read: (settings) =>
-      Object.hasOwn(settings, 'fastModels') ? settings.fastModels : undefined,
+    read: (settings) => (Object.hasOwn(settings, 'fastModels') ? settings.fastModels : undefined),
     parse: (raw) =>
       Array.isArray(raw) && raw.every((entry) => typeof entry === 'string' && fastProvider(entry))
         ? { ok: true, value: raw }

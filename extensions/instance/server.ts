@@ -65,8 +65,7 @@ export async function previewModelSetting(
     },
     parse: (raw) => {
       if (raw === null) return { ok: true, value: null }
-      if (typeof raw === 'string' && /^[^/\s]+\/\S+$/.test(raw))
-        return { ok: true, value: raw }
+      if (typeof raw === 'string' && /^[^/\s]+\/\S+$/.test(raw)) return { ok: true, value: raw }
       return { ok: false, reason: 'expected "provider/id" or null' }
     },
     // A bad explicit setting is an error the caller reports, not a notice.
