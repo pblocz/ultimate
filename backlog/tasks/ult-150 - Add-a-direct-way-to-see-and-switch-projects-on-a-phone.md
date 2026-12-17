@@ -1,10 +1,10 @@
 ---
 id: ULT-150
 title: Add a direct way to see and switch projects on a phone
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-17T17:27:32Z'
-updated_date: '2026-12-17T19:14:47Z'
+updated_date: '2026-12-17T19:20:50Z'
 labels:
   - ui
   - phone
@@ -27,19 +27,19 @@ Context from the upstream repository `HazAT/ultimate` (main): its README says th
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The phone Views menu shows the surfaces as a two-column grid of 44 px tiles in the same order, with the shown surface marked. Check: one fast test in `test/web/` renders the Views menu content (the dropdown content mocked to render in place, as the picker test mocks its dialog) with three surfaces and asserts the two-column grid, the 44 px tile height, the surface order and `aria-current="page"` on the shown surface.
-- [ ] #2 The Views menu renders the `views.menu` slot in a column beside the Views grid; the slot mounts only while the menu is open, and its column takes no width while its item renders nothing. Check: one fast test in `test/web/` renders the menu with the dropdown content mocked to render only while open: with the menu open the slot's content sits in a column beside the grid; with a slot item that renders nothing the column carries the class that hides an empty column (`empty:hidden`); with the menu closed the slot item does not render.
-- [ ] #3 The Projects column shows one row per project while two or more projects run, in list order, with each project's sidebar colour swatch, name, port and live state: the current row in brand reading `this tab · :<port>`, a waiting row with the amber ring and `N for you · :<port>`, and a working row with the glow and its port. Check: one fast test in `extensions/projects/` renders the column with four projects and asserts the row order, swatch colours, current mark, waiting ring and count, working glow, and the port on every row.
-- [ ] #4 With zero or one project the Projects column renders nothing, so the Views grid stands alone. Check: one fast test in `extensions/projects/`: with zero or one project the column renders no markup; with two projects it renders both rows.
-- [ ] #5 A row for another project links to the project's target URL with the existing link rule, and a plain click sets the opening state; the current project's row has no link. Check: one fast test in `extensions/projects/` renders the column for a loopback page and for a page on a host name: rows for other projects have the target `href`, the current row has no anchor, and the row's plain-click handler sets the opening state.
-- [ ] #6 The "Go to project…" row opens the existing picker dialog. Check: one fast test in `extensions/projects/`: selecting that row opens the `projects.picker` dialog. Criterion 10 confirms the menu closes and the picker shows.
-- [ ] #7 The Projects column reads the list every 4 s while the menu is open and the page is visible, and stops while the page is hidden. Check: one fast test in `extensions/projects/` asserts the list read's poll options: `4_000` with `on: true` on a visible page and `undefined` with `on: false` on a hidden page.
-- [ ] #8 While the first read has no answer the Projects column renders nothing; a failed read with no answer reads `Could not read the projects.` in the column. Check: one fast test in `extensions/projects/` renders the column with no answer and a loading read (no markup), and with a failed read and no answer (that text).
-- [ ] #9 With twelve projects the rows scroll inside a region at most 176 px high (four rows), and the "Go to project…" row stays outside it and visible. Check: one fast test in `extensions/projects/` renders twelve projects and asserts the rows sit in a scroll container with a maximum height of 176 px and the Go row sits outside it.
-- [ ] #10 The wide Views menu matches the approved mocks at 390 px: 374 px wide and 241 px tall with three projects, 198 px wide and 205 px tall with one, bottom 52 px above the viewport bottom, tiles and rows 44 px high, the Views button and bottom row unchanged. Check: preview screenshots at 390 px with the list answer stubbed to three projects (current, one waiting, one working) and to one project, compared with `../assets/ULT-150/phone-projects-wide-mock.png` and `../assets/ULT-150/phone-projects-one-mock.png`; after tapping "Go to project…" the menu is closed and the picker is open.
-- [ ] #11 `docs/extensions/slots.md` lists `views.menu` and says that its item mounts only while the menu is open, takes no width while it renders nothing, and renders inside the menu content; `docs/extensions/surfaces.md` describes the phone Views menu as a two-column menu with the `views.menu` column; `extensions/projects/README.md` describes the phone Projects column, its rows and its polling while open. Check: read the three documents and confirm these statements.
-- [ ] #12 The desktop rail, the picker and the landing mark on the Views button keep their current behavior: the rail renders nothing on a phone, the picker opens and lists projects, and the ViewsMark draws the green dot. Check: fast regression tests that pass on the base revision and after the change: the rail's phone test, the picker tests, and the ViewsMark test.
-- [ ] #13 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 The phone Views menu shows the surfaces as a two-column grid of 44 px tiles in the same order, with the shown surface marked. Check: one fast test in `test/web/` renders the Views menu content (the dropdown content mocked to render in place, as the picker test mocks its dialog) with three surfaces and asserts the two-column grid, the 44 px tile height, the surface order and `aria-current="page"` on the shown surface.
+- [x] #2 The Views menu renders the `views.menu` slot in a column beside the Views grid; the slot mounts only while the menu is open, and its column takes no width while its item renders nothing. Check: one fast test in `test/web/` renders the menu with the dropdown content mocked to render only while open: with the menu open the slot's content sits in a column beside the grid; with a slot item that renders nothing the column carries the class that hides an empty column (`empty:hidden`); with the menu closed the slot item does not render.
+- [x] #3 The Projects column shows one row per project while two or more projects run, in list order, with each project's sidebar colour swatch, name, port and live state: the current row in brand reading `this tab · :<port>`, a waiting row with the amber ring and `N for you · :<port>`, and a working row with the glow and its port. Check: one fast test in `extensions/projects/` renders the column with four projects and asserts the row order, swatch colours, current mark, waiting ring and count, working glow, and the port on every row.
+- [x] #4 With zero or one project the Projects column renders nothing, so the Views grid stands alone. Check: one fast test in `extensions/projects/`: with zero or one project the column renders no markup; with two projects it renders both rows.
+- [x] #5 A row for another project links to the project's target URL with the existing link rule, and a plain click sets the opening state; the current project's row has no link. Check: one fast test in `extensions/projects/` renders the column for a loopback page and for a page on a host name: rows for other projects have the target `href`, the current row has no anchor, and the row's plain-click handler sets the opening state.
+- [x] #6 The "Go to project…" row opens the existing picker dialog. Check: one fast test in `extensions/projects/`: selecting that row opens the `projects.picker` dialog. Criterion 10 confirms the menu closes and the picker shows.
+- [x] #7 The Projects column reads the list every 4 s while the menu is open and the page is visible, and stops while the page is hidden. Check: one fast test in `extensions/projects/` asserts the list read's poll options: `4_000` with `on: true` on a visible page and `undefined` with `on: false` on a hidden page.
+- [x] #8 While the first read has no answer the Projects column renders nothing; a failed read with no answer reads `Could not read the projects.` in the column. Check: one fast test in `extensions/projects/` renders the column with no answer and a loading read (no markup), and with a failed read and no answer (that text).
+- [x] #9 With twelve projects the rows scroll inside a region at most 176 px high (four rows), and the "Go to project…" row stays outside it and visible. Check: one fast test in `extensions/projects/` renders twelve projects and asserts the rows sit in a scroll container with a maximum height of 176 px and the Go row sits outside it.
+- [x] #10 The wide Views menu matches the approved mocks at 390 px: 374 px wide and 241 px tall with three projects, 198 px wide and 205 px tall with one, bottom 52 px above the viewport bottom, tiles and rows 44 px high, the Views button and bottom row unchanged. Check: preview screenshots at 390 px with the list answer stubbed to three projects (current, one waiting, one working) and to one project, compared with `../assets/ULT-150/phone-projects-wide-mock.png` and `../assets/ULT-150/phone-projects-one-mock.png`; after tapping "Go to project…" the menu is closed and the picker is open.
+- [x] #11 `docs/extensions/slots.md` lists `views.menu` and says that its item mounts only while the menu is open, takes no width while it renders nothing, and renders inside the menu content; `docs/extensions/surfaces.md` describes the phone Views menu as a two-column menu with the `views.menu` column; `extensions/projects/README.md` describes the phone Projects column, its rows and its polling while open. Check: read the three documents and confirm these statements.
+- [x] #12 The desktop rail, the picker and the landing mark on the Views button keep their current behavior: the rail renders nothing on a phone, the picker opens and lists projects, and the ViewsMark draws the green dot. Check: fast regression tests that pass on the base revision and after the change: the rail's phone test, the picker tests, and the ViewsMark test.
+- [x] #13 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -224,3 +224,11 @@ Landing audit #284944 checked 3d4dfd2: blocked.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 22f4d31ccb9a83b981d59718457be011afebb1ea on ulti-agent-main (#24069), 2 commits.
+
+The phone Views menu now opens as a wide two-column panel: a two-column grid of 44 px surface tiles and a `views.menu` slot column, which the projects extension fills with a Projects column (one row per running project, a Go to project… row, 4 s polling while open and visible, 176 px scroll region). Fast tests prove criteria 1 to 9 and the docs cover criterion 11; the rail, picker and ViewsMark regression tests pass on base and after the change. The task notes now hold the two preview screenshots at 390 px, and they match the approved mocks for the three-project and one-project layouts with the Views button and bottom row unchanged. The recorded code review covers the tip with only P3 findings.
+<!-- SECTION:FINAL_SUMMARY:END -->
