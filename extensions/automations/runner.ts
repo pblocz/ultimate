@@ -94,9 +94,13 @@ const key = (automation: string, run: string) => `${automation}:${run}`
 
 /** Keep both bounds even for a single very long output line. */
 export function trimLog(output: string): string {
-  const lines = output.split('\n').slice(-2001).join('\n')
-  const bytes = Buffer.from(lines)
-  return bytes.length > 256 * 1024 ? bytes.subarray(-256 * 1024).toString('utf8') : lines
+  if (!output) return ''
+  const lines = output.split('\n')
+  const trailing = lines.at(-1) === ''
+  if (trailing) lines.pop()
+  const kept = lines.slice(-2000).join('\n') + (trailing ? '\n' : '')
+  const bytes = Buffer.from(kept)
+  return bytes.subarray(Math.max(0, bytes.length - 256 * 1024)).toString('utf8')
 }
 async function text(path: string) {
   try {
@@ -105,6 +109,25 @@ async function text(path: string) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
     throw error
   }
+}
+
+/** The tail of a run's `output.log`, or empty text while the log is missing. */
+export async function tailOutput(
+  host: Pick<ExtensionHost, 'userHome' | 'home'>,
+  automationId: string,
+  runId: string,
+): Promise<string> {
+  return trimLog((await text(join(runFolder(host, automationId, runId), 'output.log'))) ?? '')
+}
+
+/** The `output` field a settle patch carries: the tail, or nothing when the log has no text. */
+async function outputField(
+  host: Pick<ExtensionHost, 'userHome' | 'home'>,
+  automationId: string,
+  runId: string,
+): Promise<{ output?: string }> {
+  const output = await tailOutput(host, automationId, runId)
+  return output ? { output } : {}
 }
 
 /**
@@ -222,7 +245,11 @@ export async function startCommand(
     runtime.live.delete(id)
     // A stopped command ends because we stopped it, whatever its shell wrote.
     if (entry.stopped) {
-      await settle({ outcome: 'failed', reason: 'stopped' })
+      await settle({
+        outcome: 'failed',
+        reason: 'stopped',
+        ...(await outputField(host, automation.id, run.id)),
+      })
       return
     }
     // The wrapper wrote the command's own code to the exit file. The shell's own code only stands in when the command
@@ -236,7 +263,9 @@ export async function startCommand(
     const patch = (await outcomeOf(host, automation.id, run.id)) ?? { outcome: 'failed' as const }
     await settle({
       ...patch,
-      ...(patch.outcome === 'done' ? {} : { reason: NO_EXIT }),
+      ...(patch.outcome === 'done'
+        ? {}
+        : { reason: NO_EXIT, ...(await outputField(host, automation.id, run.id)) }),
     })
   }
   group.child.once('error', () => void finish(null))
@@ -281,7 +310,13 @@ async function watchAdopted(
       if (!alive) {
         // The command may have written its exit file between the read and the liveness check.
         const late = await outcomeOf(host, automationId, runId)
-        await settle(late ?? { outcome: 'failed', reason: NO_EXIT })
+        await settle(
+          late ?? {
+            outcome: 'failed',
+            reason: NO_EXIT,
+            ...(await outputField(host, automationId, runId)),
+          },
+        )
         return
       }
       await runner.clock.sleep(WATCH_POLL_MS)
@@ -312,7 +347,13 @@ export async function recoverCommand(
     return undefined
   }
   // The command may have written its exit file after the first read and ended before the liveness check.
-  return (await outcomeOf(host, automationId, runId)) ?? { outcome: 'failed', reason: NO_EXIT }
+  return (
+    (await outcomeOf(host, automationId, runId)) ?? {
+      outcome: 'failed',
+      reason: NO_EXIT,
+      ...(await outputField(host, automationId, runId)),
+    }
+  )
 }
 
 /**
@@ -339,7 +380,11 @@ export async function stopCommand(
         pidFile: live.pidFile,
         marker: live.marker,
       })
-    await settle({ outcome: 'failed', reason: 'stopped' })
+    await settle({
+      outcome: 'failed',
+      reason: 'stopped',
+      ...(await outputField(host, automationId, runId)),
+    })
     return
   }
   // A run this server adopted: stop the recorded tree, and record why the run ended when the stop took effect.
@@ -359,12 +404,22 @@ export async function stopCommand(
   }
   try {
     if (signalled) {
-      await settle({ outcome: 'failed', reason: 'stopped' })
+      await settle({
+        outcome: 'failed',
+        reason: 'stopped',
+        ...(await outputField(host, automationId, runId)),
+      })
       return
     }
     // The command had already ended on its own: its own exit code and output stand.
     const finished = await outcomeOf(host, automationId, runId)
-    await settle(finished ?? { outcome: 'failed', reason: 'stopped' })
+    await settle(
+      finished ?? {
+        outcome: 'failed',
+        reason: 'stopped',
+        ...(await outputField(host, automationId, runId)),
+      },
+    )
   } finally {
     if (watch) watch.stopping = false
   }
