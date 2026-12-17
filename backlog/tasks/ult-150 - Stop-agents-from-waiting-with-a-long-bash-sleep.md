@@ -4,7 +4,7 @@ title: Stop agents from waiting with a long bash sleep
 status: In progress
 assignee: []
 created_date: '2026-12-17T14:56:39Z'
-updated_date: '2026-12-17T16:08:34Z'
+updated_date: '2026-12-17T16:09:03Z'
 labels:
   - tools
   - prompt
@@ -177,6 +177,23 @@ Landing audit #13005 checked 6bd425f: blocked.
 - Criterion 6: met. The codemode test renders the note with and without the process tool. It asserts the poll sentence and the absence of 'pause with a bash sleep' and 'wait with a bash sleep'.
 - Criterion 7: met. extensions/coding-tools/README.md states the 25 s limit, the command positions the check reads, the refusal message, and why the tool refuses instead of only advising.
 - Criterion 8: unmet. The Review section gives no reviewer conversation number. The round 3 finding P2-A is 'Fixed in 6bd425f9', which is the submitted tip and changes long-sleep.ts and long-sleep.test.ts. No Review follow-up section records a review of that commit, so the reviewed ranges do not end at the tip. Commit 6bd425f9 follows the last review finding.
+
+---
+
+author: landing-audit
+created: 2026-12-17T16:09:03Z
+
+---
+
+Landing audit #13005 checked f1bd7e8: blocked.
+- Criterion 1: met. Audit #13005 checked 6bd425f9, and my earlier verdict in this conversation covered it. The commit f1bd7e89 changes only one line in test/agent-core-fixture.ts, so it changes neither the check nor its test.
+- Criterion 2: met. Audit #13005 checked 6bd425f9. The commit f1bd7e89 changes only the agent-core fixture list, so the interruptible refusal test and the check are unchanged.
+- Criterion 3: met. Audit #13005 checked 6bd425f9. The commit f1bd7e89 changes only the agent-core fixture list, so the message test and the message are unchanged.
+- Criterion 4: met. Audit #13005 checked 6bd425f9. The commit f1bd7e89 changes only the agent-core fixture list, so the regression test and the base-revision run in the notes still hold.
+- Criterion 5: met. Audit #13005 checked 6bd425f9. The commit f1bd7e89 does not touch extensions/prompt/.
+- Criterion 6: met. Audit #13005 checked 6bd425f9. The commit f1bd7e89 does not touch extensions/codemode/.
+- Criterion 7: met. Audit #13005 checked 6bd425f9. The commit f1bd7e89 does not touch extensions/coding-tools/README.md.
+- Criterion 8: unmet. The last Review follow-up (#13066) covers 51023e6a..6bd425f9. The submitted tip f1bd7e89 follows it and changes test/agent-core-fixture.ts. The task notes say the commit 'is not reviewed separately', and they hold no review of it and no user decision. A user decision cannot meet the review criterion without the review.
 
 ---
 <!-- COMMENTS:END -->
