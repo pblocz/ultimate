@@ -1,10 +1,10 @@
 ---
 id: ULT-156
 title: Telegram keeps reporting a polling or transport warning
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-17T23:26:21Z'
-updated_date: '2026-12-17T23:32:37Z'
+updated_date: '2026-12-17T23:32:52Z'
 labels: []
 dependencies: []
 ordinal: 190000
