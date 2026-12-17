@@ -4,7 +4,7 @@ title: Add a direct way to see and switch projects on a phone
 status: In progress
 assignee: []
 created_date: '2026-12-17T17:27:32Z'
-updated_date: '2026-12-17T19:12:45Z'
+updated_date: '2026-12-17T19:14:23Z'
 labels:
   - ui
   - phone
@@ -192,3 +192,29 @@ Review, #284838, range 203bd9cd6783fa9eb38cddab44a705b506eff027..3d4dfd272b97543
 - [P3] The views.menu slot passes no `errors` target, web/src/app/views.tsx:196: no change: an extension error shows inside the column, as other slots do; no extension adds another error stack target here.
 Decisions: none
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-17T19:14:23Z
+
+---
+
+Landing audit #284944 checked 3d4dfd2: blocked.
+- Criterion 1: met. test/web/views.test.ts renders the Views menu content with the dropdown mocked in place and asserts `grid-cols-2`, the surface order agent, inbox, backlog, `h-11` on each tile and `aria-current=page` on the shown surface. The commit message and task notes record that it passes and fails on base.
+- Criterion 2: met. test/web/views.test.ts asserts that the slot content sits in the `empty:hidden` column after the grid, that a slot item rendering null leaves the `empty:hidden` column empty, and that the closed menu renders no slot item. views.tsx places both in one flex row.
+- Criterion 3: met. extensions/projects/test/web/menu.test.ts asserts the four rows in list order, the sidebar colour swatch on each row, the current row in brand with `this tab · :4747`, the waiting row with the warning ring and `1 for you · :4748`, the working row with `data-glow`, and the port on every row.
+- Criterion 4: met. The same test file asserts empty markup for zero and one project and both rows for two projects.
+- Criterion 5: met. The same test file asserts the loopback and host-name target hrefs for other projects, no anchor or href on the current row, and that a plain click sets `opening()`.
+- Criterion 6: met. The same test file selects the Go to project… row and asserts that it opens `projects.picker`.
+- Criterion 7: met. The same test file asserts the list read options `every: 4_000, on: true` on a visible page and `every: undefined, on: false` on a hidden page.
+- Criterion 8: met. The same test file asserts empty markup for a loading read with no answer and `Could not read the projects.` for a failed first read.
+- Criterion 9: met. The same test file renders twelve projects and asserts the rows sit in a `max-h-44 overflow-y-auto` container and that the Go to project… row sits outside it.
+- Criterion 10: unmet. The task notes state measured sizes and a match with the mocks, but the screenshots are at /tmp/playwright-cli/ outside the checkout and no screenshot or preview approval is held in the notes. The comparison with the two mocks and the unchanged Views button and bottom row are not proven.
+- Criterion 11: met. The diff of docs/extensions/slots.md lists `views.menu`, says it renders inside the menu content, mounts only while the menu is open and takes no width while it renders nothing; docs/extensions/surfaces.md describes the two-column phone menu with the `views.menu` column; extensions/projects/README.md describes the phone column, its rows, scroll cap, links, picker row and 4 s poll while open and visible.
+- Criterion 12: met. The task notes record that `pnpm test --run extensions/projects/test/web/rail.test.ts extensions/projects/test/web/picker.test.ts test/web/views-mark.test.ts` passes on base 203bd9cd6 and after the change (3 files, 23 tests).
+- Criterion 13: met. The Review section `Review, #284838, range 203bd9cd6783fa9eb38cddab44a705b506eff027..3d4dfd272b9754394700800a6cfad9234a913660` ends at the submitted tip and holds three P3 findings, each with `no change: <reason>`. No P0 to P2 finding is open.
+
+---
+<!-- COMMENTS:END -->
