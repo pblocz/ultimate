@@ -1,10 +1,10 @@
 ---
 id: ULT-150
 title: Stop agents from waiting with a long bash sleep
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-17T14:56:39Z'
-updated_date: '2026-12-17T16:10:03Z'
+updated_date: '2026-12-17T16:13:36Z'
 labels:
   - tools
   - prompt
@@ -30,14 +30,14 @@ Related: ULT-115 (Let an agent wait on a background process with one call) added
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A bash call whose command holds a sleep of 25 s or more fails before it runs, with the refusal message. Check: one fast test over the registered bash tool, through the code that holds the check, with a fake shell: `sleep 240; tail -2 log`, `npm run dev & sleep 60; curl localhost`, `sleep 4m`, `sleep infinity` and `sleep 25` each fail with the message, and the fake shell gets no call.
-- [ ] #2 The refusal also applies to a call with `interruptible: true` and a `timeout`. Check: the same fast test: `sleep 300` with `interruptible: true` and `timeout: 900` fails with the message, and the fake shell gets no call.
-- [ ] #3 For an agent without the `process` tool, the message holds the poll sentence and not the process sentence. Check: the same fast test, with a fake agent whose tools are `bash` only: the message holds `until <check>; do sleep 2; done` and does not hold `process wait`.
-- [ ] #4 A command with a short sleep, a poll loop or a quoted sleep runs as before. Check: one fast regression test through the same code, which also passes on the base revision: `sleep 5; curl localhost`, `until test -f done; do sleep 2; done`, `sleep 24`, `cat sleep.log`, `tool --sleep 300`, `rg -n "sleep 30" src` and `git commit -m "wait with sleep 60"` each reach the fake shell unchanged.
-- [ ] #5 The prompt's bash line tells an agent to poll a condition with an until loop and a short sleep, with `interruptible: true` and a timeout, and it holds no sleep length advice. Check: one fast test in `extensions/prompt/` renders the tools section for an agent with `bash`: it holds the until-loop sentence and does not hold "keep each sleep at 30 s".
-- [ ] #6 The codemode note does not offer a bash sleep as a pause. Check: one fast test in `extensions/codemode/` renders the note with and without the `process` tool: neither text holds "pause with a bash sleep" or "wait with a bash sleep", and both hold "poll a condition in an interruptible bash call with a short sleep".
-- [ ] #7 The `coding-tools` README explains the refusal: the 25 s limit, where in the command the check looks, the message, and why the tool refuses instead of only advising. Check: read `extensions/coding-tools/README.md`.
-- [ ] #8 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 A bash call whose command holds a sleep of 25 s or more fails before it runs, with the refusal message. Check: one fast test over the registered bash tool, through the code that holds the check, with a fake shell: `sleep 240; tail -2 log`, `npm run dev & sleep 60; curl localhost`, `sleep 4m`, `sleep infinity` and `sleep 25` each fail with the message, and the fake shell gets no call.
+- [x] #2 The refusal also applies to a call with `interruptible: true` and a `timeout`. Check: the same fast test: `sleep 300` with `interruptible: true` and `timeout: 900` fails with the message, and the fake shell gets no call.
+- [x] #3 For an agent without the `process` tool, the message holds the poll sentence and not the process sentence. Check: the same fast test, with a fake agent whose tools are `bash` only: the message holds `until <check>; do sleep 2; done` and does not hold `process wait`.
+- [x] #4 A command with a short sleep, a poll loop or a quoted sleep runs as before. Check: one fast regression test through the same code, which also passes on the base revision: `sleep 5; curl localhost`, `until test -f done; do sleep 2; done`, `sleep 24`, `cat sleep.log`, `tool --sleep 300`, `rg -n "sleep 30" src` and `git commit -m "wait with sleep 60"` each reach the fake shell unchanged.
+- [x] #5 The prompt's bash line tells an agent to poll a condition with an until loop and a short sleep, with `interruptible: true` and a timeout, and it holds no sleep length advice. Check: one fast test in `extensions/prompt/` renders the tools section for an agent with `bash`: it holds the until-loop sentence and does not hold "keep each sleep at 30 s".
+- [x] #6 The codemode note does not offer a bash sleep as a pause. Check: one fast test in `extensions/codemode/` renders the note with and without the `process` tool: neither text holds "pause with a bash sleep" or "wait with a bash sleep", and both hold "poll a condition in an interruptible bash call with a short sleep".
+- [x] #7 The `coding-tools` README explains the refusal: the 25 s limit, where in the command the check looks, the message, and why the tool refuses instead of only advising. Check: read `extensions/coding-tools/README.md`.
+- [x] #8 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -199,3 +199,11 @@ Landing audit #13005 checked f1bd7e8: blocked.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as fa22513a04a70da87b44c0754fd8b34e17703922 on ulti-agent-main (#4903), 9 commits.
+
+The bash tool now refuses a command that holds a sleep of 25 s or more in a command position, before the command reaches the shell. The refusal also applies with interruptible and a timeout. The message names process wait only to agents that have the process tool, and it names an until poll for a condition. The prompt's bash line and the codemode note tell agents to poll a condition with a short sleep and give no sleep length. The README explains the limit, the positions checked, the message and the reason for refusing. The task notes record passing tests, check, deps and e2e runs, a mutation run, and a full pnpm test run of 357 files after the fixture fix. A recorded code review covers the submitted tip. Limits that remain: the check does not look for wrappers, a path to sleep, several short sleeps in a row, or sleeps inside scripts, and the README lists these.
+<!-- SECTION:FINAL_SUMMARY:END -->
