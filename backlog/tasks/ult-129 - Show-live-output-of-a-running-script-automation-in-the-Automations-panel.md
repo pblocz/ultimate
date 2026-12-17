@@ -1,11 +1,12 @@
 ---
 id: ULT-129
 title: Show live output of a running script automation in the Automations panel
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-14T19:05:40Z'
-updated_date: '2026-12-16T22:02:14Z'
+updated_date: '2026-12-17T00:38:24Z'
 labels: []
+milestone: m-7
 dependencies: []
 ordinal: 161000
 ---
@@ -18,6 +19,24 @@ The user's words in conversation #221342: "It seems that is also a bad precedent
 Follow-up to ULT-128 (A server restart breaks a running script automation), which makes the command write its output straight to `output.log` during the run. This task adds the live view: the Automations panel reads the tail of `output.log` while a run is running and refreshes it, so a running run shows output before it ends. Split from ULT-128 by user decision.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 While a script run is running and its automation's runs are shown, the run row shows its Output open with the tail read from its log; with an empty log it shows no empty Output block. Check: one fast web test in extensions/automations/ renders the panel with an expanded automation whose script run is running; with an empty mocked read no Output block appears, and with lines the lines appear in an open Output block. The test with lines fails before the change, where a running run renders no Output.
+- [ ] #2 While the output block is open and its script run is running, the panel reads the tail about each second; folding stops the read, unfolding starts it again, and the end of the run stops it and folds the block unless the user toggled it. Check: one fast web test in extensions/automations/ extends the web mock to record enabled and every, and renders the states open and running, folded and running, and ended; it asserts enabled with a 1000 ms period while open and running, disabled while folded or ended, and the Output closed after the run ends.
+- [ ] #3 A finished script run still shows its recorded output folded. Check: a regression fast web test in extensions/automations/ renders a done script run with output; the text is in the markup inside a closed Output block. The test passes after the change and before it when it runs unchanged on the base revision.
+- [ ] #4 Live and finished output render ANSI colour codes as colours, not as raw escape text. Check: one fast web test in extensions/automations/ renders a running script run and a finished script run whose output contains \u001b[32mgreen\u001b[39m; the markup holds green and no raw escape code.
+- [ ] #5 A running conversation action's run shows no Output block and starts no live read. Check: one fast web test in extensions/automations/ renders a running conversation run; no Output block appears and no live read is enabled.
+- [ ] #6 The live read returns the current tail of output.log while the run is still running, and a later read returns lines added after it. Check: one fast test in extensions/automations/ stores a running script run and its log, calls the read with no exit file, then appends a line and calls it again; the second result includes the new line.
+- [ ] #7 The live read keeps the recorded output bound: the last 2000 lines or 256 KiB. Check: one fast test in extensions/automations/ uses a log of more than 2000 lines and one larger than 256 KiB; each read stays within the bound and keeps the last line.
+- [ ] #8 The live read refuses an automation or run the ledger does not hold, including a path-like run id such as ../x, and reads no other path. Check: one fast test in extensions/automations/ calls the live read with a missing automation, a run id not in its runs, and a path-like id; each call rejects.
+- [ ] #9 The live read is a polled action, so its one-second reads count as polls in the call trace. Check: one fast test in extensions/automations/ asserts the exported pollActions holds the output action name and the server registers that action.
+- [ ] #10 A run stopped by pause keeps the tail of its output.log in its record with outcome failed and reason stopped, for a command this server started and for one it adopted. Check: one fast test in extensions/automations/ covers a live command and an adopted run, gives each log output, pauses, and asserts the settled run holds that output, reason stopped and no exit code.
+- [ ] #11 A run that ends without an exit code settles failed with the reason the command ended without an exit code and the tail of its output.log in its record. Check: one fast test in extensions/automations/ covers a live command whose shell ends without a code, a gone process at recovery, and a running adopted process that disappears, with log output; each settled result holds the reason and the output.
+- [ ] #12 The look matches the approved mock: the running script run's Output is open below the run line, in the same terminal block, with ANSI colours and a pulsing caret; finished runs keep their Output folded. Check: screenshots of the built Automations panel at desktop width and at 390 px, next to ../assets/ULT-129/live-output.png and ../assets/ULT-129/live-output-phone.png.
+- [ ] #13 The README states the rules: the UI section says a running script run shows the live tail of output.log and stops when the output is folded or the run ends; the Commands section says a stopped run and a run without an exit code keep the tail of output.log in the record. Check: read extensions/automations/README.md; the sections state these rules and no line says a running script run has no output.
+- [ ] #14 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -25,6 +44,60 @@ Follow-up to ULT-128 (A server restart breaks a running script automation), whic
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+A script automation writes its command's stdout and stderr straight to the run's `output.log` from the start (ULT-128). The Automations panel draws a run row from the run record, and the record gets `output` only when the run settles. A running script run therefore shows its state line and nothing else until it ends, so a 30-minute command gives no sign of progress in the panel.
+
+Two settle paths also leave the record without output: a run stopped by `pause`, and a run that ends without an exit code. Their `output.log` stays on disk, but the finished row shows no Output.
+
+**Why:** "It seems that is also a bad precedent that the output of the script is only captured at the end. It should be captured, it should be basically stream live. Right now I can see there is actually no live output on the task itself." Success: a running script automation shows its output in the Automations panel before it ends, and an ended failed run keeps the output it printed.
+
+### Outcome
+
+A running script run in the Automations panel shows the live tail of its `output.log` and folds when it ends. A run stopped by `pause` or ended without an exit code keeps the tail of its output in its record.
+
+### Approach
+
+The automations extension adds a polled `output` action that reads the tail of a run's `output.log` while the run is running. It keeps the bound of the recorded output: the last 2000 lines or 256 KiB. It refuses an automation or run that the ledger does not hold. `output` is a polled action, so the one-second reads count as polls in the call trace.
+
+A running script run's row shows its Output open with the process card's look: the output passes through the core `AnsiOutput` renderer, and a pulsing caret marks the live end. While the block is open and the run is running, the panel reads the tail each second. Folding the block or the end of the run stops the read. When the run ends, the row shows its finished Output folded as today, through the same renderer.
+
+The runner keeps output in the record for the failed endings too: a run stopped by `pause`, whether this server started it or adopted it, and a run that ends without an exit code settle with the tail of `output.log` in `output`. A run keeps its first end result. `delete` still removes the automation record and its runs.
+
+Approved look: ![Automations panel with a running script run's output open](../assets/ULT-129/live-output.png) (desktop; option A on the left is the chosen look). At 390 px: ![Automations panel at phone width](../assets/ULT-129/live-output-phone.png).
+
+### Scope
+
+**Size:** one branch, `extensions/automations`.
+
+**Non-goals:**
+- Do not show live output in the automation's summary row or in transcript cards; the live view stays in the run row of the Automations panel.
+- Do not add live output for other action kinds; a running conversation run shows no Output.
+- Do not change the `automation` tool, the `AutomationsApi` service or the `processes` extension.
+- Do not change how `delete` removes the record: it still removes the automation and its runs.
+- Do not change the run row's state line, run counts or enable switch.
+
+**Files:**
+- `extensions/automations/`: the polled output read, the runner's settled output, the run row's live output, the README and the tests.
+
+### Decisions
+
+1. While a script run is running, its run row shows Output open and live; it folds when the run ends, and the user can fold it. [user] Chosen over a folded Output disclosure that opens on click.
+2. The missing output on the stopped and no-exit paths belongs in this task, not in a follow-up task. [user]
+
+### Choices I made
+
+- The live and finished output use the core `AnsiOutput` renderer that the process card uses, and a local pulsing caret. No shared component is added. Finished script logs therefore render ANSI escape codes as colours instead of raw text, and both views match.
+- The live read is one polled `output` action, marked as a polled action, so the one-second reads do not fill the call trace.
+- The read returns the tail of whatever `output.log` holds, or empty text when the file is missing. It works for any run the ledger holds and refuses only an automation or run it does not hold.
+- The read keeps the bound of the recorded output, the last 2000 lines or 256 KiB. A running run with an empty log shows no empty Output block until output arrives.
+- Folding the output stops the read; unfolding starts it again. The read also stops when the run ends or the panel closes. A run that ends folds its Output unless the user already toggled it.
+- The settle patch carries output only when the log has text, as the existing done path does. A run deleted with its automation is removed before settle, so `delete` keeps no output.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -57,4 +130,28 @@ Refinement review findings resolved (draft fixes, not user decisions). The revie
 10. Choices bullet on reading only the end of the file: removed as internal mechanism; criterion 7 proves the bound.
 
 Documentation check: no lasting decision beyond the extension behavior. `extensions/automations/README.md` is in the Files list and criterion 13 checks its UI and Commands sections. No architecture document changes.
+
+Approved by the user on 2026-12-17 in #263217 (message 2615).
+
+Rejected: a folded Output disclosure that opens on click, because the user chose a running script run's Output open and live, folding at the run's end.
+Rejected: a follow-up task for the stopped/no-exit output fix, because the user chose to include that fix in ULT-129.
+Rejected: leaving the stopped/no-exit output gap out, because the user chose to include it in ULT-129.
+
+Milestone set to m-7 v2 refactor, as proposed on the approval card.
+
+Refinement review report shown with the approved draft (independent refinement-review subagent, 2026-12-16):
+1. Criterion 3 claimed an unchanged base run that needed the new read action: fixed. Criterion 3 now checks only the folded markup of a finished run, so it can run unchanged on base. The no-read-when-ended assertion moved to criterion 2.
+2. Nothing checked that the new read is marked as polled: fixed. Criterion 9 checks `pollActions` holds the output action name and the server registers it.
+3. Criterion 8 spoke of a path-like run id but did not test one: fixed. Criterion 8 calls `../x` too.
+4. Criterion 2 could not drive fold and unfold with the static web mock: fixed. Criterion 2 extends the mock to record `enabled` and `every`, and renders the open, folded and ended states.
+5. Empty log, ANSI colours and folding at the end had no assertion: fixed. Criterion 1 adds the empty-log state, criterion 4 asserts ANSI codes render as colours for live and finished output, and criterion 2 asserts the Output closes after a run ends unless toggled.
+6. "The process card's output block" named no shareable component: fixed. The draft names the core `AnsiOutput` renderer and a local caret. No shared component is added.
+7. The read's result for a settled run or a missing log was open: fixed in Choices. It returns the tail whatever the run state, empty text when the log is missing, and refuses only an automation or run the ledger does not hold.
+8. Criterion 11 omitted the live command that ends without an exit code: fixed. Criterion 11 covers that path, a gone process at recovery and an adopted process that disappears.
+9. The 390 px screenshot had no approved mock: fixed. A phone mock of the chosen look is added, and criterion 12 compares screenshots at desktop and 390 px to both mocks.
+10. A Choices bullet decided that the read loads only the end of the file: removed as an internal mechanism. Criterion 7 proves the output bound.
+
+Documentation check: no lasting rule beyond the extension's own behavior. `extensions/automations/README.md` is in the Files list and criterion 13 checks its UI and Commands sections. No architecture document becomes false.
+
+Approved mocks attached: `../assets/ULT-129/live-output.png` and `../assets/ULT-129/live-output-phone.png`.
 <!-- SECTION:NOTES:END -->
