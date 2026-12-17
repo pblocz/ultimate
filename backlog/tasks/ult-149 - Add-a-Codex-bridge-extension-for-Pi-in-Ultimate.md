@@ -4,7 +4,7 @@ title: Add a Codex bridge extension for Pi in Ultimate
 status: To refine
 assignee: []
 created_date: '2026-12-17T12:29:16Z'
-updated_date: '2026-12-17T12:50:56Z'
+updated_date: '2026-12-17T12:56:20Z'
 labels: []
 dependencies: []
 ordinal: 182000
@@ -41,4 +41,6 @@ Findings are in the vault page `tools/mac-setup/docs/pi.md`, section "Tool call 
 Refinement in progress, #10544: the user approved the normal path with both patches (2026-12-17). Scope: a new extension data/shared/extensions/pi-codex-bridge/ in the parent repository (ulti-agent), next to pi-claude-bridge, with @vanillagreen/pi-codex-bridge@1.1.0 and one pnpm patch that (a) makes hasCodexLogin return true and (b) limits the stop of other waiting Codex turns in #plan (bridge.ts) to the same options.sessionId, which Pi Durable sets per conversation (generation.js). Proposed by the agent and not corrected: Codex home ~/.codex (the config.toml that Isaac keeps current), install through local.sh like the Claude bridge, no container support (no Codex CLI and no Isaac login there), proof by fast tests of the wrapper plus one live run on a scratch instance. Source: bridge.ts #plan abandons each other thread with activeTurnId set and streaming false.
 
 Refinement in progress, #10544: the user chose that Codex threads use a folder with no AGENTS.md: the patch sets the bridge's thread folder (BridgeOptions.cwd, default process.cwd()) to the Codex home. Reason: Codex adds the AGENTS.md files of the thread folder; local.sh starts Ultimate in src/, so each pi-codex conversation would get src/AGENTS.md in any project. Source: the #1400 rollout in /tmp/codexhome-test shows Codex's own developer messages (skills list from <CODEX_HOME>/skills, multi-agent role) and "agents_md": {} for a folder without AGENTS.md. Agent's choice, not asked: keep ~/.codex as the Codex home; the Isaac skills list adds text but runs nothing, and a separate home needs a fresh copy of config.toml after each Isaac rewrite.
+
+Refinement in progress, #10544: the user chose live checks as acceptance criteria, as an exception for this task to the parent AGENTS.md rule "Verify the result without live data or credentials". The branch runs the live checks before the submit on a scratch Ultimate instance on the Mac (local.sh --data-dir <scratch> --port <n>) with the user's Codex login: pi-codex models listed, a 450 s bash call returns, two parallel tool calls return, two concurrent conversations keep one Codex thread each. Fast tests with a fake Codex client stay for the wrapper and the three patch changes. Reason: no fast test proves the bridge inside Ultimate on Pi 1.7.0; the #1400 test used the Pi CLI 1.5.2.
 <!-- SECTION:NOTES:END -->
