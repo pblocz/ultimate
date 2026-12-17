@@ -1,10 +1,10 @@
 ---
 id: ULT-149
 title: Add a Codex bridge extension for Pi in Ultimate
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-17T12:29:16Z'
-updated_date: '2026-12-17T14:47:13Z'
+updated_date: '2026-12-17T14:52:52Z'
 labels: []
 dependencies: []
 ordinal: 182000
