@@ -58,7 +58,7 @@ it('resolves commitTrailers from the user and the trusted project settings and r
   expect(await commitTrailers(host)).toBe(false)
   expect(await commitTrailers(host)).toBe(false)
   expect(notices).toEqual([
-    'commitTrailers in the project settings must be true or false; ignoring it',
+    'Invalid commitTrailers "no" in project settings: expected true or false; ignoring it',
   ])
 
   // A rewritten settings file gives its new value on the next read.
@@ -73,8 +73,8 @@ it('resolves commitTrailers from the user and the trusted project settings and r
   expect(await commitTrailers(host)).toBe(true)
   expect(await commitTrailers(host)).toBe(true)
   expect(notices).toEqual([
-    'commitTrailers in the project settings must be true or false; ignoring it',
-    'commitTrailers in the user settings must be true or false; ignoring it',
+    'Invalid commitTrailers "no" in project settings: expected true or false; ignoring it',
+    'Invalid commitTrailers 1 in user settings: expected true or false; ignoring it',
   ])
-  expect([...resources.keys()]).toEqual(['commitTrailers.reported'])
+  expect([...resources.keys()]).toEqual(['settings.reported'])
 })

@@ -36,8 +36,7 @@ import { spawnGroup, stopGroup } from '@ultimate/lib/process-group.ts'
 import type { Group, GroupProcess } from '@ultimate/lib/process-group.ts'
 import { Previews } from '@ultimate/ext/conversations/api.ts'
 import { ListAction } from './refs.ts'
-import type { JsonObject } from '@earendil-works/pi-durable'
-import { readSettings, userSettingsPath } from '@ultimate/lib/settings.ts'
+import { readLayeredSetting } from '@ultimate/lib/settings.ts'
 import { readFamilies } from '@ultimate/lib/families-settings.ts'
 import { BUILTIN_FAMILIES, DEFAULT_FAMILY, FEATURES } from '@ultimate/lib/families.ts'
 
@@ -49,25 +48,37 @@ export const DEFAULT_PREVIEW_MODEL = BUILTIN_FAMILIES[FEATURES.preview.family].m
  * it, the model of the family previews are assigned to (`modelFamilies`, default `fast`).
  */
 export async function previewModelSetting(
-  host: Pick<ExtensionHost, 'userHome' | 'projectSettings' | 'projectRoot' | 'projectAccess'> &
+  host: Pick<
+    ExtensionHost,
+    'userHome' | 'projectSettings' | 'projectRoot' | 'projectAccess' | 'notice' | 'resource'
+  > &
     Partial<Pick<ExtensionHost, 'settings'>>,
 ): Promise<string | undefined> {
-  // Invalid settings JSON is reported where settings load; here it counts as unset.
-  const user: JsonObject = await readSettings(userSettingsPath(host.userHome)).catch(() => ({}))
+  const setting = await readLayeredSetting<string | null>(host, 'instance.model', {
+    read: (settings) => {
+      const instance = settings.instance
+      if (instance && typeof instance === 'object' && !Array.isArray(instance))
+        return Object.hasOwn(instance, 'model')
+          ? (instance as Record<string, unknown>).model
+          : undefined
+      return undefined
+    },
+    parse: (raw) => {
+      if (raw === null) return { ok: true, value: null }
+      if (typeof raw === 'string' && /^[^/\s]+\/\S+$/.test(raw))
+        return { ok: true, value: raw }
+      return { ok: false, reason: 'expected "provider/id" or null' }
+    },
+    // A bad explicit setting is an error the caller reports, not a notice.
+    stopAtRejected: true,
+    quiet: true,
+  })
+  if (setting.value !== undefined) return setting.value ?? undefined
+  if (setting.rejected)
+    throw new Error(
+      `Invalid instance.model ${JSON.stringify(setting.rejected.raw)}: ${setting.rejected.reason}`,
+    )
   const project = await host.projectSettings()
-  for (const settings of [project, user]) {
-    const instance = settings.instance
-    if (instance && typeof instance === 'object' && !Array.isArray(instance))
-      if (Object.hasOwn(instance, 'model')) {
-        const { model } = instance
-        if (model === null) return undefined
-        if (typeof model !== 'string' || !/^[^/\s]+\/\S+$/.test(model))
-          throw new Error(
-            `Invalid instance.model ${JSON.stringify(model)}: expected "provider/id" or null`,
-          )
-        return model
-      }
-  }
   const families = await readFamilies(host.userHome, host.projectRoot, project, host.projectAccess)
   const assigned = families.assign.preview ?? FEATURES.preview.family
   const family = Object.hasOwn(families.families, assigned) ? assigned : DEFAULT_FAMILY

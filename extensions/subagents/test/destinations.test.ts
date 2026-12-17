@@ -31,6 +31,7 @@ it('reads the current user and trusted project settings before the optional coor
   const home = await temp('ultimate-default-destination-settings-')
   try {
     const notices: string[] = []
+    const resources = new Map<string, unknown>()
     let project: JsonObject = {}
     const services = apis()
     const resolve = defaultDestination({
@@ -38,7 +39,13 @@ it('reads the current user and trusted project settings before the optional coor
       userHome: home,
       projectSettings: () => Promise.resolve(project),
       notice: (message) => void notices.push(message),
+      resource: <T>(key: string, create: () => T) => {
+        if (!resources.has(key)) resources.set(key, create())
+        return resources.get(key) as T
+      },
     })
+    expect(await resolve()).toBeUndefined()
+    services.implement(SubagentsWorkflow, { onDemand: () => true })
     expect(await resolve()).toBeUndefined()
     services.implement(SubagentsWorkflow, {
       onDemand: () => true,
@@ -71,6 +78,30 @@ it('reads the current user and trusted project settings before the optional coor
     expect(notices.at(-1)).toContain('destination must be an object')
     project = {}
     expect(await resolve()).toBe('@neutral')
+  } finally {
+    await removeTemp(home)
+  }
+})
+
+it('names defaultDestination, the project layer and the rejected value in one notice', async () => {
+  const home = await temp('ultimate-default-destination-notice-')
+  try {
+    const notices: string[] = []
+    const resources = new Map<string, unknown>()
+    const resolve = defaultDestination({
+      ...apis(),
+      userHome: home,
+      projectSettings: () => Promise.resolve({ defaultDestination: null }),
+      notice: (message) => void notices.push(message),
+      resource: <T>(key: string, create: () => T) => {
+        if (!resources.has(key)) resources.set(key, create())
+        return resources.get(key) as T
+      },
+    })
+    expect(await resolve()).toBeUndefined()
+    expect(notices).toEqual([
+      'Invalid defaultDestination null in project settings: destination must be an object; ignoring it',
+    ])
   } finally {
     await removeTemp(home)
   }

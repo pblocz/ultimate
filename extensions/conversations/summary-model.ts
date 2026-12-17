@@ -1,7 +1,7 @@
 import { clampThinkingLevel } from '@earendil-works/pi-ai'
 import type { ModelThinkingLevel } from '@earendil-works/pi-ai'
-import type { JsonObject } from '@earendil-works/pi-durable'
-import { readSettings, userSettingsPath } from '@ultimate/lib/settings.ts'
+import { readLayeredSetting } from '@ultimate/lib/settings.ts'
+import type { SettingParse } from '@ultimate/lib/settings.ts'
 import { previewModel } from '@ultimate/lib/agents.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { parseSummaryModel } from './summary-model-ref.ts'
@@ -17,12 +17,17 @@ import {
 const tiny = BUILTIN_FAMILIES[FEATURES.summaries.family]
 const DEFAULT_SUMMARY_MODEL = `${tiny.model}:${tiny.thinking ?? 'medium'}`
 
+const parseConfiguredSummaryModel: SettingParse<string> = (raw) =>
+  typeof raw === 'string' && parseSummaryModel(raw)
+    ? { ok: true, value: raw }
+    : { ok: false, reason: 'expected "provider/id[:thinking]"' }
+
 /** A resolved summary model, kept in a task's memo so a resumed task asks the same one. */
 export type SummaryModel = { provider: string; id: string; thinking: ModelThinkingLevel }
 
 export type SummaryModelHost = Pick<
   ExtensionHost,
-  'userHome' | 'projectSettings' | 'projectAccess' | 'notice'
+  'userHome' | 'projectSettings' | 'projectAccess' | 'notice' | 'resource'
 > & {
   modelRuntime: Pick<ExtensionHost['modelRuntime'], 'getAvailableSnapshot'>
   settings?: Pick<ExtensionHost['settings'], 'getDefaultProvider' | 'getDefaultModel'>
@@ -32,23 +37,31 @@ export type SummaryModelHost = Pick<
 
 /**
  * The configured value and where it comes from: a `summaryModel` pin, the project's over the user's, else the model of
- * the family summaries are assigned to (`modelFamilies`, default `tiny`).
+ * the family summaries are assigned to (`modelFamilies`, default `tiny`). A value that does not parse is ignored in
+ * its layer and reported, and `rejected` keeps it and its layer for the status and the setup check.
  */
 export async function summaryModelSetting(
   host: Pick<
     SummaryModelHost,
-    'userHome' | 'projectSettings' | 'projectAccess' | 'settings' | 'projectRoot'
+    'userHome' | 'projectSettings' | 'projectAccess' | 'settings' | 'projectRoot' | 'notice' | 'resource'
   >,
 ) {
-  // Invalid settings JSON is reported where settings load; here it counts as unset.
-  const user: JsonObject = await readSettings(userSettingsPath(host.userHome)).catch(() => ({}))
+  const setting = await readLayeredSetting<string>(host, 'summaryModel', {
+    read: (settings) =>
+      Object.hasOwn(settings, 'summaryModel') ? settings.summaryModel : undefined,
+    parse: parseConfiguredSummaryModel,
+  })
+  const rejected = setting.rejected
+    ? { value: setting.rejected.raw, source: setting.rejected.source }
+    : undefined
+  if (setting.value !== undefined)
+    return {
+      value: setting.value,
+      source: setting.source,
+      default: DEFAULT_SUMMARY_MODEL,
+      ...(rejected ? { rejected } : {}),
+    }
   const project = await host.projectSettings()
-  for (const [source, settings] of [
-    ['project', project],
-    ['user', user],
-  ] as const)
-    if (Object.hasOwn(settings, 'summaryModel'))
-      return { value: settings.summaryModel, source, default: DEFAULT_SUMMARY_MODEL }
   const families = host.projectRoot
     ? await readFamilies(host.userHome, host.projectRoot, project, host.projectAccess)
     : mergeFamilies()
@@ -66,6 +79,7 @@ export async function summaryModelSetting(
     source: 'default' as const,
     family,
     default: DEFAULT_SUMMARY_MODEL,
+    ...(rejected ? { rejected } : {}),
   }
 }
 
@@ -95,15 +109,17 @@ export function fallbackModel(available: readonly Available[]) {
 }
 
 /**
- * What the summary features run on, and why: `model` is undefined while they are off. `configured` is the setting's
- * `provider/id`; `fellBack` says the default had no login here and `model` is the fallback; `problem` is why none runs.
+ * What the summary features run on, and why: `model` is undefined while they are off. `configured` is the effective
+ * `provider/id`; `fellBack` says the default had no login here and `model` is the fallback; `problem` is why none
+ * runs; `rejected` is a value a settings layer set that the setting ignored, and its layer.
  */
 export type SummaryModelStatus = {
   model?: SummaryModel
   configured: string
   source: 'default' | 'user' | 'project'
   fellBack?: true
-  problem?: 'invalid' | 'unavailable'
+  problem?: 'unavailable'
+  rejected?: { value: unknown; source: 'user' | 'project' }
 }
 
 const reported = new Set<string>()
@@ -121,18 +137,17 @@ const once = (host: Pick<SummaryModelHost, 'notice'>, message: string) => {
 export async function summaryModelStatus(host: SummaryModelHost): Promise<SummaryModelStatus> {
   // A preview runs every model call on its one model.
   const preview = previewModel()
-  const { value, source } = preview
-    ? { value: `${preview.provider}/${preview.modelId}`, source: 'default' as const }
+  const setting = preview
+    ? {
+        value: `${preview.provider}/${preview.modelId}`,
+        source: 'default' as const,
+        rejected: undefined,
+      }
     : await summaryModelSetting(host)
-  const configured = typeof value === 'string' ? value : JSON.stringify(value)
-  const parsed = typeof value === 'string' ? parseSummaryModel(value) : undefined
-  if (!parsed) {
-    once(
-      host,
-      `Invalid summaryModel ${JSON.stringify(value)} in ${source} settings: expected "provider/id[:thinking]"; summaries are off`,
-    )
-    return { configured, source, problem: 'invalid' }
-  }
+  const { value, source, rejected } = setting
+  const configured = value
+  // The setting rejects a value that does not parse, and the default family model parses.
+  const parsed = parseSummaryModel(configured)!
   const available = host.modelRuntime.getAvailableSnapshot()
   const model = available.find(
     (candidate) => candidate.provider === parsed.provider && candidate.id === parsed.id,
@@ -147,9 +162,11 @@ export async function summaryModelStatus(host: SummaryModelHost): Promise<Summar
       },
       configured,
       source,
+      ...(rejected ? { rejected } : {}),
     }
   const fallback = source === 'default' ? fallbackModel(available) : undefined
-  if (!fallback) return { configured, source, problem: 'unavailable' }
+  if (!fallback)
+    return { configured, source, problem: 'unavailable', ...(rejected ? { rejected } : {}) }
   once(
     host,
     `Summary model ${configured} has no login here; using ${fallback.provider}/${fallback.id} instead. Choose one with ⌘K → Summary model.`,
@@ -163,6 +180,7 @@ export async function summaryModelStatus(host: SummaryModelHost): Promise<Summar
     configured,
     source,
     fellBack: true,
+    ...(rejected ? { rejected } : {}),
   }
 }
 

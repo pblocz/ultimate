@@ -12,12 +12,13 @@ import {
   MemoryStorage,
   UsageDoc,
 } from '@earendil-works/pi-durable'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { onCommit } from '@ultimate/lib/commits.ts'
 import type { ActionContext } from '@ultimate/server/actions.ts'
 import { context } from '@ultimate/server/harness.ts'
 import { Metadata } from '@ultimate/server/metadata.ts'
 import { actions } from '../server.ts'
+import { summaryModelStatus } from '../summary-model.ts'
 import { parseSummaryModel } from '../summary-model-ref.ts'
 import {
   IntentSummarized,
@@ -30,11 +31,13 @@ import {
   TitleChanged,
 } from '../summary.ts'
 import type { SummaryHost } from '../summary.ts'
-import { temp, until } from '@ultimate/test/helpers.ts'
+import { removeTemps, temp, until } from '@ultimate/test/helpers.ts'
 
 const cleanups: (() => Promise<void>)[] = []
 afterEach(async () => {
   for (const close of cleanups.splice(0)) await close()
+  vi.unstubAllEnvs()
+  await removeTemps()
 })
 
 /** A summary provider whose models answer with a valid reply summary; `requests` records what was asked. */
@@ -97,6 +100,7 @@ async function launch({
   models.setProvider(luna.provider)
   models.setProvider(acme.provider)
   const notices: string[] = []
+  const resources = new Map<string, unknown>()
   const settings = { project }
   const storage = new MemoryStorage()
   storage.close = async () => {}
@@ -108,6 +112,10 @@ async function launch({
     userHome,
     projectSettings: async () => settings.project,
     notice: (message) => notices.push(message),
+    resource: <T>(key: string, create: () => T) => {
+      if (!resources.has(key)) resources.set(key, create())
+      return resources.get(key) as T
+    },
     modelRuntime: { getAvailableSnapshot: () => models.getModels().filter(available) },
   }
   registry.install(defineExtension({ name: 'conversations', ...summaryBehavior(host) }))
@@ -239,13 +247,6 @@ it('applies a changed setting to the next request without a restart', async () =
 it.each([
   ['unavailable', 'acme/mini', []],
   ['unknown', 'acme/nothing', []],
-  [
-    'invalid',
-    'not a model',
-    [
-      'Invalid summaryModel "not a model" in user settings: expected "provider/id[:thinking]"; summaries are off',
-    ],
-  ],
 ])('skips summaries quietly for an %s summary model', async (_case, summaryModel, notices) => {
   const f = await launch({
     user: { summaryModel },
@@ -279,8 +280,18 @@ it('writes only the user summary model, and refuses while project settings decid
     JSON.stringify({ extensions: { enable: ['documents'] }, summaryModel: 'acme/mini' }),
   )
   const project: JsonObject = { summaryModel: 'acme/large' }
+  const resources = new Map<string, unknown>()
   const ctx = {
-    host: { userHome, projectRoot, projectSettings: async () => project },
+    host: {
+      userHome,
+      projectRoot,
+      projectSettings: async () => project,
+      notice: () => {},
+      resource: <T>(key: string, create: () => T) => {
+        if (!resources.has(key)) resources.set(key, create())
+        return resources.get(key) as T
+      },
+    },
   } as unknown as ActionContext
   const projectFile = join(projectRoot, '.ultimate/settings.json')
   expect(await actions.summaryModel(null, ctx)).toEqual({
@@ -369,6 +380,141 @@ it('records an accepted spawn refresh behind a manual title, with its model', as
   })
   expect(entries.filter((entry) => TitleChanged.is(entry))).toHaveLength(1)
   expect(await f.title()).toBe('Manual title')
+})
+
+const settingModels = [
+  {
+    provider: 'acme',
+    id: 'mini',
+    reasoning: true,
+    cost: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 },
+  },
+  {
+    provider: 'openai-codex',
+    id: 'gpt-6-luna',
+    reasoning: true,
+    cost: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 },
+  },
+]
+
+async function settingHost({
+  project = {},
+  user,
+  available = settingModels,
+}: {
+  project?: JsonObject
+  user?: JsonObject
+  available?: typeof settingModels
+}) {
+  const userHome = await temp('ultimate-summary-setting-')
+  if (user !== undefined) {
+    await mkdir(join(userHome, '.ultimate'), { recursive: true })
+    await writeFile(join(userHome, '.ultimate/settings.json'), JSON.stringify(user))
+  }
+  const notices: string[] = []
+  const resources = new Map<string, unknown>()
+  const host = {
+    userHome,
+    projectSettings: async () => project,
+    notice: (message: string) => void notices.push(message),
+    resource: <T>(key: string, create: () => T) => {
+      if (!resources.has(key)) resources.set(key, create())
+      return resources.get(key) as T
+    },
+    modelRuntime: { getAvailableSnapshot: () => available as never },
+  }
+  return { host, notices }
+}
+
+it('ignores a rejected project summaryModel in its layer and uses the user model, with one notice', async () => {
+  const { host, notices } = await settingHost({
+    project: { summaryModel: 'not a model' },
+    user: { summaryModel: 'acme/mini' },
+  })
+  const status = await summaryModelStatus(host)
+  expect(status).toMatchObject({
+    model: { provider: 'acme', id: 'mini' },
+    configured: 'acme/mini',
+    source: 'user',
+    rejected: { value: 'not a model', source: 'project' },
+  })
+  expect(notices).toEqual([
+    'Invalid summaryModel "not a model" in project settings: expected "provider/id[:thinking]"; ignoring it',
+  ])
+})
+
+it('ignores a rejected project summaryModel and uses the default family model, with one notice', async () => {
+  const { host, notices } = await settingHost({ project: { summaryModel: 'not a model' } })
+  const status = await summaryModelStatus(host)
+  expect(status).toMatchObject({
+    model: { provider: 'openai-codex', id: 'gpt-6-luna' },
+    configured: 'openai-codex/gpt-6-luna:low',
+    source: 'default',
+    rejected: { value: 'not a model', source: 'project' },
+  })
+  expect(notices).toEqual([
+    'Invalid summaryModel "not a model" in project settings: expected "provider/id[:thinking]"; ignoring it',
+  ])
+})
+
+it('ignores a rejected user summaryModel and uses the default family model, with one notice', async () => {
+  const { host, notices } = await settingHost({ user: { summaryModel: 42 } })
+  const status = await summaryModelStatus(host)
+  expect(status).toMatchObject({
+    model: { provider: 'openai-codex', id: 'gpt-6-luna' },
+    configured: 'openai-codex/gpt-6-luna:low',
+    source: 'default',
+    rejected: { value: 42, source: 'user' },
+  })
+  expect(notices).toEqual([
+    'Invalid summaryModel 42 in user settings: expected "provider/id[:thinking]"; ignoring it',
+  ])
+})
+
+it('reports the rejected value when the effective summary model is unavailable', async () => {
+  const { host, notices } = await settingHost({
+    project: { summaryModel: 'not a model' },
+    user: { summaryModel: 'acme/missing' },
+  })
+  expect(await summaryModelStatus(host)).toEqual({
+    configured: 'acme/missing',
+    source: 'user',
+    problem: 'unavailable',
+    rejected: { value: 'not a model', source: 'project' },
+  })
+  expect(notices).toEqual([
+    'Invalid summaryModel "not a model" in project settings: expected "provider/id[:thinking]"; ignoring it',
+  ])
+})
+
+it('reports the rejected value when the default summary model falls back', async () => {
+  const { host, notices } = await settingHost({
+    project: { summaryModel: 'not a model' },
+    available: [settingModels[0]],
+  })
+  expect(await summaryModelStatus(host)).toMatchObject({
+    model: { provider: 'acme', id: 'mini' },
+    configured: 'openai-codex/gpt-6-luna:low',
+    source: 'default',
+    fellBack: true,
+    rejected: { value: 'not a model', source: 'project' },
+  })
+  expect(notices[0]).toBe(
+    'Invalid summaryModel "not a model" in project settings: expected "provider/id[:thinking]"; ignoring it',
+  )
+})
+
+it('uses the preview model as the summary model with no settings read', async () => {
+  vi.stubEnv('ULTIMATE_MODEL', 'acme/mini')
+  const { host, notices } = await settingHost({ project: { summaryModel: 'not a model' } })
+  const status = await summaryModelStatus(host)
+  expect(status).toMatchObject({
+    model: { provider: 'acme', id: 'mini' },
+    configured: 'acme/mini',
+    source: 'default',
+  })
+  expect(status.rejected).toBeUndefined()
+  expect(notices).toEqual([])
 })
 
 it('settles quietly when the summary model becomes unavailable before a resumed task chose one', async () => {

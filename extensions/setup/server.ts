@@ -70,14 +70,6 @@ async function summaryArea(host: CheckHost): Promise<SetupIssue | undefined> {
   const status = await host.need(ConversationsApi).summaryModelStatus()
   const fix = { label: 'Choose', command: 'conversations.summary-model' }
   const uses = 'Titles, codemode step lines and question cards'
-  if (status.problem === 'invalid')
-    return {
-      area: 'Summary model',
-      status: 'warn',
-      summary: `invalid setting ${status.configured}`,
-      impact: `${uses} are off.`,
-      fix,
-    }
   if (status.problem === 'unavailable')
     return {
       area: 'Summary model',
@@ -87,6 +79,14 @@ async function summaryArea(host: CheckHost): Promise<SetupIssue | undefined> {
       fix,
     }
   const using = `${status.model!.provider}/${status.model!.id}`
+  if (status.rejected)
+    return {
+      area: 'Summary model',
+      status: 'warn',
+      summary: `invalid ${JSON.stringify(status.rejected.value)} in ${status.rejected.source} settings`,
+      impact: `Using ${using} instead for ${uses.toLowerCase()}.`,
+      fix,
+    }
   if (status.fellBack)
     return {
       area: 'Summary model',

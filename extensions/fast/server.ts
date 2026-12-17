@@ -9,19 +9,20 @@ import {
   hook,
   ProviderDoc,
 } from '@earendil-works/pi-durable'
-import type { JsonObject } from '@earendil-works/pi-durable'
 import { discoverAgents, previewModel } from '@ultimate/lib/agents.ts'
 import { Profile } from '@ultimate/ext/subagents/api.ts'
-import { readSettings, updateSettings, userSettingsPath } from '@ultimate/lib/settings.ts'
+import {
+  readLayeredSetting,
+  updateSettings,
+  userSettingsPath,
+} from '@ultimate/lib/settings.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { implementAction } from '@ultimate/lib/actions.ts'
 import { SetAction, StatusAction } from './refs.ts'
 
 type Overlay = Parameters<ExtensionHost['modelRuntime']['registerProvider']>[1]
 type Stream = NonNullable<Overlay['streamSimple']>
-type FastHost = Pick<ExtensionHost, 'userHome' | 'projectSettings' | 'notice'>
-
-const reported = new Set<string>()
+type FastHost = Pick<ExtensionHost, 'userHome' | 'projectSettings' | 'notice' | 'resource'>
 
 /** The providers whose Responses payload takes `service_tier`: the ChatGPT/Codex login and the OpenAI API. */
 export const FAST_PROVIDERS = ['openai-codex', 'openai'] as const
@@ -31,15 +32,18 @@ const fastProvider = (model: string) =>
 
 const userFile = (host: Pick<ExtensionHost, 'userHome'>) => userSettingsPath(host.userHome)
 
-/** The raw `fastModels` value: the project's settings, else the user's. */
-async function fastSetting(host: Pick<FastHost, 'userHome' | 'projectSettings'>) {
-  // Invalid settings JSON is reported where settings load; here it counts as unset.
-  const user: JsonObject = await readSettings(userFile(host)).catch(() => ({}))
-  const project = await host.projectSettings()
-  return Object.hasOwn(project, 'fastModels')
-    ? { value: project.fastModels, project: true }
-    : { value: user.fastModels, project: false }
-}
+const readFastModels = (host: FastHost) =>
+  readLayeredSetting<string[]>(host, 'fastModels', {
+    read: (settings) =>
+      Object.hasOwn(settings, 'fastModels') ? settings.fastModels : undefined,
+    parse: (raw) =>
+      Array.isArray(raw) && raw.every((entry) => typeof entry === 'string' && fastProvider(entry))
+        ? { ok: true, value: raw }
+        : {
+            ok: false,
+            reason: 'expected ["openai-codex/<id>" or "openai/<id>", …]',
+          },
+  })
 
 /**
  * The models `fastModels` names, read at each request so a change applies to the next one; in a preview, also the
@@ -54,23 +58,16 @@ export async function fastModels(host: FastHost): Promise<Set<string>> {
 }
 
 async function listedModels(host: FastHost): Promise<Set<string>> {
-  const { value } = await fastSetting(host)
-  if (value === undefined) return new Set()
-  const valid =
-    Array.isArray(value) && value.every((entry) => typeof entry === 'string' && fastProvider(entry))
-  if (valid) return new Set(value as string[])
-  const message = `Invalid fastModels ${JSON.stringify(value)}: expected ["openai-codex/<id>" or "openai/<id>", …]; fast mode is off`
-  if (!reported.has(message)) {
-    reported.add(message)
-    host.notice(message)
-  }
-  return new Set()
+  return new Set((await readFastModels(host)).value ?? [])
 }
 
-const status = async (host: FastHost) => ({
-  models: [...(await fastModels(host))],
-  project: (await fastSetting(host)).project,
-})
+const status = async (host: FastHost) => {
+  const setting = await readFastModels(host)
+  return {
+    models: [...(await fastModels(host))],
+    project: setting.source === 'project' && setting.value !== undefined,
+  }
+}
 
 export const actions = {
   /** `{ models, project }`: the fast models, and whether the project's settings decide them. */
@@ -85,7 +82,8 @@ export const actions = {
     const { model, on } = args && typeof args === 'object' && !Array.isArray(args) ? args : {}
     if (typeof model !== 'string' || !fastProvider(model) || typeof on !== 'boolean')
       throw new Error('Expected { model: "openai-codex/<id>" or "openai/<id>", on: boolean }')
-    if ((await fastSetting(host)).project)
+    const setting = await readFastModels(host)
+    if (setting.source === 'project' && setting.value !== undefined)
       throw new Error('Fast models are set by project settings; edit that file to change them')
     await updateSettings(userFile(host), (settings) => {
       const listed = new Set(
