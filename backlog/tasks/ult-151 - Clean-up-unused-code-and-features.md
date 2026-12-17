@@ -4,7 +4,7 @@ title: Clean up unused code and features
 status: To refine
 assignee: []
 created_date: '2026-12-17T17:39:17Z'
-updated_date: '2026-12-17T20:44:03Z'
+updated_date: '2026-12-17T20:51:12Z'
 labels:
   - cleanup
 dependencies: []
@@ -89,4 +89,10 @@ Decision for finding 21 (`ogl`): record the removal of `ogl` from the root `pack
 Decision for finding 22 (`undici` in `claude-code`): covered by the `claude-code` extension removal. The extension's `package.json` and lockfile entry are deleted with the extension; the root `undici` dependency stays.
 
 Decision for finding 23 (`ultimate-project-git-support` in `coding-workflow`): record the removal of the stale dependency line from `extensions/coding-workflow/package.json` and its lockfile entry for later implementation. The `ultimate-project-git-support` package stays because `workspaces` still uses it.
+
+Finding 25 (`unused exports and exported types`) result from the two read-only subagent audits:
+- Delete entirely (unused anywhere): `extensions/automations/schedule.ts: describeNext`; `extensions/sidebar/section.tsx: More`; `extensions/subagents/parts.tsx: Heading`; `test/helpers.ts: coordinatorStub`; `web/src/sdk/registry.ts: Registry`; `web/src/sdk/ui-state.ts: UiState`.
+- Keep as a false positive: `test/fake-channel.ts: fakeChannel` (tests import generated facet source through a string knip cannot see).
+- Drop the `export` keyword only for every other listed symbol: each is used inside its own file and never imported elsewhere. `web/src/components/ui/button.tsx: buttonVariants` may keep its export as a shadcn convention.
+No public extension contract or dynamic entry was in the batch. The classification used word-match greps over `/repo/src`, not a type-aware lookup; verify any re-export or namespace use during implementation.
 <!-- SECTION:NOTES:END -->
