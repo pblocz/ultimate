@@ -1,10 +1,10 @@
 ---
 id: ULT-148
 title: Upgrade Pi Durable to 1.9.0, a version more than seven days old
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-17T11:44:52Z'
-updated_date: '2026-12-17T14:59:58Z'
+updated_date: '2026-12-17T15:06:49Z'
 labels:
   - dependencies
   - pi
@@ -34,22 +34,22 @@ Related record: ULT-68 "Upgrade Pi Durable to the newest version" is open in `To
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Every `@earendil-works` package dependency in the manifests names 1.9.0. Check: `grep -rn '"@earendil-works/\(chord\|pi-ai\|pi-codemode\|pi-coding-agent\|pi-durable\|pi-mcp\|pi-schema\)":' package.json extensions/claude-code/package.json` prints 1.9.0 on every line and no 1.7.0.
-- [ ] #2 The lock file resolves the Pi packages at 1.9.0 and a frozen install applies both `@1.9.0` patches. Check: `CI=true pnpm install --frozen-lockfile` exits 0, and `CI=true pnpm list --depth 0` lists the seven packages at 1.9.0 and `@earendil-works/pi-claude-code@0.1.0`.
-- [ ] #3 Both versioned patches are renamed to `@1.9.0` and no `@1.7.0` patch remains. Check: `ls patches` lists `@earendil-works__chord@1.9.0.patch`, `@earendil-works__pi-durable@1.9.0.patch` and `@earendil-works__pi-claude-code@0.1.0.patch`, and no `@1.7.0.patch`.
-- [ ] #4 The chord patch keeps numeric SGR colours in output. Check: `test/ansi-output.test.ts` passes on the 1.9.0 install with the regenerated patch, and fails on a scratch 1.9.0 install without the chord patch.
-- [ ] #5 The pi-durable patch keeps transactional input placement and the input provenance marker. Check: `test/pi-durable-input.test.ts` and the test `projects arbitrary typed inputs, ignores user-role writes, and preserves activity across heads and reopen` in `extensions/conversations/test/conversations.test.ts` pass with the regenerated patch, and fail on a scratch 1.9.0 install without those patch hunks.
-- [ ] #6 The pi-durable patch keeps the compaction summary output limit. Check: `test/compaction-summary.test.ts` passes with the regenerated patch, and fails on a scratch 1.9.0 install without that patch hunk.
-- [ ] #7 The pi-durable patch keeps `Harness.hold()` and `Harness.release()` for pause. Check: `extensions/pause/test/pause.test.ts` passes with the regenerated patch, and fails on a scratch 1.9.0 install without that patch hunk.
-- [ ] #8 The pi-durable patch keeps the `NodeExecutionEnv` `spawn` option. Check: one new fast test in `test/` passes a fake `spawn` function to `new NodeExecutionEnv({ cwd, spawn })`, runs a command, and asserts that the fake function started it; the test passes with the regenerated patch and fails on a scratch 1.9.0 install without that patch hunk.
-- [ ] #9 Every `Pi upstream:` marker for the moved packages names 1.9.0, and the marker check passes. Check: `node scripts/pi-upstream.ts` prints its checkmark line and exits 0, and `grep -rn 'Pi upstream: @earendil-works/\(pi-durable\|pi-ai\|pi-coding-agent\|chord\|pi-codemode\|pi-mcp\|pi-schema\)@1\.7\.0' --exclude-dir=node_modules --exclude-dir=backlog .` prints nothing.
-- [ ] #10 The upstream comparison is recorded. Check: read the Upstream comparison section in the task notes; it covers every file in `patches/` and every entry under "Borrowed from Pi" in `docs/pi-upstream.md`, names the upstream change between `v1.7.0` and `v1.9.0`, and gives each one's result: kept, regenerated, dropped because 1.9.0 ships it, or a new patch with the behavior it fixes.
-- [ ] #11 `docs/pi-upstream.md` names the 1.9.0 patches and holds a `Pi Durable 1.9.0 storage check` section with the recorded result. Check: read the file; the patch names read `@1.9.0`, no `@1.7.0.patch` name remains, and the section states the schema moves from version 2 to 3, `PRAGMA quick_check` returns `ok` at each stage, the state comparisons match, and rollback restores the pre-upgrade backup because 1.7.0 refuses schema version 3.
-- [ ] #12 A database written by patched 1.7.0 opens under patched 1.9.0 with its state intact. Check: run the procedure in the `Pi Durable 1.9.0 storage check` section with a scratch install of patched 1.7.0, the patched 1.9.0 harness, a faux model and a disposable SQLite database: complete a turn, set a Telegram chat binding and a polling offset, close with an input placed but not run, open under 1.9.0, compare the entries and Telegram state, complete the pending input once, advance the polling offset, and close; `PRAGMA quick_check` returns `ok` at each stage and the schema moves to version 3. Open a copy of the upgraded database under patched 1.7.0 and record the refusal text. Record the commands and results in the task notes.
-- [ ] #13 `.ultimate/skills/measure-switch/copy-paused.ts` finds the `pause.state` document in a schema-version-3 database and pauses the copy. Check: run the script on a scratch copy of a 1.9.0 database that holds a `pause.state` document; it exits 0, the copy holds one new delta revision in `document_revisions` with `next_seq` advanced by one, and opening the copy under 1.9.0 reads `pause.state` with `paused: true`.
-- [ ] #14 `pnpm check` exits 0 on the new packages. Check: run `pnpm check`; it exits 0. The branch runs the whole-repository check because the new package types are imported across `extensions/`, `lib/`, `server/`, `shared/`, `web/` and `test/`, and a file-level check misses a caller that the upgrade breaks.
-- [ ] #15 The fast suite passes on the new packages. Check: run the fast-suite command from the active workspace lander settings in `/workspace/.ultimate/settings.json`; it exits 0. The branch needs the full fast suite because the upgrade changes shared Harness behavior that tests across the repository exercise; use the worker and hook limits from that command so the host does not time out.
-- [ ] #16 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 Every `@earendil-works` package dependency in the manifests names 1.9.0. Check: `grep -rn '"@earendil-works/\(chord\|pi-ai\|pi-codemode\|pi-coding-agent\|pi-durable\|pi-mcp\|pi-schema\)":' package.json extensions/claude-code/package.json` prints 1.9.0 on every line and no 1.7.0.
+- [x] #2 The lock file resolves the Pi packages at 1.9.0 and a frozen install applies both `@1.9.0` patches. Check: `CI=true pnpm install --frozen-lockfile` exits 0, and `CI=true pnpm list --depth 0` lists the seven packages at 1.9.0 and `@earendil-works/pi-claude-code@0.1.0`.
+- [x] #3 Both versioned patches are renamed to `@1.9.0` and no `@1.7.0` patch remains. Check: `ls patches` lists `@earendil-works__chord@1.9.0.patch`, `@earendil-works__pi-durable@1.9.0.patch` and `@earendil-works__pi-claude-code@0.1.0.patch`, and no `@1.7.0.patch`.
+- [x] #4 The chord patch keeps numeric SGR colours in output. Check: `test/ansi-output.test.ts` passes on the 1.9.0 install with the regenerated patch, and fails on a scratch 1.9.0 install without the chord patch.
+- [x] #5 The pi-durable patch keeps transactional input placement and the input provenance marker. Check: `test/pi-durable-input.test.ts` and the test `projects arbitrary typed inputs, ignores user-role writes, and preserves activity across heads and reopen` in `extensions/conversations/test/conversations.test.ts` pass with the regenerated patch, and fail on a scratch 1.9.0 install without those patch hunks.
+- [x] #6 The pi-durable patch keeps the compaction summary output limit. Check: `test/compaction-summary.test.ts` passes with the regenerated patch, and fails on a scratch 1.9.0 install without that patch hunk.
+- [x] #7 The pi-durable patch keeps `Harness.hold()` and `Harness.release()` for pause. Check: `extensions/pause/test/pause.test.ts` passes with the regenerated patch, and fails on a scratch 1.9.0 install without that patch hunk.
+- [x] #8 The pi-durable patch keeps the `NodeExecutionEnv` `spawn` option. Check: one new fast test in `test/` passes a fake `spawn` function to `new NodeExecutionEnv({ cwd, spawn })`, runs a command, and asserts that the fake function started it; the test passes with the regenerated patch and fails on a scratch 1.9.0 install without that patch hunk.
+- [x] #9 Every `Pi upstream:` marker for the moved packages names 1.9.0, and the marker check passes. Check: `node scripts/pi-upstream.ts` prints its checkmark line and exits 0, and `grep -rn 'Pi upstream: @earendil-works/\(pi-durable\|pi-ai\|pi-coding-agent\|chord\|pi-codemode\|pi-mcp\|pi-schema\)@1\.7\.0' --exclude-dir=node_modules --exclude-dir=backlog .` prints nothing.
+- [x] #10 The upstream comparison is recorded. Check: read the Upstream comparison section in the task notes; it covers every file in `patches/` and every entry under "Borrowed from Pi" in `docs/pi-upstream.md`, names the upstream change between `v1.7.0` and `v1.9.0`, and gives each one's result: kept, regenerated, dropped because 1.9.0 ships it, or a new patch with the behavior it fixes.
+- [x] #11 `docs/pi-upstream.md` names the 1.9.0 patches and holds a `Pi Durable 1.9.0 storage check` section with the recorded result. Check: read the file; the patch names read `@1.9.0`, no `@1.7.0.patch` name remains, and the section states the schema moves from version 2 to 3, `PRAGMA quick_check` returns `ok` at each stage, the state comparisons match, and rollback restores the pre-upgrade backup because 1.7.0 refuses schema version 3.
+- [x] #12 A database written by patched 1.7.0 opens under patched 1.9.0 with its state intact. Check: run the procedure in the `Pi Durable 1.9.0 storage check` section with a scratch install of patched 1.7.0, the patched 1.9.0 harness, a faux model and a disposable SQLite database: complete a turn, set a Telegram chat binding and a polling offset, close with an input placed but not run, open under 1.9.0, compare the entries and Telegram state, complete the pending input once, advance the polling offset, and close; `PRAGMA quick_check` returns `ok` at each stage and the schema moves to version 3. Open a copy of the upgraded database under patched 1.7.0 and record the refusal text. Record the commands and results in the task notes.
+- [x] #13 `.ultimate/skills/measure-switch/copy-paused.ts` finds the `pause.state` document in a schema-version-3 database and pauses the copy. Check: run the script on a scratch copy of a 1.9.0 database that holds a `pause.state` document; it exits 0, the copy holds one new delta revision in `document_revisions` with `next_seq` advanced by one, and opening the copy under 1.9.0 reads `pause.state` with `paused: true`.
+- [x] #14 `pnpm check` exits 0 on the new packages. Check: run `pnpm check`; it exits 0. The branch runs the whole-repository check because the new package types are imported across `extensions/`, `lib/`, `server/`, `shared/`, `web/` and `test/`, and a file-level check misses a caller that the upgrade breaks.
+- [x] #15 The fast suite passes on the new packages. Check: run the fast-suite command from the active workspace lander settings in `/workspace/.ultimate/settings.json`; it exits 0. The branch needs the full fast suite because the upgrade changes shared Harness behavior that tests across the repository exercise; use the worker and hook limits from that command so the host does not time out.
+- [x] #16 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -326,3 +326,11 @@ Landing audit #279500 checked 83bc55f: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 65fd3d510dccf5a0e3bc69454250d292c4497996 on ulti-agent-main (#24069), 2 commits.
+
+The branch moves every @earendil-works package pin from 1.7.0 to 1.9.0, renames both versioned patches to @1.9.0, regenerates the pi-durable spawn hunk for the new env transport, and keeps the chord patch unchanged. It updates the Pi upstream markers and docs/pi-upstream.md, records the 1.9.0 storage check and the copy-paused check, and drops the remove-all fold in extensions/context/breakdown.ts because 1.9.0 no longer sends that shape. The notes record pnpm check, the full fast suite (357 files, 2401 tests), the frozen install and the targeted failing runs on an unpatched 1.9.0 install. The change is not landed or pushed yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
