@@ -4,7 +4,7 @@ title: Add a direct way to see and switch projects on a phone
 status: In progress
 assignee: []
 created_date: '2026-12-17T17:27:32Z'
-updated_date: '2026-12-17T18:44:00Z'
+updated_date: '2026-12-17T19:11:19Z'
 labels:
   - ui
   - phone
@@ -164,4 +164,25 @@ Refinement review (refinement-review subagent) of draft 1, shown with the approv
 - Port on the current row: Fixed. Every row shows its port (this tab · :4748).
 - Menu header: Fixed. Approach keeps the header above both columns.
 - Files list named tests, duplicated sizes, extra clause in criterion 8: Fixed. Files lists extensions/projects/ only; sizes live in Approach and criterion 10 only; the extra clause was removed.
+
+Implementation in #283892, commit 3d4dfd272.
+
+Changes: `web/src/app/views.tsx` makes the phone Views menu a wide two-column panel: header above both columns, Views as a two-column grid of 44 px tiles (`w-[188px]`, gap 2 px), and the `views.menu` slot in a 172 px column with `border-l` and `empty:hidden`, clamped by `max-w-[calc(100vw-16px)]` with `w-fit`, `sideOffset={8}`, `leading-[1.5]` and `w-0 min-w-full` on the header so a long project label never widens the menu. `web/src/sdk/types.ts` adds `views.menu`. `extensions/projects/menu.tsx` adds `ProjectsColumn` (registered as `'views.menu'` in `web.tsx`) with the 4 s poll while visible, error text, rows with swatch/name/port/state, links with `openOnPlainClick`, current non-link row, 176 px scroll region (`max-h-44`), and Go to project… opening `projects.picker`. `rail.tsx` exports `waitingRing` and `usePageVisible` for reuse. Docs updated: `docs/extensions/slots.md`, `docs/extensions/surfaces.md`, `extensions/projects/README.md`.
+
+Evidence:
+1. `test/web/views.test.ts` > "shows the surfaces as a two-column grid of 44 px tiles in order, marking the shown one": asserts `grid-cols-2`, three surface order, `h-11` on each tile, active classes and `aria-current=page` on shown, icon classes, and `showSurface` call. Pass after change; fails on base (no grid, no aria-current layout).
+2. `test/web/views.test.ts` > "renders the views.menu slot in an empty-hidden column beside the grid only while open": slot content after grid inside `empty:hidden` column; null item leaves `empty:hidden` column empty; closed menu renders no slot item or grid. Pass after change; fails on base (no grid/slot).
+3. `extensions/projects/test/web/menu.test.ts` > "shows one row per project ...": four projects in list order, sidebar colour swatch, row and swatch classes, current brand/aria-current/this tab, waiting ring and amber count, working glow with its colour, ports on every row, section label class. Pass after change; base cannot load `menu.tsx`.
+4. Same file > "renders nothing with zero or one project, and both rows with two": pass after change.
+5. Same file > "links other projects with the target rule and leaves the current one unlinked": loopback and host-name hrefs, current row has no anchor, plain click sets `opening()`. Pass after change.
+6. Same file > "opens the picker from the Go to project row": selecting the row opens `projects.picker`. Pass after change.
+7. Same file > "reads the list every 4 s only while the page is visible": `every: 4_000`, `on: true` visible; `every: undefined`, `on: false` hidden. Pass after change.
+8. Same file > "renders nothing until the first answer, and the failure text when the first read fails": loading/no answer gives empty markup; failed first read gives `Could not read the projects.`. Pass after change.
+9. Same file > "scrolls the rows at most 176 px high and keeps the Go row outside": 12 rows in `max-h-44 overflow-y-auto` container, Go row outside. Pass after change.
+10. Preview at http://127.0.0.1:4899 in calibrated Chromium, 390 x 844, dark theme, project named workspace, `projects.list` response routed with 3 projects (workspace current, ulti-agent waiting, website working) and 1 project. Wide: x=8, y=551, 374 x 241, bottom 52 px above viewport; tiles 44 px, rows 44 px, Go row 40 px; one project: 198 x 205, bottom 52 px. Matches `phone-projects-wide-mock.png` and `phone-projects-one-mock.png`. Tapping Go to project… closed the menu (`[role=menu]` gone) and opened the picker dialog (`Go to project`, search input placeholder `Go to project…`). Console errors: 0. Screenshots saved outside the checkout: `/tmp/playwright-cli/c283892-wide-final.png`, `/tmp/playwright-cli/c283892-one-final.png`.
+11. Documents read and updated: `docs/extensions/slots.md` (row + mounts only while open, no width while empty, inside menu content), `docs/extensions/surfaces.md` (two-column phone menu with `views.menu` column), `extensions/projects/README.md` (phone column rows, scroll cap, links, picker row, 4 s poll while open and visible, loading/error).
+12. Regression: `pnpm test --run extensions/projects/test/web/rail.test.ts extensions/projects/test/web/picker.test.ts test/web/views-mark.test.ts` passes on base 203bd9cd6 and after the change (3 files, 23 tests).
+13. Code review pending.
+
+Checks: `pnpm exec vp lint` and `pnpm exec vp check --no-fmt` on the changed files pass; `pnpm test --run extensions/projects/ test/web/views.test.ts test/web/views-mark.test.ts` passes (7 files, 43 tests). Base revision failing run: new views tests fail (no grid/aria-current, no grid/slot), menu tests cannot load `projects/menu.tsx`. Mutation on changed line ranges (menu.tsx:1-138, rail.tsx:13-13 and 79-79, web.tsx:2-2 and 9-9, views.tsx:18-18,152-158,169-198, types.ts:29-29) with views, menu, rail, picker tests: 90 killed, 0 survived, 0 no coverage, 1 ignored static mutant (menu.tsx:16 StringLiteral) covered by the section label assertion in menu.test.ts "shows one row per project".
 <!-- SECTION:NOTES:END -->
