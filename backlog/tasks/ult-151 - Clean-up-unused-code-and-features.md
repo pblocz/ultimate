@@ -4,7 +4,7 @@ title: Clean up unused code and features
 status: To refine
 assignee: []
 created_date: '2026-12-17T17:39:17Z'
-updated_date: '2026-12-17T18:16:14Z'
+updated_date: '2026-12-17T18:03:26Z'
 labels:
   - cleanup
 dependencies: []
@@ -46,6 +46,4 @@ Decision for finding 5 (`status`): keep the `status` extension for now. It is id
 Decision for finding 6 (`attachments`): keep the `attachments` extension for now. It stays the non-image upload path for the composer.
 
 Decision for finding 7 (`activity`): keep the `activity` extension and the `page` action for its Load older button.
-
-Decision and implementation for finding 8 (`browser`): remove the browser extension code and keep only the `drive-browser` skill inside it. Moved `SKILL.md`, `assets/cli.config.json` and `assets/driven.js` from `/repo/data/shared/skills/drive-browser` to `src/extensions/browser/skills/drive-browser/`. Moved `browserBinary` and `playwrightChromiums` to `src/lib/chromium.ts`. Deleted `server.ts`, `web.tsx`, `test/`, and updated the e2e imports, the measure-switch skill, docs and README. Updated `/repo/data/shared/startup/70-install-playwright-cli.sh` to link the config from the installed extension and removed `browser` from `extensions.disable` in the user settings. Source commit: `d7726ac48`; outer commits: `dfeeb748`, `b190f7ab`. Verified: `vp check`, `pnpm deps`, `pi-upstream.ts`, targeted vitest suites, and the live host lists `browser` with no facets and `drive-browser` as an extension skill.
 <!-- SECTION:NOTES:END -->
