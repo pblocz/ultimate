@@ -4,7 +4,7 @@ title: Read a user setting that the project overrides through one shared helper
 status: In progress
 assignee: []
 created_date: '2026-12-17T00:34:05Z'
-updated_date: '2026-12-17T02:46:13Z'
+updated_date: '2026-12-17T02:58:38Z'
 labels:
   - settings
   - refactor
@@ -212,6 +212,11 @@ Decisions: none
 Review follow-up, #272969, range 308c80804..06559cae3: APPROVED
 - Test-only commit 06559cae3 adds host.resource stubs to the remaining SummaryHost fixtures (conversations-summary.test.ts, conversations-usage.test.ts, test/e2e/summary-routing.test.ts) after the full lander type check failed. No source change; no new finding; earlier P3 findings unchanged.
 - Verified: pnpm exec vp check --no-fmt over the repo passed; conversations-summary.test.ts 45 passed, conversations-usage.test.ts 4 passed; vp fmt --check on changed files passed. Reviewer 272969 covers 4ccab7145..06559cae3.
+Decisions: none
+
+Review follow-up, #272969, range 06559cae3..f64cdffc0: APPROVED
+- Test-only commit f64cdffc0 changes the memory no-summary-model fixture from an invalid summaryModel to the valid unavailable model `unavailable/test`, because decision 5 and criterion 10 make an invalid summaryModel fall back to the default family model. No production change; no new finding; earlier P3 findings unchanged.
+- Verified: pnpm test extensions/memory/test/memory.test.ts 14 passed; vp fmt --check and vp check --no-fmt on the file passed. Reviewer 272969 covers 4ccab7145..f64cdffc0.
 Decisions: none
 <!-- SECTION:NOTES:END -->
 
