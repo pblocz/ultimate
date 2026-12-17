@@ -6,7 +6,7 @@ title: >-
 status: In progress
 assignee: []
 created_date: '2026-12-17T01:27:43Z'
-updated_date: '2026-12-17T12:07:11Z'
+updated_date: '2026-12-17T12:09:08Z'
 labels:
   - ledger
   - workflow
@@ -142,4 +142,16 @@ Rejected: keeping the supercoordinator as the implementation branch's starter as
 Refinement review report shown with the approved draft: Independent review skipped. The change is small: documentation text in one extension, and the behavior is settled by the user's decisions. The earlier review covered the withdrawn code draft; its findings about the coordinator definition, the folder default, the architecture page and the fast tests no longer apply.
 
 Documentation check: The behavior, including the folder choice, is documented in the `refine-task` skill and the Backlog README, each in the Files list with a criterion. The folder names and the repository rule stay in the project instructions. The change adds no code, so no design or architecture page becomes false.
+
+Implementation evidence, #274705, commit 7f8f6607b3e1c742f4d2809f4128566dd1904413:
+- Criterion 1 (fourth option on the approval card): extensions/backlog/skills/refine-task/SKILL.md Step 7 lists four options, Approve, Approve and implement here, Approve and request implementation, and Change. The new option states that it records the plan, criteria and review report, moves the task to To implement, starts an implementation branch for the task when this branch can, and asks this branch's starter to start it when this branch cannot.
+- Criterion 2 (To implement write): SKILL.md Step 8 and references/ledger-write.md both state that for Approve and request implementation the skill writes the plan, criteria and notes with status To implement, as Approve does. ledger-write.md lists the option in its status bullet.
+- Criterion 3 (folder choice): SKILL.md Step 8 and references/ledger-write.md both state the choice from the task's Files list and the project's instructions (the folder whose repository holds the files the task changes, or the folder that contains them when the work spans repositories), passing it as path to the branch tool and naming the chosen folder in the request to the starter.
+- Criterion 4 (start or request to starter): SKILL.md Step 8 and references/ledger-write.md both state that the skill starts the implementation branch with the branch tool when it is offered, with the prompt 'Start work on ledger task ULT-n.' and settings {task: 'ULT-n'}, reports the new branch and concludes. When the branch tool is not offered or the call fails, the skill concludes with a message to its starter that asks it to start the implementation branch with the branch tool, settings {task: 'ULT-n'} and the chosen folder, names the task ID, and does not retry.
+- Criterion 5 (Backlog README): the 'Refining an idea into a task' section of extensions/backlog/README.md states the option, the To implement write, the folder choice, and both paths, the branch tool start with settings {task} and the chosen folder, and the request to the starter otherwise.
+
+Checks: documentation only. The diff changes 3 files with 8 insertions and 2 deletions. No test asserts the skill text (searching test/, extensions/ and docs/ for refine-task finds only unrelated uses). Targeted code check and tests: not run, no source file changed.
+Mutation: not run, no source file changed.
+Review: not run, the branch changes no source file.
+Divergence: None.
 <!-- SECTION:NOTES:END -->
