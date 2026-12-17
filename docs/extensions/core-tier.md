@@ -49,7 +49,8 @@ conversations, `lineage.branch-work` from lineage, `messages.workflow` and `mess
 `subagents.workflow` and `subagents.child-operations` from subagents), web points (`conversations.phase`,
 `conversations.under-row`, `conversations.listed`, `messages.answers`, `memory.header`, `lineage.branch-row`,
 `workspaces.review`, `subagents.child-badge`, `subagents.child-result`, `subagents.child-isolated`,
-`messages.agent-name`, `extensions.extension-details`, `coding-tools.file-preview`, `sidebar.layout`), or durable events
+`messages.agent-name`, `extensions.extension-details`, `coding-tools.file-preview`, `last-user.input-summary`,
+`sidebar.layout`), or durable events
 (`workspaces.landed`, `models.login-changed`). Optional extensions plug into the
 core the same way: questions, `lineage`, `workspaces` and `supercoordinator` provide points and react to events; the core never imports them. A
 web point is `definePoint` in the owner's `ui.tsx`, rendered with `<Provided>` and filled by `provides` in another

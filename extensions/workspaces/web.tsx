@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ChevronRightIcon, GitMergeIcon } from 'lucide-react'
+import { CheckIcon, ChevronRightIcon, GitMergeIcon, TriangleAlertIcon, XIcon } from 'lucide-react'
 import { MentionText } from '@/components/ai/message'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import {
@@ -19,10 +19,13 @@ import { useLandingMark } from './landing-mark.tsx'
 import { landerName } from './lander-name.ts'
 import { useWorkspaceIndex } from './data.tsx'
 import { CommitCount, LandedAt, LandingCard, useGithubRepo } from './landing.tsx'
-import { LanderLogEntry, LanderReport, WorkspaceCall } from './log.tsx'
+import { headline, LanderLogEntry, LanderReport, toneOf, WorkspaceCall } from './log.tsx'
 import { compareUrl } from '@ultimate/lib/compare.ts'
 import { AgentName } from '@ultimate/ext/messages/ui.tsx'
 import { ChildBadge, ChildIsolated, ChildResult } from '@ultimate/ext/subagents/ui.tsx'
+import { InputSummary } from '@ultimate/ext/last-user/ui.tsx'
+import type { InputLine } from '@ultimate/ext/last-user/ui.tsx'
+import type { WorkspaceIndex } from './types.ts'
 import { IsolateBadge, IsolatedIcon, Landed } from './child.tsx'
 import { ConversationsListed } from '@ultimate/ext/conversations/ui.tsx'
 import { LanderSidebar, useLanderListed } from './sidebar.tsx'
@@ -172,6 +175,45 @@ function useChildResult({ action, output }: { action: string; output: string }) 
   return action === 'land' || action === 'discard' ? <Landed output={output} /> : undefined
 }
 
+const landerTones = {
+  landed: {
+    fill: 'bg-success/[0.07]',
+    edge: 'border-success/25',
+    tone: 'text-success',
+    Icon: CheckIcon,
+  },
+  pushFailed: {
+    fill: 'bg-warning/[0.07]',
+    edge: 'border-warning/25',
+    tone: 'text-warning',
+    Icon: TriangleAlertIcon,
+  },
+  failed: {
+    fill: 'bg-error/[0.07]',
+    edge: 'border-error/25',
+    tone: 'text-error',
+    Icon: XIcon,
+  },
+} as const
+
+/** The strip row of a lander report: its outcome tone, icon, label and headline. */
+function landerInput(entry: EntryRecord): InputLine | undefined {
+  if (entry.kind !== 'workspaces.lander-report') return undefined
+  const { outcome } = entry.data as {
+    id: string
+    outcome: WorkspaceIndex['results'][string]
+  }
+  const { fill, edge, tone, Icon } = landerTones[toneOf(outcome)]
+  return {
+    label: 'lander',
+    text: headline(outcome, outcome.target),
+    fill,
+    edge,
+    tone,
+    icon: <Icon aria-hidden="true" className={cn('size-3.5 shrink-0', tone)} />,
+  }
+}
+
 export default defineWebExtension({
   composer: LanderComposer,
   slots: {
@@ -186,6 +228,7 @@ export default defineWebExtension({
     provide(LandingMark, useLandingMark),
     provide(BranchRow, useBranchRow),
     provide(ConversationsListed, useLanderListed),
+    provide(InputSummary, landerInput),
   ],
   tools: { workspace: WorkspaceCall },
   entries: {
