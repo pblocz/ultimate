@@ -4,7 +4,7 @@ title: Show live output of a running script automation in the Automations panel
 status: In progress
 assignee: []
 created_date: '2026-12-14T19:05:40Z'
-updated_date: '2026-12-17T04:27:28Z'
+updated_date: '2026-12-17T04:28:41Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -187,3 +187,30 @@ Review, #273791, range 639be44db..d63c69899: APPROVED
 Decisions: none
 Criterion 14: met by Review, #273791, range 639be44db..d63c69899: APPROVED.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-17T04:28:41Z
+
+---
+
+Landing audit #273894 checked d63c698: passed.
+- Criterion 1: met. `extensions/automations/test/web/automations-panel.test.ts` has `shows the live tail of a running script run and hides an empty Output block`, which checks no Output summary with an empty read and an open details block with the lines. The notes record the base run failed this test.
+- Criterion 2: met. `reads the live tail each second while open and running, and stops while folded or ended` asserts `enabled: true, every: 1000` while open and running, `enabled: false` while folded and after the end, enabled again after unfold, and the block closed after the end unless toggled.
+- Criterion 3: met. `keeps a finished script run output inside a closed Output block` asserts the done run's output inside closed details. The notes record this test passed unchanged on base 639be44db and after the change.
+- Criterion 4: met. `renders ANSI colour codes as colours in live and finished script output` covers a running and a finished run with `\u001b[32mgreen\u001b[39m` and asserts `green` with no `\u001b` in the markup. The notes record the base failure.
+- Criterion 5: met. `shows no Output block and enables no live read for a running conversation run` asserts no Output summary, no live text and no enabled read. The notes record it passed on base.
+- Criterion 6: met. `extensions/automations/test/output.test.ts` has `reads the current tail of a running log and sees lines added after it`, which reads with no exit file and finds the appended line in the second read.
+- Criterion 7: met. `bounds the read to the last 2000 lines and 256 KiB and keeps the last line` covers a 2001-line log and a log over 256 KiB, asserts 2000 lines and exactly 262144 bytes with the last line kept.
+- Criterion 8: met. `refuses an automation or run the ledger does not hold, including a path-like run id` rejects a missing automation, a missing run and `../x`, with a file at the traversal path that is never read.
+- Criterion 9: met. `marks the output read as polled and registers its server action` asserts `pollActions` equals `['list', 'kinds', 'output']` and `actions.output.ref` is the automations output action. `server.ts` adds `output` to `pollActions`.
+- Criterion 10: met. `keeps the tail of output.log when pause stops a live command or an adopted one` covers a live command and an adopted run, each settling failed with reason `stopped`, the output tail and no exit code.
+- Criterion 11: met. `keeps the tail of output.log when a command ends without an exit code` covers a live shell that ends without a code, a process gone at recovery and an adopted process that disappears, each settling failed with `NO_EXIT`, the tail and no exit code.
+- Criterion 12: met. The task notes link the built screenshots `../assets/ULT-129/live-output-built.png` and `live-output-built-phone.png`, both present in the ledger assets folder, and record the comparison with the approved mocks of the open Output block, ANSI colours and pulsing caret.
+- Criterion 13: met. The README diff states the live-tail rule in the UI section and the kept-tail rule for stopped and exit-less runs in the Commands section. A search finds no line that says a running script run has no output.
+- Criterion 14: met. `Review, #273791, range 639be44db..d63c69899: APPROVED` ends at the submitted tip. The three findings are P3, each with a `no change:` reason.
+
+---
+<!-- COMMENTS:END -->
