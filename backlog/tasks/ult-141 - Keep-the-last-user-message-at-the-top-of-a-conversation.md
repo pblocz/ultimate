@@ -1,10 +1,10 @@
 ---
 id: ULT-141
 title: Keep the last user message at the top of a conversation
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-16T13:09:07Z'
-updated_date: '2026-12-17T01:22:48Z'
+updated_date: '2026-12-17T01:32:31Z'
 labels: []
 milestone: m-6
 dependencies: []
