@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { TestProject } from 'vitest/node'
@@ -35,7 +35,9 @@ export default function sweep(project: TestProject) {
     }
   }
   // Tests that need immutable Ultimate sources populate this directory on first use across all workers.
-  const directory = mkdtempSync(join(tmpdir(), `${testTempPrefix}${process.pid}-`))
+  // macOS's TMPDIR is a symlink (/var -> /private/var), and Vite reports the resolved path: a plugin that compares it
+  // with the source root (test/extension-styles.test.ts) never matched the unresolved one.
+  const directory = realpathSync(mkdtempSync(join(tmpdir(), `${testTempPrefix}${process.pid}-`)))
   project.provide('sharedSourceDirectory', directory)
   return () => rmSync(directory, { recursive: true, force: true })
 }

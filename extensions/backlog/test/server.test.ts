@@ -325,6 +325,14 @@ const wrote = async (call: Promise<unknown>): Promise<WriteResult> => {
   return result as WriteResult
 }
 
+// Two names that differ only by case cannot exist on a file system that ignores case (the macOS default). The tests that
+// need both run only where the file system keeps case.
+const keepsCase = await (async () => {
+  const dir = await temp()
+  await writeFile(join(dir, 'a'), '')
+  return (await readdir(dir)).length === 1 && (await stat(join(dir, 'A')).then(() => false, () => true))
+})()
+
 describe('Backlog reads', () => {
   it('keeps the configured order and includes active and completed milestone progress', async () => {
     const { ctx } = await fixture('relative')
@@ -902,7 +910,7 @@ describe('Backlog attachments', () => {
     expect(text).toContain('Link: ../assets/work-1.2/board.png')
   })
 
-  it('takes the folder whose name matches the task ID ignoring case, not another folder or a file', async () => {
+  it.skipIf(!keepsCase)('takes the folder whose name matches the task ID ignoring case, not another folder or a file', async () => {
     const root = await repository()
     const dir = await ledgerIn(root)
     await mkdir(join(dir, 'assets', 'other-9'), { recursive: true })
@@ -1106,7 +1114,7 @@ describe('Backlog attachments', () => {
     expect(text).toContain('Link: ../assets/WORK-1.2/board.png')
   })
 
-  it('uses the real task folder beside a link with another case', async () => {
+  it.skipIf(!keepsCase)('uses the real task folder beside a link with another case', async () => {
     const outside = await temp()
     await writeFile(join(outside, 'keep.png'), 'Keep.\n')
     const root = await repository()
