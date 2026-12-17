@@ -7,7 +7,7 @@ import { fauxAssistantMessage } from '@earendil-works/pi-ai/providers/faux'
 import { chromium } from 'playwright-core'
 import type { CDPSession, Locator, Page } from 'playwright-core'
 import { afterEach, expect, it } from 'vitest'
-import { browserBinary } from '@ultimate/ext/browser/server.ts'
+import { browserBinary } from '@ultimate/lib/chromium.ts'
 import { prepareFauxServer, post, removeTemp, temp } from '@ultimate/test/helpers.ts'
 
 const run = promisify(execFile)

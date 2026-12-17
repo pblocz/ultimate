@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright-core'
 import { afterEach, expect, it } from 'vitest'
-import { browserBinary } from '@ultimate/ext/browser/server.ts'
+import { browserBinary } from '@ultimate/lib/chromium.ts'
 import { readSecret } from '@ultimate/lib/secrets.ts'
 import { fauxServer, removeTemp, temp } from '@ultimate/test/helpers.ts'
 

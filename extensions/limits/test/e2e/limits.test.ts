@@ -4,7 +4,7 @@ import type { AnyModel } from '@earendil-works/pi-ai'
 import { fauxAssistantMessage } from '@earendil-works/pi-ai/providers/faux'
 import { chromium } from 'playwright-core'
 import { afterEach, expect, it, vi } from 'vitest'
-import { browserBinary } from '@ultimate/ext/browser/server.ts'
+import { browserBinary } from '@ultimate/lib/chromium.ts'
 import { post, prepareFauxServer, removeTemp, temp, until } from '@ultimate/test/helpers.ts'
 
 const cleanup: (() => Promise<void>)[] = []
