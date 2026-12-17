@@ -4,6 +4,7 @@ title: Keep the last user message at the top of a conversation
 status: To refine
 assignee: []
 created_date: '2026-12-16T13:09:07Z'
+updated_date: '2026-12-17T01:10:48Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -24,3 +25,9 @@ The user's words: "Create a task to have last user message always at the top. Ot
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #267790. Decision (user, message 2638): the pinned last user message strip sits below the pinned prompt card (agent, definition and context) in top-level conversations. Proposed in the mock renders: a one-line strip with the label You, the message text cut with an ellipsis, and a jump arrow; it shows while the real message row is above the view, hides when the row is in view or the view is above it, jumps back to the message on a click, stacks with the existing pinned prompt card, and runs edge to edge on a phone.
+<!-- SECTION:NOTES:END -->
