@@ -1,10 +1,10 @@
 ---
 id: ULT-14
 title: Edit a task from the Backlog board
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-05T20:34:33Z'
-updated_date: '2026-12-17T16:50:42Z'
+updated_date: '2026-12-17T16:56:53Z'
 labels:
   - ui
   - ledger
@@ -26,22 +26,22 @@ The user's words: then another one for adding the ability to edit it.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The detail view header shows a Status choice in place of the read-only status chip, offering the ledger's statuses in the board's order with the task's current status chosen. Check: one fast test in `extensions/backlog/test/web/`: render a task in `To refine`; the Status select's options are the board's statuses in order and its value is `To refine`.
-- [ ] #2 Choosing another status writes the task's new status at once and refreshes the board. Check: one fast test in `extensions/backlog/test/web/`: change the Status choice to `Done`; the edit action receives the task and `Done`, the board read runs again, and the notice holds the write's commit subject.
-- [ ] #3 A failed status or milestone change shows the reason under the detail view header, and the choice shows the task's recorded value. Check: one fast test in `extensions/backlog/test/web/`: reject the edit action with `boom` once for the Status choice and once for the Milestone choice; each alert under the header reads `boom`, and each choice still reads the task's recorded value.
-- [ ] #4 The detail view meta line shows a Milestone choice that offers None first, then the board's milestones in order, each with its ID and title, with the task's current milestone chosen; a task whose milestone the ledger no longer lists shows that ID chosen. Check: one fast test in `extensions/backlog/test/web/`: render tasks with a listed milestone, with none, and with a milestone ID the board does not list; each choice's options and chosen value match.
-- [ ] #5 Choosing a milestone writes it, and choosing None clears the task's milestone; each refreshes the board and shows the commit subject notice. Check: one fast test in `extensions/backlog/test/web/`: choose `m-0`, then None; the first write sets `m-0`, the second clears the milestone, the board read runs after each, and the notice shows each subject.
-- [ ] #6 A board status write runs `backlog task edit <id> -s <status>` through the CLI, commits only the task's file, and records the subject `Ledger: edit <id> - status <status>`. Check: one fast test in `extensions/backlog/` with the scripted CLI: the action sends those arguments, the commit changes only the task's file, and the subject is `Ledger: edit WORK-2 - status Done`.
-- [ ] #7 Setting a task's milestone runs `backlog task edit <id> -m <milestone>`, commits only the task's file, and records the subject `Ledger: edit <id> - milestone`. Check: one fast test in `extensions/backlog/` with the scripted CLI: the action sends `task edit WORK-2 -m m-0`, the commit changes only the task's file, and the subject is `Ledger: edit WORK-2 - milestone`.
-- [ ] #8 Clearing a task's milestone runs `backlog task edit <id> --clear-milestone`, commits only the task's file, and records the subject `Ledger: edit <id> - milestone`. Check: one fast test in `extensions/backlog/` with the scripted CLI: the clear sends `--clear-milestone`, the commit changes only the task's file, and the subject is `Ledger: edit WORK-2 - milestone`.
-- [ ] #9 On the column layout, dragging a card and releasing it over another status column writes that column's status; the board refreshes and shows the commit subject notice. Check: one fast test in `extensions/backlog/test/web/`: start a drag on a card in `To refine`, move over `To implement` and release; the edit action receives `To implement`, the board read runs again, and the notice holds the commit subject.
-- [ ] #10 Releasing a dragged card on its own column or outside every column sends no write. Check: in the same fast test as criterion 9, after the drop that writes, release a dragged card on the source column and then outside every column; the edit action is not called again.
-- [ ] #11 A failed drag shows the reason in an error notice and starts no refresh. Check: one fast test in `extensions/backlog/test/web/`: reject the edit action with `boom`; the notice has level `error` and message `boom`, and the board read does not run again.
-- [ ] #12 Clicking a card still opens the task detail view. Check: the existing fast test in `extensions/backlog/test/web/board.test.ts` that opens a card and reaches the detail view (`shows the type chip in the task view header after the status…`) passes unchanged on the base revision and after the change.
-- [ ] #13 The Backlog README's "Writing from the board" section describes the Status and Milestone choices, the drag between columns, and the new edit action with its commit subjects, and its count of board actions matches the actions `refs.ts` exports. Check: read `extensions/backlog/README.md` next to `extensions/backlog/refs.ts`.
-- [ ] #14 The detail view matches the approved `detail-status-milestone-desktop.png` and `detail-status-milestone-phone.png`: the Status choice sits where the status chip was, the Milestone choice sits in the meta line, both are quiet chips with a chevron, and a failed change shows the reason in red under the header. Check: preview screenshots at desktop width and 390 px next to the approved images, approved by the user.
-- [ ] #15 While a card is dragged over another column, the board matches the approved `board-drag.png`: the source card fades in place, the column under the pointer takes the brand border and reads `Drop to move to <status>`, and the card under the pointer follows with a small tilt and a shadow; after the drop, the card sits in the new column and the task detail view stays closed. Check: preview screenshots taken during the drag and after the drop, next to the approved image, approved by the user.
-- [ ] #16 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 The detail view header shows a Status choice in place of the read-only status chip, offering the ledger's statuses in the board's order with the task's current status chosen. Check: one fast test in `extensions/backlog/test/web/`: render a task in `To refine`; the Status select's options are the board's statuses in order and its value is `To refine`.
+- [x] #2 Choosing another status writes the task's new status at once and refreshes the board. Check: one fast test in `extensions/backlog/test/web/`: change the Status choice to `Done`; the edit action receives the task and `Done`, the board read runs again, and the notice holds the write's commit subject.
+- [x] #3 A failed status or milestone change shows the reason under the detail view header, and the choice shows the task's recorded value. Check: one fast test in `extensions/backlog/test/web/`: reject the edit action with `boom` once for the Status choice and once for the Milestone choice; each alert under the header reads `boom`, and each choice still reads the task's recorded value.
+- [x] #4 The detail view meta line shows a Milestone choice that offers None first, then the board's milestones in order, each with its ID and title, with the task's current milestone chosen; a task whose milestone the ledger no longer lists shows that ID chosen. Check: one fast test in `extensions/backlog/test/web/`: render tasks with a listed milestone, with none, and with a milestone ID the board does not list; each choice's options and chosen value match.
+- [x] #5 Choosing a milestone writes it, and choosing None clears the task's milestone; each refreshes the board and shows the commit subject notice. Check: one fast test in `extensions/backlog/test/web/`: choose `m-0`, then None; the first write sets `m-0`, the second clears the milestone, the board read runs after each, and the notice shows each subject.
+- [x] #6 A board status write runs `backlog task edit <id> -s <status>` through the CLI, commits only the task's file, and records the subject `Ledger: edit <id> - status <status>`. Check: one fast test in `extensions/backlog/` with the scripted CLI: the action sends those arguments, the commit changes only the task's file, and the subject is `Ledger: edit WORK-2 - status Done`.
+- [x] #7 Setting a task's milestone runs `backlog task edit <id> -m <milestone>`, commits only the task's file, and records the subject `Ledger: edit <id> - milestone`. Check: one fast test in `extensions/backlog/` with the scripted CLI: the action sends `task edit WORK-2 -m m-0`, the commit changes only the task's file, and the subject is `Ledger: edit WORK-2 - milestone`.
+- [x] #8 Clearing a task's milestone runs `backlog task edit <id> --clear-milestone`, commits only the task's file, and records the subject `Ledger: edit <id> - milestone`. Check: one fast test in `extensions/backlog/` with the scripted CLI: the clear sends `--clear-milestone`, the commit changes only the task's file, and the subject is `Ledger: edit WORK-2 - milestone`.
+- [x] #9 On the column layout, dragging a card and releasing it over another status column writes that column's status; the board refreshes and shows the commit subject notice. Check: one fast test in `extensions/backlog/test/web/`: start a drag on a card in `To refine`, move over `To implement` and release; the edit action receives `To implement`, the board read runs again, and the notice holds the commit subject.
+- [x] #10 Releasing a dragged card on its own column or outside every column sends no write. Check: in the same fast test as criterion 9, after the drop that writes, release a dragged card on the source column and then outside every column; the edit action is not called again.
+- [x] #11 A failed drag shows the reason in an error notice and starts no refresh. Check: one fast test in `extensions/backlog/test/web/`: reject the edit action with `boom`; the notice has level `error` and message `boom`, and the board read does not run again.
+- [x] #12 Clicking a card still opens the task detail view. Check: the existing fast test in `extensions/backlog/test/web/board.test.ts` that opens a card and reaches the detail view (`shows the type chip in the task view header after the status…`) passes unchanged on the base revision and after the change.
+- [x] #13 The Backlog README's "Writing from the board" section describes the Status and Milestone choices, the drag between columns, and the new edit action with its commit subjects, and its count of board actions matches the actions `refs.ts` exports. Check: read `extensions/backlog/README.md` next to `extensions/backlog/refs.ts`.
+- [x] #14 The detail view matches the approved `detail-status-milestone-desktop.png` and `detail-status-milestone-phone.png`: the Status choice sits where the status chip was, the Milestone choice sits in the meta line, both are quiet chips with a chevron, and a failed change shows the reason in red under the header. Check: preview screenshots at desktop width and 390 px next to the approved images, approved by the user.
+- [x] #15 While a card is dragged over another column, the board matches the approved `board-drag.png`: the source card fades in place, the column under the pointer takes the brand border and reads `Drop to move to <status>`, and the card under the pointer follows with a small tilt and a shadow; after the drop, the card sits in the new column and the task detail view stays closed. Check: preview screenshots taken during the drag and after the drop, next to the approved image, approved by the user.
+- [x] #16 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -259,3 +259,11 @@ Landing audit #281519 checked 7d024b8: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 378ecc6a8b6ed266f027a5ea8b076cd3147d22ab on ulti-agent-main (#24069), 2 commits.
+
+The branch adds the board editTask action, the Status and Milestone choices in the task detail view, and the drag of a card between status columns. It updates the Backlog README to cover the choices, the drag and the five board actions. Fast tests prove criteria 1 to 13, with board.test.ts unchanged, and the user approved the preview screenshots for criteria 14 and 15. The recorded review covers the submitted tip 7d024b8b4 with no P0 to P2 finding. The submit has not landed yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
