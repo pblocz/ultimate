@@ -4,7 +4,7 @@ title: Read a user setting that the project overrides through one shared helper
 status: To refine
 assignee: []
 created_date: '2026-12-17T00:34:05Z'
-updated_date: '2026-12-17T01:17:26Z'
+updated_date: '2026-12-17T01:22:04Z'
 labels:
   - settings
   - refactor
@@ -45,4 +45,6 @@ Refinement in progress, #267857. User decision on the UI copies: leave the two U
 Refinement in progress, #267857. Refinement review finding, evidence gap (minor), fixed by draft fix. Criteria 11, 12 and 13 asked for new regression tests though the behavior tests already exist (`commitTrailers`, `defaultDestination`, `instance.model`). Reworded them to check that the existing fast test assertions pass on the base revision and after the change. Criterion 9 mixed the already passing valid-project case with the new failing case; it now checks only the new case (rejected project value, user value applies, `project: false`, `set` writes the user's list) and names the existing test for the passing case. Refinement review finding, gap (minor), fixed by draft fix. Criterion 10 now covers a rejected `summaryModel` in either layer, since an invalid user value also changes behavior from summaries off to the default model.
 
 Refinement in progress, #267857. Refinement review finding, gap (answered by `docs/extensions/server.md`), fixed by draft fix. `host.resource` is reload-stable and lives until server shutdown, so the notice rule is "once per process", not "once per facet load". Corrected in the draft and in Choices. Refinement review minor points settled as Choices: the helper takes a way to find the key in a layer because three keys are nested (`diagrams.mermaid`, `sidebar.recentConversations`, `instance.model`); a parse function can return a valid empty value (`instance.model: null`), which the helper keeps apart from a rejected value (`defaultDestination: null` is rejected). Refinement review "too much" findings fixed by draft fix: removed the list of host fields, the host resource and the module-level `Set` removal detail from Approach and Choices, and removed Decision 6 because it repeated the non-goal on the UI copies.
+
+Refinement in progress, #267857. Refinement review finding, gap, user decision: keep the setup check's `Summary model` warning row for a rejected `summaryModel`. `SummaryModelStatus` keeps the rejected value and its layer in addition to the effective value and source, and the setup check warns with the invalid value, its layer and the model that runs. The user also confirmed: the shared helper is the default pattern; a key that needs another behavior or only a subset can opt out and do something else, as `defaultDestination` and `instance.model` do.
 <!-- SECTION:NOTES:END -->
