@@ -1,10 +1,10 @@
 ---
 id: ULT-142
 title: Clear the conversation from a New pill in the composer
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-16T21:08:52Z'
-updated_date: '2026-12-17T00:43:03Z'
+updated_date: '2026-12-17T00:44:49Z'
 labels:
   - ui
   - conversations
