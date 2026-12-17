@@ -4,7 +4,7 @@ title: Read a user setting that the project overrides through one shared helper
 status: In progress
 assignee: []
 created_date: '2026-12-17T00:34:05Z'
-updated_date: '2026-12-17T02:02:39Z'
+updated_date: '2026-12-17T02:38:49Z'
 labels:
   - settings
   - refactor
@@ -177,4 +177,23 @@ Refinement review report (shown with the approved draft):
 - Final check, fixed: criterion 10 covers a rejected user `summaryModel` too, because an invalid user value now uses the default family model instead of turning summaries off.
 - User clarification, applied: `docs/settings.md` states the layered read as the default, open to another pattern, and lists the other settings patterns in use today. Result: criteria 16 and 17.
 - Documentation check: the lasting decisions are in `docs/settings.md`, `docs/architecture/patterns.md` and `docs/architecture/core-and-extensions.md`; all three are in Files with criteria 16 and 17 because only the implementation makes their text true.
+
+Implementation on ultimate/2d418b-271987, commit 1497f6b59 (no drift from the Files list; test files added or updated with the code).
+
+Evidence by criterion:
+1-5, helper: `test/layered-setting.test.ts` (8 tests) covers project over user with no notice, rejected project falls to user with one notice naming layer and value, stopAtRejected holds no value and names project, same vs different rejected value notices, rejected user leaves no value, project-only rejected names project, quiet reports no notice, and a valid null stays separate from a rejected value. Failing run before implementation: 15 failed / 52 passed in the affected suite; final run: 74 passed / 9 files.
+6, diagrams: `extensions/diagrams/test/diagrams.test.ts` project `"svg"` with user `"text"` returns `"text"` and one notice naming project and `"svg"`.
+7, sidebar: `extensions/sidebar/test/sidebar.test.ts` project `-2` with user `3` returns `3` and one notice naming project and `-2`.
+8, fastModels: `extensions/fast/test/fast.test.ts` rejected project list (other provider and non-string) applies user list with one notice naming project.
+9, fast status/set: `extensions/fast/test/fast.test.ts` rejected project with user list gives `project: false` and `set` writes the user list; existing valid project refusal still passes.
+10, summaryModel: `extensions/conversations/test/summary-model.test.ts` three cases (rejected project + user model; rejected project + default family model; rejected user + default family model) each report one notice naming the rejected layer; also rejected value kept with unavailable and default fallback, and preview path.
+11, setup: `extensions/setup/test/setup.test.ts` rejected project `summaryModel` gives `Summary model` warning naming `"not a model"` and `project settings`; impact names `openai-codex/gpt-6-luna`; unavailable case keeps existing unavailable wording.
+12, commitTrailers: `test/commit-trailers.test.ts` passes on base 4ccab7145 and after (existing fallback, one notice, default on; notice text and resource key updated for the helper).
+13, defaultDestination: `extensions/subagents/test/destinations.test.ts` passes on base and after (opt-out, one notice, no destination); host stub has resource; added check for missing coordinatorName and exact notice naming key/layer/value.
+14, instance.model: `test/preview-model.test.ts` passes on base and after (rejected project throws `Invalid instance.model` without user fallback); host stub has notice/resource; added invalid value list, non-object values, and no-notice assertion.
+15: `grep -n "readSettings("` over the seven reader files printed nothing.
+16-17: docs/settings.md has `## Settings layers` with default, opt-out, another-pattern allowance, and the three other patterns; docs/architecture/patterns.md has `### Layered setting` and updated `lib/` helper rule; docs/architecture/core-and-extensions.md updates the Where helpers belong rule to keep process state in host.resource.
+18: review pending.
+
+Checks: `pnpm exec vp check --no-fmt <changed files>` passed. Mutation on changed ranges with the covering fast tests: 273 killed, 0 timeout, 2 equivalent survivors on extensions/instance/server.ts (57 key string under quiet, 60 typeof object on JSON values); both applied by hand and test/preview-model.test.ts passed. Stale dialogs.tsx entry in the incremental report is from an interim edit not in this diff.
 <!-- SECTION:NOTES:END -->
