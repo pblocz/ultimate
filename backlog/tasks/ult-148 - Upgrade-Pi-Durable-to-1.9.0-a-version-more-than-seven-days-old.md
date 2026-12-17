@@ -1,10 +1,10 @@
 ---
 id: ULT-148
 title: Upgrade Pi Durable to 1.9.0, a version more than seven days old
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-17T11:44:52Z'
-updated_date: '2026-12-17T13:09:20Z'
+updated_date: '2026-12-17T13:15:29Z'
 labels:
   - dependencies
   - pi
