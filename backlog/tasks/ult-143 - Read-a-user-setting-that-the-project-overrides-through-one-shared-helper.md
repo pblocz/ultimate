@@ -4,7 +4,7 @@ title: Read a user setting that the project overrides through one shared helper
 status: To refine
 assignee: []
 created_date: '2026-12-17T00:34:05Z'
-updated_date: '2026-12-17T01:32:14Z'
+updated_date: '2026-12-17T01:35:41Z'
 labels:
   - settings
   - refactor
@@ -51,4 +51,6 @@ Refinement in progress, #267857. Refinement review finding, gap, user decision: 
 Refinement in progress, #267857. Refinement review documentation gap, user decision: the helper in `lib/settings.ts` keeps the reported-message set in `host.resource`, and the rule that `lib/` holds stateless helpers changes in `docs/architecture/patterns.md` and `docs/architecture/core-and-extensions.md` (Where helpers belong) to say a `lib/` helper keeps process state in the host resource. The two docs join the Files list with the docs criterion.
 
 Refinement in progress, #267857. Final criteria and documentation check on the revised draft. Criteria 6 to 11 use fast tests in each extension (no e2e, no full server start); criteria 12 to 14 use the existing fast tests for behavior that stays the same; criterion 15 is the removal grep; criteria 16 and 17 are the docs observation and the standard review record. Criterion 10 now names one fast test per summaryModel case, and criteria 13 and 14 note that the test host may need a stub for the helper's signature, with the assertions unchanged. Documentation check: the lasting decisions are the layered read rule (`docs/settings.md`), the pattern and the opt-out reason (`docs/architecture/patterns.md`), and the rule that a `lib/` helper keeps process state in the host resource (`docs/architecture/patterns.md` and `docs/architecture/core-and-extensions.md`). All three documents are in the Files list with criterion 16, because only the implementation makes their text true. No lasting decision needs a separate document.
+
+Refinement in progress, #267857. User clarification on the docs before approval: the docs state the layered read through the helper as the default way to implement a setting that the project overrides, say another pattern is allowed when a key needs it, and list the other settings patterns in use today. Draft fix: `docs/settings.md` gets a section with the default and the list: merge by a rule (`extensions.enable` and `extensions.disable` with `packages`, `mcpServers`, `modelFamilies`); one-layer keys (user only: `onboarding`, `watchdog`, `cloud`, `telegram.allow`, `tailscale.allow`; project only: `app`, `backlog`, `isolates`, `lander`, `folders`, `trackedRepos`); settings in other files (Pi's `compaction` settings, `model-families.json`). `docs/architecture/patterns.md` adds the pattern entry with when to use and when not. Decision 2 now names the default and the list; the docs criterion splits into criterion 16 for `docs/settings.md` and criterion 17 for `docs/architecture/patterns.md` and the `lib/` helper rule. The review criterion becomes criterion 18.
 <!-- SECTION:NOTES:END -->
