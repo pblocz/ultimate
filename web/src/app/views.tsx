@@ -15,7 +15,7 @@ import { useExtensions, useStore, useSystem } from '../sdk/hooks.ts'
 import { slotItems, surfaceItems } from '../sdk/registry.ts'
 import { LandingMark, WaitingQuestions } from '../sdk/types.ts'
 import type { LandingMarkState } from '../sdk/types.ts'
-import { Provided } from './boundary.tsx'
+import { Provided, Slot } from './boundary.tsx'
 import { blocked, decide, settle, speed } from './swipe.ts'
 import type { Sample } from './swipe.ts'
 import { WithProjectLabel, Wordmark } from './titlebar.tsx'
@@ -149,8 +149,13 @@ export function Views({ content }: { content: RefObject<HTMLDivElement | null> }
           </Provided>
         )}
       </Provided>
-      <DropdownMenuContent align="start" className="w-52" side="top" sideOffset={6}>
-        <DropdownMenuLabel className="flex items-baseline gap-1.5 px-2 pt-2 pb-1">
+      <DropdownMenuContent
+        align="start"
+        className="w-fit max-w-[calc(100vw-16px)] p-1"
+        side="top"
+        sideOffset={8}
+      >
+        <DropdownMenuLabel className="flex w-0 min-w-full items-baseline gap-1.5 px-2 pt-2 pb-1 leading-[1.5]">
           <Wordmark />
           <span
             className="truncate text-[11px] font-normal text-muted-foreground"
@@ -161,22 +166,36 @@ export function Views({ content }: { content: RefObject<HTMLDivElement | null> }
             </WithProjectLabel>
           </span>
         </DropdownMenuLabel>
-        <DropdownMenuLabel className="section-label">Views</DropdownMenuLabel>
-        {surfaces.map(({ id, title, icon: Icon }) => (
-          <DropdownMenuItem
-            aria-current={id === shown ? 'page' : undefined}
-            className={cn(
-              'h-11 gap-2.5 text-[13px] font-medium',
-              id === shown && 'bg-accent text-brand focus:text-brand',
-            )}
-            data-surface={id}
-            key={id}
-            onSelect={() => actions.showSurface(id)}
-          >
-            <Icon className={cn('size-4', id === shown ? 'text-brand' : 'text-muted-foreground')} />
-            {title}
-          </DropdownMenuItem>
-        ))}
+        <div className="flex">
+          <div className="grid w-[188px] shrink-0 grid-cols-2 content-start gap-0.5 px-0.5 pb-0.5">
+            <DropdownMenuLabel className="col-span-2 px-2 pt-1 pb-1.5 text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">
+              Views
+            </DropdownMenuLabel>
+            {surfaces.map(({ id, title, icon: Icon }) => (
+              <DropdownMenuItem
+                aria-current={id === shown ? 'page' : undefined}
+                className={cn(
+                  'h-11 gap-2 rounded-sm px-2 py-0 text-[13px] font-medium whitespace-nowrap',
+                  id === shown && 'bg-accent text-brand focus:text-brand',
+                )}
+                data-surface={id}
+                key={id}
+                onSelect={() => actions.showSurface(id)}
+              >
+                <Icon
+                  className={cn(
+                    'size-4 shrink-0',
+                    id === shown ? 'text-brand' : 'text-muted-foreground',
+                  )}
+                />
+                {title}
+              </DropdownMenuItem>
+            ))}
+          </div>
+          <div className="ml-1 flex w-[172px] min-w-0 shrink flex-col border-l border-border pb-0.5 pl-1.5 pr-0.5 empty:hidden">
+            <Slot name="views.menu" />
+          </div>
+        </div>
       </DropdownMenuContent>
     </DropdownMenu>
   )

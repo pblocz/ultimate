@@ -26,6 +26,7 @@ export type SlotName =
   | 'transcript.end'
   | 'overlay'
   | 'shell.rail'
+  | 'views.menu'
 
 /**
  * A slot component, optionally with an `id` (used by a slot with a layout map), an `order` (default 0; ties keep
