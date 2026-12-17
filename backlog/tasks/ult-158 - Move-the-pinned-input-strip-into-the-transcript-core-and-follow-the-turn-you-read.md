@@ -1,0 +1,37 @@
+---
+id: ULT-158
+title: >-
+  Move the pinned input strip into the transcript core and follow the turn you
+  read
+status: To refine
+assignee: []
+created_date: '2026-12-17T23:44:03Z'
+labels: []
+dependencies: []
+ordinal: 192000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+The user's words: "the feature of the last message is too literal the last message, so it only adds a bubble for the last message, but what I would like for it to be is that the bubble is for the previous message. And to be fair, I think we overcomplicated it by making it an extension. Who owns the conversation and the different parts of the chat? So it might be worth either moving it to that and making it part of the core design."
+
+The user chose this rule: the strip shows the input of the turn you are reading. It shows the last input whose row is above the top of the transcript view. At the bottom it is the newest input, as today. When you scroll back to an older reply, it shows that turn's input. It hides when no input is above the view. A click jumps to that input.
+
+Current state (17 December 2026):
+- The feature is the `last-user` extension (`extensions/last-user/`), a strip in `transcript.top` order 1. It always picks the newest input of the conversation through `lastInput` in `message.tsx`.
+- The conversation view is core: `web/src/app/` holds `transcript.tsx`, `user-turn.tsx`, the composer, the header, follow and history. The slots are declared in `web/src/sdk/types.ts`.
+- `extensions/agent` is the home surface built from the core primitives. `extensions/conversations` owns conversation data, titles, summaries, compaction and context usage.
+- `context` pins the prompt card at `transcript.top` order 0. `last-user` pins the input strip at order 1.
+- `last-user` imports `messages/ui.tsx` and `subagents/ui.tsx` and declares `last-user.input-summary`, which `workspaces` and `automations` fill. The core cannot import extension contracts.
+
+Proposal accepted by the user: move the strip into `web/src/app/` below the prompt card, delete `extensions/last-user`, move the input summary contract into the core web SDK so `messages`, `subagents`, `workspaces` and `automations` provide lines for their entries, and let the core render `pi.user` entries itself.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 Checks pass
+- [ ] #2 Docs updated
+- [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
+<!-- DOD:END -->
