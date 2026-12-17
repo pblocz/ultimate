@@ -40,7 +40,7 @@ const short = (sha: string) => sha.slice(0, 7)
 const time = (at: number) => formatTime(at, true)
 
 /** "Landed 115f168 on main · pushed to origin/main", or "Not landed: <reason>". */
-function headline(outcome: LanderOutcome, target?: string) {
+export function headline(outcome: LanderOutcome, target?: string) {
   if (outcome.outcome === 'failed') return `Not landed: ${outcome.reason ?? 'failed'}`
   const on = target ? ` on ${target}` : ''
   const landed = outcome.commits?.length
@@ -128,7 +128,7 @@ function OutputTail({ output }: { output: string }) {
   )
 }
 
-const toneOf = (outcome: LanderOutcome): LandingTone =>
+export const toneOf = (outcome: LanderOutcome): LandingTone =>
   outcome.outcome === 'failed' ? 'failed' : outcome.reason ? 'pushFailed' : 'landed'
 
 /** The lander's stored report in the submitter's transcript. */

@@ -2,8 +2,11 @@ import { TimerIcon } from 'lucide-react'
 import { MessageResponse } from '@/components/ai/message'
 import { Tool, ToolContent, ToolDiagnostics, ToolHeader, ToolOutput } from '@/components/ai/tool'
 import { Button } from '@/components/ui/button'
-import { defineWebExtension, Fold, useToolDuration, useUltimate } from '@/sdk'
+import { defineWebExtension, Fold, provide, useToolDuration, useUltimate } from '@/sdk'
 import type { EntryRecord, ToolCallView } from '@/sdk'
+import { plainText } from '@ultimate/ext/messages/ui.tsx'
+import { InputSummary } from '@ultimate/ext/last-user/ui.tsx'
+import type { InputLine } from '@ultimate/ext/last-user/ui.tsx'
 import { Chip } from './chip.tsx'
 import { AutomationsPanel } from './panel.tsx'
 import {
@@ -143,7 +146,23 @@ export function AutomationCall({ call }: { call: ToolCallView }) {
   )
 }
 
+/** The strip row of an automation's fire: its name in success, its dot, and fired with the fire text. */
+function firedInput(entry: EntryRecord): InputLine | undefined {
+  if (entry.kind !== 'automations.fired') return undefined
+  const { name, text } = entry.data as { id: string; name: string; text: string }
+  const words = plainText(text)
+  return {
+    label: name,
+    text: words ? `fired: ${words}` : 'fired',
+    fill: 'bg-success/[0.07]',
+    edge: 'border-success/25',
+    tone: 'text-success',
+    icon: <Dot look="watching" />,
+  }
+}
+
 export default defineWebExtension({
+  provides: [provide(InputSummary, firedInput)],
   tools: { automation: AutomationCall },
   slots: {
     'statusline.right': [{ component: Chip, order: -2 }],
