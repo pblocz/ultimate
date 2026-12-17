@@ -4,7 +4,7 @@ title: Clean up unused code and features
 status: To refine
 assignee: []
 created_date: '2026-12-17T17:39:17Z'
-updated_date: '2026-12-17T20:10:31Z'
+updated_date: '2026-12-17T20:15:03Z'
 labels:
   - cleanup
 dependencies: []
@@ -71,4 +71,6 @@ Decision for finding 12 (`update`): record the removal of the `update` extension
 Decision for finding 13 (`pi-claude-bridge`): keep the user extension disabled for now.
 
 Decision for finding 14 (`classify`): record the removal of the `classify` extension for later implementation. Remove `extensions/classify`; update `extensions/memory` (`server.ts`, `recall.ts` and its test fixture) which imports `ClassifyApi`; update the `defaultOff` entry and the docs that describe the `classify` and memory recall dependency. Memory recall then has no provider and stays idle.
+
+Decision for finding 15 (`cloud`): keep the `cloud` extension off by default for now.
 <!-- SECTION:NOTES:END -->
