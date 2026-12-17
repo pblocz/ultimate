@@ -24,7 +24,11 @@ const render = (live: LiveState, parked: boolean) =>
 
 const retrying = {
   run: { taskId: 5, inputs: [9], turns: 0 },
-  generation: { attempt: 2, retry: { at: 999_000, error: 'overloaded' }, deferred: { pollAt: 2 } },
+  generation: {
+    attempt: 2,
+    retry: { from: 990_000, at: 999_000, error: 'overloaded' },
+    deferred: { pollAt: 2 },
+  },
 } as unknown as LiveState
 
 it('shows only the paused line for a parked run, with no clock, over a retry and a deferred poll', () => {
