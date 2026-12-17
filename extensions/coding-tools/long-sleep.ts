@@ -5,7 +5,8 @@ export const LONG_SLEEP_SECONDS = 25
 const keywords = new Set(['do', 'then', 'else', 'elif', 'if', 'while', 'until', '!', '{', 'time'])
 const unit = { s: 1, m: 60, h: 3600, d: 86400 }
 
-type Token = { word: string; quoted: boolean } | { operator: true }
+/** A word, or `null` for an operator. */
+type Token = { word: string; quoted: boolean } | null
 
 /**
  * Split a command into words and operators, the way Bash reads it: quotes join into one word, a `#` comment and a
@@ -16,21 +17,19 @@ function tokens(command: string): Token[] {
   const heredocs: { delimiter: string; tabs: boolean }[] = []
   let word: string | undefined
   let quoted = false
-  const end = () => {
-    if (word !== undefined) out.push({ word, quoted })
-    word = undefined
-    quoted = false
-  }
-  const operator = () => {
-    end()
-    out.push({ operator: true })
-  }
   let expectDelimiter: { tabs: boolean } | undefined
+  /** End the word being read, if any. */
   const finish = () => {
     if (word === undefined) return
     if (expectDelimiter) heredocs.push({ delimiter: word, tabs: expectDelimiter.tabs })
     expectDelimiter = undefined
-    end()
+    out.push({ word, quoted })
+    word = undefined
+    quoted = false
+  }
+  const operator = () => {
+    finish()
+    out.push(null)
   }
   for (let i = 0; i < command.length; i++) {
     const char = command[i]
@@ -57,7 +56,6 @@ function tokens(command: string): Token[] {
       while (i < command.length && command[i] !== '\n') i++
       i--
     } else if (char === '\n') {
-      finish()
       operator()
       // A heredoc body runs to a line that holds only its delimiter.
       for (const { delimiter, tabs } of heredocs.splice(0)) {
@@ -71,18 +69,20 @@ function tokens(command: string): Token[] {
       }
     } else if (/\s/.test(char)) {
       finish()
-    } else if (char === '<' && command[i + 1] === '<' && command[i + 2] !== '<') {
+    } else if (command.startsWith('<<<', i)) {
+      // A here-string has no delimiter and no body.
+      finish()
+      i += 2
+    } else if (command.startsWith('<<', i)) {
       finish()
       const tabs = command[i + 2] === '-'
       i += tabs ? 2 : 1
       expectDelimiter = { tabs }
     } else if (';&|()'.includes(char)) {
-      finish()
       operator()
     } else word = (word ?? '') + char
   }
   finish()
-  end()
   return out
 }
 
@@ -102,15 +102,17 @@ export function longSleep(command: string) {
   const list = tokens(command)
   for (let i = 0; i < list.length; i++) {
     const token = list[i]
-    if ('operator' in token) atCommand = true
+    if (token === null) atCommand = true
     else if (!atCommand) continue
     else if (!token.quoted && keywords.has(token.word)) continue
     else {
       atCommand = false
       if (token.word !== 'sleep') continue
       const args: string[] = []
-      while (i + 1 < list.length && 'word' in list[i + 1])
-        args.push((list[++i] as { word: string }).word)
+      for (let next = list[i + 1]; next; next = list[i + 1]) {
+        args.push(next.word)
+        i++
+      }
       const total = args.reduce((sum, arg) => sum + (seconds(arg) ?? 0), 0)
       if (total >= LONG_SLEEP_SECONDS) return `sleep ${args.join(' ')}`
     }

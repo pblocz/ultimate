@@ -128,11 +128,20 @@ it('refuses a command that waits with a long sleep, before it reaches the shell'
 })
 
 it('names the process tool in the refusal only to an agent that has it', async () => {
-  const { run } = bashOverFakeShell(['bash'])
-  const error = await run({ command: 'sleep 240' }).catch((caught: Error) => caught)
-  expect(error).toBeInstanceOf(Error)
-  expect((error as Error).message).toContain('until <check>; do sleep 2; done')
-  expect((error as Error).message).not.toContain('process wait')
+  const wait =
+    'Refused: this command waits with sleep 240, and bash refuses a sleep of 25 s or more. '
+  const poll =
+    'To wait for a condition, poll it in one interruptible bash call with a short sleep and a timeout, such as: until <check>; do sleep 2; done'
+  await expect(bashOverFakeShell(['bash']).run({ command: 'sleep 240' })).rejects.toThrow(
+    wait + poll,
+  )
+  await expect(
+    bashOverFakeShell(['bash', 'process']).run({ command: 'sleep 240' }),
+  ).rejects.toThrow(
+    wait +
+      'To wait for a command you start, run it with the process tool, then use process wait. ' +
+      poll,
+  )
 })
 
 it('runs a command with a short sleep, a poll loop or a quoted sleep as before', async () => {
