@@ -4,7 +4,7 @@ title: Upgrade Pi Durable to 1.9.0, a version more than seven days old
 status: In progress
 assignee: []
 created_date: '2026-12-17T11:44:52Z'
-updated_date: '2026-12-17T14:54:24Z'
+updated_date: '2026-12-17T14:59:58Z'
 labels:
   - dependencies
   - pi
@@ -297,3 +297,32 @@ Review, #279309, range b73ef791e2fb8959cf36071df2d0ae6ae16c7253..83bc55f96a2596e
 - [P3] No test for the new fork-start baseline shape, extensions/context/breakdown.ts:36-44: no change: 1.9.0 baseline `omit` edits target system entries before the head marker; chronological `promptAt` starts after that marker and skips them, so the replay matches. No additional code change.
 Decisions: none
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-17T14:59:58Z
+
+---
+
+Landing audit #279500 checked 83bc55f: passed.
+- Criterion 1: met. grep on package.json and extensions/claude-code/package.json prints 1.9.0 on every line and no 1.7.0; the notes record the same command.
+- Criterion 2: met. The notes record `CI=true pnpm install --frozen-lockfile` exiting 0 and `CI=true pnpm list --depth 0` listing the seven packages at 1.9.0 and `@earendil-works/pi-claude-code@0.1.0`. pnpm-lock.yaml and pnpm-workspace.yaml register the two @1.9.0 patch hashes and the @0.1.0 patch.
+- Criterion 3: met. `ls patches` prints `@earendil-works__chord@1.9.0.patch`, `@earendil-works__pi-durable@1.9.0.patch` and `@earendil-works__pi-claude-code@0.1.0.patch`; no `@1.7.0.patch` remains.
+- Criterion 4: met. The notes record test/ansi-output.test.ts passing (13 tests) on the patched 1.9.0 install and 7 tests failing on a scratch unpatched 1.9.0 install.
+- Criterion 5: met. The notes record test/pi-durable-input.test.ts and the named conversations test passing on the patched install, and failing on the scratch unpatched install. The regenerated patch still adds the beforeInput and input-provenance hunks.
+- Criterion 6: met. The notes record test/compaction-summary.test.ts passing on the patched install and failing `expected 13107 to be 16384` on the scratch unpatched install; the patch keeps the maxTokens hunk in dist/harness/compaction.js.
+- Criterion 7: met. The notes record extensions/pause/test/pause.test.ts passing (19 tests) on the patched install and failing 14 of 19 on the scratch unpatched install with `harness.hold is not a function`.
+- Criterion 8: met. test/node-execution-env-spawn.test.ts passes a fake spawn to `new NodeExecutionEnv({ cwd, spawn })`, runs a command and asserts the fake started it. The notes record it passing on the patched install and failing on the scratch unpatched install.
+- Criterion 9: met. The notes record `node scripts/pi-upstream.ts` printing `✓ 31 Pi couplings listed in docs/pi-upstream.md, each present and marked.`; my grep for `Pi upstream: @earendil-works/<pkg>@1.7.0` prints nothing.
+- Criterion 10: met. The Upstream comparison section in the notes covers all three patch files and every entry under Borrowed from Pi in docs/pi-upstream.md, names the v1.7.0..v1.9.0 changes and gives each result: kept, regenerated, or dropped.
+- Criterion 11: met. docs/pi-upstream.md names the @1.9.0 patches, holds no @1.7.0.patch name, and its `Pi Durable 1.9.0 storage check` section records schema version 2 to 3, quick_check ok at each stage, matching state, and rollback to the backup because 1.7.0 refuses schema version 3.
+- Criterion 12: met. The notes record the scratch 1.7.0 and 1.9.0 installs, the step commands, the matching entries and Telegram documents, the one pending input completed, the offset 100 to 101, and the refusal text `Error: SQLite schema version 3 is newer than supported version 2`.
+- Criterion 13: met. The notes record `copy-paused.ts` exiting 0 on the schema-version-3 database, one new delta revision with next_seq 13 to 14, and reading `pause.state` as `paused: true` under 1.9.0.
+- Criterion 14: met. The notes record `pnpm check` exiting 0 for commit 83bc55f9. The mutation run on the changed source ranges has 3 mutants, all killed.
+- Criterion 15: met. The notes record the lander command `pnpm test --maxWorkers 2 --hookTimeout 15000` from /workspace/.ultimate/settings.json exiting 0 with 357 files and 2401 tests passed.
+- Criterion 16: met. The `Review, #279309, range b73ef791..83bc55f9: APPROVED` section ends at the submitted tip. The P2 finding has a `no change:` reason and the P3 finding needs no result.
+
+---
+<!-- COMMENTS:END -->
