@@ -570,6 +570,19 @@ export function engine(host: ExtensionHost) {
     return tailOutput(host, record.id, run.id)
   }
 
-  return { kinds, Scheduler, fire, open, apply, prepare, change, operate, status, tail, armAll, stopRuns }
+  return {
+    kinds,
+    Scheduler,
+    fire,
+    open,
+    apply,
+    prepare,
+    change,
+    operate,
+    status,
+    tail,
+    armAll,
+    stopRuns,
+  }
 }
 export type { Automation, CreateArgs }

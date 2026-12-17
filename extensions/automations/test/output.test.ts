@@ -57,7 +57,10 @@ it('bounds the read to the last 2000 lines and 256 KiB and keeps the last line',
   const f = await fixture()
   await stored(f, 'A1', 'R1')
   const folder = runFolder(f.host, 'A1', 'R1')
-  const lines = Array.from({ length: 2001 }, (_, index) => `line ${String(index + 1).padStart(4, '0')}`)
+  const lines = Array.from(
+    { length: 2001 },
+    (_, index) => `line ${String(index + 1).padStart(4, '0')}`,
+  )
   await writeFile(join(folder, 'output.log'), lines.join('\n'))
   const tail = (await f.action('output', { id: 'A1', run: 'R1' })) as string
   expect(tail.split('\n')).toHaveLength(2000)

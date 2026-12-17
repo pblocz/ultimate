@@ -240,13 +240,7 @@ function Runs({
     <div className="pr-3 pb-2 pl-6">
       <ol aria-label="Runs">
         {(all ? newest : newest.slice(0, FIRST)).map((run) => (
-          <RunRow
-            automationId={automationId}
-            key={run.id}
-            now={now}
-            run={run}
-            script={script}
-          />
+          <RunRow automationId={automationId} key={run.id} now={now} run={run} script={script} />
         ))}
       </ol>
       {newest.length > FIRST && (

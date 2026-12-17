@@ -43,10 +43,7 @@ vi.mock('react', async (original) => {
       if (!shell.persistState) return react.useState(initial)
       const index = shell.hookIndex++
       if (!shell.states.has(index))
-        shell.states.set(
-          index,
-          typeof initial === 'function' ? (initial as () => S)() : initial,
-        )
+        shell.states.set(index, typeof initial === 'function' ? (initial as () => S)() : initial)
       return [
         shell.states.get(index) as S,
         (next: S | ((previous: S) => S)) =>
@@ -69,7 +66,9 @@ vi.mock('react/jsx-dev-runtime', async (original) => {
   const runtime = await original<typeof import('react/jsx-dev-runtime')>()
   const jsxDEV: typeof runtime.jsxDEV = (...args) => {
     const [type, value] = args
-    const props = value as InteractiveProps & { onClick?: (event: { preventDefault: () => void }) => void }
+    const props = value as InteractiveProps & {
+      onClick?: (event: { preventDefault: () => void }) => void
+    }
     if (type === 'summary' && props.children === 'Output' && props.onClick)
       shell.summaryClick = props.onClick
     if (shell.trackDraft) {
