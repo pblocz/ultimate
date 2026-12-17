@@ -4,7 +4,7 @@ title: Clear the conversation from a New pill in the composer
 status: In progress
 assignee: []
 created_date: '2026-12-16T21:08:52Z'
-updated_date: '2026-12-17T01:12:33Z'
+updated_date: '2026-12-17T01:19:21Z'
 labels:
   - ui
   - conversations
@@ -171,3 +171,24 @@ Review, #269274, range ba0e9bec04b49d46514f52cbd91a6dcf34d398f4..bfac78a78d3701d
 - [P3] Screenshot paths in /tmp: fixed: attached the four screenshots to the task.
 Decisions: none.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-17T01:19:21Z
+
+---
+
+Landing audit #269917 checked bfac78a: blocked.
+- Criterion 1: met. extensions/agent/test/web/newmode.test.ts 'offers New on a chat and a current standing agent, before Thread, and nowhere else' checks id agent.new, label New, order below Thread, and the mode for a chat and a current standing agent, and none for a branch, a thread, conversation 1 and an old standing conversation. The commit message records the run passed.
+- Criterion 2: met. newmode.test.ts 'clears the current conversation, submits the draft to the fresh one, and opens it' checks Clear conversation for conversation 40, submit('Review the ledger layout', undefined, 99), switch(99) and the call order clear, submit, switch. The commit message records the run passed.
+- Criterion 3: met. newmode.test.ts 'keeps an empty New Send enabled from a cold start and blocks a New draft without a usable model' checks enabled with label and title 'Start a new conversation' while busy and without a usable model, and blocked for a draft with text and no usable model. The commit message records the run passed.
+- Criterion 4: met. newmode.test.ts 'sends an empty New draft through Clear conversation only and opens the fresh conversation in Normal' checks the Clear call, no submit call, switch(99) and the fresh composer in Normal. The commit message records the run passed.
+- Criterion 5: met. newmode.test.ts 'rejects with the clear error and stays on the shown conversation when Clear conversation fails' checks the rejection, no submit call and no switch call. The commit message records the run passed.
+- Criterion 6: unmet. The notes name the four attached screenshots as plain paths and hold no Markdown image link, so the screenshot evidence is not in the notes in the form the audit requires. The files exist and match the mocks.
+- Criterion 7: met. The diff adds emptySend { label, icon } and the Send label and title to the Composer renderers section of docs/extensions/renderers.md, the New pill to extensions/agent/README.md, and the New pill with its behavior and empty Send to the Clear conversation section of extensions/subagents/README.md.
+- Criterion 8: met. Review #269274 covers range ba0e9bec..bfac78a7, which ends at the submitted tip bfac78a7. The findings are P3 only, each with a result, so no P0 to P2 finding is open.
+
+---
+<!-- COMMENTS:END -->
