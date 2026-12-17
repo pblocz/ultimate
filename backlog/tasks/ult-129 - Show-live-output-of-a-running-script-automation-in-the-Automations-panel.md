@@ -4,7 +4,7 @@ title: Show live output of a running script automation in the Automations panel
 status: In progress
 assignee: []
 created_date: '2026-12-14T19:05:40Z'
-updated_date: '2026-12-17T04:29:59Z'
+updated_date: '2026-12-17T04:30:28Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -215,6 +215,29 @@ Landing audit #273894 checked d63c698: passed.
 - Criterion 12: met. The task notes link the built screenshots `../assets/ULT-129/live-output-built.png` and `live-output-built-phone.png`, both present in the ledger assets folder, and record the comparison with the approved mocks of the open Output block, ANSI colours and pulsing caret.
 - Criterion 13: met. The README diff states the live-tail rule in the UI section and the kept-tail rule for stopped and exit-less runs in the Commands section. A search finds no line that says a running script run has no output.
 - Criterion 14: met. `Review, #273791, range 639be44db..d63c69899: APPROVED` ends at the submitted tip. The three findings are P3, each with a `no change:` reason.
+
+---
+
+author: landing-audit
+created: 2026-12-17T04:30:28Z
+
+---
+
+Landing audit #273894 checked 46eca3c: passed.
+- Criterion 1: met. Audit #273894 checked commit d63c698. The commit since it only rewraps lines in `extensions/automations/test/web/automations-panel.test.ts` and changes no assertion, so the live-tail test and the recorded base failure still prove this.
+- Criterion 2: met. Audit #273894 checked commit d63c698. Commit 46eca3cb0 only joins two lines in the SDK mock of the panel test and changes no assertion on `enabled`, `every` or the folded and ended states.
+- Criterion 3: met. Audit #273894 checked commit d63c698. Commit 46eca3cb0 changes no line of the finished-run test, and the notes still record it passing unchanged on base 639be44db.
+- Criterion 4: met. Audit #273894 checked commit d63c698. Commit 46eca3cb0 changes only the type cast line in the panel test mock and no ANSI assertion.
+- Criterion 5: met. Audit #273894 checked commit d63c698. Commit 46eca3cb0 changes no line of the conversation-run test.
+- Criterion 6: met. Audit #273894 checked commit d63c698. Commit 46eca3cb0 changes only `engine.ts` export wrapping and no `tail` logic that this test exercises.
+- Criterion 7: met. Audit #273894 checked commit d63c698. Commit 46eca3cb0 only rewraps the `Array.from` call that builds the 2001-line log in this test; the same values and assertions remain.
+- Criterion 8: met. Audit #273894 checked commit d63c698. Commit 46eca3cb0 changes no line of the refusal test and no id check in `engine.ts`.
+- Criterion 9: met. Audit #273894 checked commit d63c698. Commit 46eca3cb0 changes no line of `server.ts` and no assertion on `pollActions`.
+- Criterion 10: met. Audit #273894 checked commit d63c698. Commit 46eca3cb0 changes no line of this test and no settle code in `runner.ts`.
+- Criterion 11: met. Audit #273894 checked commit d63c698. Commit 46eca3cb0 changes no line of this test and no settle code in `runner.ts`.
+- Criterion 12: met. Audit #273894 checked commit d63c698. Commit 46eca3cb0 only joins the JSX attributes of `RunRow` in `panel.tsx` and adds no visual change. The notes still link the built screenshots `../assets/ULT-129/live-output-built.png` and `live-output-built-phone.png`.
+- Criterion 13: met. Audit #273894 checked commit d63c698. Commit 46eca3cb0 changes no line of `extensions/automations/README.md`.
+- Criterion 14: met. Review, #273791, range 639be44db..d63c69899: APPROVED, and Review follow-up, #273791, range d63c69899..46eca3cb0: APPROVED (whole range 639be44db..46eca3cb0). The reviewed range ends at the submitted tip. All findings are P3 with a `no change:` reason and none was touched.
 
 ---
 <!-- COMMENTS:END -->
