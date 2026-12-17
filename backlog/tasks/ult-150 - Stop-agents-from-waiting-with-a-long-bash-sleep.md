@@ -1,10 +1,10 @@
 ---
 id: ULT-150
 title: Stop agents from waiting with a long bash sleep
-status: To refine
+status: In progress
 assignee: []
 created_date: '2026-12-17T14:56:39Z'
-updated_date: '2026-12-17T15:37:29Z'
+updated_date: '2026-12-17T15:37:31Z'
 labels:
   - tools
   - prompt
