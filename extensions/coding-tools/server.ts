@@ -24,6 +24,7 @@ import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { implementAction } from '@ultimate/lib/actions.ts'
 import { watchSteer } from '@ultimate/lib/steer.ts'
 import { BashInstrumentation } from './api.ts'
+import { LONG_SLEEP_SECONDS, longSleep } from './long-sleep.ts'
 import { CancelAction, CancelledDoc } from './refs.ts'
 
 /** Agent shells must not inherit the in-process Vite server's `NODE_ENV=development`. */
@@ -41,6 +42,20 @@ function defaultBashTimeout() {
 
 const bashTripwireMessage = (seconds: number) =>
   `Tripwire: bash ran past the ${seconds} s default limit and was stopped. Pass timeout for longer commands.`
+
+/**
+ * The refusal of a long fixed sleep, naming the right way to wait. Guidance alone did not stop agents from sleeping 240 s.
+ * The process sentence is left out for an agent without the `process` tool (a reviewer, for one).
+ */
+function refusal(sleep: string, process: boolean) {
+  return (
+    `Refused: this command waits with ${sleep}, and bash refuses a sleep of ${LONG_SLEEP_SECONDS} s or more. ` +
+    (process
+      ? 'To wait for a command you start, run it with the process tool, then use process wait. '
+      : '') +
+    'To wait for a condition, poll it in one interruptible bash call with a short sleep and a timeout, such as: until <check>; do sleep 2; done'
+  )
+}
 
 /** Why a command marked `interruptible` must not be cut mid-way, if it changes something; `undefined` when it only waits. */
 export function changes(command: string) {
@@ -177,6 +192,16 @@ export default function codingTools(host: Pick<ExtensionHost, 'want'>) {
     ...shell,
     parameters,
     async execute({ interruptible, ...args }, api, context) {
+      const sleep = longSleep(args.command)
+      if (sleep) {
+        const tools = (await api.agent(context)).tools
+        throw new Error(
+          refusal(
+            sleep,
+            tools.some((tool) => tool.name === 'process'),
+          ),
+        )
+      }
       const provider = host.want(BashInstrumentation)
       const change = interruptible
         ? (provider?.unsafeCommand(args.command) ?? changes(args.command))

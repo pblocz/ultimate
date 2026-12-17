@@ -716,7 +716,7 @@ it('aborts nested work without committing store writes', async () => {
     fauxAssistantMessage(
       [
         fauxToolCall('codemode', {
-          code: `await tools.read({path:${JSON.stringify(join(server.host.home, 'scratch.txt'))}}); await tools.bash({command:'sleep 30'}); store('aborted', true);`,
+          code: `await tools.read({path:${JSON.stringify(join(server.host.home, 'scratch.txt'))}}); await tools.bash({command:'sleep 20'}); store('aborted', true);`,
         }),
       ],
       { stopReason: 'toolUse' },
@@ -915,7 +915,7 @@ it('recovers an unsafe interrupted script with its committed nested-call log', a
     fauxAssistantMessage(
       [
         fauxToolCall('codemode', {
-          code: `await tools.read({path:${JSON.stringify(join(server.host.home, 'scratch.txt'))}}); await tools.bash({command:'sleep 30'}); store('finished', true);`,
+          code: `await tools.read({path:${JSON.stringify(join(server.host.home, 'scratch.txt'))}}); await tools.bash({command:'sleep 20'}); store('finished', true);`,
         }),
       ],
       { stopReason: 'toolUse' },
@@ -943,15 +943,22 @@ it('recovers an unsafe interrupted script with its committed nested-call log', a
   expect(await reopened.harness.snapshot(Store, reopened.root.id, context)).toBeUndefined()
 })
 
-it('points the codemode note at the process wait for an agent that has it', async () => {
+it('points the codemode note at the process wait, and never at a bash sleep as a pause', async () => {
   const section = codemode({} as ExtensionHost).sections![0]
-  const text = await section.render(
-    {
-      agent: { tools: [{ name: 'codemode' }, { name: 'process' }, { name: 'bash' }] },
-    } as unknown as Parameters<typeof section.render>[0],
-    context,
-  )
-  expect(text).toContain(
-    'start a long command with the process tool and wait on it there, or pause with a bash sleep.',
-  )
+  const note = async (names: string[]) =>
+    (await section.render(
+      {
+        agent: { tools: names.map((name) => ({ name })) },
+      } as unknown as Parameters<typeof section.render>[0],
+      context,
+    )) ?? ''
+  const withProcess = await note(['codemode', 'process', 'bash'])
+  expect(withProcess).toContain('start a long command with the process tool and wait on it there')
+  const without = await note(['codemode', 'bash'])
+  expect(without).not.toContain('process tool')
+  for (const text of [withProcess, without]) {
+    expect(text).toContain('poll a condition in an interruptible bash call with a short sleep')
+    expect(text).not.toContain('pause with a bash sleep')
+    expect(text).not.toContain('wait with a bash sleep')
+  }
 })
