@@ -3,10 +3,10 @@ id: ULT-146
 title: >-
   Add an approve-and-request-implementation option to the refinement approval
   card
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-17T01:27:43Z'
-updated_date: '2026-12-17T12:09:36Z'
+updated_date: '2026-12-17T12:14:39Z'
 labels:
   - ledger
   - workflow
@@ -27,11 +27,11 @@ The refinement approval card today offers `Approve` and `Approve and implement h
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The refinement approval card offers a fourth option, `Approve and request implementation`, after `Approve and implement here` and before `Change`, and describes its two paths. Check: read `extensions/backlog/skills/refine-task/SKILL.md` Step 7; the option list has four entries and the new option states that it records the approval, starts the implementation branch when this branch can, and asks its starter otherwise.
-- [ ] #2 On `Approve and request implementation`, the refinement skill writes the plan, criteria and notes with the status `To implement`, as for **Approve**. Check: read `extensions/backlog/skills/refine-task/SKILL.md` Step 8 and `references/ledger-write.md`; both state that write for the option.
-- [ ] #3 The refinement skill chooses the implementation branch's folder from the task's Files list and the project's instructions: the folder whose repository holds the files the task changes, or the folder that contains them when the work spans repositories. It passes the folder as `path` to the `branch` tool and names it in the request to its starter. Check: read `extensions/backlog/skills/refine-task/SKILL.md` Step 8 and `references/ledger-write.md`; both state the folder choice and both places that carry it.
-- [ ] #4 On `Approve and request implementation`, the refinement skill starts the implementation branch with the `branch` tool when it is offered: the prompt `Start work on ledger task ULT-n.` and `settings: {task: 'ULT-n'}`. It reports the new branch and concludes. When the `branch` tool is not offered or the call fails, the skill concludes with a message to its starter that asks it to start the implementation branch with the `branch` tool, `settings: {task: 'ULT-n'}` and the chosen folder, and names the task ID; the branch does not retry. Check: read Step 8 of `extensions/backlog/skills/refine-task/SKILL.md` and `references/ledger-write.md`; both state the start and the request to the starter.
-- [ ] #5 The Backlog README states the option, the `To implement` write, the folder choice and both paths: the branch starts the implementation branch with `settings: {task}` and the folder when it can, and asks its starter otherwise. Check: read the refinement sections of `extensions/backlog/README.md`; they hold these statements.
+- [x] #1 The refinement approval card offers a fourth option, `Approve and request implementation`, after `Approve and implement here` and before `Change`, and describes its two paths. Check: read `extensions/backlog/skills/refine-task/SKILL.md` Step 7; the option list has four entries and the new option states that it records the approval, starts the implementation branch when this branch can, and asks its starter otherwise.
+- [x] #2 On `Approve and request implementation`, the refinement skill writes the plan, criteria and notes with the status `To implement`, as for **Approve**. Check: read `extensions/backlog/skills/refine-task/SKILL.md` Step 8 and `references/ledger-write.md`; both state that write for the option.
+- [x] #3 The refinement skill chooses the implementation branch's folder from the task's Files list and the project's instructions: the folder whose repository holds the files the task changes, or the folder that contains them when the work spans repositories. It passes the folder as `path` to the `branch` tool and names it in the request to its starter. Check: read `extensions/backlog/skills/refine-task/SKILL.md` Step 8 and `references/ledger-write.md`; both state the folder choice and both places that carry it.
+- [x] #4 On `Approve and request implementation`, the refinement skill starts the implementation branch with the `branch` tool when it is offered: the prompt `Start work on ledger task ULT-n.` and `settings: {task: 'ULT-n'}`. It reports the new branch and concludes. When the `branch` tool is not offered or the call fails, the skill concludes with a message to its starter that asks it to start the implementation branch with the `branch` tool, `settings: {task: 'ULT-n'}` and the chosen folder, and names the task ID; the branch does not retry. Check: read Step 8 of `extensions/backlog/skills/refine-task/SKILL.md` and `references/ledger-write.md`; both state the start and the request to the starter.
+- [x] #5 The Backlog README states the option, the `To implement` write, the folder choice and both paths: the branch starts the implementation branch with `settings: {task}` and the folder when it can, and asks its starter otherwise. Check: read the refinement sections of `extensions/backlog/README.md`; they hold these statements.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -174,3 +174,11 @@ Landing audit #274856 checked 7f8f660: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as a311027474f16be3e85f0a727079133423428d3b on ulti-agent-main (#24069), 2 commits.
+
+The branch adds a fourth refinement approval option, Approve and request implementation. The refine-task skill Step 7 lists the option, and Step 8 plus references/ledger-write.md write the task with status To implement, choose the implementation branch folder from the task's Files list and the project instructions, and then either start the branch with the branch tool or ask the starter to start it. The Backlog README states the option, the write, the folder choice and both paths. The change is documentation only: three Markdown files changed, no source file changed, and no tests or mutation check were needed.
+<!-- SECTION:FINAL_SUMMARY:END -->
