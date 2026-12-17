@@ -4,7 +4,7 @@ title: Keep the last user message at the top of a conversation
 status: In progress
 assignee: []
 created_date: '2026-12-16T13:09:07Z'
-updated_date: '2026-12-17T01:56:29Z'
+updated_date: '2026-12-17T01:58:51Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -135,4 +135,16 @@ Checks:
 - `pnpm test --run extensions/last-user/test/web/last-user.test.ts`: 14 passed.
 - `pnpm exec vp check --no-fmt extensions/last-user web/src/sdk/index.ts`: pass (no warnings, lint or type errors).
 - `pnpm test:mutation --mutate extensions/last-user/message.tsx:1-39,extensions/last-user/place.tsx:1-42,extensions/last-user/web.tsx:1-52,web/src/sdk/index.ts:77-79 --testFiles extensions/last-user/test/web/last-user.test.ts`: 113 killed, 4 ignored static (the module-level `slots` object literal in web.tsx:50-51, covered by `registers in transcript.top after the pinned prompt card`), 0 survived, 0 no coverage.
+
+Review, #271774, range 5635043bfcdf70dbf46d8aad84afaa111fb9af0f..d0a7b52992d8d1dfac1d675289dfe37522287bc6: APPROVED
+- [P3] Failing run was an import error (missing new module), not an assertion: no change: new module has no pre-change code to assert against; the mutation run (113 killed, 0 survived) proves the tests fail when behavior is removed.
+- [P3] `useRowAbove` resubscribes each render: no change: acceptable cost for a small slot component; it covers the row appearing after a render.
+- [P3] Hiding is a single-commit state before the reveal: no change: the newest user row is always loaded and is a thread row, so the transcript reveals it in one layout step; the preview confirms the bubble lands directly under the prompt card.
+- [P3] `lastUser` reads `pi.user` entries only, not `board.message` from the user: no change: the approved plan names the newest visible `pi.user` entry and leaves other entry kinds out of scope.
+- [P3] Tie at `transcript.top` order 1 with `OffscreenQuestions`: no change: discovery order places `last-user` before `messages`, and `OffscreenQuestions` draws only side marks, not the stacked rows.
+- [P3] Row under the top pins is hidden without a strip: no change: matches criterion 6 and the approved mock; it is a short dead zone under the pinned card.
+- [P3] Test harness mocks react hooks and jsx-dev-runtime: no change: fast server-rendered web test as the task requires; preview covers the browser behavior.
+Decisions: none
+
+Criterion 12: covered by this review at d0a7b52992d8d1dfac1d675289dfe37522287bc6; no P0-P2 findings.
 <!-- SECTION:NOTES:END -->
