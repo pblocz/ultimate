@@ -20,6 +20,7 @@ import {
   DescribeAction,
   KindsAction,
   ListAction,
+  OutputAction,
   PauseAction,
   ResumeAction,
   RunAction,
@@ -97,12 +98,21 @@ export const actions = {
     const runs = (await engine(host).operate(input(args, 'runs'))) as Run[]
     return runs
   }),
+  output: implementAction(OutputAction, async (args, { host }) => {
+    const value = (args && typeof args === 'object' && !Array.isArray(args) ? args : {}) as {
+      id?: unknown
+      run?: unknown
+    }
+    const id = typeof value.id === 'string' ? value.id : ''
+    const runId = typeof value.run === 'string' ? value.run : ''
+    return engine(host).tail(id, runId)
+  }),
   delete: implementAction(DeleteAction, async (args, { host }) => {
     const deleted = (await engine(host).operate(input(args, 'delete'))) as { id: string }
     return deleted
   }),
 }
-export const pollActions = ['list', 'kinds']
+export const pollActions = ['list', 'kinds', 'output']
 
 export default function automations(host: ExtensionHost) {
   host.need(SubagentsApi)
