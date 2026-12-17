@@ -4,7 +4,7 @@ title: Open the Views menu with an upward swipe from the phone status line
 status: In progress
 assignee: []
 created_date: '2026-12-17T19:28:03Z'
-updated_date: '2026-12-17T21:26:01Z'
+updated_date: '2026-12-17T21:28:57Z'
 labels:
   - ui
   - phone
@@ -150,4 +150,18 @@ Checks: pnpm exec vp check web/src/app/swipe.ts web/src/app/views.tsx (pass); pn
 Mutation: changed ranges of 580a145a2..6b7291bd5 with test/web/views-swipe.test.ts: 140 killed, 0 survived, 0 no coverage, 1 ignored static mutant (web/src/app/swipe.ts:108 ArrowFunction, ignoreStatic) covered by the opensViews tests 'opens Views on an upward drag from the bottom row, with and without a left drawer' and 'keeps the rightward Views swipe off Agent and on content with no left drawer'.
 
 Drift: none from the approved plan. useViewsSwipe is exported from web/src/app/views.tsx so the fast test can drive it with fake touch events.
+
+Tip 69cb50ff1 adds the two comment fixes after review; the implementation evidence for 6b7291bd5 stands. Mutation on the changed ranges of 580a145a2..69cb50ff1 with test/web/views-swipe.test.ts: 140 killed, 0 survived, 0 no coverage, 1 ignored static mutant (web/src/app/swipe.ts:108 ArrowFunction, ignoreStatic). Checks at 69cb50ff1: pnpm exec vp check web/src/app/swipe.ts web/src/app/views.tsx pass; pnpm test --run test/web/views-swipe.test.ts test/web/swipe.test.ts test/web/views.test.ts 24 tests pass.
+
+Review, #286599, range 580a145a..6b7291bd5: APPROVED
+- [P3] Failing-run evidence is a missing-export TypeError, test/web/views-swipe.test.ts: no change: the new exports did not exist on the base, and the mutation run shows the assertions can fail.
+- [P3] No base-revision run of the refactored rightward Views swipe in the hook, web/src/app/views.tsx:26-69: no change: useViewsSwipe was not exported on the base.
+- [P3] Open menu and open popover cases use the same assertion, test/web/views-swipe.test.ts: kept: criterion 4 names both cases and Radix uses one popper wrapper for both.
+- [P3] Stale comments on Views and speed, web/src/app/views.tsx:129 and web/src/app/swipe.ts:43: fixed in 69cb50ff1.
+- [P3] points is not capped at 8 samples, web/src/app/views.tsx:54: no change: the array is cleared when the touch ends.
+Decisions: none
+
+Review follow-up, #286599, range 6b7291bd5..69cb50ff1: APPROVED
+- Finding 4 fixed in 69cb50ff1; findings 1, 2, 3 and 5 have no change. Whole reviewed range: 580a145a2770fa62747d0ca90b33aef3acac06b4..69cb50ff1.
+Blocking findings: none. New findings: none.
 <!-- SECTION:NOTES:END -->
