@@ -4,7 +4,7 @@ title: Discover extensions in subfolders
 status: To refine
 assignee: []
 created_date: '2026-12-17T23:10:26Z'
-updated_date: '2026-12-17T23:29:53Z'
+updated_date: '2026-12-17T23:46:53Z'
 labels:
   - extension
 dependencies: []
@@ -40,4 +40,10 @@ Refinement in progress, #287886.
 Decision (the user's choice, option 1a): An extension in a group folder keeps its folder name as its name. `extensions/coding/messages` is extension `messages`. Settings keys, `@ultimate/ext/<name>/<file>` imports and the `defineExtension({ name })` check stay as they are.
 
 Rejected: using the path from `extensions/` as the name (`coding/messages`), because moving a folder would rename the extension and break settings and imports, and `docs/extensions/contracts.md` states that a name does not depend on where the folder is.
+
+Refinement in progress, #287886.
+
+Decision (the user's choice, option a): A folder in an `extensions/` folder that holds an extension file (`server.ts`, `web.tsx`, `api.ts`, `refs.ts`, `ui.tsx`, `skills/` or `agents/`) is an extension. A folder with none of them is a group folder, and discovery reads its direct children as extensions. No marker file or setting is needed.
+
+Rejected: a marker file in each group folder, because every group would need an extra file; rejected: a settings list of group folders, because the folder tree would no longer show the groups.
 <!-- SECTION:NOTES:END -->
