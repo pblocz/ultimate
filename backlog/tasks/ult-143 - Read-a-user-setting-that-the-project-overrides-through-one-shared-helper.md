@@ -4,7 +4,7 @@ title: Read a user setting that the project overrides through one shared helper
 status: To refine
 assignee: []
 created_date: '2026-12-17T00:34:05Z'
-updated_date: '2026-12-17T00:46:17Z'
+updated_date: '2026-12-17T01:12:12Z'
 labels:
   - settings
   - refactor
@@ -39,4 +39,6 @@ The direction the user agreed to: one shared helper in `lib/settings.ts` reads a
 
 <!-- SECTION:NOTES:BEGIN -->
 Refinement in progress, #267857. User decision on the bad-value rule: when the project layer sets a key and the owner's parse function rejects the value (wrong type or unknown content), the value counts as unset in its layer, one notice reports it, and the user layer applies. `defaultDestination` opts out and returns no destination. `instance.model` opts out and keeps its current error. This changes `diagrams.mermaid`, `sidebar.recentConversations`, `fastModels` and `summaryModel` to use a valid user value; with no user value they use their default (for `summaryModel`, the families model instead of turning summaries off). Each extension keeps its own parse function. Rejected: stop at the layer that sets the key (changes `commitTrailers` to the default); keep each key as today (two policies remain).
+
+Refinement in progress, #267857. User decision on the UI copies: leave the two UI scope switches and the two `Segmented` controls out of this task. The task stays on the server-side settings helper and the docs; no follow-up task was requested.
 <!-- SECTION:NOTES:END -->
