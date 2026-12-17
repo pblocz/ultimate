@@ -1,10 +1,10 @@
 ---
 id: ULT-150
 title: Add a direct way to see and switch projects on a phone
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-17T17:27:32Z'
-updated_date: '2026-12-17T18:43:27Z'
+updated_date: '2026-12-17T18:44:00Z'
 labels:
   - ui
   - phone
