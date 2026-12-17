@@ -4,7 +4,7 @@ title: Edit a task from the Backlog board
 status: To refine
 assignee: []
 created_date: '2026-12-05T20:34:33Z'
-updated_date: '2026-12-09T19:32:36Z'
+updated_date: '2026-12-17T15:46:18Z'
 labels:
   - ui
   - ledger
@@ -65,4 +65,6 @@ Questions for the user:
 - Which fields may a person change from the board, because the `backlog` tool already edits 13 fields and the board writes only through four actions.
 
 Not checked: the e2e test `extensions/backlog/test/e2e/board-writes.test.ts` was not run, because the absence claim needs no repro; the ULT-10 mention (`backlog/tasks/ult-10 - Commit-ledger-writes-to-the-ledgers-own-checkout.md:53`) gives no work to this task, only a note that this task lists no dependency on ULT-10.
+
+Refinement in progress, #275137. Scope from the user: from the Backlog board, for now, a person changes a task's status (moves it from one state to another, such as To implement or Done) and assigns or clears the task's milestone. The other task fields (title, description, type, labels, priority, parent, deps, assignee, notes, plan and acceptance criteria) and a milestone rename stay out of this task. Source: the user's answer to the scope question. Open point: where the status and milestone controls sit (detail view, card, drag between columns).
 <!-- SECTION:NOTES:END -->
