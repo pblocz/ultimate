@@ -4,7 +4,7 @@ title: Edit a task from the Backlog board
 status: In progress
 assignee: []
 created_date: '2026-12-05T20:34:33Z'
-updated_date: '2026-12-17T16:49:26Z'
+updated_date: '2026-12-17T16:49:37Z'
 labels:
   - ui
   - ledger
@@ -227,4 +227,6 @@ Review, #281052, range a44f69a444c9b45559023a9a7e3e387c77d29711..7d024b8b4: APPR
 Decisions: none
 
 The reviewer reviewed the earlier tip ef215f5e0 and APPROVED, then reviewed the final range a44f69a44..7d024b8b4 after the review fixes and APPROVED it; the first round's results are folded into the single Review section above.
+
+User decision, card 2729, 2026-12-17: "Approve as is" on the ULT-14 look check. Criteria 14 and 15: met. The user approved the six built screenshots against the approved mocks detail-status-milestone-desktop.png, detail-status-milestone-phone.png and board-drag.png: the detail view with the Status and Milestone choices at 1280 px and 390 px, the failed change state at both widths, the board during the drag and the board after the drop with the detail view closed.
 <!-- SECTION:NOTES:END -->
