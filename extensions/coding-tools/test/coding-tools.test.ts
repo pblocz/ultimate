@@ -84,3 +84,71 @@ it('reads an image past the 2000 px limit shrunk to fit, keeping its aspect rati
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+/** The registered bash tool over a fake shell: `exec` records the commands that reach the shell. */
+function bashOverFakeShell(agentTools: string[]) {
+  const exec = vi.fn<(command: string) => Promise<unknown>>(async () => ({
+    ok: true,
+    value: { exitCode: 0 },
+  }))
+  const bash = codingTools({ want: () => undefined }).tools!.find((tool) => tool.name === 'bash')!
+  const api = {
+    env: { cwd: '/tmp', exec },
+    conversationId: 1,
+    callId: 'call',
+    agent: async () => ({ tools: agentTools.map((name) => ({ name })) }),
+    snapshot: async () => ({}),
+    watchDoc: async () => ({ value: { calls: {} }, start() {}, stop: async () => {} }),
+    output() {},
+    retainedOutput: () => ({ text: '', truncated: false }),
+    diagnostic() {},
+  } as unknown as ToolExecutionApi
+  const run = (args: Record<string, unknown>) => bash.execute(args, api, context)
+  return { exec, run }
+}
+
+it('refuses a command that waits with a long sleep, before it reaches the shell', async () => {
+  const { exec, run } = bashOverFakeShell(['bash', 'process'])
+  for (const command of [
+    'sleep 240; tail -2 log',
+    'npm run dev & sleep 60; curl localhost',
+    'sleep 4m',
+    'sleep infinity',
+    'sleep 25',
+    'until false; do sleep 1m; done',
+    'echo $(sleep 30)',
+  ])
+    await expect(run({ command })).rejects.toThrow(
+      /^Refused: this command waits with sleep .*process wait.*until <check>; do sleep 2; done/s,
+    )
+  await expect(run({ command: 'sleep 300', interruptible: true, timeout: 900 })).rejects.toThrow(
+    'Refused: this command waits with sleep 300',
+  )
+  expect(exec).not.toHaveBeenCalled()
+})
+
+it('names the process tool in the refusal only to an agent that has it', async () => {
+  const { run } = bashOverFakeShell(['bash'])
+  const error = await run({ command: 'sleep 240' }).catch((caught: Error) => caught)
+  expect(error).toBeInstanceOf(Error)
+  expect((error as Error).message).toContain('until <check>; do sleep 2; done')
+  expect((error as Error).message).not.toContain('process wait')
+})
+
+it('runs a command with a short sleep, a poll loop or a quoted sleep as before', async () => {
+  const { exec, run } = bashOverFakeShell(['bash', 'process'])
+  const commands = [
+    'sleep 5; curl localhost',
+    'until test -f done; do sleep 2; done',
+    'sleep 24',
+    'cat sleep.log',
+    'tool --sleep 300',
+    'rg -n "sleep 30" src',
+    'git commit -m "wait with sleep 60"',
+    "echo 'sleep 100'",
+    'cat <<EOF\nsleep 100\nEOF',
+    'echo hi # sleep 100',
+  ]
+  for (const command of commands) await run({ command })
+  expect(exec.mock.calls.map((call) => call[0].split('\n').slice(1).join('\n'))).toEqual(commands)
+})

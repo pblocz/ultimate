@@ -92,7 +92,7 @@ it('ends an interruptible call when a steer arrives, kills it, and lets the run 
   const pid = join(directory, 'pid')
   const { result, isError, users, ms } = await run(
     {
-      command: `echo $$ > '${pid}'; echo polling; touch "$READY"; sleep 30`,
+      command: `echo $$ > '${pid}'; echo polling; touch "$READY"; sleep 20`,
       interruptible: true,
     },
     'steer',
@@ -108,7 +108,7 @@ it('ends an interruptible call when a steer arrives, kills it, and lets the run 
 it('ends any call the user cancels, kills it, and lets the run go on', async () => {
   const pid = join(directory, 'cancel-pid')
   const { result, isError, cancels, ms } = await run(
-    { command: `echo $$ > '${pid}'; echo working; touch "$READY"; sleep 30` },
+    { command: `echo $$ > '${pid}'; echo working; touch "$READY"; sleep 20` },
     'cancel',
   )
   expect(cancels).toEqual([
@@ -126,7 +126,7 @@ it('ends any call the user cancels, kills it, and lets the run go on', async () 
 
 it('keeps the notice when the output fills the retained window', async () => {
   const { result } = await run(
-    { command: 'seq 1 5000; touch "$READY"; sleep 30', interruptible: true },
+    { command: 'seq 1 5000; touch "$READY"; sleep 20', interruptible: true },
     'steer',
   )
   // The steer can land before the pipe is drained, so the output may stop short of 5000; the notice still comes last.
