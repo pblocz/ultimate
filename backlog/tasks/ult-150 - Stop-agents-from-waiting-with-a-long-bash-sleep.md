@@ -4,10 +4,11 @@ title: Stop agents from waiting with a long bash sleep
 status: To refine
 assignee: []
 created_date: '2026-12-17T14:56:39Z'
-updated_date: '2026-12-17T15:30:49Z'
+updated_date: '2026-12-17T15:37:29Z'
 labels:
   - tools
   - prompt
+milestone: m-4
 dependencies: []
 type: enhancement
 ordinal: 183000
@@ -27,6 +28,18 @@ Findings in #10153:
 Related: ULT-115 (Let an agent wait on a background process with one call) added `process wait`; its decision 4 kept the bash `interruptible` text as it was.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A bash call whose command holds a sleep of 25 s or more fails before it runs, with the refusal message. Check: one fast test over the registered bash tool, through the code that holds the check, with a fake shell: `sleep 240; tail -2 log`, `npm run dev & sleep 60; curl localhost`, `sleep 4m`, `sleep infinity` and `sleep 25` each fail with the message, and the fake shell gets no call.
+- [ ] #2 The refusal also applies to a call with `interruptible: true` and a `timeout`. Check: the same fast test: `sleep 300` with `interruptible: true` and `timeout: 900` fails with the message, and the fake shell gets no call.
+- [ ] #3 For an agent without the `process` tool, the message holds the poll sentence and not the process sentence. Check: the same fast test, with a fake agent whose tools are `bash` only: the message holds `until <check>; do sleep 2; done` and does not hold `process wait`.
+- [ ] #4 A command with a short sleep, a poll loop or a quoted sleep runs as before. Check: one fast regression test through the same code, which also passes on the base revision: `sleep 5; curl localhost`, `until test -f done; do sleep 2; done`, `sleep 24`, `cat sleep.log`, `tool --sleep 300`, `rg -n "sleep 30" src` and `git commit -m "wait with sleep 60"` each reach the fake shell unchanged.
+- [ ] #5 The prompt's bash line tells an agent to poll a condition with an until loop and a short sleep, with `interruptible: true` and a timeout, and it holds no sleep length advice. Check: one fast test in `extensions/prompt/` renders the tools section for an agent with `bash`: it holds the until-loop sentence and does not hold "keep each sleep at 30 s".
+- [ ] #6 The codemode note does not offer a bash sleep as a pause. Check: one fast test in `extensions/codemode/` renders the note with and without the `process` tool: neither text holds "pause with a bash sleep" or "wait with a bash sleep", and both hold "poll a condition in an interruptible bash call with a short sleep".
+- [ ] #7 The `coding-tools` README explains the refusal: the 25 s limit, where in the command the check looks, the message, and why the tool refuses instead of only advising. Check: read `extensions/coding-tools/README.md`.
+- [ ] #8 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -34,6 +47,70 @@ Related: ULT-115 (Let an agent wait on a background process with one call) added
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+Agents wait for work with a long fixed sleep in bash, such as `sleep 240; tail -2 log`, or `npm run dev & sleep 60; curl …`. The call blocks for the whole time, also when the work ended early or failed at once. The prompt's bash line makes this worse: it tells an agent how long to sleep ("keep each sleep at 30 s or less per check"), and the codemode note offers "pause with a bash sleep".
+
+**Why:** the user's words: "They basically start a process and instead of waiting or running a process with a poll to check a condition more granularly they just do this." Success: an agent that waits for its own command uses `process wait`, an agent that waits for a condition polls it in short steps, and a long sleep does not run.
+
+### Outcome
+
+The bash tool refuses a command that holds a sleep of 25 s or more, with a message that names the right way to wait, and the guidance that agents read names these ways instead of a sleep length.
+
+### Approach
+
+The bash tool in `coding-tools` already refuses an `interruptible` command that changes things, before the command runs. The new check also refuses before the command runs: a `sleep` of 25 s or more in a command position fails the call with this message:
+
+`Refused: this command waits with sleep <N>. To wait for a command you start, run it with the process tool, then use process wait. To wait for a condition, poll it in one interruptible bash call with a short sleep and a timeout, such as: until <check>; do sleep 2; done`
+
+For an agent without the `process` tool, the message leaves out the sentence about the process tool. The codemode note already makes the same split.
+
+The text changes follow "Text that models read" in `docs/architecture/patterns.md`: they state what to do, and they remove the sleep advice instead of adding a prohibition.
+
+- The prompt's bash line: "To wait for a condition (CI, a deploy, a server or a file appearing), poll it in one call with a short sleep, such as until <check>; do sleep 2; done, with interruptible: true and a timeout, so it ends when the condition holds or a steering message arrives. Never wait in the same call as a command that changes things." The 25 s limit is not in this line: the refusal message states it, and a sentence about how a tool works belongs to the extension that owns the tool (`patterns.md`, "Text that models read").
+- The codemode note with the process tool: "start a long command with the process tool and wait on it there, or poll a condition in an interruptible bash call with a short sleep." Without it: "poll a condition in an interruptible bash call with a short sleep."
+
+The sources: Claude Code 2.1.351 refuses a bash command that starts with `sleep N` when N is 25 s or more, and its message names an until loop and a background run. pi-subagents 0.90.0 says "Do not sleep, poll, or call bg_wait for ordinary children".
+
+### Scope
+
+**Size:** one branch.
+
+Existing tests run `sleep 30` through the bash tool and expect the call to stay open: two fast tests in `extensions/codemode/test/codemode.test.ts` and three e2e tests in `extensions/coding-tools/test/e2e/bash-interrupt.test.ts`. The refusal makes them fail, so they need a shorter sleep.
+
+**Non-goals:**
+- Do not detect other waits: `Start-Sleep`, `timeout N`, `read -t`, `watch`, or a sleep inside a script that bash runs, such as `python -c "time.sleep(60)"`.
+- Do not add a flag that allows a long sleep. A real fixed wait runs as `process run` with `sleep`, then `process wait`.
+- Do not change the process tool, its description or its prompt line. They already say to wait instead of sleeping.
+- Do not move the bash line from the prompt extension to `coding-tools`.
+- Do not change the subagent or branch guidance. The subagent tool already says that a background answer wakes the conversation.
+
+**Files:** the Ultimate repository (`src/`).
+- `extensions/coding-tools/`: the sleep check, the refusal, and the README paragraph.
+- `extensions/prompt/server.ts`: the bash line.
+- `extensions/codemode/server.ts`: the codemode note.
+
+**Related tasks:**
+- ULT-115 Let an agent wait on a background process with one call (Done): added `process wait`. Its decision 4 kept the bash `interruptible` text; this task replaces that decision.
+
+### Decisions
+
+1. ULT-150 changes the guidance text and adds a refusal in bash, not only one of the two. [user]
+
+### Choices I made
+
+- The limit is 25 s, the same as Claude Code: a short sleep before a check and a 2 s poll step still run.
+- The check finds a `sleep` in any command position, not only at the start: at the start, or after `;`, `&`, `|`, `(`, a newline, `do` or `then`. The pattern "start something, then sleep" puts the sleep after the start.
+- A `sleep` inside quotes or a heredoc does not count: a search for `"sleep 30"` or a commit message that names a sleep does not wait.
+- A duration with a unit counts in seconds (`4m` is 240 s), and `sleep infinity` counts as long: both wait as long as `sleep 240` or longer.
+- The refusal applies with `interruptible: true` and with a `timeout` too: an interruptible call is for a poll, and a poll needs no long sleep.
+- The message names both ways to wait, so that the agent's next call is the right one. It names the process tool only when the agent has it, because some agents, such as `reviewer` and `landing-audit`, have `bash` and no `process`.
+- The general rule "refuse a misuse that guidance did not stop, and name the right call" stays out of `patterns.md` in this task: the README holds the reason for this refusal.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -49,4 +126,18 @@ Refinement in progress, #10153. Refinement review (refinement-review agent), eac
 - G2, a sleep inside quotes, a heredoc or a search pattern would be refused: Fixed (draft fix). The check counts only a sleep in a command position. Criterion 4 adds `rg -n "sleep 30" src` and `git commit -m "wait with sleep 60"`.
 - G3, the message names the process tool to agents without it (reviewer, refinement-review, landing-audit): Fixed (draft fix). Answered by the code: ToolExecutionApi.agent(context) gives the agent's tools. The message leaves out the process sentence then, as the codemode note does (codemode/server.ts:726-728). New criterion 3.
 - T1, the Approach sentence that decided where the check goes: Fixed (draft fix). Removed.
+
+Approved by the user on 2026-12-17 in #10153, with "Approve and implement here".
+Rejected: text only: agents can still run a long sleep, and text alone already failed (agents ignore the 30 s limit).
+Rejected: refusal only: the guidance would still advise a 30 s sleep.
+Refinement review (refinement-review agent): 8 findings.
+- E1 the fake-shell seam does not reach the check: Fixed, criteria 1 to 4 require a test through the code that holds the check.
+- E2 sleep infinity unchecked: Fixed, criterion 1.
+- D1 prompt sentence about the 25 s limit conflicts with patterns.md "a sentence about how a tool works belongs to the extension that owns the tool": Fixed, sentence removed from the Approach; the refusal message states the limit.
+- D2 no design document for the general refusal rule: No change, the coding-tools README holds the reason (criterion 7); a patterns.md entry is a separate proposal.
+- G1 existing tests use sleep 30 through bash: Fixed, Scope names them.
+- G2 quoted sleep would be refused: Fixed, only a command position counts; criterion 4.
+- G3 message names process to agents without it: Fixed, api.agent(context) gives the tools; criterion 3.
+- T1 Approach sentence decided placement: Fixed, removed.
+Milestone set to "Improvements to tools" with the approval.
 <!-- SECTION:NOTES:END -->
