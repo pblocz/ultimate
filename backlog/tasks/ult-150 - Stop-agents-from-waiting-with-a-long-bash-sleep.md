@@ -4,7 +4,7 @@ title: Stop agents from waiting with a long bash sleep
 status: In progress
 assignee: []
 created_date: '2026-12-17T14:56:39Z'
-updated_date: '2026-12-17T15:39:31Z'
+updated_date: '2026-12-17T15:59:16Z'
 labels:
   - tools
   - prompt
@@ -142,4 +142,16 @@ Refinement review (refinement-review agent): 8 findings.
 Milestone set to "Improvements to tools" with the approval.
 
 #10153: user decision: implement ULT-150 in a separate implementation branch. "Approve and implement here" could not work, because #10153 has no worktree (`workspace: null`), so it cannot `workspace submit` and the landing audit cannot run. The status goes back to To implement. #10153 changed no code.
+
+Implementation, #12274. Commits 4ca1f123 to 6bd425f9 on top of 5bb21d3e.
+
+Divergence: the refusal message adds ", and bash refuses a sleep of 25 s or more" after the sleep it names. Refinement note D1 asks that the message state the limit. The check also treats a backtick and a `NAME=value` prefix as command positions (review P3-1); the README names the forms that it does not check (wrappers, a path to sleep, several short sleeps, `$((1<<3))` before a sleep).
+
+Evidence: `pnpm exec vp check` and `node scripts/deps.ts` pass. `pnpm test extensions/coding-tools/test/ extensions/prompt extensions/codemode/test/codemode.test.ts` passes. `pnpm test:e2e extensions/coding-tools/` passes (8 tests) after lowering the three `sleep 30` calls to `sleep 20`. Criterion 4 test: run on the base `server.ts` (`git show 5bb21d3e:extensions/coding-tools/server.ts`), `-t "as before"`: 1 passed. Mutation run on the changed ranges (long-sleep.ts, server.ts 46-59 and 195-204; tests coding-tools.test.ts and long-sleep.test.ts): 92%, 100% in server.ts. The survivors were each applied by hand and accepted as equivalent: close and next `<= 0`, `i <= command.length` past a comment, `false` on the last heredoc line, and the static constants `keywords` and `unit` (removing `'while'` fails the test).
+
+Review (reviewer agent), range 5bb21d3e..6bd425f9 in three rounds:
+- Round 1 NEEDS CHANGES: P2-1 no base-revision run of the criterion 4 test: Fixed, run recorded above. P2-2 equivalent mutants without exact location and hand run: Fixed. P3-1 backtick and assignment prefix: Fixed. P3-2 exact message assertion: Fixed (`toThrow(new Error(...))`). P3-3 e2e run before last source change: Fixed, e2e rerun.
+- Round 2 NEEDS CHANGES: P2-A four mutants wrongly called equivalent (backslash in a word, `<<A` one-letter delimiter, `sleep 30s<<<x`): Fixed, tests added. P3-A quoted assignment value: Fixed.
+- Round 3 NEEDS CHANGES: P2-A the three 52:36 mutants are not equivalent (`sleep 60 "\`): Fixed in 6bd425f9, the new test fails with the `true` mutant applied by hand. P3-A a quoted `FOO=1` word counts as an assignment: no change, documented in the comment at long-sleep.ts:4; bash fails that command anyway.
+No finding is open.
 <!-- SECTION:NOTES:END -->
