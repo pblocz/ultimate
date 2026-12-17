@@ -4,7 +4,7 @@ title: Read a user setting that the project overrides through one shared helper
 status: In progress
 assignee: []
 created_date: '2026-12-17T00:34:05Z'
-updated_date: '2026-12-17T02:41:29Z'
+updated_date: '2026-12-17T02:42:58Z'
 labels:
   - settings
   - refactor
@@ -201,6 +201,12 @@ Review, #271991, range 4ccab7145b2bb9b15ec0622e19556b965bd465a6..1497f6b59c665b8
 - [P3] Setup unavailable wording drops rejected value, extensions/setup/server.ts: no change: the task's Choices require the existing unavailable wording when the rejected value leaves no usable model, and a test pins it.
 - [P3] summaryModelStatus crashes on a malformed ULTIMATE_MODEL with whitespace, extensions/conversations/summary-model.ts: no change: only an invalid preview environment value triggers it; previewModel validation is outside this task.
 - [P3] commitTrailers notice text and resource key changed, test/commit-trailers.test.ts: no change: the new shared notice format is required by criteria 2 and 4; the behavior assertions pass on base and after.
+Decisions: none
+
+Review follow-up, #272969, range 1497f6b59c665b8d9ef88bd094c6c64fe22744e3..308c80804: APPROVED
+- Formatting-only commit 308c80804 after the lander check reported unformatted files. No new finding; the three P3 findings and the quiet-option note remain as recorded. Reviewer 272969 confirms the whole reviewed range is 4ccab7145..308c80804.
+- Correction: the first Review entry named #271991; the reviewer conversation is #272969.
+- Re-verified after formatting: pnpm exec vp check --no-fmt on changed files passed; 9 affected test files passed (74 tests); mutation on the new changed-line ranges: 273 killed, 2 equivalent survivors at extensions/instance/server.ts lines 57 and 60, no new survivor or no-coverage in the branch diff.
 Decisions: none
 <!-- SECTION:NOTES:END -->
 
