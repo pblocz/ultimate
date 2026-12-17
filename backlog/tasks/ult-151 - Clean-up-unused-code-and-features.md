@@ -4,11 +4,11 @@ title: Clean up unused code and features
 status: To refine
 assignee: []
 created_date: '2026-12-17T17:39:17Z'
-updated_date: '2026-12-17T20:52:38Z'
+updated_date: '2026-12-17T21:08:28Z'
 labels:
   - cleanup
 dependencies: []
-type: task
+type: epic
 ordinal: 184000
 ---
 
