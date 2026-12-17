@@ -1,10 +1,10 @@
 ---
 id: ULT-68
 title: Upgrade Pi Durable to the newest version
-status: To refine
+status: Done
 assignee: []
 created_date: '2026-12-08T01:16:18Z'
-updated_date: '2026-12-09T20:04:47Z'
+updated_date: '2026-12-17T13:09:24Z'
 labels: []
 dependencies: []
 ordinal: 81000
@@ -94,3 +94,9 @@ Questions for the user:
 
 Not checked: whether the 1.8.0 API breaks the repository, because that needs a scratch copy with 1.8.0 installed and the patch rewritten, and no such copy was made; the marker file list was counted by version only, not checked file by file.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed as replaced by ULT-148 "Upgrade Pi Durable to 1.9.0, a version more than seven days old". The user chose this in #275048 on 2026-12-17. ULT-148 upgrades the Pi packages to 1.9.0, the newest release published more than seven days ago, so this task does not run the step to then-newest 1.8.0. No code was changed for this task.
+<!-- SECTION:FINAL_SUMMARY:END -->
