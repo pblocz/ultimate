@@ -4,7 +4,7 @@ title: Clean up unused code and features
 status: To refine
 assignee: []
 created_date: '2026-12-17T17:39:17Z'
-updated_date: '2026-12-17T20:40:43Z'
+updated_date: '2026-12-17T20:41:28Z'
 labels:
   - cleanup
 dependencies: []
@@ -81,4 +81,6 @@ Decision for finding 17 (`sounds`): trim the extension down to notification soun
 Decision for finding 18 (`tailscale`): record the removal of the `tailscale` extension for later implementation. Remove `extensions/tailscale` with its tests, update the optional `TailscaleApi` references in `cloud`, `instance` and `setup`, remove the `defaultOff` entry and docs/settings references. Keep Tailscale in the Compose sidecar and enforce access with the tailnet policy ACLs, tags and grants, since the web listener has no authentication and `remoteAccess.origins` is not authentication.
 
 Decision for finding 19 (`web/src/lib/utils.ts`): record the removal of `web/src/lib/utils.ts` for later implementation. Delete the file; no imports need an update.
+
+Decision for finding 20 (`@pierre/diffs`): record the removal of `@pierre/diffs` from the root `package.json` and lockfile for later implementation.
 <!-- SECTION:NOTES:END -->
