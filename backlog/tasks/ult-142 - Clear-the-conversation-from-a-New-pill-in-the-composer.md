@@ -4,7 +4,7 @@ title: Clear the conversation from a New pill in the composer
 status: In progress
 assignee: []
 created_date: '2026-12-16T21:08:52Z'
-updated_date: '2026-12-17T01:19:21Z'
+updated_date: '2026-12-17T01:19:27Z'
 labels:
   - ui
   - conversations
@@ -170,6 +170,12 @@ Review, #269274, range ba0e9bec04b49d46514f52cbd91a6dcf34d398f4..bfac78a78d3701d
 - [P3] Preview ran empty Send end to end; typed Send is shown only in the typed screenshot: no change: criterion 6 asks for the approved look screenshots, and criterion 2's check is a fast web test over the provider.
 - [P3] Screenshot paths in /tmp: fixed: attached the four screenshots to the task.
 Decisions: none.
+
+Criterion 6 screenshot evidence:
+![New pill desktop empty](../assets/ULT-142/new-pill-desktop-actual.png)
+![New pill desktop with message](../assets/ULT-142/new-pill-desktop-actual-typed.png)
+![New pill phone empty](../assets/ULT-142/new-pill-phone-actual.png)
+![New pill phone with message](../assets/ULT-142/new-pill-phone-actual-typed.png)
 <!-- SECTION:NOTES:END -->
 
 ## Comments
