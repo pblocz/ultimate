@@ -15,3 +15,11 @@ Clear conversation (`agent.clear`) shows for an open ordinary chat (`chat` label
 agent: a conversation that the `Standing` document points to. A standing agent's old conversation keeps its `agent`
 label after a clear, so the label alone does not show the command. Until the `Standing` document streams, the command
 shows for an `agent` conversation and the server decides.
+
+Where Clear conversation applies, the composer's mode switch offers the New pill after Normal and before Thread and
+Branch. It is absent on a branch, a thread, conversation 1 and an old conversation of a standing agent. A click on New
+only selects it. With text in the draft, Send clears the conversation, sends that text as the fresh conversation's first
+message, and opens it. With an empty draft, Send stays enabled as `Start a new conversation`, clears the conversation,
+and opens the empty fresh conversation in Normal without sending input. On a standing agent, the `@name` address moves
+to the fresh conversation; on an ordinary chat, the fresh chat keeps the persona, model and thinking. The old
+conversation keeps its history in the sidebar.
