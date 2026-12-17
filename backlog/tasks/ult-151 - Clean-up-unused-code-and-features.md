@@ -4,7 +4,7 @@ title: Clean up unused code and features
 status: To refine
 assignee: []
 created_date: '2026-12-17T17:39:17Z'
-updated_date: '2026-12-17T17:51:57Z'
+updated_date: '2026-12-17T17:53:19Z'
 labels:
   - cleanup
 dependencies: []
@@ -38,4 +38,6 @@ Decision for finding 1 (`compact`): remove the agent-facing `compact` tool. Remo
 Decision for finding 2 (`review` leftover): remove the untracked `extensions/review` directory and its stale `node_modules/ultimate-project-git-support` symlink. This is workspace cleanup only; no source commit is needed.
 
 Decision for finding 3 (`mcp`): keep the `mcp` extension for now. It stays idle until `mcpServers` is configured.
+
+Decision for finding 4 (`projects`): keep the `projects` extension for now. It stays hidden while only one project runs.
 <!-- SECTION:NOTES:END -->
