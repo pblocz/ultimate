@@ -4,7 +4,7 @@ title: Keep the last user message at the top of a conversation
 status: In progress
 assignee: []
 created_date: '2026-12-16T13:09:07Z'
-updated_date: '2026-12-17T01:32:31Z'
+updated_date: '2026-12-17T01:56:29Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -111,4 +111,28 @@ Rejected: placing the user message strip above the pinned prompt card, because t
 Refinement review shown with the approved draft: no independent review, because the change is one new extension module with one small re-export and the behavior and look are settled by the approved render. Self-check fixed the click criteria by splitting the fast event test (criterion 7) from the preview observation (criterion 10). Criteria 8, 9 and 10 are preview observations that the branch can capture before submission. The documentation check found the new README in Files with criterion 11 and no existing document that becomes false. The source change has the standard review criterion as criterion 12.
 
 The approved mock is attached at `../assets/ULT-141/mock.png` with its source at `../assets/ULT-141/mock.html`.
+
+Implementation, commit d0a7b52992d8d1dfac1d675289dfe37522287bc6:
+- Added `extensions/last-user/` (`web.tsx`, `message.tsx`, `place.tsx`, `README.md`, `test/web/last-user.test.ts`) in `transcript.top` with `order: 1`, below the context pinned prompt card (`order: 0`).
+- Re-exported `textOf`, `skillInput` and `splitAttachments` through `web/src/sdk/index.ts` beside the existing `UserText`.
+- Drift: none from the approved plan. Helper files use `.tsx` because `tsconfig.web.json` includes `extensions/**/*.tsx`; `.ts` helpers under `extensions/` belong to the server facet and Web-only imports are not in its project. No files outside the Files list changed.
+
+Acceptance evidence:
+1. `shows the newest user turn of the shown conversation with the label You` renders entries with two user turns, an assistant reply and a row from conversation 9; asserts `data-ui="last-user-pin"`, `>You<`, newest text, no older text, no other-conversation text, aria-label and title. Passed in `pnpm test --run extensions/last-user/test/web/last-user.test.ts` (14 tests) at d0a7b5299.
+2. `shows no strip in a conversation with no user message` renders assistant-only entries and an undefined shown conversation; asserts no `last-user-pin`. Passed same run.
+3. `shows the skill name and request for a skill input, not the expanded skill body` renders a stored `<skill name="review" ...>` input; asserts `/skill:review check this change`, the name and request, and not the body. Passed same run.
+4. `shows a short count for a message with only images or only files` renders image-only and two-file entries; asserts `1 image` and `2 files` and not the attachment line. Passed same run.
+5. `shows the strip while the real user row is above the view` sets view top 100 and row bottom 60; asserts the strip button is rendered. Passed same run.
+6. `hides the strip while the real row is in the view or below it` sets row bottom 120 and 260 with view top 100; both render no strip. Passed same run.
+7. `asks the transcript to reveal the last user message on a click` invokes the button's click handler; asserts `ultimate:reveal-entry` with `{ conversationId: 7, entryId: 2 }`, the shown conversation and newest user entry. Passed same run. Boundary test `shows the strip only while the row bottom is at or above the view top` covers rowAbove.
+8. Preview screenshots attached: preview-dark-desktop.png and preview-light-desktop.png show the 32 px row; preview-dark-phone.png and preview-light-phone.png show the 34 px row. Observed computed styles: desktop height 32 px, phone height 34 px; label `You`; text `white-space: nowrap`, `text-overflow: ellipsis`, truncated true; up arrow 14 px; dark and light theme tokens gave readable contrast against the approved mock. Images: ![dark desktop](../assets/ULT-141/preview-dark-desktop.png) ![dark phone](../assets/ULT-141/preview-dark-phone.png) ![light desktop](../assets/ULT-141/preview-light-desktop.png) ![light phone](../assets/ULT-141/preview-light-phone.png)
+9. In preview-dark-desktop.png and preview-dark-phone.png the pinned prompt card is above the strip (desktop prompt bottom 122 px, strip top 122 px). At 390 px viewport, `getBoundingClientRect` gave strip left 0, right 390, width 390 (edge to edge) and height 34 px.
+10. After clicking the strip in the preview, the pinned prompt card was top 76 / bottom 122 px and the revealed user bubble was top 121.5 / bottom 209.5 px directly below it; no `last-user-pin` remained. Screenshot attached: ![reveal](../assets/ULT-141/preview-reveal-after-click.png)
+11. `extensions/last-user/README.md` states the strip, its `transcript.top` place order 1 below the pinned prompt card, the above-view show and in-view/above-row hide rule, the click reveal rule with hiding first, and the desktop/phone layout.
+12. Pending code review; the Review section is appended below after the review.
+
+Checks:
+- `pnpm test --run extensions/last-user/test/web/last-user.test.ts`: 14 passed.
+- `pnpm exec vp check --no-fmt extensions/last-user web/src/sdk/index.ts`: pass (no warnings, lint or type errors).
+- `pnpm test:mutation --mutate extensions/last-user/message.tsx:1-39,extensions/last-user/place.tsx:1-42,extensions/last-user/web.tsx:1-52,web/src/sdk/index.ts:77-79 --testFiles extensions/last-user/test/web/last-user.test.ts`: 113 killed, 4 ignored static (the module-level `slots` object literal in web.tsx:50-51, covered by `registers in transcript.top after the pinned prompt card`), 0 survived, 0 no coverage.
 <!-- SECTION:NOTES:END -->
