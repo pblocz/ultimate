@@ -4,7 +4,7 @@ title: Read a user setting that the project overrides through one shared helper
 status: In progress
 assignee: []
 created_date: '2026-12-17T00:34:05Z'
-updated_date: '2026-12-17T02:58:38Z'
+updated_date: '2026-12-17T02:59:02Z'
 labels:
   - settings
   - refactor
@@ -301,6 +301,33 @@ Landing audit #273070 checked 06559ca: passed.
 - Criterion 16: met. Audit #273070 checked commit 308c808. Commits 308c808..06559ca change no file in docs/settings.md.
 - Criterion 17: met. Audit #273070 checked commit 308c808. Commits 308c808..06559ca change no architecture doc.
 - Criterion 18: met. The task notes hold Review follow-up #272969, range 308c80804..06559cae3, which ends at the submitted tip. It adds no finding and keeps the three P3 findings with reasons.
+
+---
+
+author: landing-audit
+created: 2026-12-17T02:59:02Z
+
+---
+
+Landing audit #273070 checked f64cdff: passed.
+- Criterion 1: met. Audit #273070 checked commit 06559ca. Commit f64cdffc0 changes only extensions/memory/test/memory.test.ts and nothing test/layered-setting.test.ts rests on.
+- Criterion 2: met. Audit #273070 checked commit 06559ca. Commit f64cdffc0 changes a memory test fixture only and nothing the notice test rests on.
+- Criterion 3: met. Audit #273070 checked commit 06559ca. Commit f64cdffc0 changes a memory test fixture only and nothing the stopAtRejected test rests on.
+- Criterion 4: met. Audit #273070 checked commit 06559ca. Commit f64cdffc0 changes a memory test fixture only and nothing the notice-deduplication test rests on.
+- Criterion 5: met. Audit #273070 checked commit 06559ca. Commit f64cdffc0 changes a memory test fixture only and nothing the rejected-user test rests on.
+- Criterion 6: met. Audit #273070 checked commit 06559ca. Commit f64cdffc0 changes no file in extensions/diagrams/.
+- Criterion 7: met. Audit #273070 checked commit 06559ca. Commit f64cdffc0 changes no file in extensions/sidebar/.
+- Criterion 8: met. Audit #273070 checked commit 06559ca. Commit f64cdffc0 changes no file in extensions/fast/.
+- Criterion 9: met. Audit #273070 checked commit 06559ca. Commit f64cdffc0 changes no file in extensions/fast/.
+- Criterion 10: met. Audit #273070 checked commit 06559ca. Commit f64cdffc0 changes only extensions/memory/test/memory.test.ts; the three summaryModel tests and their source are unchanged.
+- Criterion 11: met. Audit #273070 checked commit 06559ca. Commit f64cdffc0 changes no file in extensions/setup/.
+- Criterion 12: met. Audit #273070 checked commit 06559ca. Commit f64cdffc0 changes no commit-trailers file or test.
+- Criterion 13: met. Audit #273070 checked commit 06559ca. Commit f64cdffc0 changes no destinations file or test.
+- Criterion 14: met. Audit #273070 checked commit 06559ca. Commit f64cdffc0 changes no instance or preview-model file.
+- Criterion 15: met. Audit #273070 checked commit 06559ca. Commit f64cdffc0 changes no reader file, so the grep result still holds.
+- Criterion 16: met. Audit #273070 checked commit 06559ca. Commit f64cdffc0 changes no file in docs/settings.md.
+- Criterion 17: met. Audit #273070 checked commit 06559ca. Commit f64cdffc0 changes no architecture doc.
+- Criterion 18: met. The task notes hold Review follow-up #272969, range 06559cae3..f64cdffc0, which ends at the submitted tip. It adds no finding and keeps the three P3 findings with reasons.
 
 ---
 <!-- COMMENTS:END -->
