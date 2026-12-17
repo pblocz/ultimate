@@ -30,7 +30,7 @@ export const agentCoreExtensions = [
   'automations',
 ] as const
 const facets = {
-  'coding-tools': ['api', 'refs', 'server'],
+  'coding-tools': ['api', 'long-sleep', 'refs', 'server'],
   models: ['api', 'fallback', 'families', 'refs', 'server'],
   conversations: [
     'activity',

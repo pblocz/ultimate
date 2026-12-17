@@ -724,8 +724,8 @@ export default function codemode(host: ExtensionHost) {
               : '') +
             ' Only text(), image() and return values enter context; filter to concise findings. The sandbox has no setTimeout or setInterval: ' +
             (agent.tools.some((tool) => tool.name === 'process')
-              ? 'start a long command with the process tool and wait on it there, or pause with a bash sleep.'
-              : 'wait with a bash sleep.') +
+              ? 'start a long command with the process tool and wait on it there, or poll a condition in an interruptible bash call with a short sleep.'
+              : 'poll a condition in an interruptible bash call with a short sleep.') +
             ' Discover extension contracts with ultimate.apis() and read one with ultimate.api(name); act on them through ultimate.action. ' +
             'tools.<name>(args) uses the top-level tool schemas and rules (same arguments and results). Available: ' +
             declarations(agent.tools)
