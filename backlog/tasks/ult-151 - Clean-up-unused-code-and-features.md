@@ -4,7 +4,7 @@ title: Clean up unused code and features
 status: To refine
 assignee: []
 created_date: '2026-12-17T17:39:17Z'
-updated_date: '2026-12-17T18:48:24Z'
+updated_date: '2026-12-17T18:50:55Z'
 labels:
   - cleanup
 dependencies: []
@@ -59,4 +59,6 @@ Implementation notes for later:
 - Remove `browser` from `extensions.disable` in the user settings so the extension skill loads.
 - Verify with `vp check`, `node scripts/deps.ts`, `node scripts/pi-upstream.ts` and the affected tests.
 - The `browser` extension has no server or web facet; it is enabled by default and supplies only the skill.
+
+Decision for finding 9 (`claude-code`): record the removal of the `claude-code` extension for later implementation. Remove `extensions/claude-code` (api.ts, refs.ts, server.ts, web.tsx, README.md, package.json and tests), its pnpm workspace package and lock entries, the patches for `@earendil-works/pi-claude-code`, the `ClaudeCodeExchanges` import in `extensions/wire/server.ts`, the model, onboarding and limits references, and its entries in `docs/pi-upstream.md`.
 <!-- SECTION:NOTES:END -->
