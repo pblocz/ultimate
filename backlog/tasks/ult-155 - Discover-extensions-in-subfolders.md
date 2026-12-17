@@ -4,6 +4,7 @@ title: Discover extensions in subfolders
 status: To refine
 assignee: []
 created_date: '2026-12-17T23:10:26Z'
+updated_date: '2026-12-17T23:20:25Z'
 labels:
   - extension
 dependencies: []
@@ -26,3 +27,11 @@ The idea here is that I can organize or you can organize extensions by folder. S
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #287886.
+
+User direction on the outcome: "This, right now, is the spike. That's why we are refining this. Go and investigate." The refinement itself produces the investigation and recommendation; this task does not implement code.
+<!-- SECTION:NOTES:END -->
