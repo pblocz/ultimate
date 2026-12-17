@@ -1,10 +1,10 @@
 ---
 id: ULT-143
 title: Read a user setting that the project overrides through one shared helper
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-17T00:34:05Z'
-updated_date: '2026-12-17T01:45:56Z'
+updated_date: '2026-12-17T02:02:39Z'
 labels:
   - settings
   - refactor
