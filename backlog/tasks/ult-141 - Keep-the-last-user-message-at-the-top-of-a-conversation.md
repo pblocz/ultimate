@@ -1,10 +1,10 @@
 ---
 id: ULT-141
 title: Keep the last user message at the top of a conversation
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-16T13:09:07Z'
-updated_date: '2026-12-17T01:59:33Z'
+updated_date: '2026-12-17T02:04:46Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -20,18 +20,18 @@ The user's words: "Create a task to have last user message always at the top. Ot
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The strip shows the words of the newest user message in the shown conversation, with the label `You`. Check: a fast web test renders the strip over entries with two user turns, an assistant reply and a row from another conversation; the strip shows only the newest user turn's words and `You`.
-- [ ] #2 A conversation with no user message shows no strip. Check: a fast web test renders the extension over assistant-only entries and finds no `last-user-pin` element.
-- [ ] #3 A message that ran a skill shows the skill name and its request, not the expanded skill body. Check: a fast web test renders the strip for a stored skill input; the text includes the skill name and request and excludes the body.
-- [ ] #4 A message with only images or files shows a short count, such as `1 image` or `2 files`. Check: a fast web test renders the strip for an image-only entry and a file-only entry and asserts their count text.
-- [ ] #5 The strip shows while the real last user message row is above the top of the transcript view. Check: a fast web test places the row above the view and asserts the strip button is rendered.
-- [ ] #6 The strip hides while the real row is in view and while the view is above it. Check: a fast web test places the row inside the view and below it; both render no strip.
-- [ ] #7 A click on the strip asks the transcript to reveal its last user message. Check: a fast web test fires the strip's click handler and asserts `ultimate:reveal-entry` with the shown conversation id and the last user entry id.
-- [ ] #8 The strip has the approved look in dark and light themes. Check: screenshots of the branch preview at desktop and 390 px width show the 32 px and 34 px row, the label `You`, one line with an ellipsis, the up arrow, and readable contrast, compared with the approved mock.
-- [ ] #9 The strip sits below the pinned prompt card in a top-level conversation and runs edge to edge at 390 px width. Check: a screenshot of the branch preview shows the prompt card above the strip, and the strip reaches the screen edges on a phone.
-- [ ] #10 A click on the strip shows the real user message below the prompt card with the strip hidden. Check: in the branch preview, click the strip; the user bubble sits below the prompt card and no strip shows.
-- [ ] #11 The extension README explains the strip, its place below the prompt card, its show and hide rule, the click jump, and the phone layout. Check: read `extensions/last-user/README.md`; it states each behavior.
-- [ ] #12 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 The strip shows the words of the newest user message in the shown conversation, with the label `You`. Check: a fast web test renders the strip over entries with two user turns, an assistant reply and a row from another conversation; the strip shows only the newest user turn's words and `You`.
+- [x] #2 A conversation with no user message shows no strip. Check: a fast web test renders the extension over assistant-only entries and finds no `last-user-pin` element.
+- [x] #3 A message that ran a skill shows the skill name and its request, not the expanded skill body. Check: a fast web test renders the strip for a stored skill input; the text includes the skill name and request and excludes the body.
+- [x] #4 A message with only images or files shows a short count, such as `1 image` or `2 files`. Check: a fast web test renders the strip for an image-only entry and a file-only entry and asserts their count text.
+- [x] #5 The strip shows while the real last user message row is above the top of the transcript view. Check: a fast web test places the row above the view and asserts the strip button is rendered.
+- [x] #6 The strip hides while the real row is in view and while the view is above it. Check: a fast web test places the row inside the view and below it; both render no strip.
+- [x] #7 A click on the strip asks the transcript to reveal its last user message. Check: a fast web test fires the strip's click handler and asserts `ultimate:reveal-entry` with the shown conversation id and the last user entry id.
+- [x] #8 The strip has the approved look in dark and light themes. Check: screenshots of the branch preview at desktop and 390 px width show the 32 px and 34 px row, the label `You`, one line with an ellipsis, the up arrow, and readable contrast, compared with the approved mock.
+- [x] #9 The strip sits below the pinned prompt card in a top-level conversation and runs edge to edge at 390 px width. Check: a screenshot of the branch preview shows the prompt card above the strip, and the strip reaches the screen edges on a phone.
+- [x] #10 A click on the strip shows the real user message below the prompt card with the strip hidden. Check: in the branch preview, click the strip; the user bubble sits below the prompt card and no strip shows.
+- [x] #11 The extension README explains the strip, its place below the prompt card, its show and hide rule, the click jump, and the phone layout. Check: read `extensions/last-user/README.md`; it states each behavior.
+- [x] #12 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -173,3 +173,11 @@ Landing audit #271921 checked d0a7b52: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 39f44bbef5d411a680afce878b320c0a18285f59 on ulti-agent-main (#24069), 2 commits.
+
+The branch adds the last-user extension in the transcript top slot and re-exports three user-message helpers from the SDK. Fast web tests passed for criteria 1 to 7. Preview screenshots show the approved look, the placement below the prompt card and the reveal after a click for criteria 8 to 10. The README states each behaviour for criterion 11, and the recorded review covers the submitted tip for criterion 12. The submit has not landed or pushed yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
