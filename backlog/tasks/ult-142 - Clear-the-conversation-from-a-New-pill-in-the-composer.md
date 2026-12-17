@@ -4,7 +4,7 @@ title: Clear the conversation from a New pill in the composer
 status: To refine
 assignee: []
 created_date: '2026-12-16T21:08:52Z'
-updated_date: '2026-12-16T22:00:14Z'
+updated_date: '2026-12-17T00:38:13Z'
 labels:
   - ui
   - conversations
@@ -34,4 +34,6 @@ Today the Clear conversation action is in the Ctrl-K command palette (`agent.cle
 
 <!-- SECTION:NOTES:BEGIN -->
 Refinement in progress, #265211. Decision (user, message 2613): The New control is a pill in the composer mode switch, after Normal and before Thread and Branch. A click on the pill only selects New; nothing clears yet. Press Send to act. With text, Send clears the conversation and sends that text as the first message of the fresh conversation. With an empty composer, Send clears the conversation and opens the empty fresh conversation in Normal. Rejected: an immediate clear on clicking the pill (Option B), because it clears without a second action; rejected: keeping empty start only in the Clear conversation palette command, because the user asked to start an empty conversation from New. The approved direction uses the mocks in `/home/node/refine/ULT-142/mock.html` and `/home/node/refine/ULT-142/mock-empty.html`.
+
+Refinement in progress, #265211. Decision (user, message 2621): New appears on both a standing agent and an ordinary chat, labeled New. It reuses today's Clear conversation behavior: on a standing agent, the @name address moves to a fresh conversation; on an ordinary chat, a fresh chat with the same persona, model and thinking opens. The old conversation keeps its history under Earlier. New does not appear on a branch, a thread, conversation 1 or an old conversation of a standing agent, because Clear conversation does not apply there today. Reason recorded for the One path for every conversation rule: the user chose to keep the existing Clear conversation scope and behavior rather than add a new behavior for other conversation kinds.
 <!-- SECTION:NOTES:END -->
