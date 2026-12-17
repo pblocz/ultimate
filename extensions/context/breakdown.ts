@@ -1,4 +1,3 @@
-// Pi upstream: @earendil-works/pi-durable@1.7.0 src/harness/prompt.ts — internal remove-all pi.system entry immediately precedes a reordered re-add, folded into the re-add's diff here. Drop when Pi exposes prompt reorder metadata instead of requiring entry-sequence inference.
 import type { Message, SystemMessage } from '@earendil-works/pi-ai'
 import {
   estimateMessageTokens,
@@ -26,12 +25,6 @@ export const systemOf = (entry: EntryRecord | undefined): SystemMessage | undefi
 /** A reset or compaction: the model's context starts again here. */
 export const startsContext = (entry: EntryRecord) =>
   entry.kind === 'pi.reset' || entry.kind === 'pi.compaction'
-
-/** A patch removing every section, which Pi Durable writes right before re-adding them in a new order. */
-export function removesAll(entry: EntryRecord | undefined) {
-  const values = Object.values(systemOf(entry)?.sections ?? {})
-  return values.length > 0 && values.every((value) => value === null)
-}
 
 export const toolTokens = (tool: { name: string; description: string; parameters: unknown }) =>
   estimateTextTokens(
@@ -120,19 +113,17 @@ function anchorOf(entries: readonly EntryRecord[], index: number, own: number) {
   return Math.max(at, own)
 }
 
-/** The first `pi.system` at or after `from`, before the next context start; a remove-all and its re-add count as one. */
+/** The first `pi.system` at or after `from`, before the next context start. */
 function firstSystem(entries: readonly EntryRecord[], from: number) {
   for (let at = from; at < entries.length; at++) {
     if (at > from && startsContext(entries[at])) return -1
-    if (!systemOf(entries[at])) continue
-    return removesAll(entries[at]) && systemOf(entries[at + 1]) ? at + 1 : at
+    if (systemOf(entries[at])) return at
   }
   return -1
 }
 
 /**
- * Whether the `pi.system` at `index` opens its context, alone or as the re-add after a remove-all: the breakdown above
- * the context shows it instead.
+ * Whether the `pi.system` at `index` opens its context: the breakdown above the context shows it instead.
  */
 export function opensContext(entries: readonly EntryRecord[], index: number, own: number) {
   const anchor = anchorOf(entries, index, own)
@@ -250,12 +241,9 @@ export function breakdownAt(entries: readonly EntryRecord[], anchor: number): Br
   }
 }
 
-/**
- * How the `pi.system` at `index` changed the prompt. A remove-all patch right before it belongs to it: the diff is
- * taken against the state before that one, so a reorder shows only what really changed.
- */
+/** How the `pi.system` at `index` changed the prompt, against the prompt before it. */
 export function diffAt(entries: readonly EntryRecord[], index: number): Diff {
-  const before = promptAt(entries, removesAll(entries[index - 1]) ? index - 2 : index - 1)
+  const before = promptAt(entries, index - 1)
   return comparePrompts(before, promptAt(entries, index))
 }
 

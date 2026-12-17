@@ -184,29 +184,31 @@ it('treats a removed and re-added tool as unchanged unless its declaration chang
   expect(promptAt(entries, 2).tools.map((tool) => tool.name)).toEqual(['bash', 'read'])
 })
 
-it('folds a remove-all patch into the re-add after it, so a reorder shows only real changes', () => {
+it('reports a patch that removes every section and a later re-add separately', () => {
   const entries = [
     system({ a: 'one', b: 'two' }),
     system({ a: null, b: null }),
-    system({ b: 'two', a: 'ONE' }),
+    system({ a: 'again' }),
   ]
+  expect(diffAt(entries, 1).sections.map((section) => [section.key, section.change])).toEqual([
+    ['a', 'removed'],
+    ['b', 'removed'],
+  ])
   expect(diffAt(entries, 2).sections.map((section) => [section.key, section.change])).toEqual([
-    ['a', 'changed'],
+    ['a', 'added'],
   ])
 })
 
-it('takes a fork start’s snapshot after a remove-all and its reordered re-add', () => {
+it('takes a fork start’s snapshot from its own first system prompt', () => {
   const inheritedBaseline = { ...system({ a: 'one', b: 'two' }, [read]), conversationId: 1 }
   const own = user('go')
-  const removeAll = system({ a: null, b: null })
-  const reAdd = system({ b: 'two', a: 'one' })
-  const entries = [inheritedBaseline, own, removeAll, reAdd] as unknown as EntryRecord[]
+  const ownSystem = system({ fresh: 'new' }, undefined, [{ name: 'read' }])
+  const entries = [inheritedBaseline, own, ownSystem] as unknown as EntryRecord[]
   const breakdown = breakdownAt(entries, 1)
-  expect(breakdown.system).toBe(reAdd)
-  expect(breakdown.prompt?.sections.map((section) => section.key)).toEqual(['b', 'a'])
-  expect(breakdown.prompt?.tools.map((tool) => tool.name)).toEqual(['read'])
-  expect(opensContext(entries, 3, 1)).toBe(true)
-  expect(opensContext(entries, 2, 1)).toBe(false)
+  expect(breakdown.system).toBe(ownSystem)
+  expect(breakdown.prompt?.sections.map((section) => section.key)).toEqual(['a', 'b', 'fresh'])
+  expect(breakdown.prompt?.tools).toEqual([])
+  expect(opensContext(entries, 2, 1)).toBe(true)
 })
 
 it('shows the recorded model, and the configured one marked as such only before any response', () => {
