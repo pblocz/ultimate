@@ -4,7 +4,7 @@ title: Telegram keeps reporting a polling or transport warning
 status: In progress
 assignee: []
 created_date: '2026-12-17T23:26:21Z'
-updated_date: '2026-12-17T23:32:52Z'
+updated_date: '2026-12-17T23:45:08Z'
 labels: []
 dependencies: []
 ordinal: 190000
@@ -103,4 +103,27 @@ Refinement review
 - No review findings.
 - Criteria check: each criterion names one fast test or an observation and can be proved before submission. Criteria 1 and 2 are new behavior; on the base revision a polling warning raises the old notice and writes nothing to the host log. Criterion 3 covers the recovery boundary. Criterion 4 is preserved behavior. Criterion 5 is the README observation.
 - Documentation check: the behavior is specific to the Telegram extension. `extensions/telegram/README.md` is in the Files list and criterion 5 checks it. No architecture page or `docs/settings.md` change follows, because no module boundary or setting changes.
+
+Implementation evidence (commit 15a28c818)
+
+Acceptance criteria:
+1. Met. extensions/telegram/test/logger.test.ts, case "writes one log line without SDK metadata and raises no notice for a recoverable polling warning": with vi fake timers and metadata containing https://api.telegram.org/bot42:fake-token/getUpdates, notices is [] and console.warn records one line exactly "Telegram polling request failed" with no "fake-token". Passing run at 15a28c818: pnpm test --run extensions/telegram/test/logger.test.ts extensions/telegram/test/adapter.test.ts, 7 tests passed.
+2. Met. extensions/telegram/test/logger.test.ts, case "raises one notice when polling keeps failing for a minute": warnings at 0 s, 59 s, 60 s, 120 s; no notice at 59 s, exactly one notice with "Telegram: polling is failing. Check the bot connection and the host logs." at 60 s and still one at 120 s; 4 log lines. Passing run at 15a28c818, 7 tests passed.
+3. Met. extensions/telegram/test/logger.test.ts, case "starts a new failure run after a successful poll": after a failure run raises the notice, pollingSucceeded() resets it; one warning then raises no notice and writes a log line, and a later one-minute run raises the notice again. extensions/telegram/test/adapter.test.ts proves a successful getUpdates call invokes the callback, other methods and a failed getUpdates call do not, and a missing callback is ignored. Passing run at 15a28c818, 7 tests passed.
+4. Met (preserved behavior). extensions/telegram/test/logger.test.ts, case "keeps the notice for other SDK warnings and SDK errors": another warning name raises "Telegram: the SDK reported a polling or transport warning." and an SDK error raises "Telegram: the SDK could not process an update."; no host log lines. The test imports the new logger module, so the base revision cannot run it; only the after-change passing run at 15a28c818 applies.
+5. Met. extensions/telegram/README.md, "Polling warnings" section states that a recoverable polling warning goes to the host log only, that the Inbox notice appears when polling keeps failing for about a minute, and quotes "Telegram: polling is failing. Check the bot connection and the host logs.".
+6. Met. See Review section.
+
+Mutation: pnpm test:mutation --incrementalFile reports/stryker-incremental-ult156.json --mutate extensions/telegram/logger.ts:1-46,extensions/telegram/adapter.ts:3-3,7-8,11-16,25-25,36-38,extensions/telegram/server.ts:19-19,72-72,86-86 --testFiles extensions/telegram/test/logger.test.ts,extensions/telegram/test/adapter.test.ts. Result: 35 killed, 0 survived, 0 no coverage (logger.ts 29 killed, adapter.ts 6 killed; server.ts changed lines have no mutants). Ignored static mutants logger.ts:3 and :5 (ignoreStatic) are asserted by the logger test cases for the log line and polling notice.
+
+Checks: pnpm exec vp lint on the changed source and test files passed; pnpm exec vp check --no-fmt extensions/telegram passed; node scripts/deps.ts passed.
+
+Failing run on base 63c513fd4: adapter test failed with the success callback called 0 times; the logger test cannot load the new logger module on the base revision (new interface, per the fast test policy).
+
+Drift from the approved plan: none. Approach detail: the run reset uses a callback from UltimateTelegramAdapter.telegramFetch after a successful getUpdates request, wired in server.ts as onPollingSuccess. All changes are inside extensions/telegram/.
+
+Review, #289260, range 63c513fd4c59e6db7bbead8c3d5d249d1ad06a0b..15a28c818: APPROVED
+- [P3] logger.ts:41-44 and SDK polling loop: a successful getUpdates resets the run even if the next step in the same loop fails, so a run that fails only after good polls never raises the notice. Edge case outside the acceptance criteria. no change: the task defines recovery as a successful poll; record as a known limit if needed later.
+- [P3] logger.ts:25-27: the one-minute timer starts at the first warning, not the first failed request. no change: the README says "about a minute", and the task's boundary is measured from the first warning.
+Decisions: none
 <!-- SECTION:NOTES:END -->
