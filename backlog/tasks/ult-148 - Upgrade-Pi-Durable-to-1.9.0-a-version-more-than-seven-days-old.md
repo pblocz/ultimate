@@ -4,7 +4,7 @@ title: Upgrade Pi Durable to 1.9.0, a version more than seven days old
 status: In progress
 assignee: []
 created_date: '2026-12-17T11:44:52Z'
-updated_date: '2026-12-17T13:15:29Z'
+updated_date: '2026-12-17T14:51:19Z'
 labels:
   - dependencies
   - pi
@@ -202,4 +202,93 @@ Gaps: Fixed by adding `shared/` to the Files list (tests need no entry) and addi
 Too much: Fixed. Removed the file count from criterion 14, removed the lander-runs clause from criterion 15 and pointed its check at the workspace lander settings, and removed the `FileSystem.flushDir` bullet from the Problem.
 
 Ledger: ULT-68 is closed as replaced by ULT-148, as the user chose. The seven-day rule lands from this refinement branch in commit 74dbdbae9.
+
+Implementation evidence, #276605 — commit 83bc55f96a2596e32d0f274fdf3f881127ba5e1a on `ultimate/2d418b-276605`.
+
+### Upstream comparison
+
+Compared `github.com/earendil-works/pi` tags `v1.7.0..v1.9.0` against every file in `patches/` and every entry under **Borrowed from Pi** in `docs/pi-upstream.md`, and against the installed 1.9.0 packages.
+
+Upstream changes in this range:
+- pi-durable 1.8.0: plain-text indexed strings with SQLite schema version 3; `FileSystem.flushDir` required; Windows env command transport; images processor changes.
+- pi-durable 1.9.0: `planSystemEntries` becomes `planSystemEntry`, sending only changed sections and tools in one `pi.system` entry (no remove-all/reordered re-add pair); `pi.live` version 4 adds `retry.from`; code mode `api()` and `inlineBudget` default 0 (not used by Ultimate, which defines its own codemode extension); `pi.` task-kind reservation changes.
+- pi-ai 1.8.0: OpenRouter image API renamed (`openrouter-chat-images`); Vertex/OpenAI fixes. 1.9.0: ranked/labelled models, Google AI Ultra provider, Bedrock custom fetch fix.
+- pi-coding-agent 1.8.0: MCP 2026-07-28, `getShellConfig().commandTransport: "env"` and `SHELL_COMMAND_ENV_VAR` for Git Bash/Windows, `/model` llama.cpp changes. 1.9.0: codemode `api()` and prompt changes, ranked/labelled models, MCP fixes.
+- chord 1.8.0/1.9.0: cached table lists/indexes and internal contract changes; `dist/output.js` unchanged.
+- pi-codemode 1.8.0/1.9.0: `api()` discovery exports and matching changes; `pi-schema`, `pi-mcp`, `pi-agent-core`, `pi-telemetry`, `pi-tui` changes do not touch our couplings.
+- pi-claude-code: pin unchanged at commit `70abb65186592ca788b29b3db22c3160d629c41f`.
+
+Patches:
+- `patches/@earendil-works__chord@1.9.0.patch` (from `@1.7.0`): **kept**. Upstream did not change `dist/output.js`; the patch applied without edits and still keeps numeric SGR colours.
+- `patches/@earendil-works__pi-durable@1.9.0.patch` (from `@1.7.0`): **regenerated**. All hunks accepted with offsets except `dist/env/node.js` hunk 3, where 1.9.0's new env-command `getShellEnv(...)` expression changed the context; that hunk was rebased to call `this.spawn(program, args, ...)` with the new env expression. The other 1.9.0 changes (`generation.js` prompt planning, retry `from`, submissions kind check, session identity checks, migrations) do not ship our patched behaviours; all patched hunks still add them.
+- `patches/@earendil-works__pi-claude-code@0.1.0.patch`: **kept** unchanged (pin unchanged).
+
+Borrowed entries:
+- `server/http.ts`: upstream `pi-coding-agent/src/core/http-dispatcher.ts` unchanged; **kept**, marker 1.9.0.
+- `pnpm-workspace.yaml`: **kept** (patch paths and markers updated to 1.9.0; pi-durable patch regenerated for `env/node.js` as above).
+- `extensions/claude-code/test/claude-code-cache.test.ts`: pi-claude-code pin unchanged; **kept**.
+- `extensions/claude-code/test/claude-code-inline-tools.test.ts`: **kept**.
+- `extensions/claude-code/test/claude-code-incomplete.test.ts`: **kept**.
+- `extensions/claude-code/test/claude-code-native-tool.test.ts`: **kept**.
+- `extensions/claude-code/test/claude-code-tool-ids.test.ts`: **kept**.
+- `extensions/claude-code/test/claude-code-slash-replay.test.ts`: **kept**.
+- `extensions/claude-code/test/claude-code-leading-users.test.ts`: **kept**.
+- `extensions/claude-code/test/claude-code-discovery.test.ts`: **kept**.
+- `extensions/claude-code/test/claude-code-turn-relay.test.ts`: **kept**.
+- `extensions/claude-code/test/process-group.test.ts`: **kept**.
+- `extensions/wire/test/wire.test.ts`: **kept** (pi-claude-code pin unchanged).
+- `lib/compaction.ts`: **kept**; upstream `src/harness/compaction.ts` changed only retry `from`; `CompactionTask`/`LiveDoc.compactions` admission shape unchanged and `createCompaction` still not root-exported; marker 1.9.0.
+- `extensions/claude-code/server.ts`: **kept** (pi-claude-code pin unchanged).
+- `extensions/messages/server.ts`: beforeInput hook; 1.9.0 does not ship transactional input-placement hooks; **kept**, marker 1.9.0.
+- `extensions/prompt/server.ts` (beforeInput): **kept**, marker 1.9.0.
+- `extensions/conversations/server.ts`: **kept**, marker 1.9.0.
+- `extensions/setup/server.ts`: **kept**, marker 1.9.0.
+- `extensions/models/server.ts`: **kept**, marker 1.9.0.
+- `extensions/pause/server.ts`: `Harness.hold()/release()` absent in 1.9.0 and scheduler unchanged; **kept**, marker 1.9.0.
+- `extensions/coding-tools/diff.tsx`: upstream `src/tools/edit.ts`, `edit-diff.ts` unchanged; **kept**, marker 1.9.0.
+- `extensions/prompt/server.ts` (tool guidance): upstream `src/core/system-prompt.ts` unchanged; `src/core/tools/bash.ts` changed Windows command transport only, not the copied tool guidance wording; **kept**, marker 1.9.0.
+- `web/src/app/model.ts`: upstream `pi-durable/src/harness/tool.ts` unchanged; **kept**, marker 1.9.0.
+- `web/src/sdk/format.ts`: upstream `pi-coding-agent/src/modes/interactive/components/footer.ts` unchanged; **kept**, marker 1.9.0.
+- `web/src/sdk/events.ts`: upstream `pi-coding-agent/src/core/event-bus.ts` unchanged; **kept**, marker 1.9.0.
+- `extensions/coding-tools/web.tsx`: upstream `pi-durable/src/tools/bash.ts`, `edit.ts` unchanged; **kept**, marker 1.9.0.
+- `extensions/fast/server.ts`: upstream `pi-ai/src/api/simple-options.ts` unchanged; **kept**, marker 1.9.0.
+- `server/tool-arguments.ts`: upstream `pi-ai/src/utils/retry.ts` added patterns but kept `RETRYABLE_PROVIDER_ERROR_PATTERN`'s existing wording and behaviour; fast test passes; **kept**, marker 1.9.0.
+- `.ultimate/skills/measure-switch/copy-paused.ts`: upstream `src/storage/sqlite/migrations.ts` adds schema v3 plain-text indexed strings; **regenerated** (`kind = 'pause.state'`), marker 1.9.0; verified below.
+- `extensions/subagents/server.ts`: upstream `pi-durable/src/harness/tool.ts` unchanged; **kept**, marker 1.9.0.
+- `lib/skills.ts`: upstream `src/core/agent-session.ts` changed but `_expandSkillCommand` block format unchanged; **kept**, marker 1.9.0.
+- `extensions/context/breakdown.ts`: **dropped**. 1.9.0's `planSystemEntry` no longer emits a remove-all entry before a reordered re-add, so the folding special case and its test fixtures were removed from `breakdown.ts`, `web.tsx`, `extensions/context/README.md` and `context-breakdown.test.ts`; the docs entry and marker were removed. The `pi.system` delta replay and new-shape tests remain.
+
+### Storage check (criterion 12)
+
+Scratch installs were created under `/home/node/tmpx/scratch-1.7` (7 packages at 1.7.0 with `patches/@earendil-works__chord@1.7.0.patch` and `patches/@earendil-works__pi-durable@1.7.0.patch`) and `/home/node/tmpx/scratch-1.9` (7 packages at 1.9.0 with the regenerated `@1.9.0` patches); `pnpm install` reported 1.7.0 / 1.9.0 and both patch sets applied.
+
+Commands and results:
+- `cd /home/node/tmpx/scratch-1.7 && node step1-write.mjs`: wrote `/home/node/tmpx/storage-check/state.sqlite` with 3 entries, Telegram docs `telegram.bots` (chat `'chat-42'` bound to conversation 1), `telegram.polls` (`telegram:polling:bot-1` offset 100), root `pause.state` (`paused: false`), a held pending input submitted as submission 15 and one pending `pi.generation` task; `PRAGMA quick_check` returned `ok`, `durable_schema` version 2, `documents.kind` stored as JSON literals (`"pause.state"`, `"telegram.bots"`, ...), and the pre-upgrade backup `backup-1.7.0.sqlite` was written.
+- `cd /home/node/tmpx/scratch-1.9 && node step2-upgrade.mjs`: opened `state.sqlite` with the patched 1.9.0 harness. `PRAGMA quick_check` returned `ok`, `durable_schema` version moved from 2 to 3, `documents.kind` and `key_value` became plain text (`pause.state`, empty keys). Entry records matched the 1.7.0 snapshot (`entries: true`), both Telegram docs matched (`telegramBots: true`, `telegramPolls: true`), `pause.state` read `{"paused":false}`, pending task 16 was still pending. After `faux` was given one `'pending answer'` response and `resume()`/`waitForIdle()`, the pending input completed once: exactly one new `pi.assistant` entry (`id 17`, text `'pending answer'`) and 1 faux model call; tasks ended empty; quick_check `ok`. Advancing the polling offset stored `{"telegram:polling:bot-1":{"offset":101}}`; pause state remained readable; after close quick_check `ok`, schema version 3, and `upgraded-copy.sqlite` was written.
+- `cd /home/node/tmpx/scratch-1.7 && node step3-rollback.mjs`: opening the upgraded copy under patched 1.7.0 failed with `Error: SQLite schema version 3 is newer than supported version 2`; the pre-upgrade `backup-1.7.0.sqlite` opened under patched 1.7.0 with schema version 2 and 3 entries / 2 tasks / 8 documents intact. Rollback therefore restores the pre-upgrade backup.
+
+### Copy-paused check (criterion 13)
+
+Ran `node .ultimate/skills/measure-switch/copy-paused.ts /home/node/tmpx/storage-check/state.sqlite /home/node/tmpx/storage-check/copy-home` (1.9.0 upgraded database holding `pause.state`). It exited 0, copied the database, and left the source unchanged (`next_seq` 13, one base revision for document 13). The copy had two `document_revisions` for `pause.state` (`base` seq 6 and one new `delta` seq 13 with ops `[["s",["paused"],true],["s",["since"],...],["s",["runs"],{}],["s",["manual"],true]]`) and `durable_metadata.next_seq` advanced from 13 to 14; `PRAGMA quick_check` returned `ok`. Opening the copy under the scratch 1.9.0 harness (`node step4-read-copy.mjs`) read `pause.state` as `{"paused":true,"since":...,"runs":{},"manual":true}` and exited 0.
+
+### Acceptance evidence
+
+1. Manifests: `grep -rn '"@earendil-works/\(chord\|pi-ai\|pi-codemode\|pi-coding-agent\|pi-durable\|pi-mcp\|pi-schema\)":' package.json extensions/claude-code/package.json` prints 1.9.0 on all lines; no 1.7.0 remains.
+2. Lock/patch install: `CI=true pnpm install --frozen-lockfile` exits 0; `CI=true pnpm list --depth 0` lists seven direct packages at 1.9.0 and `@earendil-works/pi-claude-code@0.1.0`.
+3. Patches: `ls patches` lists `@earendil-works__chord@1.9.0.patch`, `@earendil-works__pi-durable@1.9.0.patch`, `@earendil-works__pi-claude-code@0.1.0.patch`; no `@1.7.0.patch` remains.
+4. `test/ansi-output.test.ts` passes (13 tests) on patched 1.9.0; fails on scratch unpatched 1.9.0 (7 failed, e.g. `expected 'Heading\n\t[brackets] reset' to be ...`).
+5. `test/pi-durable-input.test.ts` passes (4 tests) and `extensions/conversations/test/conversations.test.ts -t 'projects arbitrary typed inputs, ignores user-role writes, and preserves activity across heads and reopen'` passes (1 test) on patched 1.9.0; scratch unpatched 1.9.0 fails 2 input tests and the conversations test at its title assertion (line 522).
+6. `test/compaction-summary.test.ts` passes (1 test); scratch unpatched 1.9.0 fails `expected 13107 to be 16384`.
+7. `extensions/pause/test/pause.test.ts` passes (19 tests) on patched 1.9.0; scratch unpatched 1.9.0 fails 14 of 19, including `TypeError: harness.hold is not a function` at `extensions/pause/server.ts:147`.
+8. New `test/node-execution-env-spawn.test.ts` passes (1 test) on patched 1.9.0; scratch unpatched 1.9.0 fails `expected [] to have a length of 1 but got +0`.
+9. `node scripts/pi-upstream.ts` prints `✓ 31 Pi couplings listed in docs/pi-upstream.md, each present and marked.`; grep for `Pi upstream: @earendil-works/<pkg>@1.7.0` across the repo (excluding node_modules/backlog) prints nothing.
+10. This Upstream comparison section covers every patch file and Borrowed entry.
+11. `docs/pi-upstream.md` names `@1.9.0` patches, no `@1.7.0.patch` remains, and holds `Pi Durable 1.9.0 storage check` with the recorded result (schema 2→3, quick_check ok at each stage, state matched, rollback restores backup because 1.7.0 refuses schema 3).
+12. Storage check commands and results recorded above.
+13. copy-paused check recorded above.
+14. `pnpm check` exits 0 (format, lint/type check, deps, 31 Pi couplings).
+15. Full fast suite `pnpm test --maxWorkers 2 --hookTimeout 15000` exits 0: 357 files, 2401 tests passed in 376.85s (also targeted 11 files/197 tests and conversations case passed).
+16. Code review recorded below after the commit range is reviewed.
+
+Drift/divergence: None from the approved plan. The dropped `extensions/context/breakdown.ts` coupling and its docs/test updates follow the plan's instruction to recheck every entry and drop one when 1.9.0 ships the behaviour; no new files outside `extensions/`, `test/` and the planned areas.
 <!-- SECTION:NOTES:END -->
