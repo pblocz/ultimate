@@ -4,7 +4,7 @@ title: Read a user setting that the project overrides through one shared helper
 status: To refine
 assignee: []
 created_date: '2026-12-17T00:34:05Z'
-updated_date: '2026-12-17T01:31:48Z'
+updated_date: '2026-12-17T01:32:14Z'
 labels:
   - settings
   - refactor
@@ -49,4 +49,6 @@ Refinement in progress, #267857. Refinement review finding, gap (answered by `do
 Refinement in progress, #267857. Refinement review finding, gap, user decision: keep the setup check's `Summary model` warning row for a rejected `summaryModel`. `SummaryModelStatus` keeps the rejected value and its layer in addition to the effective value and source, and the setup check warns with the invalid value, its layer and the model that runs. The user also confirmed: the shared helper is the default pattern; a key that needs another behavior or only a subset can opt out and do something else, as `defaultDestination` and `instance.model` do.
 
 Refinement in progress, #267857. Refinement review documentation gap, user decision: the helper in `lib/settings.ts` keeps the reported-message set in `host.resource`, and the rule that `lib/` holds stateless helpers changes in `docs/architecture/patterns.md` and `docs/architecture/core-and-extensions.md` (Where helpers belong) to say a `lib/` helper keeps process state in the host resource. The two docs join the Files list with the docs criterion.
+
+Refinement in progress, #267857. Final criteria and documentation check on the revised draft. Criteria 6 to 11 use fast tests in each extension (no e2e, no full server start); criteria 12 to 14 use the existing fast tests for behavior that stays the same; criterion 15 is the removal grep; criteria 16 and 17 are the docs observation and the standard review record. Criterion 10 now names one fast test per summaryModel case, and criteria 13 and 14 note that the test host may need a stub for the helper's signature, with the assertions unchanged. Documentation check: the lasting decisions are the layered read rule (`docs/settings.md`), the pattern and the opt-out reason (`docs/architecture/patterns.md`), and the rule that a `lib/` helper keeps process state in the host resource (`docs/architecture/patterns.md` and `docs/architecture/core-and-extensions.md`). All three documents are in the Files list with criterion 16, because only the implementation makes their text true. No lasting decision needs a separate document.
 <!-- SECTION:NOTES:END -->
