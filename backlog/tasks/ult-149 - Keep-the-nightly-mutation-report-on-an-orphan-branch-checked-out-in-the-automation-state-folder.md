@@ -6,7 +6,7 @@ title: >-
 status: In progress
 assignee: []
 created_date: '2026-12-17T16:20:02Z'
-updated_date: '2026-12-17T16:20:16Z'
+updated_date: '2026-12-17T16:23:04Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -70,4 +70,16 @@ Approval record. The user and the agent settled the design in conversation #2790
 - Stryker runs in the detached `/tmp` worktree of `ulti-agent-main` with `--incrementalFile` pointing at the report in the state worktree.
 - The script commits a valid report in the state worktree, and recovers or moves aside a report left by a failed run.
 - The user said "Okay, make these changes." after the design playback. No separate refinement branch exists for this task; the agent implements it directly because the `branch` tool is not offered in conversation #279047.
+
+## Evidence
+
+Commit `e81f877d` in `/repo` (`main`, not pushed). `/repo` main was reset from `c30f4ef2` to `5cf26860` before this commit, because `c30f4ef2` was not pushed.
+
+1. Scratch repository test of `ensure_state_worktree`: on a fresh repository the state worktree at `$STATE/worktree` holds only `.git`, with `HEAD` on the unborn branch `mutation-state`; the source checkout stays on `ulti-agent-main` with no changes. A second call reuses the worktree. When the folder is lost or is not a git worktree, the function recreates it from the branch and the report file returns.
+2. Test of `prepare_state_report` on the scratch repository: with no file it returns 0; a valid leftover becomes a recovery commit (`Mutation state: recovered after a failed run, ulti-agent-main at <sha>`); a second call makes no commit; an invalid leftover moves to `stryker-incremental.invalid.json` and the worktree file is restored to the branch head; a missing report is restored from the branch head.
+3. Test of `store_report`: a new valid report commits `Mutation state: nightly run 2026-12-17T16:22:20Z, ulti-agent-main at de09dbf`; an identical report prints `The report is unchanged since the last stored run; no commit.`; `valid_report` exits nonzero for the cut-off JSON.
+4. 5-second run with a temporary state folder: exit 124. The log names the state worktree on `mutation-state` and `ulti-agent-main at 2ba195c7a`. With a seeded report the log says `Found 344 of 1258 file(s) to be mutated using incremental report`. The unchanged report makes no commit. The state folder keeps `worktree/mutation/stryker-incremental.json`, and the `/tmp` run worktree is removed. The test branch and worktree were removed after the check.
+5. Free-space run: `MIN_FREE_MB=99999999` exits 1, writes the free-space line to `run.log`, and leaves only `lock` and `run.log` in the state folder, with no worktree.
+6. Read `docs/nightly-mutation.md`: the parts table names the report branch and the state worktree; the steps name the worktree, the recovery and the commit; the results section reads `state/worktree/mutation/stryker-incremental.json` and `mutation-state`; the known problems record R16.
+7. `bash -n data/agents/server/workspace/mutation/nightly.sh` passes. The 5-second run with a temporary state folder exits 124, logs `Start` and `Stopped at the time limit`, and makes no commit on `mutation-state` (no ref exists when no report was saved).
 <!-- SECTION:NOTES:END -->
