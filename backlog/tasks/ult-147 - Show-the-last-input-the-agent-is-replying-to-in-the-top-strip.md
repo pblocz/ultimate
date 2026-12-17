@@ -4,7 +4,7 @@ title: Show the last input the agent is replying to in the top strip
 status: In progress
 assignee: []
 created_date: '2026-12-17T11:37:12Z'
-updated_date: '2026-12-17T14:41:58Z'
+updated_date: '2026-12-17T14:44:39Z'
 labels:
   - ui
   - conversations
@@ -205,3 +205,33 @@ Review follow-up, #278625, range c41fe6894d1c6f6188eaec9f8a151bb18deb7bff..664ae
 - [P2] No failing run for the new combined-provider test (extensions/last-user/test/web/last-user.test.ts:501): fixed with evidence recorded after the follow-up review. On extensions/last-user/web.tsx restored to c41fe6894, pnpm test --run extensions/last-user/test/web/last-user.test.ts -t "shows each optional source when both providers are installed" failed with AssertionError: expected the strip to contain '>lander</span>' but it showed the system row (Input text); the same test passes on 664aeb679 (1 passed).
 Reviews now cover ece8fcb70b5a3d60c407628bdf99eac8c861c4f5..664aeb6791982508eedcf1a34740b85d0d2ec6fa. Criterion 16 is met. Criteria 12 and 13 preview screenshots are attached in assets/ULT-147/preview-*.png and recorded above.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-17T14:44:39Z
+
+---
+
+Landing audit #278995 checked 664aeb6: blocked.
+- Criterion 1: met. The fast web test 'shows the newest input of the shown conversation, not the older typed user turn' renders a typed user turn, an assistant reply, a board.message and a row of another conversation; it asserts @ultimate and the message words and excludes the earlier words and other chat. The commit message at 664aeb679 records the passing run.
+- Criterion 2: met. The tests 'keeps the label You and today text for a typed user message' and 'reads the words, skill, and attachment counts of a user message' assert You, plain words, /skill:review check this change without the skill body, 1 image, 2 files and the title. The commit message records the passing run.
+- Criterion 3: met. The test 'shows a message from the user through the inbox as You in the neutral row' puts a board.message from the user over an older typed turn; it asserts You, the new words, the neutral row classes and no palette, brand or mail accent. The commit message records the passing run.
+- Criterion 4: met. The test 'shows an agent message with its sender address, accent fill and edge, mail icon and words' renders a board.message from the standing agent, a board.reply from conversation 14 and a board.message from a remote Ultimate; it asserts each address, the accent classes from accentOf, the mail icon and the plain words. The commit message records the passing run.
+- Criterion 5: met. The test 'shows a subagent report with its sender, brand fill and edge, bot icon and body' renders a subagents.report as the newest input; it asserts scout #31, the brand classes, the lucide-bot icon and the body. A second test covers a subagents.instruction. The commit message records the passing run.
+- Criterion 6: met. The test 'shows a lander report with its outcome tone, icon and headline when workspaces is installed' installs the real workspaces provider and renders landed, push-failed and failed reports; it asserts lander, the headline, and each tone's fill, edge, text class and icon (lucide-check, lucide-triangle-alert, lucide-x with size-3.5). The commit message records the passing run.
+- Criterion 7: met. The test 'shows an automation fire with its name, success row, dot and fired text when automations is installed' installs the real automations provider and renders fired entries with and without text; it asserts the name, fired: text, >fired</span> without a colon, the success classes and the green dot. The commit message records the passing run.
+- Criterion 8: met. The test 'shows system for another typed input and for a lander report without its provider' asserts system, the first line without Markdown marks, the neutral row and no accent class or source icon for watchdog.quiet and for a lander report without its provider. The commit message records the passing run.
+- Criterion 9: met. The tests 'shows the strip while the newest input row is above the view' and 'hides the strip while the newest input row is in the view, below it or missing' place a board.message input above, inside and below the view; the strip shows only in the first case, and the missing-row case shows no strip. The commit message records the passing run.
+- Criterion 10: met. The test 'asks the transcript to reveal the newest input on a click and hides first' fires the Jump to the last input click for a board.message input and asserts ultimate:reveal-entry with conversationId 7 and entryId 2; the first test asserts aria-label="Jump to the last input". The commit message records the passing run.
+- Criterion 11: met. The test 'keeps the full one-line text in the title, before the ellipsis' renders a long Markdown agent message and asserts the title equals its full one-line text and the text node holds it without **. The commit message records the passing run.
+- Criterion 12: met. The task notes attach eight branch preview screenshots for the user and agent rows in dark and light themes at desktop and 390 px width, compared with mock.png and mock-light.png. The attached previews show the neutral You row and the purple mail-icon agent row with one-line elided text.
+- Criterion 13: met. The task notes record the preview measurements: 32 px height on desktop (top 122, prompt bottom 118) and 34 px at 390 px width (top 85, bottom 119), left 0 and right 390 edge to edge, with the prompt card directly above. The agent light phone screenshot shows the strip edge to edge below the prompt card.
+- Criterion 14: met. extensions/last-user/README.md states the newest input rule, each source's label, color, icon and text in the table, the 150/120 px one-line label and text cuts and the full title, the show and hide rule, the click jump and Jump to the last input name, the folded background input in a compact transcript, and the system row when the owning extension is off.
+- Criterion 15: met. docs/extensions/core-tier.md adds last-user.input-summary to the web points list that extensions/last-user/ui.tsx declares.
+- Criterion 16: met. The Review sections #278625 cover ece8fcb..c41fe68 (NEEDS CHANGES) and c41fe68..664aeb679 (APPROVED), ending at the submitted tip. The P1 finding names fixed in 664aeb679, the P2 finding records the failing run on c41fe68 and the passing run on 664aeb679, and the two P3 findings are fixed in 664aeb679.
+- extensions/workspaces/log.tsx: extra file. The Files list names only extensions/workspaces/web.tsx for workspaces. This source file exports headline and toneOf for that file, and no task note records an approved scope change that adds it.
+
+---
+<!-- COMMENTS:END -->
