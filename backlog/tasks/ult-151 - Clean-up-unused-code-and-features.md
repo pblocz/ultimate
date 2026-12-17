@@ -1,0 +1,30 @@
+---
+id: ULT-151
+title: Clean up unused code and features
+status: To refine
+assignee: []
+created_date: '2026-12-17T17:39:17Z'
+labels:
+  - cleanup
+dependencies: []
+type: task
+ordinal: 184000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Clean up unused code and features. Start a list of the findings from the dead-code audit in `/workspace/dead-code` and add items as we go.
+
+Items to review so far:
+- The `compact` tool. It is a deferred tool of the `conversations` extension and has zero calls in the trace and the conversation history. Only the `ultimate` agent definition lists it in `deferredTools`.
+- The leftover `review` extension folder. Commit `2caf304f8` deleted the extension, but its folder still holds only `node_modules/ultimate-project-git-support` and loads as an enabled extension with no facets.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 Checks pass
+- [ ] #2 Docs updated
+- [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
+<!-- DOD:END -->
