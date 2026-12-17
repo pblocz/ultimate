@@ -4,7 +4,7 @@ title: Clean up unused code and features
 status: To refine
 assignee: []
 created_date: '2026-12-17T17:39:17Z'
-updated_date: '2026-12-17T20:42:35Z'
+updated_date: '2026-12-17T20:43:18Z'
 labels:
   - cleanup
 dependencies: []
@@ -85,4 +85,6 @@ Decision for finding 19 (`web/src/lib/utils.ts`): record the removal of `web/src
 Decision for finding 20 (`@pierre/diffs`): record the removal of `@pierre/diffs` from the root `package.json` and lockfile for later implementation.
 
 Decision for finding 21 (`ogl`): record the removal of `ogl` from the root `package.json` and lockfile for later implementation.
+
+Decision for finding 22 (`undici` in `claude-code`): covered by the `claude-code` extension removal. The extension's `package.json` and lockfile entry are deleted with the extension; the root `undici` dependency stays.
 <!-- SECTION:NOTES:END -->
