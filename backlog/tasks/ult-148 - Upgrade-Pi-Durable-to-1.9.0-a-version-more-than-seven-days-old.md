@@ -4,7 +4,7 @@ title: Upgrade Pi Durable to 1.9.0, a version more than seven days old
 status: In progress
 assignee: []
 created_date: '2026-12-17T11:44:52Z'
-updated_date: '2026-12-17T14:51:19Z'
+updated_date: '2026-12-17T14:54:24Z'
 labels:
   - dependencies
   - pi
@@ -291,4 +291,9 @@ Ran `node .ultimate/skills/measure-switch/copy-paused.ts /home/node/tmpx/storage
 16. Code review recorded below after the commit range is reviewed.
 
 Drift/divergence: None from the approved plan. The dropped `extensions/context/breakdown.ts` coupling and its docs/test updates follow the plan's instruction to recheck every entry and drop one when 1.9.0 ships the behaviour; no new files outside `extensions/`, `test/` and the planned areas.
+
+Review, #279309, range b73ef791e2fb8959cf36071df2d0ae6ae16c7253..83bc55f96a2596e32d0f274fdf3f881127ba5e1a: APPROVED
+- [P2] Old stored histories lose the remove-all fold, extensions/context/breakdown.ts:116-126: no change: the approved plan drops this coupling because 1.9.0 no longer emits remove-all/reordered re-add pairs; the effect on histories written before the upgrade is reported to the user.
+- [P3] No test for the new fork-start baseline shape, extensions/context/breakdown.ts:36-44: no change: 1.9.0 baseline `omit` edits target system entries before the head marker; chronological `promptAt` starts after that marker and skips them, so the replay matches. No additional code change.
+Decisions: none
 <!-- SECTION:NOTES:END -->
