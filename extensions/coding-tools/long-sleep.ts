@@ -1,7 +1,7 @@
 /** A sleep of this many seconds or more is a wait the bash tool refuses. */
 export const LONG_SLEEP_SECONDS = 25
 
-/** Words after which the next word is again a command, such as `do sleep 60`. */
+/** Words after which the next word is again a command, such as `do sleep 60`; a `NAME=value` word does too. */
 const keywords = new Set(['do', 'then', 'else', 'elif', 'if', 'while', 'until', '!', '{', 'time'])
 const unit = { s: 1, m: 60, h: 3600, d: 86400 }
 
@@ -10,7 +10,7 @@ type Token = { word: string; quoted: boolean } | null
 
 /**
  * Split a command into words and operators, the way Bash reads it: quotes join into one word, a `#` comment and a
- * heredoc body are dropped, and `;`, `&`, `|`, `(`, `)` and a newline end a command. It does not expand anything.
+ * heredoc body are dropped, and `;`, `&`, `|`, `(`, `)`, a backtick and a newline end a command. It does not expand anything.
  */
 function tokens(command: string): Token[] {
   const out: Token[] = []
@@ -78,7 +78,7 @@ function tokens(command: string): Token[] {
       const tabs = command[i + 2] === '-'
       i += tabs ? 2 : 1
       expectDelimiter = { tabs }
-    } else if (';&|()'.includes(char)) {
+    } else if (';&|()`'.includes(char)) {
       operator()
     } else word = (word ?? '') + char
   }
@@ -104,7 +104,7 @@ export function longSleep(command: string) {
     const token = list[i]
     if (token === null) atCommand = true
     else if (!atCommand) continue
-    else if (!token.quoted && keywords.has(token.word)) continue
+    else if (!token.quoted && (keywords.has(token.word) || /^\w+=/.test(token.word))) continue
     else {
       atCommand = false
       if (token.word !== 'sleep') continue

@@ -38,7 +38,8 @@ sleep 60"`) does not. Durations with a unit count in seconds (`4m` is 240 s), se
 infinity` counts as long. The refusal also applies with `interruptible: true` and a `timeout`, since a poll needs no long
 sleep. The tool refuses instead of only advising because guidance alone did not stop agents from blocking a call for
 minutes with `sleep 240; tail log`, also when the work had ended or failed at once. It does not look for other waits
-(`timeout N`, `read -t`, a sleep inside a script that bash runs), and it has no flag to allow a long sleep: a fixed wait
+(`timeout N`, `read -t`, a sleep inside a script that bash runs), for a sleep behind a wrapper or a path (`nohup sleep 60`,
+`/bin/sleep 60`), or for several short sleeps in a row, and it has no flag to allow a long sleep: a fixed wait
 runs as `process run` with `sleep`, then `process wait`.
 
 Any running bash call can be cancelled from its card (the × next to its timer): the user-only action

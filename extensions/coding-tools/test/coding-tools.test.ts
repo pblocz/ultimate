@@ -133,14 +133,16 @@ it('names the process tool in the refusal only to an agent that has it', async (
   const poll =
     'To wait for a condition, poll it in one interruptible bash call with a short sleep and a timeout, such as: until <check>; do sleep 2; done'
   await expect(bashOverFakeShell(['bash']).run({ command: 'sleep 240' })).rejects.toThrow(
-    wait + poll,
+    new Error(wait + poll),
   )
   await expect(
     bashOverFakeShell(['bash', 'process']).run({ command: 'sleep 240' }),
   ).rejects.toThrow(
-    wait +
-      'To wait for a command you start, run it with the process tool, then use process wait. ' +
-      poll,
+    new Error(
+      wait +
+        'To wait for a command you start, run it with the process tool, then use process wait. ' +
+        poll,
+    ),
   )
 })
 
