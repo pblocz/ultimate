@@ -126,7 +126,10 @@ function ViewsTrigger({ waiting = 0, mark }: { waiting?: number; mark?: LandingM
   )
 }
 
-/** One menu for taps on the bottom row and swipes on surfaces without a left drawer. */
+/**
+ * One menu for taps on the bottom row, an upward swipe from that row and a rightward swipe on surfaces without a
+ * left drawer.
+ */
 export function Views({ content }: { content: RefObject<HTMLDivElement | null> }) {
   const [open, setOpen] = useState(false)
   const surfaces = surfaceItems(useExtensions())

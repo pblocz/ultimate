@@ -40,7 +40,7 @@ export interface Sample {
   at: number
 }
 
-/** The finger's speed in px/ms over the newest samples, positive rightwards. */
+/** The finger's speed in px/ms over the newest samples, positive along the direction measured. */
 export function speed(samples: readonly Sample[]): number {
   const last = samples.at(-1)
   if (!last) return 0
