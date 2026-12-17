@@ -4,7 +4,7 @@ title: Add a direct way to see and switch projects on a phone
 status: In progress
 assignee: []
 created_date: '2026-12-17T17:27:32Z'
-updated_date: '2026-12-17T19:14:23Z'
+updated_date: '2026-12-17T19:14:47Z'
 labels:
   - ui
   - phone
@@ -191,6 +191,12 @@ Review, #284838, range 203bd9cd6783fa9eb38cddab44a705b506eff027..3d4dfd272b97543
 - [P3] Fast tests assert cosmetic Tailwind classes, test/web/views.test.ts and extensions/projects/test/web/menu.test.ts: no change: those assertions kill the string-literal and conditional mutants on the changed lines (90 killed, 0 survived).
 - [P3] The views.menu slot passes no `errors` target, web/src/app/views.tsx:196: no change: an extension error shows inside the column, as other slots do; no extension adds another error stack target here.
 Decisions: none
+
+Criterion 10 evidence files (saved in the ledger assets and linked here):
+- Wide menu at 390 x 844, list stubbed to three projects (current, waiting, working): ![wide preview](../assets/ULT-150/phone-projects-wide-preview.png). Measured 374 x 241 px, x=8, bottom 52 px above the viewport bottom; tiles 44 px, rows 44 px, Go row 40 px; header `ULTIMATE workspace` above both columns; matches `../assets/ULT-150/phone-projects-wide-mock.png` for the two-column layout, project rows, states, tappable sizes and bottom placement.
+- One project at 390 x 844, list stubbed to one project: ![one preview](../assets/ULT-150/phone-projects-one-preview.png). Measured 198 x 205 px, x=8, bottom 52 px above the viewport bottom; the Projects column is hidden and the two-column Views tile grid stands alone; matches `../assets/ULT-150/phone-projects-one-mock.png`.
+- The Views button and bottom row are unchanged in both screenshots: the same 44 px bottom row, the same Views grid icon at the left, and the same status items; the menu sits 52 px above the viewport bottom (44 px row plus 8 px offset).
+- Tapping `Go to project…` closed the menu (`[role=menu]` absent) and opened the picker dialog (`Go to project`, search input placeholder `Go to project…`); console errors: 0.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
