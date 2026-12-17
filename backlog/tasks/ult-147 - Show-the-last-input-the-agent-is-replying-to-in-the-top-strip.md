@@ -1,10 +1,10 @@
 ---
 id: ULT-147
 title: Show the last input the agent is replying to in the top strip
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-17T11:37:12Z'
-updated_date: '2026-12-17T12:51:04Z'
+updated_date: '2026-12-17T13:09:00Z'
 labels:
   - ui
   - conversations
@@ -24,6 +24,26 @@ What exists today: ULT-141 "Keep the last user message at the top of a conversat
 The gap: other inputs start a turn and are not in the strip. Examples: a branch start, a lander report (`workspaces.lander-report`), a message or reply from another agent (`board.message`, `board.reply`), an automation run, and an answer card. While the agent replies to one of those, the strip still names the user's earlier message under the label `You`.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The strip shows the newest input entry of the shown conversation, not only the newest typed user message. Check: a fast web test renders a typed user message, an agent message input, an assistant reply and a row from another conversation; the strip shows the agent message's label and text, not the user's earlier words.
+- [ ] #2 A typed user message keeps today's text: label `You`, its words, `/skill:name request` for a skill input, and a count such as `1 image` or `2 files` for attachments. Check: a fast web test renders each case and asserts the label and text.
+- [ ] #3 A message from the user through the inbox or an ended answer card shows label `You` and the message words in the neutral row. Check: a fast web test renders a `board.message` from the user as the newest input over an older typed user turn; the strip shows `You` and the new words, with no accent class.
+- [ ] #4 A message or reply from another conversation shows the sender as its message card names it, the sender's accent fill, hairline edge and 14 px mail icon, and the message words. Check: a fast web test renders a `board.message` from the default standing agent, a `board.reply` from another conversation and a `board.message` from a remote Ultimate; it asserts each address, the accent classes from the message card's accent helper, the mail icon and the words.
+- [ ] #5 A subagent instruction or report shows the sender as its card names it, the brand fill and edge, the 14 px bot icon and the body. Check: a fast web test renders a `subagents.report` as the newest input; it asserts the sender (agent and number), the brand classes, the bot icon and the body.
+- [ ] #6 A lander report shows label `lander`, its outcome tone in the fill, edge, icon and label, and the report card's landing headline. Check: a fast web test with the workspaces provider installed renders a landed, a push-failed and a failed `workspaces.lander-report`; it asserts the label, the headline and each tone's color and icon.
+- [ ] #7 An automation fire shows the automation's name in success, the success fill and edge, a green dot, and `fired` with `: text` when the fire has text. Check: a fast web test with the automations provider installed renders an `automations.fired` entry with text and one without; it asserts the name, `fired`, the text when present, the success classes and the dot.
+- [ ] #8 Any other typed input, and a lander report when its provider is not installed, shows label `system` in the neutral row and the first line of its text without Markdown marks. Check: a fast web test renders a `watchdog.quiet` input whose text has Markdown and a `workspaces.lander-report` without the provider; it asserts `system`, the first line without marks and no accent class or icon.
+- [ ] #9 The strip shows for any newest input while its own row is above the view, and hides while the row is in the view or the view is above it. Check: a fast web test places an agent message input's row above, inside and below the view and asserts the strip on the first case only; a separate case with no matching row asserts no strip.
+- [ ] #10 A click on the strip hides it and asks the transcript to reveal the newest input's row; its accessible name is `Jump to the last input`. Check: a fast web test fires the click handler for an agent message input and asserts `ultimate:reveal-entry` with the shown conversation id and that entry id; it asserts the button's `aria-label`.
+- [ ] #11 The button's `title` holds the full one-line text that the strip shows, before the ellipsis. Check: a fast web test renders a long agent message and asserts the title equals its full one-line text.
+- [ ] #12 In the branch preview in dark and light themes at desktop and 390 px width, the strip for a typed user message and for a message from another agent matches the approved mock: the user row stays the neutral `You` row; the agent row shows its 14 px mail icon, accent fill, hairline edge and colored label; the label and text stay on one line with an ellipsis; the text is readable on the fill; a row passes when it matches the mock. Check: screenshots of the branch preview at desktop and 390 px in dark and light themes, compared with `mock.png` and `mock-light.png`.
+- [ ] #13 In the branch preview the strip sits below the pinned prompt card, has a height of 32 px on desktop and 34 px at 390 px width, and runs edge to edge at 390 px width. Check: a screenshot shows the prompt card directly above the strip, the height at each width, and the strip at full viewport width.
+- [ ] #14 The extension README explains the newest input rule, each source's label, color, icon and text, the one-line label and text cuts, the unchanged show and hide rule, the click jump, the folded background case in a compact transcript, and what a source shows when its owning extension is off. Check: read `extensions/last-user/README.md`; it states each behavior.
+- [ ] #15 The web point list in `docs/extensions/core-tier.md` names the new input-summary point that `extensions/last-user/ui.tsx` declares. Check: read `docs/extensions/core-tier.md`; the list names that point.
+- [ ] #16 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -31,6 +51,90 @@ The gap: other inputs start a turn and are not in the strip. Examples: a branch 
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+The strip at the top of a transcript shows only the newest typed user message, with the label `You` (`extensions/last-user/`). Other inputs start a turn too: a branch start, a message or reply from another agent, a subagent instruction or report, a lander report, an automation fire, a message from the user through the inbox or an ended answer card, and system inputs such as a watchdog notice or a process end. While the agent answers one of them, the strip still names the user's earlier message under `You`. The reader can think the agent is answering them. A branch the user starts from the composer is a typed user message and already shows `You`; a branch an agent starts begins with a message from that agent, which the strip misses.
+
+**Why:** In the user's words: "I think it is only showing my own messages rather than showing the last input the agent is replying to. As an example, like branch starts or other agent messages, so it's a bit confusing when the agent might be replying to something else." Success: the strip shows the newest input the agent is answering, in the color and style of its own card, and a click goes to it.
+
+### Outcome
+
+The strip shows the newest input entry of the shown conversation with its source label, icon and card color, and one line of its text, while the input's own row is above the view.
+
+### Approach
+
+The strip finds the newest input entry of the shown conversation with the existing `isInput` rule (`lib/entries.ts`). That rule covers a typed user message and every entry that the harness placed as an input. The strip keeps its place in `transcript.top`, its show and hide rule, its click jump and no stored state.
+
+Each source's label, icon, color and text come from its owning extension:
+
+- a typed user message, a message from the user or an ended answer card: label `You`, the neutral row and muted label, and today's text rules; a message from the user shows its words on one line.
+- a message or reply from another conversation: the message card's sender address, accent, mail icon and plain text, from the core UI contract of `messages`.
+- a subagent instruction or report: the sender label and bot icon from the core UI contract of `subagents`, with a small export in `subagents`.
+- a lander report and an automation fire: a small web point that `last-user` declares in its own `ui.tsx`; `workspaces` and `automations` fill it in their `web.tsx` with their own label, tone or status color, icon and text. This keeps the coding flow out of `last-user`, as `docs/architecture/core-and-extensions.md` requires.
+- any other typed input, and an input whose owning extension is off: label `system`, the neutral row and the first line of its input text without Markdown marks.
+
+The approved mock is in the attached images `mock.png` (dark) and `mock-light.png` (light), with source `mock.html`. The label is one line and cuts with an ellipsis. The input text stays foreground; the arrow stays muted. The 14 px icon sits before the label.
+
+![Approved mock](../assets/ULT-147/mock.png)
+![Approved mock in light theme](../assets/ULT-147/mock-light.png)
+
+Mock source: [mock.html](../assets/ULT-147/mock.html)
+
+| Newest input | Label | Color and style | Text |
+|---|---|---|---|
+| typed by the user | `You` | neutral row, muted label (today) | words, skill name and request, or attachment count (today) |
+| user message from the inbox or an ended answer card | `You` | neutral row, muted label | the message words |
+| message or reply from another conversation | the sender address, as its message card names it | message card accent: fill, hairline edge, 14 px mail icon, accent label (purple for @ultimate, conversation palette for others, violet for a remote Ultimate) | the message words |
+| subagent instruction or report | the sender, as its card names it | brand fill and edge, 14 px bot icon, brand label | the body |
+| lander report | `lander` | outcome tone in fill, edge, 14 px icon and label (green check landed, amber triangle push failed, red cross not landed) | the landing headline from the report card |
+| automation fire | the automation's name | success fill and edge, green dot, success label | `fired`, then `: text` when present |
+| any other typed input | `system` | neutral row, muted label | the first line of the input text without Markdown marks |
+
+### Scope
+
+**Size:** small change: one extension module, one small export in `subagents`, and two small providers.
+
+**Non-goals:**
+
+- Do not change the strip's place below the pinned prompt card, its show and hide rule, or its click jump.
+- Do not change the 32 px desktop height or the 34 px phone height.
+- Do not change the source cards, the pinned prompt card or the offscreen question marks.
+- Do not add a setting, server facet, document, event or stored state.
+- Do not show a strip for a folded background input in a compact transcript: its row is not in the view, so the existing show rule hides it.
+- Do not relabel inputs submitted without an entry kind (`pi.user` from a watchdog retry, an update, an audit prompt or an automation's own new conversation): they keep `You` as today.
+- Do not show the full text of an input inside the strip; the button's `title` holds the full one-line text that the strip shows, before the ellipsis.
+- Do not add a provider for watchdog, process, pause or wake inputs: they keep the `system` row.
+
+**Files:**
+
+- `extensions/last-user/`: the newest-input rule, source labels, colors, icons, text, the input-summary point in its `ui.tsx`, and README.
+- `extensions/subagents/ui.tsx` and `extensions/subagents/messages.tsx`: export the agent input card's sender label.
+- `extensions/workspaces/web.tsx`: fill the point with the lander report's tone, icon, label and headline.
+- `extensions/automations/web.tsx`: fill the point with the automation fire's label, dot, color and text.
+- `docs/extensions/core-tier.md`: add the new input-summary point to the web point list.
+
+### Decisions
+
+1. The strip shows the newest input entry of the shown conversation, not only typed user messages. [user]
+2. The source label names where the input came from, with the same words as the source card: `You`, the sender address, the sender, `lander`, the automation's name, or `system`. [user]
+3. The strip takes the source card's color and style: fill, hairline edge, 14 px icon and colored label; `You` and `system` keep the neutral row. [user]
+4. The approved mock shows the ten cases and the label and color table in dark and light themes. [user]
+5. Core sources reuse the core UI contracts of `messages`, `conversations` and `subagents`; the lander report and the automation fire come through a small web point that `last-user` declares and `workspaces` and `automations` fill. [user]
+
+### Choices I made
+
+- Read the newest input with the existing `isInput` rule: it is the system's single definition of an entry that starts a turn, so the strip cannot miss a kind or count a note or write.
+- Use the web point pattern of `docs/architecture/patterns.md` for the lander and automation sources, and share the core helpers through their owners' UI contracts: each owner keeps its words, colors and icons, and `last-user` does not import the coding flow. No design document changes.
+- Show a message or answer-card text through the messages extension's plain text form: a Markdown message reads on one line without its marks, as the Inbox rows do.
+- Use the entry's model input as the text of a `system` row, and show only the kind's status word when an input has no body (for example `fired` for an automation without text).
+- Hide the strip when no row of the newest input is in the page, as today: a folded background input in a compact transcript stays out of the strip.
+- Keep the neutral `You` row as today: the user's typed message has no colored sender label, and the approved strip already shows `You` in muted grey.
+- Cut the label to one line with an ellipsis: a long conversation title or automation name must not squeeze the input text.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -44,4 +148,23 @@ Refinement in progress, #274275. Decision (user, messages 2694 and 2698): the st
 Refinement in progress, #274275. Refinement review findings and draft fixes: (1) Criterion 2: removed the base-revision clause; the test is a regression guard because the test file changes with the module. (2) Criterion 12: rewritten to the preview states that can exist (typed user message and a message from another agent), with 'matches the mock' as the pass state; other sources are proved by fast tests 4 to 8. (3) Criterion 4: added the remote-Ultimate case and asserts the accent classes from the message card's accent helper. (4) Criteria 10, 11 and 13: click and aria-label, title, and layout split; the preview click result is dropped because the fast event test covers the click and the reveal path is unchanged. (5) Text source for `system` and inputs without body text: recorded in Choices I made. (6) Branch start: clarified that a user-started branch is a typed message (`You`) and an agent-started branch is a message from its starter. (7) Compact transcript: kept as a non-goal and listed on the approval card. (8) Review criterion: kept as required by the refine-task skill for a task that changes source. (9) Excess detail: removed repeated row heights and helper names from the Approach; the Files list names areas without tests; criterion 8 names one kind.
 
 Refinement in progress, #274275. Documentation check fix: `docs/extensions/core-tier.md` lists the current web points, so it is in the Files list, and criterion 15 checks that it names the new input-summary point from `extensions/last-user/ui.tsx`. `extensions/last-user/README.md` is in Files with criterion 14. No other document mentions the strip; the flow rule and the web point pattern in `docs/architecture/core-and-extensions.md` and `docs/architecture/patterns.md` cover the chosen approach without a change.
+
+Approved by the user on 2026-12-17 in #274275.
+
+Rejected: a web point in a core extension filled by every source, because it touches five or six extensions, adds a core contract and a doc entry for one strip; the user chose to reuse the core UI contracts and a small point declared by `last-user` for the lander and automation sources.
+Rejected: direct import of the workspaces and automations helpers, because `last-user` may not import the coding flow (`docs/architecture/core-and-extensions.md`); the lander report and automation fire come through the small web point.
+
+Refinement review shown with the approved draft (independent review, `refinement-review` in #274275):
+- Criterion 2 base-revision clause: Fixed. The clause is removed; criterion 2 is a fast web test of the label and text for each typed user case, as a regression guard.
+- Criterion 11 preview matrix and contrast: Fixed. Moved to criterion 12; it names the states the preview can show (a typed user message, a message from another agent), with `matches the mock` as the pass state; the other sources are proved by criteria 4 to 8.
+- Criterion 4 remote case and literal classes: Fixed. Criterion 4 adds a `board.message` from a remote Ultimate and asserts the accent classes from the message card's accent helper.
+- Criteria 10 and 12 mixed checks: Fixed. Criterion 10 is the click and accessible name; criterion 11 is the title; criterion 13 is the layout; the preview click result is dropped because the fast event test proves the click and the reveal path is unchanged.
+- Recorded code review criterion: No change. Required by the refine-task skill for a task that changes source.
+- Design mechanism: User decision (messages 2694 and 2698): the adjusted option A, recorded in Decision 5 and the Files list; no design document changes.
+- Branch start label: No change; clarified. `extensions/lineage/server.ts` submits a user-started branch prompt as `pi.user` (label `You`); `extensions/lineage/branch.ts` sends an agent-started branch a message from its starter (sender label).
+- Compact transcript folded input: Kept as a non-goal; the approved mock and the approval card state it.
+- Accessible name: Fixed. Criterion 10 asserts `aria-label="Jump to the last input"`.
+- Text source for `system` and inputs without body text: Fixed in Choices I made (the entry's model input; the kind's status word, such as `fired`).
+- Excess detail (Approach and Choices repeats, repeated row heights, `tests` word in Files, Criterion 8 alternative): Fixed. Helper names and repeated heights are removed; heights remain in Non-goals and criterion 13; Files names areas without tests; criterion 8 names `watchdog.quiet` and adds the no-provider lander case.
+- Documentation check: Fixed. `extensions/last-user/README.md` is in Files with criterion 14; `docs/extensions/core-tier.md` is in Files with criterion 15; the flow rule and the web point pattern already hold the approach.
 <!-- SECTION:NOTES:END -->
