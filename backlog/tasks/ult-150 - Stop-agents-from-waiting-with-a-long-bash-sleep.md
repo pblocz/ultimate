@@ -4,7 +4,7 @@ title: Stop agents from waiting with a long bash sleep
 status: In progress
 assignee: []
 created_date: '2026-12-17T14:56:39Z'
-updated_date: '2026-12-17T16:00:01Z'
+updated_date: '2026-12-17T16:00:44Z'
 labels:
   - tools
   - prompt
@@ -154,6 +154,8 @@ Review (reviewer agent), range 5bb21d3e..6bd425f9 in three rounds:
 - Round 2 NEEDS CHANGES: P2-A four mutants wrongly called equivalent (backslash in a word, `<<A` one-letter delimiter, `sleep 30s<<<x`): Fixed, tests added. P3-A quoted assignment value: Fixed.
 - Round 3 NEEDS CHANGES: P2-A the three 52:36 mutants are not equivalent (`sleep 60 "\`): Fixed in 6bd425f9, the new test fails with the `true` mutant applied by hand. P3-A a quoted `FOO=1` word counts as an assignment: no change, documented in the comment at long-sleep.ts:4; bash fails that command anyway.
 No finding is open.
+
+Review follow-up 3, reviewer #13066, range 51023e6a..6bd425f9 (the submitted tip): APPROVED. P2-A the three 52:36 mutants: Fixed, the new test kills them. P3-A quoted assignment word: Fixed, documented at long-sleep.ts:4. No finding is open. The reviewed ranges are now 5bb21d3e..6bd425f9. The earlier rounds were reviewer conversations with the labels "review ULT-150", "re-review ULT-150" and "re-review 2 ULT-150" in #12274.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
