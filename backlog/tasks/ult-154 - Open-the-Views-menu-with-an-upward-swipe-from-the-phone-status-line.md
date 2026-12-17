@@ -4,7 +4,7 @@ title: Open the Views menu with an upward swipe from the phone status line
 status: In progress
 assignee: []
 created_date: '2026-12-17T19:28:03Z'
-updated_date: '2026-12-17T20:55:29Z'
+updated_date: '2026-12-17T21:26:01Z'
 labels:
   - ui
   - phone
@@ -129,4 +129,25 @@ Refinement review report (shown with the approved draft):
 Documentation check: the gesture statement in `docs/extensions/surfaces.md` is in the Files list with criterion 8. No lasting design decision needs another document, and no document can land from this branch.
 
 No alternative approaches were rejected; one way to build the gesture made sense with the shared swipe rules.
+
+Implementation at 6b7291bd5 on ultimate/2d418b-286107.
+
+Changes: web/src/app/swipe.ts adds decideUp, ViewsPlace, TouchPoint, viewsStart, along and opensViews (the vertical rules and the shared Views gesture decision). web/src/app/views.tsx maps touch events and DOM checks into opensViews and exports useViewsSwipe for the fast test. docs/extensions/surfaces.md states the upward gesture in Switching. test/web/views-swipe.test.ts is the fast suite; test/e2e/swipe-web.test.ts adds the phone touch test.
+
+Acceptance criteria:
+1. test/web/views-swipe.test.ts: 'opens Views on an upward drag from the bottom row, with and without a left drawer' and 'opens Views with fake touches on the bottom row, with and without a left drawer' (70 px upward drag from the bottom row, with and without a left drawer). Pass at 6b7291bd5.
+2. 'opens Views on a fast upward flick past the decide distance, not on a short slow drag' (30 px in 40 ms opens; 40 px in 200 ms does not) and 'decides an upward swipe after the decide distance, only on a mostly vertical upward move'. Pass.
+3. 'opens nothing on a downward drag, a mostly sideways drag, or a long rest before moving' and 'abandons a vertical swipe that rests longer than the long press'. Pass.
+4. 'opens nothing from the content above the bottom row, or with an open menu, popover or drawer' and 'opens nothing from content above the bottom row or with an open menu, popover or drawer' (content start; popper for an open menu and an open popover; open left and right drawers). Pass.
+5. 'opens nothing when a touch on the bottom row does not move' (pure and hook: touchstart and touchend at one point). Pass.
+6. test/web/swipe.test.ts 6 tests pass unchanged; 'keeps the rightward Views swipe off Agent and on content with no left drawer' and 'keeps the rightward swipe for content with no left drawer' pass.
+7. pnpm test:e2e test/e2e/swipe-web.test.ts: 2 tests pass, including 'opens Views with an upward swipe from the phone bottom row and keeps taps on the row' (upward drag from the bottom row on Agent opens the Views menu; a tap on More status opens its popover; a tap on Views opens the Views menu).
+8. docs/extensions/surfaces.md Switching states: "An upward swipe from the phone bottom row opens **Views** on every phone surface, including one with a left drawer."
+9. Review pending.
+
+Checks: pnpm exec vp check web/src/app/swipe.ts web/src/app/views.tsx (pass); pnpm exec vp check --no-fmt test/web/views-swipe.test.ts test/e2e/swipe-web.test.ts (pass); pnpm test --run test/web/views-swipe.test.ts test/web/swipe.test.ts test/web/views.test.ts test/web/views-mark.test.ts (25 tests pass); pnpm test:e2e test/e2e/swipe-web.test.ts (2 tests pass).
+
+Mutation: changed ranges of 580a145a2..6b7291bd5 with test/web/views-swipe.test.ts: 140 killed, 0 survived, 0 no coverage, 1 ignored static mutant (web/src/app/swipe.ts:108 ArrowFunction, ignoreStatic) covered by the opensViews tests 'opens Views on an upward drag from the bottom row, with and without a left drawer' and 'keeps the rightward Views swipe off Agent and on content with no left drawer'.
+
+Drift: none from the approved plan. useViewsSwipe is exported from web/src/app/views.tsx so the fast test can drive it with fake touch events.
 <!-- SECTION:NOTES:END -->
