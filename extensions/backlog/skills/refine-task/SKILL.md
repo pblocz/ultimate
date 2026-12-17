@@ -127,10 +127,11 @@ Then do the documentation check. List each lasting decision of rule 9 in the dra
 
 ### 7. Ask for the approval
 
-Show the whole draft from the template, with its visuals and the **Refinement review** report, as your message. Then ask one `ask_user`: "Approve ULT-n as ready to implement?", with three options:
+Show the whole draft from the template, with its visuals and the **Refinement review** report, as your message. Then ask one `ask_user`: "Approve ULT-n as ready to implement?", with four options:
 
 - **Approve:** records the plan, criteria and review report, and moves the task to `To implement`. Start a separate implementation branch later.
 - **Approve and implement here:** records the plan, criteria and review report, moves the task straight to `In progress`, and makes this branch the implementation branch of the task. Continue with the coding workflow in this branch.
+- **Approve and request implementation:** records the plan, criteria and review report, and moves the task to `To implement`. Starts an implementation branch for the task when this branch can, and asks this branch's starter to start it when this branch cannot.
 - **Change:** the user gives the lines to change.
 
 The card text holds a short summary: the outcome, the size, the decisions, the follow-up tasks, and each dependency or milestone change. Say what each option does.
@@ -144,6 +145,8 @@ If no user can answer, stop before the approval. Report the draft and the open q
 After the click, write the ledger as `references/ledger-write.md` says.
 
 If the user picked **Approve and implement here**, write the plan, criteria and notes with no `status`. Then call the `backlog` tool with `action: 'implement'` and the task ID. The action moves the task to `In progress` and sets the branch kind of this conversation to `implementation`. Report the result, then continue with `coding-execution` in this branch. Do not start a second branch.
+
+If the user picked **Approve and request implementation**, write the plan, criteria and notes with the status `To implement`, as **Approve** does. Then choose the implementation branch's folder from the task's Files list and the project's instructions: the folder whose repository holds the files the task changes, or the folder that contains them when the work spans repositories. When the `branch` tool is offered, start the implementation branch with it: pass the chosen folder as `path`, the prompt `Start work on ledger task ULT-n.` and `settings: {task: 'ULT-n'}`. Report the new branch and conclude. When the `branch` tool is not offered or the call fails, conclude with a message to your starter that asks it to start the implementation branch with the `branch` tool, `settings: {task: 'ULT-n'}` and the chosen folder, and names the task ID. Do not retry the call.
 
 Report the task ID, the number of criteria, the files the work may change, the new status, the follow-up tasks, and each document that this branch landed.
 
