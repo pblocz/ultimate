@@ -4,7 +4,7 @@ title: Show the last input the agent is replying to in the top strip
 status: In progress
 assignee: []
 created_date: '2026-12-17T11:37:12Z'
-updated_date: '2026-12-17T14:44:39Z'
+updated_date: '2026-12-17T14:51:25Z'
 labels:
   - ui
   - conversations
@@ -204,6 +204,8 @@ Review follow-up, #278625, range c41fe6894d1c6f6188eaec9f8a151bb18deb7bff..664ae
 - P1 fixed; both P3 fixed.
 - [P2] No failing run for the new combined-provider test (extensions/last-user/test/web/last-user.test.ts:501): fixed with evidence recorded after the follow-up review. On extensions/last-user/web.tsx restored to c41fe6894, pnpm test --run extensions/last-user/test/web/last-user.test.ts -t "shows each optional source when both providers are installed" failed with AssertionError: expected the strip to contain '>lander</span>' but it showed the system row (Input text); the same test passes on 664aeb679 (1 passed).
 Reviews now cover ece8fcb70b5a3d60c407628bdf99eac8c861c4f5..664aeb6791982508eedcf1a34740b85d0d2ec6fa. Criterion 16 is met. Criteria 12 and 13 preview screenshots are attached in assets/ULT-147/preview-*.png and recorded above.
+
+Audit reply (task audit #278995) and scope change: the audit blocked the submit because extensions/workspaces/log.tsx was not in the Files list and no note recorded an approved scope change. I asked the user on card message 2710 whether to add log.tsx to the Files list or duplicate the headline and tone in web.tsx. The user chose option a: add extensions/workspaces/log.tsx to the task's Files list, keeping the two small exports headline and toneOf (no behaviour change in log.tsx). Recorded here as the user's approved scope change. No source file changed after the reviewed tip 664aeb679; the same tip is submitted again.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
