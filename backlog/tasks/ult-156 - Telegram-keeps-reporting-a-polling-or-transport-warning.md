@@ -4,6 +4,7 @@ title: Telegram keeps reporting a polling or transport warning
 status: To refine
 assignee: []
 created_date: '2026-12-17T23:26:21Z'
+updated_date: '2026-12-17T23:31:21Z'
 labels: []
 dependencies: []
 ordinal: 190000
@@ -30,3 +31,13 @@ Investigation facts (17 December 2026):
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #288656
+
+Decision: polling warnings raise an Inbox notice only when polling stays down. The user chose option a: a single recoverable SDK polling warning goes to the host log only, and one Inbox notice appears when polling keeps failing for about a minute. Reason: the Chat SDK logs `Telegram polling request failed` when one `getUpdates` request fails or reaches its deadline, then retries and keeps the update offset by itself. The SDK docs (4.45.0 and 4.49.0) describe this warning as the normal result of a dropped connection, so the warning cannot be removed from normal networks and an SDK upgrade does not change it. The extension currently turns every SDK `logger.warn` call into the same Inbox notice, which stays until dismissed.
+
+Relationships: no dependencies and no dependent tasks. ULT-151.1 (Remove the dead extensions and features) edits a tool hint in `extensions/telegram/`; it does not overlap this behavior. No milestone fits.
+<!-- SECTION:NOTES:END -->
