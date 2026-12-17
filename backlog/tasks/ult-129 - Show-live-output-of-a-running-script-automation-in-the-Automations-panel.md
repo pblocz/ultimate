@@ -4,7 +4,7 @@ title: Show live output of a running script automation in the Automations panel
 status: In progress
 assignee: []
 created_date: '2026-12-14T19:05:40Z'
-updated_date: '2026-12-17T04:28:41Z'
+updated_date: '2026-12-17T04:29:59Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -186,6 +186,10 @@ Review, #273791, range 639be44db..d63c69899: APPROVED
 - [P3] Mutation survivor at runner.ts:248 (settle({}) on the stopped finish path): no change: the author's equivalent-mutant proof is correct, because stopCommand settles the same record when the finish write leaves the run running; the reviewer agrees.
 Decisions: none
 Criterion 14: met by Review, #273791, range 639be44db..d63c69899: APPROVED.
+
+Review follow-up, #273791, range d63c69899..46eca3cb0: APPROVED (whole range 639be44db..46eca3cb0)
+- Formatting commit 46eca3cb0 after the lander pnpm check reported vp fmt issues; the reviewer confirms every hunk only rewraps or joins lines and no earlier P3 finding was touched. No new findings. Decisions: none.
+Checks after 46eca3cb0: pnpm exec vp check --no-fmt extensions/automations passed, pnpm exec vp fmt --check on the four formatted files passed, pnpm test --run extensions/automations/ passed 71 tests.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
