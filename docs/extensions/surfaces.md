@@ -11,6 +11,7 @@ usually docked beside it. The `documents` extension provides the Documents tab.
   on the right. It shows the workspace and marks the current view. Tap **Views** in the bottom row to open it.
   On a surface without a left drawer, a rightward swipe on the content also opens **Views**.
   If a surface has a left drawer, the swipe opens the drawer instead to keep its usual gesture.
+  An upward swipe from the phone bottom row opens **Views** on every phone surface, including one with a left drawer.
   ⌘K has "Switch to …". `mod+1…9` select the first nine (Ctrl+1…9 off macOS).
   In code, use `useUltimate().showSurface(id)` or `context.showSurface(id)` in a command.
   A view change does not stop the agent or change the conversation or its draft.

@@ -16,32 +16,32 @@ import { slotItems, surfaceItems } from '../sdk/registry.ts'
 import { LandingMark, WaitingQuestions } from '../sdk/types.ts'
 import type { LandingMarkState } from '../sdk/types.ts'
 import { Provided, Slot } from './boundary.tsx'
-import { blocked, decide, settle, speed } from './swipe.ts'
-import type { Sample } from './swipe.ts'
+import { blocked, opensViews } from './swipe.ts'
+import type { TouchPoint, ViewsPlace } from './swipe.ts'
 import { WithProjectLabel, Wordmark } from './titlebar.tsx'
 
-/** On a phone, content with no left drawer can use the same rightward gesture to open Views. */
-function useViewsSwipe(content: RefObject<HTMLDivElement | null>, show: () => void) {
+/**
+ * On a phone, an upward swipe from the bottom row and a rightward swipe on content with no left drawer open Views.
+ */
+export function useViewsSwipe(content: RefObject<HTMLDivElement | null>, show: () => void) {
   const records = useExtensions()
-  const touch = useRef<{ x: number; y: number; at: number; from?: number; samples: Sample[] }>(
-    undefined,
-  )
+  const touch = useRef<{ place: ViewsPlace; start: TouchPoint; points: TouchPoint[] }>(undefined)
   const start = useEffectEvent((event: TouchEvent) => {
     touch.current = undefined
     const root = content.current
     const target = event.target
-    if (
-      event.touches.length !== 1 ||
-      !root ||
-      !(target instanceof Element) ||
-      !root.contains(target) ||
-      (layout.has('sidebar') && slotItems(records, 'sidebar').length > 0) ||
-      (layout.has('panels') && regionOpen('panels')) ||
-      blocked(target, root)
-    )
-      return
+    if (event.touches.length !== 1 || !root || !(target instanceof Element)) return
+    const row = target.closest('[data-ui="status-line"]')
+    const place: ViewsPlace = {
+      on: row ? 'row' : root.contains(target) ? 'content' : undefined,
+      leftDrawer: layout.has('sidebar') && slotItems(records, 'sidebar').length > 0,
+      blocked: blocked(target, row ?? root),
+      drawer:
+        (layout.has('sidebar') && regionOpen('sidebar')) ||
+        (layout.has('panels') && regionOpen('panels')),
+    }
     const { clientX: x, clientY: y } = event.touches[0]
-    touch.current = { x, y, at: event.timeStamp, samples: [] }
+    touch.current = { place, start: { x, y, at: event.timeStamp }, points: [] }
   })
   const move = useEffectEvent((event: TouchEvent) => {
     const swipe = touch.current
@@ -51,24 +51,17 @@ function useViewsSwipe(content: RefObject<HTMLDivElement | null>, show: () => vo
       return
     }
     const { clientX: x, clientY: y } = event.touches[0]
-    if (swipe.from === undefined) {
-      const decision = decide({ dx: x - swipe.x, dy: y - swipe.y, ms: event.timeStamp - swipe.at })
-      if (decision === undefined) return
-      if (decision !== 'swipe' || x <= swipe.x) {
-        touch.current = undefined
-        return
-      }
-      swipe.from = x
-    }
-    swipe.samples.push({ x, at: event.timeStamp })
-    if (swipe.samples.length > 8) swipe.samples.shift()
+    swipe.points.push({ x, y, at: event.timeStamp })
   })
   const end = useEffectEvent((event: TouchEvent) => {
     const swipe = touch.current
     touch.current = undefined
-    if (swipe?.from === undefined || event.type === 'touchcancel') return
-    const x = event.changedTouches[0]?.clientX ?? swipe.samples.at(-1)?.x ?? swipe.from
-    if (settle({ travel: x - swipe.from, velocity: speed(swipe.samples) })) show()
+    if (!swipe || event.type === 'touchcancel') return
+    const released = event.changedTouches[0]
+    const release = released
+      ? { x: released.clientX, y: released.clientY, at: event.timeStamp }
+      : undefined
+    if (opensViews({ ...swipe, end: release })) show()
   })
 
   useEffect(() => {
