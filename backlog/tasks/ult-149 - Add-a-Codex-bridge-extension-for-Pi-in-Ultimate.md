@@ -1,10 +1,10 @@
 ---
 id: ULT-149
 title: Add a Codex bridge extension for Pi in Ultimate
-status: In progress
+status: To implement
 assignee: []
 created_date: '2026-12-17T12:29:16Z'
-updated_date: '2026-12-17T14:52:52Z'
+updated_date: '2026-12-17T14:57:19Z'
 labels: []
 dependencies: []
 ordinal: 182000
@@ -174,4 +174,6 @@ Refinement review (refinement-review subagent, 13 findings):
 - D1 user decision (Decision 5, criterion 14).
 - T1, T2 fixed: internal details removed from the Approach.
 Documentation check: no other missing document. Relationships: no dependencies, no dependents, no fitting milestone.
+
+Branch #11160 stopped before work started: its checkout was of the `src` repository, and the task changes files in the parent repository `ulti-agent`. The user chose to start the work themselves. Status set back to To implement.
 <!-- SECTION:NOTES:END -->
