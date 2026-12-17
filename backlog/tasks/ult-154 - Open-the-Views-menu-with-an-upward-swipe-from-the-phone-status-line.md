@@ -1,10 +1,10 @@
 ---
 id: ULT-154
 title: Open the Views menu with an upward swipe from the phone status line
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-17T19:28:03Z'
-updated_date: '2026-12-17T20:55:08Z'
+updated_date: '2026-12-17T20:55:29Z'
 labels:
   - ui
   - phone
