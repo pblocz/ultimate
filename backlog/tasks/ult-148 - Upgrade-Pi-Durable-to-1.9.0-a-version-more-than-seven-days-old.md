@@ -4,7 +4,7 @@ title: Upgrade Pi Durable to 1.9.0, a version more than seven days old
 status: To refine
 assignee: []
 created_date: '2026-12-17T11:44:52Z'
-updated_date: '2026-12-17T12:44:58Z'
+updated_date: '2026-12-17T12:49:12Z'
 labels:
   - dependencies
   - pi
@@ -44,4 +44,6 @@ Related record: ULT-68 "Upgrade Pi Durable to the newest version" is open in `To
 
 <!-- SECTION:NOTES:BEGIN -->
 Refinement in progress, #275048: The user chose to close ULT-68 "Upgrade Pi Durable to the newest version" as replaced by ULT-148. Apply this at approval: move ULT-68 to Done with a summary that points to ULT-148 as its replacement. Reason: ULT-68 describes the same upgrade to then-newest 1.8.0; ULT-148 sets the target to 1.9.0, the newest release that was published more than seven days ago.
+
+Refinement in progress, #275048: The user agreed to record the seven-day Pi release rule in docs/pi-upstream.md. Added one sentence before the "On a Pi upgrade" instruction: "Choose the newest release of the Pi packages that was published more than seven days ago; a newer release is not usable yet." Committed as 74dbdbae9 on this refinement branch, only docs/pi-upstream.md. It lands when this refinement branch lands, before the implementation starts.
 <!-- SECTION:NOTES:END -->
