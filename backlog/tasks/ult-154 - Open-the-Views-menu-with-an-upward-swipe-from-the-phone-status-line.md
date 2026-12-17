@@ -1,13 +1,14 @@
 ---
 id: ULT-154
 title: Open the Views menu with an upward swipe from the phone status line
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-17T19:28:03Z'
-updated_date: '2026-12-17T20:53:00Z'
+updated_date: '2026-12-17T20:55:08Z'
 labels:
   - ui
   - phone
+milestone: m-6
 dependencies: []
 type: feature
 ordinal: 185000
@@ -23,6 +24,19 @@ Problem. On a phone, the Views menu opens with a tap on the Views button at the 
 What this project has today. The sideways drawer gestures live in `web/src/app/swipe.ts`: a rightward swipe opens the sidebar, a leftward swipe opens the panel, and a released drag commits past 64 px or with a flick faster than 0.5 px/ms (after 12 px of travel). `useViewsSwipe` in `web/src/app/views.tsx` uses the same rules for a rightward swipe that opens Views on surfaces with no left drawer. The phone bottom row is `PhoneStatusLine` in `web/src/app/primitives.tsx` (marked `data-ui="status-line"`). The Views menu is a Radix dropdown that opens upwards (`side="top"`).
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 On a phone, an upward swipe that starts on the bottom row opens the Views menu, with a left drawer in the layout (Agent) and without one. Check: a fast test drives the Views gesture with fake touch events; an upward drag of 70 px from the bottom row requests opening, both with and without a left sidebar in the layout.
+- [ ] #2 An upward flick faster than 0.5 px/ms opens Views after 12 px of travel, and a short slow drag under 64 px does not. Check: fast tests call the vertical gesture rules; a 30 px upward drag faster than 0.5 px/ms requests opening, and a 40 px slow drag does not.
+- [ ] #3 A downward swipe, a mostly sideways movement, and a rest longer than 350 ms before moving do not open Views. Check: fast tests call the vertical gesture rules; a downward drag, a drag mostly sideways, and one whose finger rests longer than 350 ms each request no opening.
+- [ ] #4 An upward swipe that starts on content above the bottom row, or while a menu, popover or drawer is open, does not open Views. Check: fast tests drive the gesture with a touch that starts on a content element, and with each of an open menu, an open popover and an open drawer; each requests no opening.
+- [ ] #5 A touch on the bottom row that does not move opens nothing from the swipe gesture. Check: a fast test sends touchstart and touchend at one point on the bottom row; the gesture requests no opening.
+- [ ] #6 The sideways drawer rules and the rightward Views swipe keep their behavior. Check: the existing fast tests in `test/web/swipe.test.ts` pass unchanged, and a fast test of the Views gesture asserts that a rightward drag requests opening on a surface without a left sidebar, and not on Agent.
+- [ ] #7 Real touches on the phone bottom row work in the browser: an upward swipe opens Views, and taps on the row's buttons still open their controls. Check: one phone touch end-to-end test in `test/e2e/swipe-web.test.ts`: a real upward drag from the bottom row opens the Views menu on Agent, a tap on More status opens its popover, and a tap on Views opens the Views menu.
+- [ ] #8 `docs/extensions/surfaces.md` states that an upward swipe from the phone bottom row opens Views, and that it works on every phone surface, including one with a left drawer. Check: read the Switching section and find both statements.
+- [ ] #9 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -30,6 +44,51 @@ What this project has today. The sideways drawer gestures live in `web/src/app/s
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+On a phone, the Views menu opens with a tap on the Views button at the left of the bottom status row, or with a rightward swipe on a surface without a left drawer. A user who holds the phone with a thumb near the bottom cannot open Views with a gesture from the bottom row, where the status line sits.
+
+**Why:** "when you scroll up from let's say from the bottom part ... where you have the status line ... when you scroll up there, open the views." Success: an upward swipe that starts on the bottom row opens the Views menu on a phone.
+
+### Outcome
+
+An upward swipe that starts on the phone bottom row opens the Views menu on every phone view, including Agent.
+
+### Approach
+
+The phone bottom row is `PhoneStatusLine` in `web/src/app/primitives.tsx`, marked `data-ui="status-line"`. The drawer swipes and the rightward Views swipe share the rules in `web/src/app/swipe.ts`. Extend those rules to a vertical axis, and keep the upward gesture's decision in a plain function that takes the touch data and returns whether to open, so a fast test calls it directly. The hook in `web/src/app/views.tsx` only wires the touch listeners. The menu opens after release, as the rightward Views swipe does.
+
+Fast tests drive the vertical rules and the Views gesture with fake touch events, with no browser. One phone touch end-to-end test in `test/e2e/swipe-web.test.ts` proves the real touch and tap path in Chromium, and the existing phone touch end-to-end tests run as a regression check. `docs/extensions/surfaces.md` names the gesture in its Switching section.
+
+### Scope
+
+**Size:** small change.
+
+**Non-goals:**
+- Do not make the Views menu follow the finger.
+- Do not close Views with a downward swipe, or add a swipe inside the open menu.
+- Do not change the rightward Views swipe, the drawer gestures or the desktop status line.
+- Do not start the gesture on the surface content above the bottom row.
+- Do not try to prevent the phone OS from taking a gesture at the screen's bottom edge.
+
+**Files:**
+- `web/src/app/`: the shared swipe rules, the Views gesture and, when needed, the phone status line.
+- `docs/extensions/surfaces.md`: the Switching section.
+
+### Decisions
+
+1. An upward swipe from the phone bottom row opens the Views menu, on every phone view including Agent. [user]
+
+### Choices I made
+
+- Open the menu after release, not following the finger: the rightward Views swipe opens after release, and following the finger needs a drag-controlled dropdown.
+- Any point of the bottom row starts the swipe, including its buttons and status items: the row is one target, and a tap on a button still opens its own control.
+- Open nothing while a drawer is open: the rightward Views swipe already does this, so both Views swipes behave the same.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -49,4 +108,25 @@ Refinement in progress, #285133. Refinement review findings resolved in the draf
 Documentation check: docs/extensions/surfaces.md holds the gesture statement in the Files list with criterion 8. No caring design document exists; the swipe.ts header comment is code and changes with the code. No document can be landed from this branch.
 
 Refinement in progress, #285133. User change request (message 2802): most checks in the draft were end-to-end tests, against the policy that most checks are fast tests. Draft fix: criteria 1 to 6 now use fast tests at the gesture boundary with fake touch events (the Views gesture and the vertical rules), one end-to-end test in `test/e2e/swipe-web.test.ts` stays as the integration check for real touches and taps, and the existing fast tests of the sideways rules in `test/web/swipe.test.ts` stay unchanged as the regression check. Scope unchanged. The stale finding about e2e threshold repeats is resolved by removing the repeated e2e cases.
+
+Approved by the user on 2026-12-17 in #285133 (Approve and request implementation). The user approved milestone m-6 "Conversation improvements".
+
+Refinement review report (shown with the approved draft):
+- User finding (message 2802), most checks were end-to-end tests: fixed. Criteria 1 to 6 are fast tests with fake touch events; one e2e test remains as the integration check in criterion 7.
+- Evidence gap 1, no fast-test harness for the hook: fixed. The Approach keeps the decision in a plain function, and the fast test drives the gesture directly.
+- Evidence gap 2, e2e repeated the fast threshold cases: fixed. The threshold, direction and long-press cases are in fast tests only.
+- Evidence gap 3, the flick and short-drag fast test could pass before the change: fixed. Criteria 2 and 3 call the new vertical function.
+- Evidence gap 4, two start conditions in one check: fixed. Criterion 4 checks the outside-row start and the open menu, popover or drawer blocker separately inside one fast test per condition.
+- Evidence gap 5, ambiguous e2e file and fragile base check: fixed. Criterion 7 holds the only new e2e test, and the tap assertions are part of it; criterion 5 holds the fast no-movement check.
+- Documentation gap: none. `docs/extensions/surfaces.md` is in the Files list with criterion 8; no other document states these gestures, and the header comment of `web/src/app/swipe.ts` is code.
+- Gap 1, the bottom row is outside the surface content root: no change. The Approach and Files list cover the bottom row, and the implementer reads the code.
+- Gap 2, open drawer not named: fixed. Criterion 4 and a choice cover it.
+- Gap 3, start point and bottom-edge OS gesture: fixed. A choice says any point of the bottom row starts the swipe, and a non-goal covers the phone OS edge gesture.
+- Too much, thresholds repeated in Approach, Choices and criteria: fixed. The thresholds appear once, in criteria 2 and 3.
+- Too much, mechanism and process reasons in Approach: fixed. Removed.
+- Too much, the old criterion 7 repeated non-goals: fixed. Criterion 6 is one line with the fast regression checks.
+
+Documentation check: the gesture statement in `docs/extensions/surfaces.md` is in the Files list with criterion 8. No lasting design decision needs another document, and no document can land from this branch.
+
+No alternative approaches were rejected; one way to build the gesture made sense with the shared swipe rules.
 <!-- SECTION:NOTES:END -->
