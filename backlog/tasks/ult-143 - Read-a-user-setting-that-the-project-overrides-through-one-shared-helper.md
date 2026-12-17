@@ -4,7 +4,7 @@ title: Read a user setting that the project overrides through one shared helper
 status: In progress
 assignee: []
 created_date: '2026-12-17T00:34:05Z'
-updated_date: '2026-12-17T02:40:38Z'
+updated_date: '2026-12-17T02:41:29Z'
 labels:
   - settings
   - refactor
@@ -203,3 +203,34 @@ Review, #271991, range 4ccab7145b2bb9b15ec0622e19556b965bd465a6..1497f6b59c665b8
 - [P3] commitTrailers notice text and resource key changed, test/commit-trailers.test.ts: no change: the new shared notice format is required by criteria 2 and 4; the behavior assertions pass on base and after.
 Decisions: none
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-17T02:41:29Z
+
+---
+
+Landing audit #273070 checked 1497f6b: passed.
+- Criterion 1: met. test/layered-setting.test.ts asserts a valid project value over a valid user value gives value 2 and source 'project' with notices []. Commit message records 74 passed.
+- Criterion 2: met. test/layered-setting.test.ts asserts a rejected project value with user value 3 gives value 3, source 'user', and one notice 'Invalid limit "bad" in project settings: ...'.
+- Criterion 3: met. test/layered-setting.test.ts asserts stopAtRejected gives source 'project', value undefined, and one notice naming the project layer.
+- Criterion 4: met. test/layered-setting.test.ts reads the same bad value twice and then a different bad value, and asserts the first notice once, then the second notice once.
+- Criterion 5: met. test/layered-setting.test.ts asserts a rejected user value with no project value gives value undefined, source 'user' and one notice naming user settings.
+- Criterion 6: met. extensions/diagrams/test/diagrams.test.ts writes project "svg" with user "text" and asserts "text" and one notice naming project settings and "svg".
+- Criterion 7: met. extensions/sidebar/test/sidebar.test.ts sets project -2 with user 3 and asserts 3 and one notice naming project settings and -2.
+- Criterion 8: met. extensions/fast/test/fast.test.ts asserts a project list from another provider and a non-string list give the user's model set and one notice naming project settings.
+- Criterion 9: met. extensions/fast/test/fast.test.ts asserts a rejected project value with user list gives status project: false, set writes the user file, and the existing valid-project refusal test stays.
+- Criterion 10: met. extensions/conversations/test/summary-model.test.ts has three tests: rejected project with user model, rejected project with default family model, and rejected user with default family model; each reports one notice naming the rejected layer.
+- Criterion 11: met. extensions/setup/test/setup.test.ts asserts a rejected project summaryModel gives a Summary model warning whose summary names "not a model" and project settings, and whose impact names openai-codex/gpt-6-luna.
+- Criterion 12: met. Commit message records pnpm test test/commit-trailers.test.ts on base 4ccab7145 and in the final suite (74 passed); the diff keeps the fallback, one-notice and default-on assertions and updates only the notice text and resource key.
+- Criterion 13: met. Commit message records extensions/subagents/test/destinations.test.ts passing on base 4ccab7145 and after; the test host now has the resource stub and the opt-out assertions stay.
+- Criterion 14: met. Commit message records test/preview-model.test.ts passing on base 4ccab7145 and after; the test asserts a rejected project value throws Invalid instance.model with no user fallback, with the notice and resource stub added to the host.
+- Criterion 15: met. grep -n "readSettings(" over the seven reader files printed nothing (exit 1).
+- Criterion 16: met. docs/settings.md adds ## Settings layers with the layered read as the default, another-pattern allowance, the stopAtRejected and quiet options, and the three other patterns with their named examples.
+- Criterion 17: met. docs/architecture/patterns.md adds ### Layered setting with use, do not use, opt-out reason, example and mechanism, and updates the helpers rule; docs/architecture/core-and-extensions.md updates Where helpers belong to say a general helper keeps process state in host.resource.
+- Criterion 18: met. The task notes hold Review #271991, range 4ccab7145..1497f6b59, which ends at the submitted tip; its three findings are P3 with recorded no-change reasons.
+
+---
+<!-- COMMENTS:END -->
