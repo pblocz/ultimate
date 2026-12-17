@@ -1,10 +1,10 @@
 ---
 id: ULT-129
 title: Show live output of a running script automation in the Automations panel
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-14T19:05:40Z'
-updated_date: '2026-12-17T00:38:24Z'
+updated_date: '2026-12-17T01:13:03Z'
 labels: []
 milestone: m-7
 dependencies: []

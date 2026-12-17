@@ -4,7 +4,7 @@ title: Clear the conversation from a New pill in the composer
 status: In progress
 assignee: []
 created_date: '2026-12-16T21:08:52Z'
-updated_date: '2026-12-17T00:44:49Z'
+updated_date: '2026-12-17T01:12:33Z'
 labels:
   - ui
   - conversations
@@ -141,4 +141,33 @@ Refinement review report shown with the approved draft:
 
 Post-landing checks: none.
 Documentation check: the composer mode empty-Send contract goes in `docs/extensions/renderers.md` and criterion 7; the New pill goes in the agent and subagents READMEs and criterion 7. No architecture document changes.
+
+Implementation evidence, branch ultimate/2d418b-268464, commit bfac78a78d3701da172ec68d3a0b31a91626548d.
+
+Acceptance criteria:
+1. Met. extensions/agent/test/web/newmode.test.ts "offers New on a chat and a current standing agent, before Thread, and nowhere else" uses the real agent facet ComposerModes provision and the agent.clear command when: asserts mode id agent.new, label New, order < 10 (Thread is 10; actual order 0), placeholder and hint, and the same clear rule for ordinary chat, current standing agent and standing index not streamed; asserts absence for branch, thread, conversation 1, old standing conversation, not-shown, missing summary, parent conversation and task-owned conversation. Run after change: 6 tests passed.
+2. Met. newmode.test.ts "clears the current conversation, submits the draft to the fresh one, and opens it" mocks Clear action, submit and switch; asserts ClearConversationAction with { id: 40 } and { conversationId: 40 }, submit("Review the ledger layout", undefined, 99), switch(99), and call order clear, submit, switch. Run: passed. Companion test "does not open the fresh conversation when the user moved away while it cleared" passed.
+3. Met. newmode.test.ts "keeps an empty New Send enabled from a cold start and blocks a New draft without a usable model" covers composerSend with the real New mode: empty draft busy and with modelBlocked reports shown/enabled true, label and title "Start a new conversation", blocked undefined; draft with text and modelBlocked reports enabled false and blocked. test/web/composer-send.test.ts covers the composerSend contract; test/web/composer.test.ts "shows the empty New Send as enabled with its label, title and icon without a usable model" renders the real Composer with New selected and model {} and asserts no "No model yet", the label, title and title "Start a new conversation", the Send icon and no disabled attribute. Run: passed.
+4. Met. newmode.test.ts "sends an empty New draft through Clear conversation only and opens the fresh conversation in Normal" asserts Clear action for conversation 40, no submit call, switch(99), call order clear, switch, and composerModes.view(99) selected and mode undefined. test/web/composer.test.ts "submits a Normal draft when the form is submitted and sends nothing for an empty draft" passes the composer form path. Run: passed. Preview empty Send on standing conversation #46 cleared and opened #60 with data-composer-mode normal.
+5. Met. newmode.test.ts "rejects with the clear error and stays on the shown conversation when Clear conversation fails" with a failing Clear action asserts mode.send rejects with the exact error, no submit call and no switch call. Run: passed.
+6. Met. Preview screenshots at 1240x760 and 390x844 beside the approved mocks: observed the New pill with plus icon and active brand style, order Normal, New, Thread, Branch, hint "starts a new conversation", placeholder "Write a first message, or press ↵ to start empty…", and the plus Send icon with label and title Start a new conversation when empty and the arrow with text. Console showed 0 errors and 0 warnings. Attached evidence: ../assets/ULT-142/new-pill-desktop-actual.png, new-pill-desktop-actual-typed.png, new-pill-phone-actual.png, new-pill-phone-actual-typed.png. Also observed empty Send clear standing conversation #46 and open fresh #60 in Normal.
+7. Met. docs/extensions/renderers.md Composer renderers section documents emptySend { label, icon }, send(''), Send label and title, and that a missing model blocks only a draft with text. extensions/agent/README.md documents the New pill, where it appears, standing-agent and ordinary-chat behavior, and empty Send. extensions/subagents/README.md Clear conversation section names the New pill, where it appears, standing-agent and ordinary-chat behavior, and empty Send.
+8. Met. Review below covers tip bfac78a78 and is APPROVED with no P0 to P2 findings.
+
+Checks:
+- pnpm exec vp check --no-fmt extensions/agent web/src/app/composer-send.ts web/src/app/composer.tsx web/src/sdk/types.ts test/web/composer-send.test.ts test/web/composer.test.ts: passed.
+- pnpm exec vp lint on the same paths: 0 errors.
+- pnpm exec vp check web/src/app/composer-send.ts web/src/app/composer.tsx web/src/sdk/types.ts: formatted and passed.
+- pnpm test --run extensions/agent/test/web/newmode.test.ts test/web/composer-send.test.ts test/web/composer.test.ts test/web/composer-modes.test.ts extensions/threads/test/web/threads.test.ts extensions/lineage/test/web/branchmode.test.ts extensions/subagents/test/web/command.test.ts: 7 files, 38 tests passed.
+- Mutation with the changed line ranges and the covering test files: killed 139, survived 2, no coverage 0, timeout 0. Both survivors are equivalent and were applied by hand with newmode.test.ts passing 6/6: extensions/agent/newmode.tsx:27:7 (conversationId === undefined to false) and extensions/agent/newmode.tsx:66:5 (conversation === undefined to false).
+- New tests cover behavior absent on base (New provider, emptySend and composerSend), so they were run only after the change.
+
+Drift: None from the approved plan. Added fast tests under test/web for the composer Send state and rendered composer. The New provider does not switch when the user moved to another conversation while Clear ran; the reviewer listed it as a diff decision for awareness and does not recommend changing it.
+
+Review, #269274, range ba0e9bec04b49d46514f52cbd91a6dcf34d398f4..bfac78a78d3701da172ec68d3a0b31a91626548d: APPROVED
+- [P3] Normal-path tests cannot run on base, test/web/composer.test.ts: no change: the file imports composerSend and the new empty-Send contract, so the base revision cannot run it; the changed-line mutation run kills the Normal-path lines it covers.
+- [P3] No test for failing submit after a successful clear, extensions/agent/newmode.tsx:81: no change: the Clear and submit calls are not one transaction per the task Choices; the awaited submit rejects before switch, and the existing composer catch keeps the draft and error.
+- [P3] Preview ran empty Send end to end; typed Send is shown only in the typed screenshot: no change: criterion 6 asks for the approved look screenshots, and criterion 2's check is a fast web test over the provider.
+- [P3] Screenshot paths in /tmp: fixed: attached the four screenshots to the task.
+Decisions: none.
 <!-- SECTION:NOTES:END -->
