@@ -4,7 +4,7 @@ title: Add a direct way to see and switch projects on a phone
 status: To refine
 assignee: []
 created_date: '2026-12-17T17:27:32Z'
-updated_date: '2026-12-17T18:06:18Z'
+updated_date: '2026-12-17T18:08:05Z'
 labels:
   - ui
   - phone
@@ -41,4 +41,6 @@ Refinement in progress, #282246. Shape decision of the user: the phone Views men
 Refinement in progress, #282246. Ledger repair with the user's approval: two ULT-150 tasks and two ULT-149 tasks existed on ulti-agent-main. `backlog doctor --fix` renamed the closed duplicates (ULT-149 nightly mutation task to ULT-152, ULT-150 stop-agents task to ULT-153), and commit 6c80ce6fb committed the two renames. This task stays ULT-150. Four text mentions of the old ULT-150 in the moved stop-agents notes stay as written and are flagged for review.
 
 Refinement in progress, #282246. Views button decision of the user: project state shows only inside the open Views menu. The Views button does not show a dot for another project that waits, and the projects extension does not poll the project list while the menu is closed. The existing amber dot and number on the Views button stay the current project's waiting questions.
+
+Refinement in progress, #282246. One-project layout decision of the user: the Views menu uses the two-column Views tile grid on every phone, with or without the Projects column. The Projects column joins it only while two or more projects run. This replaces my earlier draft line that the menu keeps today's single-column look with fewer than two projects. Rejected: keeping today's one-column view list when fewer than two projects run, because the menu shape would change with the project count and the list is taller.
 <!-- SECTION:NOTES:END -->
