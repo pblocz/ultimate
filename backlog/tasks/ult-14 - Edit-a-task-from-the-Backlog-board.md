@@ -4,7 +4,7 @@ title: Edit a task from the Backlog board
 status: In progress
 assignee: []
 created_date: '2026-12-05T20:34:33Z'
-updated_date: '2026-12-17T16:20:15Z'
+updated_date: '2026-12-17T16:49:26Z'
 labels:
   - ui
   - ledger
@@ -182,4 +182,49 @@ Refinement review report (independent, refinement-review subagent) shown with th
 - Too much, the Files list named the tests: fixed, the Files list names extensions/backlog/ and the README only.
 
 No follow-up tasks. No dependency or milestone change. Approved mocks: detail-status-milestone-desktop.png, detail-status-milestone-phone.png and board-drag.png, attached under assets/ULT-14/.
+
+## Implementation, #280146, tip 7d024b8b4
+
+Base a44f69a444c9b45559023a9a7e3e387c77d29711. Changed files: extensions/backlog/refs.ts, extensions/backlog/server.ts, extensions/backlog/web.tsx, extensions/backlog/README.md, extensions/backlog/test/server.test.ts, extensions/backlog/test/web/edit.test.ts. Drift from the approved plan: none. Scope: every changed file is inside the Files area extensions/backlog/.
+
+Checks: pnpm exec vp check --no-fmt extensions/backlog/ passed (no warnings, lint or type errors); pnpm test --run extensions/backlog/ passed (209 tests). Preview screenshots were taken by a throwaway e2e run against a faux server on this worktree (deleted after the run, not committed).
+
+Failing run on base a44f69a44 with the final test files: extensions/backlog/test/web/edit.test.ts 18 failed, 2 passed (the 2 passing tests cover behavior the base already had: a card's missing-milestone reference and the detail view with missing reads); extensions/backlog/test/server.test.ts failed the 3 new edit tests (actions.editTask is not a function).
+Passing run on 7d024b8b4: edit.test.ts 20 passed; server.test.ts 106 passed (3 new edit tests); board.test.ts 8 passed.
+
+Mutation: fresh run from no recorded result on the changed line ranges of pnpm test:mutation:ranges a44f69a44 HEAD (report folder rebuilt because a review fix shifted line numbers):
+- refs.ts:117-119,167-168 and server.ts:37,534,567-597 with --testFiles extensions/backlog/test/server.test.ts,extensions/backlog/test/web/edit.test.ts: server.ts 44/44 killed, 0 survived, 0 no coverage; refs.ts has no mutable mutants (static actionRef definitions are Ignored by ignoreStatic; test/server.test.ts calls actions.editTask and test/web/edit.test.ts asserts the surface passes EditTaskAction).
+- web.tsx changed ranges with --testFiles edit.test.ts,board.test.ts,branch-start.test.ts: web.tsx 201/201 killed, 0 survived, 0 no coverage. DRAG_THRESHOLD is a module constant (Ignored by ignoreStatic); edit.test.ts "starts a drag only after the pointer moves past the threshold, and keeps dragging when it returns" asserts the 3 px/4 px boundary.
+
+Criteria:
+1. Met. edit.test.ts "shows the board statuses as the Status choice, with the task status chosen" asserts the Status select options are the board statuses in order and its value is To refine.
+2. Met. edit.test.ts "writes a chosen status at once, reads the board again and shows the commit subject" asserts the editTask call {id: ULT-1, status: Done}, the board refetch, the info notice with the subject, and the choices disabled while the write runs.
+3. Met. edit.test.ts "shows the reason under the header and the recorded values when a change fails" rejects editTask with boom once for Status and once for Milestone; two alerts under the header read boom and both choices keep the recorded values.
+4. Met. edit.test.ts "offers None then the board milestones with their IDs and titles, with the task milestone chosen" covers a listed milestone, none, and an unlisted ID m-9 chosen.
+5. Met. edit.test.ts "writes a chosen milestone and clears it with None, reading the board after each and showing each subject" asserts m-0 then null, a board refetch after each, and the notice subject each time.
+6. Met. server.test.ts "changes a task status in one commit that holds only the task file" asserts the CLI args task edit WORK-1.2 -s Done, the subject Ledger: edit WORK-1.2 - status Done and only the task file committed.
+7. Met. server.test.ts "sets a task milestone in one commit that holds only the task file" asserts task edit WORK-1.2 -m m-0, subject Ledger: edit WORK-1.2 - milestone, only the task file committed.
+8. Met. server.test.ts "clears a task milestone with --clear-milestone in one commit that holds only the task file" asserts --clear-milestone, subject Ledger: edit WORK-1.2 - milestone, only the task file committed.
+9. Met. edit.test.ts "writes the status of the column a dragged card drops on and ignores a release on its own column or outside" starts the drag on ULT-3 in To refine, moves (preventDefault asserted) and releases over To implement; editTask receives {id: ULT-3, status: To implement}, the board refetches and the notice holds the subject; source card fades, target takes border-brand and the hint, the ghost follows with a tilt and shadow, and the click after the drop does not open the detail view.
+10. Met. Same edit.test.ts test: after the drop that writes, a release on the source column and releases outside every column (right, below, diagonal, above) send no further editTask call, refetch or notice.
+11. Met. edit.test.ts "shows a failed drag in an error notice and starts no refresh" rejects editTask with boom; state.notify gets {level: error, message: boom} and no board refetch runs.
+12. Met. The existing extensions/backlog/test/web/board.test.ts test "shows the type chip in the task view header after the status, and none for a task without a type" is unchanged; board.test.ts 8 tests passed on base a44f69a44 and on the tip.
+13. Met. extensions/backlog/README.md "Writing from the board" now says the board writes through five actions, matching refs.ts (createTask, archiveTask, editTask, addMilestone, removeMilestone), and describes the Status and Milestone choices, the drag between columns, and the editTask commit subjects Ledger: edit <id> - status <status> and Ledger: edit <id> - milestone.
+14. Preview screenshots at 1280 px and 390 px (dark theme) next to the approved mocks detail-status-milestone-desktop.png and detail-status-milestone-phone.png; the Status choice sits where the chip was, the Milestone choice in the meta line, both quiet chips with a chevron, and the failed change shows the reason in red under the header with the recorded value kept. Built images: ![built detail desktop](../assets/ULT-14/built-detail-desktop.png) ![built detail phone](../assets/ULT-14/built-detail-phone.png) ![built failed desktop](../assets/ULT-14/built-detail-failed-desktop.png) ![built failed phone](../assets/ULT-14/built-detail-failed-phone.png). User approval requested on card 2729; pending.
+15. Preview screenshots while dragging and after the drop next to board-drag.png: source card faded in place, To implement column with brand border and Drop to move to To implement, ghost card tilted with shadow; after the drop ULT-1 sits in To implement, the detail view stays closed, and git log says Ledger: edit ULT-1 - status To implement. Built images: ![built board drag](../assets/ULT-14/built-board-drag.png) ![built board after drop](../assets/ULT-14/built-board-after-drop.png). User approval requested on card 2729; pending.
+16. Met. Review below.
+
+Review, #281052, range a44f69a444c9b45559023a9a7e3e387c77d29711..7d024b8b4: APPROVED
+- [P3] Base failing run count in the commit message (7 of 20): fixed in 7d024b8b4 (restated as 18 failed, 2 passed with the final test files).
+- [P3] DRAG_THRESHOLD static mutant not named, extensions/backlog/web.tsx:424: fixed in 7d024b8b4 (commit message names the edit.test.ts threshold test).
+- [P3] Window listeners stay attached if the board unmounts mid-drag, extensions/backlog/web.tsx:812-885: no change: the handlers end on the next pointerup or pointercancel; after unmount they only set state on an unmounted component and remove themselves.
+- [P3] Ghost renders a focusable second card button, extensions/backlog/web.tsx:535-554: fixed in 7d024b8b4 (inert on the ghost wrapper).
+- [P3] suppressClick can swallow one keyboard Enter or Space right after a drag that ended elsewhere, extensions/backlog/web.tsx:817-827: no change: the flag clears on the next pointerdown or click; only one keypress can be ignored.
+- [P3] Detail choices could race each other, extensions/backlog/web.tsx:1035-1140: fixed in 7d024b8b4 (both choices disabled while either write runs; edit.test.ts asserts the milestone choice is disabled during a status write).
+- [P3] Select shows the recorded value until the board refetch returns, extensions/backlog/web.tsx:1035: no change: the select is controlled and a failed write shows the recorded value as the task asks; optimistic state would add a second source of truth.
+- [P3] inert has no assertion: no change: a bare JSX attribute has no mutant and no test; it is a one-word accessibility guard.
+- [P3] Only the Status-write direction of the disabled guard is asserted: no change: the shared condition covers both directions; low risk.
+Decisions: none
+
+The reviewer reviewed the earlier tip ef215f5e0 and APPROVED, then reviewed the final range a44f69a44..7d024b8b4 after the review fixes and APPROVED it; the first round's results are folded into the single Review section above.
 <!-- SECTION:NOTES:END -->
