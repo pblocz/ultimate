@@ -4,7 +4,7 @@ title: Clean up unused code and features
 status: To refine
 assignee: []
 created_date: '2026-12-17T17:39:17Z'
-updated_date: '2026-12-17T18:03:26Z'
+updated_date: '2026-12-17T18:48:24Z'
 labels:
   - cleanup
 dependencies: []
@@ -46,4 +46,17 @@ Decision for finding 5 (`status`): keep the `status` extension for now. It is id
 Decision for finding 6 (`attachments`): keep the `attachments` extension for now. It stays the non-image upload path for the composer.
 
 Decision for finding 7 (`activity`): keep the `activity` extension and the `page` action for its Load older button.
+
+Correction for finding 8 (`browser`): the earlier note named commits `d7726ac48`, `dfeeb748` and `b190f7ab` as implemented. That was a mistake. The user reversed those changes. This task is for recording decisions only; do not implement them now.
+
+Decision for finding 8 (`browser`): simplify the `browser` extension to contain only the `drive-browser` skill. Remove the extension code (`server.ts`, `web.tsx`, `test/`). Move the `drive-browser` skill from `/repo/data/shared/skills/drive-browser` into the extension at `src/extensions/browser/skills/drive-browser/`, with `SKILL.md` and its `assets/` (`cli.config.json`, `driven.js`). Keep the extension folder `browser` with a `README.md` and the skill.
+
+Implementation notes for later:
+- Update the config paths in `SKILL.md`, `cli.config.json` and `/repo/data/shared/startup/70-install-playwright-cli.sh` from `/shared/skills/drive-browser/...` to `/opt/ultimate/extensions/browser/skills/drive-browser/...`.
+- Remove the old shared copy in `/repo/data/shared/skills/drive-browser`; otherwise the user skill overrides the extension skill.
+- The e2e tests and `.ultimate/skills/measure-switch/switch.ts` import `browserBinary` from `extensions/browser/server.ts`. Move `browserBinary` and `playwrightChromiums` to a shared lib (for example `lib/chromium.ts`) and update about 17 imports; move `browser-binary.test.ts` to `test/chromium.test.ts`.
+- Update documentation references to the removed screenshot and browser tools, including `README.md`, `extensions/README.md` and `docs/settings.md`.
+- Remove `browser` from `extensions.disable` in the user settings so the extension skill loads.
+- Verify with `vp check`, `node scripts/deps.ts`, `node scripts/pi-upstream.ts` and the affected tests.
+- The `browser` extension has no server or web facet; it is enabled by default and supplies only the skill.
 <!-- SECTION:NOTES:END -->
