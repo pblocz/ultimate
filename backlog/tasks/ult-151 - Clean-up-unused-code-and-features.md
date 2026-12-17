@@ -4,7 +4,7 @@ title: Clean up unused code and features
 status: To refine
 assignee: []
 created_date: '2026-12-17T17:39:17Z'
-updated_date: '2026-12-17T17:53:19Z'
+updated_date: '2026-12-17T17:54:08Z'
 labels:
   - cleanup
 dependencies: []
@@ -40,4 +40,6 @@ Decision for finding 2 (`review` leftover): remove the untracked `extensions/rev
 Decision for finding 3 (`mcp`): keep the `mcp` extension for now. It stays idle until `mcpServers` is configured.
 
 Decision for finding 4 (`projects`): keep the `projects` extension for now. It stays hidden while only one project runs.
+
+Decision for finding 5 (`status`): keep the `status` extension for now. It is idle and serves the `projects` extension and dashboards.
 <!-- SECTION:NOTES:END -->
