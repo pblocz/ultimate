@@ -4,7 +4,7 @@ title: Clean up unused code and features
 status: To refine
 assignee: []
 created_date: '2026-12-17T17:39:17Z'
-updated_date: '2026-12-17T20:43:18Z'
+updated_date: '2026-12-17T20:44:03Z'
 labels:
   - cleanup
 dependencies: []
@@ -87,4 +87,6 @@ Decision for finding 20 (`@pierre/diffs`): record the removal of `@pierre/diffs`
 Decision for finding 21 (`ogl`): record the removal of `ogl` from the root `package.json` and lockfile for later implementation.
 
 Decision for finding 22 (`undici` in `claude-code`): covered by the `claude-code` extension removal. The extension's `package.json` and lockfile entry are deleted with the extension; the root `undici` dependency stays.
+
+Decision for finding 23 (`ultimate-project-git-support` in `coding-workflow`): record the removal of the stale dependency line from `extensions/coding-workflow/package.json` and its lockfile entry for later implementation. The `ultimate-project-git-support` package stays because `workspaces` still uses it.
 <!-- SECTION:NOTES:END -->
