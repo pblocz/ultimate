@@ -1,10 +1,10 @@
 ---
 id: ULT-156
 title: Telegram keeps reporting a polling or transport warning
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-17T23:26:21Z'
-updated_date: '2026-12-17T23:46:03Z'
+updated_date: '2026-12-17T23:51:50Z'
 labels: []
 dependencies: []
 ordinal: 190000
@@ -26,12 +26,12 @@ Investigation facts (17 December 2026):
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A single SDK polling warning that recovers raises no Inbox notice, writes one host log line with `Telegram polling request failed`, and the line holds none of the SDK metadata. Check: one fast test with a fake clock and a polling warning whose metadata holds a fake token URL: no notice is raised, the log line names the event, and the line lacks the metadata.
-- [ ] #2 A run of polling failures that lasts a minute raises one Inbox notice with text `Telegram: polling is failing. Check the bot connection and the host logs.`, and more warnings in the same run raise no more notices. Check: one fast test with a fake clock: polling warnings across two minutes in one failure run raise exactly one notice with that text.
-- [ ] #3 A polling warning after a successful poll starts a new run and raises no notice, even when an earlier run raised the notice. Check: one fast test with a fake clock: after a failure run that raised the notice and a recovery, one polling warning raises no new notice and is written to the log.
-- [ ] #4 A warning with another SDK event name still raises `Telegram: the SDK reported a polling or transport warning.`, and an SDK error still raises `Telegram: the SDK could not process an update.` Check: one fast regression test: another warning name and an SDK error raise those two notices.
-- [ ] #5 The extension README states that a recoverable polling warning is written to the host log only, and that the Inbox notice appears when polling keeps failing for about a minute. Check: read `extensions/telegram/README.md`; it states both behaviors and the notice text.
-- [ ] #6 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 A single SDK polling warning that recovers raises no Inbox notice, writes one host log line with `Telegram polling request failed`, and the line holds none of the SDK metadata. Check: one fast test with a fake clock and a polling warning whose metadata holds a fake token URL: no notice is raised, the log line names the event, and the line lacks the metadata.
+- [x] #2 A run of polling failures that lasts a minute raises one Inbox notice with text `Telegram: polling is failing. Check the bot connection and the host logs.`, and more warnings in the same run raise no more notices. Check: one fast test with a fake clock: polling warnings across two minutes in one failure run raise exactly one notice with that text.
+- [x] #3 A polling warning after a successful poll starts a new run and raises no notice, even when an earlier run raised the notice. Check: one fast test with a fake clock: after a failure run that raised the notice and a recovery, one polling warning raises no new notice and is written to the log.
+- [x] #4 A warning with another SDK event name still raises `Telegram: the SDK reported a polling or transport warning.`, and an SDK error still raises `Telegram: the SDK could not process an update.` Check: one fast regression test: another warning name and an SDK error raise those two notices.
+- [x] #5 The extension README states that a recoverable polling warning is written to the host log only, and that the Inbox notice appears when polling keeps failing for about a minute. Check: read `extensions/telegram/README.md`; it states both behaviors and the notice text.
+- [x] #6 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -146,3 +146,11 @@ Landing audit #290628 checked 15a28c8: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as d785261a9c878d479b73c4185559d101a40b1ae3 on ulti-agent-main (#24069), 2 commits.
+
+The Telegram extension now writes one host log line with the event name only for a recoverable polling warning, and raises one Inbox notice when polling keeps failing for a minute. A successful getUpdates call resets the failure run. Other SDK warnings and SDK errors keep their notices, and the README states the new behavior. Fast tests with a fake clock prove criteria 1 to 4, the README proves criterion 5, and the recorded review covers the submitted tip with only P3 findings, both with a reason for no change. The landing checks and push have not run yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
