@@ -55,13 +55,18 @@ it('asks for the priority tier only for listed models and keeps the caller paylo
   ])
 })
 
-it('reads fastModels from project settings over user settings and rejects other providers', async () => {
+it('reads fastModels from project settings over user settings, and ignores a rejected project value in its layer', async () => {
   const userHome = await temp()
   const notices: string[] = []
+  const resources = new Map<string, unknown>()
   const host = (project: JsonObject) => ({
     userHome,
     projectSettings: async () => project,
     notice: (message: string) => notices.push(message),
+    resource: <T>(key: string, create: () => T) => {
+      if (!resources.has(key)) resources.set(key, create())
+      return resources.get(key) as T
+    },
   })
   expect(await fastModels(host({}))).toEqual(new Set())
   await mkdir(join(userHome, '.ultimate'), { recursive: true })
@@ -73,17 +78,34 @@ it('reads fastModels from project settings over user settings and rejects other 
     new Set(['openai-codex/gpt-6.1-sol', 'openai/gpt-6.1-sol']),
   )
   expect(await fastModels(host({ fastModels: [] }))).toEqual(new Set())
-  expect(await fastModels(host({ fastModels: ['anthropic/claude-opus-5-5'] }))).toEqual(new Set())
+  // A project list that names another provider is ignored in its layer: the user list applies, with one notice.
+  const userSet = new Set(['openai-codex/gpt-6.1-sol', 'openai/gpt-6.1-sol'])
+  expect(await fastModels(host({ fastModels: ['anthropic/claude-opus-5-5'] }))).toEqual(userSet)
+  const first =
+    'Invalid fastModels ["anthropic/claude-opus-5-5"] in project settings: expected ["openai-codex/<id>" or "openai/<id>", …]; ignoring it'
+  expect(notices).toEqual([first])
+  // A list with an entry that is not a string is rejected too.
+  expect(await fastModels(host({ fastModels: [42] }))).toEqual(userSet)
   expect(notices).toEqual([
-    'Invalid fastModels ["anthropic/claude-opus-5-5"]: expected ["openai-codex/<id>" or "openai/<id>", …]; fast mode is off',
+    first,
+    'Invalid fastModels [42] in project settings: expected ["openai-codex/<id>" or "openai/<id>", …]; ignoring it',
   ])
 })
 
 it('toggles a model in the user settings and refuses while the project decides', async () => {
   const userHome = await temp()
   let project: JsonObject = {}
+  const resources = new Map<string, unknown>()
   const ctx = {
-    host: { userHome, projectSettings: async () => project, notice: () => {} },
+    host: {
+      userHome,
+      projectSettings: async () => project,
+      notice: () => {},
+      resource: <T>(key: string, create: () => T) => {
+        if (!resources.has(key)) resources.set(key, create())
+        return resources.get(key) as T
+      },
+    },
   } as unknown as ActionContext
   const file = join(userHome, '.ultimate/settings.json')
   await mkdir(join(userHome, '.ultimate'), { recursive: true })
@@ -108,6 +130,50 @@ it('toggles a model in the user settings and refuses while the project decides',
     'project settings',
   )
   expect(await actions.status(null, ctx)).toEqual({ models: [], project: true })
+})
+
+it('reports the user as the source and writes it when the project value is rejected', async () => {
+  const userHome = await temp()
+  const notices: string[] = []
+  const resources = new Map<string, unknown>()
+  let project: JsonObject = { fastModels: ['anthropic/claude-opus-5-5'] }
+  const host = {
+    userHome,
+    projectSettings: async () => project,
+    notice: (message: string) => notices.push(message),
+    resource: <T>(key: string, create: () => T) => {
+      if (!resources.has(key)) resources.set(key, create())
+      return resources.get(key) as T
+    },
+  }
+  const ctx = { host } as unknown as ActionContext
+  const file = join(userHome, '.ultimate/settings.json')
+  await mkdir(join(userHome, '.ultimate'), { recursive: true })
+  await writeFile(file, JSON.stringify({ fastModels: ['openai/gpt-6.1-sol'] }))
+  expect(await actions.status(null, ctx)).toEqual({
+    models: ['openai/gpt-6.1-sol'],
+    project: false,
+  })
+  expect(await actions.set({ model: 'openai-codex/gpt-6.1-sol', on: true }, ctx)).toEqual({
+    models: ['openai/gpt-6.1-sol', 'openai-codex/gpt-6.1-sol'],
+    project: false,
+  })
+  expect(JSON.parse(await readFile(file, 'utf8'))).toEqual({
+    fastModels: ['openai/gpt-6.1-sol', 'openai-codex/gpt-6.1-sol'],
+  })
+  expect(notices).toEqual([
+    'Invalid fastModels ["anthropic/claude-opus-5-5"] in project settings: expected ["openai-codex/<id>" or "openai/<id>", …]; ignoring it',
+  ])
+  // With no valid user list either, the rejected project value does not decide the list or stop a write.
+  await writeFile(file, JSON.stringify({}))
+  expect(await actions.status(null, ctx)).toEqual({ models: [], project: false })
+  expect(await actions.set({ model: 'openai-codex/gpt-6.1-sol', on: true }, ctx)).toEqual({
+    models: ['openai-codex/gpt-6.1-sol'],
+    project: false,
+  })
+  expect(JSON.parse(await readFile(file, 'utf8'))).toEqual({
+    fastModels: ['openai-codex/gpt-6.1-sol'],
+  })
 })
 
 it('runs a definition with fast: true on the priority tier, and only on OpenAI models', async () => {

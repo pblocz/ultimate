@@ -589,7 +589,7 @@ it.concurrent('runs a stored pending lineage.memorize task to completion', async
 })
 
 it.concurrent('completes a landing task without asking when no summary model runs', async () => {
-  const { server, state } = await memorizeFixture({ summaryModel: 'not a model' })
+  const { server, state } = await memorizeFixture({ summaryModel: 'unavailable/test' })
   const chat = await other(server)
   state.memorize = JSON.stringify({ ops: [add('never')] })
   await land(server, { submission: 's1', from: chat, at: 3, note: noteOf('s1') })

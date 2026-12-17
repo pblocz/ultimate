@@ -89,7 +89,7 @@ A second store would cost its own id coordination, its own backup chain and its 
 
 ## Where helpers belong
 
-Use `lib/` for general utilities and stateless helpers that implement core behavior. A helper in `lib/` must not import an extension. If a helper implements behavior that an extension owns, keep it in that extension, even when other extensions use it.
+Use `lib/` for general utilities and helpers that implement core behavior. A helper in `lib/` must not import an extension. A general helper keeps process state in the host resource (`host.resource`), not in a module-level variable, so the state lasts until server shutdown and survives facet reloads. `readLayeredSetting` in `lib/settings.ts` keeps its reported notices there. If a helper implements behavior that an extension owns, keep it in that extension, even when other extensions use it.
 
 To find the owner, ask which feature's requirements would cause the helper to change. A core-tier extension still owns its feature behavior. Share a helper through the owner's [extension contract](../extensions/contracts.md) when another extension needs it. If a lower layer needs an optional contribution, use an extension point instead of an import from that extension.
 

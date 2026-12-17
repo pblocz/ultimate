@@ -1,28 +1,7 @@
-import type { JsonObject } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '../server/extensions.ts'
-import { readSettings, userSettingsPath } from './settings.ts'
-
-const KEY = 'commitTrailers'
+import { readLayeredSetting } from './settings.ts'
 
 type Host = Pick<ExtensionHost, 'userHome' | 'projectSettings' | 'notice' | 'resource'>
-
-/** The `commitTrailers` value of one settings layer, or undefined when the layer leaves it unset or invalid. */
-function layerOf(
-  settings: JsonObject,
-  layer: string,
-  host: Host,
-  reported: Set<string>,
-): boolean | undefined {
-  if (!Object.hasOwn(settings, KEY)) return undefined
-  const value = settings[KEY]
-  if (typeof value === 'boolean') return value
-  const message = `commitTrailers in the ${layer} settings must be true or false; ignoring it`
-  if (!reported.has(message)) {
-    reported.add(message)
-    host.notice(message)
-  }
-  return undefined
-}
 
 /**
  * Whether Ultimate adds the `Ultimate-Conversation` trailer to commits it makes: on unless the trusted project's
@@ -32,10 +11,13 @@ function layerOf(
  * without a restart.
  */
 export async function commitTrailers(host: Host): Promise<boolean> {
-  const reported = host.resource('commitTrailers.reported', () => new Set<string>())
-  const project = layerOf(await host.projectSettings(), 'project', host, reported)
-  if (project !== undefined) return project
-  // A missing or invalid settings file counts as unset: it must never fail a bash call or a landing.
-  const user = await readSettings(userSettingsPath(host.userHome)).catch((): JsonObject => ({}))
-  return layerOf(user, 'user', host, reported) ?? true
+  const setting = await readLayeredSetting(host, 'commitTrailers', {
+    read: (settings) =>
+      Object.hasOwn(settings, 'commitTrailers') ? settings.commitTrailers : undefined,
+    parse: (raw) =>
+      typeof raw === 'boolean'
+        ? { ok: true, value: raw }
+        : { ok: false, reason: 'expected true or false' },
+  })
+  return setting.value ?? true
 }

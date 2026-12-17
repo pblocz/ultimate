@@ -83,6 +83,7 @@ async function launch({ interrupt = false, long = false, initialIntent = false }
     userHome: '/nonexistent',
     projectSettings: async () => ({}),
     notice: () => {},
+    resource: <T>(_key: string, create: () => T) => create(),
     modelRuntime: {
       getAvailableSnapshot: () =>
         models.getModels().filter((model) => model.provider === 'openai-codex'),

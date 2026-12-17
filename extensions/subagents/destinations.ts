@@ -1,5 +1,4 @@
-import type { JsonObject } from '@earendil-works/pi-durable'
-import { readSettings, userSettingsPath } from '@ultimate/lib/settings.ts'
+import { readLayeredSetting } from '@ultimate/lib/settings.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { SubagentsWorkflow } from './api.ts'
 import type { DestinationAddress } from './refs.ts'
@@ -36,28 +35,25 @@ export function destinationAddress(value: unknown): DestinationAddress {
 
 /** Read the current settings at use. A bad explicit setting must not route to a different recipient. */
 export function defaultDestination(
-  host: Pick<ExtensionHost, 'userHome' | 'projectSettings' | 'notice' | 'want'>,
+  host: Pick<ExtensionHost, 'userHome' | 'projectSettings' | 'notice' | 'resource' | 'want'>,
 ) {
-  let previousWarning: string | undefined
   return async (): Promise<DestinationAddress | undefined> => {
-    const project = await host.projectSettings()
-    const settings: JsonObject = Object.hasOwn(project, 'defaultDestination')
-      ? project
-      : await readSettings(userSettingsPath(host.userHome)).catch(() => ({}))
-    if (!Object.hasOwn(settings, 'defaultDestination')) {
-      previousWarning = undefined
-      const coordinator = host.want(SubagentsWorkflow)?.coordinatorName?.()
-      return coordinator && `@${coordinator}`
-    }
-    try {
-      const address = destinationAddress(settings.defaultDestination)
-      previousWarning = undefined
-      return address
-    } catch (error) {
-      const warning = `defaultDestination: ${String(error)}`
-      if (warning !== previousWarning) host.notice(warning)
-      previousWarning = warning
-      return undefined
-    }
+    const setting = await readLayeredSetting<DestinationAddress>(host, 'defaultDestination', {
+      read: (settings) =>
+        Object.hasOwn(settings, 'defaultDestination') ? settings.defaultDestination : undefined,
+      parse: (raw) => {
+        try {
+          return { ok: true, value: destinationAddress(raw) }
+        } catch (error) {
+          return { ok: false, reason: error instanceof Error ? error.message : String(error) }
+        }
+      },
+      // A bad explicit setting must not route work to a different recipient.
+      stopAtRejected: true,
+    })
+    if (setting.value !== undefined) return setting.value
+    if (setting.rejected) return undefined
+    const coordinator = host.want(SubagentsWorkflow)?.coordinatorName?.()
+    return coordinator && `@${coordinator}`
   }
 }

@@ -292,6 +292,7 @@ async function launch(subagents = false, initialIntent = false) {
             userHome: host.userHome,
             projectSettings: async () => ({}),
             notice: () => {},
+            resource: <T>(_key: string, create: () => T) => create(),
             modelRuntime: {
               getAvailableSnapshot: () =>
                 host.modelRuntime
@@ -356,6 +357,7 @@ async function launch(subagents = false, initialIntent = false) {
               userHome: server.host.userHome,
               projectSettings: async () => ({}),
               notice: () => {},
+              resource: <T>(_key: string, create: () => T) => create(),
               modelRuntime: server.host.modelRuntime,
             },
             server.root.id,
@@ -1069,6 +1071,7 @@ it.each(['none', 'legacy'])(
             // Chosen explicitly: only the default falls back to another available model.
             projectSettings: async () => ({ summaryModel: 'openai-codex/gpt-6-luna:medium' }),
             notice: () => {},
+            resource: <T>(_key: string, create: () => T) => create(),
             modelRuntime: { getAvailableSnapshot: () => models },
           },
           fixture.generated,
@@ -1507,6 +1510,7 @@ it('derives the same overview rows live and from a fresh open, with no summary m
             userHome: fixture.server.host.userHome,
             projectSettings: async () => ({}),
             notice: () => {},
+            resource: <T>(_key: string, create: () => T) => create(),
             modelRuntime: { getAvailableSnapshot: () => [] },
           },
           fixture.generated,
