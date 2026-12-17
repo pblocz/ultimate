@@ -4,7 +4,7 @@ title: Clean up unused code and features
 status: To refine
 assignee: []
 created_date: '2026-12-17T17:39:17Z'
-updated_date: '2026-12-17T17:48:34Z'
+updated_date: '2026-12-17T17:51:57Z'
 labels:
   - cleanup
 dependencies: []
@@ -36,4 +36,6 @@ Items to review so far:
 Decision for finding 1 (`compact`): remove the agent-facing `compact` tool. Remove the tool registration in `extensions/conversations/compaction.ts`, its tool tests, the `compact` entry in `deferredTools` of `extensions/supercoordinator/agents/ultimate.md`, and the tool text in `extensions/conversations/README.md`. Keep the manual-compaction wake-up task (`lineage.woken`) and the summary hook, because the user menu and automatic compaction still use them.
 
 Decision for finding 2 (`review` leftover): remove the untracked `extensions/review` directory and its stale `node_modules/ultimate-project-git-support` symlink. This is workspace cleanup only; no source commit is needed.
+
+Decision for finding 3 (`mcp`): keep the `mcp` extension for now. It stays idle until `mcpServers` is configured.
 <!-- SECTION:NOTES:END -->
