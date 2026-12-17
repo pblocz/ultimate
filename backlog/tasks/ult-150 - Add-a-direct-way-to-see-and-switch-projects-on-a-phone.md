@@ -4,7 +4,7 @@ title: Add a direct way to see and switch projects on a phone
 status: In progress
 assignee: []
 created_date: '2026-12-17T17:27:32Z'
-updated_date: '2026-12-17T19:11:19Z'
+updated_date: '2026-12-17T19:12:45Z'
 labels:
   - ui
   - phone
@@ -185,4 +185,10 @@ Evidence:
 13. Code review pending.
 
 Checks: `pnpm exec vp lint` and `pnpm exec vp check --no-fmt` on the changed files pass; `pnpm test --run extensions/projects/ test/web/views.test.ts test/web/views-mark.test.ts` passes (7 files, 43 tests). Base revision failing run: new views tests fail (no grid/aria-current, no grid/slot), menu tests cannot load `projects/menu.tsx`. Mutation on changed line ranges (menu.tsx:1-138, rail.tsx:13-13 and 79-79, web.tsx:2-2 and 9-9, views.tsx:18-18,152-158,169-198, types.ts:29-29) with views, menu, rail, picker tests: 90 killed, 0 survived, 0 no coverage, 1 ignored static mutant (menu.tsx:16 StringLiteral) covered by the section label assertion in menu.test.ts "shows one row per project".
+
+Review, #284838, range 203bd9cd6783fa9eb38cddab44a705b506eff027..3d4dfd272b9754394700800a6cfad9234a913660: APPROVED
+- [P3] Current row with waiting questions reads `N for you · :port` instead of `this tab · :port`, extensions/projects/menu.tsx:68: no change: the row state rule matches the rail and picker (waiting outranks the current marker), and the brand name and swatch still mark the current row.
+- [P3] Fast tests assert cosmetic Tailwind classes, test/web/views.test.ts and extensions/projects/test/web/menu.test.ts: no change: those assertions kill the string-literal and conditional mutants on the changed lines (90 killed, 0 survived).
+- [P3] The views.menu slot passes no `errors` target, web/src/app/views.tsx:196: no change: an extension error shows inside the column, as other slots do; no extension adds another error stack target here.
+Decisions: none
 <!-- SECTION:NOTES:END -->
