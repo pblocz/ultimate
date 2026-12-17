@@ -4,7 +4,7 @@ title: Open the Views menu with an upward swipe from the phone status line
 status: In progress
 assignee: []
 created_date: '2026-12-17T19:28:03Z'
-updated_date: '2026-12-17T21:28:57Z'
+updated_date: '2026-12-17T21:30:04Z'
 labels:
   - ui
   - phone
@@ -165,3 +165,25 @@ Review follow-up, #286599, range 6b7291bd5..69cb50ff1: APPROVED
 - Finding 4 fixed in 69cb50ff1; findings 1, 2, 3 and 5 have no change. Whole reviewed range: 580a145a2770fa62747d0ca90b33aef3acac06b4..69cb50ff1.
 Blocking findings: none. New findings: none.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-17T21:30:04Z
+
+---
+
+Landing audit #286727 checked 69cb50f: passed.
+- Criterion 1: met. Commit 6b7291bd5 records that test/web/views-swipe.test.ts 'opens Views on an upward drag from the bottom row, with and without a left drawer' and 'opens Views with fake touches on the bottom row, with and without a left drawer' pass, with a 70 px upward drag and with and without a left drawer. The test file holds these tests.
+- Criterion 2: met. Commit 6b7291bd5 records that 'opens Views on a fast upward flick past the decide distance, not on a short slow drag' passes: a 30 px flick in 40 ms requests opening and a 40 px slow drag does not.
+- Criterion 3: met. Commit 6b7291bd5 records that the tests for a downward drag, a mostly sideways drag and a rest longer than 350 ms pass, and 'abandons a vertical swipe that rests longer than the long press' passes.
+- Criterion 4: met. Commit 6b7291bd5 records that 'opens nothing from the content above the bottom row, or with an open menu, popover or drawer' and the hook test of the same name pass.
+- Criterion 5: met. Commit 6b7291bd5 records that 'opens nothing when a touch on the bottom row does not move' passes, for the plain function and for the hook with touchstart and touchend at one point.
+- Criterion 6: met. Commit 6b7291bd5 records that test/web/swipe.test.ts passes unchanged and that the rightward Views swipe tests pass for content with no left drawer and not for Agent.
+- Criterion 7: met. Commit 6b7291bd5 records that `pnpm test:e2e test/e2e/swipe-web.test.ts` passes its 2 tests. The new test drags upward from the phone bottom row to open the Views menu on Agent, then taps More status for its popover and Views for the Views menu.
+- Criterion 8: met. The diff adds this line to the Switching section of docs/extensions/surfaces.md: 'An upward swipe from the phone bottom row opens **Views** on every phone surface, including one with a left drawer.'
+- Criterion 9: met. The notes hold 'Review, #286599, range 580a145a..6b7291bd5: APPROVED' and 'Review follow-up, #286599, range 6b7291bd5..69cb50ff1: APPROVED'. The ranges end at the submitted tip 69cb50ff1. No P0 to P2 finding exists; the P3 finding that changed code is 'fixed in 69cb50ff1', a commit in the target to tip range.
+
+---
+<!-- COMMENTS:END -->
