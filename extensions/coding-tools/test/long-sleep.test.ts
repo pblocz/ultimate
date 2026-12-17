@@ -55,6 +55,7 @@ it('finds a sleep of 25 s or more in a command position, and names it as written
     ['FOO=1 sleep 60', 'sleep 60'],
     ['A=1 B=2 sleep 60', 'sleep 60'],
     ['sleep "60', 'sleep 60'],
+    ['sleep 60 "\\', 'sleep 60 \\'],
     ["sleep '60", 'sleep 60'],
     ['echo "abc"; sleep 60', 'sleep 60'],
     ['cat<<EOF\nhi\nEOF\nsleep 60', 'sleep 60'],

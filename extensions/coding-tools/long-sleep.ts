@@ -1,7 +1,7 @@
 /** A sleep of this many seconds or more is a wait the bash tool refuses. */
 export const LONG_SLEEP_SECONDS = 25
 
-/** Words after which the next word is again a command, such as `do sleep 60`; a `NAME=value` word does too. */
+/** Words after which the next word is again a command, such as `do sleep 60`; a `NAME=value` word does too (also when quoted: that command fails anyway, so refusing it is harmless). */
 const keywords = new Set(['do', 'then', 'else', 'elif', 'if', 'while', 'until', '!', '{', 'time'])
 const unit = { s: 1, m: 60, h: 3600, d: 86400 }
 
