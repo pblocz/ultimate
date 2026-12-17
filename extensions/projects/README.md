@@ -13,6 +13,13 @@ A project switcher at the window's left edge and in ⌘K: each Ultimate that run
   - On any other page, a row links to the page's own protocol and host, on the project's port, for example `http://192.0.2.10:4748/` from a page on `http://192.0.2.10:4747`. The reason: such a page is opened from another machine, through `remoteAccess.origins` ([Discovery and settings](../../docs/settings.md)), where a loopback address names the wrong machine. A project whose origin `remoteAccess.origins` does not list answers 403.
   - The old page stays until the new one paints, which takes seconds while the target builds its web bundle. So a click pulses the swatch, the row says "opening…", and a thin brand bar runs along the top of the window. Back clears it, and it clears after 15 s if the new page never paints.
 - **Picker:** ⌘K → "Go to project…" lists the same projects, and typing filters them by name. Enter opens one in this tab, and ⌘/Ctrl+Enter opens it in a new tab.
+- **Phone column** (`views.menu`): inside the phone's Views menu, a Projects column shows one row for each running project
+  while two or more run. Each row shows the project's colour swatch, name, port and live state: the current project in
+  brand with "this tab", a waiting project with the amber ring and its count, and a working project with the glow.
+  A row for another project is a link with the same rule as the rail; the current row has no link. The "Go to
+  project…" row below the rows opens the picker. The rows scroll inside a region four rows high (176 px). The column
+  reads `list` every 4 s while the menu is open and the page is visible, and stops while the page is hidden. Until the
+  first answer it renders nothing; a failed first read reads "Could not read the projects.".
 
 ## Files
 
@@ -21,5 +28,6 @@ A project switcher at the window's left edge and in ⌘K: each Ultimate that run
   - `pin`, `{ pinned? }` → `{ pinned }`: the shared pin in `~/.ultimate/projects-rail.json`, written first when `pinned` is given. A `pinned` that is not a boolean fails with `pinned must be a boolean`.
 - `links.ts`: the link rule above.
 - `rail.tsx`: the rail and the opening bar.
+- `menu.tsx`: the Projects column of the phone's Views menu.
 - `picker.tsx`: the ⌘K picker.
-- `web.tsx`: registers the rail, the opening bar, the picker and the command.
+- `web.tsx`: registers the rail, the Projects column, the opening bar, the picker and the command.
