@@ -4,7 +4,7 @@ title: Stop agents from waiting with a long bash sleep
 status: In progress
 assignee: []
 created_date: '2026-12-17T14:56:39Z'
-updated_date: '2026-12-17T16:00:44Z'
+updated_date: '2026-12-17T16:08:34Z'
 labels:
   - tools
   - prompt
@@ -156,6 +156,8 @@ Review (reviewer agent), range 5bb21d3e..6bd425f9 in three rounds:
 No finding is open.
 
 Review follow-up 3, reviewer #13066, range 51023e6a..6bd425f9 (the submitted tip): APPROVED. P2-A the three 52:36 mutants: Fixed, the new test kills them. P3-A quoted assignment word: Fixed, documented at long-sleep.ts:4. No finding is open. The reviewed ranges are now 5bb21d3e..6bd425f9. The earlier rounds were reviewer conversations with the labels "review ULT-150", "re-review ULT-150" and "re-review 2 ULT-150" in #12274.
+
+Landing check failed once: seven tests in test/ (agent-core, conversation-configuration, ordinary-definition) failed because the agent-core fixture copies a fixed list of facet files per extension (test/agent-core-fixture.ts), so coding-tools loaded without long-sleep.ts. Fixed in the last commit by adding 'long-sleep' to that list. Full `pnpm test` passes (357 files, 2402 tests). That commit changes one test fixture line after the review of 6bd425f9 and is not reviewed separately.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
