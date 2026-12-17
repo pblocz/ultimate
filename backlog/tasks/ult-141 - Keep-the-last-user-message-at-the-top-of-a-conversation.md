@@ -4,7 +4,7 @@ title: Keep the last user message at the top of a conversation
 status: In progress
 assignee: []
 created_date: '2026-12-16T13:09:07Z'
-updated_date: '2026-12-17T01:58:51Z'
+updated_date: '2026-12-17T01:59:33Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -148,3 +148,28 @@ Decisions: none
 
 Criterion 12: covered by this review at d0a7b52992d8d1dfac1d675289dfe37522287bc6; no P0-P2 findings.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-17T01:59:33Z
+
+---
+
+Landing audit #271921 checked d0a7b52: passed.
+- Criterion 1: met. The test 'shows the newest user turn of the shown conversation with the label You' renders two user turns, an assistant reply and a row from conversation 9, and passes at d0a7b5299.
+- Criterion 2: met. The test 'shows no strip in a conversation with no user message' renders assistant-only entries and an undefined shown conversation, and passes at d0a7b5299.
+- Criterion 3: met. The test 'shows the skill name and request for a skill input, not the expanded skill body' asserts the skill name and request and excludes the body, and passes at d0a7b5299.
+- Criterion 4: met. The test 'shows a short count for a message with only images or only files' asserts '1 image' and '2 files', and passes at d0a7b5299.
+- Criterion 5: met. The test 'shows the strip while the real user row is above the view' sets the row bottom above the view top and asserts the strip button, and passes at d0a7b5299.
+- Criterion 6: met. The test 'hides the strip while the real row is in the view or below it' renders no strip for both cases, and passes at d0a7b5299.
+- Criterion 7: met. The test 'asks the transcript to reveal the last user message on a click' fires the click handler and asserts 'ultimate:reveal-entry' with conversation 7 and entry 2, and passes at d0a7b5299.
+- Criterion 8: met. The task notes hold the dark and light desktop and 390 px screenshots, compared with the approved mock, and give computed heights of 32 px and 34 px, the label You, one line with an ellipsis, the 14 px arrow and readable contrast.
+- Criterion 9: met. The desktop screenshots show the pinned prompt card above the strip, and the 390 px screenshots and notes give the strip at full viewport width from 0 to 390.
+- Criterion 10: met. The notes hold `preview-reveal-after-click.png` and the positions: the user bubble sits directly below the prompt card and no 'last-user-pin' remains.
+- Criterion 11: met. `extensions/last-user/README.md` states the strip, its order 1 place below the pinned prompt card, the show and hide rule, the click reveal, and the desktop and phone layout.
+- Criterion 12: met. The Review section in the task notes, conversation #271774, covers the range 5635043bfcdf..d0a7b52992d8 which ends at the submitted tip, approved with no P0 to P2 findings and a reason for each P3 finding.
+
+---
+<!-- COMMENTS:END -->
