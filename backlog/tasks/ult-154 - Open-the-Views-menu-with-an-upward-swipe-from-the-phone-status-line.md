@@ -4,6 +4,7 @@ title: Open the Views menu with an upward swipe from the phone status line
 status: To refine
 assignee: []
 created_date: '2026-12-17T19:28:03Z'
+updated_date: '2026-12-17T20:47:16Z'
 labels:
   - ui
   - phone
@@ -29,3 +30,9 @@ What this project has today. The sideways drawer gestures live in `web/src/app/s
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #285133. Normal path accepted by the user ("Continue") after I proposed it: an upward swipe that starts anywhere on the phone bottom row opens the Views menu after release, on every phone view including Agent. The menu does not follow the finger. The shared swipe thresholds apply rotated: 12 px to decide, mostly vertical upward, 64 px or a 0.5 px/ms flick to commit, a rest over 350 ms abandons, downward opens nothing. The existing exclusions (an open menu or popover, a text selection, inputs) apply, and taps on the row's buttons still open their own controls. Finding: the bottom row is `PhoneStatusLine` in `web/src/app/primitives.tsx` (`data-ui="status-line"`), the rightward Views swipe is `useViewsSwipe` in `web/src/app/views.tsx`, and both gestures can reuse the rules in `web/src/app/swipe.ts`. Related task: ULT-91 (Done) built the bottom row and the rightward Views swipe. Proposed milestone: m-6 "Conversation improvements", which holds ULT-91. No dependencies or dependents.
+<!-- SECTION:NOTES:END -->
