@@ -4,7 +4,7 @@ title: Clean up unused code and features
 status: To refine
 assignee: []
 created_date: '2026-12-17T17:39:17Z'
-updated_date: '2026-12-17T18:59:11Z'
+updated_date: '2026-12-17T19:08:14Z'
 labels:
   - cleanup
 dependencies: []
@@ -63,4 +63,6 @@ Implementation notes for later:
 Decision for finding 9 (`claude-code`): record the removal of the `claude-code` extension for later implementation. Remove `extensions/claude-code` (api.ts, refs.ts, server.ts, web.tsx, README.md, package.json and tests), its pnpm workspace package and lock entries, the patches for `@earendil-works/pi-claude-code`, the `ClaudeCodeExchanges` import in `extensions/wire/server.ts`, the model, onboarding and limits references, and its entries in `docs/pi-upstream.md`.
 
 Decision for finding 10 (`fast`): record the removal of the `fast` extension for later implementation. Remove `extensions/fast` (server.ts, web.tsx, refs.ts, README.md and tests), update `test/preview-model.test.ts` which imports `fastModels`, remove `fast: true` from `extensions/coding-workflow/agents/worker.md`, and update the docs references to `fastModels` and the fast tier. Keep the separate `fast` model family in `lib/families.ts`.
+
+Decision for finding 11 (`instance`): keep the `instance` extension disabled for now. Upstream `HazAT/ultimate` main (`bac21fa0d`, 17 Dec 2026) still keeps and updates `extensions/instance`.
 <!-- SECTION:NOTES:END -->
