@@ -3,10 +3,10 @@ id: ULT-146
 title: >-
   Add an approve-and-request-implementation option to the refinement approval
   card
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-17T01:27:43Z'
-updated_date: '2026-12-17T11:41:37Z'
+updated_date: '2026-12-17T12:07:11Z'
 labels:
   - ledger
   - workflow
