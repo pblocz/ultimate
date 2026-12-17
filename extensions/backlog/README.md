@@ -93,12 +93,17 @@ The `location` action reports `ledger`, `checkout` and `branch` for the current 
 
 ## Writing from the board
 
-The board writes through four actions in `refs.ts`. Each action uses the CLI and returns the commit subject.
+The board writes through five actions in `refs.ts`. Each action uses the CLI and returns the commit subject.
 
 - `createTask {title, description?, type?, status?, milestone?}` with **New task**: `backlog task create`. The dialog offers None first, then the types that `backlog config get types` reports, in the ledger's order. It passes a chosen type with `--type`, and leaves it out for None. The board opens the new task, using the ID the CLI printed.
 - `archiveTask {id}` with **Archive** in the detail view: `backlog task archive`. The task leaves the board, and the ledger keeps its ID, its record and its links. An archived task stays out of the board, so the surface offers no restore: `backlog task restore` in a terminal brings it back.
+- `editTask {id, status?, milestone?}` with the **Status** and **Milestone** choices in the detail view and a drag of a card between status columns: `backlog task edit <id> -s <status>`, `backlog task edit <id> -m <milestone>`, and `backlog task edit <id> --clear-milestone` for None. It takes the task ID and a status or a milestone; `milestone: null` clears the milestone. The commit subject is `Ledger: edit <id> - status <status>` or `Ledger: edit <id> - milestone`.
 - `addMilestone {title}` with **New milestone**: `backlog milestone add`.
 - `removeMilestone {milestone}` with the removal on a milestone row: `backlog milestone remove <name> --task-handling keep`. The milestone leaves the board and the ledger archives it. Its tasks stay, and each one keeps the milestone value it has, so the board shows that task's milestone ID as a reference the ledger no longer lists.
+
+The detail view shows a **Status** choice in place of the status chip and a **Milestone** choice in the meta line in place of the milestone text. The Status choice lists the ledger's statuses in the board's order. The Milestone choice lists None first, then the board's milestones in order, each with its ID and title; a task whose milestone the ledger no longer lists shows that ID chosen, so choosing None can clear it. Each choice writes at once: a successful change refreshes the board and shows the commit subject, and a failed one keeps the task's recorded value and shows the reason under the header. A choice is disabled while its write runs.
+
+On the column layout, a person drags a card over another status column and releases it to change the task's status to that column's status. The dragged card follows the pointer with a small tilt and a shadow, the source card fades in place, and the column under the pointer takes the brand border and reads `Drop to move to <status>`. A release on the card's own column or outside every column writes nothing. A completed drag does not open the task details, and a click on a card still opens them. A failed drag shows the reason in an error notice and refreshes nothing. The phone tab layout offers no drag; the detail view choices work there.
 
 A removal asks first: the confirm step names what leaves and says what stays.
 
