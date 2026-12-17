@@ -4,7 +4,7 @@ title: Read a user setting that the project overrides through one shared helper
 status: In progress
 assignee: []
 created_date: '2026-12-17T00:34:05Z'
-updated_date: '2026-12-17T02:42:58Z'
+updated_date: '2026-12-17T02:43:31Z'
 labels:
   - settings
   - refactor
@@ -237,6 +237,33 @@ Landing audit #273070 checked 1497f6b: passed.
 - Criterion 16: met. docs/settings.md adds ## Settings layers with the layered read as the default, another-pattern allowance, the stopAtRejected and quiet options, and the three other patterns with their named examples.
 - Criterion 17: met. docs/architecture/patterns.md adds ### Layered setting with use, do not use, opt-out reason, example and mechanism, and updates the helpers rule; docs/architecture/core-and-extensions.md updates Where helpers belong to say a general helper keeps process state in host.resource.
 - Criterion 18: met. The task notes hold Review #271991, range 4ccab7145..1497f6b59, which ends at the submitted tip; its three findings are P3 with recorded no-change reasons.
+
+---
+
+author: landing-audit
+created: 2026-12-17T02:43:31Z
+
+---
+
+Landing audit #273070 checked 308c808: passed.
+- Criterion 1: met. Audit #273070 checked commit 1497f6b. Commits 1497f6b..308c80804 only reformat the same lines and change nothing test/layered-setting.test.ts rests on.
+- Criterion 2: met. Audit #273070 checked commit 1497f6b. Commits 1497f6b..308c80804 only reformat lib/settings.ts and the tests and change nothing this notice test rests on.
+- Criterion 3: met. Audit #273070 checked commit 1497f6b. Commits 1497f6b..308c80804 only reformat lib/settings.ts and the tests and change nothing this stopAtRejected test rests on.
+- Criterion 4: met. Audit #273070 checked commit 1497f6b. Commits 1497f6b..308c80804 only reformat the same lines and change nothing the notice-deduplication test rests on.
+- Criterion 5: met. Audit #273070 checked commit 1497f6b. Commits 1497f6b..308c80804 only reformat the same lines and change nothing the rejected-user test rests on.
+- Criterion 6: met. Audit #273070 checked commit 1497f6b. Commits 1497f6b..308c80804 change no file in extensions/diagrams/.
+- Criterion 7: met. Audit #273070 checked commit 1497f6b. Commits 1497f6b..308c80804 change no file in extensions/sidebar/.
+- Criterion 8: met. Audit #273070 checked commit 1497f6b. Commits 1497f6b..308c80804 only reformat extensions/fast/server.ts and change no statement this test rests on.
+- Criterion 9: met. Audit #273070 checked commit 1497f6b. Commits 1497f6b..308c80804 only reformat extensions/fast/server.ts and change nothing the fast status and set tests rest on.
+- Criterion 10: met. Audit #273070 checked commit 1497f6b. Commits 1497f6b..308c80804 only reformat the host type lines in extensions/conversations/summary-model.ts and change nothing the three summaryModel tests rest on.
+- Criterion 11: met. Audit #273070 checked commit 1497f6b. Commits 1497f6b..308c80804 only reformat a string line in extensions/setup/test/setup.test.ts and change no assertion.
+- Criterion 12: met. Audit #273070 checked commit 1497f6b. Commits 1497f6b..308c80804 change no commit-trailers file or test.
+- Criterion 13: met. Audit #273070 checked commit 1497f6b. Commits 1497f6b..308c80804 change no destinations file or test.
+- Criterion 14: met. Audit #273070 checked commit 1497f6b. Commits 1497f6b..308c80804 only reformat one line in extensions/instance/server.ts and change no parse or behavior the test rests on.
+- Criterion 15: met. Audit #273070 checked commit 1497f6b. The grep -n "readSettings(" over the seven reader files still prints nothing at 308c80804.
+- Criterion 16: met. Audit #273070 checked commit 1497f6b. Commits 1497f6b..308c80804 change no file in docs/settings.md.
+- Criterion 17: met. Audit #273070 checked commit 1497f6b. Commits 1497f6b..308c80804 only realign the table columns in docs/architecture/patterns.md and change no rule text or docs/architecture/core-and-extensions.md.
+- Criterion 18: met. The task notes hold Review follow-up #272969, range 1497f6b59..308c80804, which ends at the submitted tip and confirms the whole reviewed range is 4ccab7145..308c80804. It adds no finding and keeps the three P3 findings with reasons.
 
 ---
 <!-- COMMENTS:END -->
