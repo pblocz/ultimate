@@ -4,7 +4,7 @@ title: Edit a task from the Backlog board
 status: To refine
 assignee: []
 created_date: '2026-12-05T20:34:33Z'
-updated_date: '2026-12-17T15:52:57Z'
+updated_date: '2026-12-17T16:00:29Z'
 labels:
   - ui
   - ledger
@@ -69,4 +69,6 @@ Not checked: the e2e test `extensions/backlog/test/e2e/board-writes.test.ts` was
 Refinement in progress, #275137. Scope from the user: from the Backlog board, for now, a person changes a task's status (moves it from one state to another, such as To implement or Done) and assigns or clears the task's milestone. The other task fields (title, description, type, labels, priority, parent, deps, assignee, notes, plan and acceptance criteria) and a milestone rename stay out of this task. Source: the user's answer to the scope question. Open point: where the status and milestone controls sit (detail view, card, drag between columns).
 
 Refinement in progress, #275137. UI approach from the user: two quiet selects in the task detail view change the status and the milestone, and on wide screens a card is dragged between the status columns to change its status. The user chose drag over a menu on each card and over detail-view controls only. The offered mock of the detail view (Status select in place of the status chip, Milestone select in place of the milestone text, failed change shows the recorded value and a reason under the header) backs the detail view part. The drag look is a draft fix in this conversation until the approval card.
+
+Refinement in progress, #275137. Independent refinement review of the draft: 6 minor evidence findings, no documentation gap, 7 minor gaps, 1 question for the user, 1 excess-detail finding. Draft fixes recorded: criterion 9 no longer claims a fast test proves no click opens a task; that check moves to the preview look criterion, with a pointer or browser drag result named. The no-write releases move into the drag write test after a successful drop, and a failed drag gets its own criterion with an error notice. The card-click regression names the existing board test instead of a new one. Criteria 6 to 8 assert the commit changes only the task's file. Criterion 3 rejects the write once for each choice. Criterion 12 names the new action count and name, because the README's sentence "The board writes through four actions" becomes false. Milestone options show the ID and title. One edit action takes a status or a null-cleared milestone. A folded column accepts a drop. A select is disabled while its write runs. Files list drops "and the tests". The review's advice to attach mocks before approval conflicts with references/visuals.md, which attaches approved visuals after approval: keep the files in /home/node/refine/ULT-14/ until then. Open question to the user: the dragged card follows the pointer with the mock's tilt and shadow, or the browser shows its own drag image.
 <!-- SECTION:NOTES:END -->
