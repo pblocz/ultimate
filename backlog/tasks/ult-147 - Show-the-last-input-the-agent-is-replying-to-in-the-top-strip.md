@@ -1,10 +1,10 @@
 ---
 id: ULT-147
 title: Show the last input the agent is replying to in the top strip
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-17T11:37:12Z'
-updated_date: '2026-12-17T13:09:00Z'
+updated_date: '2026-12-17T13:16:59Z'
 labels:
   - ui
   - conversations
