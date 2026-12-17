@@ -4,7 +4,7 @@ title: Read a user setting that the project overrides through one shared helper
 status: In progress
 assignee: []
 created_date: '2026-12-17T00:34:05Z'
-updated_date: '2026-12-17T02:43:31Z'
+updated_date: '2026-12-17T02:45:43Z'
 labels:
   - settings
   - refactor
@@ -207,6 +207,11 @@ Review follow-up, #272969, range 1497f6b59c665b8d9ef88bd094c6c64fe22744e3..308c8
 - Formatting-only commit 308c80804 after the lander check reported unformatted files. No new finding; the three P3 findings and the quiet-option note remain as recorded. Reviewer 272969 confirms the whole reviewed range is 4ccab7145..308c80804.
 - Correction: the first Review entry named #271991; the reviewer conversation is #272969.
 - Re-verified after formatting: pnpm exec vp check --no-fmt on changed files passed; 9 affected test files passed (74 tests); mutation on the new changed-line ranges: 273 killed, 2 equivalent survivors at extensions/instance/server.ts lines 57 and 60, no new survivor or no-coverage in the branch diff.
+Decisions: none
+
+Review follow-up, #272969, range 308c80804..06559cae3: APPROVED
+- Test-only commit 06559cae3 adds host.resource stubs to the remaining SummaryHost fixtures (conversations-summary.test.ts, conversations-usage.test.ts, test/e2e/summary-routing.test.ts) after the full lander type check failed. No source change; no new finding; earlier P3 findings unchanged.
+- Verified: pnpm exec vp check --no-fmt over the repo passed; conversations-summary.test.ts 45 passed, conversations-usage.test.ts 4 passed; vp fmt --check on changed files passed. Reviewer 272969 covers 4ccab7145..06559cae3.
 Decisions: none
 <!-- SECTION:NOTES:END -->
 
