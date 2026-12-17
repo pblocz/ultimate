@@ -4,7 +4,7 @@ title: Clean up unused code and features
 status: To refine
 assignee: []
 created_date: '2026-12-17T17:39:17Z'
-updated_date: '2026-12-17T20:41:28Z'
+updated_date: '2026-12-17T20:42:35Z'
 labels:
   - cleanup
 dependencies: []
@@ -83,4 +83,6 @@ Decision for finding 18 (`tailscale`): record the removal of the `tailscale` ext
 Decision for finding 19 (`web/src/lib/utils.ts`): record the removal of `web/src/lib/utils.ts` for later implementation. Delete the file; no imports need an update.
 
 Decision for finding 20 (`@pierre/diffs`): record the removal of `@pierre/diffs` from the root `package.json` and lockfile for later implementation.
+
+Decision for finding 21 (`ogl`): record the removal of `ogl` from the root `package.json` and lockfile for later implementation.
 <!-- SECTION:NOTES:END -->
