@@ -4,7 +4,7 @@ title: Show live output of a running script automation in the Automations panel
 status: In progress
 assignee: []
 created_date: '2026-12-14T19:05:40Z'
-updated_date: '2026-12-17T04:25:49Z'
+updated_date: '2026-12-17T04:27:28Z'
 labels: []
 milestone: m-7
 dependencies: []
@@ -179,4 +179,11 @@ Drift: `trimLog` previously kept 2001 lines when a log had no trailing newline. 
 Checks: `pnpm exec vp check --no-fmt extensions/automations` passed. `pnpm test --run extensions/automations/` passed 71 tests at final source. Base run of the new tests on 639be44db failed 8 of 20 (live Output, live read, ANSI web tests and server output action/settled output tests) while the criterion 3 and 5 regression tests passed.
 
 Mutation: `pnpm test:mutation --mutate <changed ranges of 639be44db..c46a60085> --testFiles extensions/automations/test/output.test.ts,extensions/automations/test/web/automations-panel.test.ts,extensions/automations/test/runner.test.ts,extensions/automations/test/restart.test.ts,extensions/automations/test/live-command.test.ts` ran 117 mutants: 110 killed, 1 survived, 0 no coverage, 6 static ignored. The survived mutant is equivalent: `extensions/automations/runner.ts:248:20` ObjectLiteral replaces the stopped finish settle object with `{}`; applying that exact mutant by hand passed all 37 tests in output, live-command, runner and restart suites because stopCommand settles the same stopped record when the finish write leaves the run running. Ignored static mutants on changed lines: `refs.ts:49` extension and name strings are asserted by `actions.output.ref` in `marks the output read as polled and registers its server action`; `server.ts:115` pollActions ArrayDeclaration and the three literals are asserted by the full array equality in the same test.
+
+Review, #273791, range 639be44db..d63c69899: APPROVED
+- [P3] Caret after a trailing newline sits on its own line, extensions/automations/panel.tsx:154: no change: a log that ends in a newline puts the caret on the next line; the phone mock also shows it there, and criterion 12 does not require inline placement.
+- [P3] 256 KiB cut can start in the middle of a multi-byte character, extensions/automations/runner.ts:103: no change: the previous code did the same; cutting at a line start would be a scope change.
+- [P3] Mutation survivor at runner.ts:248 (settle({}) on the stopped finish path): no change: the author's equivalent-mutant proof is correct, because stopCommand settles the same record when the finish write leaves the run running; the reviewer agrees.
+Decisions: none
+Criterion 14: met by Review, #273791, range 639be44db..d63c69899: APPROVED.
 <!-- SECTION:NOTES:END -->
