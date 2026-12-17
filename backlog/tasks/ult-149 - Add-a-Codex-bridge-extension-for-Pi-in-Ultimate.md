@@ -4,7 +4,7 @@ title: Add a Codex bridge extension for Pi in Ultimate
 status: To refine
 assignee: []
 created_date: '2026-12-17T12:29:16Z'
-updated_date: '2026-12-17T13:04:23Z'
+updated_date: '2026-12-17T14:23:16Z'
 labels: []
 dependencies: []
 ordinal: 182000
@@ -45,4 +45,6 @@ Refinement in progress, #10544: the user chose that Codex threads use a folder w
 Refinement in progress, #10544: the user chose live checks as acceptance criteria, as an exception for this task to the parent AGENTS.md rule "Verify the result without live data or credentials". The branch runs the live checks before the submit on a scratch Ultimate instance on the Mac (local.sh --data-dir <scratch> --port <n>) with the user's Codex login: pi-codex models listed, a 450 s bash call returns, two parallel tool calls return, two concurrent conversations keep one Codex thread each. Fast tests with a fake Codex client stay for the wrapper and the three patch changes. Reason: no fast test proves the bridge inside Ultimate on Pi 1.7.0; the #1400 test used the Pi CLI 1.5.2.
 
 Refinement in progress, #10544: refinement-review findings settled as draft fixes (agent, minor): E1 criterion 11 checks only the session files made during the check, and the replay text anywhere in them; E2 the live check also reads session_meta.payload.cwd = ~/.codex and no src/AGENTS.md text; E3 criterion 7 checks the patched line in the installed copy; E4 criteria 1-6 name the command (pnpm test in the extension folder) and the "before" run (same tests without patchedDependencies); E5 the wrapper tests use a PATH with no codex and a temporary CODEX_HOME with no auth.json; G2 the patch changes src/ and the wrapper and the tests load the patched src/ (not the bundle); G3 a waiting turn that its conversation never continues stays until a reload (MAX_THREADS 16, then codex-thread-table-full): accepted, written in the README limits; D2 the README also lists the limits (Mac only, replay after a reload or restart, G3); G4 discovery wait at load measured on this Mac: `pi -e <patched bundle> --list-models pi-codex` took 2.4 s in all (two runs), the bridge deadline is 15 s; kept as a choice with this number; T1 and T2 removed the internal API method list and the global-key mechanism from the Approach. Open for the user: G1 who installs the packages on the main instance after landing; D1 docs/skills-and-extensions.md:37 says startup scripts install a user extension's dependencies.
+
+Refinement in progress, #10544: G1 settled by the user: a post-landing step in the plan. After the landing, the user or @ultimate runs `./local.sh --no-start` (or `pnpm install --frozen-lockfile` in data/shared/extensions/pi-codex-bridge/ of the shared checkout), then checks that the running host's model list shows the pi-codex models. Until then the host shows a load error for the extension. Rejected: a wrapper that shows a notice and loads nothing without its packages (extra code; the install stays manual anyway).
 <!-- SECTION:NOTES:END -->
