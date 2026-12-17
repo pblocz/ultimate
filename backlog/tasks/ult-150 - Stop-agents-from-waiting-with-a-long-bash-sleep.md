@@ -1,10 +1,10 @@
 ---
 id: ULT-150
 title: Stop agents from waiting with a long bash sleep
-status: In progress
+status: To implement
 assignee: []
 created_date: '2026-12-17T14:56:39Z'
-updated_date: '2026-12-17T15:37:31Z'
+updated_date: '2026-12-17T15:39:18Z'
 labels:
   - tools
   - prompt
@@ -140,4 +140,6 @@ Refinement review (refinement-review agent): 8 findings.
 - G3 message names process to agents without it: Fixed, api.agent(context) gives the tools; criterion 3.
 - T1 Approach sentence decided placement: Fixed, removed.
 Milestone set to "Improvements to tools" with the approval.
+
+#10153: user decision: implement ULT-150 in a separate implementation branch. "Approve and implement here" could not work, because #10153 has no worktree (`workspace: null`), so it cannot `workspace submit` and the landing audit cannot run. The status goes back to To implement. #10153 changed no code.
 <!-- SECTION:NOTES:END -->
