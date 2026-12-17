@@ -1,5 +1,5 @@
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll } from 'vitest'
 import { testTempPrefix } from './sweep-temp.ts'
@@ -21,6 +21,21 @@ for (const key of Object.keys(process.env))
 for (const key of Object.keys(process.env)) if (key.startsWith('ULTIMATE_')) delete process.env[key]
 // Test servers, and the previews they start, must never publish on this machine's tailnet: they find no Tailscale CLI.
 process.env.TAILSCALE_COMMAND = join(testTmpdir, 'no-tailscale')
+// A machine's global core.hooksPath (a secret scan on every commit took 1.7 s here) would slow every commit that a test
+// makes: the audit tests make hundreds and ran past the lander's 2 minute silence limit. The test run reads a copy of the
+// global git config without that line, so git uses each repository's own .git/hooks, as on a clean machine.
+const gitConfig = join(testTmpdir, 'gitconfig')
+writeFileSync(
+  gitConfig,
+  (existsSync(join(homedir(), '.gitconfig'))
+    ? readFileSync(join(homedir(), '.gitconfig'), 'utf8')
+    : ''
+  )
+    .split('\n')
+    .filter((line) => !/^\s*hooksPath\s*=/i.test(line))
+    .join('\n'),
+)
+process.env.GIT_CONFIG_GLOBAL = gitConfig
 // Instance startup sweeps must never inspect the machine's real preview homes during tests.
 const previousTmpdir = process.env.TMPDIR
 process.env.TMPDIR = testTmpdir
