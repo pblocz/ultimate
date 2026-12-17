@@ -1,0 +1,35 @@
+---
+id: ULT-143
+title: Read a user setting that the project overrides through one shared helper
+status: To refine
+assignee: []
+created_date: '2026-12-17T00:34:05Z'
+labels:
+  - settings
+  - refactor
+dependencies: []
+type: enhancement
+ordinal: 176000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+The user's words: "Do we have a standard way to define settings for the user and the project? I think we have done this pattern of a setting for the global user gets overridden by the project setting, but I think this has been more case by case rather than standardized. I think we have just copied the button in lots of places. Is this right?"
+
+What exists today: `lib/settings.ts` only holds `userSettingsPath`, `readSettings` and `updateSettings`. There is no helper for a key in both layers and no list of keys, apart from `docs/settings.md`. `host.projectSettings()` returns an empty object until the project is trusted. There is no `host.userSettings()`.
+
+Seven places read one key from the project layer, then from the user layer: `commitTrailers` (`lib/commit-trailers.ts`), `summaryModel` (`extensions/conversations/summary-model.ts`), `fastModels` (`extensions/fast/server.ts`), `defaultDestination` (`extensions/subagents/destinations.ts`), `diagrams.mermaid` (`extensions/diagrams/server.ts`), `sidebar.recentConversations` (`extensions/sidebar/server.ts`) and `instance.model` (`extensions/instance/server.ts`). Three other keys merge layers with their own rules: `modelFamilies`, `mcpServers` and `extensions.enable`/`extensions.disable`.
+
+The copies behave differently: a bad value either counts as unset in its layer or uses the default, or throws. The notice is kept once in different ways. Some read on every call, and others set `reloadOnSettings = true`. On the UI side, only the Extensions panel writes the project settings file, with its own "this project / everywhere" switch, and the agent definition editor has a copy of the same switch (`Segmented`).
+
+The direction the user agreed to: one shared helper in `lib/settings.ts` reads a key from the project layer and then from the user layer, returns the value and its source, and reports one notice. Each extension keeps its own parse function. The "do not fall back to the user value" behavior stays an option, because `defaultDestination` must not route to a different recipient. Record the rule in `docs/settings.md` and `docs/architecture/patterns.md`.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 Checks pass
+- [ ] #2 Docs updated
+- [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
+<!-- DOD:END -->
