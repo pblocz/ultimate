@@ -4,7 +4,7 @@ title: Show the last input the agent is replying to in the top strip
 status: In progress
 assignee: []
 created_date: '2026-12-17T11:37:12Z'
-updated_date: '2026-12-17T14:37:34Z'
+updated_date: '2026-12-17T14:41:58Z'
 labels:
   - ui
   - conversations
@@ -193,4 +193,15 @@ Acceptance evidence (fast web tests in extensions/last-user/test/web/last-user.t
 16. Pending recorded review below.
 
 Checks: pnpm exec vp check --no-fmt <changed paths>: pass; pnpm exec vp fmt --check <changed paths>: pass; node scripts/deps.ts: clean (last-user -> messages, subagents; workspaces/automations -> last-user; no cycles; no core-tier optional dependency). Tests at c41fe6894: 6 targeted files 43 passed; broader 26 files 134 passed. Mutation at c41fe6894 on the changed source ranges with those covering tests: 123 killed, 0 survived, 0 no coverage, 0 timed out, 0 errors (100%).
+
+Review, #278625, range ece8fcb70b5a3d60c407628bdf99eac8c861c4f5..c41fe6894d1c6f6188eaec9f8a151bb18deb7bff: NEEDS CHANGES
+- [P1] Only one provider of last-user.input-summary rendered (extensions/last-user/web.tsx:125, extensions/workspaces/web.tsx:231, extensions/automations/web.tsx:165): fixed in 664aeb679 by rendering AllProvided and taking the first defined InputLine; combined-provider test added; README updated.
+- [P3] NeutralPin pass-through (extensions/last-user/web.tsx:57): fixed in 664aeb679 (removed).
+- [P3] oneLine alias (extensions/last-user/message.tsx:41): fixed in 664aeb679 (removed; plainText called directly).
+Decisions: none.
+
+Review follow-up, #278625, range c41fe6894d1c6f6188eaec9f8a151bb18deb7bff..664aeb6791982508eedcf1a34740b85d0d2ec6fa: APPROVED
+- P1 fixed; both P3 fixed.
+- [P2] No failing run for the new combined-provider test (extensions/last-user/test/web/last-user.test.ts:501): fixed with evidence recorded after the follow-up review. On extensions/last-user/web.tsx restored to c41fe6894, pnpm test --run extensions/last-user/test/web/last-user.test.ts -t "shows each optional source when both providers are installed" failed with AssertionError: expected the strip to contain '>lander</span>' but it showed the system row (Input text); the same test passes on 664aeb679 (1 passed).
+Reviews now cover ece8fcb70b5a3d60c407628bdf99eac8c861c4f5..664aeb6791982508eedcf1a34740b85d0d2ec6fa. Criterion 16 is met. Criteria 12 and 13 preview screenshots are attached in assets/ULT-147/preview-*.png and recorded above.
 <!-- SECTION:NOTES:END -->
