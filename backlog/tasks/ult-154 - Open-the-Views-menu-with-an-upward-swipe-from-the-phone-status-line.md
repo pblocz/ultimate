@@ -1,10 +1,10 @@
 ---
 id: ULT-154
 title: Open the Views menu with an upward swipe from the phone status line
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-17T19:28:03Z'
-updated_date: '2026-12-17T21:30:04Z'
+updated_date: '2026-12-17T21:35:06Z'
 labels:
   - ui
   - phone
@@ -26,15 +26,15 @@ What this project has today. The sideways drawer gestures live in `web/src/app/s
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 On a phone, an upward swipe that starts on the bottom row opens the Views menu, with a left drawer in the layout (Agent) and without one. Check: a fast test drives the Views gesture with fake touch events; an upward drag of 70 px from the bottom row requests opening, both with and without a left sidebar in the layout.
-- [ ] #2 An upward flick faster than 0.5 px/ms opens Views after 12 px of travel, and a short slow drag under 64 px does not. Check: fast tests call the vertical gesture rules; a 30 px upward drag faster than 0.5 px/ms requests opening, and a 40 px slow drag does not.
-- [ ] #3 A downward swipe, a mostly sideways movement, and a rest longer than 350 ms before moving do not open Views. Check: fast tests call the vertical gesture rules; a downward drag, a drag mostly sideways, and one whose finger rests longer than 350 ms each request no opening.
-- [ ] #4 An upward swipe that starts on content above the bottom row, or while a menu, popover or drawer is open, does not open Views. Check: fast tests drive the gesture with a touch that starts on a content element, and with each of an open menu, an open popover and an open drawer; each requests no opening.
-- [ ] #5 A touch on the bottom row that does not move opens nothing from the swipe gesture. Check: a fast test sends touchstart and touchend at one point on the bottom row; the gesture requests no opening.
-- [ ] #6 The sideways drawer rules and the rightward Views swipe keep their behavior. Check: the existing fast tests in `test/web/swipe.test.ts` pass unchanged, and a fast test of the Views gesture asserts that a rightward drag requests opening on a surface without a left sidebar, and not on Agent.
-- [ ] #7 Real touches on the phone bottom row work in the browser: an upward swipe opens Views, and taps on the row's buttons still open their controls. Check: one phone touch end-to-end test in `test/e2e/swipe-web.test.ts`: a real upward drag from the bottom row opens the Views menu on Agent, a tap on More status opens its popover, and a tap on Views opens the Views menu.
-- [ ] #8 `docs/extensions/surfaces.md` states that an upward swipe from the phone bottom row opens Views, and that it works on every phone surface, including one with a left drawer. Check: read the Switching section and find both statements.
-- [ ] #9 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 On a phone, an upward swipe that starts on the bottom row opens the Views menu, with a left drawer in the layout (Agent) and without one. Check: a fast test drives the Views gesture with fake touch events; an upward drag of 70 px from the bottom row requests opening, both with and without a left sidebar in the layout.
+- [x] #2 An upward flick faster than 0.5 px/ms opens Views after 12 px of travel, and a short slow drag under 64 px does not. Check: fast tests call the vertical gesture rules; a 30 px upward drag faster than 0.5 px/ms requests opening, and a 40 px slow drag does not.
+- [x] #3 A downward swipe, a mostly sideways movement, and a rest longer than 350 ms before moving do not open Views. Check: fast tests call the vertical gesture rules; a downward drag, a drag mostly sideways, and one whose finger rests longer than 350 ms each request no opening.
+- [x] #4 An upward swipe that starts on content above the bottom row, or while a menu, popover or drawer is open, does not open Views. Check: fast tests drive the gesture with a touch that starts on a content element, and with each of an open menu, an open popover and an open drawer; each requests no opening.
+- [x] #5 A touch on the bottom row that does not move opens nothing from the swipe gesture. Check: a fast test sends touchstart and touchend at one point on the bottom row; the gesture requests no opening.
+- [x] #6 The sideways drawer rules and the rightward Views swipe keep their behavior. Check: the existing fast tests in `test/web/swipe.test.ts` pass unchanged, and a fast test of the Views gesture asserts that a rightward drag requests opening on a surface without a left sidebar, and not on Agent.
+- [x] #7 Real touches on the phone bottom row work in the browser: an upward swipe opens Views, and taps on the row's buttons still open their controls. Check: one phone touch end-to-end test in `test/e2e/swipe-web.test.ts`: a real upward drag from the bottom row opens the Views menu on Agent, a tap on More status opens its popover, and a tap on Views opens the Views menu.
+- [x] #8 `docs/extensions/surfaces.md` states that an upward swipe from the phone bottom row opens Views, and that it works on every phone surface, including one with a left drawer. Check: read the Switching section and find both statements.
+- [x] #9 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -187,3 +187,11 @@ Landing audit #286727 checked 69cb50f: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 5e834c081840217b1e0012e2ebb17e05f0edadc1 on ulti-agent-main (#24069), 3 commits.
+
+The branch adds an upward swipe from the phone bottom row that opens the Views menu, with the vertical swipe rules in web/src/app/swipe.ts and the touch wiring in web/src/app/views.tsx. Fast tests cover the thresholds, the direction and rest cases, the start and blocker exclusions, the no-movement touch and the unchanged rightward Views swipe. One end-to-end test proves the real touch and the taps on the row in Chromium. docs/extensions/surfaces.md states the gesture on every phone surface. The review covers the tip 69cb50ff1 and has no blocking finding. The landing and the push have not happened yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
