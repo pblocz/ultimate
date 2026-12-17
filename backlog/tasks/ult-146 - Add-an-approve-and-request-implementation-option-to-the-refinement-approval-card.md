@@ -6,7 +6,7 @@ title: >-
 status: To refine
 assignee: []
 created_date: '2026-12-17T01:27:43Z'
-updated_date: '2026-12-17T02:30:27Z'
+updated_date: '2026-12-17T02:37:05Z'
 labels:
   - ledger
   - workflow
@@ -44,4 +44,19 @@ Refinement in progress, #270686. Decision [user, message 2659]: the refinement b
 Fact checked in the code and in this branch's own tools: a coordinator branch is not offered the deferred `branch` tool today. `configureCoordinator` (`extensions/lineage/branch.ts`) loads only `conclude` for a branch, and `definitionAgent` loads a deferred tool only when the definition names it; the `coordinator` definition names none. `branch-work` says: "If `branch` is not offered, do not try to start one." The `branch` tool forks its caller, records the caller as the new branch's starter, and uses the project root as the folder unless `path` is given (`branchTool`, `branchFolder`).
 
 Draft fix [agent, message 2670 context, not a user decision]: `extensions/lineage/agents/coordinator.md` loads `branch` (`deferredTools: [branch]`); `branchTool` uses the caller branch's folder when `path` is omitted; the `refine-task` skill starts the branch with the prompt `Start work on ledger task ULT-n.` and `settings: {task: 'ULT-n'}` after the `To implement` approval write, and concludes with a request to its starter when the tool is not offered or the call fails.
+
+Refinement in progress, #270686. Independent refinement review (`refinement-review`, no blocking findings) and its results:
+- Evidence gap, minor: the branch-`branch`-call with `settings: {task}` on a `To implement` task has no fast test; the prior criteria only checked skill text. Fixed: added a criterion for one fast test in `extensions/backlog/test/` over lineage and backlog, a preserved-behavior check that passes on the base revision.
+- Evidence gap, minor: the offered-tools check was vague. Fixed: the criterion names the branch conversation's agent offered tools list.
+- Evidence gap, minor: the review criterion is a process step. No change: the `refine-task` skill requires the review criterion word for word for a task that changes source, and the landing audit checks it.
+- Documentation gap, the user's attention: the rule that a branch starts another only on a user's card, and that the new branch's starter is the calling branch, was in no design page. Fixed: added `docs/architecture/conversations-and-branches.md` to the Files list with a criterion in its `How a branch starts` section.
+- Documentation gap: the lineage README folder paragraph says "without it, the project root" and would become false. Fixed: the README criterion names the `Where a branch runs` section and the coordinator text.
+- Gap, the user's attention: who receives the landing, conclusion and user-input notes of the implementation branch. Fixed in the draft: the Approach and Choices state that they go to the refinement branch (its starter), and questions still post to @ultimate. The starter stays the caller of `branch`; the user declined to choose the starter in message 2666.
+- Gap, the user's attention: which branches get the `branch` tool. Fixed: a Choice states that every coordinator branch loads `branch`, and `branch-work` limits its use to a user's card request.
+- Gap, minor: the success conclusion could read as a request to the starter. Fixed: the success criterion and the skill say the success report is not a request; the @ultimate rule applies to the fallback request.
+- Gap, minor: the fork source is the refinement branch. No change: the reviewer settled it; the branch model context resets as for any branch, and the effect on the starter is stated.
+- Answered: concluding the refinement branch stops no new branch; user and project `coordinator.md` overlays add to `deferredTools` and keep `branch`. Recorded, no change.
+- Too much: Approach internals (`configureCoordinator`, the branch document). Fixed: the Approach now states the behavior and the names other files depend on.
+- Too much: criteria 1 to 3 overlap. No change: each covers one behavior (the option, the write and start, the fallback).
+- Too much: the review criterion. No change: required by the `refine-task` skill for a source change.
 <!-- SECTION:NOTES:END -->
