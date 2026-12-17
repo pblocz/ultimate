@@ -4,7 +4,7 @@ title: Clean up unused code and features
 status: To refine
 assignee: []
 created_date: '2026-12-17T17:39:17Z'
-updated_date: '2026-12-17T20:33:38Z'
+updated_date: '2026-12-17T20:39:47Z'
 labels:
   - cleanup
 dependencies: []
@@ -77,4 +77,6 @@ Decision for finding 15 (`cloud`): keep the `cloud` extension off by default for
 Decision for finding 16 (`parallel`): record the removal of the `parallel` extension for later implementation. Remove `extensions/parallel` (client, output, server, web, LICENSE, README and tests), its `defaultOff` entry and docs references, and adjust the string references to `web_search` and `web_fetch` in codemode, telegram and sounds where they name the removed tools.
 
 Decision for finding 17 (`sounds`): trim the extension down to notification sounds only. Keep the short notification beeps for needs input, finished answer, failed run and landing, with their controls. Remove the narrator, speech/transcription and the OpenAI realtime voice path, and remove the sound of agents music, variants and demo. Recheck the `tone` dependency and the docs/tests that use `sounds` as an example. The extension can stay off by default.
+
+Decision for finding 18 (`tailscale`): record the removal of the `tailscale` extension for later implementation. Remove `extensions/tailscale` with its tests, update the optional `TailscaleApi` references in `cloud`, `instance` and `setup`, remove the `defaultOff` entry and docs/settings references. Keep Tailscale in the Compose sidecar and enforce access with the tailnet policy ACLs, tags and grants, since the web listener has no authentication and `remoteAccess.origins` is not authentication.
 <!-- SECTION:NOTES:END -->
