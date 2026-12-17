@@ -4,7 +4,7 @@ title: Open the Views menu with an upward swipe from the phone status line
 status: To refine
 assignee: []
 created_date: '2026-12-17T19:28:03Z'
-updated_date: '2026-12-17T20:49:47Z'
+updated_date: '2026-12-17T20:53:00Z'
 labels:
   - ui
   - phone
@@ -47,4 +47,6 @@ Refinement in progress, #285133. Refinement review findings resolved in the draf
 - Fixed (too much): thresholds appear once, in the criteria; the Choices section no longer repeats them; the Approach drops mechanism details and the process reason; criterion 7 (existing gestures) is one line naming the two test files.
 - No change (gap 1): the bottom row is a sibling of the surface content, which the Files list and Approach cover.
 Documentation check: docs/extensions/surfaces.md holds the gesture statement in the Files list with criterion 8. No caring design document exists; the swipe.ts header comment is code and changes with the code. No document can be landed from this branch.
+
+Refinement in progress, #285133. User change request (message 2802): most checks in the draft were end-to-end tests, against the policy that most checks are fast tests. Draft fix: criteria 1 to 6 now use fast tests at the gesture boundary with fake touch events (the Views gesture and the vertical rules), one end-to-end test in `test/e2e/swipe-web.test.ts` stays as the integration check for real touches and taps, and the existing fast tests of the sideways rules in `test/web/swipe.test.ts` stay unchanged as the regression check. Scope unchanged. The stale finding about e2e threshold repeats is resolved by removing the repeated e2e cases.
 <!-- SECTION:NOTES:END -->
