@@ -4,6 +4,7 @@ title: Add a direct way to see and switch projects on a phone
 status: To refine
 assignee: []
 created_date: '2026-12-17T17:27:32Z'
+updated_date: '2026-12-17T17:56:35Z'
 labels:
   - ui
   - phone
@@ -31,3 +32,11 @@ Context from the upstream repository `HazAT/ultimate` (main): its README says th
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #282246. Shape decision of the user: the phone Views menu becomes a wide two-column menu. Views becomes a two-column grid of 44 px tiles on the left; the right column is Projects, one row per running project with its swatch, name, live state and port, and a "Go to project…" row below that opens the existing picker. The menu is about 380 px wide and 200 px tall, so it stays near the bottom (today it is 208 px wide and about 340 px tall). With fewer than two projects the menu keeps today's narrow look. User research request answered with sources: SaaSUI workspace switcher patterns (colour, name, marked current entry, search for many), NN/g Bottom Sheets (short contextual panels; middle of screen is easiest across grips), Material Design 3 bottom sheets (list or grid layouts), Apple HIG 44 px target, Slack mobile and Linear mobile. Mock: /home/node/refine/ULT-150/phone-projects-wide-mock.png (to attach after approval).
+
+Refinement in progress, #282246. Ledger repair with the user's approval: two ULT-150 tasks and two ULT-149 tasks existed on ulti-agent-main. `backlog doctor --fix` renamed the closed duplicates (ULT-149 nightly mutation task to ULT-152, ULT-150 stop-agents task to ULT-153), and commit 6c80ce6fb committed the two renames. This task stays ULT-150. Four text mentions of the old ULT-150 in the moved stop-agents notes stay as written and are flagged for review.
+<!-- SECTION:NOTES:END -->
