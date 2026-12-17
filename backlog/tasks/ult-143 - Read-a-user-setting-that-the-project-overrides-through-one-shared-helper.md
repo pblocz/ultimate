@@ -4,7 +4,7 @@ title: Read a user setting that the project overrides through one shared helper
 status: In progress
 assignee: []
 created_date: '2026-12-17T00:34:05Z'
-updated_date: '2026-12-17T02:38:49Z'
+updated_date: '2026-12-17T02:40:38Z'
 labels:
   - settings
   - refactor
@@ -196,4 +196,10 @@ Evidence by criterion:
 18: review pending.
 
 Checks: `pnpm exec vp check --no-fmt <changed files>` passed. Mutation on changed ranges with the covering fast tests: 273 killed, 0 timeout, 2 equivalent survivors on extensions/instance/server.ts (57 key string under quiet, 60 typeof object on JSON values); both applied by hand and test/preview-model.test.ts passed. Stale dialogs.tsx entry in the incremental report is from an interim edit not in this diff.
+
+Review, #271991, range 4ccab7145b2bb9b15ec0622e19556b965bd465a6..1497f6b59c665b8d9ef88bd094c6c64fe22744e3: APPROVED
+- [P3] Setup unavailable wording drops rejected value, extensions/setup/server.ts: no change: the task's Choices require the existing unavailable wording when the rejected value leaves no usable model, and a test pins it.
+- [P3] summaryModelStatus crashes on a malformed ULTIMATE_MODEL with whitespace, extensions/conversations/summary-model.ts: no change: only an invalid preview environment value triggers it; previewModel validation is outside this task.
+- [P3] commitTrailers notice text and resource key changed, test/commit-trailers.test.ts: no change: the new shared notice format is required by criteria 2 and 4; the behavior assertions pass on base and after.
+Decisions: none
 <!-- SECTION:NOTES:END -->
