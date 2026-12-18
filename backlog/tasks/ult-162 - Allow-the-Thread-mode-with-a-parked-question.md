@@ -4,7 +4,7 @@ title: Allow the Thread mode with a parked question
 status: In progress
 assignee: []
 created_date: '2026-12-18T12:50:07Z'
-updated_date: '2026-12-18T14:16:38Z'
+updated_date: '2026-12-18T14:33:21Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -271,4 +271,24 @@ Rejected: start the thread and close the parked card in the source: the waiting 
 Rejected: keep the composer draft error clearing and the failed mode selection in ULT-162: ULT-163 owns the composer error across every mode (user, card 2973 in #301617).
 
 Refinement review: for Draft 2 the review was not independent because the change is one module (`extensions/threads/`) and the behavior is settled by the user's card 2958. The findings from Draft 1's independent review that still apply are resolved: the fast test parks a real `ask_user` card (criterion 1); the source-unchanged checks sit with the thread start (criterion 1); the README and the code comments are named in criterion 4; the general no-finished-answer rule is stated in the Approach and Choices. The composer findings left with the narrowed scope to ULT-163 (card 2973 in #301617). Documentation check: the fallback fork point goes in `extensions/threads/README.md` and the action and mode comments (criterion 4); `docs/architecture/conversations-and-branches.md` stays true.
+
+Implementation, #305207. Commit 457108582.
+
+Acceptance evidence:
+1. Fast test in extensions/threads/test/threads.test.ts, "forks at the newest complete message before a parked question when there is no finished answer": before the change (base d648b8635 server.ts and logic.ts, new tests only) it failed with "This conversation has no finished turn to fork yet"; after the change it passes. It parks a real ask_user card, asserts the fork origin is the tool result that closes the complete tool-calling assistant message, the draft is the thread's first input, the source entry ids are unchanged, the parked tool call is still the last entry, and the card is still delivered.
+2. Fast regression test in extensions/threads/test/threads.test.ts, "keeps forking at the newest finished answer when a complete message and a parked card follow it": passed on the base revision and passes after the change; asserts the fork origin is the finished answer.
+3. Existing fast test in extensions/threads/test/threads.test.ts, "refuses a start with nothing to fork at, and an entry that is not a message": passed on the base revision and passes after the change; it asserts the /no finished turn/ refusal for a source with no message entry.
+4. Read at 457108582: extensions/threads/README.md Action, composer-mode and Tests sections, the StartAction comment in extensions/threads/refs.ts, and the useThreadMode comment in extensions/threads/web.tsx state the fallback (newest finished answer, or newest complete message entry when there is no finished answer; while a card is parked, the message before the card, and the card stays open). The README logic section also lists messageCalls, resultCalls and isCompleteMessage.
+5. Review: recorded below after the review.
+
+Checks:
+- pnpm test --run extensions/threads/ -> 29 passed.
+- pnpm exec vp lint extensions/threads/ -> 0 warnings and 0 errors.
+- pnpm exec vp check --no-fmt extensions/threads/ -> pass.
+- Mutation: pnpm test:mutation --mutate extensions/threads/logic.ts:14-42,extensions/threads/refs.ts:6-8,extensions/threads/server.ts:12-12,18-22,44-61,126-127,131-133,135,137-138,extensions/threads/web.tsx:227-230 --testFiles extensions/threads/test/logic.test.ts,extensions/threads/test/threads.test.ts -> 55 mutants, 55 killed, 0 survived, 0 no coverage, 0 timeout, 0 ignored (the comment-only ranges in refs.ts and web.tsx have no mutants).
+
+Drift from the approved plan:
+- The pure entry checks (messageCalls, resultCalls, isCompleteMessage) live in extensions/threads/logic.ts with unit tests in extensions/threads/test/logic.test.ts; the action keeps the scan in extensions/threads/server.ts. All files stay under extensions/threads/.
+- Added a harness test for a complete message in an older scan page (105 filler entries) and the pure helper tests, to cover pagination and entry-shape branches for the mutation check.
+- No scope change and no new dependency.
 <!-- SECTION:NOTES:END -->
