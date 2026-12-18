@@ -17,7 +17,7 @@ function where(value: unknown): Record<string, string | number | boolean> {
   return filter
 }
 
-export function eventWords(args: KindArgs) {
+function eventWords(args: KindArgs) {
   const filter = Object.entries(where(args.where))
   return `on ${textOf(args.name)}${filter.length ? ` where ${filter.map(([key, value]) => `${key}=${value}`).join(', ')}` : ''}`
 }

@@ -10,7 +10,7 @@ import type { Launcher, Running } from './api.ts'
 import type { ProcessRecord } from './refs.ts'
 
 /** A run a restart found unfinished: stopped, and recorded with this reason. */
-export const RESTART_REASON = 'stopped when the server restarted'
+const RESTART_REASON = 'stopped when the server restarted'
 /** A run the host closed: stopped, and recorded with this reason. */
 export const CLOSED_REASON = 'stopped when the server closed'
 /** A run its conversation concluded: stopped, and recorded with this reason. */
@@ -86,14 +86,14 @@ async function pidOf(deps: Deps, id: string) {
 }
 
 /** Keep both bounds, even for one very long line. */
-export function trimLog(output: string): string {
+function trimLog(output: string): string {
   const lines = output.split('\n').slice(-2001).join('\n')
   const bytes = Buffer.from(lines)
   return bytes.length > 256 * 1024 ? bytes.subarray(-256 * 1024).toString('utf8') : lines
 }
 
 /** The record's output as it stands, bounded: the last 2000 lines or 256 KiB. */
-export async function outputOf(deps: Deps, id: string): Promise<string> {
+async function outputOf(deps: Deps, id: string): Promise<string> {
   await metaOf(deps, id)
   await deps.live.get(id)?.written
   return trimLog((await text(file(deps, id, 'output.log'))) ?? '')

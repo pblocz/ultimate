@@ -3,7 +3,7 @@
  * URL fragment or an HTML entity; ids under three digits stay text, since `#1 priority` or `#12` is usually not a
  * conversation.
  */
-export const mentionPattern = /(?<![\w/#&])#(\d{3,})(?:\/(\d+))?(?![\w/])/g
+const mentionPattern = /(?<![\w/#&])#(\d{3,})(?:\/(\d+))?(?![\w/])/g
 
 /**
  * The shape of a task ID: a short lettered prefix, a hyphen and a number, with dots for a subtask. The prefix and the
@@ -16,7 +16,7 @@ const taskIdSource = '[A-Za-z][A-Za-z0-9]{0,9}-\\d+(?:\\.\\d+)*'
  * `ULT-15` and `ULT-2.1` in running text: never part of a word, a path or another ID. An ID the ledger lacks stays its
  * text.
  */
-export const taskMentionPattern = new RegExp(`(?<![\\w/#&.-])(${taskIdSource})(?![\\w/-])`, 'g')
+const taskMentionPattern = new RegExp(`(?<![\\w/#&.-])(${taskIdSource})(?![\\w/-])`, 'g')
 
 /** The whole text as a task ID, or undefined: an inline code span a person wrote for a task shows the same chip. */
 export function taskIdOf(text: string) {
@@ -47,7 +47,7 @@ export function parseTaskMention(href: string) {
 }
 
 /** A mention in running text: the link it becomes and the text it replaces. */
-export type Mention = { href: string; text: string }
+type Mention = { href: string; text: string }
 
 /** Splits text into strings and mentions, in order. */
 export function splitMentions(text: string) {

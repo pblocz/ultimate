@@ -30,7 +30,6 @@ import type {
   Automation,
   AutomationListItem,
   ConditionProvider,
-  CreateArgs,
   FireContext,
   KindArgs,
   Run,
@@ -585,4 +584,4 @@ export function engine(host: ExtensionHost) {
     stopRuns,
   }
 }
-export type { Automation, CreateArgs }
+export type { Automation }

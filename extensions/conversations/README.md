@@ -10,23 +10,19 @@ and a definition with `summaries: false` turns off the conversations it configur
 
 ## Compaction
 
-`conversations` owns compaction: `compaction.ts` holds the `compact` tool, the `lineage.woken` task and the
-`beforeCompact` summary hook. `lineage` no longer registers any of them.
+`conversations` owns compaction: `compaction.ts` holds the `lineage.woken` task and the `beforeCompact` summary hook.
+`lineage` no longer registers any of them.
 
-- **The tool.** `compact { instructions? }` (deferred) starts a manual compaction of the caller's conversation and
-  answers `{ taskId }`. It refuses a subagent with `A subagent does not compact itself: its automatic compaction
-  continues the run. Finish and report instead.` and a second call while one runs with `Already compacting`. The
-  compaction and its wake-up task commit together.
 - **The summary.** The `beforeCompact` hook summarizes every top-level conversation with its own model and the
   conversation's provider session id, with `disableContinuation: true` and `cacheRetention: 'none'`, and keeps the
   memo name `lineage.summary`. A branch's summary keeps its intent as focus, read from the `lineage.branch` document by
   kind as the automatic summaries do (`branchIntent`). Owned conversations (subagents) keep Pi's default.
 - **The wake-up.** A manual compaction of @ultimate wakes it once after the summary is placed, with a `lineage.woken`
-  entry and the task `lineage.woken`. The `compact` tool also wakes any other caller, with `Your context was just
-  compacted. Read the summary above, then continue where you left off.`. An automatic compaction wakes nothing, a
-  summary that goes stale wakes nothing, and a manual compaction of another conversation that no tool call starts
-  wakes nothing. @ultimate gets `Read the summary above and your project memory, then check what is open: … Tell the
-  user in one or two lines that you are back and what is open.` while a `conversations.compaction-brief` provider is
+  entry and the task `lineage.woken`. Any other conversation with a queued `lineage.woken` task is woken with `Your
+  context was just compacted. Read the summary above, then continue where you left off.`. An automatic compaction wakes
+  nothing, a summary that goes stale wakes nothing, and a manual compaction of another conversation starts no wake-up
+  task. @ultimate gets `Read the summary above and your project memory, then check what is open: … Tell the user in
+  one or two lines that you are back and what is open.` while a `conversations.compaction-brief` provider is
   registered, even when it returns no brief; without a provider it gets the same text without the project memory.
 - **The brief point.** `conversations` declares the optional `conversations.compaction-brief` point: `brief(id, ctx)`
   returns `{ instruction, text } | undefined`. `memory` fills it for @ultimate with its project memory brief. The

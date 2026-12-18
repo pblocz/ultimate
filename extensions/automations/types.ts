@@ -146,7 +146,7 @@ export type ActionProvider = {
 }
 
 /** A provider's view of one run: the arguments of its kind, the record and the run. */
-export type Work = { args: KindArgs; automation: Automation; run: Run }
+type Work = { args: KindArgs; automation: Automation; run: Run }
 
 /** What a finished or interrupted run records. */
 export type RunPatch = Partial<

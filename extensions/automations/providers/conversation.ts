@@ -36,7 +36,7 @@ function settle(
 }
 
 /** The definition a run starts with, or undefined for a copy of the root agent. */
-export async function profileOf(host: ExtensionHost, name: unknown) {
+async function profileOf(host: ExtensionHost, name: unknown) {
   if (typeof name !== 'string' || !name.trim()) return undefined
   const found = (await discoverAgents(host, host.modelRuntime)).definitions.find(
     (definition) => definition.name === name,

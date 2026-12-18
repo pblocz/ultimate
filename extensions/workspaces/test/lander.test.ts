@@ -1,4 +1,4 @@
-import { chmod, mkdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import { afterEach, expect, it } from 'vitest'
@@ -11,8 +11,10 @@ import {
   landedText,
   landingMergeMessage,
   landTarget,
+  log,
   movedLine,
   reportOf,
+  sweepChecks,
 } from '../lander.ts'
 import type { Landed, LandedSubmodule } from '../types.ts'
 import { Workspaces } from '../workspaces.ts'
@@ -473,4 +475,71 @@ it('reports a landing on a moved target: it moved, how many commits arrived, and
   expect(movedLine('main', 1)).toBe(
     'main moved during the checks: 1 commit arrived; no check ran again.',
   )
+})
+
+it('records lander log entries under the stored lander kind', async () => {
+  const kinds: unknown[] = []
+  await log(
+    { appendEntry: async (entry: unknown) => (kinds.push(entry), 0) } as never,
+    2 as never,
+    {
+      id: 'sub1',
+      conversationId: 7,
+      tip: 'a'.repeat(40),
+      target: 'main',
+      at: 0,
+      divergence: 'None',
+      subject: { title: 'Test submission' },
+      steps: [],
+    },
+    { step: 'started' },
+  )
+  expect(kinds).toEqual([expect.objectContaining({ kind: 'ultimate.lander' })])
+})
+
+it('delivers the landing report under its stored entry kind', async () => {
+  const task = createLander({} as never, Workspaces, (_source, operation) => operation(), {
+    starter: async () => undefined,
+    conclude: async () => false,
+    stop: async () => {},
+    release: async () => undefined,
+  })
+  const written: unknown[] = []
+  await task.definition.phases.deliver(
+    {
+      input: { source: '/repo' },
+      state: {
+        checkpoint: {
+          id: 'sub1',
+          conversationId: 7,
+          text: 'Report',
+          outcome: { outcome: 'landed', divergence: 'None' },
+          concluded: false,
+          taken: false,
+        },
+      },
+    } as never,
+    {
+      conversation: async () => ({ submit: async (input: unknown) => written.push(input) }),
+      commit: async () => {},
+    } as never,
+    context,
+  )
+  expect(written).toHaveLength(1)
+  expect((written[0] as { entry: { kind: string } }).entry.kind).toBe('workspaces.lander-report')
+})
+
+it('sweeps stale check pid files and temp folders under the project home', async () => {
+  const home = await temp('ultimate-lander-checks-')
+  const live = `${process.pid}-live`
+  await mkdir(join(home, 'lander-checks'), { recursive: true })
+  await mkdir(join(home, 'lander-tmp', live), { recursive: true })
+  await mkdir(join(home, 'lander-tmp', '0-stale'), { recursive: true })
+  await writeFile(join(home, 'lander-checks', '00000001.pid'), String(2 ** 30))
+  await writeFile(join(home, 'lander-checks', `${live}.pid`), String(process.pid))
+  await writeFile(join(home, 'outside.pid'), String(2 ** 30))
+  await sweepChecks(home)
+  expect(await readdir(join(home, 'lander-checks'))).toEqual([`${live}.pid`])
+  expect(await readdir(join(home, 'lander-tmp'))).toEqual([live])
+  expect(await readdir(home)).toContain('outside.pid')
 })

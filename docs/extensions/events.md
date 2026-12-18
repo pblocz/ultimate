@@ -36,7 +36,7 @@ history.
 
 Notes and compaction are not events: `messages` owns notes through `agent_message {wake: false}` and
 `MessagesApi.leaveNote`, whose agent notes are `lineage.note` entries outside the message log while a subagent's
-`reply: false` message stays a `board.message` delivery note; `conversations` owns the `compact` tool and the
+`reply: false` message stays a `board.message` delivery note; `conversations` owns the summary hook and the
 `lineage.woken` wake-up, and declares the optional `conversations.compaction-brief` point that `memory` fills with
 the brief ending @ultimate's summary. The stored names `lineage.note`, `lineage.finished`, `lineage.woken`,
 `lineage.woken-receipt` and `lineage.summary` stay for old transcripts, pending tasks and readers; `lineage.notify`

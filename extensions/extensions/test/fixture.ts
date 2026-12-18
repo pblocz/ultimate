@@ -111,13 +111,13 @@ export async function onboardingHome(
 }
 
 /** Write `~/.ultimate/onboarding.json`, the first run's marker. */
-export async function markFirstRun(userHome: string) {
+async function markFirstRun(userHome: string) {
   await mkdir(join(userHome, '.ultimate'), { recursive: true })
   await writeFile(join(userHome, '.ultimate/onboarding.json'), '{"firstRunDone":true}\n')
 }
 
 /** What the stand-in host recorded, so a check can assert what the action asked of it. */
-export type HostCalls = {
+type HostCalls = {
   enabled: { changes: Record<string, boolean>; scope: 'user' | 'project' }[]
   decisions: boolean[]
   reloads: number

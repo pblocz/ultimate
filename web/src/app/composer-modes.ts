@@ -37,7 +37,7 @@ export function nextMode(selected: string | undefined, ids: readonly string[]) {
 }
 
 /** What the editor reads: the chosen mode while offered, or the label of a chosen one that went away. */
-export interface ModeView {
+interface ModeView {
   selected?: string
   /** The chosen mode, while a provider offers it. */
   mode?: ComposerMode

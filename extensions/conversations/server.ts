@@ -502,7 +502,6 @@ export default (host: ExtensionHost) => {
     name: 'conversations',
     ...summaries,
     tasks: [...summaries.tasks, self.Woken, releaseAfterTurn(host)],
-    tools: [self.tool],
     hooks: [
       ...summaries.hooks,
       self.hook,

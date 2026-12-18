@@ -21,7 +21,7 @@ import { defineEvent } from '@ultimate/shared/events.ts'
 import type { ExtensionInfo } from '@ultimate/shared/protocol.ts'
 import { apis, eventHost, temp, until as waitFor } from '@ultimate/test/helpers.ts'
 import automations, { actions, Automations } from '../server.ts'
-import type { Automation, AutomationListItem } from '../types.ts'
+import type { AutomationListItem } from '../types.ts'
 
 /** Advance the scheduler's timers while the shared helper measures IO against a real deadline. */
 export const until = (test: () => boolean | Promise<boolean>, timeout = 7000) =>
@@ -245,4 +245,3 @@ export async function fixture(config: { resources?: Record<string, unknown> } = 
   }
 }
 export type Fixture = Awaited<ReturnType<typeof fixture>>
-export type { Automation }

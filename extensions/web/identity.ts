@@ -29,20 +29,20 @@ export const carriesIdentity = (path: string) =>
   !extname(path)
 
 /** The project's resized icon, ready to serve: its bytes, the URL the manifest or the page points at, and its type. */
-export interface ServedIcon {
+interface ServedIcon {
   url: string
   type: 'image/png'
   bytes: Buffer
 }
 
 /** One manifest icon: its declared size and optional maskable purpose. */
-export interface AppIcon extends ServedIcon {
+interface AppIcon extends ServedIcon {
   sizes: string
   purpose?: 'maskable'
 }
 
 /** The page's home-screen icon links, each sized for its role. */
-export interface PageIcons {
+interface PageIcons {
   favicon: ServedIcon
   appleTouch: ServedIcon
 }

@@ -122,7 +122,7 @@ export function PreviewPanel({
  * The preview of `path` over the conversation: Escape, a click outside it and its close control leave it, and focus
  * goes back to the control that opened it.
  */
-export function PreviewDialog({
+function PreviewDialog({
   path,
   shown,
   opener,

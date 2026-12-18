@@ -62,7 +62,7 @@ export function reportMessage({ error, ...info }: Report): string {
  * compaction earlier, so a long turn rarely waits on a blocking one. A `compaction.modelOverrides` entry in Pi's
  * settings files replaces these field by field.
  */
-export function compactionProfile(contextWindow: number): Partial<CompactionPolicy> {
+function compactionProfile(contextWindow: number): Partial<CompactionPolicy> {
   // 1M windows: blocking at ~967k, background from ~836k.
   if (contextWindow >= 1_000_000)
     return { reserveTokens: 32768, keepRecentTokens: 60000, backgroundTokens: 131072 }

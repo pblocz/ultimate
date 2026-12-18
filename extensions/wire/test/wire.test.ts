@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, rm, truncate, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve as resolvePath } from 'node:path'
 import { fauxAssistantMessage, fauxProvider } from '@earendil-works/pi-ai/providers/faux'
@@ -261,4 +261,33 @@ it('keeps the newest calls of a conversation', async () => {
   } finally {
     await rm(home, { recursive: true, force: true })
   }
+})
+
+it('keeps calls under the 300 MiB wire folder limit and drops the oldest past it', async () => {
+  const check = async (bytes: number, kept: boolean) => {
+    const home = await mkdtemp(join(tmpdir(), 'wire-'))
+    try {
+      const dir = join(home, 'wire', '7')
+      await mkdir(dir, { recursive: true })
+      const file = join(dir, '00000001.json.gz')
+      await writeFile(file, '')
+      await truncate(file, bytes)
+      await writeFile(join(dir, '00000001.summary.json'), '{}')
+      const queue = { tail: Promise.resolve() as Promise<unknown> }
+      await save(queue, home, {
+        conversationId: 8,
+        source: 'payload' as const,
+        provider: 'p',
+        model: 'm',
+        startedAt: 0,
+        endedAt: 1,
+        request: '{}',
+      })
+      expect((await readdir(dir)).includes('00000001.json.gz')).toBe(kept)
+    } finally {
+      await rm(home, { recursive: true, force: true })
+    }
+  }
+  await check(300 * 1024 * 1024 - 1024 * 1024, true)
+  await check(300 * 1024 * 1024 + 1024 * 1024, false)
 })

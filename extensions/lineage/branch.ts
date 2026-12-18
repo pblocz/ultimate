@@ -35,7 +35,7 @@ const workflowTools = ['conclude', 'agent_message', 'workspace']
  * A `branch` call's mode for its result and the card: `in a worktree [of <folder>]`, or
  * `in the shared folder [<folder>]: <reason>`.
  */
-export const modeText = (mode: BranchMode) =>
+const modeText = (mode: BranchMode) =>
   mode.isolated
     ? `in a worktree${mode.folder === undefined ? '' : ` of ${mode.folder}`}`
     : `in the shared folder${mode.folder === undefined ? '' : ` ${mode.folder}`}${mode.reason === undefined ? '' : `: ${mode.reason}`}`
@@ -96,7 +96,7 @@ export function branchRequirement(
  * The entry a branch from `from` forks at: its newest entry, or the one before it while that is the assistant message
  * whose tool call starts the branch, so the branch does not store its own start. Undefined for an empty conversation.
  */
-export async function forkPoint(host: ExtensionHost, from: number, ctx: Context) {
+async function forkPoint(host: ExtensionHost, from: number, ctx: Context) {
   return host.harness().commit(async (tx) => {
     const [newest, older] = (await tx.scanEntries({ conversationId: from as ConversationId }, 2))
       .items

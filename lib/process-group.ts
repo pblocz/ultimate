@@ -345,7 +345,7 @@ async function text(path: string) {
 }
 
 /** The pid a pid file names, or undefined when there is none. Its leader's start time sits next to it, in `.start`. */
-export async function readPidFile(path: string) {
+async function readPidFile(path: string) {
   const value = await text(path)
   if (value === undefined) return undefined
   const pid = Number(value)

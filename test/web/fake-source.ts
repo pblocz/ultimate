@@ -38,7 +38,7 @@ export class FakeSource extends EventTarget implements EventSourceLike {
 }
 
 /** A subscription the store opened, as the server keeps it. */
-export interface FakeSubscription {
+interface FakeSubscription {
   stream: string
   sub: number
   conversation?: number

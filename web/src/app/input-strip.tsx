@@ -29,7 +29,7 @@ const MUTED_LABEL = 'text-muted-foreground/85'
 export type RowBox = { top: number; height: number }
 
 /** The words of an entry's model input message, if it has one. */
-export function inputText(entry: EntryRecord): string {
+function inputText(entry: EntryRecord): string {
   const message = entry.model?.[0]
   return message?.role === 'user' ? textOf(message.content) : ''
 }

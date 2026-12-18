@@ -62,8 +62,8 @@ facet (see [Web points](contracts.md#web-points)). The Settings page combines ev
 with its brief for @ultimate's compaction summary and wraps `messages`' `agent_message` description with its advice.
 `lineage` and `workspaces` want `memory`, so disabling `memory` leaves them working with no missing provider.
 `messages` owns notes through `agent_message {wake: false}` (a `lineage.note` entry outside the message log; a
-subagent's `reply: false` message stays a `board.message` note), and `conversations` owns the `compact` tool, the
-summary hook and the `lineage.woken` wake-up; the stored `lineage.note`, `lineage.finished`, `lineage.woken`,
+subagent's `reply: false` message stays a `board.message` note), and `conversations` owns the summary hook and the
+`lineage.woken` wake-up; the stored `lineage.note`, `lineage.finished`, `lineage.woken`,
 `lineage.woken-receipt` and `lineage.summary` names stay so old transcripts and pending tasks keep working.
 `coding-workflow` has no extension dependency; `lineage` names no coding extension and asks the shared
 `ultimate.persona-application` point for a checkout. Branching is an agent strategy and isolation a development

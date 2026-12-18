@@ -11,10 +11,10 @@ export type GateResult = LandingGateVerdict | { result: 'error'; message: string
 /** What a gate gets: its context without the signal, which the runner owns. */
 export type GateInput = Omit<LandingGateContext, 'signal'>
 /** How many override attempts one tip admits; a normal submit does not reset the count. */
-export const overrideAttempts = 3
+const overrideAttempts = 3
 /** Seconds a gate has to give its verdict before the lander moves on with a technical error. */
 export type GateLimits = { deadline: number }
-export const gateLimits: GateLimits = { deadline: 10 * 60 }
+const gateLimits: GateLimits = { deadline: 10 * 60 }
 
 const duration = (seconds: number) =>
   seconds < 60 ? `${seconds} s` : `${+(seconds / 60).toFixed(1)} min`

@@ -6,7 +6,7 @@ import type {
 } from '../shared/channel-host.ts'
 
 /** One platform message, as a chat platform hands it to its adapter. */
-export interface FakeMessage {
+interface FakeMessage {
   chatId: string
   messageId: string
   text: string

@@ -71,7 +71,7 @@ export function errorReport(
  * A compact card naming the extension that failed. `inline` fits a status line or toolbar. A block card offers its
  * report (`context` says what failed, `stack` where) to whatever provides `ErrorReport`.
  */
-export function ErrorCard({
+function ErrorCard({
   extension,
   error,
   context = 'a component threw',

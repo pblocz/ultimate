@@ -9,7 +9,7 @@ import type { ComposerMode, ConversationSummary } from '@/sdk'
 import { ClearConversationAction, StandingDoc } from '@ultimate/ext/subagents/ui.tsx'
 
 /** The New mode's id in the mode switch. */
-export const newMode = 'agent.new'
+const newMode = 'agent.new'
 
 /** The state that decides where Clear conversation and New apply. */
 export interface ClearScope {

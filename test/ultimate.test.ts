@@ -192,7 +192,9 @@ it.concurrent('ships a resident Ultimate definition that inherits every tool but
   const agent = await (await f.server.harness.conversation(ultimate, context))!.agent(context)
   const offered = agent.tools.map((tool) => tool.name)
   // The deferred tools it loads by name, and the tool it missed while its list named each one.
-  for (const name of ['backlog', 'branch', 'compact', 'remember']) expect(offered).toContain(name)
+  for (const name of ['backlog', 'branch', 'remember']) expect(offered).toContain(name)
+  expect(offered).not.toContain('compact')
+  expect(definition.deferredTools).toEqual(['branch', 'remember'])
   // The workflow tools it denies: a branch or a subagent it starts would not be its work.
   const denied = ['workspace', 'conclude', 'subagent']
   for (const name of denied) expect(offered).not.toContain(name)

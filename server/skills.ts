@@ -18,7 +18,7 @@ import type { ResourceDiagnostic, Skill } from '@earendil-works/pi-coding-agent'
 import { skillBlock, skillBody } from '../lib/skills.ts'
 import type { ExtensionInfo } from '../shared/protocol.ts'
 
-export type SkillScope = 'extension' | 'user' | 'project'
+type SkillScope = 'extension' | 'user' | 'project'
 
 /**
  * A loaded skill with where it came from (`extension` names the owner of an extension skill), the paths of same-named

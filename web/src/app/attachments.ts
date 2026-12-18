@@ -7,7 +7,7 @@ export type AttachedFile = { name: string; size: string; mimeType: string; path:
 const line = /^Attached file: `([^`\n]+)` \(([^,\n]+), ([^)\n]+)\) at `([^`\n]+)`$/
 
 /** The prompt line that references `file`: plain text, so it survives replay, compaction and merged steers as typed. */
-export const attachmentLine = (file: AttachedFile) =>
+const attachmentLine = (file: AttachedFile) =>
   `Attached file: \`${file.name}\` (${file.size}, ${file.mimeType || 'application/octet-stream'}) at \`${file.path}\``
 
 /** `text` with its attachment lines taken out as files, in order; text without them comes back as is. */

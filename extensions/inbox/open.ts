@@ -8,7 +8,7 @@ import { OpenItems } from './refs.ts'
 import type { InboxItem } from './refs.ts'
 
 /** How much of a notice or an error an item keeps; the log and the transcript keep the whole text. */
-export const KEEP = 300
+const KEEP = 300
 /** How many open items the document holds: it is copied to every page, so a chatty extension cannot grow it. */
 export const LIMIT = 200
 

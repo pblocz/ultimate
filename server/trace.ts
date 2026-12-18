@@ -21,7 +21,7 @@ import type { SettingParse } from '../lib/settings.ts'
 import type { ExtensionHost } from './extensions.ts'
 
 export type TraceContext = EventContext & { traceId: string; parentCall: string }
-export type CallKind = 'service' | 'action' | 'reactor' | 'tool' | 'model'
+type CallKind = 'service' | 'action' | 'reactor' | 'tool' | 'model'
 /** What a traced call is; ids given here override those of the enclosing work. */
 export interface Call {
   kind: CallKind
@@ -131,7 +131,7 @@ export interface TraceRetention {
 }
 
 /** The call trace limits unless `traceRetention` overrides them: at most 200,000 rows, none older than 7 days. */
-export const traceRetentionDefaults: TraceRetention = { rows: 200_000, days: 7 }
+const traceRetentionDefaults: TraceRetention = { rows: 200_000, days: 7 }
 
 type TraceRetentionSetting = { rows?: number; days?: number }
 

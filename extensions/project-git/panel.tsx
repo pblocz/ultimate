@@ -45,10 +45,10 @@ const laneStyle = (lane: number) => lanes[lane % lanes.length]
 const at = (lane: number) => PAD + Math.min(lane, FOLD - 1) * LANE
 
 /** The width of a drawing that uses `width` lanes. */
-export const drawingWidth = (width: number) => at(Math.max(1, Math.min(width, FOLD)) - 1) + PAD
+const drawingWidth = (width: number) => at(Math.max(1, Math.min(width, FOLD)) - 1) + PAD
 
 /** The props of one row's drawing, so a test draws a page without the panel's reads. */
-export type GraphProps = {
+type GraphProps = {
   row: GraphRow
   /** The lanes the whole page uses: every row of a page is drawn as wide as the widest one. */
   width: number
@@ -60,7 +60,7 @@ export type GraphProps = {
  * One commit's lines: the lanes that pass it and the curves that join and open. It fills the row it is drawn in, with a
  * viewBox as tall as the drawing, so the lines of two rows meet and read as one continuous line.
  */
-export function Graph({ row, width, line }: GraphProps) {
+function Graph({ row, width, line }: GraphProps) {
   const own = at(row.lane)
   const middle = ROW / 2
   return (
@@ -117,7 +117,7 @@ export function Graph({ row, width, line }: GraphProps) {
 }
 
 /** The dot of one commit, at the middle of its row: round, whatever the stretch of the drawing around it. */
-export function Dot({ lane, className }: { lane: number; className: string }) {
+function Dot({ lane, className }: { lane: number; className: string }) {
   const size = RADIUS * 2
   return (
     <span
@@ -135,7 +135,7 @@ export function Dot({ lane, className }: { lane: number; className: string }) {
 }
 
 /** `Dec 08`, with the year when the commit is not of this year: a date, never an age. */
-export function dayOf(date: string, now: number) {
+function dayOf(date: string, now: number) {
   const when = new Date(date)
   const sameYear = when.getFullYear() === new Date(now).getFullYear()
   return when.toLocaleDateString(
@@ -147,7 +147,7 @@ export function dayOf(date: string, now: number) {
 }
 
 /** One commit: the drawing, the subject, then the short hash, the author with the email and the date. */
-export function CommitRow({
+function CommitRow({
   commit,
   lane,
   now,
@@ -193,7 +193,7 @@ export function CommitRow({
 }
 
 /** The side of the panel: the commits of the branch, or those of its upstream. */
-export function Sides({ side, pick }: { side: HistorySide; pick: (side: HistorySide) => void }) {
+function Sides({ side, pick }: { side: HistorySide; pick: (side: HistorySide) => void }) {
   return (
     <div
       aria-label="Side"
@@ -220,7 +220,7 @@ export function Sides({ side, pick }: { side: HistorySide; pick: (side: HistoryS
 }
 
 /** The tracked repositories, as a plain line when one is tracked and as a menu when there are more. */
-export function Repos({
+function Repos({
   repos,
   shown,
   pick,

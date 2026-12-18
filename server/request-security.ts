@@ -106,7 +106,7 @@ function tailnetAddress(header: string | string[] | undefined) {
   return tailnet.check(address, family === 4 ? 'ipv4' : 'ipv6') ? address : undefined
 }
 
-export function proxied(headers: IncomingHttpHeaders) {
+function proxied(headers: IncomingHttpHeaders) {
   return ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'forwarded'].some(
     (key) => headers[key] !== undefined,
   )
