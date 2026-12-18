@@ -4,7 +4,7 @@ title: Define the levels of work items and use them in refinement
 status: To refine
 assignee: []
 created_date: '2026-12-18T01:35:46Z'
-updated_date: '2026-12-18T12:23:57Z'
+updated_date: '2026-12-18T12:27:17Z'
 labels:
   - ledger
   - skills
@@ -207,4 +207,6 @@ Independent `refinement-review` agent on Draft 1, and the changes since:
 - Documentation check: criteria 1 to 11 put the levels, the signals and the epic flow in the skill, the ledger skill and the README.
 
 Refinement in progress, #296700. User direction (card 2925): the `refine-task` skill must work for any project. Do not overfit it to Ultimate. "Owner folder" is not a term that other projects use; use a generic term such as scope or module, or give options. List the other points of the draft that fit only this project. [user] Draft 2 is not approved; a Draft 3 follows.
+
+Refinement in progress, #296700. User decision (card 2927): the skill uses "module", defined by the project instructions, with a default count of three. The skill also names generic examples of a module: a package, a service, an extension folder. Statuses and types are named by their role, with the current names as examples. Ultimate's `AGENTS.md` states that in this repository a module is an extension and the files in it; `docs/workflow.md` gets a row for the detail. This replaces "owner folder" in decisions 4 and 8 (cards 2907, 2918). [user]
 <!-- SECTION:NOTES:END -->
