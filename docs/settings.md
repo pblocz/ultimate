@@ -113,6 +113,14 @@ Use the name of an existing resident definition, a conversation ID such as `12`,
 }
 ```
 
+`traceRetention` sets the call trace limits in `<home>/trace.sqlite`: an object with optional `rows` and `days` fields. `rows` limits the number of rows kept (default 200,000), and `days` limits the row age in days (default 7). Both fields must be positive safe integers. Set it in `~/.ultimate/settings.json` or in a trusted project's `.ultimate/settings.json`; a valid trusted project value replaces the user value as a whole, and a field the winning object omits keeps its default. A value that is not an object with only `rows` and `days` is rejected in its layer with one notice, and the other layer or the defaults apply. The harness reads the setting when it prepares the harness, so a change, or a project that becomes trusted, applies at the next start.
+
+```json
+{
+  "traceRetention": { "rows": 1500000, "days": 30 }
+}
+```
+
 Compaction thresholds come from Pi's settings (`~/.pi/agent/settings.json`, then `<project>/.pi/settings.json`,
 key `compaction`: `enabled`, `reserveTokens`, `keepRecentTokens`) over Pi Durable's defaults (reserve 16k, keep 20k,
 background compaction 32k below the blocking threshold), which suit a ~200k window. `server/harness.ts`

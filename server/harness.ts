@@ -15,8 +15,8 @@ import { UiState } from './ui-state.ts'
 import { listModels } from './models.ts'
 import { guardToolArguments, modelTrace } from './tool-arguments.ts'
 import { readFamilies } from '../lib/families-settings.ts'
-import { createProjectAccess, loadProjectIdentity } from './project-setup.ts'
-import { callTrace } from './trace.ts'
+import { createProjectAccess, loadProjectIdentity, projectSettings } from './project-setup.ts'
+import { callTrace, readTraceRetention } from './trace.ts'
 import { writeProject } from './project.ts'
 import { requestSwap } from './supervisor-protocol.ts'
 import { defaultAgent } from '../lib/agents.ts'
@@ -153,9 +153,22 @@ export async function prepareHarness(options: HostOptions) {
     }
     return found
   }
+  // Read once here, as the harness prepares: `traceRetention` changes and a newly trusted project apply at the next
+  // start. The resource map holds the read's reported notices while this harness runs.
+  const settingsResources = new Map<string, unknown>()
+  const reportSettings = (message: string) => options.report?.({ level: 'warning', message })
+  const retention = await readTraceRetention({
+    userHome,
+    projectSettings: () => projectSettings(projectRoot, userHome, reportSettings, projectAccess),
+    notice: reportSettings,
+    resource: <T>(key: string, create: () => T): T => {
+      if (!settingsResources.has(key)) settingsResources.set(key, create())
+      return settingsResources.get(key) as T
+    },
+  })
   // Here, not with the extensions: model calls are traced through the models the harness opens with, and through the
   // runtime extensions call directly (health's pings), so `modelRuntime` below is the guarded one too.
-  const trace = callTrace(join(home, 'trace.sqlite'))
+  const trace = callTrace(join(home, 'trace.sqlite'), retention)
   const modelCalls = modelTrace(trace)
   registry.install(modelCalls.extension)
   const modelRuntime = guardToolArguments(runtime, modelCalls)

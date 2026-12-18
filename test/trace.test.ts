@@ -1,6 +1,7 @@
-import { mkdir, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, realpath, symlink, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
+import { ProjectTrustStore } from '@earendil-works/pi-coding-agent'
 import { afterAll, expect, it, vi } from 'vitest'
 import { context, prepareHarness } from '../server/harness.ts'
 import { eventLog } from '../server/events.ts'
@@ -8,8 +9,9 @@ import { defineEvent } from '../shared/events.ts'
 import { createModels } from '@earendil-works/pi-ai/models'
 import { fauxProvider } from '@earendil-works/pi-ai/providers/faux'
 import { classify, guardToolArguments } from '../server/tool-arguments.ts'
-import { callTrace, summary, traceContext } from '../server/trace.ts'
+import { callTrace, readTraceRetention, summary, traceContext } from '../server/trace.ts'
 import type { Call, CallTree } from '../server/trace.ts'
+import type { Notice } from '../shared/protocol.ts'
 import { fauxServer, linkDependencies, temp, until } from './helpers.ts'
 
 const servers: Awaited<ReturnType<typeof fauxServer>>[] = []
@@ -113,6 +115,38 @@ async function start() {
 }
 const signal = new AbortController().signal
 const call = (name: string): Call => ({ kind: 'service', caller: 'a', callee: 'b', name })
+
+/** A harness over fresh folders, with optional user and project settings and project trust. */
+async function traceSettingsHarness(options: {
+  user?: unknown
+  project?: unknown
+  trusted?: boolean
+  report?: (notice: Notice) => void
+}) {
+  const root = await temp('ultimate-trace-settings-')
+  const source = join(root, 'source')
+  const projectRoot = join(root, 'project')
+  const userHome = join(root, 'user')
+  const home = join(root, 'state')
+  for (const path of [source, projectRoot, userHome, home]) await mkdir(path, { recursive: true })
+  const writeSettings = async (layer: string, value: unknown) => {
+    await mkdir(join(layer, '.ultimate'), { recursive: true })
+    await writeFile(join(layer, '.ultimate/settings.json'), JSON.stringify(value))
+  }
+  if (options.user !== undefined) await writeSettings(userHome, options.user)
+  if (options.project !== undefined) await writeSettings(projectRoot, options.project)
+  if (options.trusted)
+    new ProjectTrustStore(join(userHome, '.ultimate')).set(await realpath(projectRoot), true)
+  const prepared = await prepareHarness({
+    ultimateRoot: source,
+    projectRoot,
+    userHome,
+    home,
+    faux: fauxProvider(),
+    ...(options.report ? { report: options.report } : {}),
+  })
+  return { prepared, projectRoot, userHome, writeSettings }
+}
 /** Names of a tree, nested like it. */
 const shape = (nodes: CallTree[]): unknown[] =>
   nodes.map((node) => (node.children.length ? [node.name, shape(node.children)] : node.name))
@@ -598,6 +632,192 @@ it('keeps the newest rows within the cap, drops old ones, and records nothing wh
   capped.open()
   expect(capped.reader.query().map((row) => row.name)).toEqual(['two', 'three', 'four'])
   capped.close()
+})
+
+it('applies traceRetention days and rows from the user settings to the harness trace', async () => {
+  const days = await traceSettingsHarness({ user: { traceRetention: { days: 2 } } })
+  const byDays = days.prepared.callTrace
+  byDays.open()
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(performance.now() - 3 * 864e5)
+  byDays.run(call('old'), () => 0)
+  clock.mockRestore()
+  byDays.run(call('recent'), () => 1)
+  byDays.close()
+  byDays.open()
+  expect(byDays.reader.query().map((row) => row.name)).toEqual(['recent'])
+  byDays.close()
+
+  const rows = await traceSettingsHarness({ user: { traceRetention: { rows: 2 } } })
+  const byRows = rows.prepared.callTrace
+  byRows.open()
+  for (const name of ['one', 'two', 'three', 'four']) byRows.run(call(name), () => name)
+  byRows.close()
+  byRows.open()
+  expect(byRows.reader.query().map((row) => row.name)).toEqual(['three', 'four'])
+  byRows.close()
+})
+
+it('reads traceRetention when the harness is prepared, so a later change waits for the next start', async () => {
+  const harness = await traceSettingsHarness({ user: { traceRetention: { rows: 2 } } })
+  await harness.writeSettings(harness.userHome, { traceRetention: { rows: 100 } })
+  const trace = harness.prepared.callTrace
+  trace.open()
+  for (const name of ['one', 'two', 'three', 'four']) trace.run(call(name), () => name)
+  trace.close()
+  trace.open()
+  expect(trace.reader.query().map((row) => row.name)).toEqual(['three', 'four'])
+  trace.close()
+})
+
+it('applies a valid traceRetention in the trusted project settings over the user settings', async () => {
+  const harness = await traceSettingsHarness({
+    user: { traceRetention: { rows: 5 } },
+    project: { traceRetention: { rows: 2 } },
+    trusted: true,
+  })
+  const trace = harness.prepared.callTrace
+  trace.open()
+  for (const name of ['one', 'two', 'three', 'four']) trace.run(call(name), () => name)
+  trace.close()
+  trace.open()
+  expect(trace.reader.query().map((row) => row.name)).toEqual(['three', 'four'])
+  trace.close()
+})
+
+it('rejects an invalid traceRetention in its layer with one notice and applies the other layer or defaults', async () => {
+  const notices: Notice[] = []
+  const project = await traceSettingsHarness({
+    user: { traceRetention: { rows: 3 } },
+    project: { traceRetention: { rows: 0 } },
+    trusted: true,
+    report: (notice) => notices.push(notice),
+  })
+  expect(notices).toEqual([
+    {
+      level: 'warning',
+      message:
+        'Invalid traceRetention {"rows":0} in project settings: rows must be a positive safe integer; ignoring it',
+    },
+  ])
+  const kept = project.prepared.callTrace
+  kept.open()
+  for (const name of ['one', 'two', 'three', 'four']) kept.run(call(name), () => name)
+  kept.close()
+  kept.open()
+  expect(kept.reader.query().map((row) => row.name)).toEqual(['two', 'three', 'four'])
+  kept.close()
+
+  const userNotices: Notice[] = []
+  const user = await traceSettingsHarness({
+    user: { traceRetention: 'many' },
+    report: (notice) => userNotices.push(notice),
+  })
+  expect(userNotices).toEqual([
+    {
+      level: 'warning',
+      message:
+        'Invalid traceRetention "many" in user settings: expected an object with optional rows and days; ignoring it',
+    },
+  ])
+  const defaults = user.prepared.callTrace
+  defaults.open()
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(performance.now() - 8 * 864e5)
+  defaults.run(call('old'), () => 0)
+  clock.mockRestore()
+  defaults.run(call('recent'), () => 1)
+  defaults.close()
+  defaults.open()
+  expect(defaults.reader.query().map((row) => row.name)).toEqual(['recent'])
+  defaults.close()
+
+  // Without a report callback, a rejected value reports nowhere, applies the defaults, and breaks nothing.
+  const silent = await traceSettingsHarness({ user: { traceRetention: { rows: 0 } } })
+  const silentTrace = silent.prepared.callTrace
+  silentTrace.open()
+  const silentClock = vi.spyOn(performance, 'now').mockReturnValue(performance.now() - 8 * 864e5)
+  silentTrace.run(call('old'), () => 0)
+  silentClock.mockRestore()
+  silentTrace.run(call('recent'), () => 1)
+  silentTrace.close()
+  silentTrace.open()
+  expect(silentTrace.reader.query().map((row) => row.name)).toEqual(['recent'])
+  silentTrace.close()
+})
+
+it('keeps the default traceRetention value for a missing setting or field', async () => {
+  const userHome = await temp('ultimate-trace-retention-read-')
+  await mkdir(join(userHome, '.ultimate'), { recursive: true })
+  const path = join(userHome, '.ultimate/settings.json')
+  const resources = new Map<string, unknown>()
+  const host = {
+    userHome,
+    projectSettings: async () => ({}),
+    notice: () => {},
+    resource: <T>(key: string, create: () => T) => {
+      if (!resources.has(key)) resources.set(key, create())
+      return resources.get(key) as T
+    },
+  }
+  const read = async (settings: unknown) => {
+    await writeFile(path, JSON.stringify(settings))
+    return readTraceRetention(host)
+  }
+  expect(await read({})).toEqual({ rows: 200_000, days: 7 })
+  expect(await read({ traceRetention: {} })).toEqual({ rows: 200_000, days: 7 })
+  expect(await read({ traceRetention: { rows: 2 } })).toEqual({ rows: 2, days: 7 })
+  expect(await read({ traceRetention: { days: 2 } })).toEqual({ rows: 200_000, days: 2 })
+})
+
+it('rejects a traceRetention that is not an object of positive safe integer rows and days fields', async () => {
+  const userHome = await temp('ultimate-trace-retention-invalid-')
+  await mkdir(join(userHome, '.ultimate'), { recursive: true })
+  const path = join(userHome, '.ultimate/settings.json')
+  const notices: string[] = []
+  const resources = new Map<string, unknown>()
+  const host = {
+    userHome,
+    projectSettings: async () => ({}),
+    notice: (message: string) => void notices.push(message),
+    resource: <T>(key: string, create: () => T) => {
+      if (!resources.has(key)) resources.set(key, create())
+      return resources.get(key) as T
+    },
+  }
+  const invalid: [unknown, string][] = [
+    [null, 'expected an object with optional rows and days'],
+    [[], 'expected an object with optional rows and days'],
+    ['many', 'expected an object with optional rows and days'],
+    [2, 'expected an object with optional rows and days'],
+    [{ rows: 0 }, 'rows must be a positive safe integer'],
+    [{ days: -1 }, 'days must be a positive safe integer'],
+    [{ rows: 1.5 }, 'rows must be a positive safe integer'],
+    [{ rows: '2' }, 'rows must be a positive safe integer'],
+    [{ rows: 2 ** 53 }, 'rows must be a positive safe integer'],
+    [{ row: 2 }, 'unexpected field row'],
+    [{ row: 2, day: 1 }, 'unexpected field row, day'],
+  ]
+  for (const [index, [value, reason]] of invalid.entries()) {
+    await writeFile(path, JSON.stringify({ traceRetention: value }))
+    expect(await readTraceRetention(host)).toEqual({ rows: 200_000, days: 7 })
+    expect(notices).toHaveLength(index + 1)
+    expect(notices[index]).toBe(
+      `Invalid traceRetention ${JSON.stringify(value)} in user settings: ${reason}; ignoring it`,
+    )
+  }
+})
+
+it('keeps the default 7-day limit when callTrace gets no retention argument', async () => {
+  const file = join(await temp(), 'trace.sqlite')
+  const trace = callTrace(file)
+  trace.open()
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(performance.now() - 8 * 864e5)
+  trace.run(call('old'), () => 0)
+  clock.mockRestore()
+  trace.run(call('recent'), () => 1)
+  trace.close()
+  trace.open()
+  expect(trace.reader.query().map((row) => row.name)).toEqual(['recent'])
+  trace.close()
 })
 
 it('summarises values: secret keys redacted, long values cut, unserializable said so', () => {
