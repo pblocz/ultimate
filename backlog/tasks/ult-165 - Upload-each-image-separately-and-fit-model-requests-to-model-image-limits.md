@@ -1,10 +1,10 @@
 ---
 id: ULT-165
 title: Upload each image separately and fit model requests to model image limits
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-18T14:35:54Z'
-updated_date: '2026-12-18T17:21:32Z'
+updated_date: '2026-12-18T17:23:49Z'
 labels: []
 dependencies: []
 ordinal: 199000
