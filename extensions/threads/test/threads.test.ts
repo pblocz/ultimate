@@ -116,9 +116,10 @@ async function fixture() {
     )
   /** Starts a turn that calls a tool, gets its result, then parks a real `ask_user` card on its question. */
   const park = async (id: number, question: string) => {
-    const running = await (
-      await server.harness.conversation(id as ConversationId, context)
-    )!.submit(
+    const running = await (await server.harness.conversation(
+      id as ConversationId,
+      context,
+    ))!.submit(
       {
         type: 'input',
         content: `CALL ${JSON.stringify({

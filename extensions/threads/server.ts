@@ -19,7 +19,10 @@ const terminal = { status: 'terminal', outcome: { status: 'completed', result: n
  * Generations finish after each tool round; only a settled input's answer proves that the run finished. Undefined when
  * the run has no settled answer yet, as while a question card is parked.
  */
-async function lastAnswer(host: ExtensionHost, source: ConversationId): Promise<EntryId | undefined> {
+async function lastAnswer(
+  host: ExtensionHost,
+  source: ConversationId,
+): Promise<EntryId | undefined> {
   let cursor: Cursor | undefined
   let answer: EntryId | undefined
   do {
@@ -131,7 +134,8 @@ export const actions = {
     const summaries = host.need(ConversationsApi)
     const id = await host.harness().commit(async (tx) => {
       const origin = answer ?? (await lastCompleteMessage(tx, source))
-      if (origin === undefined) throw new Error('This conversation has no finished turn to fork yet')
+      if (origin === undefined)
+        throw new Error('This conversation has no finished turn to fork yet')
       const entry = await tx.entry(origin)
       if (!entry || entry.conversationId !== source)
         throw new Error(`#${origin} is not a message of #${source}`)
