@@ -123,7 +123,7 @@ function useReachedInput(
       rowOf(contentRef.current, entryId),
     )?.id
   const selected = useSyncExternalStore(subscribe, snapshot, snapshot)
-  return selected === undefined ? undefined : entries.find((entry) => entry.id === selected)
+  return entries.find((entry) => entry.id === selected)
 }
 
 /**

@@ -26,6 +26,10 @@ it('drops the prompt card from the stack when the top of the transcript cannot c
   // At the top the row cannot reach below the full stack; the start card in the view hides the prompt card, so the
   // strip alone covers it.
   expect(revealMove(element(86), scroll(76, 60), pinned(82, 46))).toBe(-26)
+  // Reaching the top exactly does not hide the prompt card.
+  expect(revealMove(element(82), scroll(76, 76), pinned(82, 46))).toBe(-76)
   // Without a prompt card the full stack stands, even when the move clamps at the top.
   expect(revealMove(element(86), scroll(76, 60), pinned(82))).toBe(-72)
+  expect(revealMove(element(86), scroll(76, 60), null)).toBe(10)
+  expect(revealMove(element(70), scroll(76, 0), null)).toBe(-6)
 })

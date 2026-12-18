@@ -28,3 +28,58 @@ it('drops a line that is only marks, and reads a link by its text', () => {
   expect(plainText('---\n<!-- hidden -->\nDone.')).toBe('Done.')
   expect(plainText('| a | b |\n| --- | --- |\n| 1 | 2 |')).toBe('| a | b | | 1 | 2 |')
 })
+
+it('drops the block marks of headings, quotes and lists with up to three leading spaces', () => {
+  expect(plainText('## Two')).toBe('Two')
+  expect(plainText('###   Three')).toBe('Three')
+  expect(plainText('first\n  ## Spaced')).toBe('first Spaced')
+  expect(plainText('first\n    ## Four')).toBe('first ## Four')
+  expect(plainText('first\n>> Nested')).toBe('first Nested')
+  expect(plainText('first\n  > Quoted')).toBe('first Quoted')
+  expect(plainText('>tight')).toBe('tight')
+  expect(plainText('first\n12. Twelve')).toBe('first Twelve')
+  expect(plainText('first\n  - Indented')).toBe('first Indented')
+  expect(plainText('first\n123456789. Big')).toBe('first Big')
+  expect(plainText('1) Paren')).toBe('Paren')
+})
+
+it('keeps fenced block lines without their marks or fences', () => {
+  expect(
+    plainText('Before.\n  ```\n# in code\n---\n**bold**\n  ```\nAfter.'),
+  ).toBe('Before. # in code --- bold After.')
+  // A triple backtick inside a text line is not a fence.
+  expect(plainText('Before\nx ``` y\n# heading\nAfter')).toBe(
+    'Before x ``` y heading After',
+  )
+  expect(plainText('Before.\n~~~\n# in code\n~~~\nAfter.')).toBe(
+    'Before. # in code After.',
+  )
+})
+
+it('drops triple, double and underscore emphasis marks', () => {
+  expect(plainText('***strong*** and ___also___')).toBe('strong and also')
+  expect(plainText('__bold__ and ~~gone~~')).toBe('bold and gone')
+  expect(plainText('An _em_ word and _one_.')).toBe('An em word and one.')
+  expect(plainText('snake_case and a_b_c and _ x _')).toBe(
+    'snake_case and a_b_c and _ x _',
+  )
+  expect(plainText('__bold__ and _two words_')).toBe('bold and two words')
+  expect(plainText('(_x_) and _y_!')).toBe('(x) and y!')
+})
+
+it('reads reference links and http autolinks by their text', () => {
+  expect(plainText('Read [the guide][ref] and <http://example.test>.')).toBe(
+    'Read the guide and http://example.test.',
+  )
+  expect(plainText('a  b\tc')).toBe('a b c')
+})
+
+it('keeps code spans with multiple backticks around marks', () => {
+  expect(plainText('``**not bold**`` and ` **x** `')).toBe('**not bold** and **x**')
+})
+
+it('drops triple emphasis around spaces, trims the line and drops an unknown placeholder', () => {
+  expect(plainText('*** bold *** and ___ also ___')).toBe('bold and also')
+  expect(plainText('  spaced  ')).toBe('spaced')
+  expect(plainText('a \uE00099\uE000 b and \uE0000\uE000 c')).toBe('a b and c')
+})

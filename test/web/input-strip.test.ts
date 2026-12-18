@@ -3,17 +3,38 @@ import type { EntryRecord } from '@earendil-works/pi-durable'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { Slot } from '../../web/src/app/boundary.tsx'
 import type { ExtensionRecord } from '../../web/src/sdk/registry.ts'
 import type { WebExtension } from '../../web/src/sdk/types.ts'
 
 type Clickable = { 'aria-label'?: string; onClick?: () => unknown }
+type ScrollStub = {
+  addEventListener: (type: string, listener: () => void, options?: unknown) => void
+  removeEventListener: (type: string) => void
+}
+type ContentStub = {
+  querySelector: (selector: string) =>
+    | {
+        getBoundingClientRect: () => { top: number; height: number; bottom: number }
+      }
+    | null
+}
 
 const shell = vi.hoisted(() => ({
+  scrollRef: { current: null } as { current: ScrollStub | null },
+  contentRef: { current: null } as { current: ContentStub | null },
   id: 7 as number | undefined,
   entries: [] as readonly EntryRecord[],
   line: 100,
   rows: new Map<number, { top: number; height: number }>(),
-  scrollListeners: new Map<string, () => void>(),
+  scrollNil: false,
+  contentNil: false,
+  pinNil: false,
+  listeners: [] as { type: string; listener: () => void; options?: unknown }[],
+  removed: [] as string[],
+  observers: [] as { observed: unknown[]; disconnected: boolean }[],
+  subscribe: undefined as ((onChange: () => void) => () => void) | undefined,
+  callbackDeps: undefined as readonly unknown[] | undefined,
   records: [] as ExtensionRecord[],
   clicks: new Map<string, () => unknown>(),
   emit: vi.fn<(name: string, value: unknown) => void>(),
@@ -23,20 +44,35 @@ const shell = vi.hoisted(() => ({
   overview: undefined as Record<string, { feature?: string }> | undefined,
 }))
 
+vi.mock('react', async (original) => {
+  const actual = await original<typeof import('react')>()
+  return {
+    ...actual,
+    useSyncExternalStore: ((subscribe: (onChange: () => void) => () => void, get: () => unknown, getServer?: () => unknown) => {
+      shell.subscribe = subscribe
+      return getServer ? getServer() : get()
+    }) as unknown as typeof actual.useSyncExternalStore,
+    useCallback: ((callback: unknown, deps?: readonly unknown[]) => {
+      shell.callbackDeps = deps
+      return callback
+    }) as unknown as typeof actual.useCallback,
+  }
+})
 vi.mock('use-stick-to-bottom', async (original) => ({
   ...(await original<typeof import('use-stick-to-bottom')>()),
-  useStickToBottomContext: () => ({
-    scrollRef: {
-      current: {
-        addEventListener: (type: string, listener: () => void) =>
-          shell.scrollListeners.set(type, listener),
-        removeEventListener: (type: string, listener: () => void) => {
-          if (shell.scrollListeners.get(type) === listener) shell.scrollListeners.delete(type)
-        },
-      },
-    },
-    contentRef: {
-      current: {
+  useStickToBottomContext: () => {
+    const scroll = shell.scrollRef.current
+    if (!scroll && !shell.scrollNil) {
+      shell.scrollRef.current = {
+        addEventListener: (type: string, listener: () => void, options?: unknown) =>
+          shell.listeners.push({ type, listener, options }),
+        removeEventListener: (type: string) => shell.removed.push(type),
+      }
+    }
+    if (shell.scrollNil) shell.scrollRef.current = null
+    const content = shell.contentRef.current
+    if (!content && !shell.contentNil) {
+      shell.contentRef.current = {
         querySelector: (selector: string) => {
           const id = /data-entry-id="(\d+)"/.exec(selector)?.[1]
           const row = id === undefined ? undefined : shell.rows.get(Number(id))
@@ -50,10 +86,15 @@ vi.mock('use-stick-to-bottom', async (original) => ({
               }
             : null
         },
-      },
-    },
-    isAtBottom: false,
-  }),
+      }
+    }
+    if (shell.contentNil) shell.contentRef.current = null
+    return {
+      scrollRef: shell.scrollRef,
+      contentRef: shell.contentRef,
+      isAtBottom: false,
+    }
+  },
 }))
 vi.mock('@/sdk/client.ts', async () => {
   const { createStore } = await import('@/sdk/store.ts')
@@ -116,10 +157,22 @@ import messagesFacet from '@ultimate/ext/messages/web.tsx'
 import subagentsFacet from '@ultimate/ext/subagents/web.tsx'
 import workspacesFacet from '@ultimate/ext/workspaces/web.tsx'
 import automationsFacet from '@ultimate/ext/automations/web.tsx'
-import { InputStrip, TranscriptPins } from '../../web/src/app/input-strip.tsx'
+import {
+  firstLine,
+  InputStrip,
+  pinText,
+  reachedInput,
+  TranscriptPins,
+} from '../../web/src/app/input-strip.tsx'
 
+const pinnedTarget = {
+  getBoundingClientRect: () => ({ bottom: shell.line }),
+  offsetHeight: 44,
+}
 const pinned = {
-  current: { getBoundingClientRect: () => ({ bottom: shell.line }) },
+  get current() {
+    return shell.pinNil ? null : pinnedTarget
+  },
 } as unknown as Parameters<typeof InputStrip>[0]['pinned']
 
 /** The input-summary provision of a real facet, installed for the strip to use. */
@@ -188,8 +241,34 @@ beforeEach(() => {
   shell.entries = []
   shell.line = 100
   shell.rows = new Map()
-  shell.scrollListeners.clear()
+  shell.scrollNil = false
+  shell.contentNil = false
+  shell.pinNil = false
+  shell.listeners = []
+  shell.removed = []
+  shell.observers = []
+  shell.subscribe = undefined
+  shell.callbackDeps = undefined
+  shell.scrollRef = { current: null }
+  shell.contentRef = { current: null }
   shell.records = []
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      record = { observed: [] as unknown[], disconnected: false }
+      callback: () => void
+      constructor(callback: () => void) {
+        this.callback = callback
+        shell.observers.push(this.record)
+      }
+      observe(element: unknown) {
+        this.record.observed.push(element)
+      }
+      disconnect() {
+        this.record.disconnected = true
+      }
+    },
+  )
   shell.clicks.clear()
   shell.emit.mockClear()
   shell.standing = undefined
@@ -226,10 +305,12 @@ it('shows the last input whose row top reached the reading line, hiding the stri
   expect(html).toContain('Newest input')
   expect(html).not.toContain('Second input')
 
-  // A row top at the line and 0.5 px below it both count as reached.
+  // A row top at the line, 0.5 px and 1 px below it count as reached.
   shell.rows.set(5, { top: shell.line, height: 20 })
   expect(render()).toContain('Newest input')
   shell.rows.set(5, { top: shell.line + 0.5, height: 20 })
+  expect(render()).toContain('Newest input')
+  shell.rows.set(5, { top: shell.line + 1, height: 20 })
   expect(render()).toContain('Newest input')
 })
 
@@ -393,6 +474,196 @@ it('pins the prompt card above the strip and the contributions from order 1 belo
   expect(strip).toBeGreaterThan(prompt)
   expect(marks).toBeGreaterThan(strip)
   expect(later).toBeGreaterThan(marks)
+  expect(html.split('data-slot="prompt"')).toHaveLength(2)
+  expect(html.split('data-slot="marks"')).toHaveLength(2)
+  expect(html.split('data-slot="later"')).toHaveLength(2)
+  expect(html.split('data-ui="input-strip"')).toHaveLength(2)
+})
+
+it('reads the first line of an input without marks and skips a missing or non-user model', () => {
+  expect(
+    firstLine(
+      input(1, 7, 'watchdog.quiet', {}, '  \n## **Wait** for `quiet`\nSecond line'),
+    ),
+  ).toBe('Wait for quiet')
+  expect(firstLine({ id: 2, conversationId: 7, kind: 'watchdog.quiet' } as EntryRecord)).toBe('')
+  expect(
+    firstLine({
+      id: 3,
+      conversationId: 7,
+      kind: 'pi.user',
+      model: [{ role: 'user', content: [{ type: 'text', text: 'Hi **there**' }] }],
+    } as unknown as EntryRecord),
+  ).toBe('Hi there')
+  expect(
+    firstLine({
+      id: 4,
+      conversationId: 7,
+      kind: 'watchdog.quiet',
+      model: [{ role: 'assistant', content: 'not input' }],
+    } as unknown as EntryRecord),
+  ).toBe('')
+})
+
+it('reads the words, skill without request, and attachment counts of a user message', () => {
+  const skill = (request: string) =>
+    `<skill name="ship" location="/s/SKILL.md">\nReferences are relative to /s.\n\nBody\n</skill>${request}`
+  expect(pinText({ content: 'Plain text' })).toBe('Plain text')
+  expect(pinText({ content: '   ' })).toBe('')
+  expect(pinText({ content: skill('') })).toBe('/skill:ship')
+  expect(pinText({ content: skill('\n\n  ') })).toBe('/skill:ship')
+  expect(pinText({ content: skill('\n\nnow') })).toBe('/skill:ship now')
+  expect(
+    pinText({ content: [{ type: 'image', data: 'A', mimeType: 'image/png' }] }),
+  ).toBe('1 image')
+  expect(
+    pinText({
+      content: [
+        { type: 'image', data: 'A', mimeType: 'image/png' },
+        { type: 'image', data: 'B', mimeType: 'image/png' },
+      ],
+    }),
+  ).toBe('2 images')
+  expect(
+    pinText({
+      content: [
+        { type: 'image', data: 'A', mimeType: 'image/png' },
+        { type: 'text', text: '' },
+      ],
+    }),
+  ).toBe('1 image')
+  expect(
+    pinText({
+      content: [
+        { type: 'image', data: 'A', mimeType: 'image/png' },
+        { type: 'text', text: fileLine('a.pdf') },
+      ],
+    }),
+  ).toBe('1 image · 1 file')
+  expect(pinText({ content: fileLine('a.pdf') })).toBe('1 file')
+  expect(pinText({ content: `${fileLine('a.pdf')}\n${fileLine('b.pdf')}` })).toBe('2 files')
+})
+
+it('selects the last reached input of the conversation, skipping other entries and conversations', () => {
+  const assistantRow = { top: 10, height: 20 }
+  const rows = new Map<number, { top: number; height: number }>([
+    [1, { top: 20, height: 20 }],
+    [2, assistantRow],
+    [3, { top: 30, height: 20 }],
+    [4, { top: 40, height: 20 }],
+    [5, { top: 50, height: 20 }],
+  ])
+  const row = (id: number) => rows.get(id)
+  const older = user(1, 7, 'Older')
+  const assistantEntry = assistant(2, 7)
+  const other = user(5, 9, 'Other chat')
+  expect(reachedInput([older, assistantEntry], 7, 100, row)?.id).toBe(1)
+  expect(reachedInput([older, other], 7, 100, row)?.id).toBe(1)
+  const noMessage = {
+    id: 3,
+    conversationId: 7,
+    kind: 'pi.user',
+    model: [{ role: 'assistant', content: [] }],
+  } as unknown as EntryRecord
+  expect(reachedInput([older, noMessage], 7, 100, row)?.id).toBe(1)
+  const emptyModel = { id: 4, conversationId: 7, kind: 'pi.user', model: [] } as unknown as EntryRecord
+  expect(reachedInput([older, emptyModel], 7, 100, row)?.id).toBe(1)
+  const missingModel = { id: 5, conversationId: 7, kind: 'pi.user' } as unknown as EntryRecord
+  expect(reachedInput([older, missingModel], 7, 100, row)?.id).toBe(1)
+  const oddInput = {
+    id: 5,
+    conversationId: 7,
+    kind: 'board.message',
+    input: true,
+    data: { from: 'user', text: 'Odd' },
+    model: [{ role: 'assistant', content: [] }],
+  } as unknown as EntryRecord
+  expect(reachedInput([older, oddInput], 7, 100, row)?.id).toBe(5)
+  // A row top exactly 1 px below the reading line still counts as reached.
+  rows.set(1, { top: 101, height: 20 })
+  expect(reachedInput([older], 7, 100, row)?.id).toBe(1)
+})
+
+it('filters a slot by phone and order bounds', () => {
+  const A = () => h('span', { 'data-slot': 'a' }, 'A')
+  const B = () => h('span', { 'data-slot': 'b' }, 'B')
+  shell.records = [
+    {
+      name: 'a',
+      version: 1,
+      loading: false,
+      extension: {
+        slots: { 'statusline.left': [{ component: A, phone: true, order: 1 }] },
+      },
+    },
+    {
+      name: 'b',
+      version: 1,
+      loading: false,
+      extension: {
+        slots: { 'statusline.left': [{ component: B, phone: false, order: 0 }] },
+      },
+    },
+  ]
+  const phone = renderToStaticMarkup(h(Slot, { name: 'statusline.left', phone: true }))
+  expect(phone).toContain('data-slot="a"')
+  expect(phone).not.toContain('data-slot="b"')
+  const desk = renderToStaticMarkup(h(Slot, { name: 'statusline.left', phone: false }))
+  expect(desk).toContain('data-slot="b"')
+  expect(desk).not.toContain('data-slot="a"')
+  const below = renderToStaticMarkup(h(Slot, { name: 'statusline.left', below: 1 }))
+  expect(below).toContain('data-slot="b"')
+  expect(below).not.toContain('data-slot="a"')
+  const from = renderToStaticMarkup(h(Slot, { name: 'statusline.left', from: 1 }))
+  expect(from).toContain('data-slot="a"')
+  expect(from).not.toContain('data-slot="b"')
+})
+
+it('subscribes to scroll and the sizes of the view, its rows and the pins', () => {
+  shell.entries = [user(1, 7, 'Plain text')]
+  shell.rows = new Map([[1, { top: 60, height: 20 }]])
+  render()
+  expect(shell.callbackDeps).toHaveLength(3)
+  expect(typeof shell.subscribe).toBe('function')
+  const changed = vi.fn<() => void>()
+  const cleanup = shell.subscribe!(changed)
+  expect(shell.listeners).toHaveLength(1)
+  expect(shell.listeners[0]).toMatchObject({ type: 'scroll', options: { passive: true } })
+  expect(shell.observers).toHaveLength(1)
+  expect(shell.observers[0].observed).toEqual([
+    shell.scrollRef.current,
+    shell.contentRef.current,
+    pinned.current,
+  ])
+  cleanup()
+  expect(shell.removed).toEqual(['scroll'])
+  expect(shell.observers[0].disconnected).toBe(true)
+
+  // A scrolled view that is not there yet returns a no-op cleanup.
+  shell.scrollNil = true
+  shell.contentNil = true
+  shell.pinNil = true
+  render()
+  const empty = shell.subscribe!(changed)
+  expect(empty).toEqual(expect.any(Function))
+  empty()
+  expect(shell.observers).toHaveLength(1)
+  expect(render()).not.toContain('data-ui="input-strip"')
+
+  // Missing content and pins are not observed.
+  shell.scrollNil = false
+  render()
+  const only = shell.subscribe!(changed)
+  expect(shell.observers[1].observed).toEqual([shell.scrollRef.current])
+  only()
+  expect(shell.observers[1].disconnected).toBe(true)
+})
+
+it('renders no strip when the pinned stack has left the page', () => {
+  shell.entries = [user(1, 7, 'Plain text')]
+  shell.rows = new Map([[1, { top: 60, height: 20 }]])
+  shell.pinNil = true
+  expect(render()).not.toContain('data-ui="input-strip"')
 })
 
 it('renders each source through the four installed providers without an extension error', () => {
