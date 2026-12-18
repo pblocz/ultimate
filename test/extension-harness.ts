@@ -123,6 +123,7 @@ export async function extensionHarness(
   )
   let closeWeb: (() => Promise<void>) | undefined
   let closing: Promise<void> | undefined
+  const resources = new Map<string, unknown>()
   /** Use the real JSON routes only for tests that check the web API. */
   const web = async (routeOptions: { now?: () => number } = {}) => {
     const http = createServer((request, response) => {
@@ -139,7 +140,15 @@ export async function extensionHarness(
     })
     const { port } = http.address() as AddressInfo
     const routes = createRoutes(
-      { harness, system, home: host.home } as ExtensionHost,
+      {
+        harness,
+        system,
+        home: host.home,
+        resource: <T>(key: string, create: () => T) => {
+          if (!resources.has(key)) resources.set(key, create())
+          return resources.get(key) as T
+        },
+      } as ExtensionHost,
       { access, events, backend: services, extensions: () => extensions } as WebChannelRuntime,
       String(port),
       routeOptions,

@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import type { Message, ModelInputLimits } from '@earendil-works/pi-ai'
 import { fauxAssistantMessage, fauxProvider } from '@earendil-works/pi-ai/providers/faux'
@@ -290,6 +290,27 @@ it('clears staged upload timers when the web routes close', async () => {
   }
 })
 
+it('keeps a stored message and logs the cleanup failure when staged files cannot be removed', async () => {
+  const f = await open()
+  const id = f.opened.root.id
+  const uploaded = await f.upload(id, tiny(0))
+  const ref = uploaded.data.ref!
+  const base = join(f.home, 'staged-uploads')
+  const [store] = await readdir(base)
+  const storeDirectory = join(base, store)
+  await chmod(storeDirectory, 0o500)
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+  f.opened.host.faux!.setResponses([fauxAssistantMessage('Seen.')])
+  const result = await f.submit(id, 'Look', [ref])
+  await chmod(storeDirectory, 0o700)
+  const calls = [...logged.mock.calls]
+  logged.mockRestore()
+  expect(result.status).toBe(202)
+  await f.opened.harness.waitForIdle(context)
+  expect(f.imagesIn((await f.inputs()).at(-1))).toEqual([tiny(0)])
+  expect(calls).toContainEqual(['Removing staged image upload failed:', expect.anything()])
+})
+
 it('stores a text-only message submitted without images', async () => {
   const f = await open()
   f.opened.host.faux!.setResponses([fauxAssistantMessage('Seen.')])
@@ -360,6 +381,8 @@ it('stores image-only and text-plus-image messages and keeps the blocks after re
   const after = (await reopened.inputs()).toSorted((a, b) => a.id - b.id)
   expect(reopened.imagesIn(after[0])).toEqual([tiny(0)])
   expect(reopened.imagesIn(after[1])).toEqual([tiny(1), tiny(2)])
+  // A reopened server clears the old staged folder and still accepts an upload.
+  expect(await reopened.uploadRef(id, tiny(3))).toEqual(expect.any(String))
 })
 
 const serializedBytes = (images: { data: string; mimeType: string }[]) =>

@@ -1,5 +1,6 @@
 /** The browser API: `/api/*` routes, the event stream, and the admission check of every request. */
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
@@ -166,7 +167,11 @@ export function createRoutes(
 ) {
   const harness = host.harness()
   const backend = runtime.backend()
-  const uploads = createUploads({ directory: join(host.home, 'staged-uploads'), ...options })
+  const staging = host.resource('web.staged-uploads', () => {
+    const root = join(host.home, 'staged-uploads')
+    return { root, cleanup: rm(root, { recursive: true, force: true }) }
+  })
+  const uploads = createUploads({ root: staging.root, cleanup: staging.cleanup, ...options })
   const extensions = runtime.extensions()
   const { access, events } = runtime
   const streams = new Set<() => Promise<void>>()
