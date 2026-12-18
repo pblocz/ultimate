@@ -4,7 +4,7 @@ title: Allow the Thread mode with a parked question
 status: To refine
 assignee: []
 created_date: '2026-12-18T12:50:07Z'
-updated_date: '2026-12-18T13:24:05Z'
+updated_date: '2026-12-18T13:24:13Z'
 labels: []
 dependencies: []
 ordinal: 196000
@@ -138,4 +138,6 @@ One independent review by `refinement-review` on Draft 1 before approval. Every 
 Documentation check: no lasting decision is missing. The fallback fork point goes in `extensions/threads/README.md` and the code comments (criterion 6). The composer mode error-clearing rule goes in `docs/extensions/renderers.md` and `web/src/sdk/types.ts` (criterion 7). `docs/architecture/conversations-and-branches.md` stays true: a thread keeps the history up to its fork point, has no worktree and no lifecycle of its own.
 
 Refinement in progress, #301331. Scope change (user, card 2973 in #301617; verified in #301617 entries 303772 and 303860): narrow ULT-162 to the Thread fork behavior only. The title changes to "Allow the Thread mode with a parked question"; the findings about the composer draft error and the failed Thread mode staying selected are removed, together with the composer send scope; web/src/app/composer.tsx and web/src/app/composer-modes.ts leave the scope. ULT-163 owns clearing the composer error across every mode. The fork decision remains the user's choice on card 2958: when there is no finished answer and a card is parked, fork at the newest complete message entry before the parked card.
+
+Refinement in progress, #301331. With the narrowing, the finding about a Normal send queuing as a steer while a card is parked also leaves ULT-162's description: it is composer send behavior, not the Thread fork, and the user was not sure what happened to that steering message (card 2967). The user's original words stay in the description. The composer error clearing is ULT-163.
 <!-- SECTION:NOTES:END -->
