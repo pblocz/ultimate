@@ -4,7 +4,7 @@ title: Discover extensions in subfolders
 status: To refine
 assignee: []
 created_date: '2026-12-17T23:10:26Z'
-updated_date: '2026-12-18T00:23:10Z'
+updated_date: '2026-12-18T00:23:12Z'
 labels:
   - extension
 dependencies: []
@@ -56,4 +56,19 @@ Refinement in progress, #287886.
 Decision (user's choice, option a, after the prior-art survey): One folder scan rule in lib/ is shared by the extension manager and the tools that resolve extension folders without a server: Vite name resolution, lint, pnpm deps and scripts/check-extension.ts. The manager stays the one runtime owner of the extension list, settings and watchers. docs/extensions/server.md and AGENTS.md change to state the shared scan rule and the manager's runtime ownership.
 
 Rejected: keeping server/extensions.ts as the only scanner with a committed index of extension folders, because every folder move would update the index and no checked tool keeps such an index.
+
+Refinement in progress, #287886.
+
+Refinement review report (independent refinement-review subagent). Five minor findings, two documentation gaps and three excess-detail findings; all resolved.
+- Criterion 11 names the statement each document holds and the old sentences that become false (places.md check-list path and discovery text, contracts.md import table and contract-shape text, server.md manager paragraph, extensions/README.md folder text, testing.md suite patterns, AGENTS.md owner line). Draft fix.
+- Criterion 10 adds the exclusions: grouped e2e tests stay out of the fast suite and the real-wait lint rule. Draft fix.
+- Criterion 9 names the folder-list function the script calls, so a fast test can prove the default list. Draft fix.
+- Criterion 3 keeps the manager harness and names the channel server.system().extensionDiagnostics, because the notice reaches the user only through the manager. Settled as a choice I made.
+- Criterion 8 points process.cwd at the temp root and covers extensions/ and .ultimate/extensions/; the Files line names both. Draft fix.
+- Documentation gap: the one-owner rule in docs/extensions/server.md and AGENTS.md. User chose the shared scan (option a); Files adds AGENTS.md and criterion 11 names the new wording. Resolved by user decision.
+- Documentation gap: the duplicate-name precedence rule. docs/extensions/places.md and criterion 11 now state it. Draft fix.
+- Duplicate order is defined as the plain string order of the path relative to extensions/; criterion 3 uses one top-level and one grouped folder. Draft fix.
+- Add and remove while running: criterion 6 covers a new grouped folder loading, a changed file reloading, a test file not reloading, disable by name, and a removed folder unloading. Draft fix.
+- A grouped test/ folder adds no dependency edge: criterion 7 covers it. Draft fix.
+- Removed the implementation sentence from the Approach, the per-file duties from Files, and the Choices that repeated the Approach or Non-goals. Draft fix.
 <!-- SECTION:NOTES:END -->
