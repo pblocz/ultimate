@@ -8,6 +8,14 @@ Start the note with `Refinement in progress, #<conversation>`. Record the decisi
 
 Do not change the plan, criteria, status, dependencies, or milestone before task approval. A `Change` answer can settle a decision and get a progress note. It does not approve the task.
 
+## Before the approval summary: save the draft note
+
+Use the same notes-only edit to save the full plan, criteria, and **Refinement review** report. Keep inline diagrams beside what they explain. Refer to images shown during refinement. Attach approved images only after approval.
+
+Give the note a unique draft label, such as `Draft 1 (unapproved), #<conversation>`. Draft notes do not approve scope or change any approved field. For a new version after **Change**, append a complete draft with a new label. Keep earlier drafts as history. Use the label of the current draft in the summary and approval card.
+
+If the draft write reports an error, follow the failed-write procedure for progress notes. Send the summary and approval card only when the user can read the draft in Notes.
+
 ## After approval: edit the current task
 
 Write with the `backlog` tool, not with the CLI, so that the extension commits the ledger. One `edit` carries the whole result:
@@ -18,9 +26,9 @@ Write with the `backlog` tool, not with the CLI, so that the extension commits t
 - For **Approve and implement here**, give no `status` in this edit. After the edit, call the `backlog` tool with `action: 'implement'` and the task ID. That action moves the task to `In progress` and sets the branch kind of this conversation to `implementation`. The task is then ready for `coding-execution` in this branch.
 - For **Approve and request implementation**, this edit carries `status: 'To implement'`. After the edit, choose the implementation branch's folder from the task's Files list and the project's instructions: the folder whose repository holds the files the task changes, or the folder that contains them when the work spans repositories. When the `branch` tool is offered, start the implementation branch with it: pass the chosen folder as `path`, the prompt `Start work on ledger task ULT-n.` and `settings: {task: 'ULT-n'}`. Report the new branch and conclude. When the `branch` tool is not offered or the call fails, conclude with a message to your starter that asks it to start the implementation branch with the `branch` tool, `settings: {task: 'ULT-n'}` and the chosen folder, and names the task ID. Do not retry the call.
 - `notes`, always, in one text:
-  - `Approved by the user on <date> in #<conversation>.`
+  - `Approved by the user on <date> in #<conversation>.` Name the exact draft label from the card. The approved plan and criteria are the task fields, not the draft notes.
   - each approach that the user did not choose, as `Rejected: <approach>: <reason>.`, so that no later conversation proposes it again.
-  - the **Refinement review** report shown with the approved draft. Keep the finding, its result, and the reason or user decision. Keep the reference to the revised criterion or plan line. Do not copy the criteria or the full review into the notes.
+  - the outcome of the **Refinement review** for that draft. Keep each finding, its result, the reason or user decision, and the reference to the revised criterion or plan line. Leave the full criteria and review in the draft note.
 - `milestone`: only when the user approved a milestone change.
 - `deps`: only when the user approved a dependency change. `deps` replaces the whole list. Read the task again just before the edit, and give the full revised list: the recorded dependencies, plus each approved addition, minus each approved removal.
 
