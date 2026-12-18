@@ -4,7 +4,7 @@ title: Upload each image separately and fit model requests to model image limits
 status: In progress
 assignee: []
 created_date: '2026-12-18T14:35:54Z'
-updated_date: '2026-12-18T21:46:17Z'
+updated_date: '2026-12-18T21:58:43Z'
 labels: []
 dependencies: []
 ordinal: 199000
@@ -394,6 +394,15 @@ Review follow-up, #311117, range b36897ff0a1a0e83c9e21366721c0c7fb7d92a78..45bb4
 
 Review follow-up, #311117, range 45bb4c3be9439b39363ba7c9bce513fb76f94468..1f387a41535cf55a5726ef4d1582b91b03d0e462: APPROVED
 - No blocking or new findings.
+
+Landing check follow-up (tip 637c3cab030e4f0ba38050f5170ee973513e72a9):
+The lander full run failed `test/agent-core.test.ts` because the installed extension list now includes `image-budget` from `server/harness.ts`. Commit 637c3cab0 updates the expected list in `test/agent-core.test.ts:166`. No production source changed after 1f387a415; the evidence commands above remain valid for that unchanged source.
+- `pnpm exec vp check test/agent-core.test.ts`: pass, no lint/type/format errors.
+- `pnpm test --run test/agent-core.test.ts`: 5 passed, including `loads only the retained services and neutral definitions, without coding module fallbacks`.
+- Criterion 20 review range now ends at submitted tip 637c3cab0 with the APPROVED follow-up below.
+
+Review follow-up, #311117, range 1f387a41535cf55a5726ef4d1582b91b03d0e462..637c3cab030e4f0ba38050f5170ee973513e72a9: APPROVED
+- No blocking or new findings. The updated test expects `image-budget`, which `server/harness.ts` installs; changed test serves the task.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
