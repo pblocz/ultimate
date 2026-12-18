@@ -4,7 +4,7 @@ title: A failed composer send leaves its error in the draft in every mode
 status: To refine
 assignee: []
 created_date: '2026-12-18T12:52:40Z'
-updated_date: '2026-12-18T13:21:00Z'
+updated_date: '2026-12-18T13:21:40Z'
 labels:
   - ui
 dependencies: []
@@ -179,4 +179,6 @@ Independent review of Draft 1 by `refinement-review` (subagent). Findings and re
 - Self-review prose restated criteria: removed from the plan; this report holds the review result.
 
 Documentation check: the lasting decision is the composer error lifetime. Its documents are `web/src/sdk/types.ts` and `docs/extensions/renderers.md`; both are in the Files list and covered by criterion 4. No architecture pattern, extension point, or settings key changes.
+
+Refinement in progress, #301617. Sent the user's decision to narrow ULT-162 to its refinement branch #301331 (message 2976), so that branch updates its own title, findings and scope. This replaces the earlier note that said the ULT-162 edit would be written after ULT-163 approval.
 <!-- SECTION:NOTES:END -->
