@@ -159,7 +159,8 @@ export async function prepareHarness(options: HostOptions) {
   const reportSettings = (message: string) => options.report?.({ level: 'warning', message })
   const retention = await readTraceRetention({
     userHome,
-    projectSettings: () => projectSettings(projectRoot, userHome, reportSettings, projectAccess),
+    // Extension discovery reports a malformed project settings file; reporting it again here would duplicate it.
+    projectSettings: () => projectSettings(projectRoot, userHome, undefined, projectAccess),
     notice: reportSettings,
     resource: <T>(key: string, create: () => T): T => {
       if (!settingsResources.has(key)) settingsResources.set(key, create())

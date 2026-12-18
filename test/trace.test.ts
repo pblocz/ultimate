@@ -147,6 +147,31 @@ async function traceSettingsHarness(options: {
   })
   return { prepared, projectRoot, userHome, writeSettings }
 }
+
+/** Open `trace`, record `names`, close, reopen and return the row names kept. */
+function reopenNames(trace: ReturnType<typeof callTrace>, names: string[]) {
+  trace.open()
+  for (const name of names) trace.run(call(name), () => name)
+  trace.close()
+  trace.open()
+  const kept = trace.reader.query().map((row) => row.name)
+  trace.close()
+  return kept
+}
+
+/** Open `trace`, record an 8-day-old row and a recent row, close, reopen and return the row names kept. */
+function reopenWithOldRow(trace: ReturnType<typeof callTrace>) {
+  trace.open()
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(performance.now() - 8 * 864e5)
+  trace.run(call('old'), () => 0)
+  clock.mockRestore()
+  trace.run(call('recent'), () => 1)
+  trace.close()
+  trace.open()
+  const kept = trace.reader.query().map((row) => row.name)
+  trace.close()
+  return kept
+}
 /** Names of a tree, nested like it. */
 const shape = (nodes: CallTree[]): unknown[] =>
   nodes.map((node) => (node.children.length ? [node.name, shape(node.children)] : node.name))
@@ -684,9 +709,9 @@ it('applies a valid traceRetention in the trusted project settings over the user
   trace.close()
 })
 
-it('rejects an invalid traceRetention in its layer with one notice and applies the other layer or defaults', async () => {
+it('rejects an invalid traceRetention in the project layer with one notice and applies the user value', async () => {
   const notices: Notice[] = []
-  const project = await traceSettingsHarness({
+  const harness = await traceSettingsHarness({
     user: { traceRetention: { rows: 3 } },
     project: { traceRetention: { rows: 0 } },
     trusted: true,
@@ -699,49 +724,32 @@ it('rejects an invalid traceRetention in its layer with one notice and applies t
         'Invalid traceRetention {"rows":0} in project settings: rows must be a positive safe integer; ignoring it',
     },
   ])
-  const kept = project.prepared.callTrace
-  kept.open()
-  for (const name of ['one', 'two', 'three', 'four']) kept.run(call(name), () => name)
-  kept.close()
-  kept.open()
-  expect(kept.reader.query().map((row) => row.name)).toEqual(['two', 'three', 'four'])
-  kept.close()
+  expect(reopenNames(harness.prepared.callTrace, ['one', 'two', 'three', 'four'])).toEqual([
+    'two',
+    'three',
+    'four',
+  ])
+})
 
-  const userNotices: Notice[] = []
-  const user = await traceSettingsHarness({
+it('rejects an invalid traceRetention in the user layer with one notice and keeps the default limits', async () => {
+  const notices: Notice[] = []
+  const harness = await traceSettingsHarness({
     user: { traceRetention: 'many' },
-    report: (notice) => userNotices.push(notice),
+    report: (notice) => notices.push(notice),
   })
-  expect(userNotices).toEqual([
+  expect(notices).toEqual([
     {
       level: 'warning',
       message:
         'Invalid traceRetention "many" in user settings: expected an object with optional rows and days; ignoring it',
     },
   ])
-  const defaults = user.prepared.callTrace
-  defaults.open()
-  const clock = vi.spyOn(performance, 'now').mockReturnValue(performance.now() - 8 * 864e5)
-  defaults.run(call('old'), () => 0)
-  clock.mockRestore()
-  defaults.run(call('recent'), () => 1)
-  defaults.close()
-  defaults.open()
-  expect(defaults.reader.query().map((row) => row.name)).toEqual(['recent'])
-  defaults.close()
+  expect(reopenWithOldRow(harness.prepared.callTrace)).toEqual(['recent'])
+})
 
-  // Without a report callback, a rejected value reports nowhere, applies the defaults, and breaks nothing.
-  const silent = await traceSettingsHarness({ user: { traceRetention: { rows: 0 } } })
-  const silentTrace = silent.prepared.callTrace
-  silentTrace.open()
-  const silentClock = vi.spyOn(performance, 'now').mockReturnValue(performance.now() - 8 * 864e5)
-  silentTrace.run(call('old'), () => 0)
-  silentClock.mockRestore()
-  silentTrace.run(call('recent'), () => 1)
-  silentTrace.close()
-  silentTrace.open()
-  expect(silentTrace.reader.query().map((row) => row.name)).toEqual(['recent'])
-  silentTrace.close()
+it('applies the traceRetention defaults without failing when no report callback is set', async () => {
+  const harness = await traceSettingsHarness({ user: { traceRetention: { rows: 0 } } })
+  expect(reopenWithOldRow(harness.prepared.callTrace)).toEqual(['recent'])
 })
 
 it('keeps the default traceRetention value for a missing setting or field', async () => {
