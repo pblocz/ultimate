@@ -157,7 +157,10 @@ const parseTraceRetention: SettingParse<TraceRetentionSetting> = (raw) => {
   }
 }
 
-type TraceRetentionHost = Pick<ExtensionHost, 'userHome' | 'projectSettings' | 'notice' | 'resource'>
+type TraceRetentionHost = Pick<
+  ExtensionHost,
+  'userHome' | 'projectSettings' | 'notice' | 'resource'
+>
 
 /**
  * Read `traceRetention` from the trusted project's `.ultimate/settings.json` over `~/.ultimate/settings.json`.
