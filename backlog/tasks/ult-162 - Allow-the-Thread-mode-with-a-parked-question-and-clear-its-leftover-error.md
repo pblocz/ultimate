@@ -4,7 +4,7 @@ title: Allow the Thread mode with a parked question and clear its leftover error
 status: To refine
 assignee: []
 created_date: '2026-12-18T12:50:07Z'
-updated_date: '2026-12-18T13:18:47Z'
+updated_date: '2026-12-18T13:18:52Z'
 labels: []
 dependencies: []
 ordinal: 196000
@@ -52,4 +52,6 @@ Refinement in progress, #301331. Refinement review findings and results (one ind
 - Gaps, minor: the source-unchanged criterion could pass before the change without a thread starting. Result: the source-unchanged checks are in criterion 1 with the thread start; the separate criterion is removed.
 - Too much: criteria 1 to 4 start the harness once each. Result: no change. extensionHarness opens the durable runtime and extension manager without a Vite server or web bundle, so it is not the one full server start per suite that docs/testing.md limits; the existing threads.test.ts opens a fixture per test and the new tests follow it.
 - Too much: the refusal-text bullet repeated criterion 4. Result: the bullet is removed; criterion 3 covers the refusal.
+
+Correction to the previous note: in the general-rule finding, while a card is parked the newest complete message is the message before the card.
 <!-- SECTION:NOTES:END -->
