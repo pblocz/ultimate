@@ -6,7 +6,7 @@ title: >-
 status: In progress
 assignee: []
 created_date: '2026-12-17T23:44:03Z'
-updated_date: '2026-12-18T02:15:04Z'
+updated_date: '2026-12-18T02:31:31Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -252,6 +252,13 @@ Scope approval (user, message 2898, 2026-12-18): added tsconfig.web.json to the 
 Formatting commit 377dce9f6: pnpm exec vp fmt on the 9 files pnpm check reported unformatted; no behavior change. pnpm check now passes (format, lint, types, deps, Pi couplings). Mutation rerun after formatting: web/src/app/input-strip.tsx 135 killed, web/src/app/reveal.ts 19 killed, 0 survived, 0 no coverage.
 
 Review follow-up, #297425, range b44574e94acb78a12a2e81f0976fed1a5c60d9c3..377dce9f6a5e61186f8731ddcc4e376135992cfe: APPROVED (whole reviewed range bb27c7705..377dce9f6). Formatting only; no new findings; P3-1, P3-2, P3-4 fixed; P3-5 closed by notes; P3-3 and N1 accepted as non-blocking.
+
+Lander test failure fixed in 12e711d68: the full fast-suite check exposed two stale fixtures for the contract change:
+- extensions/sidebar/test/web/composed.test.ts @/sdk mock now includes InputSummary, so workspaces/web.tsx loads.
+- test/agent-core-fixture.ts copies lib/plain.ts (foundation.lib), so messages loads in the agent-core fixture.
+pnpm test --run extensions/sidebar/test/web/composed.test.ts test/agent-core.test.ts: 11 tests pass (6 + 5); vp check --no-fmt on both files passes.
+
+Review follow-up, #297425, range 377dce9f6a5e61186f8731ddcc4e376135992cfe..12e711d687a4ffbd650f86bf3301f84f8fc98057: APPROVED (whole reviewed range bb27c7705..12e711d68). Fixture changes correct and complete; no new findings; earlier P3 statuses unchanged.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
