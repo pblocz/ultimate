@@ -4,7 +4,7 @@ title: Add settings for call trace retention rows and days
 status: In progress
 assignee: []
 created_date: '2026-12-17T23:41:10Z'
-updated_date: '2026-12-18T00:12:07Z'
+updated_date: '2026-12-18T00:13:18Z'
 labels:
   - settings
   - trace
@@ -154,6 +154,12 @@ Decisions: none
 
 Review follow-up, #292245, range 6f3d3c248bac659a21e3f688f32e5f9547602018..8b9d920e3bbfdd4b269452e4ed98e4ad458d52be: APPROVED
 - Earlier P2 fixed; P3 split test fixed; P3 duplicate notice fixed. No new findings. Whole covered range f5be270792f9f95728c7814fb5416cdd91c3f093..8b9d920e3bbfdd4b269452e4ed98e4ad458d52be.
+Decisions: none
+
+Landing check follow-up: `pnpm check` failed on formatting in server/trace.ts after submit of 8b9d920e3. Wrapped the TraceRetentionHost type alias (formatting only) in commit e2e5e90d8. `pnpm exec vp fmt --check server/trace.ts` passed; `vp check --no-fmt` passed; `pnpm test --run test/trace.test.ts` passed 26 tests; mutation on updated ranges `server/harness.ts:18-19,server/harness.ts:156-169,server/harness.ts:172-172,server/trace.ts:19-21,server/trace.ts:128-180,server/trace.ts:182-182` killed 76 of 77 mutants (same equivalent survivor at server/harness.ts:166:11; harness.ts unchanged from the hand-run proof in 8b9d920e3).
+
+Review follow-up, #292245, range 8b9d920e3bbfdd4b269452e4ed98e4ad458d52be..e2e5e90d82f334a572df4e00e0438111e711bbe0: APPROVED
+- Formatting only; earlier P2 and P3 fixes stay fixed. No new findings. Whole covered range f5be270792f9f95728c7814fb5416cdd91c3f093..e2e5e90d82f334a572df4e00e0438111e711bbe0.
 Decisions: none
 <!-- SECTION:NOTES:END -->
 
