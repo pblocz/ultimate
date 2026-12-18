@@ -3,10 +3,10 @@ id: ULT-158
 title: >-
   Move the pinned input strip into the transcript core and follow the turn you
   read
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-17T23:44:03Z'
-updated_date: '2026-12-18T00:29:16Z'
+updated_date: '2026-12-18T00:29:48Z'
 labels: []
 milestone: m-6
 dependencies: []
