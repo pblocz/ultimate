@@ -4,7 +4,7 @@ title: Define the levels of work items and use them in refinement
 status: To refine
 assignee: []
 created_date: '2026-12-18T01:35:46Z'
-updated_date: '2026-12-18T12:03:16Z'
+updated_date: '2026-12-18T12:12:26Z'
 labels:
   - ledger
   - skills
@@ -74,4 +74,6 @@ Refinement review (#refinement-review subagent) resolved as draft fixes:
 - Epic plan review, request folder, epic's own milestone and dependencies, a child that shows signals, the child's words, and the approval covering parent and dependency changes: settled as choices in the draft.
 - Too much detail: step numbers and the file name removed from the criteria checks.
 - Where the levels rule lives: no change. The skill holds the procedure and the extension README holds what the extension does (self-docs); `/workspace/AGENTS.md` ("A parent that groups work has type epic") stays true.
+
+Refinement in progress, #299524 (thread of #296700). The investigation is in `backlog/docs/investigations/doc-3 - Levels-of-work-items-and-refinement-investigation.md` (doc-3, commit 284b89929): the project's past refinement research, the ledger data on task size and epics, and the outside sources with their links. It holds no decision.
 <!-- SECTION:NOTES:END -->
