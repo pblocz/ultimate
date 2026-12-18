@@ -4,7 +4,7 @@ title: Make a refinement approval quick to check at a glance
 status: In progress
 assignee: []
 created_date: '2026-12-18T01:48:17Z'
-updated_date: '2026-12-18T12:08:25Z'
+updated_date: '2026-12-18T12:10:57Z'
 labels:
   - ledger
   - skills
@@ -337,4 +337,8 @@ Rejected: Mark the draft on the Backlog board. The user chose a marker on the dr
 - Ownership, findings, and navigation: Fixed. The Approach names ownership and dependencies. The reviewer uses the existing Gaps category and the project design documents. The card identifies the task and draft. If the draft note is not available, the skill uses the existing failed-write procedure. The path without a user to approve stays unchanged.
 - Excess detail: Fixed. No committed evaluation fixture, fixed word count, or additional workflow machinery. The bounded paired comparison checks the wording separately from the acceptance evidence.
 - Follow-up review: Check the visual rule in the summary step. Keep an inline diagram by its explanation. For an image, name it there and use the existing image or link path. The paired comparison shows model output and the order it states. It does not prove a ledger write. The README covers the new behavior. No finding remains open.
+
+Implementation in #296970: Updated the four approved Markdown files. Direct inspection of the worktree matched the nine checks. Step 7 of `extensions/backlog/skills/refine-task/SKILL.md` now requires a successful Notes write before the summary and short card, separate summary content, ownership and dependency detail, fast and end-to-end test detail, useful visuals, and a new label after Change. `references/ledger-write.md` specifies the complete notes-only write with visuals and review, the failed-write check, and the note that identifies the approved version. `agents/refinement-review.md` adds explicit ownership and dependency checks to the existing Gaps category. `extensions/backlog/README.md` describes the sequence, how to identify each draft, and the reviewer checks.
+
+Regression: `pnpm test --run extensions/backlog/test/audit.test.ts -t 'the refinement review definition'` passed both selected tests on the base and after the edits. This preserves the four review finding types and the Files-list rule. `git diff --check` passed. The model comparison is in progress. No scope drift.
 <!-- SECTION:NOTES:END -->
