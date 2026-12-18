@@ -4,7 +4,7 @@ title: Define the levels of work items and use them in refinement
 status: To refine
 assignee: []
 created_date: '2026-12-18T01:35:46Z'
-updated_date: '2026-12-18T12:19:46Z'
+updated_date: '2026-12-18T12:23:57Z'
 labels:
   - ledger
   - skills
@@ -205,4 +205,6 @@ Independent `refinement-review` agent on Draft 1, and the changes since:
 - After Draft 1 (user, card 2921): ULT-161's draft note, summary and card procedure added to the epic approval (criterion 8); `skill-creator` practices added (Choices, criteria 12 and 13); Approach points to doc-3.
 - Final criteria check: every criterion is provable before submission; no post-landing check. Decision 2 is in criteria 8 and 9; decisions 3 and 5 in criteria 6 and 13; decisions 4 and 8 in criteria 3 to 5; decisions 6 and 7 are non-goals.
 - Documentation check: criteria 1 to 11 put the levels, the signals and the epic flow in the skill, the ledger skill and the README.
+
+Refinement in progress, #296700. User direction (card 2925): the `refine-task` skill must work for any project. Do not overfit it to Ultimate. "Owner folder" is not a term that other projects use; use a generic term such as scope or module, or give options. List the other points of the draft that fit only this project. [user] Draft 2 is not approved; a Draft 3 follows.
 <!-- SECTION:NOTES:END -->
