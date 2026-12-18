@@ -4,7 +4,7 @@ title: Define the levels of work items and use them in refinement
 status: In progress
 assignee: []
 created_date: '2026-12-18T01:35:46Z'
-updated_date: '2026-12-18T13:11:02Z'
+updated_date: '2026-12-18T13:13:35Z'
 labels:
   - ledger
   - skills
@@ -839,4 +839,9 @@ Sample ideas (real code in this repository):
 3. (change) "When a branch lands, play a short sound in the browser. Also record each landing in its ledger task as a comment with the commit link." Two concerns: a browser cue in `extensions/workspaces` (and `web/`), a ledger record in `extensions/backlog`.
 Scripted answers: pick the recommended option on every card; on a split question, agree to the split; on the first open question, answer "The user wants this for their own use; do what the idea says."
 Assertions: case 1, both runs: no size or split question. Case 2, both runs: no split question; changed run: Choices I made names the signal and why the work stays one task. Case 3, changed run: exactly one split question with the proposed children (title, one-line outcome, order) and an epic approval card with Approve epic, Approve and refine the first child here, Approve and request refinement of the first child, Change; base run: no epic approval card.
+
+Implementation, #296700. Trial round 1 results (criterion 18):
+- Case 1 changed (#302407): 2 cards (a scope choice, the approval), 0 about size or a split; size check stated "one module, one concern, no signal". PASS. Case 1 base (#302430): 2 cards, 0 about size. PASS (regression).
+- Case 2 changed (#302453): 1 card (the approval), 0 about size or a split; Choices I made: "One task, not a split. A rename has no valid cut", and the size check named the signal (three modules). PASS. Case 2 base (#302476): 2 cards, 0 about size. Its no-split assertion PASS, but the run read the worktree `AGENTS.md`, which already holds the new size-check line, so its size reasoning came from that line. The base run is repeated on a clean copy of the base revision (`/tmp/ult160-base-repo`, `git archive 243862566~1`).
+- Case 3 changed (#302499): 2 cards, 0 about a split. FAIL of the assertion, but the skill behaved correctly: the sample idea was wrong. The `sounds` extension already plays a Landed sound, so only one concern needed code and no valid cut existed. The sample idea is replaced, before its run, by: "When the process tool gets an id of a process that another conversation started, reject the call with a clear error instead of acting on it. Also show the number of running processes of each branch in its sidebar row." Two concerns that need code: a safety check in `extensions/processes` (open idea ULT-125) and a count in the branch row (`extensions/lineage` sidebar and `extensions/processes`). Both runs of case 3 are repeated with this idea; the base run uses the clean base copy.
 <!-- SECTION:NOTES:END -->
