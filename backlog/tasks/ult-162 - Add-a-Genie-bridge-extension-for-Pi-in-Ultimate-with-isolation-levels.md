@@ -4,7 +4,7 @@ title: Add a Genie bridge extension for Pi in Ultimate, with isolation levels
 status: To refine
 assignee: []
 created_date: '2026-12-18T00:52:31Z'
-updated_date: '2026-12-18T14:51:05Z'
+updated_date: '2026-12-18T15:16:44Z'
 labels: []
 dependencies: []
 references:
@@ -78,6 +78,33 @@ This is the same design as the `agent` level. The other levels also leave the wo
 - Follow Omnigent's design: a private `GENIE_HOME` for each bridge process, with the level's settings in its `config.toml`, and links to the user's sign-in and skills.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Each level starts `genie app-server --stdio` with no other argument, in its own private `GENIE_HOME`. Its `config.toml` keeps each key of `~/.genie/config.toml` and adds the level's keys, which the README lists. Check: a fast test with a temporary `~/.genie/config.toml`: for each level, the launch arguments, the child's `GENIE_HOME` and the written `config.toml`.
+- [ ] #2 `proxy` sends Pi's prompt as `baseInstructions`, Pi's tools, `read-only`, the private folder and no MCP servers, and its home has no skills link. Check: a fast test asserts these fields in `thread/start`, `turn/start` and `thread/resume`, and the absence of the link.
+- [ ] #3 `assisted` sends Pi's prompt as `baseInstructions`, Pi's tools, `read-only` and the private folder, with Genie's MCP servers on. Check: a fast test asserts these fields in `thread/start`, `turn/start` and `thread/resume`, and that an MCP server start does not close the app-server.
+- [ ] #4 `augmented` sends no `baseInstructions`, Pi's prompt as `developerInstructions`, Pi's tools, no `environments` field, `danger-full-access`, `never` and the conversation's folder. Check: a fast test asserts these fields in `thread/start`, `turn/start` and `thread/resume`.
+- [ ] #5 `agent` sends no `baseInstructions`, no `developerInstructions`, no Pi tools, no `environments` field, `danger-full-access`, `never` and the conversation's folder. Check: a fast test asserts these fields in `thread/start`, `turn/start` and `thread/resume`.
+- [ ] #6 No level sends a `model` field, and each level sends Pi's thinking level as `effort` from Genie's listed efforts. Check: a fast test asserts `turn/start` for a request with a thinking level and one with thinking off.
+- [ ] #7 At `proxy`, a Genie command item stops the turn. At `assisted`, an MCP tool item does not stop the turn and a command item does. Check: a fast test for each level with the fake client.
+- [ ] #8 At `augmented` and `agent`, Genie's command, file and MCP items, an MCP server start, and a thread that the bridge did not start do not stop the turn or close the app-server. A Pi tool call from that other thread gets an error result. The turn ends with Genie's final message. Check: a fast test with the fake client sends these items, an MCP start, a sub-agent thread's notifications and its Pi tool call; the turn ends with `stopReason` `stop` and the final text.
+- [ ] #9 At every level, the bridge declines an MCP elicitation, and the level's settings turn off `request_user_input`. Check: a fast test asserts the answer to an elicitation request and the setting in the written `config.toml` or the thread `config`.
+- [ ] #10 A request in one conversation does not stop the waiting turn of another conversation. Check: a fast test like the ULT-149 test for its criterion 2: no `turn/interrupt` for conversation A, and A's next request answers its tool call on the same thread.
+- [ ] #11 In Ultimate, a conversation's thread folder at `augmented` and `agent` is its own folder, and the project folder when it has none. Check: a fast test with a fake host and two conversations with different folders plus one with no folder: `thread/start` `cwd` equals each expected folder.
+- [ ] #12 In plain Pi, the thread folder at `augmented` and `agent` is the session folder. Check: a fast test loads the package with a fake Pi context whose `cwd` is a temporary folder: `thread/start` `cwd` equals it.
+- [ ] #13 The provider `pi-genie` lists the four models as available and stays registered after a reload of the extension. Check: a fast test with a fake host loads the wrapper twice and closes the first facet: `pi-genie` is still registered with four models whose auth check passes; after the second close it is unregistered.
+- [ ] #14 With no `genie` on `PATH`, the load shows one notice that names the cause, and Ultimate offers no `pi-genie` model. Check: a fast test with a fake host and a `PATH` with no `genie`.
+- [ ] #15 In plain Pi, the package lists the four models and answers a turn. Check: `pi -e data/shared/extensions/pi-genie-bridge/package --list-models pi-genie` lists four models, and `pi -e <same> --model pi-genie/augmented -p "<prompt that runs bash>"` answers with the command output.
+- [ ] #16 On the scratch instance, `proxy` runs Pi's tools with Pi's prompt only. Check: a conversation on `pi-genie/proxy` runs a `bash` command and shows its output in the tool card. The Genie session file has Pi's prompt as `base_instructions`, no skills message, and only Pi's tools in the tools that Genie offers.
+- [ ] #17 On the scratch instance, `assisted` uses a Genie One MCP tool. Check: a conversation on `pi-genie/assisted` answers a question about the test workspace with a Genie One MCP tool, and the Genie session file shows the MCP tool call with no error.
+- [ ] #18 On the scratch instance, `augmented` uses Pi's tools and Genie's own tools in one conversation. Check: a conversation on `pi-genie/augmented` runs Pi's `bash` (a tool card shows) and Genie's own command tool. The Genie session file has Genie's own `base_instructions`, Pi's prompt as a developer message, and the Pi tool as a top-level call, not inside `exec`.
+- [ ] #19 On the scratch instance, an `agent` subagent runs a Databricks task in its worktree. Check: in a scratch project that is a git repository, a subagent with `model: pi-genie/agent` and `isolate: worktree` runs a query on the test workspace and writes a file. Its answer gives the query result, the file is in its worktree, and the Genie session file's `cwd` is the worktree.
+- [ ] #20 On the scratch instance, the context window of each `pi-genie` model equals the window that Genie uses. Check: `GET /api/models` gives each model's `contextWindow`; a Genie session file of the live checks gives `model_context_window` in its token usage, and the two values are equal.
+- [ ] #21 The README explains the setup, the level table and each level's keys, the origin of the copy and its changes from 1.1.0, and the Genie version of the live checks. It states that the bridge sets no Genie model, provider, workspace or credential (Omnigent PR #6109), and that `proxy` and `assisted` use Genie only as a model channel. Its limits are: Mac only, Genie's own tool calls not shown as tool cards, a new thread after a reload or a restart when a turn waits at a tool call, and Pi's prompt not sent at `agent`. Check: read `data/shared/extensions/pi-genie-bridge/README.md`; it has each of these.
+- [ ] #22 `docs/skills-and-extensions.md` says that `pi-genie-bridge` works only on a local run. Check: read the "User" line of "Where to put an extension".
+- [ ] #23 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -85,6 +112,98 @@ This is the same design as the `agent` level. The other levels also leave the wo
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+Ultimate has no way to run a conversation or a subagent on Genie Code CLI (`genie`), the Databricks coding agent. The Codex bridge (ULT-149) runs `codex app-server` with a fixed policy: Pi's prompt replaces Codex's instructions, and only Pi's tools run. Genie speaks the same app-server protocol, but it rejects the bridge's launch flags (`-c`, `--disable`) and its Codex version check, and the fixed policy cannot give Genie its own instructions and tools.
+
+**Why:** the user asks for a Pi Genie bridge like `pi-codex-bridge`, "but with more flexibility": a choice from Genie as a model only to the whole Genie agent with all its context and tools. The first use is a model family for Databricks work, whose subagents run their tasks on Genie. Success: a subagent on `pi-genie/agent` runs a Databricks task with Genie's own tools and returns the result, and a conversation on `pi-genie/augmented` has Genie's tools and Pi's tools together.
+
+### Outcome
+
+On the Mac, Ultimate and plain Pi list four `pi-genie` models, one for each isolation level, and run conversations on them through `genie app-server` with the user's Genie sign-in.
+
+### Approach
+
+A new user extension `data/shared/extensions/pi-genie-bridge/` in `ulti-agent` has the same split as the Codex bridge:
+
+- `package/` is a Pi extension (`export default function (pi)`), so `pi -e` loads it in plain Pi. It starts from a copy of the source of `@vanillagreen/pi-codex-bridge` 1.1.0 (MIT, license kept). Upstream retired that package on 2026-11-29 (kendex #7323), so the copy is ours. The copy keeps three behaviors of the ULT-149 patch: no login file check, only the same conversation stops a waiting turn, and the private thread folder. It replaces the fixed policy with one policy for each level. The folder can move to its own repository later.
+- `server.ts` is the Ultimate wrapper for Pi Durable, as in `pi-codex-bridge/server.ts`. It also gives the bridge each conversation's folder: a hook before each model request maps the Pi session ID to its conversation, and the host lists the conversation's folder. In plain Pi, the folder is the session folder.
+
+One provider, `pi-genie`, has one model for each level. Each level has its own private `GENIE_HOME` and its own `genie app-server`, because Genie takes its launch settings only from `config.toml`. Each start writes the level's `config.toml`: a copy of the user's `~/.genie/config.toml` (the sign-in and the user's own settings), with the level's settings added. The bridge sets no Genie model, provider, workspace or credential: Omnigent's Genie harness (PR #6109) says the Genie team asks clients to leave them alone. Pi's thinking level goes to Genie as the turn's `effort`, from the efforts that Genie lists.
+
+| Model | Genie's instructions | Pi's prompt | Pi's tools | Genie's own tools | Folder | Sandbox, approvals |
+|---|---|---|---|---|---|---|
+| `pi-genie/proxy` | replaced | `baseInstructions` | yes | none; no MCP servers, no skills | private | `read-only`; requests declined |
+| `pi-genie/assisted` | replaced | `baseInstructions` | yes | Genie's MCP servers (Genie One) and skills; no shell, patch or sub-agents | private | `read-only`; requests declined |
+| `pi-genie/augmented` | kept | `developerInstructions` | yes, as top-level tools | all, sub-agents included | the conversation's folder | `danger-full-access`, `never` |
+| `pi-genie/agent` | kept | not sent | no | all, sub-agents included | the conversation's folder | `danger-full-access`, `never` |
+
+At `agent`, Genie gets only the conversation's messages. The instructions of a subagent definition are part of Pi's prompt, so they do not reach Genie: put what Genie must know in the task.
+
+```mermaid
+flowchart LR
+  U["Ultimate: server.ts"] --> P["package/: pi-genie provider"]
+  Pi["plain Pi: pi -e"] --> P
+  P --> L1["proxy: GENIE_HOME 1"]
+  P --> L2["assisted: GENIE_HOME 2"]
+  P --> L3["augmented: GENIE_HOME 3"]
+  P --> L4["agent: GENIE_HOME 4"]
+  L1 & L2 & L3 & L4 --> G["genie app-server --stdio"]
+```
+
+Read the investigation of 2026-12-18 in the task notes before you start. It found Genie behaviors that break the copied settings.
+
+### Scope
+
+**Size:** one branch, in the parent repository `ulti-agent`, not in `src/`. Start the implementation branch in the `ulti-agent` folder.
+
+**Non-goals:**
+- Do not show Genie's approval requests as question cards. `augmented` and `agent` run with full access and no approvals. A later task can add approval cards, as Omnigent shows them.
+- Do not show Genie's own tool calls as Ultimate tool cards. They stay in Genie's session file, as the Claude bridge does with the MCP tools that Claude Code runs itself.
+- Do not set Genie's model, provider, workspace or credential.
+- Do not install Genie. The user installs it in `~/.genie` and signs in; the bridge uses `genie` from `PATH`.
+- Do not support the container. It has no Genie and no Genie sign-in.
+- Do not pin a Genie version. The README names the version that the live checks used.
+- Do not remove a tool at `augmented` that does the same as a Pi tool, such as Genie's `exec_command` next to Pi's `bash`.
+- Do not keep a Genie turn alive across a reload of the extension or a restart of the host. A conversation that stopped at a tool call then starts a new thread with the history as text, as the Codex bridge does.
+- Do not create the Databricks model family or a subagent definition. The user adds the family in Settings with the model `pi-genie/agent`.
+- Do not change `pi-codex-bridge`, and do not move it to the copy.
+
+**Files** (repository `ulti-agent`):
+- `data/shared/extensions/pi-genie-bridge/`: the Pi extension in `package/`, the Ultimate wrapper, the README and the tests.
+- `docs/skills-and-extensions.md`: the "User" line of "Where to put an extension" says that `pi-genie-bridge` works only on a local run.
+- `local.sh`: the install step of `pi-genie-bridge`, only if the extension needs a runtime package, such as a TOML parser for the merge of `config.toml`.
+
+**Related tasks:**
+- ULT-149 "Add a Codex bridge extension for Pi in Ultimate": the source of the copied bridge, its patch changes and its wrapper. Its code is on `main` of `ulti-agent`.
+
+### Decisions
+
+1. Build all four levels: `proxy`, `assisted`, `augmented`, `agent`. Rejected: only `augmented` and `agent`, and the three levels without `proxy`. [user]
+2. Copy the retired bridge source into the new extension in the shared folder, with the same split as the Codex bridge: a Pi extension that works in plain Pi, and an Ultimate wrapper for Pi Durable. Omnigent's Genie harness is a reference. The package may move to its own repository later. Rejected: a new repository now, a larger pnpm patch on a frozen package, a new bridge class on the protocol helpers. [user]
+3. At `augmented` and `agent`, Genie works in the conversation's own folder. Rejected: always the project folder, and a private folder. [user]
+4. At `augmented` and `agent`, Genie's own commands run with full access and no approvals, for now. Approval cards are a possible later task. [user]
+5. Live checks on a scratch Ultimate instance are acceptance criteria, as an exception for this task to the parent `AGENTS.md` rule "Verify the result without live data or credentials", as in ULT-149. [user]
+6. The user installs Genie in `~/.genie` and signs in with the profile that the user named in #15107; the bridge uses `genie` from `PATH`. [user]
+7. The models offer Genie's listed efforts as thinking levels, sent as `effort`. The bridge sends no `model`. Rejected: no thinking control. [user]
+
+### Choices I made
+
+- One model for each level, not one setting: a subagent definition and a model family pick a model by `provider/modelId`, so each subagent can have its own level.
+- Each level's private `GENIE_HOME` is under Pi's agent folder and keeps its sessions. A thread resumes after a reload only when its last turn ended, as in the Codex bridge. The skills folder links to `~/.genie/skills` at every level except `proxy`.
+- The level's `config.toml` keeps every key of `~/.genie/config.toml`, and the level's keys win: "nothing taken out" at `augmented` and `agent`. A setting that Genie accepts for each thread goes in the `config` field of `thread/start` and `thread/resume`.
+- The branch finds in the live run what else the private `GENIE_HOME` needs, such as the onboarding state and a `PATH` on which the Genie One helper finds `databricks`. If the fix needs Genie's token cache or a shared `~/.genie`, the branch asks the user first, because it touches the credential.
+- `proxy` and `assisted` keep the Codex bridge's audit of thread items: an item of a Genie tool that the level does not allow stops the turn. The feature audit, which reads Codex's feature list for each version, goes: Genie releases often, and the item audit stops what runs.
+- At `augmented` and `agent`, Genie's sub-agents run. A thread that the bridge did not start, and an MCP server start, do not stop the app-server: "nothing taken out" is the definition of these levels.
+- At every level, Genie does not offer `request_user_input`, and the bridge declines MCP elicitations: no user answers Genie inside a turn. A Pi tool call from a thread that the bridge did not start gets an error result.
+- The context window of each model comes from Genie's model catalog, as the Codex wrapper reads `codex debug models`, so Ultimate compacts before Genie reaches its limit. The ULT-149 setting `model_context_window` is not copied: it is a model setting, and Genie reported 828,400 tokens without it.
+- One probe at the load shows that Genie is installed and signed in. Each level's `genie app-server` starts at the level's first request.
+- The tests use the extension's own `vitest`, as `pi-codex-bridge` does, and run with `pnpm test` in the extension folder.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -148,4 +267,34 @@ Refinement in progress, #15107: refinement-review (subagent, 14 findings) on the
 Open for the user: G5, thinking levels and `effort` on `turn/start`, and no `model` field.
 
 Refinement in progress, #15107: review finding G5 settled by the user, 2026-12-18: the `pi-genie` models offer Genie's listed efforts (from `model/list`) as thinking levels, and the bridge sends Pi's thinking level as `effort` on `turn/start`. The bridge sends no `model` field, so Genie's own model stays. Rejected: no thinking control (Genie's own configured effort only).
+
+Approved by the user on 2026-12-18 in #15107 (card message 126, option "Approve and implement here").
+Rejected: only `augmented` and `agent`, or the three levels without `proxy`: the user chose all four levels.
+Rejected: a new repository with only the bridge package, now: maybe later, by the user.
+Rejected: a larger pnpm patch on the frozen `@vanillagreen/pi-codex-bridge` 1.1.0: upstream retired the package.
+Rejected: a new bridge class on the protocol helpers: it rewrites the tested thread and turn logic.
+Rejected: always the project folder at `augmented` and `agent`: a worktree subagent would edit the shared checkout.
+Rejected: a private folder at `augmented` and `agent`: Genie's own tools would see no project.
+Rejected: `workspace-write` with network: a `databricks` token refresh may write outside the allowed folders (not tested).
+Rejected: approval cards in Ultimate, now: a possible later task.
+Rejected: live checks only after the landing: only a run against Genie proves the levels.
+Rejected: the branch installs Genie in a scratch folder: the user installs it in `~/.genie`.
+Rejected: no thinking control for the `pi-genie` models.
+
+Refinement review (refinement-review subagent, 14 findings):
+- E1 fixed (criteria 2-5): the level fields are checked in `thread/start`, `turn/start` and `thread/resume`.
+- E2 fixed (criteria 2, 16): no skills link at `proxy`; the live check reads the skills message and the offered tools.
+- E3 fixed (criteria 1, 21): the launch is read through the seam with no spawned process; the README lists each level's keys.
+- E4 fixed (criteria 3, 8, 11, 12): MCP server start, a conversation with no folder, the plain-Pi folder.
+- E5 fixed (criterion 13): the picker check removed; the fast test asserts the models are available.
+- D1 fixed (criterion 21): the README states the "leave Genie alone" rule and the model-channel fact.
+- G1 fixed (Choices, Files): the whole `~/.genie/config.toml` is kept and the level keys win; `local.sh` only if a TOML package is needed.
+- G2 fixed (Choices): the private home's needs are found in the live run; the branch asks the user before it touches the credential.
+- G3 fixed (criteria 8, 9): Genie's requests at `augmented` and `agent`.
+- G4 fixed (Choices, criterion 20): the window from Genie's catalog; `model_context_window` not copied.
+- G5 user decision (Decision 7, criterion 6): Genie's efforts as `effort`, no `model`.
+- G6 fixed (Choices, criterion 21): resume after a reload only when the last turn ended.
+- G7 fixed (Choices): one probe at the load; each level starts at its first request.
+- T1 fixed (Approach): the investigation facts point to the task notes.
+Documentation check: the levels, the "leave Genie alone" rule and the reason for the copy go in the extension README (criterion 21); `docs/skills-and-extensions.md` (criterion 22). No src/docs page changes. Relationships: no dependencies, no dependents; ULT-149 related; no milestone fits. Follow-up tasks: none.
 <!-- SECTION:NOTES:END -->
