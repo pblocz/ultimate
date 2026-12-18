@@ -4,7 +4,7 @@ title: Add a Genie bridge extension for Pi in Ultimate, with isolation levels
 status: In progress
 assignee: []
 created_date: '2026-12-18T00:52:31Z'
-updated_date: '2026-12-18T17:24:01Z'
+updated_date: '2026-12-18T17:24:14Z'
 labels: []
 dependencies: []
 references:
@@ -374,6 +374,8 @@ Review follow-up, #17140, range d3fd696..47d4cc7: APPROVED. The environment P3 i
 - [P3] DATABRICKS_* variables of the Pi process reach Genie's sign-in command and its databricks commands at augmented and agent, package/src/environment.ts:35-41: fixed in a52db6f (README limit; the user's decision covers the whole environment, so no code change).
 Decisions: card 141 question 1 (full environment at augmented and agent), card 141 question 2 (container settings unchanged, out of scope).
 Review follow-up, #17140, range 47d4cc7..a52db6f: APPROVED, no new findings. Whole range reviewed: 97b271e..a52db6f, APPROVED, no open finding.
+
+Review coverage of be5ab8b: the follow-up review #17140 of range d3fd696..47d4cc7 covered two commits and named them: "be5ab8b changes the task ID in the README from ULT-162 to ULT-167" and 47d4cc7. It gave no finding for be5ab8b. This replaces the earlier line "be5ab8b after it changes one README line (the task ID), not reviewed", which was written before that review round.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
