@@ -1,10 +1,10 @@
 ---
 id: ULT-162
 title: Allow the Thread mode with a parked question
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-18T12:50:07Z'
-updated_date: '2026-12-18T14:42:38Z'
+updated_date: '2026-12-18T14:47:42Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -26,11 +26,11 @@ Scope (narrowed by the user, card 2973 in #301617): the Thread fork behavior onl
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 While a question card is parked in a conversation whose run has no finished answer, a Thread mode send starts a thread forked at the newest complete message entry before the card, with the draft as the thread's first input, and the source transcript is unchanged. Check: one fast test over the extension harness in `extensions/threads/test/threads.test.ts` parks a real `ask_user` card after a complete assistant message that called a tool with its result; it sends a thread and asserts the thread's recorded fork origin is the tool result that closes the complete message, the draft is the thread's first input, the source's entry ids and count are unchanged, and the parked tool call is still the last entry. The test fails before the change with `no finished turn`.
-- [ ] #2 A conversation with a finished answer still forks at the newest finished answer, even when a complete message follows it before a parked card. Check: one fast regression test over the harness with a finished answer, a later complete message and a parked `ask_user` card asserts the fork origin is the finished answer; it passes before and after the change.
-- [ ] #3 A conversation with no complete message still refuses the Thread mode send with `This conversation has no finished turn to fork yet`. Check: the existing fast test over the harness with a source that has no message entry asserts the refusal; it passes before and after the change.
-- [ ] #4 The threads documentation and comments state the fallback. Without `at`, the action forks at the newest finished answer, or at the newest complete message entry when there is no finished answer; while a card is parked that entry is the message before the card, and the card stays open. Check: read the Action, composer-mode and Tests sections of `extensions/threads/README.md`, the `StartAction` comment in `extensions/threads/refs.ts` and the `useThreadMode` comment in `extensions/threads/web.tsx`; each states the rule.
-- [ ] #5 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 While a question card is parked in a conversation whose run has no finished answer, a Thread mode send starts a thread forked at the newest complete message entry before the card, with the draft as the thread's first input, and the source transcript is unchanged. Check: one fast test over the extension harness in `extensions/threads/test/threads.test.ts` parks a real `ask_user` card after a complete assistant message that called a tool with its result; it sends a thread and asserts the thread's recorded fork origin is the tool result that closes the complete message, the draft is the thread's first input, the source's entry ids and count are unchanged, and the parked tool call is still the last entry. The test fails before the change with `no finished turn`.
+- [x] #2 A conversation with a finished answer still forks at the newest finished answer, even when a complete message follows it before a parked card. Check: one fast regression test over the harness with a finished answer, a later complete message and a parked `ask_user` card asserts the fork origin is the finished answer; it passes before and after the change.
+- [x] #3 A conversation with no complete message still refuses the Thread mode send with `This conversation has no finished turn to fork yet`. Check: the existing fast test over the harness with a source that has no message entry asserts the refusal; it passes before and after the change.
+- [x] #4 The threads documentation and comments state the fallback. Without `at`, the action forks at the newest finished answer, or at the newest complete message entry when there is no finished answer; while a card is parked that entry is the message before the card, and the card stays open. Check: read the Action, composer-mode and Tests sections of `extensions/threads/README.md`, the `StartAction` comment in `extensions/threads/refs.ts` and the `useThreadMode` comment in `extensions/threads/web.tsx`; each states the rule.
+- [x] #5 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -352,3 +352,11 @@ Landing audit #306405 checked d319f95: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as e2e7a3a95e40af14239f2142a995494addec2c68 on ulti-agent-main (#24069), 4 commits.
+
+The submitted tip d319f95d9 reformats extensions/threads/server.ts and extensions/threads/test/threads.test.ts only; the Thread fork fallback and its tests are unchanged. The earlier audit's evidence for the fallback, the finished-answer case and the refusal still holds. The README and the action and composer-mode comments state the fallback. A recorded review follow-up covers the submitted tip d319f95d9, and both P2 findings are fixed in f64ec3fb0. Scope stays inside extensions/threads/.
+<!-- SECTION:FINAL_SUMMARY:END -->
