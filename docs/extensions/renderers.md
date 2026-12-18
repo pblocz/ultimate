@@ -180,7 +180,7 @@ To let the user send elsewhere, provide the SDK's `ComposerModes` point: return 
 `placeholder`, `hint`, `send`, and optionally `icon`, `order`, `aside`, `files`, `ownModel`, `emptySend`, `blocked`)
 for the composers where it applies, else undefined. The core shows a Normal / mode switch above the editor and cycles
 it with a bare Tab in the editor; while a mode is chosen, Enter and the send button call its `send(text)` with the same
-draft, error and sending states, and a success clears the draft and returns to Normal. With `emptySend: { label, icon }`
+draft, error and sending states, and a success clears the draft and returns to Normal. A failed mode send keeps its draft, its mode and its error; choosing another mode clears the error, so a stale error cannot hide the new mode's state. With `emptySend: { label, icon }`
 the mode also sends an empty draft: Send stays enabled, calls `send('')`, and shows `icon` with `label` as its
 accessible label and title; a missing conversation model blocks only a draft with text. A chosen mode no provider
 offers any more blocks Send until the user chooses again; it never falls back to Normal. Inline images never go along;

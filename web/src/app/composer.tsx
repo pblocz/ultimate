@@ -244,6 +244,16 @@ function getDraft(id: number | undefined) {
   return drafts.get(id)!
 }
 
+/**
+ * Chooses `id` as the conversation's mode. An error from the mode just left does not apply to the new one, so the
+ * draft's error clears; choosing the mode already selected keeps it.
+ */
+function chooseMode(conversation: number | undefined, id: string | undefined) {
+  if (composerModes.view(conversation).selected === id) return
+  getDraft(conversation).set({ error: undefined })
+  composerModes.select(conversation, id)
+}
+
 /** Replace conversation `id`'s draft with `text`, as typing it would; the caller focuses the composer. */
 export function fillComposer(id: number, text: string) {
   const draft = getDraft(id)
@@ -375,7 +385,7 @@ function ModeSwitch({
               disabled={view.sending}
               key={segment.id ?? 'normal'}
               onClick={() => {
-                composerModes.select(conversation, segment.id)
+                chooseMode(conversation, segment.id)
                 document
                   .querySelector<HTMLTextAreaElement>(
                     `textarea[data-conversation="${conversation}"]`,
@@ -606,7 +616,7 @@ function ComposerEditor({ dock, upload }: { dock?: boolean; upload: Upload }) {
       }
       if (cyclesMode(pressed, popup)) {
         event.preventDefault()
-        composerModes.select(id, nextMode(modes.selected, modes.ids))
+        chooseMode(id, nextMode(modes.selected, modes.ids))
         return
       }
     }
