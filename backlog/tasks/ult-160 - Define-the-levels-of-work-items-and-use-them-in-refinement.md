@@ -4,7 +4,7 @@ title: Define the levels of work items and use them in refinement
 status: To refine
 assignee: []
 created_date: '2026-12-18T01:35:46Z'
-updated_date: '2026-12-18T12:42:40Z'
+updated_date: '2026-12-18T12:50:41Z'
 labels:
   - ledger
   - skills
@@ -358,4 +358,6 @@ Refinement in progress, #296700. Second independent review (refinement-review on
 Open for the user: the epic status, the dependents of a task that becomes an epic, and the ledger workflow text in `/workspace/AGENTS.md`.
 
 Refinement in progress, #296700. User decision (card 2937): an approved epic gets the work-in-progress status (here `In progress`). Rejected: `To refine`: the board would show an approved epic among the ideas, and Start branch would offer a new refinement of it. [user]
+
+Refinement in progress, #296700. User decision (card 2942): the implementation branch stays on `/repo/src`. After this task lands, @ultimate adds the epic line to step 3 of `/workspace/AGENTS.md` as a direct documentation edit that the user confirms. The line: "An approved epic also has this status. It has no branch of its own: its children go through refinement and implementation one at a time." This is a post-landing step in the plan, not a criterion. Rejected: a `/repo` implementation branch with the file in the Files list; no change. [user]
 <!-- SECTION:NOTES:END -->
