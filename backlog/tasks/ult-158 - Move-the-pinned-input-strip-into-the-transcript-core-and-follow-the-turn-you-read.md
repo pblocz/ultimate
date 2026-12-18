@@ -6,7 +6,7 @@ title: >-
 status: In progress
 assignee: []
 created_date: '2026-12-17T23:44:03Z'
-updated_date: '2026-12-18T02:10:02Z'
+updated_date: '2026-12-18T02:13:56Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -246,6 +246,12 @@ Review follow-up, #297425, range 36c3b1dd646a7e8c81fcc45cf2358ee72c34fcb3..b4457
 - [P3] Criterion 19 edge: accepted by task notes
 - [P3] Subscribe recreated per render (N1): no change, accepted with the scroll cost; the inline closure mirrors the old place.tsx, and the snapshot value does not change so it cannot loop
 Decisions: none
+
+Scope approval (user, message 2898, 2026-12-18): added tsconfig.web.json to the task's files. The web type-check project lists each lib/ file that web code imports; without lib/plain.ts in its include list pnpm check fails with TS6307. tsconfig.web.json now includes lib/plain.ts.
+
+Formatting commit 377dce9f6: pnpm exec vp fmt on the 9 files pnpm check reported unformatted; no behavior change. pnpm check now passes (format, lint, types, deps, Pi couplings). Mutation rerun after formatting: web/src/app/input-strip.tsx 135 killed, web/src/app/reveal.ts 19 killed, 0 survived, 0 no coverage.
+
+Review follow-up, #297425, range b44574e94acb78a12a2e81f0976fed1a5c60d9c3..377dce9f6a5e61186f8731ddcc4e376135992cfe: APPROVED (whole reviewed range bb27c7705..377dce9f6). Formatting only; no new findings; P3-1, P3-2, P3-4 fixed; P3-5 closed by notes; P3-3 and N1 accepted as non-blocking.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
