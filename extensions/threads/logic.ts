@@ -11,6 +11,35 @@ const messages = new Set(['pi.user', 'pi.assistant', 'board.message'])
 /** Whether `entry` is a message, not a tool result or an internal record. */
 export const isMessageEntry = (entry: { kind: string }) => messages.has(entry.kind)
 
+/** The tool call ids a message entry makes: each needs a tool result after it for the message to be complete. */
+export function messageCalls(entry: Pick<EntryRecord, 'model'>): string[] {
+  if (!entry.model) return []
+  return entry.model.flatMap((message) =>
+    message.role === 'assistant'
+      ? message.content.flatMap((part) => (part.type === 'toolCall' ? [part.id] : []))
+      : [],
+  )
+}
+
+/** The tool call ids that `entry` closes with its tool results. */
+export function resultCalls(entry: Pick<EntryRecord, 'model'>): string[] {
+  if (!entry.model) return []
+  return entry.model.flatMap((message) =>
+    message.role === 'toolResult' ? [message.toolCallId] : [],
+  )
+}
+
+/**
+ * Whether `entry` is a complete message against the call ids that newer entries have results for: a message entry
+ * whose tool calls each have a tool result after it. A message with no tool calls is complete at once.
+ */
+export function isCompleteMessage(
+  entry: Pick<EntryRecord, 'kind' | 'model'>,
+  results: ReadonlySet<string>,
+): boolean {
+  return isMessageEntry(entry) && messageCalls(entry).every((id) => results.has(id))
+}
+
 /** The fields of a conversation summary a thread reads. */
 type Summary = Pick<
   ConversationSummary,
