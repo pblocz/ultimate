@@ -6,6 +6,7 @@ title: >-
 status: To refine
 assignee: []
 created_date: '2026-12-18T23:42:45Z'
+updated_date: '2026-12-18T23:42:55Z'
 labels:
   - automations
   - codemode
@@ -36,3 +37,27 @@ The first use is the Pi release check of ULT-168, "Receive webhooks as events an
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+## Findings from conversation #313018, 2026-12-18 (not decisions)
+
+Codemode needs a conversation:
+- `extensions/codemode/server.ts` takes its tools from `api.agent(context)`. Each tool call runs with that conversation's tool context (ID, folder, durable task, memo). `ultimate.action` acts for that conversation, and `store` is the conversation document `codemode.store`.
+- An automation action has no conversation. The tool list comes from an agent definition (`tools`); a model family only selects a model.
+
+Pi Durable (`pi-durable/dist/harness/tool.d.ts`, `generation.js`):
+- Only a `ToolTask` builds a `ToolExecutionApi`. Its input is `kind: "model"` (a call in an assistant entry) or `kind: "nested"` (a call from a running tool). There is no input for a call that code starts.
+- `ToolTask`, `AssistantEntry`, `tx.appendEntry` and `tx.createTask` are public. The action can create the context conversation (as the `conversation` action does with `SubagentsApi.createChild`), append an assistant entry with one `codemode` call, and create `ToolTask` with `{ kind: "model", assistant, callId }` owned by the automation's task, as `createToolTask` in `generation.js` does.
+- Risks: this use is outside the documented use of `ToolTask`, so a Pi upgrade can break it. Readers of run state (`pi.live`, watchdog) may expect a model run; not tested. The context conversation must refuse every input, as the lander does.
+- Other options: run the QuickJS sandbox in the action with `ultimate.*` only and new host functions, no `tools.*`; or ask Pi upstream for a way to run a tool call with no model.
+
+Branch start (`extensions/lineage/branch.ts`, `api.ts`):
+- The `branch` tool records the caller as the starter and forks at the entry before the assistant entry of its call. From a context conversation that refuses input, the report has no reader, and the fork point can be missing.
+- `LineageApi.start` takes `from`, `starter`, `text`, `title` and `settings`. The action can expose one function on it with @ultimate as the starter and `settings: { task }`. `startBranch` is user-only, so codemode cannot call it.
+
+Actions a script can call today: `automations.run`, `backlog.board`, `backlog.createTask`. `lineage.startBranch` and `threads.start` are user-only. No action emits an event.
+
+Open points: one context conversation per run or per automation; how the script gets tools; the duplicate check (for example a task for the release on the board); what happens when the server stops in the middle of a script (codemode does not run it again).
+<!-- SECTION:NOTES:END -->
