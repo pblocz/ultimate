@@ -44,9 +44,9 @@ vi.mock('@/sdk/hooks.ts', async (original) => {
 
 import facet from '../../web.tsx'
 
-const provision = (
-  facet as { provides?: { point: string; use: unknown }[] }
-).provides?.find((entry) => entry.point === 'ultimate.inputSummary')
+const provision = (facet as { provides?: { point: string; use: unknown }[] }).provides?.find(
+  (entry) => entry.point === 'ultimate.inputSummary',
+)
 if (!provision) throw new Error('automations provides no ultimate.inputSummary')
 const useInput = provision.use as (entry: EntryRecord) => InputLine | undefined
 

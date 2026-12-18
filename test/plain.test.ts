@@ -44,25 +44,19 @@ it('drops the block marks of headings, quotes and lists with up to three leading
 })
 
 it('keeps fenced block lines without their marks or fences', () => {
-  expect(
-    plainText('Before.\n  ```\n# in code\n---\n**bold**\n  ```\nAfter.'),
-  ).toBe('Before. # in code --- bold After.')
+  expect(plainText('Before.\n  ```\n# in code\n---\n**bold**\n  ```\nAfter.')).toBe(
+    'Before. # in code --- bold After.',
+  )
   // A triple backtick inside a text line is not a fence.
-  expect(plainText('Before\nx ``` y\n# heading\nAfter')).toBe(
-    'Before x ``` y heading After',
-  )
-  expect(plainText('Before.\n~~~\n# in code\n~~~\nAfter.')).toBe(
-    'Before. # in code After.',
-  )
+  expect(plainText('Before\nx ``` y\n# heading\nAfter')).toBe('Before x ``` y heading After')
+  expect(plainText('Before.\n~~~\n# in code\n~~~\nAfter.')).toBe('Before. # in code After.')
 })
 
 it('drops triple, double and underscore emphasis marks', () => {
   expect(plainText('***strong*** and ___also___')).toBe('strong and also')
   expect(plainText('__bold__ and ~~gone~~')).toBe('bold and gone')
   expect(plainText('An _em_ word and _one_.')).toBe('An em word and one.')
-  expect(plainText('snake_case and a_b_c and _ x _')).toBe(
-    'snake_case and a_b_c and _ x _',
-  )
+  expect(plainText('snake_case and a_b_c and _ x _')).toBe('snake_case and a_b_c and _ x _')
   expect(plainText('__bold__ and _two words_')).toBe('bold and two words')
   expect(plainText('(_x_) and _y_!')).toBe('(x) and y!')
 })

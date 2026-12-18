@@ -2,8 +2,7 @@ import { expect, it } from 'vitest'
 import { revealMove } from '../../web/src/app/reveal.ts'
 
 const box = (top: number, height = 0) => ({ top, height })
-const element = (top: number) =>
-  ({ getBoundingClientRect: () => box(top) }) as unknown as Element
+const element = (top: number) => ({ getBoundingClientRect: () => box(top) }) as unknown as Element
 const scroll = (top: number, scrollTop: number) =>
   ({
     scrollTop,

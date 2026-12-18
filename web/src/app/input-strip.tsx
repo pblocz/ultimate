@@ -96,9 +96,7 @@ function readingLine(pinned: RefObject<HTMLDivElement | null>): number {
 }
 
 /** The input entry whose row top reached the reading line, kept current on scroll and resize. */
-function useReachedInput(
-  pinned: RefObject<HTMLDivElement | null>,
-): EntryRecord | undefined {
+function useReachedInput(pinned: RefObject<HTMLDivElement | null>): EntryRecord | undefined {
   const id = useConversation((conversation) => conversation.id)
   const entries = useTranscript()
   const { scrollRef, contentRef } = useStickToBottomContext()
@@ -116,9 +114,8 @@ function useReachedInput(
     }
   }
   const snapshot = () =>
-    reachedInput(entries, id, readingLine(pinned), (entryId) =>
-      rowOf(contentRef.current, entryId),
-    )?.id
+    reachedInput(entries, id, readingLine(pinned), (entryId) => rowOf(contentRef.current, entryId))
+      ?.id
   const selected = useSyncExternalStore(subscribe, snapshot, snapshot)
   return entries.find((entry) => entry.id === selected)
 }
@@ -192,7 +189,10 @@ export function InputStrip({ pinned }: { pinned: RefObject<HTMLDivElement | null
   const entry = useReachedInput(pinned)
   if (!entry) return null
   const jump = () =>
-    events.emit('ultimate:reveal-entry', { conversationId: entry.conversationId, entryId: entry.id })
+    events.emit('ultimate:reveal-entry', {
+      conversationId: entry.conversationId,
+      entryId: entry.id,
+    })
   return (
     <div className="pointer-events-auto bg-background pb-1 first:pt-2 max-sm:first:pt-2.5">
       <Pin entry={entry} onJump={jump} />

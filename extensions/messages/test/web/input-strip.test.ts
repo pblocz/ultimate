@@ -59,9 +59,9 @@ vi.mock('@/sdk/hooks.ts', async (original) => {
 import facet from '../../web.tsx'
 import { accentOf } from '../../accent.tsx'
 
-const provision = (
-  facet as { provides?: { point: string; use: unknown }[] }
-).provides?.find((entry) => entry.point === 'ultimate.inputSummary')
+const provision = (facet as { provides?: { point: string; use: unknown }[] }).provides?.find(
+  (entry) => entry.point === 'ultimate.inputSummary',
+)
 if (!provision) throw new Error('messages provides no ultimate.inputSummary')
 const useInput = provision.use as (entry: EntryRecord) => InputLine | undefined
 
@@ -82,7 +82,11 @@ const render = (entry: EntryRecord) => renderToStaticMarkup(h(Probe, { entry }))
 const message = (
   id: number,
   kind: 'board.message' | 'board.reply',
-  data: { from: number | 'user' | 'remote'; text: string; remote?: { project: string; machine: string } },
+  data: {
+    from: number | 'user' | 'remote'
+    text: string
+    remote?: { project: string; machine: string }
+  },
 ) =>
   ({
     id,
@@ -101,7 +105,9 @@ beforeEach(() => {
 })
 
 it('provides the neutral You line for a message from the user through the inbox', () => {
-  const html = render(message(2, 'board.message', { from: 'user', text: 'Keep the **strip** one line.' }))
+  const html = render(
+    message(2, 'board.message', { from: 'user', text: 'Keep the **strip** one line.' }),
+  )
   expect(html).toContain('>You</span>')
   expect(html).toContain('Keep the strip one line.')
   expect(html).not.toContain('**')

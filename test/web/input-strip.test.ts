@@ -13,11 +13,9 @@ type ScrollStub = {
   removeEventListener: (type: string) => void
 }
 type ContentStub = {
-  querySelector: (selector: string) =>
-    | {
-        getBoundingClientRect: () => { top: number; height: number; bottom: number }
-      }
-    | null
+  querySelector: (selector: string) => {
+    getBoundingClientRect: () => { top: number; height: number; bottom: number }
+  } | null
 }
 
 const shell = vi.hoisted(() => ({
@@ -47,7 +45,11 @@ vi.mock('react', async (original) => {
   const actual = await original<typeof import('react')>()
   return {
     ...actual,
-    useSyncExternalStore: ((subscribe: (onChange: () => void) => () => void, get: () => unknown, getServer?: () => unknown) => {
+    useSyncExternalStore: ((
+      subscribe: (onChange: () => void) => () => void,
+      get: () => unknown,
+      getServer?: () => unknown,
+    ) => {
       shell.subscribe = subscribe
       return getServer ? getServer() : get()
     }) as unknown as typeof actual.useSyncExternalStore,
@@ -440,11 +442,7 @@ it('pins the prompt card above the strip and the contributions from order 1 belo
   const Prompt = () => h('div', { 'data-slot': 'prompt' }, 'Prompt')
   const Marks = () => h('div', { 'data-slot': 'marks' }, 'Marks')
   const Later = () => h('div', { 'data-slot': 'later' }, 'Later')
-  const slotRecord = (
-    name: string,
-    component: () => unknown,
-    order: number,
-  ): ExtensionRecord => ({
+  const slotRecord = (name: string, component: () => unknown, order: number): ExtensionRecord => ({
     name,
     version: 1,
     loading: false,
@@ -476,9 +474,7 @@ it('pins the prompt card above the strip and the contributions from order 1 belo
 
 it('reads the first line of an input without marks and skips a missing or non-user model', () => {
   expect(
-    firstLine(
-      input(1, 7, 'watchdog.quiet', {}, '  \n## **Wait** for `quiet`\nSecond line'),
-    ),
+    firstLine(input(1, 7, 'watchdog.quiet', {}, '  \n## **Wait** for `quiet`\nSecond line')),
   ).toBe('Wait for quiet')
   expect(firstLine({ id: 2, conversationId: 7, kind: 'watchdog.quiet' } as EntryRecord)).toBe('')
   expect(
@@ -507,9 +503,9 @@ it('reads the words, skill without request, and attachment counts of a user mess
   expect(pinText({ content: skill('') })).toBe('/skill:ship')
   expect(pinText({ content: skill('\n\n  ') })).toBe('/skill:ship')
   expect(pinText({ content: skill('\n\nnow') })).toBe('/skill:ship now')
-  expect(
-    pinText({ content: [{ type: 'image', data: 'A', mimeType: 'image/png' }] }),
-  ).toBe('1 image')
+  expect(pinText({ content: [{ type: 'image', data: 'A', mimeType: 'image/png' }] })).toBe(
+    '1 image',
+  )
   expect(
     pinText({
       content: [
@@ -560,7 +556,12 @@ it('selects the last reached input of the conversation, skipping other entries a
     model: [{ role: 'assistant', content: [] }],
   } as unknown as EntryRecord
   expect(reachedInput([older, noMessage], 7, 100, row)?.id).toBe(1)
-  const emptyModel = { id: 4, conversationId: 7, kind: 'pi.user', model: [] } as unknown as EntryRecord
+  const emptyModel = {
+    id: 4,
+    conversationId: 7,
+    kind: 'pi.user',
+    model: [],
+  } as unknown as EntryRecord
   expect(reachedInput([older, emptyModel], 7, 100, row)?.id).toBe(1)
   const missingModel = { id: 5, conversationId: 7, kind: 'pi.user' } as unknown as EntryRecord
   expect(reachedInput([older, missingModel], 7, 100, row)?.id).toBe(1)

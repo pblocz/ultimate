@@ -6,7 +6,11 @@
  * The move from the current scroll position that puts `element` directly below the pinned stack of `pinned`.
  * Lands half a pixel inside the line so scroll rounding never leaves the row above it.
  */
-export function revealMove(element: Element, scroll: HTMLElement, pinned: HTMLElement | null): number {
+export function revealMove(
+  element: Element,
+  scroll: HTMLElement,
+  pinned: HTMLElement | null,
+): number {
   const offset = element.getBoundingClientRect().top - scroll.getBoundingClientRect().top
   let cover = pinned?.offsetHeight ?? 0
   const place = (height: number) => offset - height - 0.5
