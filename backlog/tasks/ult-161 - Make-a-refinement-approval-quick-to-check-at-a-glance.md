@@ -4,7 +4,7 @@ title: Make a refinement approval quick to check at a glance
 status: To refine
 assignee: []
 created_date: '2026-12-18T01:48:17Z'
-updated_date: '2026-12-18T11:56:09Z'
+updated_date: '2026-12-18T11:57:37Z'
 labels:
   - ledger
   - skills
@@ -82,4 +82,10 @@ User feedback on approval question 2903: The example summary was too short to sh
 Refinement in progress, #296970
 
 User decision (question 2908): Show the fuller summary in the conversation immediately above a short approval card. This replaces the earlier choice to put the summary in the card. The full draft and review are available in Backlog Notes before both the summary and the card. The user asked to confirm the order. The card links to the same task and identifies the draft, so an Inbox reader can still find it. The default-model trial (#298938, openai-codex/gpt-6.2-sol) used the 15,028-character ULT-155 approval (#287886, entry 293181) and compared both formats.
+
+Refinement in progress, #296970
+
+User decision (question 2912): Mark the draft in Notes on the existing task. Do not add a Backlog board label or a board marker.
+
+Draft fix after the format decision: Save the full draft and review first. Show the complete problem, a useful overview of the approach, the important decisions, the file scope, the layer and dependency changes, and the test plan in a separate summary. Follow it with a short card that names the task, the intended result, and the exact draft. The approved detail level is illustrated by sample B in #296970. The same four files and review dispositions still apply. No new storage, status, user interface change, or independent review is necessary.
 <!-- SECTION:NOTES:END -->
