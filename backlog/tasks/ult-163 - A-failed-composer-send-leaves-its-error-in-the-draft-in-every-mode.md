@@ -1,10 +1,10 @@
 ---
 id: ULT-163
 title: A failed composer send leaves its error in the draft in every mode
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-18T12:52:40Z'
-updated_date: '2026-12-18T13:22:48Z'
+updated_date: '2026-12-18T13:23:09Z'
 labels:
   - ui
 milestone: m-6
