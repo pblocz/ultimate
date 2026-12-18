@@ -4,7 +4,7 @@ title: Define the levels of work items and use them in refinement
 status: To refine
 assignee: []
 created_date: '2026-12-18T01:35:46Z'
-updated_date: '2026-12-18T13:01:39Z'
+updated_date: '2026-12-18T13:02:01Z'
 labels:
   - ledger
   - skills
@@ -513,4 +513,154 @@ Independent `refinement-review` agent on Draft 3:
 - Documentation check: the skill, the ledger skill and the README hold the levels, the signals and the epic flow (criteria 1 to 13 and 16); `AGENTS.md` and `docs/workflow.md` hold this project's module detail (criteria 14 and 15); `/workspace/AGENTS.md` gets its line in the post-landing step.
 
 Refinement in progress, #296700. User decision (card 2952): `AGENTS.md` holds only the rule that is true, in short form, because every agent loads it. It does not point to doc-3 or any investigation, and it does not give the data or say whose choice the count is. The text: in this repository, a module is an extension and the files in it; each core code folder counts as one module; documentation and tests that serve the change do not count; the split signal starts at three modules. The reason for three stays in this task and doc-3. This replaces the `AGENTS.md` wording of Draft 4 (criterion 14 and Approach item 3). [user]
+
+Draft 5 (unapproved), #296700
+
+### Problem
+
+The ledger has the type `epic`, but no skill says what an epic is, what a task is, or when a task must become an epic with child tasks. `refine-task` only sizes a task as `small change` or `one branch`. When a refinement finds that the work is too big, it has no path to an epic: it can only propose a follow-up task. The epics that exist (ULT-34, ULT-95, ULT-116, ULT-151) were split by hand, outside the skill.
+
+**Why:** the user's words: "So we refine a task and we decide, oh, this is very high level and it's going to involve a lot of steps. So let's divide this into multiple tasks and that also guides how we are deciding to do the refinement." The refinement works as a planning step. If it finds the work too big, the task stays high level, the refinement creates the child tasks, and a later refinement refines each child. The rule must ask "the right questions at the right time": the old split question came on every refinement and was useless (ULT-83).
+
+### Outcome
+
+`refine-task` defines the levels of work, finds an oversized task by named signals at the point where they show, and turns it into an approved epic plan with child tasks that each get their own refinement.
+
+### Approach
+
+The evidence is in `backlog/docs/investigations/doc-3 - Levels-of-work-items-and-refinement-investigation.md` (doc-3): in this ledger, audit trouble follows the count of modules (owner folders) more than the count of criteria; agent success falls as a task grows; children refined one at a time worked (ULT-95, ULT-116); children with no outcome stalled (ULT-34.8, ULT-151.2, ULT-151.3); every framework moves an item down a level when it is too big for its time box.
+
+```mermaid
+flowchart TD
+  r["Refinement: read, investigate, discuss"] --> q{"3+ modules or different concerns?\n(checked again each time the scope grows)"}
+  q -- "no (usual)" --> t["Refine as one task, as today"]
+  q -- "yes" --> v{"Valid cut? Each child lands alone,\nor clearly different concerns"}
+  v -- "no" --> t
+  v -- "yes" --> p["One question: split, with the proposed children"]
+  p -- "keep one task" --> t
+  p -- "split" --> d["Epic draft in notes, then summary"]
+  d --> a{"Approval card"}
+  a -- "Approve epic" --> w["Epic: work-in-progress status. Children: refinement status"]
+  a -- "Approve and refine the first child here" --> h["This session refines the first child"]
+  a -- "Approve and request refinement of the first child" --> n["New refinement branch for the first child"]
+```
+
+The skill stays generic, as the architecture rule "Text that works in any project" requires: it names statuses and types by their role, with the current names only as examples, and it leaves the meaning of a module to the project instructions.
+
+1. **Levels.** The skill defines three levels. A milestone is a theme with no order. An epic is one outcome that needs more than one branch; it has no branch of its own, it groups its child tasks, and its children's dependencies give the order. A task is one outcome that one implementation branch builds and lands. The epic uses the type that the project instructions name for a parent that groups work, such as `epic`. Each other type gives the kind of a task, not its level.
+2. **Signals.** The main signal is work that spans three or more modules. A module is a part of the code with its own owner and boundary, such as a package, a service or an extension folder. The project instructions can say what a module is and set another count. The skill gives a generic reason: a change across more modules gives more to review and more ways for the checks to fail, and agent success falls as a task grows. A second signal is parts with clearly different concerns. The skill tells the agent to judge the cut as well as the count: a mechanical change across many modules (a rename) stays one task.
+3. **This project's details.** Ultimate's `AGENTS.md` says that in this repository a module is an extension and the files in it, and that each core code folder (`server/`, `web/`, `lib/`, `shared/`, `agents/`, `bin/`, `lint/`) counts as one module. Documentation and tests that serve the change do not count, as in the Files-list rule. The split signal starts at three modules. The text states only these rules, because every agent loads `AGENTS.md`: no pointer to doc-3, no data. The reason for three stays in this task and in doc-3. `docs/workflow.md` gets a row in its table for this detail.
+4. **A valid cut.** A signal starts the agent's own check, not a question. The agent asks only when it finds a valid cut: each child can land and work alone, or the parts have clearly different concerns. Without a valid cut, it refines one task and states why under **Choices I made**. When an open question blocks the cut, the first child is a spike: a task whose outcome is the answer.
+5. **Timing.** The check runs again each time the scope grows: after the first reading, during the discussion, and after the review. The split is its own question, at the point where the valid cut shows, with the proposed children. Without one, the refinement asks nothing about size, as today. In a child's refinement, a new cut becomes sibling children under the same epic, not a nested epic.
+6. **Epic plan.** A short template: Problem, Outcome, Children (title, one-line outcome, order), Non-goals, Decisions. An epic has no acceptance criteria; its children carry them.
+7. **Approval of an epic plan.** It follows the approval procedure that ULT-161 landed: the full epic draft goes in the task notes with a draft label, then a summary in the conversation, then a short card. The summary shows the children, their parent and their order, and says that the approval covers them. Its ownership part names the owner of each child; its tests part says that the epic itself has no code and no test. The card offers four options, in the same way as the task approval: **Approve epic**, **Approve and refine the first child here**, **Approve and request refinement of the first child**, **Change**.
+8. **Ledger write.** First, each child is created with `parent` set to the epic, in the default status, with the part of the user's words that it covers and its one-line outcome; the approved order becomes dependencies between the children. Last, the current task becomes the epic: the grouping type, the plan, the work-in-progress status (here `In progress`), and an approval note with the rejected cuts. The agent reads the task after each write, so a failed write leaves a state that the refinement can resume. The epic keeps its own milestone, dependencies and dependents. "Refine here" continues this conversation with the first child. "Request refinement" starts a refinement branch for the first child in the ledger's checkout, as **Approve and request implementation** does.
+
+**Post-landing step:** @ultimate adds this line to step 3 of `/workspace/AGENTS.md` as a direct documentation edit that the user confirms: "An approved epic also has this status. It has no branch of its own: its children go through refinement and implementation one at a time." [user, card 2942]
+
+### Scope
+
+**Size:** one branch, `extensions/backlog` plus two project documents, Markdown only.
+
+**Follow-up tasks:**
+- Close an epic when its last child closes: decide an automatic close in the Backlog extension or a written close by hand. The user moved it out of this task (card 2910).
+
+**Non-goals:**
+- Do not define how or when an epic closes. The follow-up task owns it.
+- Do not change the dependents of a task that becomes an epic. The user handles dependencies by hand (card 2946).
+- Do not change `/workspace/AGENTS.md` in this branch. The post-landing step does it.
+- Do not rewrite existing skill text that names statuses as literals.
+- Do not add a level between epic and task, and do not change the ledger types in `backlog/config.yml`.
+- Do not add a routine size or split question to every refinement.
+- Do not change code in `extensions/backlog` (branch start, audit, board).
+- Do not change the existing epics (ULT-34, ULT-151) or their children.
+- Do not change the `triage-task` skill in the shared folder. The user decides its future separately (card 2914).
+
+**Files:**
+- `extensions/backlog/skills/refine-task/`: the levels, the module signal and its timing, the valid cut, the epic plan template, the epic approval options and the epic ledger write, in generic terms.
+- `extensions/backlog/skills/ledger/SKILL.md`: the flow names the epic: no branch of its own, the work-in-progress status, children refined one at a time.
+- `extensions/backlog/README.md`: the refinement section describes the levels, the split signals and the epic approval options.
+- `AGENTS.md`: what a module means in this repository, the count, and the reason.
+- `docs/workflow.md`: a row in the table of details that a project's `AGENTS.md` supplies.
+
+**Related tasks:**
+- ULT-34.8 Make scope changes asks and review scope both ways in the branch skills: it also changes how scope growth is handled, in the branch skills, not in refinement.
+
+### Decisions
+
+1. The levels and the flow go together; the rules come from evidence of what works. [user, card 2896]
+2. The approval of an epic plan offers options like the task approval: approve the epic; approve and refine the first child here; approve and request refinement of the first child in a new branch. [user, card 2907]
+3. The split can come at any point in the refinement, when the investigation or the discussion shows that the scope is bigger. [user, card 2907]
+4. The count of modules is the main signal, judged together with the cut; different concerns are a signal too. [user, cards 2907 and 2927]
+5. Ask the split question only at the right time, not as a routine question. [user, card 2907]
+6. The close of an epic is out of this task, as a follow-up task. [user, card 2910]
+7. Ignore the `triage-task` skill. [user, card 2914]
+8. Three or more modules start the agent's check; the agent asks only when it also finds a valid cut. [user, card 2918]
+9. The skill stays generic. It uses "module", defined by the project instructions, with generic examples (a package, a service, an extension folder) and a default count of three. Ultimate's `AGENTS.md` says that here a module is an extension and the files in it. [user, cards 2925 and 2927]
+10. An approved epic gets the work-in-progress status (here `In progress`). Rejected: `To refine`, because the board would show an approved epic among the ideas and **Start branch** would offer a new refinement. [user, card 2937]
+11. `/workspace/AGENTS.md` gets its epic line as a direct edit after the landing; the implementation branch stays on `/repo/src`. [user, card 2942]
+12. Dependents of a task that becomes an epic stay on the epic; no dependency handling in the skill. [user, card 2946]
+13. `AGENTS.md` states only the rules that are true, in short form: no pointer to an investigation document, no data. [user, card 2952]
+
+### Choices I made
+
+- Three levels, milestone > epic > task, and the other types as kinds: the user did not object on card 2907; every framework has a time-boxed unit with a group above it, and the five existing epics have tasks as direct children.
+- Each core code folder counts as one module in Ultimate's `AGENTS.md`: the doc-3 data counted them so, and the core has no extension folder.
+- The skill names statuses and types by role, with the current names as examples, as the shipped `ledger` skill already does for statuses. Existing text stays as it is.
+- The order of the children is recorded as dependencies, not only as a list in the epic plan: the list in ULT-34's plan and ULT-95's order drifted.
+- Each child carries a one-line outcome and the part of the user's words that it covers: children with only a title collected deferred scope and stalled.
+- The children are written before the epic edit: a failed write then leaves a task that the refinement can resume.
+- "Refine here" keeps the epic as the branch's linked task. The `implement` action already relinks the branch when the user picks **Approve and implement here** for the child.
+- An epic plan gets no independent review, because an epic has no criteria and each child gets its own review. The documentation check still runs.
+- "Request refinement" starts the child's branch in the ledger's checkout, as the **Start branch** dialog does: a child has no Files list yet.
+- Progressive disclosure, as the `skill-creator` skill advises: `SKILL.md` keeps the levels, the signals, the valid cut and the timing, because they apply to every refinement. The epic procedure (plan, approval, ledger write) goes in a reference file and the epic plan template in `assets/`, each with a row in the Reference Files table that says when to read it. The text is not repeated between `SKILL.md` and the reference file.
+- The skill's `description` names the split into an epic, so that the skill also loads for that case.
+- The trials follow the `skill-creator` eval loop: three cases, each run with the changed skill and with the base skill, graded against written assertions. The trial agent follows the branch's skill file by its path, because a new conversation loads the installed skill.
+- The levels rule stays in the skill and the extension README, the places that `self-docs` names for a procedure and an extension.
+
+### Acceptance criteria
+
+1. The skill defines the three levels. Check: read `extensions/backlog/skills/refine-task/`; it states that a milestone is a theme with no order; an epic is one outcome that needs more than one branch, has no branch of its own, and takes its order from its children's dependencies; a task is one outcome that one implementation branch builds and lands.
+2. The skill names the epic's type by its role, and states that each other type gives the kind of a task, not its level. Check: read `extensions/backlog/skills/refine-task/`; it uses the type that the project instructions name for a parent that groups work, with `epic` as an example, and holds the kind sentence.
+3. The skill names three or more modules as the main signal, with a generic definition and reason, and lets the project instructions change both. Check: read `extensions/backlog/skills/refine-task/`; it defines a module as a part of the code with its own owner and boundary, gives the examples a package, a service and an extension folder, says that the project instructions can say what a module is and set another count, and gives the generic reason (more to review, more ways for the checks to fail, agent success falls as a task grows).
+4. The text that this task adds to the two skills holds no detail that fits only this project. Check: search the added lines of the branch diff under `extensions/backlog/skills/`; they do not say "owner folder", do not give Ultimate's module definition or its audit numbers, and each status or type name in them appears as an example of a named role.
+5. The skill names clearly different concerns as a second signal, and tells the agent to judge the cut as well as the count. Check: read `extensions/backlog/skills/refine-task/`; it holds the second signal, that instruction, and the example that a mechanical change across many modules stays one task.
+6. A signal starts the agent's own check, and the agent asks only with a valid cut. Check: read `extensions/backlog/skills/refine-task/`; it defines a valid cut (each child can land and work alone, or the parts have clearly different concerns), says that without one the agent refines one task and states why under Choices I made, and says that a blocking open question makes the first child a spike, a task whose outcome is the answer.
+7. The check runs each time the scope grows, and no routine size question remains. Check: read `extensions/backlog/skills/refine-task/`; the check is named after the first reading, during the discussion and after the review; the split is its own question with the proposed children; no `ask_user` instruction asks about size or a split without a valid cut (the "small change: one module" rule and the template `Size:` line are not questions); a cut found in a child's refinement makes sibling children under the same epic.
+8. The skill holds an epic plan template. Check: read `extensions/backlog/skills/refine-task/`; a template holds Problem, Outcome, Children (title, one-line outcome, order), Non-goals and Decisions, and states that an epic has no acceptance criteria.
+9. The epic approval follows the draft note, summary and short card procedure, and offers four options with their effects. Check: read `extensions/backlog/skills/refine-task/`; the epic draft goes in the notes with a draft label before the summary and the card; the summary shows the children, their parent and their order, says that the approval covers them, names the owner of each child, and says that the epic has no code and no test; the card lists **Approve epic**, **Approve and refine the first child here**, **Approve and request refinement of the first child** and **Change**, each with its effect.
+10. The skill states the child write. Check: read `extensions/backlog/skills/refine-task/`; each child is created with the epic as parent, in the default status, with the part of the user's words that it covers and its one-line outcome, and the approved order becomes dependencies between the children.
+11. The skill states the epic write and its order. Check: read `extensions/backlog/skills/refine-task/`; the children are written first and the current task becomes the epic last, with the grouping type, the plan, the work-in-progress status and an approval note with the rejected cuts; the agent reads the task after each write; the epic keeps its milestone, dependencies and dependents.
+12. The skill states the two continue paths. Check: read `extensions/backlog/skills/refine-task/`; "refine here" continues this conversation with the first child; "request refinement" starts the child's refinement branch in the ledger's checkout, or asks the starter when the `branch` tool is not offered or fails, as for **Approve and request implementation**.
+13. The ledger skill names the epic in the flow. Check: read `extensions/backlog/skills/ledger/SKILL.md`; it states that an epic has no branch of its own, goes to the work-in-progress status after approval instead of the status that starts an implementation branch, and why, and that its children go through refinement one at a time.
+14. This repository's `AGENTS.md` gives the module detail. Check: read `AGENTS.md`; it states that a module is an extension and the files in it, that each core code folder (`server/`, `web/`, `lib/`, `shared/`, `agents/`, `bin/`, `lint/`) counts as one module, that documentation and tests that serve the change do not count, and that the split signal starts at three modules; the added text holds no pointer to an investigation document and no data.
+15. `docs/workflow.md` lists the detail. Check: read its table of what a project's `AGENTS.md` supplies; a row pairs the skill's size signal with what a module is and the count.
+16. The Backlog README matches the changed skills. Check: read `extensions/backlog/README.md`; the refinement section describes the three levels, the module signal with the valid cut, and the four epic approval options; its count of steps and its list of `assets/` and `references/` match the skill folder; the sentence about the skills that "use the default names" (the statuses section) says that the added text names statuses by role.
+17. The skill structure follows the `skill-creator` practices. Check: the `description` names the split into an epic; each new file in `references/` or `assets/` has a row in the Reference Files table that says when to read it. Guards: `SKILL.md` stays under 500 lines and the `description` at 1,024 characters or fewer.
+18. The changed skill asks the split question only with a valid cut. Check: three trial refinements on sample ideas set against real code in this repository, written in the task notes before the first run. Each runs once with the branch's `refine-task` skill file, read by its path, and once with the base skill. The trial agent gets scripted answers, writes each card as text and stops, and makes no ledger writes. The notes record the conversation IDs, the scripted answers, the question counts and each assertion with PASS or FAIL for both runs. Case 1 (regression): a small idea in one module gets no size or split question. Case 2 (regression for the count, change for the reason): a mechanical change across three or more modules gets no split question and says why under Choices I made. Case 3 (change): an idea with two different concerns in several modules gets one split question with the proposed children and ends at an epic approval with the four options; the base run does not.
+
+### Refinement review
+
+Independent `refinement-review` agent on Draft 1: 
+- Owner folder definition: replaced by decision 9; the skill uses "module", and Ultimate's `AGENTS.md` defines it (criteria 3 and 14).
+- Threshold: User decision, card 2918 (Approach item 4, criterion 6).
+- Bundled criteria, README content, trial on the installed skill, threshold reason, step numbers in checks: Fixed (criteria 1 to 6, 16, 18, 3 and 14).
+- Epic plan review, folder of the child branch, a child that shows signals, the words of a child, approval of parent and order: Fixed as Choices I made and criteria 7, 9, 10 and 12.
+- Where the levels rule lives: No change; `self-docs` names the skill and the extension README.
+
+Independent `refinement-review` agent on Draft 3:
+- Criterion 4 could not pass on existing literal status names: Fixed, limited to added lines (criterion 4) and a non-goal.
+- Trial cases 1 and 2 pass on the base skill; scripted answers undefined: Fixed (criterion 18 labels regression and change cases, records both runs, defines the scripted answers and the card as text).
+- Criterion 15 limits already hold on the base: Fixed (criterion 17 names the discriminating checks; limits kept as guards).
+- Criterion 10 bundled and criterion 7 undefined search: Fixed (criteria 10 to 12; criterion 7 names what is not a question).
+- `/workspace/AGENTS.md` meaning of `In progress`: User decision, card 2942 (post-landing step, non-goal).
+- README "default names" sentence and lists: Fixed (criterion 16).
+- Reason for three in `AGENTS.md`, and `docs/`: User decision, card 2952: `AGENTS.md` states only the rules, with no pointer to doc-3 and no data (criterion 14); the reason stays in this task and doc-3; documentation and tests do not count.
+- Epic status: User decision, card 2937 (decision 10).
+- Dependents of a task that becomes an epic: User decision, card 2946 (decision 12, non-goal).
+- Grouping type source, epic summary ownership and tests, write order and default status: Fixed (criteria 2, 9, 10 and 11).
+- Too much (three Choices lines, Approach item 8 detail, the warning as a prohibition): Fixed.
+- Review criterion: none. Markdown only, as ULT-83 and ULT-146.
+- Final criteria check: every criterion is provable before submission; the only post-landing item is the `/workspace/AGENTS.md` edit, shown in the plan as a post-landing step. Decision 2 is in criteria 9 and 12; decisions 3 and 5 in criteria 7 and 18; decisions 4 and 8 in criteria 3, 5 and 6; decisions 9 and 13 in criteria 3, 4, 14 and 15; decision 10 in criteria 11 and 13; decisions 6, 7, 11 and 12 are non-goals or the post-landing step.
+- Documentation check: the skill, the ledger skill and the README hold the levels, the signals and the epic flow (criteria 1 to 13 and 16); `AGENTS.md` and `docs/workflow.md` hold this project's module detail (criteria 14 and 15); `/workspace/AGENTS.md` gets its line in the post-landing step.
 <!-- SECTION:NOTES:END -->
