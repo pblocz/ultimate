@@ -4,7 +4,7 @@ title: Add a Genie bridge extension for Pi in Ultimate, with isolation levels
 status: In progress
 assignee: []
 created_date: '2026-12-18T00:52:31Z'
-updated_date: '2026-12-18T15:32:16Z'
+updated_date: '2026-12-18T15:56:07Z'
 labels: []
 dependencies: []
 references:
@@ -299,4 +299,29 @@ Refinement review (refinement-review subagent, 14 findings):
 Documentation check: the levels, the "leave Genie alone" rule and the reason for the copy go in the extension README (criterion 21); `docs/skills-and-extensions.md` (criterion 22). No src/docs page changes. Relationships: no dependencies, no dependents; ULT-149 related; no milestone fits. Follow-up tasks: none.
 
 Refinement in progress, #15107: the first approval option "Approve and implement here" could not apply: this branch's worktree is of the `src` repository, and the task changes only files in `ulti-agent`, so its `workspace submit` would not land the work (the same problem stopped branch #11160 of ULT-149). The user then chose (card message 128, 2026-12-18): move the task to `To implement` and ask @ultimate to start the implementation branch in the `ulti-agent` folder. The user's note: the implementation branch runs on the Opus 5.5 model. Rejected: implement in a separate checkout of `ulti-agent` from this branch (no landing, audit or push would cover it).
+
+Implementation, #15720, 2026-12-18 (branch ultimate/c0de2b-15720 of ulti-agent):
+- b4e182d: the unchanged `src/` and `LICENSE` of `@vanillagreen/pi-codex-bridge` 1.1.0 in `data/shared/extensions/pi-genie-bridge/package/` (the ULT-149 patch reversed), so the next commits show the changes from 1.1.0.
+- 3380750: the bridge, the wrapper, the fast tests, `local.sh` and `docs/skills-and-extensions.md`. `pnpm test` in the extension folder: 4 files, 40 tests passed. By-hand mutation: 66 mutants, all killed after the triage (see the commit message).
+- Fast-test evidence so far (all in `data/shared/extensions/pi-genie-bridge/test/`, revision 3380750, passed):
+  - Criterion 1: `launch.test.ts` "<level> launch > starts `genie app-server --stdio` in its private home ...": through the spawn seam, for each level, the command `genie`, the arguments `['app-server', '--stdio']`, the child's `cwd` and `GENIE_HOME` equal the private home, the child env keeps only the allowlist, each user key is kept unless the level names it, each level key is in the written `config.toml`.
+  - Criterion 2: `levels.test.ts` "proxy > sends Pi's prompt as baseInstructions ..." (thread/start, turn/start, thread/resume fields) and `launch.test.ts` "proxy launch" (no `skills` link).
+  - Criterion 3: `levels.test.ts` "assisted > sends Pi's prompt ..." and "assisted > keeps the app-server at an MCP server start ...".
+  - Criterion 4: `levels.test.ts` "augmented > sends Pi's prompt as developerInstructions ...".
+  - Criterion 5: `levels.test.ts` "agent > sends no Pi prompt, no Pi tools ...".
+  - Criterion 6: `levels.test.ts` "every level > <level> sends no model and Pi's thinking level as the effort".
+  - Criterion 7: `levels.test.ts` "proxy > stops the turn at a Genie command item", "assisted > keeps the app-server at an MCP server start and the turn at an MCP tool item, and stops the turn at a command item".
+  - Criterion 8: `levels.test.ts` "augmented|agent with Genie's own tools > keeps the turn and the app-server through Genie's items, an MCP start and a sub-agent thread, and ends with the final message" (also: an approval request is declined and does not stop the turn).
+  - Criterion 9: `levels.test.ts` "every level > <level> declines an MCP elicitation" (answer `{action: 'decline', content: null, _meta: null}`) and `launch.test.ts` (`tools.experimental_request_user_input.enabled` is `false` in the written `config.toml` of each level).
+  - Criterion 10: `levels.test.ts` "proxy|assisted|augmented with two conversations > keeps another conversation's waiting turn".
+  - Criterion 11: `server.test.ts` "starts each augmented and agent thread in its conversation's folder, or the project folder".
+  - Criterion 12: `package.test.ts` "starts a augmented|agent thread in the session folder".
+  - Criterion 13: `server.test.ts` "keeps the provider with its four models registered across a reload", `package.test.ts` "lists the four levels as available models".
+  - Criterion 14: `server.test.ts` "shows one notice that names the cause and offers no model when genie is not on PATH" (notice `genie-not-found`).
+- Choices made in the implementation, inside the approved plan:
+  - At `augmented` and `agent`, a Genie approval request (which `approvalPolicy: never` should not send) is declined and the turn goes on; at `proxy` and `assisted` it is declined and stops the turn, as in the Codex bridge.
+  - A message of one level is not the thread boundary of another level, because each level has its own Genie home: the other level starts a new thread with the history as text.
+  - At `agent`, the thread does not change when Pi's prompt or tools change, because `agent` sends neither.
+  - `local.sh`: the copy step leaves out every `node_modules` folder (`find . -name node_modules -prune`), because `pi-genie-bridge` has one in `package/` too. For the other bridges the result is the same.
+- Open: the live checks (criteria 15 to 20) wait for the Genie install and sign-in in `~/.genie` (question card 133 in #15720). The context window source (criterion 20) and the needs of the private home (onboarding state, the `PATH` of the Genie One helper) are found in the live run.
 <!-- SECTION:NOTES:END -->
