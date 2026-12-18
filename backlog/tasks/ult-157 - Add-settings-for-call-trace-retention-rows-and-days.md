@@ -4,7 +4,7 @@ title: Add settings for call trace retention rows and days
 status: In progress
 assignee: []
 created_date: '2026-12-17T23:41:10Z'
-updated_date: '2026-12-18T00:13:18Z'
+updated_date: '2026-12-18T00:13:47Z'
 labels:
   - settings
   - trace
@@ -180,6 +180,23 @@ Landing audit #292542 checked 8b9d920: passed.
 - Criterion 6: met. `keeps the default 7-day limit when callTrace gets no retention argument` calls `callTrace(file)` with no retention argument, drops the 8-day-old row and keeps the recent row. Commit 8b9d920e3 records that it passed on base f5be27079 with `-t "default 7-day"` (1 test) and in the passing run.
 - Criterion 7: met. The diff of `docs/settings.md` holds the `traceRetention` paragraph and JSON example with fields, defaults 200,000 rows and 7 days, user and trusted project layers, whole-object replacement, the one-notice validation and the next-start read. The diff of `docs/extensions/introspection.md` states the default limits and names `traceRetention`.
 - Criterion 8: met. Review, #292245, range f5be27079..6f3d3c248 raises one P2 and two P3 findings; Review follow-up, #292245, range 6f3d3c248..8b9d920e3 is APPROVED. The ranges end at the submitted tip 8b9d920e3, and the P2 finding has the result 'fixed in 8b9d920e3'.
+
+---
+
+author: landing-audit
+created: 2026-12-18T00:13:47Z
+
+---
+
+Landing audit #292542 checked e2e5e90: passed.
+- Criterion 1: met. Audit #292542 checked commit 8b9d920. The commits since it (e2e5e90, formatting of a type alias only) and the docs and test files that criterion 1 rests on did not change, and the commit message of e2e5e90 records the passing run of 26 tests in `test/trace.test.ts`.
+- Criterion 2: met. Audit #292542 checked commit 8b9d920. The commits since it, the divergence, the override reason and the task text did not change what criterion 2 rests on; e2e5e90 records the passing run of 26 tests.
+- Criterion 3: met. Audit #292542 checked commit 8b9d920. The commits since it, the divergence, the override reason and the task text did not change what criterion 3 rests on; e2e5e90 records the passing run of 26 tests.
+- Criterion 4: met. Audit #292542 checked commit 8b9d920. The commits since it, the divergence, the override reason and the task text did not change what criterion 4 rests on; e2e5e90 records the passing run of 26 tests.
+- Criterion 5: met. Audit #292542 checked commit 8b9d920. The commits since it, the divergence, the override reason and the task text did not change what criterion 5 rests on; e2e5e90 records the passing run of 26 tests.
+- Criterion 6: met. Audit #292542 checked commit 8b9d920. The commits since it, the divergence, the override reason and the task text did not change what criterion 6 rests on; e2e5e90 records the passing run of 26 tests.
+- Criterion 7: met. Audit #292542 checked commit 8b9d920. The commits since it change only the wrapping of one type alias in `server/trace.ts`; `docs/settings.md` and `docs/extensions/introspection.md` are the same as in that audit.
+- Criterion 8: met. Checked again because a new review section was added. Review, #292245, range f5be27079..6f3d3c248 raises one P2 and two P3 findings, all with the result 'fixed in 8b9d920e3'. Two follow-ups, #292245, cover 6f3d3c248..8b9d920e3 and 8b9d920e3..e2e5e90d8 and are APPROVED; the ranges end at the submitted tip e2e5e90d8.
 
 ---
 <!-- COMMENTS:END -->
