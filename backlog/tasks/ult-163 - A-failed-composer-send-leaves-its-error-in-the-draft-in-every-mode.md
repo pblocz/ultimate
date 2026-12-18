@@ -1,12 +1,13 @@
 ---
 id: ULT-163
 title: A failed composer send leaves its error in the draft in every mode
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-18T12:52:40Z'
-updated_date: '2026-12-18T13:21:40Z'
+updated_date: '2026-12-18T13:22:48Z'
 labels:
   - ui
+milestone: m-6
 dependencies: []
 type: bug
 ordinal: 197000
@@ -27,6 +28,15 @@ Findings (18 December 2026, on #296700):
 This bug is separate from ULT-162 ("Allow the Thread mode with a parked question and clear its leftover error"); this task owns the not-clearing problem across all modes.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Choosing a different mode after a failed mode send clears the error and shows the new mode's own state. Check: fast tests in `test/web/`: a chosen mode whose `send` rejects shows its error and stays selected; choosing a second mode with its own blocked reason through the mode switch button or through Tab leaves the old error absent, selects the second mode, and shows its blocked text.
+- [ ] #2 A mode's refusal of the draft's files clears when the user chooses another mode. Check: one fast test in `test/web/`: a mode without `files` refuses a draft with a file, then choosing Normal through its mode switch button removes the refusal text.
+- [ ] #3 A successful send in a chosen mode still clears the draft and returns to Normal. Check: one fast regression test in `test/web/` that passes before and after the change: a mode whose `send` resolves leaves the draft empty and `data-composer-mode="normal"`.
+- [ ] #4 The error lifetime is documented. Check: read `web/src/sdk/types.ts` and `docs/extensions/renderers.md`; both state that a failed send keeps its mode and error, and that choosing another mode clears the error so a stale error cannot hide another mode's state.
+- [ ] #5 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -34,6 +44,53 @@ This bug is separate from ULT-162 ("Allow the Thread mode with a parked question
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+A failed send in a chosen composer mode (New, Thread, Branch, or any extension's mode) puts its error in the conversation draft. Every mode shares the draft, so the error stays visible after the user chooses Normal or another mode. It can hide why the chosen mode's Send is blocked and make other composer options look unavailable. The failed mode stays selected, and the user's folder and draft choices stay for a retry.
+
+**Why:** "start a bug also for the not clearing, because that's blocking all the options of model thinking, like if I want to start a branch, the folders, etc." Success: after a failed send, choosing another mode gives that mode's own state without the old error.
+
+### Outcome
+
+Choosing another mode clears a failed send's error, so the newly chosen mode shows its own hint or blocked message. A failed send keeps its draft, its mode and its error until the next send or another mode choice.
+
+### Approach
+
+The composer clears the conversation draft's error when the user chooses a different mode by the mode switch or by Tab. A failed send keeps the chosen mode, its draft and its error; the error stays visible there until the next send or another mode choice. The `ComposerMode` contract comment and the composer renderers page state this error lifetime. No new pattern, extension point, or dependency is needed; the mode point and its providers stay as they are.
+
+### Scope
+
+**Size:** small change.
+
+**Related tasks:**
+- ULT-61 Keep the composer toolbar visible after a send error on phones: it owns the footer layout that lets a long error clip the toolbar at narrow widths; this task clears stale errors but does not change that layout.
+- ULT-162 Allow the Thread mode with a parked question and clear its leftover error: its refinement branch #301331 will narrow it to Thread's fork when no turn has finished; this task owns clearing the composer error across every mode.
+
+**Non-goals:**
+- Do not change the composer footer layout or keep the toolbar visible beside a long error; ULT-61 owns that.
+- Do not reset the chosen mode after a failed send; it stays selected with its draft and error.
+- Do not change how a successful mode send behaves: it still clears the draft and returns to Normal.
+- Do not change the Thread fork behavior with a parked question; ULT-162 owns that.
+- Do not change which modes are offered or why Send is blocked.
+
+**Files:**
+- `web/src/app/`: clearing the composer error when the user chooses a different mode.
+- `web/src/sdk/types.ts`: the `ComposerMode` contract comment for the error lifetime.
+- `docs/extensions/renderers.md`: the composer mode error lifetime.
+
+**Milestone:** m-6 Conversation improvements.
+
+### Choices I made
+
+- A failed send keeps its mode selected and its error visible there, so the user can change the mode's options and retry in place. Reason: user decision on card 2965; it also keeps the branch folder choice visible.
+- Choosing another mode clears any composer error, including a mode's file or image refusal. Reason: an error from one mode does not apply in another, and it hides that mode's block message.
+- Clicking the segment of the mode already chosen does not change the mode and does not clear the error. Reason: only a mode change makes the old error inapplicable.
+- A failed send keeps the draft's text and attachments. Reason: the user retries or sends the draft another way; the browser already keeps them in the conversation draft.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -181,4 +238,55 @@ Independent review of Draft 1 by `refinement-review` (subagent). Findings and re
 Documentation check: the lasting decision is the composer error lifetime. Its documents are `web/src/sdk/types.ts` and `docs/extensions/renderers.md`; both are in the Files list and covered by criterion 4. No architecture pattern, extension point, or settings key changes.
 
 Refinement in progress, #301617. Sent the user's decision to narrow ULT-162 to its refinement branch #301331 (message 2976), so that branch updates its own title, findings and scope. This replaces the earlier note that said the ULT-162 edit would be written after ULT-163 approval.
+
+Approved by the user on 2026-12-18 in #301617. Draft 2 (unapproved), #301617 was approved.
+
+Rejected: returning the failed mode to Normal: the user chose on card 2965 to keep the failed mode selected so the folder and draft choices stay for a retry.
+
+Refinement review of Draft 1 resolved: the failed-mode reset was rejected by user card 2965; narrowing ULT-162 was approved by user card 2973 and sent to its refinement branch #301331; criteria name the mode switch and Tab paths; one regression guard covers a successful mode send; the contract and renderer docs are in the Files list with criterion 4; milestone m-6 was approved on the approval card.
+
+### Plan
+
+#### Problem
+
+A failed send in a chosen composer mode (New, Thread, Branch, or any extension's mode) puts its error in the conversation draft. Every mode shares the draft, so the error stays visible after the user chooses Normal or another mode. It can hide why the chosen mode's Send is blocked and make other composer options look unavailable. The failed mode stays selected, and the user's folder and draft choices stay for a retry.
+
+**Why:** "start a bug also for the not clearing, because that's blocking all the options of model thinking, like if I want to start a branch, the folders, etc." Success: after a failed send, choosing another mode gives that mode's own state without the old error.
+
+#### Outcome
+
+Choosing another mode clears a failed send's error, so the newly chosen mode shows its own hint or blocked message. A failed send keeps its draft, its mode and its error until the next send or another mode choice.
+
+#### Approach
+
+The composer clears the conversation draft's error when the user chooses a different mode by the mode switch or by Tab. A failed send keeps the chosen mode, its draft and its error; the error stays visible there until the next send or another mode choice. The `ComposerMode` contract comment and the composer renderers page state this error lifetime. No new pattern, extension point, or dependency is needed; the mode point and its providers stay as they are.
+
+#### Scope
+
+**Size:** small change.
+
+**Related tasks:**
+- ULT-61 Keep the composer toolbar visible after a send error on phones: it owns the footer layout that lets a long error clip the toolbar at narrow widths; this task clears stale errors but does not change that layout.
+- ULT-162 Allow the Thread mode with a parked question and clear its leftover error: its refinement branch #301331 will narrow it to Thread's fork when no turn has finished; this task owns clearing the composer error across every mode.
+
+**Non-goals:**
+- Do not change the composer footer layout or keep the toolbar visible beside a long error; ULT-61 owns that.
+- Do not reset the chosen mode after a failed send; it stays selected with its draft and error.
+- Do not change how a successful mode send behaves: it still clears the draft and returns to Normal.
+- Do not change the Thread fork behavior with a parked question; ULT-162 owns that.
+- Do not change which modes are offered or why Send is blocked.
+
+**Files:**
+- `web/src/app/`: clearing the composer error when the user chooses a different mode.
+- `web/src/sdk/types.ts`: the `ComposerMode` contract comment for the error lifetime.
+- `docs/extensions/renderers.md`: the composer mode error lifetime.
+
+**Milestone:** m-6 Conversation improvements.
+
+#### Choices I made
+
+- A failed send keeps its mode selected and its error visible there, so the user can change the mode's options and retry in place. Reason: user decision on card 2965; it also keeps the branch folder choice visible.
+- Choosing another mode clears any composer error, including a mode's file or image refusal. Reason: an error from one mode does not apply in another, and it hides that mode's block message.
+- Clicking the segment of the mode already chosen does not change the mode and does not clear the error. Reason: only a mode change makes the old error inapplicable.
+- A failed send keeps the draft's text and attachments. Reason: the user retries or sends the draft another way; the browser already keeps them in the conversation draft.
 <!-- SECTION:NOTES:END -->
