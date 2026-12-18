@@ -4,7 +4,7 @@ title: Define the levels of work items and use them in refinement
 status: To refine
 assignee: []
 created_date: '2026-12-18T01:35:46Z'
-updated_date: '2026-12-18T10:16:43Z'
+updated_date: '2026-12-18T10:24:21Z'
 labels:
   - ledger
   - skills
@@ -44,4 +44,10 @@ Source conversation: #295807.
 Checked the documentation of the parent repository on 2026-12-18 for a definition of the levels of work items. `/repo/docs/` (agent core, installation limits, mutation testing, nightly mutation, prompt context, reply clarity, skills and extensions), `/repo/src/docs/` (including `workflow.md` and the architecture pages) and `/repo/plans/` hold no definition of epic, feature or task, and no rule for the choice of type or for a split. The only rule is in `/workspace/AGENTS.md`: "A parent that groups work has type `epic`." The `triage-task` skill reads the children of an epic and the `branch-work` skill mentions an epic, but neither defines the levels.
 
 Refinement in progress, #296700. User direction (card 2896): the levels and the flow go together. The task must say how the levels are used in refinement, based on evidence of what works and what does not, from the project's own investigation notes on the refinement process and from outside sources. The user's idea: a refinement starts as a planning step. If the refinement finds the work too big, the task stays high level, the refinement creates the child tasks, and a later refinement refines each child. The levels question (epic > task, three levels, or levels plus kind definitions) is open until the investigation reports.
+
+Refinement in progress, #296700. Investigation results (subagents #298347, #298370, #298384):
+- Earlier project evidence: ULT-83 (#96219) removed the routine split question by user decision; 19 of 505 old question cards were about cuts. The Opus review #99351 finding 4 proposed an epic plan approval with children refined later; the user chose follow-up tasks then. The old skill (before 21eb7425a) defined one branch as one outcome and one component.
+- Ledger data (88 Done tasks with audit records): audit rounds track owner folders more than criteria (Spearman 0.44 against 0.20; mean rounds 1.7 for 2 or fewer owners, 2.1 for 3 to 6, 3.7 for 7 or more). Worst case ULT-95.4: 18 owners, 14 audit conversations, manual landing, post-landing fix. ULT-34.7 (44 criteria) and ULT-151.1 (33) landed clean. No branch ran out of context.
+- Epics: children created with the user's words and refined one at a time worked (ULT-95, ULT-116). Children approved with the epic (ULT-64) worked best. Unrefined children collected deferred scope and stalled (ULT-34.8, ULT-151.2, ULT-151.3). Epic order drifted (ULT-34 plan, ULT-95.7). Epic status and close are manual: ULT-34 stays To refine with 13 of 14 children Done; ULT-95 and ULT-116 closed by hand 1.5 days and 9.5 hours after the last child.
+- Outside sources: every framework moves an item down a level when it is too big for its time box (Jira, Azure Boards, SAFe, Scrum, Shape Up). Rolling wave planning, DEEP backlog, Cynefin splitting and Shape Up agree on late refinement of children; none measures it. METR: agent success falls steeply with task length. Anthropic's long-running harness: one feature per session was critical. SAFe and Azure keep kind and level as separate axes. No source gives a rule to close an epic.
 <!-- SECTION:NOTES:END -->
