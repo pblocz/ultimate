@@ -4,7 +4,7 @@ title: Add a Genie bridge extension for Pi in Ultimate, with isolation levels
 status: To refine
 assignee: []
 created_date: '2026-12-18T00:52:31Z'
-updated_date: '2026-12-18T13:30:29Z'
+updated_date: '2026-12-18T13:38:23Z'
 labels: []
 dependencies: []
 references:
@@ -126,4 +126,8 @@ Refinement in progress, #15107: the user chose approach B, a copy of the `@vanil
 Refinement in progress, #15107: the user chose that at `augmented` and `agent` Genie works in the conversation's own folder (a worktree subagent in its worktree, other conversations in the project folder; in plain Pi, the session folder), 2026-12-18. Source of the mechanism: a `GenerationTask.beforeRequest` hook maps the Pi session ID (ProviderDoc) to the conversation, as `server/tool-arguments.ts` `modelTrace` does, and `host.conversations()` gives the conversation folder. Rejected: always the project folder (a worktree subagent would edit the shared checkout); a private folder (Genie's own tools would see no project). Agent's choices, shown to the user and not corrected: `proxy` and `assisted` keep a private folder with no `AGENTS.md`, as the Codex bridge; layout `pi-genie-bridge/package/` (the Pi extension, loadable with `pi -e`, movable to its own repository later) plus `pi-genie-bridge/server.ts` (the Ultimate wrapper); one provider `pi-genie` with one model for each level (`pi-genie/proxy`, `pi-genie/assisted`, `pi-genie/augmented`, `pi-genie/agent`).
 
 Refinement in progress, #15107: the user chose that at `augmented` and `agent` Genie's own commands run with full access and no approvals (`sandbox: danger-full-access`, `approvalPolicy: never`), 2026-12-18. Reason shown: the same trust as Pi's own `bash`, which Ultimate runs with no sandbox and no approval; a subagent cannot open a question card, so an approval card would wait for nobody. The user's words: "for now lets do this, and note in the task potential approvals later": the draft lists approval requests (question cards, as Omnigent shows them) as a non-goal and a possible later task. Rejected: `workspace-write` with network (a `databricks` token refresh may write outside the allowed folders, not tested); approval cards in Ultimate (not now).
+
+Refinement in progress, #15107: the user chose live checks as acceptance criteria, as in ULT-149: an exception for this task to the parent AGENTS.md rule "Verify the result without live data or credentials", 2026-12-18. The branch runs them on a scratch Ultimate instance before the submit. Fast tests with a fake app-server client and a fake host stay for the bridge logic and the wrapper. Reason shown: only a run against Genie proves that Genie accepts each level's settings (Genie rejects `-c` and the launch flags; the Genie One MCP server failed to start with exit 127; `environments: []` broke Genie's command tool). Rejected: live checks only after the landing.
+
+Refinement in progress, #15107: the user chose to install Genie Code CLI in `~/.genie` and sign in; the bridge uses `genie` from `PATH`, as the Codex bridge uses the `codex` that signs in. The branch asks the user for the sign-in step. The user named the Databricks CLI profile of the test workspace to use for the sign-in (#15107, card message 122); it is not written here because the task holds only public information. Rejected: the branch installs Genie in a scratch folder for the checks.
 <!-- SECTION:NOTES:END -->
