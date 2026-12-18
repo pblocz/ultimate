@@ -4,7 +4,7 @@ title: Make a refinement approval quick to check at a glance
 status: To refine
 assignee: []
 created_date: '2026-12-18T01:48:17Z'
-updated_date: '2026-12-18T10:23:33Z'
+updated_date: '2026-12-18T11:56:09Z'
 labels:
   - ledger
   - skills
@@ -78,4 +78,8 @@ Relationship check: ULT-160 “Define the levels of work items and use them in r
 Refinement in progress, #296970
 
 User feedback on approval question 2903: The example summary was too short to show that the branch understood the task or selected the right approach. Keep the full draft in Backlog. Show the full problem, a useful summary of the approach, and the important decisions in enough detail to check. Make the draft clearly identifiable. The user suggested a Backlog label or other marker as possibilities, not as an approved design. If the summary does not fit the approval card well, consider a separate summary and a short card. Before settling the format, the user asked for a subagent on the default model to apply the proposed instructions to a recent long draft. The approval question was not answered.
+
+Refinement in progress, #296970
+
+User decision (question 2908): Show the fuller summary in the conversation immediately above a short approval card. This replaces the earlier choice to put the summary in the card. The full draft and review are available in Backlog Notes before both the summary and the card. The user asked to confirm the order. The card links to the same task and identifies the draft, so an Inbox reader can still find it. The default-model trial (#298938, openai-codex/gpt-6.2-sol) used the 15,028-character ULT-155 approval (#287886, entry 293181) and compared both formats.
 <!-- SECTION:NOTES:END -->
