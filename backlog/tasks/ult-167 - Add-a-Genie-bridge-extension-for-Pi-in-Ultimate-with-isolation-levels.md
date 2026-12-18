@@ -4,7 +4,7 @@ title: Add a Genie bridge extension for Pi in Ultimate, with isolation levels
 status: In progress
 assignee: []
 created_date: '2026-12-18T00:52:31Z'
-updated_date: '2026-12-18T15:56:07Z'
+updated_date: '2026-12-18T17:18:44Z'
 labels: []
 dependencies: []
 references:
@@ -324,4 +324,43 @@ Implementation, #15720, 2026-12-18 (branch ultimate/c0de2b-15720 of ulti-agent):
   - At `agent`, the thread does not change when Pi's prompt or tools change, because `agent` sends neither.
   - `local.sh`: the copy step leaves out every `node_modules` folder (`find . -name node_modules -prune`), because `pi-genie-bridge` has one in `package/` too. For the other bridges the result is the same.
 - Open: the live checks (criteria 15 to 20) wait for the Genie install and sign-in in `~/.genie` (question card 133 in #15720). The context window source (criterion 20) and the needs of the private home (onboarding state, the `PATH` of the Genie One helper) are found in the live run.
+
+Task ID: this task was ULT-162 until 2026-12-18. The ledger had a second task with that ID ("Allow the Thread mode with a parked question", Done), and refused every write to ULT-162. The user chose to give this task a new ID (card 138 in #15720, option "Rename this Genie task to a new ID"); it is ULT-167 since ledger commit 5e2ceabb5. Rejected: rename the Done task to ULT-167; the user repairs it. The commits b4e182d, 3380750, 9ce2906, 23e42d1 and d3fd696 of branch ultimate/c0de2b-15720 name ULT-162; be5ab8b names ULT-167. The refinement branch ultimate/c0de2b-15107 still holds the old file ult-162 (cross-branch, diagnostic only).
+
+Live run, #15720, 2026-12-18. The user answered card 133: "there should be no live checks, why are you not installing it into ~/.genie and use the current fevm profile in databricks cli already". The branch then installed Genie Code CLI 0.6.0 with the official `install.sh --no-modify-path` into `~/.genie` (`genie` in `~/.local/bin`, which is on `PATH`; no shell file changed), and finished the first start of `genie` in an empty folder with the profile `fevm-migration-tools` for both access and queries (the profile was selected in a tmux pane by reading the selected row and its Workspace ID, never by a count of rows).
+
+Live findings and the fixes (commit 9ce2906):
+- `features.multi_agent` is deprecated in Genie 0.6.0; the contained levels now set `agents.enabled = false`. Before, `proxy` offered the `collaboration.*` sub-agent tools.
+- Genie puts its own skills and the Databricks skills (`databricks-skills/`) in each home, so `proxy` had a 20,000-character skills list with no skills link. `proxy` now sets `skills.include_instructions = false`.
+- A Genie One MCP call asked `item/tool/requestUserInput` ("Approve app tool call?"), and with `approvalPolicy: never` failed: "MCP tool call requires approval, but approval policy is never". The levels with MCP servers now set `mcp_servers.<name>.default_tools_approval_mode = "approve"` for each server of the user's config.toml.
+- At `assisted`, Genie put the MCP tools inside `exec`, which fails closed ("code-mode host is disabled"). `assisted` now adds each MCP namespace to `direct_only_tool_namespaces`.
+- Genie has no `debug models` command and no catalog file. Each `thread/tokenUsage/updated` gives `modelContextWindow`; the models take it, and `<homes>/context-window.json` keeps it for the next load.
+- The Genie One MCP server started with no exit 127 (the investigation's failure): Genie's onboarding writes `http_headers_helper = "genie --genie-mcp-auth-headers <profile>"`, and `genie` is on `PATH`. The private home needed no token cache and no shared `~/.genie`: the copy of `config.toml` was enough.
+
+Drift from the plan, inside the Files list: the context window source is the token usage of a turn, not Genie's model catalog (Genie 0.6.0 gives a client no catalog). New level keys: `agents.enabled`, `skills.include_instructions`, `default_tools_approval_mode`, and the MCP namespaces at `assisted`; the README lists them.
+
+User decision, card 136 in #15720, 2026-12-18: criterion 16 accepts `functions.exec`, `functions.wait` and `multi_tool_use.parallel` next to Pi's tools at `proxy` and `assisted`, because `exec` fails closed ("code-mode host is disabled") and runs nothing (option "Accept them, because exec fails closed"). Rejected: remove them through Genie's model catalog (`model_catalog_json`), which breaks the rule to leave Genie's model alone. The README lists this limit.
+
+Live evidence (commit 9ce2906, Genie 0.6.0, Pi 1.5.2 for plain Pi; scratch Ultimate instance: `local.sh --data-dir /tmp/ult162/scratch-data --port 4791 /tmp/ult162/scratch-ws`, a git repository, with `PI_GENIE_BRIDGE_HOME=/tmp/ult162/homes-scratch`):
+- Criterion 15: `pi -e data/shared/extensions/pi-genie-bridge/package --list-models pi-genie` listed `agent`, `assisted`, `augmented`, `proxy`. `pi -e <same> --model pi-genie/augmented --no-session -p "Use your bash tool to run: echo pi-genie-live-ok && uname -s ..."` answered `pi-genie-live-ok` / `Darwin`. `--model pi-genie/agent` ran `pwd && echo agent-ok` with Genie's own tools.
+- Criterion 16: conversation #44 on `pi-genie/proxy` ran Pi's `bash` (`echo ult-proxy-ok && date +%Y`, tool result `ult-proxy-ok 2026`). Session file: `base_instructions` is Pi's prompt (starts `<identity>`), `cwd` is the private home, no skills message (developer messages: permissions only), the only call is `pi.bash`. The tools that Genie offers at `proxy` (plain Pi run): `pi.bash`, `pi.edit`, `pi.read`, `pi.write`, plus `functions.exec`, `functions.wait` and `multi_tool_use.parallel`, which the user accepted (card 136).
+- Criterion 17: conversation #77 on `pi-genie/assisted` answered "148 catalogs are visible" with an Explore in Databricks link. Session file: `genie_ask` and four `genie_poll_response` calls of `mcp__genie_one_mcp_fevm_migration_tools` as top-level calls, each with output and no error; `base_instructions` is Pi's prompt.
+- Criterion 18: conversation #105 on `pi-genie/augmented` ran Pi's `bash` (tool card, `from-pi-bash`, `/private/tmp/ult162/scratch-ws`) and Genie's `exec_command` (`from-genie-exec`). Session file: `base_instructions` of 22,024 characters starting "You are Genie, a coding agent running in the Genie CLI", Pi's prompt as a developer message of 50,735 characters, `CALL function_call pi bash` as a top-level call, and `exec_command` inside Genie's `exec`. `cwd` is the project folder of the conversation.
+- Criterion 19: parent #139 on `pi-genie/augmented` called `subagent` with `model: "pi-genie/agent"`, `isolate: "worktree"`. Subagent #168 answered: count 148, file `/private/tmp/ult162/scratch-data/.ultimate/projects/scratch-ws-9432d4f3/worktrees/168/catalog-count.txt`, `pwd` the same worktree. The file holds `148` and `git status` in the worktree shows it untracked. Session file `cwd`: that worktree; approval `never`, sandbox `danger-full-access`; calls `genie_ask`, `genie_poll_response`, `apply_patch`.
+- Criterion 20: `GET /api/models` on the scratch instance gave `contextWindow` 828400 for `proxy`, `assisted`, `augmented`, `agent`; every session file above gives `model_context_window` 828400.
+- The scratch instance was stopped after the checks.
+
+Fast tests at d3fd696: `pnpm test`, 5 files, 51 tests passed. Mutation: 66 (3380750), 16 (9ce2906) and 16 (d3fd696) mutants by hand; all killed except one equivalent (W3, recorded in d3fd696).
+- Criterion 6 also: `test/package.test.ts` "offers Genie's listed efforts as the thinking levels of each model, and `none` as off" (d3fd696).
+- Criterion 21: README at d3fd696 has the setup, the level table and the keys table, the origin and the changes from 1.1.0, Genie 0.6.0 as the live version, the "leave Genie alone" rule with Omnigent PR #6109, the model-channel fact, and the limits (Mac only, Genie's own tool calls not shown as tool cards, a new thread after a reload or restart at a waiting tool call, Pi's prompt not sent at `agent`).
+- Criterion 22: `docs/skills-and-extensions.md` "User" line says that `pi-genie-bridge` works only on a local run (commit 3380750).
+
+Review, #17140, range 97b271e..23e42d1: NEEDS CHANGES
+- [P2] No test for the thinking levels of the registered models (Decision 7), package/src/models.ts:31-45: fixed in d3fd696.
+- [P3] Mutation covered chosen lines; home resolution, config read errors and window record checks untested, package/src/genie-home.ts:11-47, package/src/index.ts:17-24: fixed in d3fd696 (one equivalent mutant W3, one untested write catch with reason).
+- [P3] Genie's own commands at augmented and agent get the reduced environment, package/src/environment.ts:6-41: open, waiting for the user (card 141, question 1)
+- [P3] README container claim unproven, README.md:93: fixed in d3fd696 (both results); container setting open, waiting for the user (card 141, question 2)
+- [P3] A compaction as the first request after a restart runs in the project folder, server.ts:39-46: fixed in d3fd696 (README limit).
+Decisions: criterion 16 accepts exec, wait and multi_tool_use.parallel at proxy and assisted (card 136); the task ID moves to ULT-167 (card 138). Open: card 141.
+Review follow-up, #17140, range 23e42d1..d3fd696: APPROVED. The P2 and the first P3 are fixed; the container text and the compaction limit are fixed in the README; the environment and the container setting wait for the user. Whole range reviewed: 97b271e..d3fd696. be5ab8b after it changes one README line (the task ID), not reviewed.
 <!-- SECTION:NOTES:END -->
