@@ -4,7 +4,7 @@ title: A failed composer send leaves its error in the draft in every mode
 status: To refine
 assignee: []
 created_date: '2026-12-18T12:52:40Z'
-updated_date: '2026-12-18T13:20:26Z'
+updated_date: '2026-12-18T13:20:29Z'
 labels:
   - ui
 dependencies: []
@@ -106,4 +106,6 @@ Review was not independent: this is a small change in the composer module, and i
 Documentation check: the lasting change is the composer mode failure behavior. Its documents are `web/src/sdk/types.ts` and `docs/extensions/renderers.md`; both are in the Files list and covered by criterion 7. No architecture pattern or settings key changes.
 
 Refinement in progress, #301617. User decision (card 2965): after a send fails in a chosen composer mode, the composer keeps that mode selected. Choosing another mode clears the error. The earlier Draft 1 choice to return the failed mode to Normal is dropped. Reason: the failed mode keeps the folder and draft choices for a retry, and the user asked only that the error stop following to other modes.
+
+Refinement in progress, #301617. User decision (card 2973): narrow ULT-162 so it covers only the Thread fork behavior. Change its title to "Allow the Thread mode with a parked question", remove its findings about the composer draft error and the failed Thread mode staying selected, and remove `web/src/app/composer.tsx` and `web/src/app/composer-modes.ts` from its scope. ULT-163 owns clearing the composer error across all modes. This edit to ULT-162 is written after ULT-163 is approved.
 <!-- SECTION:NOTES:END -->
