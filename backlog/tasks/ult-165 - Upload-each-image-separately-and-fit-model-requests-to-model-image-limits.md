@@ -4,7 +4,7 @@ title: Upload each image separately and fit model requests to model image limits
 status: In progress
 assignee: []
 created_date: '2026-12-18T14:35:54Z'
-updated_date: '2026-12-18T21:58:43Z'
+updated_date: '2026-12-18T21:59:17Z'
 labels: []
 dependencies: []
 ordinal: 199000
@@ -434,6 +434,35 @@ Landing audit #312402 checked 1f387a4: passed.
 - Criterion 18: met. test/image-budget.test.ts `keeps every image when the model has no inputLimits` and `keeps every image in a request for a model without inputLimits` assert the messages are unchanged.
 - Criterion 19: met. The diff shows `up to 20 images` in docs/extensions/channel-host.md and extensions/telegram/README.md, and the new section in docs/architecture/core-and-extensions.md states that entries keep Pi image blocks and a core policy fits GenerationTask request copies to the model's inputLimits, with the reason.
 - Criterion 20: met. The Review sections for #311117 run from base 79245b1 to tip 1f387a415 with no gap; the last follow-up for 45bb4c3be..1f387a415 is APPROVED, and each P0 to P2 finding names a fix commit in the range or a user decision.
+
+---
+
+author: landing-audit
+created: 2026-12-18T21:59:17Z
+
+---
+
+Landing audit #312402 checked 637c3ca: passed.
+- Criterion 1: met. Audit #312402 checked commit 1f387a4. The commits since it change only test/agent-core.test.ts (an installed-extension list), not the composer test or source that criterion 1 rests on.
+- Criterion 2: met. Audit #312402 checked commit 1f387a4. The commits since it change only test/agent-core.test.ts, not the composer upload test or source that criterion 2 rests on.
+- Criterion 3: met. Audit #312402 checked commit 1f387a4. The commits since it change only test/agent-core.test.ts, not the upload route or its test that criterion 3 rests on.
+- Criterion 4: met. Audit #312402 checked commit 1f387a4. The commits since it change only test/agent-core.test.ts, not the validation code or tests that criterion 4 rests on.
+- Criterion 5: met. Audit #312402 checked commit 1f387a4. The commits since it change only test/agent-core.test.ts, not the staged reference code or tests that criterion 5 rests on.
+- Criterion 6: met. Audit #312402 checked commit 1f387a4. The commits since it change only test/agent-core.test.ts, not the message storage test or source that criterion 6 rests on.
+- Criterion 7: met. Audit #312402 checked commit 1f387a4. The commits since it change only test/agent-core.test.ts, not test/server.test.ts or the skill and queue image tests that criterion 7 rests on.
+- Criterion 8: met. Audit #312402 checked commit 1f387a4. The commits since it change only test/agent-core.test.ts, not the composer failure tests or source that criterion 8 rests on.
+- Criterion 9: met. Audit #312402 checked commit 1f387a4. The commits since it change only test/agent-core.test.ts, not the channel host test or its limit code.
+- Criterion 10: met. Audit #312402 checked commit 1f387a4. The commits since it change only test/agent-core.test.ts, not the messages tests or forwarding limit that criterion 10 rests on.
+- Criterion 11: met. Audit #312402 checked commit 1f387a4. The commits since it change only test/agent-core.test.ts, not extensions/telegram/images.ts or its test.
+- Criterion 12: met. Audit #312402 checked commit 1f387a4. The commits since it change only test/agent-core.test.ts, not server/image-budget.ts or the count-limit test that criterion 12 rests on.
+- Criterion 13: met. Audit #312402 checked commit 1f387a4. The commits since it change only test/agent-core.test.ts, not server/image-budget.ts or the byte-limit tests that criterion 13 rests on.
+- Criterion 14: met. Audit #312402 checked commit 1f387a4. The commits since it change only test/agent-core.test.ts, not server/image-budget.ts or the batch-cut test that criterion 14 rests on.
+- Criterion 15: met. Audit #312402 checked commit 1f387a4. The commits since it change only test/agent-core.test.ts, not server/image-budget.ts or the tool-result test that criterion 15 rests on.
+- Criterion 16: met. Audit #312402 checked commit 1f387a4. The commits since it change only test/agent-core.test.ts, not the image-budget harness test or the harness source that criterion 16 rests on.
+- Criterion 17: met. Audit #312402 checked commit 1f387a4. The commits since it change only test/agent-core.test.ts, not the conversation-host fail-fast code or its submit tests.
+- Criterion 18: met. Audit #312402 checked commit 1f387a4. The commits since it change only test/agent-core.test.ts, not server/image-budget.ts or its no-limit tests.
+- Criterion 19: met. Audit #312402 checked commit 1f387a4. The commits since it change only test/agent-core.test.ts; the three documents that criterion 19 rests on did not change.
+- Criterion 20: met. The review ranges for #311117 now end at the submitted tip 637c3cab with `Review follow-up, #311117, range 1f387a415..637c3cab: APPROVED`, and all earlier P0 to P2 findings keep a fix commit in the range or a user decision.
 
 ---
 <!-- COMMENTS:END -->
