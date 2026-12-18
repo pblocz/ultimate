@@ -4,7 +4,7 @@ title: Discover extensions in subfolders
 status: To refine
 assignee: []
 created_date: '2026-12-17T23:10:26Z'
-updated_date: '2026-12-18T00:23:09Z'
+updated_date: '2026-12-18T00:23:10Z'
 labels:
   - extension
 dependencies: []
@@ -50,4 +50,10 @@ Rejected: a marker file in each group folder, because every group would need an 
 Refinement in progress, #287886.
 
 Prior-art survey (user asked to check online): Pi discovers one level deep (a subdirectory needs index.ts or package.json pi.extensions; complex packages use the manifest). Vite lists plugins in vite.config and has no folder discovery; Nuxt (on Vite) scans app/plugins one level with index files. Homebrew finds formulae at any depth under Formula/, builds one base-name-to-path map, keeps the file base name as the name, and ignores later duplicates. Bazel marks a package by a BUILD or BUILD.bazel file; the package name is the directory path. pnpm, npm and Cargo workspaces list glob patterns in a root manifest and take the package name from the package manifest. Obsidian plugins sit one level deep with the folder name equal to the manifest id.
+
+Refinement in progress, #287886.
+
+Decision (user's choice, option a, after the prior-art survey): One folder scan rule in lib/ is shared by the extension manager and the tools that resolve extension folders without a server: Vite name resolution, lint, pnpm deps and scripts/check-extension.ts. The manager stays the one runtime owner of the extension list, settings and watchers. docs/extensions/server.md and AGENTS.md change to state the shared scan rule and the manager's runtime ownership.
+
+Rejected: keeping server/extensions.ts as the only scanner with a committed index of extension folders, because every folder move would update the index and no checked tool keeps such an index.
 <!-- SECTION:NOTES:END -->
