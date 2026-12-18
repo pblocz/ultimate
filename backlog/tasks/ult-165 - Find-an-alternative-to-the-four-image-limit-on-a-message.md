@@ -4,7 +4,7 @@ title: Find an alternative to the four-image limit on a message
 status: To refine
 assignee: []
 created_date: '2026-12-18T14:35:54Z'
-updated_date: '2026-12-18T16:36:55Z'
+updated_date: '2026-12-18T16:39:16Z'
 labels: []
 dependencies: []
 ordinal: 199000
@@ -55,4 +55,8 @@ Refinement in progress, #306028
 
 - User clarification (18 Dec 2026, #306028): the epic is for Option A, the long-term fix. Created ULT-166, type `epic`, "Store message images as files and load them at request time", with the Option A outcome and links to ULT-165 and doc-4. ULT-165 remains the task for the minimal change, Option D (staged image upload plus request-time `inputLimits` budget).
 - Still open for ULT-165 before the draft: the per-message image guard (no count cap with a byte total, a count cap such as 20, or no guard beyond the model budget), and the history-over-budget rule (replace the oldest images with text or stop the turn).
+
+Refinement in progress, #306028
+
+- Decision (user, 18 Dec 2026, #306028): the app-side per-message image guard becomes a sanity cap of 20 images. It replaces `maxImages = 4` in the composer, the channel host contract, forwarding and Telegram. Each image stays at 2 MiB. The request-time `inputLimits` budget still drops older history images and fails fast when a new message exceeds the model's limit.
 <!-- SECTION:NOTES:END -->
