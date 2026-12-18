@@ -1,7 +1,7 @@
 import type { UserMessage } from '@earendil-works/pi-ai'
 import type { EntryRecord } from '@earendil-works/pi-durable'
 import { ArrowUpIcon } from 'lucide-react'
-import { useCallback, useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { useStickToBottomContext } from 'use-stick-to-bottom'
 import { cn } from 'cn'
@@ -102,22 +102,19 @@ function useReachedInput(
   const id = useConversation((conversation) => conversation.id)
   const entries = useTranscript()
   const { scrollRef, contentRef } = useStickToBottomContext()
-  const subscribe = useCallback(
-    (onChange: () => void) => {
-      const scroll = scrollRef.current
-      if (!scroll) return () => {}
-      scroll.addEventListener('scroll', onChange, { passive: true })
-      const resize = new ResizeObserver(onChange)
-      resize.observe(scroll)
-      if (contentRef.current) resize.observe(contentRef.current)
-      if (pinned.current) resize.observe(pinned.current)
-      return () => {
-        scroll.removeEventListener('scroll', onChange)
-        resize.disconnect()
-      }
-    },
-    [scrollRef, contentRef, pinned],
-  )
+  const subscribe = (onChange: () => void) => {
+    const scroll = scrollRef.current
+    if (!scroll) return () => {}
+    scroll.addEventListener('scroll', onChange, { passive: true })
+    const resize = new ResizeObserver(onChange)
+    resize.observe(scroll)
+    if (contentRef.current) resize.observe(contentRef.current)
+    if (pinned.current) resize.observe(pinned.current)
+    return () => {
+      scroll.removeEventListener('scroll', onChange)
+      resize.disconnect()
+    }
+  }
   const snapshot = () =>
     reachedInput(entries, id, readingLine(pinned), (entryId) =>
       rowOf(contentRef.current, entryId),

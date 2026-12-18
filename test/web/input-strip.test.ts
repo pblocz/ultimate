@@ -34,7 +34,6 @@ const shell = vi.hoisted(() => ({
   removed: [] as string[],
   observers: [] as { observed: unknown[]; disconnected: boolean }[],
   subscribe: undefined as ((onChange: () => void) => () => void) | undefined,
-  callbackDeps: undefined as readonly unknown[] | undefined,
   records: [] as ExtensionRecord[],
   clicks: new Map<string, () => unknown>(),
   emit: vi.fn<(name: string, value: unknown) => void>(),
@@ -52,10 +51,6 @@ vi.mock('react', async (original) => {
       shell.subscribe = subscribe
       return getServer ? getServer() : get()
     }) as unknown as typeof actual.useSyncExternalStore,
-    useCallback: ((callback: unknown, deps?: readonly unknown[]) => {
-      shell.callbackDeps = deps
-      return callback
-    }) as unknown as typeof actual.useCallback,
   }
 })
 vi.mock('use-stick-to-bottom', async (original) => ({
@@ -248,7 +243,6 @@ beforeEach(() => {
   shell.removed = []
   shell.observers = []
   shell.subscribe = undefined
-  shell.callbackDeps = undefined
   shell.scrollRef = { current: null }
   shell.contentRef = { current: null }
   shell.records = []
@@ -623,7 +617,6 @@ it('subscribes to scroll and the sizes of the view, its rows and the pins', () =
   shell.entries = [user(1, 7, 'Plain text')]
   shell.rows = new Map([[1, { top: 60, height: 20 }]])
   render()
-  expect(shell.callbackDeps).toHaveLength(3)
   expect(typeof shell.subscribe).toBe('function')
   const changed = vi.fn<() => void>()
   const cleanup = shell.subscribe!(changed)

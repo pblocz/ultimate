@@ -188,5 +188,7 @@ is off, shows the neutral `system` row with the first line of its model input wi
 
 Selection uses a reading line at the bottom of the pinned top stack: the strip shows the last input of the shown
 conversation whose row top is at or above the reading line, with a 1 px tolerance below it, and hides when no input
-has reached the line. An input with no row in the view or whose row has no height is skipped. A click emits
-`ultimate:reveal-entry` for the shown input. See [slots](slots.md) for the strip's place and look.
+has reached the line. An input with no row in the view or whose row has no height is skipped. The reading line
+includes the strip while shown, so a row in that band counts as reached once the strip is shown, as with any sticky
+scroll-spy header. A click emits `ultimate:reveal-entry` for the shown input. See [slots](slots.md) for the strip's
+place and look.
