@@ -446,7 +446,13 @@ it('clears a mode refusal of the draft files when the user chooses Normal', () =
     [
       `ultimate.draft.${id}.files`,
       JSON.stringify([
-        { id: 'f1', name: 'notes.txt', size: '1 KB', mimeType: 'text/plain', path: '/tmp/notes.txt' },
+        {
+          id: 'f1',
+          name: 'notes.txt',
+          size: '1 KB',
+          mimeType: 'text/plain',
+          path: '/tmp/notes.txt',
+        },
       ]),
     ],
   ])
