@@ -4,7 +4,7 @@ title: Find an alternative to the four-image limit on a message
 status: To refine
 assignee: []
 created_date: '2026-12-18T14:35:54Z'
-updated_date: '2026-12-18T17:09:57Z'
+updated_date: '2026-12-18T17:10:14Z'
 labels: []
 dependencies: []
 ordinal: 199000
@@ -205,4 +205,8 @@ Verified: every check in Draft 2 is a pre-submission fast test or an observation
 Remove the hook-installation analogy and internal placement. Fixed: Draft 2 Approach states the policy behavior and core ownership only; Choices leaves the hook installation to the implementer.
 
 No user decision remains open before approval.
+
+Refinement in progress, #306028
+
+Draft 2 addition, same draft `Draft 2 (unapproved), #306028`: under Choices I made, add: "The work spans `shared/`, `web/`, `server/` and three extensions (more than three modules). It stays one task because the user chose Option D as one minimal-change task and put only the long-term Option A work in the ULT-166 epic."
 <!-- SECTION:NOTES:END -->
