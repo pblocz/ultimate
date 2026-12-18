@@ -26,7 +26,11 @@ it.concurrent('lists memory as an optional extension enabled by default and no r
   )
   expect(await tools(server)).toEqual(expect.arrayContaining(['memory', 'remember']))
   const api = (name: string) => server.catalogue().apis.find((entry) => entry.name === name)
-  expect(api('classify')?.wants ?? []).not.toContain('memory')
+  expect(
+    server
+      .catalogue()
+      .apis.some((entry) => entry.name === 'classify' && entry.wants.includes('memory')),
+  ).toBe(false)
   expect(api('subagents')?.wants).toContain('memory')
   expect(api('conversations')?.needs).toContain('memory')
 })

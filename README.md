@@ -118,7 +118,7 @@ cd ~/Projects/app && ultimate  # or Ultimate on one of your projects
 
 The [Ultimate changelog](https://danielgriesser.com/ultimate/changelog/)
 ([RSS](https://danielgriesser.com/ultimate/changelog/rss.xml)) says what landed, week by week, with links to the
-code. A clone that tracks this repository unchanged already has every change. For a fork or a customised copy, paste the page's [follow prompt](https://danielgriesser.com/ultimate/changelog/#follow)
+code. A clone that tracks this repository gets the changes when you pull. For a fork or a customised copy, paste the page's [follow prompt](https://danielgriesser.com/ultimate/changelog/#follow)
 into @ultimate: once a day it checks for new entries, costing nothing on quiet days, and tells you what is worth
 bringing into your copy, changing nothing without your yes. See what's new, pull in what you want; nothing requires it.
 

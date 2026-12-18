@@ -37,6 +37,14 @@ import type { ModelInfo, ProviderInfo } from './state.tsx'
 
 const LIMIT = 150
 
+/** The picker's search order: direct id matches first, then runnable models before missing logins. */
+export function rankModels(models: readonly ModelInfo[], terms: readonly string[]): ModelInfo[] {
+  const rank = (model: ModelInfo) =>
+    (model.available ? 0 : 2) +
+    (terms.length && !model.id.toLowerCase().startsWith(terms[0]) ? 1 : 0)
+  return models.toSorted((a, b) => rank(a) - rank(b))
+}
+
 /** Every term of the query appears in the model's provider, id, or name. */
 function matches(model: ModelInfo, terms: readonly string[]) {
   const haystack = `${model.provider}/${model.id} ${model.name}`.toLowerCase()
@@ -121,16 +129,12 @@ export function ModelPicker() {
     const all = override ? [] : (models?.models ?? [])
     // Without a query: what can run now. With one: everything that matches, runnable and direct matches first
     // (`claude-opus-4-8` before a reseller's `eu.anthropic.claude-opus-4-8`).
-    const rank = (model: ModelInfo) =>
-      (model.available ? 0 : 2) +
-      (terms.length && !model.id.toLowerCase().startsWith(terms[0]) ? 1 : 0)
-    const found = (
+    const found = rankModels(
       terms.length
         ? all.filter((model) => matches(model, terms))
-        : all.filter((model) => model.available)
-    )
-      .toSorted((a, b) => rank(a) - rank(b))
-      .slice(0, LIMIT)
+        : all.filter((model) => model.available),
+      terms,
+    ).slice(0, LIMIT)
     return [...Map.groupBy(found, (model) => model.provider)]
   }, [models, query, override])
   const current = familyOf(families, ref, thinking, recorded)

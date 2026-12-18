@@ -101,3 +101,17 @@ it('shows only the notification controls in the status-bar popover and registers
   expect(rendered).not.toContain('Sound of agents')
   expect(facet.commands ?? []).toEqual([])
 })
+
+it('shows the muted icon while sounds are off', async () => {
+  const facet = (await import('../../web.tsx')).default as unknown as Facet
+  const Control = facet.slots['statusline.right'][0].component
+  state.ui.clear()
+  state.ui.set('muted', true)
+  const rendered = renderToStaticMarkup(h(Control, {}))
+  expect(rendered).toContain('lucide-volume-off')
+  expect(rendered).not.toContain('lucide-volume-2')
+  state.ui.clear()
+  const unmuted = renderToStaticMarkup(h(Control, {}))
+  expect(unmuted).toContain('lucide-volume-2')
+  expect(unmuted).not.toContain('lucide-volume-off')
+})
