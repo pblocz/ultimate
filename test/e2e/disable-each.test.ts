@@ -87,7 +87,7 @@ it.concurrent('loads lineage and coding-workflow when workspaces is disabled', a
   // The extensions that land worktrees report the missing provider; the ones that branch do not.
   expect(state.diagnostics).toEqual(
     expect.arrayContaining(
-      ['instance', 'self', 'update'].map(
+      ['instance', 'self'].map(
         (name) => `${name} needs workspaces, which no enabled extension provides`,
       ),
     ),

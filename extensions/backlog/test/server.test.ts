@@ -303,6 +303,14 @@ const boardWrites: Script = async (args, cwd) => {
     await rm(join(cwd, 'milestones', 'm-3 - Release-2.md'))
     return 'Removed milestone "Release 2" (m-3).\nKept task milestone values unchanged (taskHandling=keep).\n'
   }
+  if (
+    line === 'task edit WORK-1.2 -s Done' ||
+    line === 'task edit WORK-1.2 -m m-0' ||
+    line === 'task edit WORK-1.2 --clear-milestone'
+  ) {
+    await writeFile(join(cwd, 'tasks', TASK), `The task.\n${line}\n`)
+    return 'Updated task WORK-1.2\n'
+  }
   throw new Error(`Unexpected CLI command: ${line}`)
 }
 
@@ -2136,6 +2144,64 @@ describe('Backlog board writes', () => {
     expect(await status(root)).toBe('')
   })
 
+  it('changes a task status in one commit that holds only the task file', async () => {
+    const root = await repository()
+    await ledgerIn(root)
+    const ctx = actionContext(hostFor(root), runner(boardWrites))
+
+    const result = await wrote(actions.editTask({ id: 'WORK-1.2', status: 'Done' }, ctx))
+
+    expect(result.subject).toBe('Ledger: edit WORK-1.2 - status Done')
+    expect(result.commit).toBe(await shortHead(root))
+    expect('task' in result).toBe(false)
+    expect(await subject(root)).toBe('Ledger: edit WORK-1.2 - status Done')
+    expect(await git(root, 'show', '--name-only', '--pretty=format:', 'HEAD')).toBe(
+      `${LEDGER}/tasks/${TASK}\n`,
+    )
+    expect(await readFile(join(root, LEDGER, 'tasks', TASK), 'utf8')).toBe(
+      'The task.\ntask edit WORK-1.2 -s Done\n',
+    )
+    expect(await status(root)).toBe('')
+  })
+
+  it('sets a task milestone in one commit that holds only the task file', async () => {
+    const root = await repository()
+    await ledgerIn(root)
+    const ctx = actionContext(hostFor(root), runner(boardWrites))
+
+    const result = await wrote(actions.editTask({ id: 'WORK-1.2', milestone: 'm-0' }, ctx))
+
+    expect(result.subject).toBe('Ledger: edit WORK-1.2 - milestone')
+    expect(result.commit).toBe(await shortHead(root))
+    expect(await subject(root)).toBe('Ledger: edit WORK-1.2 - milestone')
+    expect(await git(root, 'show', '--name-only', '--pretty=format:', 'HEAD')).toBe(
+      `${LEDGER}/tasks/${TASK}\n`,
+    )
+    expect(await readFile(join(root, LEDGER, 'tasks', TASK), 'utf8')).toBe(
+      'The task.\ntask edit WORK-1.2 -m m-0\n',
+    )
+    expect(await status(root)).toBe('')
+  })
+
+  it('clears a task milestone with --clear-milestone in one commit that holds only the task file', async () => {
+    const root = await repository()
+    await ledgerIn(root)
+    const ctx = actionContext(hostFor(root), runner(boardWrites))
+
+    const result = await wrote(actions.editTask({ id: 'WORK-1.2', milestone: null }, ctx))
+
+    expect(result.subject).toBe('Ledger: edit WORK-1.2 - milestone')
+    expect(result.commit).toBe(await shortHead(root))
+    expect(await subject(root)).toBe('Ledger: edit WORK-1.2 - milestone')
+    expect(await git(root, 'show', '--name-only', '--pretty=format:', 'HEAD')).toBe(
+      `${LEDGER}/tasks/${TASK}\n`,
+    )
+    expect(await readFile(join(root, LEDGER, 'tasks', TASK), 'utf8')).toBe(
+      'The task.\ntask edit WORK-1.2 --clear-milestone\n',
+    )
+    expect(await status(root)).toBe('')
+  })
+
   it('starts a milestone, then removes it with keep and leaves its tasks naming it', async () => {
     const root = await repository()
     await ledgerIn(root)
@@ -2238,6 +2304,21 @@ describe('Backlog board writes', () => {
     expect(() => actions.addMilestone({}, ctx)).toThrow('title is a non-empty text value')
     expect(() => actions.removeMilestone({ milestone: ' ' }, ctx)).toThrow(
       'milestone is a non-empty text value',
+    )
+    expect(() => actions.editTask({ id: '../etc', status: 'Done' }, ctx)).toThrow(
+      'Expected a Backlog task ID',
+    )
+    expect(() => actions.editTask({ id: 'WORK-1.2' }, ctx)).toThrow(
+      'An edit needs a status or a milestone',
+    )
+    expect(() => actions.editTask({ id: 'WORK-1.2', status: 'Done', milestone: 'm-0' }, ctx)).toThrow(
+      'An edit takes a status or a milestone, not both',
+    )
+    expect(() => actions.editTask({ id: 'WORK-1.2', status: ' -s' }, ctx)).toThrow(
+      'status must not start with "-"',
+    )
+    expect(() => actions.editTask({ id: 'WORK-1.2', milestone: ' -m' }, ctx)).toThrow(
+      'milestone must not start with "-"',
     )
     // Every one of those was refused before the CLI ran.
     expect(script).not.toHaveBeenCalled()
@@ -2587,7 +2668,7 @@ describe('Backlog task on a real branch start', () => {
       join(root, '.ultimate/settings.json'),
       JSON.stringify({
         // `web` needs a bundle and `update` the network: neither is a subject of this file.
-        extensions: { disable: ['web', 'update', 'workspaces'] },
+        extensions: { disable: ['web', 'workspaces'] },
         summaryModel: 'unavailable/test',
         backlog: { root: 'backlog' },
       }),

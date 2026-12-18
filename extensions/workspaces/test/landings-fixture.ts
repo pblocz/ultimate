@@ -39,14 +39,13 @@ export async function fixture(
   await git(projectRoot, 'add', '.')
   await git(projectRoot, 'commit', '-q', '-m', 'base')
   await mkdir(join(projectRoot, '.ultimate'), { recursive: true })
-  // `web` needs the bundle and `update` the network: neither is a subject of these files.
+  // `web` needs the bundle: not a subject of these files.
   await writeFile(
     join(projectRoot, '.ultimate/settings.json'),
     JSON.stringify({
       extensions: {
         disable: [
           'web',
-          'update',
           ...(options.lineage === false ? ['lineage'] : []),
           ...(options.memory === false ? ['memory'] : []),
         ],

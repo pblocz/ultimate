@@ -1,7 +1,7 @@
 /**
- * Project memory: the `memory` and `remember` tools, the user's `forget` action, the landing distillation, the brief
- * for @ultimate's compaction summary and recall. The memory stays on conversation 1 under the names lineage kept, so
- * existing projects and transcripts keep working.
+ * Project memory: the `memory` and `remember` tools, the user's `forget` action, the landing distillation and the brief
+ * for @ultimate's compaction summary. The memory stays on conversation 1 under the names lineage kept, so existing
+ * projects and transcripts keep working.
  */
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
 import { obj, arr, opt, str } from '@earendil-works/pi-schema'
@@ -15,7 +15,6 @@ import type { ToolRegistration } from '@earendil-works/pi-durable'
 import { strEnum } from '@ultimate/lib/schema.ts'
 import { implementAction } from '@ultimate/lib/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
-import { ClassifyApi } from '@ultimate/ext/classify/api.ts'
 import { SubagentsApi } from '@ultimate/ext/subagents/api.ts'
 import { CompactionBrief } from '@ultimate/ext/conversations/api.ts'
 import type { AgentMessageTool } from '@ultimate/ext/messages/tools.ts'
@@ -35,9 +34,8 @@ import {
   memorizeTask,
   memoryText,
 } from './memory.ts'
-import { Recall, recallHook } from './recall.ts'
 
-export const docs = [Memory, Recall]
+export const docs = [Memory]
 /** Forgetting a memory is a decision of the user alone. */
 export const userActions = ['forget']
 
@@ -57,7 +55,6 @@ export const actions = {
 
 export default function memoryExtension(host: ExtensionHost) {
   const Memorize = memorizeTask(host)
-  host.want(ClassifyApi)
   host.want(SubagentsApi)
   host.implement(MemoryApi, {
     remember: (ops, ctx, now) => host.harness().commit((tx) => applyMemoryOps(tx, ops, now), ctx),
@@ -94,7 +91,6 @@ export default function memoryExtension(host: ExtensionHost) {
   return defineExtension({
     name: 'memory',
     tasks: [Memorize],
-    hooks: [recallHook(host)],
     wraps: [
       wrapTool(agentMessage, (tool) => ({
         ...tool,

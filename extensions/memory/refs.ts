@@ -1,6 +1,6 @@
 /**
- * Memory in the browser: one memory's shape, the stored memory document, the action that forgets one and the recall
- * bookkeeping. Browser-safe.
+ * Memory in the browser: one memory's shape, the stored memory document and the action that forgets one.
+ * Browser-safe.
  */
 import { actionRef, docRef } from '@ultimate/shared/extension-api.ts'
 
@@ -20,13 +20,3 @@ export type MemoryItem = {
 export const MemoryDoc = docRef<{ memories: Record<string, MemoryItem> }>('lineage.memory')
 /** `{ slug }` → `{ summary }`: delete memory `slug` of the project. User-only. */
 export const ForgetAction = actionRef<{ slug: string }, { summary: string }>('memory', 'forget')
-
-export type RecallState = {
-  pending?: number
-  last?: number
-}
-/**
- * Recall's bookkeeping on @ultimate's conversation: `pending`, the input entry being checked now (its bubble shimmers);
- * `last`, the newest input checked.
- */
-export const RecallDoc = docRef<RecallState>('recall.state')

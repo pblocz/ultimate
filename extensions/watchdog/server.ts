@@ -127,9 +127,8 @@ async function boundary(tx: Tx, task: Generation, next?: Generation) {
 
 /**
  * What a failed run's error asks for: a broken login needs the user, so it reports at once with a hint to log in again;
- * a rate limit that outlasted Pi's retries reports once and never re-prompts into the limit; an
- * incomplete Claude Code relay response (status 200 or unknown) is a dropped stream, so it retries like Pi's own
- * retryable errors.
+ * a rate limit that outlasted Pi's retries reports once and never re-prompts into the limit; other errors that Pi
+ * calls retryable, and a model stream that stalled, retry like Pi's own retryable errors.
  */
 export function diagnose(error: string, assistant?: AssistantMessage) {
   if (rateLimited(error))
@@ -137,8 +136,6 @@ export function diagnose(error: string, assistant?: AssistantMessage) {
       hint: 'Still rate limited after Pi’s retries; once the limit resets (or the agent has another model), resume this conversation with a message',
       temporary: false,
     }
-  if (/not logged in/i.test(error))
-    return { hint: 'Run `claude auth login` in a terminal', temporary: false }
   // The conversation's model has no login here; its next input switches it to one that has.
   const missing = /Provider is not configured: ([\w-]+)|No API key (?:found )?for "?([\w-]+)/i.exec(
     error,
@@ -156,7 +153,6 @@ export function diagnose(error: string, assistant?: AssistantMessage) {
     }
   return {
     temporary:
-      /^Incomplete Claude Code upstream response \(status (200|unknown),/.test(error) ||
       error.startsWith('Model stream stalled: ') ||
       !!(assistant && isRetryableAssistantError(assistant)),
   }

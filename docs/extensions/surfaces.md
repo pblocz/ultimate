@@ -7,9 +7,11 @@ with the sidebar and the right panel. An app surface puts its own UI first and k
 usually docked beside it. The `documents` extension provides the Documents tab.
 
 - **Switching**: the desktop title bar and the phone **Views** menu show the same surfaces: Agent first, then by `order`, then title.
-  The phone menu shows the workspace and marks the current view. Tap **Views** in the bottom row to open it.
+  The phone menu is a two-column menu: the surfaces as a two-column grid of tiles on the left, and the `views.menu` column
+  on the right. It shows the workspace and marks the current view. Tap **Views** in the bottom row to open it.
   On a surface without a left drawer, a rightward swipe on the content also opens **Views**.
   If a surface has a left drawer, the swipe opens the drawer instead to keep its usual gesture.
+  An upward swipe from the phone bottom row opens **Views** on every phone surface, including one with a left drawer.
   ⌘K has "Switch to …". `mod+1…9` select the first nine (Ctrl+1…9 off macOS).
   In code, use `useUltimate().showSurface(id)` or `context.showSurface(id)` in a command.
   A view change does not stop the agent or change the conversation or its draft.

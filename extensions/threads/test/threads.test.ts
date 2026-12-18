@@ -42,7 +42,7 @@ async function fixture() {
   )
   await writeFile(
     join(home, '.ultimate/settings.json'),
-    JSON.stringify({ extensions: { disable: ['web', 'update'] } }),
+    JSON.stringify({ extensions: { disable: ['web'] } }),
   )
   const server = await start(home)
   servers.push(server)

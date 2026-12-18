@@ -67,16 +67,7 @@ export const inExtensionTests = (path: string) => path.split('/')[1] === extensi
  * Built-ins that ship installed but off: each needs something of its own (a key, a service, a Worker) or changes how
  * the machine behaves. `extensions.enable` in user or project settings turns one on.
  */
-export const defaultOff: readonly string[] = [
-  'cloud',
-  'parallel',
-  'tailscale',
-  'classify',
-  'sounds',
-  'push',
-  'telegram',
-  'wire',
-]
+export const defaultOff: readonly string[] = ['cloud', 'sounds', 'push', 'telegram', 'wire']
 
 /** Who provides and who consumes each API, as `host.catalogue()` reports it. */
 export type Catalogue = {

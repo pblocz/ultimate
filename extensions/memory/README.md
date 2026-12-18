@@ -1,14 +1,14 @@
 # Memory
 
-The `memory` extension owns the project memory and recall. The project memory is durable decisions, facts and lessons
-kept in conversation 1; every conversation of the project reads the one memory. Recall brings a memory back to
-@ultimate when a message calls for it. Keeping the memory and recall together gives the one concept one owner:
-`lineage` keeps branches, `messages` keeps notes and `conversations` keeps compaction, and `workspaces` keeps checkouts and landings.
+The `memory` extension owns the project memory. The project memory is durable decisions, facts and lessons
+kept in conversation 1; every conversation of the project reads the one memory. Keeping the memory and its brief for
+@ultimate together gives the one concept one owner: `lineage` keeps branches, `messages` keeps notes and
+`conversations` keeps compaction, and `workspaces` keeps checkouts and landings.
 
 The provider rules follow from that ownership:
 
-- `memory` needs `conversations` and wants `classify` and `subagents`. It reads `classify` for recall and the standing
-  coordinator to refuse other writers and to answer in @ultimate's conversation.
+- `memory` needs `conversations` and wants `subagents`. It uses the standing coordinator to refuse other writers and
+  to answer in @ultimate's conversation.
 - `lineage`, `messages` and `conversations` work with `memory` without importing an optional extension.
   `lineage` wants `MemoryApi` for the branch memory line. `memory` wraps `messages`' `agent_message` description to
   recommend `remember` for a note, and fills `conversations.compaction-brief` for @ultimate's compaction summary.
@@ -17,23 +17,20 @@ The provider rules follow from that ownership:
   `workspaces` asks `memory` for the landing update on its own, so a landing still distils the memory when `lineage` is
   disabled.
 - `memory` is an optional extension enabled by default. Disabling it removes the `memory` and `remember` tools, the
-  `forget` action, the Memory surface, the landing update, the compaction brief and recall.
+  `forget` action, the Memory surface, the landing update and the compaction brief.
 
 ## Stored names that stay
 
-The stored names keep their `lineage` and `recall` prefixes, so existing projects, transcripts, receipts, browser state
+The stored names keep their `lineage` prefixes, so existing projects, transcripts, receipts, browser state
 and pending tasks stay valid without a migration:
 
 - `lineage.memory` on conversation 1: the project memory.
 - `lineage.memorize-receipt` on conversation 1: one receipt per landing, never evicted.
 - task kind `lineage.memorize` on conversation 1: the landing distiller; a stored pending task runs to completion.
-- `recall.state` on @ultimate's conversation: recall's bookkeeping.
-- `recall.memories`: the entry that carries recalled memories for the model.
 - surface id `memory` and UI state key `ext.lineage.memoryFocus`.
 
-The `recall` extension is gone, fused into `memory`; recall stays idle while `classify` is off. Settings that still
-name `recall` in `extensions.enable` or `extensions.disable` report the unknown-extension notice, and the user removes
-the name. The task does not migrate settings names.
+Old `recall.state` documents and `recall.memories` entries stay stored and unread; no migration runs. The `recall`
+extension no longer exists, and settings that still name `recall` report the unknown-extension notice.
 
 ## Project memory
 
@@ -67,8 +64,7 @@ The **Memory** surface (`MEMORY_SURFACE` in `ui.tsx`, id `memory`, opened from t
 enabled) shows the project memory grouped into Decisions, Facts and Lessons, newest first, with a filter, the count, and
 the `memory.header` point (formerly `lineage.memory-header`; no extension in this repository fills it). A row expands
 to its body and source; its trash icon calls `memory/forget`. `useOpenMemory(slug?)` and `MemoryChip` open it on one
-memory. The `memory` and `remember` tool calls render as cards through the `memory` web facet; the `recall.memories`
-entry renders nothing itself, and the recall bubble shows its chips.
+memory. The `memory` and `remember` tool calls render as cards through the `memory` web facet.
 
 ### Memory review
 
@@ -81,50 +77,13 @@ decision. It proposes new ones with their source and date. It never writes memor
 ops, each with a short reason, and asks the user with `ask_user` which ops to apply. It sends the approved ops as a
 `Decisions:` block with `conclude {text, wake: true}`. @ultimate applies them with one `remember` batch.
 
-## Recall
-
-Recall brings a project memory back to @ultimate when a message calls for it, deep in a long context where the memory
-index from its start has faded. It needs `classify` (and so `TYPESAFE_API_KEY`); without it recall does nothing. The
-message text and every memory's one-line summary are sent to TypeSafe (see [classify](../classify/README.md)).
-
-### When it runs
-
-Before the first request after a new input to @ultimate, from the user (`pi.user`) or a branch (`board.message`), and
-only once @ultimate's context is at least 20% full (`conversations.context`). One classify `choice` asks which memory
-of the project the message specifically calls for, with `none` as an option. Up to three memories at probability ≥
-0.25 are recalled; a memory recalled within the last 30% of the context window is skipped. Below 20% the input is
-recorded as checked with no classify call and no entry. Provider errors and the 3-second timeout leave the run
-unchanged. The project memory is kept in conversation 1, and every conversation of the project reads that one memory.
-
-### What it writes
-
-A `recall.memories` entry right after the input: one user-role message with the recalled memories in full, and
-`{ input, memories: [{ slug, line, confidence }] }` as data. The entry lands after the running request's cutoff, so the
-hook also appends the same message to that request; later requests read it from storage at the same position, which
-keeps the cached prompt prefix. The system prompt never changes. `recall.state` on @ultimate's conversation keeps the
-input being checked (`pending`) and the last input checked (`last`).
-
-### What the user sees
-
-While a message is checked, a band of light runs around its bubble's border (`userBubble` contribution), then fades.
-Recalled memories fly in under the bubble as chips; a chip opens the Memory surface on that memory. Nothing shows when
-no memory applies.
-
-### Tuning
-
-The question and threshold were tuned once against 55 labelled messages from one project's history (the user's
-prompts, branch reports, casual lines such as "Good night!") and the project's live memories: precision 0.77, recall
-0.62, quiet on 16 of 18 messages that called for no memory. Per-memory yes/no questions over-fired on habits that hold
-for every message; a single choice with `none` did not. Classify answers vary by up to 0.13 between calls, so
-borderline messages can flip; each input is asked once.
-
 ## Actions and service
 
 - `forget {slug}`: delete one memory of the project. User-only.
 - `host.want(MemoryApi)` (`api.ts`):
   - `remember(ops, ctx, now?)`: one memory batch, written in conversation 1.
   - `memoriesOf(ctx)`: the project memories, kept in conversation 1. Other extensions call these two to read or write
-    the project memory; the memory extension's own tools and recall read the document directly.
+    the project memory; the memory extension's own tools read the document directly.
   - `landingMemory({ submission, from, at, note }, tx)`: inside the caller's transaction, one background task that
     distils the landing into the project memory, once per `submission`.
 - `memory` provides the optional `conversations.compaction-brief` point: `brief(id, ctx)` returns

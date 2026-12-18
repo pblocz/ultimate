@@ -11,7 +11,7 @@ import { implementAction } from '@ultimate/lib/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { installClaudeReplies, watchClaudeReplies } from './claude-replies.ts'
 import { fetchClaude } from './claude-usage.ts'
-import { claudeReading, codexReading } from './readings.ts'
+import { codexReading } from './readings.ts'
 import { LimitsDoc, RefreshClaudeAction } from './refs.ts'
 import type { CodexError, LimitsState, Reading } from './refs.ts'
 
@@ -176,15 +176,6 @@ export default function limits(host: ExtensionHost) {
       hook(GenerationTask, {
         afterResponse(message) {
           if (message.provider === CODEX) record(refresh)
-          if (!message.diagnostics?.some((item) => item.type === 'claude-code.rate-limit')) return
-          const status = host.modelRuntime.getProviderAuthStatus(message.provider)
-          const reading = claudeReading(
-            message,
-            Date.now(),
-            'label' in status ? status.label : undefined,
-          )
-          if (!reading) return
-          record(() => commit((doc) => applyClaude(doc, reading)))
         },
       }),
     ],

@@ -8,12 +8,11 @@ Wire shows the request, response, and usage for recent calls in a conversation. 
 
 ## Where a call comes from
 
-- **Claude Code** (`source: relay`): every request Claude Code sends goes through Pi's turn relay. The patched relay hands each exchange to `claude-code`, which passes it to Wire through `ClaudeCodeExchanges`: the URL, the request headers as sent (`authorization`, `x-api-key`, cookies and anything named like a key, token or secret read `[redacted]`), the exact request body after Pi's rewrite, the response status, headers and raw event stream, and the message the relay assembled from it.
-- **Every other provider** (`source: payload`): the generation's `beforeProviderRequest` hook sees the body pi-ai built, after every earlier hook (`fast` adds `service_tier` before it). The reply is the assistant message as Pi assembled it; the transport's own bytes and headers stay inside pi-ai. A Codex WebSocket continuation sends only the input items after the previous response, with `previous_response_id`; Wire notes it on the call (`transport`).
+- **Every provider** (`source: payload`): the generation's `beforeProviderRequest` hook sees the body pi-ai built. The reply is the assistant message as Pi assembled it; the transport's own bytes and headers stay inside pi-ai. A Codex WebSocket continuation sends only the input items after the previous response, with `previous_response_id`; Wire notes it on the call (`transport`).
 
 - **Automatic summaries** (`source: payload`, `purpose: summary`): Wire captures the request Pi builds for intent, spawn, steer, and reply summaries. It saves the response Pi assembles, including the provider error message when Pi supplies one. It does not capture the raw HTTP response or headers.
 
-Wire does not capture other calls to the summary model, such as Codemode or lineage calls. It does not capture classify or compaction calls.
+Wire does not capture other calls to the summary model, such as Codemode or lineage calls. It does not capture compaction calls.
 
 ## Storage
 

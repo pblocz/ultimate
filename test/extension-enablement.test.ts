@@ -43,7 +43,7 @@ async function openManager(home: string, projectRoot: string) {
   await mkdir(join(projectRoot, '.ultimate'), { recursive: true })
   await writeFile(
     join(projectRoot, '.ultimate/settings.json'),
-    JSON.stringify({ extensions: { disable: ['web', 'update'] } }),
+    JSON.stringify({ extensions: { disable: ['web'] } }),
   )
   const server = await extensionHarness({
     ultimateRoot: await sharedSource(),
@@ -470,6 +470,7 @@ it('enables every built-in by default except the default-off ones', async () => 
   servers.push(server)
   const info = server.extensions.info()
   const off = info.filter((entry) => !entry.enabled).map((entry) => entry.name)
+  expect(defaultOff).toEqual(['cloud', 'sounds', 'push', 'telegram', 'wire'])
   expect(off.toSorted()).toEqual([...defaultOff].toSorted())
   expect(info.find((entry) => entry.name === 'sounds')).toMatchObject({ layer: 'default' })
   for (const name of ['workspaces', 'lineage']) {
@@ -498,33 +499,33 @@ it.concurrent('turns a default-off built-in on from user or project settings', a
   )
   await writeFile(
     join(projectRoot, '.ultimate/settings.json'),
-    JSON.stringify({ extensions: { enable: ['classify'] } }),
+    JSON.stringify({ extensions: { enable: ['telegram'] } }),
   )
   new ProjectTrustStore(join(home, '.ultimate')).set(projectRoot, true)
   const discovered = await discoverExtensions(resolve('.'), projectRoot, home)
   const enabled = (name: string) => discovered.find((entry) => entry.name === name)?.enabled
   expect(enabled('sounds')).toBe(true)
-  expect(enabled('classify')).toBe(true)
+  expect(enabled('telegram')).toBe(true)
   expect(enabled('cloud')).toBe(false)
   expect(discovered.settings.layers.get('sounds')).toBe('user')
-  expect(discovered.settings.layers.get('classify')).toBe('project')
+  expect(discovered.settings.layers.get('telegram')).toBe('project')
 })
 
-it.concurrent('turns the updater on by default, and keeps it off for a user who disabled it', async () => {
+it.concurrent('keeps a default-off built-in off until the user enables it', async () => {
   const home = await temp()
   homes.push(home)
   const projectRoot = join(home, 'project')
   await mkdir(projectRoot)
   const enabled = async () =>
     (await discoverExtensions(resolve('.'), projectRoot, home)).find(
-      (entry) => entry.name === 'update',
+      (entry) => entry.name === 'wire',
     )?.enabled
-  expect(defaultOff).not.toContain('update')
-  expect(await enabled()).toBe(true)
+  expect(defaultOff).toContain('wire')
+  expect(await enabled()).toBe(false)
   await mkdir(join(home, '.ultimate'), { recursive: true })
   await writeFile(
     join(home, '.ultimate/settings.json'),
-    JSON.stringify({ extensions: { disable: ['update'] } }),
+    JSON.stringify({ extensions: { enable: ['wire'] } }),
   )
-  expect(await enabled()).toBe(false)
+  expect(await enabled()).toBe(true)
 })

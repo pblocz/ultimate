@@ -49,7 +49,8 @@ conversations, `lineage.branch-work` from lineage, `messages.workflow` and `mess
 `subagents.workflow` and `subagents.child-operations` from subagents), web points (`conversations.phase`,
 `conversations.under-row`, `conversations.listed`, `messages.answers`, `memory.header`, `lineage.branch-row`,
 `workspaces.review`, `subagents.child-badge`, `subagents.child-result`, `subagents.child-isolated`,
-`messages.agent-name`, `extensions.extension-details`, `coding-tools.file-preview`, `sidebar.layout`), or durable events
+`messages.agent-name`, `extensions.extension-details`, `coding-tools.file-preview`, `sidebar.layout`), or durable
+events
 (`workspaces.landed`, `models.login-changed`). Optional extensions plug into the
 core the same way: questions, `lineage`, `workspaces` and `supercoordinator` provide points and react to events; the core never imports them. A
 web point is `definePoint` in the owner's `ui.tsx`, rendered with `<Provided>` and filled by `provides` in another
@@ -57,7 +58,7 @@ facet (see [Web points](contracts.md#web-points)). The Settings page combines ev
 `<AllProvided>`, so `models`, `subagents` and `extensions` each add their section without the page importing them.
 
 `workspaces`, `lineage`, `memory` and `supercoordinator` are optional and stay enabled by default in the full checkout.
-`memory` needs only `conversations` and wants `classify` and `subagents`; `memory` fills `conversations.compaction-brief`
+`memory` needs only `conversations` and wants `subagents`; `memory` fills `conversations.compaction-brief`
 with its brief for @ultimate's compaction summary and wraps `messages`' `agent_message` description with its advice.
 `lineage` and `workspaces` want `memory`, so disabling `memory` leaves them working with no missing provider.
 `messages` owns notes through `agent_message {wake: false}` (a `lineage.note` entry outside the message log; a

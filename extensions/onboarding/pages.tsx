@@ -35,7 +35,6 @@ export function FirstRun({
   const models = useModels()
   const { id: conversationId, agent } = useConversation()
   const commands = useCommands()
-  const ui = useUltimate()
   const families = useFamilies()
   const named = (name: string | undefined) =>
     models?.models.find((m) => `${m.provider}/${m.id}` === name)
@@ -57,9 +56,8 @@ export function FirstRun({
   const chosen = picked ? named(own) : suggested
   const model = chosen ?? named(own)
   const connected = models?.providers.some((p) => p.status.configured)
-  const opus = models?.models.find(
-    (m) => m.provider === 'claude-code' && m.id === 'claude-opus-5-5',
-  )
+  const isOpus =
+    model !== undefined && model.provider === 'anthropic' && model.id === 'claude-opus-5-5'
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const primary = useRef<HTMLButtonElement>(null)
@@ -163,21 +161,9 @@ export function FirstRun({
                   @ultimate, new conversations and branches start on it, thinking high.
                 </span>
               )}
-              {(model?.provider !== 'claude-code' || model.id !== 'claude-opus-5-5') && (
+              {!isOpus && (
                 <span className="mt-1 block text-xs text-muted-foreground">
-                  Recommended: Opus 5.5 through Claude Code.
-                  {!opus?.available && commands.some((c) => c.id === 'claude-code.panel') && (
-                    <>
-                      {' '}
-                      <button
-                        type="button"
-                        className="underline underline-offset-2 hover:text-foreground"
-                        onClick={() => ui.runCommand('claude-code.panel')}
-                      >
-                        Set up Claude Code
-                      </button>
-                    </>
-                  )}
+                  Recommended: Opus 5.5.
                 </span>
               )}
             </span>

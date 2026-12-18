@@ -11,7 +11,7 @@ async function fixture(home: string, projectRoot: string, watchSources = false) 
   await mkdir(join(home, '.ultimate'), { recursive: true })
   await writeFile(
     join(home, '.ultimate/settings.json'),
-    JSON.stringify({ extensions: { disable: ['web', 'update'] } }),
+    JSON.stringify({ extensions: { disable: ['web'] } }),
   )
   return extensionHarness({
     ultimateRoot: watchSources ? await sharedSource() : resolve('.'),

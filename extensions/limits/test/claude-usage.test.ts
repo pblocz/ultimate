@@ -2,7 +2,7 @@ import type { AnyModel, AuthResult } from '@earendil-works/pi-ai'
 import { anthropicProvider } from '@earendil-works/pi-ai/providers/anthropic'
 import { expect, it, vi } from 'vitest'
 import { fetchClaude } from '../claude-usage.ts'
-import { claudeApiReading, claudeReading } from '../readings.ts'
+import { claudeApiReading, claudeHeaderReading } from '../readings.ts'
 import type { LimitsState } from '../refs.ts'
 import { applyClaude } from '../server.ts'
 
@@ -179,23 +179,17 @@ it('keeps the last reading if auth or catalog lookup fails', async () => {
 
 it('retains the newer API or response reading even when the older one arrives last', () => {
   const response = (at: number) =>
-    claudeReading(
+    claudeHeaderReading(
       {
-        diagnostics: [
-          {
-            type: 'claude-code.rate-limit',
-            timestamp: at,
-            details: { unifiedWindows: { five_hour: { utilization: 0.17 } } },
-          },
-        ],
+        'anthropic-ratelimit-unified-5h-utilization': '0.17',
       },
       at,
     )!
-  const diagnostic = response(now + 1)
+  const header = response(now + 1)
   const state: LimitsState = {}
-  applyClaude(state, diagnostic)
+  applyClaude(state, header)
   applyClaude(state, claudeApiReading(usage, now))
-  expect(state.claude).toBe(diagnostic)
+  expect(state.claude).toBe(header)
   const api = claudeApiReading(usage, now + 2)
   applyClaude(state, api)
   applyClaude(state, response(now + 1))

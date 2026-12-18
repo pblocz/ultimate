@@ -74,7 +74,7 @@ runtime home's `skills/` folder.
 The existing bundled skills belong to `backlog`, `coding-workflow`, `lineage`, `messages` and `self`, and follow those
 extensions' enabled state.
 
-Built-ins are on by default, including `web` (the browser channel and its loopback listener; off, nothing listens), `messages` (durable agent messages and @ultimate's messages to you), `questions` (answer cards for @ultimate's questions to the user), `lineage` (branches and notes between conversations), `memory` (the project memory, its `memory` and `remember` tools, `forget`, the Memory surface, the landing distillation and recall; recall stays idle until `classify` is on) and `update` (tells you when the Ultimate clone is behind `origin`, checked hourly). The ones that need something of their own ship installed but off (`defaultOff` in `shared/extension-api.ts`): `cloud` (backups; your own backup Worker), `parallel` (web tools; a Parallel API key), `tailscale` (remote access; Tailscale on this machine), `classify` (Jev typed judgments; a Jev key), `sounds` (notification sounds), `push`, and `wire` (keeps each conversation's raw model requests and responses on disk; System's Wire tab). `memory` wants `classify` and `subagents` and needs `conversations`; `lineage` and `workspaces` want `memory`, so `extensions.disable: ["memory"]` removes the memory tools, action, surface, landing update, compaction brief and recall, while branches and landings keep working with no missing provider. The `recall` extension no longer exists; it is fused into `memory`. Settings that still name `recall` in `extensions.enable` or `extensions.disable` produce the unknown-extension notice. The **Extensions** section of the Settings page turns them on in user settings (`⌘K` → **Extensions…**). Settings layer defaults, `~/.ultimate/settings.json`, then `<project>/.ultimate/settings.json`:
+Built-ins are on by default, including `web` (the browser channel and its loopback listener; off, nothing listens), `messages` (durable agent messages and @ultimate's messages to you), `questions` (answer cards for @ultimate's questions to the user), `lineage` (branches and notes between conversations), and `memory` (the project memory, its `memory` and `remember` tools, `forget`, the Memory surface and the landing distillation). The ones that need something of their own ship installed but off (`defaultOff` in `shared/extension-api.ts`): `cloud` (backups; your own backup Worker), `sounds` (notification sounds), `push`, `telegram` (messages through a Telegram bot), and `wire` (keeps each conversation's raw model requests and responses on disk; System's Wire tab). `memory` wants `subagents` and needs `conversations`; `lineage` and `workspaces` want `memory`, so `extensions.disable: ["memory"]` removes the memory tools, action, surface, landing distillation and compaction brief, while branches and landings keep working with no missing provider. The `recall` extension no longer exists. Settings that still name `recall` in `extensions.enable` or `extensions.disable` produce the unknown-extension notice. The **Extensions** section of the Settings page turns them on in user settings (`⌘K` → **Extensions…**). Settings layer defaults, `~/.ultimate/settings.json`, then `<project>/.ultimate/settings.json`:
 `extensions.enable` and `extensions.disable` are name arrays, later layers win, and changes apply live without a
 restart. User/project extension folders are on by default too; `disable` turns off any extension outside the core
 tier, while a core-tier name (`subagents`, `messages`, `conversations`, …) is ignored with a notice. Unknown names
@@ -91,10 +91,9 @@ ones as the start for projects without their own; a user's `.ultimate/settings.j
 below the recent and project layers. The project's `.ultimate/settings.json` `modelFamilies` is the team's default: it applies over that start, and a person's own families for the project apply over it. `summaryModel` (`"provider/id[:thinking]"`; project over user; a value that does not parse is ignored in its layer with one notice; without a valid value, the
 summaries family's model, by default the tiny family's `openai-codex/gpt-6-luna:low`)
 pins the model for automatic titles, summaries, reply summaries and feature labels. Set it in either file or with
-the "Summary model…" command, and it applies to the next request. `fastModels` (`["openai-codex/<id>", …]`, or `openai/`; project over
-user) runs those models on the priority tier through the `fast` extension, at a higher usage rate. `instance.model`
+the "Summary model…" command, and it applies to the next request. `instance.model`
 (`"provider/id"`, project over user, default the previews family's model, the fast family's `openai-codex/gpt-6.1-sol`; `null` turns it off) is the one model every
-agent in a preview (`instance start`) runs on, fast tier included; see `extensions/instance/README.md`.
+agent in a preview (`instance start`) runs on; see `extensions/instance/README.md`.
 `defaultDestination` supplies a fallback for background work that has no recipient. Set it in `~/.ultimate/settings.json` or in a trusted project's `.ultimate/settings.json`. The trusted project value takes precedence.
 
 ```json
@@ -110,6 +109,14 @@ Use the name of an existing resident definition, a conversation ID such as `12`,
 ```json
 {
   "commitTrailers": false
+}
+```
+
+`traceRetention` sets the call trace limits in `<home>/trace.sqlite`: an object with optional `rows` and `days` fields. `rows` limits the number of rows kept (default 200,000), and `days` limits the row age in days (default 7). Both fields must be positive safe integers. Set it in `~/.ultimate/settings.json` or in a trusted project's `.ultimate/settings.json`; a valid trusted project value replaces the user value as a whole, and a field the winning object omits keeps its default. A value that is not an object with only `rows` and `days` is rejected in its layer with one notice, and the other layer or the defaults apply. The harness reads the setting when it prepares the harness, so a change, or a project that becomes trusted, applies at the next start.
+
+```json
+{
+  "traceRetention": { "rows": 1500000, "days": 30 }
 }
 ```
 
@@ -187,7 +194,7 @@ Most settings that both the user and a project can set use the layered read in `
 Other settings patterns in use today:
 
 - Merge the layers by a rule: `extensions.enable` and `extensions.disable` with `packages`, `mcpServers`, and `modelFamilies` combine the layers with their own rules.
-- Read one layer only: user only: `onboarding`, `watchdog`, `cloud`, `telegram.allow`, `tailscale.allow`; project only: `app`, `backlog`, `isolates`, `lander`, `folders`, `trackedRepos`.
+- Read one layer only: user only: `onboarding`, `watchdog`, `cloud`, `telegram.allow`; project only: `app`, `backlog`, `isolates`, `lander`, `folders`, `trackedRepos`.
 - Keep the setting in another file: Pi's `compaction` settings in `~/.pi/agent/settings.json` and `<project>/.pi/settings.json`, and `~/.ultimate/model-families.json` for `modelFamilies`.
 
 ## Project identity

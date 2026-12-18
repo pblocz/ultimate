@@ -148,7 +148,7 @@ One key can be set in the user's settings file and overridden by the trusted pro
 - **Use it** for a setting that the user sets and a project overrides: the project value wins, and a rejected value counts as unset in its layer.
 - **Do not use it** for keys that merge the layers by a rule, keys that only one layer reads, or settings that another file holds. Use that pattern instead; [Discovery and settings](../settings.md#settings-layers) lists them.
 - **Opt-out:** `stopAtRejected` stops at the layer that sets the key, so the user value does not apply. `defaultDestination` uses it because a bad setting must not route work to another recipient. `instance.model` uses it with `quiet` and throws its own error instead of a notice. The reason is that a fallback can change the recipient or the model of work.
-- **Example:** `commitTrailers`, `diagrams.mermaid`, `sidebar.recentConversations`, `fastModels` and `summaryModel` read through `readLayeredSetting`. Each extension keeps its own parse function, and there is no central list of keys.
+- **Example:** `commitTrailers`, `diagrams.mermaid`, `sidebar.recentConversations` and `summaryModel` read through `readLayeredSetting`. Each extension keeps its own parse function, and there is no central list of keys.
 - **Mechanism:** `readLayeredSetting` in `lib/settings.ts` keeps its reported notices in the host resource. [Discovery and settings](../settings.md#settings-layers) states the default and lists the other settings patterns in use today.
 
 ## Decision guides

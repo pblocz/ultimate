@@ -134,6 +134,7 @@ const foundation = {
     'json-file',
     'marks',
     'message-state',
+    'plain',
     'process-group',
     'schema',
     'secrets',

@@ -10,7 +10,7 @@ const LIST_POLL_MS = 4_000
 const PIN_POLL_MS = 30_000
 const HOVER_DELAY_MS = 150
 const OPENING_EXPIRY_MS = 15_000
-const waitingRing =
+export const waitingRing =
   'shadow-[0_0_0_1.5px_var(--color-warning),0_0_10px_1px_color-mix(in_oklab,var(--color-warning)_55%,transparent)]'
 
 /** A failed poll keeps the last answer on screen, and the next poll asks again; a notice every 4 s would only be noise. */
@@ -76,7 +76,7 @@ const subscribeVisibility = (listener: () => void) => {
   document.addEventListener('visibilitychange', listener)
   return () => document.removeEventListener('visibilitychange', listener)
 }
-const usePageVisible = () =>
+export const usePageVisible = () =>
   useSyncExternalStore(subscribeVisibility, () => document.visibilityState === 'visible')
 
 /**

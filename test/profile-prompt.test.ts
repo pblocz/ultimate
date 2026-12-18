@@ -33,7 +33,7 @@ async function fixture(onTool?: (file: string) => Promise<void>, disable: string
     join(userHome, '.ultimate/settings.json'),
     JSON.stringify({
       summaryModel: 'unavailable/test',
-      extensions: { disable: ['web', 'update', ...disable] },
+      extensions: { disable: ['web', ...disable] },
     }),
   )
   const file = join(userHome, '.ultimate/agents/helper.md')

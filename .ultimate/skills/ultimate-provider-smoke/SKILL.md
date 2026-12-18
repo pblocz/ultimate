@@ -16,8 +16,8 @@ streaming, pinned agent models, login or fallback, and prompt caching. Spend one
 only: never edit `~/.ultimate/settings.json` for it, since every other preview started meanwhile would read the change.
 
 To try a different model, set it the way a user would: an agent definition or a project setting in the checkout,
-or the composer's model picker in the preview. Logins are read from `~/.pi/agent` and Claude Code's own login, never
-copied; do not copy `auth.json`, credentials or secrets anywhere.
+or the composer's model picker in the preview. Logins are read from `~/.pi/agent`, never copied; do not copy
+`auth.json`, credentials or secrets anywhere.
 
 ## Only when the test needs the process: a scratch server
 
@@ -32,8 +32,7 @@ echo "supervisor pid $!"
 ```
 
 Unsetting every inherited `ULTIMATE_*` drops the live server's home and project; the empty user home keeps the real user extensions in `~/.ultimate` out. Wait until `$H.log` says
-`supervisor: ready`. Do not set `PI_CLAUDE_CODE_CONFIG_DIR` or `CLAUDE_CONFIG_DIR` to `~/.claude`: Claude Code would
-write a stray `~/.claude/.claude.json` beside the real `~/.claude.json`.
+`supervisor: ready`.
 
 ## Drive one turn
 

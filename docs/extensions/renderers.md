@@ -123,7 +123,7 @@ answer was sent, or that a one-way message's answer was not sent.
 
 `userBubble` contributes overlays on the user's own bubble: components receiving `{ entry }`, rendered after the
 bubble inside a positioned box exactly its size, so an `absolute inset-0` element decorates it. Return `null` when
-there is nothing to show. Recall uses it for the light running around a message's border while it checks it.
+there is nothing to show. A bubble can use it for a light running around a message's border while it checks it.
 
 `toolLines` maps tool names to components receiving `{ call: ToolCallView }` that render the call as one short line
 of plain text. A folded "worked · N steps" row lists its newest calls this way under its header (a status icon and the

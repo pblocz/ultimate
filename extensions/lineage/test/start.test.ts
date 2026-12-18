@@ -53,7 +53,7 @@ async function openHarness(): Promise<Fixture> {
     JSON.stringify({
       // `web` needs a bundle and `update` the network; `workspaces` would isolate the branch, which these files do not
       // check, and would run Git.
-      extensions: { disable: ['web', 'update', 'workspaces'] },
+      extensions: { disable: ['web', 'workspaces'] },
       summaryModel: 'unavailable/test',
     }),
   )

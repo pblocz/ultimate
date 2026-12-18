@@ -140,10 +140,10 @@ names its starter in the forking commit: `starter(tx)` reads only documents, bec
 table, and opens no conversation. `supercoordinator` implements it with @ultimate's bound conversation. Without a
 provider, or without a bound conversation, the branch has no starter.
 
-## Project memory and recall
+## Project memory
 
 The [memory](../memory/README.md) extension owns the project memory, its `memory` and `remember` tools, the user's
-`forget` action, the landing distillation, recall and the Memory surface. `lineage` reads the memory only through
+`forget` action, the landing distillation and the Memory surface. `lineage` reads the memory only through
 `MemoryApi` while `memory` is enabled, and falls back to a branch prompt without the memory line when it is disabled.
 The compaction brief, the `agent_message` memory advice and the memory block of @ultimate's summary belong to
 `memory` and `conversations`.

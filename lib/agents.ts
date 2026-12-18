@@ -39,8 +39,6 @@ export interface AgentDefinition {
   isolate?: 'none' | 'worktree'
   /** A standing agent: one conversation per project, started on first use. */
   resident?: boolean
-  /** Requests on an `openai-codex/` or `openai/` model go on the priority (fast) tier; the fast extension reads it. */
-  fast?: boolean
   /** `false`: its conversations get no automatic summaries (intent, title, reply activity, spawn refresh, abstract). */
   summaries?: boolean
   /** A standing agent's display name in the UI, such as `Atlas`; its `@name` stays its address. */
@@ -301,7 +299,6 @@ const fields = new Set([
   'skills',
   'isolate',
   'resident',
-  'fast',
   'summaries',
   'title',
   'icon',
@@ -317,7 +314,6 @@ function parseSettings(frontmatter: Record<string, unknown>): Partial<
     | 'family'
     | 'isolate'
     | 'resident'
-    | 'fast'
     | 'summaries'
     | 'deferredTools'
     | 'denyTools'
@@ -336,7 +332,6 @@ function parseSettings(frontmatter: Record<string, unknown>): Partial<
     family,
     isolate,
     resident,
-    fast,
     summaries,
     deferredTools,
     denyTools,
@@ -363,7 +358,6 @@ function parseSettings(frontmatter: Record<string, unknown>): Partial<
     throw new Error('isolate must be none or worktree')
   if (resident !== undefined && typeof resident !== 'boolean')
     throw new Error('resident must be a boolean')
-  if (fast !== undefined && typeof fast !== 'boolean') throw new Error('fast must be a boolean')
   if (summaries !== undefined && typeof summaries !== 'boolean')
     throw new Error('summaries must be a boolean')
   if (title !== undefined && (typeof title !== 'string' || !title.trim()))
@@ -379,7 +373,6 @@ function parseSettings(frontmatter: Record<string, unknown>): Partial<
     ...(family ? { family: family } : {}),
     ...(isolate ? { isolate: isolate } : {}),
     ...(resident !== undefined ? { resident: resident } : {}),
-    ...(fast !== undefined ? { fast } : {}),
     ...(summaries !== undefined ? { summaries } : {}),
     ...(deferredTools !== undefined ? { deferredTools } : {}),
     ...(denyTools !== undefined ? { denyTools } : {}),
@@ -605,7 +598,6 @@ export interface DefinitionFields {
   skills?: string[]
   isolate?: 'none' | 'worktree'
   resident?: boolean
-  fast?: boolean
   summaries?: boolean
   title?: string
   icon?: string
@@ -644,7 +636,6 @@ export function serializeDefinition(
     ...(frontmatter.skills ? [`skills: ${toolList(frontmatter.skills)}`] : []),
     ...(frontmatter.isolate === 'worktree' ? ['isolate: worktree'] : []),
     ...(frontmatter.resident !== undefined ? [`resident: ${frontmatter.resident}`] : []),
-    ...(frontmatter.fast ? ['fast: true'] : []),
     ...(frontmatter.summaries === false ? ['summaries: false'] : []),
     ...(frontmatter.title ? [`title: ${scalar(frontmatter.title)}`] : []),
     ...(frontmatter.icon ? [`icon: ${scalar(frontmatter.icon)}`] : []),
@@ -738,7 +729,6 @@ export async function saveOverlay(
     settings.push(`isolate: ${form.isolate ?? 'none'}`)
   if ((form.resident ?? false) !== (base.resident ?? false))
     settings.push(`resident: ${form.resident ?? false}`)
-  if ((form.fast ?? false) !== (base.fast ?? false)) settings.push(`fast: ${form.fast ?? false}`)
   if ((form.summaries ?? true) !== (base.summaries ?? true))
     settings.push(`summaries: ${form.summaries ?? true}`)
   if (form.title && form.title !== base.title) settings.push(`title: ${scalar(form.title)}`)

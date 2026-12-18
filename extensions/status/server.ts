@@ -4,7 +4,6 @@ import { defineExtension } from '@earendil-works/pi-durable'
 import { implementAction } from '@ultimate/lib/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { MessagesApi } from '@ultimate/ext/messages/api.ts'
-import { UpdateApi } from '@ultimate/ext/update/api.ts'
 import { WatchdogApi } from '@ultimate/ext/watchdog/api.ts'
 import { StatusAction } from './refs.ts'
 import type { Status } from './refs.ts'
@@ -12,31 +11,14 @@ import type { Status } from './refs.ts'
 const DAY = 24 * 60 * 60_000
 
 export async function status(host: ExtensionHost, since: number, now: number): Promise<Status> {
-  const update = host.want(UpdateApi)
   const watchdog = host.want(WatchdogApi)
-  // Update throws while origin has no default branch (lib/fast-forward.ts `standing`), which failed every dashboard poll
-  // until `git remote set-head origin --auto`. The clone is then unknown, so `head` stays out, as with Update off.
-  const updateState = update?.state().catch(() => undefined)
-  const [clone, failures, open] = await Promise.all([
-    updateState,
+  const [failures, open] = await Promise.all([
     watchdog?.failures(since),
     host.need(MessagesApi).openQuestions(context),
   ])
   const first = open[0]
   return {
     at: now,
-    ...(clone?.head
-      ? {
-          head: {
-            sha: clone.head,
-            ...(clone.branch ? { branch: clone.branch } : {}),
-            behind: clone.behind,
-            ahead: clone.ahead ?? 0,
-            ...(clone.fetchedAt ? { fetchedAt: clone.fetchedAt } : {}),
-            ...(clone.error ? { error: clone.error } : {}),
-          },
-        }
-      : {}),
     ...(failures
       ? {
           failures: failures.map(({ conversation, title, at, error, retried }) => ({
@@ -69,7 +51,6 @@ export async function status(host: ExtensionHost, since: number, now: number): P
 export default function statusExtension(host: ExtensionHost) {
   // Resolved where they are called; declared here so the catalogue lists them.
   host.need(MessagesApi)
-  host.want(UpdateApi)
   host.want(WatchdogApi)
   return defineExtension({ name: 'status' })
 }

@@ -18,7 +18,7 @@ it('recommends remember on agent_message while memory is enabled, and names neit
 
   const { server: disabled } = await fixture({
     home: await temp('ultimate-hint-'),
-    settings: { extensions: { disable: ['web', 'update', 'memory'] } },
+    settings: { extensions: { disable: ['web', 'memory'] } },
   })
   expect(disabled.host.registry.snapshot().extension('memory')).toBeUndefined()
   const plain = await disabled.root.agent(context)

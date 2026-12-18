@@ -124,7 +124,7 @@ One file each in `docs/extensions/`:
   `pnpm deps`.
 - [coding workflow](coding-workflow/README.md): the optional coding agents, skills, and prompt rules.
 - [lineage](lineage/README.md): branches, notes, In flight, the Earlier and Concluded lists and Branch mode.
-- [memory](memory/README.md): the project memory, recall, the memory tools and the Memory surface.
+- [memory](memory/README.md): the project memory, the memory tools and the Memory surface.
 - [workspaces](workspaces/README.md): Git checkouts, the lander, the lander row and the landing mark.
 - [supercoordinator](supercoordinator/README.md): the standing coordinator, its row and `messages.workflow`.
 - [events](../docs/extensions/events.md): durable events and reactors, today's events, the browser `events` bus,

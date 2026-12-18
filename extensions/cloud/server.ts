@@ -11,7 +11,6 @@ import { readSecret } from '@ultimate/lib/secrets.ts'
 import { CloudApi } from './api.ts'
 import { PauseApi } from '@ultimate/ext/pause/api.ts'
 import { SecretsApi } from '@ultimate/ext/secrets/api.ts'
-import { TailscaleApi } from '@ultimate/ext/tailscale/api.ts'
 import { backUp, classify, Conflict, readBackup } from './backup.ts'
 import { join, joinState, saveCloud } from './join.ts'
 import { BackupAction, BackupEvent, JoinAction, JoinStateAction, StateAction } from './refs.ts'
@@ -98,7 +97,6 @@ async function upload(
     const secret = process.env[SNAPSHOT_KEY] ?? (await readSecret(host.userHome, SNAPSHOT_KEY))
     if (!secret)
       throw new Error(`Missing ${SNAPSHOT_KEY}. Add it in the Secrets panel (⌘K → Secrets).`)
-    const tailnet = host.want(TailscaleApi)?.status().url
     const done = await backUp({
       ...ready.config,
       secret,
@@ -106,7 +104,6 @@ async function upload(
       dir: ready.dir,
       projectRoot: host.projectRoot,
       force,
-      ...(tailnet?.startsWith('https://') ? { tailnet } : {}),
       signal: AbortSignal.timeout(BACKUP_CAP),
       progress: (read, total, uploaded) => {
         running.backup = { done: read, total, uploaded }
@@ -203,7 +200,6 @@ export default function cloud(host: ExtensionHost) {
     status: async () => (await setup(host)).status,
   })
   // Optional services, resolved where they are called; declared here so the catalogue lists them.
-  host.want(TailscaleApi)
   host.want(PauseApi)
   host.need(SecretsApi)
   return defineExtension({ name: 'cloud' })

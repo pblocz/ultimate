@@ -605,9 +605,7 @@ it('waits 60 s, then continues once, and a reopen repeats nothing', async () => 
     if (text === 'fail' || text.startsWith('Your previous run')) {
       seen.push(text)
       return text === 'fail'
-        ? error(
-            'Incomplete Claude Code upstream response (status unknown, capture incomplete, relay failure Error)',
-          )
+        ? error('Model stream stalled: faux/faux-1 sent nothing for 300 s')
         : fauxAssistantMessage('recovered')
     }
     return fauxAssistantMessage('ok')
@@ -1047,7 +1045,7 @@ it('reports a broken login at once, with a hint to log in again and no retry', a
   const f = await fixture((transcript) => {
     const text = inputText(transcript)
     return text === 'fail'
-      ? error('Claude Code is installed but not logged in. Run `claude auth login` and try again.')
+      ? error('OAuth refresh failed for anthropic: invalid_grant')
       : fauxAssistantMessage('ok')
   })
   const branch = await f.conversation('Logged out')
@@ -1055,7 +1053,7 @@ it('reports a broken login at once, with a hint to log in again and no retry', a
   await until(async () => (await f.entries()).length === 1)
   expect((await f.entries())[0].data).toMatchObject({
     retried: false,
-    hint: 'Run `claude auth login` in a terminal',
+    hint: 'Log in to anthropic again: ⌘K → Log in to a provider',
   })
   const inputs = (await f.host.scanSubmissions({ conversationId: branch }, 100, undefined, context))
     .items
@@ -1063,6 +1061,15 @@ it('reports a broken login at once, with a hint to log in again and no retry', a
 })
 
 // Real errors from failed runs, and what the card's next step is.
+it('has no Claude Code login hint or incomplete-response retry rule', () => {
+  const incomplete =
+    'Incomplete Claude Code upstream response (status unknown, capture incomplete, relay failure Error)'
+  expect(diagnose(incomplete, error(incomplete))).toEqual({ temporary: false })
+  const loggedOut =
+    'Claude Code is installed but not logged in. Run `claude auth login` and try again.'
+  expect(diagnose(loggedOut, error(loggedOut))).toEqual({ temporary: false })
+})
+
 it.each([
   [
     'OAuth refresh failed for anthropic: Anthropic token refresh request failed. url=https://platform.claude.com/v1/oauth/token; details=Error: HTTP request failed. status=400; body={"error": "invalid_grant", "error_description": "Refresh token not found or invalid"}',
@@ -1077,21 +1084,21 @@ it.each([
   [
     'Claude Code is installed but not logged in. Run `claude auth login` and try again.',
     false,
-    'Run `claude auth login` in a terminal',
+    undefined,
   ],
   [
     'Incomplete Claude Code upstream response (status unknown, capture incomplete, relay failure Error)',
-    true,
+    false,
     undefined,
   ],
   [
     'Incomplete Claude Code upstream response (status unknown, capture incomplete, relay failure AggregateError)',
-    true,
+    false,
     undefined,
   ],
   [
     'Incomplete Claude Code upstream response (status 200, capture incomplete, relay failure Error, native retries denied 1)',
-    true,
+    false,
     undefined,
   ],
   [

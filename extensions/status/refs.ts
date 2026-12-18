@@ -4,22 +4,6 @@ import { actionRef } from '@ultimate/shared/extension-api.ts'
 export type Status = {
   /** When this answer was made, epoch ms. */
   at: number
-  /**
-   * The clone Ultimate runs from, from Update's last check (origin is fetched hourly, never per call). Absent while
-   * Update is off, on a preview, or cannot read the clone (origin has no default branch).
-   */
-  head?: {
-    sha: string
-    branch?: string
-    /** Commits on origin the clone lacks, as of `fetchedAt`. */
-    behind: number
-    /** The clone's own commits origin lacks. */
-    ahead: number
-    /** When origin was last fetched, epoch ms. */
-    fetchedAt?: number
-    /** Why the last fetch failed. */
-    error?: string
-  }
   /** Failed runs Watchdog reported since `since`, newest first, at most 20. Absent while Watchdog is off. */
   failures?: { conversation: number; title: string; at: number; error: string; retried: boolean }[]
   /** Messages waiting on the user's answer; `first` is the oldest. */

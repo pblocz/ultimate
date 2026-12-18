@@ -1,11 +1,14 @@
 import type { EntryRecord } from '@earendil-works/pi-durable'
+import { MailIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import {
   api,
   attention,
+  cn,
   ConversationKind,
   defineWebExtension,
   events,
+  InputSummary,
   provide,
   useConversation,
   useDocOf,
@@ -13,6 +16,8 @@ import {
   useReady,
   useUltimate,
 } from '@/sdk'
+import type { InputLine } from '@/sdk'
+import { plainText } from '@ultimate/lib/plain.ts'
 import {
   Address,
   MessageInput,
@@ -20,6 +25,7 @@ import {
   CompactAnswer,
   MessageCall,
   StretchSummary,
+  useAccentOf,
 } from './cards.tsx'
 import {
   answeredMessages,
@@ -129,6 +135,36 @@ function MessageNavigation() {
   return null
 }
 
+type BoardOrigin = {
+  from: number | 'user' | 'remote'
+  text: string
+  remote?: { project: string; machine: string }
+}
+
+function boardOrigin(entry: EntryRecord): BoardOrigin | undefined {
+  return entry.kind === 'board.message' || entry.kind === 'board.reply'
+    ? (entry.data as BoardOrigin)
+    : undefined
+}
+
+/** The input strip line of a message or reply: `You` in the neutral row, or its sender's accent and mail icon. */
+function useMessageInput(entry: EntryRecord): InputLine | undefined {
+  const origin = boardOrigin(entry)
+  const accent = useAccentOf(origin && origin.from !== 'user' ? origin.from : 'user')
+  if (!origin) return undefined
+  if (origin.from === 'user') return { label: 'You', text: plainText(origin.text) }
+  return {
+    label: <Address id={origin.from} remote={origin.remote} />,
+    text: plainText(origin.text),
+    tint: {
+      fill: accent.fill,
+      edge: accent.edge,
+      tone: accent.name,
+      icon: <MailIcon aria-hidden="true" className={cn('size-3.5 shrink-0', accent.name)} />,
+    },
+  }
+}
+
 export default defineWebExtension({
   slots: {
     overlay: [MessageNavigation],
@@ -180,5 +216,6 @@ export default defineWebExtension({
     provide(ConversationKind, (conversation) =>
       conversation?.label === 'coordinator' ? 'branch · coordinator' : undefined,
     ),
+    provide(InputSummary, useMessageInput),
   ],
 })

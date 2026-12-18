@@ -66,7 +66,7 @@ Server factories receive exactly these `ExtensionHost` fields (import its type o
 - `onReady(callback)`: finite async work each time the harness accepts public work, after this facet's `onOpen`
   callbacks succeed; start channel listeners here. See [lifecycle](#lifecycle).
 - `onLoadError(callback)`: run `callback(name, error)` each time an extension's server facet fails to load; facet-scoped.
-- `onBeforeLoad(callback)`: run and await `callback()` before each extension reload, web build and restart, so none reads a checkout or packages still being written (`update` waits for git and installs owed packages there). When it throws, a reload or build goes on with a notice and a restart is refused with the message; facet-scoped.
+- `onBeforeLoad(callback)`: run and await `callback()` before each extension reload, web build and restart, so none reads a checkout or packages still being written. When it throws, a reload or build goes on with a notice and a restart is refused with the message; facet-scoped.
 
 ## Extension manager
 

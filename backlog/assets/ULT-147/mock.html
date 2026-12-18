@@ -1,0 +1,468 @@
+<!doctype html>
+<html class="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ULT-147 mock · top strip shows the last input the agent is replying to</title>
+    <link rel="stylesheet" href="../ULT-141/app-local.css" />
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; background: oklch(0.14 0.003 270); }
+      body { color: var(--foreground); font-family: 'Inter Variable', Inter, system-ui, sans-serif; }
+      .sheet { padding: 26px 30px 36px; width: 1584px; }
+      .sheet > header { display:flex; align-items:baseline; gap:16px; margin-bottom:18px; }
+      .sheet h1 { font-size: 18px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+      .sheet .note { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted-foreground); }
+      .sheet h2 { font-family: var(--font-mono); font-size: 12px; font-weight: 500; color: var(--muted-foreground); margin: 26px 0 12px; }
+      .grid { display: grid; grid-template-columns: 760px 760px; gap: 20px 24px; }
+      .panel { min-width: 0; }
+      .case-label { font-family: var(--font-mono); font-size: 11.5px; color: var(--brand); margin: 0 0 8px; display:flex; gap:8px; }
+      .case-label b { font-weight: 600; }
+      .case-label span { color: var(--muted-foreground); }
+      .frame { width: 760px; height: 420px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--background); box-shadow: 0 12px 30px -20px rgb(0 0 0 / 0.9); }
+      .log { position: relative; width: 760px; height: 420px; overflow: hidden; background: var(--background); }
+      .pinned { position: absolute; top: 0; left: 12px; width: 736px; padding: 0 24px; z-index: 10; pointer-events: none; }
+      .pin-wrap { pointer-events: auto; background: var(--background); padding: 8px 0 4px; }
+      .prompt-wrap { pointer-events: auto; background: var(--background); padding: 8px 0 4px; }
+      .prompt-wrap + .pin-wrap { padding-top: 0; }
+      .transcript { position: absolute; top: 16px; left: 12px; width: 736px; padding: 0 24px; display: flex; flex-direction: column; gap: 12px; }
+      .one-pin .transcript { top: 48px; }
+      .two-pin .transcript { top: 90px; }
+      .row { min-width: 0; }
+      .pin { display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 10px; text-align: left; cursor: pointer; border-radius: calc(var(--radius) - 2px); border: 1px solid color-mix(in oklab, var(--border) 80%, transparent); background: color-mix(in oklab, var(--secondary) 78%, transparent); box-shadow: 0 1px 2px rgb(0 0 0 / 0.18); color: var(--foreground); }
+      .pin:hover { background: var(--accent); }
+      .pin-label { flex: none; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.02em; color: color-mix(in oklab, var(--muted-foreground) 85%, transparent); }
+      .pin-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; line-height: 1.4; color: color-mix(in oklab, var(--foreground) 92%, transparent); }
+      .pin-icon { flex: none; width: 14px; height: 14px; color: color-mix(in oklab, var(--muted-foreground) 75%, transparent); }
+      .pin-icon-left { flex: none; width: 14px; height: 14px; }
+      .pin-dot { flex: none; width: 6px; height: 6px; border-radius: 9999px; background: var(--success); }
+      .pin.tone-purple { border-color: color-mix(in oklab, var(--color-purple-500) 25%, transparent); background: color-mix(in oklab, var(--color-purple-500) 7%, var(--background)); }
+      .pin.tone-sky { border-color: color-mix(in oklab, var(--color-sky-500) 22%, transparent); background: color-mix(in oklab, var(--color-sky-500) 6%, var(--background)); }
+      .pin.tone-emerald { border-color: color-mix(in oklab, var(--color-emerald-500) 22%, transparent); background: color-mix(in oklab, var(--color-emerald-500) 6%, var(--background)); }
+      .pin.tone-brand { border-color: color-mix(in oklab, var(--brand) 22%, transparent); background: color-mix(in oklab, var(--brand) 6%, var(--background)); }
+      .pin.tone-success { border-color: color-mix(in oklab, var(--success) 28%, transparent); background: color-mix(in oklab, var(--success) 7%, var(--background)); }
+      .pin.tone-warning { border-color: color-mix(in oklab, var(--warning) 28%, transparent); background: color-mix(in oklab, var(--warning) 7%, var(--background)); }
+      .pin.tone-error { border-color: color-mix(in oklab, var(--error) 28%, transparent); background: color-mix(in oklab, var(--error) 7%, var(--background)); }
+      .scroll-btn { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); width: 28px; height: 28px; border-radius: 9999px; display: flex; align-items: center; justify-content: center; background: var(--popover); color: var(--foreground); border: 1px solid var(--input); box-shadow: 0 1px 3px rgb(0 0 0 / 0.3); }
+      .scroll-btn svg { width: 14px; height: 14px; }
+      .phones { display: flex; gap: 30px; align-items: flex-start; }
+      .phone-wrap { width: 390px; }
+      .phone { width: 390px; height: 700px; border: 1px solid var(--border); border-radius: 26px; overflow: hidden; background: var(--background); box-shadow: 0 12px 30px -20px rgb(0 0 0 / 0.9); }
+      .phone .log { width: 390px; height: 700px; }
+      .phone .pinned { left: 0; width: 390px; padding: 0 12px; }
+      .phone .pin-wrap { padding: 10px 0 4px; }
+      .phone .pin { margin-inline: -12px; width: calc(100% + 24px); border-radius: 0; border-inline-width: 0; height: 34px; padding-inline: 12px; box-shadow: none; }
+      .phone .pin-label { max-width: 120px; }
+      .phone .prompt-wrap { padding: 10px 0 4px; }
+      .phone .prompt-wrap + .pin-wrap { padding-top: 0; }
+      .phone .prompt-wrap [data-ui='turn-header'] { margin-inline: -12px; width: auto; max-width: none; border-radius: 0; border-inline-width: 0; }
+      .phone .transcript { top: 16px; left: 0; width: 390px; padding: 0 12px; }
+      .phone .one-pin .transcript { top: 56px; }
+      .phone .two-pin .transcript { top: 96px; }
+      .phone .scroll-btn { bottom: 14px; }
+      .mock-note { font-family: var(--font-mono); font-size: 11px; line-height: 1.7; color: var(--muted-foreground); margin: 22px 0 0; max-width: 1400px; }
+      .mock-note b { color: var(--foreground); font-weight: 600; }
+      .mock-note code { font-family: var(--font-mono); }
+      .ref-table { margin-top: 10px; border-collapse: collapse; font-family: var(--font-mono); font-size: 11px; }
+      .ref-table th, .ref-table td { text-align: left; padding: 5px 16px 5px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+      .ref-table th { color: var(--muted-foreground); font-weight: 500; }
+      .ref-table td { color: color-mix(in oklab, var(--foreground) 85%, transparent); }
+      .ref-table td:first-child { color: var(--foreground); white-space: nowrap; }
+    </style>
+  </head>
+  <body>
+    <div class="sheet">
+      <header>
+        <h1>ULT-147 mock · top strip shows the last input the agent is replying to</h1>
+        <div class="note">MOCK · dark theme · app CSS · desktop reading column 736 px · strip look, place, show/hide and click jump unchanged</div>
+      </header>
+
+      <div class="grid">
+        <!-- 1 -->
+        <section class="panel">
+          <div class="case-label"><b>1</b> <span>Typed user message · label You · unchanged</span></div>
+          <div class="frame">
+            <div class="log one-pin" role="log">
+              <div class="pinned">
+                <div class="pin-wrap">
+                  <button class="pin" type="button" data-ui="last-user-pin" aria-label="Jump to the last input">
+                    <span class="pin-label">You</span>
+                    <span class="pin-text">Keep the last input the agent is replying to in the strip.</span>
+                    <svg class="pin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="transcript" data-ui="transcript">
+                <div class="row">
+                  <div class="group flex w-full flex-col is-assistant group/message gap-3" data-from="assistant">
+                    <div class="markdown min-w-0">
+                      <p>The user's own message keeps the label You and the same text rules: the words, a skill name and its request, or a short count for images and files.</p>
+                      <p>Its row has scrolled above the view, so the strip shows it at the top of the transcript.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <button class="scroll-btn" aria-label="Scroll to bottom" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2 -->
+        <section class="panel">
+          <div class="case-label"><b>2</b> <span>Answer card or message from the user through the inbox · label You</span></div>
+          <div class="frame">
+            <div class="log one-pin" role="log">
+              <div class="pinned">
+                <div class="pin-wrap">
+                  <button class="pin" type="button" data-ui="last-user-pin" aria-label="Jump to the last input">
+                    <span class="pin-label">You</span>
+                    <span class="pin-text">Keep the strip one line.</span>
+                    <svg class="pin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="transcript" data-ui="transcript">
+                <div class="row">
+                  <div class="group flex w-full flex-col is-assistant group/message gap-3" data-from="assistant">
+                    <div class="markdown min-w-0">
+                      <p>When the user sends a message through the inbox or answers a card whose call has ended, the input is a message from the user, not a typed turn.</p>
+                      <p>Today the strip skips it and keeps the previous typed turn. After the change it shows the user's message under You.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <button class="scroll-btn" aria-label="Scroll to bottom" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3 -->
+        <section class="panel">
+          <div class="case-label"><b>3</b> <span>Branch start · message from another agent · sender accent, fill edge and mail icon</span></div>
+          <div class="frame">
+            <div class="log one-pin" role="log">
+              <div class="pinned">
+                <div class="pin-wrap">
+                  <button class="pin tone-purple" type="button" data-ui="last-user-pin" aria-label="Jump to the last input">
+                    <svg class="pin-icon-left text-purple-700 dark:text-purple-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                    <span class="pin-label text-purple-700 dark:text-purple-300">@ultimate</span>
+                    <span class="pin-text">Refine the task for the new top strip.</span>
+                    <svg class="pin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="transcript" data-ui="transcript">
+                <div class="row">
+                  <div class="group flex w-full flex-col is-assistant group/message gap-3" data-from="assistant">
+                    <div class="markdown min-w-0">
+                      <p>A branch starts from a message that the starter agent sends. The message card names the sender as an address, such as @ultimate or a conversation title with its number.</p>
+                      <p>The strip uses the same name as its label, so it tells the reader who started the turn that the agent is answering.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <button class="scroll-btn" aria-label="Scroll to bottom" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4 -->
+        <section class="panel">
+          <div class="case-label"><b>4</b> <span>Message from another conversation · its palette accent and mail icon · long text cuts</span></div>
+          <div class="frame">
+            <div class="log one-pin" role="log">
+              <div class="pinned">
+                <div class="pin-wrap">
+                  <button class="pin tone-sky" type="button" data-ui="last-user-pin" aria-label="Jump to the last input">
+                    <svg class="pin-icon-left text-sky-700 dark:text-sky-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                    <span class="pin-label text-sky-700 dark:text-sky-300">Fix the flaky test #14</span>
+                    <span class="pin-text">The suite is green now: I reran the failing test ten times and fixed the race in the fake clock. The branch is ready to submit.</span>
+                    <svg class="pin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="transcript" data-ui="transcript">
+                <div class="row">
+                  <div class="group flex w-full flex-col is-assistant group/message gap-3" data-from="assistant">
+                    <div class="markdown min-w-0">
+                      <p>A message or a reply from another conversation shows that conversation's address and the message words on one line.</p>
+                      <p>A long message keeps the beginning and ends with an ellipsis before the jump arrow. The full text is in the button's title and in the card above.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <button class="scroll-btn" aria-label="Scroll to bottom" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5 -->
+        <section class="panel">
+          <div class="case-label"><b>5</b> <span>Reply from another agent · its accent and mail icon</span></div>
+          <div class="frame">
+            <div class="log one-pin" role="log">
+              <div class="pinned">
+                <div class="pin-wrap">
+                  <button class="pin tone-emerald" type="button" data-ui="last-user-pin" aria-label="Jump to the last input">
+                    <svg class="pin-icon-left text-emerald-700 dark:text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                    <span class="pin-label text-emerald-700 dark:text-emerald-300">@helper</span>
+                    <span class="pin-text">Approved. The branch is clean and ready to submit.</span>
+                    <svg class="pin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="transcript" data-ui="transcript">
+                <div class="row">
+                  <div class="group flex w-full flex-col is-assistant group/message gap-3" data-from="assistant">
+                    <div class="markdown min-w-0">
+                      <p>A reply from another conversation is an input like a message. It shows the sender's address and the reply text, with no separate word for reply.</p>
+                      <p>The reader sees that the agent is answering the other agent, not the user's earlier message.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <button class="scroll-btn" aria-label="Scroll to bottom" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6 -->
+        <section class="panel">
+          <div class="case-label"><b>6</b> <span>Lander report in the starter · label lander in landed green · stacks below the prompt card</span></div>
+          <div class="frame">
+            <div class="log two-pin" role="log">
+              <div class="pinned">
+                <div class="prompt-wrap" data-ui="pinned-prompt">
+                  <div data-slot="collapsible" data-state="closed" class="group/context rounded-md border border-border/70 font-mono text-[11.5px] bg-card shadow-sm" data-context-header="start" data-ui="turn-header">
+                    <button aria-expanded="false" data-slot="collapsible-trigger" data-state="closed" type="button" class="flex h-8 w-full cursor-pointer items-center gap-2 px-2.5 text-left text-muted-foreground transition-colors hover:bg-accent/40">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right size-3 shrink-0 text-muted-foreground/70 transition-transform group-data-[state=open]/context:rotate-90" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+                      <span aria-hidden="true" class="relative inline-flex shrink-0 items-center justify-center ring-1 ring-inset bg-muted text-muted-foreground ring-border size-4 rounded-[4px] text-[9.5px]" data-agent-mark="agent">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bot size-[60%]" aria-hidden="true"><path d="M12 8V4H8"></path><rect width="16" height="12" x="4" y="8" rx="2"></rect><path d="M2 14h2"></path><path d="M20 14h2"></path><path d="M15 13v2"></path><path d="M9 13v2"></path></svg>
+                      </span>
+                      <span class="shrink-0 text-foreground/90">agent</span>
+                      <span class="min-w-0 flex-1 truncate">· gpt-6-luna · medium</span>
+                      <span class="ml-auto flex min-w-0 items-center gap-2.5 pl-2">
+                        <span class="shrink-0 max-sm:hidden">21 sections · 18 tools · 16 skills</span>
+                        <span aria-hidden="true" class="flex h-1 overflow-hidden rounded-full bg-muted w-20 min-w-6 shrink-[100] max-sm:w-12" data-context-bar="true"><span class="bg-brand/70" style="width: 72%;"></span><span class="bg-brand/35" style="width: 28%;"></span></span>
+                        <span class="shrink-0 text-foreground/85 tabular-nums">26k</span>
+                      </span>
+                    </button>
+                  </div>
+                </div>
+                <div class="pin-wrap">
+                  <button class="pin tone-success" type="button" data-ui="last-user-pin" aria-label="Jump to the last input">
+                    <svg class="pin-icon-left text-success" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                    <span class="pin-label text-success">lander</span>
+                    <span class="pin-text">Landed 1a2b3c4 on main · not pushed</span>
+                    <svg class="pin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="transcript" data-ui="transcript">
+                <div class="row">
+                  <div class="group flex w-full flex-col is-assistant group/message gap-3" data-from="assistant">
+                    <div class="markdown min-w-0">
+                      <p>When a branch lands, the starter receives the lander's report as an input. The strip shows the label lander and the landing headline, the same words as the report card.</p>
+                      <p>The pinned prompt card stays above the strip, and a click jumps to the report card in the transcript.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <button class="scroll-btn" aria-label="Scroll to bottom" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7 -->
+        <section class="panel">
+          <div class="case-label"><b>7</b> <span>Automation fire · the automation's name in green, like the card's fired word</span></div>
+          <div class="frame">
+            <div class="log one-pin" role="log">
+              <div class="pinned">
+                <div class="pin-wrap">
+                  <button class="pin tone-success" type="button" data-ui="last-user-pin" aria-label="Jump to the last input">
+                    <span class="pin-dot"></span>
+                    <span class="pin-label text-success">Daily checks</span>
+                    <span class="pin-text">fired: Run the test suite.</span>
+                    <svg class="pin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="transcript" data-ui="transcript">
+                <div class="row">
+                  <div class="group flex w-full flex-col is-assistant group/message gap-3" data-from="assistant">
+                    <div class="markdown min-w-0">
+                      <p>When an automation wakes this conversation, the input is its fire. The label is the automation's name in the green of its fired word and status dot, followed by fired and the fire text after a colon when there is one.</p>
+                      <p>The card's summary line shows the same name, its id and the word fired.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <button class="scroll-btn" aria-label="Scroll to bottom" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 8 -->
+        <section class="panel">
+          <div class="case-label"><b>8</b> <span>Subagent report or instruction · brand accent and bot icon · sender as the card names it</span></div>
+          <div class="frame">
+            <div class="log one-pin" role="log">
+              <div class="pinned">
+                <div class="pin-wrap">
+                  <button class="pin tone-brand" type="button" data-ui="last-user-pin" aria-label="Jump to the last input">
+                    <svg class="pin-icon-left text-brand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>
+                    <span class="pin-label text-brand">scout #31</span>
+                    <span class="pin-text">The strip reads only user entries and skips the other inputs.</span>
+                    <svg class="pin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="transcript" data-ui="transcript">
+                <div class="row">
+                  <div class="group flex w-full flex-col is-assistant group/message gap-3" data-from="assistant">
+                    <div class="markdown min-w-0">
+                      <p>A subagent's instruction to its parent, or the parent's instruction to a child, shows the sender the way its card does: the agent and the conversation number.</p>
+                      <p>The text is the instruction or report body on one line.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <button class="scroll-btn" aria-label="Scroll to bottom" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <h2>Phone width · 390 px</h2>
+      <div class="phones">
+        <div class="phone-wrap">
+          <div class="case-label"><b>9</b> <span>Phone · message from another agent · then a long label cuts</span></div>
+          <div class="phone">
+            <div class="log one-pin" role="log">
+              <div class="pinned">
+                <div class="pin-wrap">
+                  <button class="pin tone-purple" type="button" data-ui="last-user-pin" aria-label="Jump to the last input">
+                    <svg class="pin-icon-left text-purple-700 dark:text-purple-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                    <span class="pin-label text-purple-700 dark:text-purple-300">@ultimate</span>
+                    <span class="pin-text">Refine the task for the new top strip and show the last input the agent replies to.</span>
+                    <svg class="pin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="transcript" data-ui="transcript">
+                <div class="row">
+                  <div class="group flex w-full flex-col is-assistant group/message gap-3" data-from="assistant">
+                    <div class="markdown min-w-0">
+                      <p>The strip keeps its phone layout: edge to edge, 34 px high, one line with an ellipsis and the arrow at the right.</p>
+                      <p>The label is one line too. A long label cuts with an ellipsis so the input text keeps its room.</p>
+                      <p>A tap jumps to the input's own card or bubble in the transcript.</p>
+                      <p>The reply continues here so the phone view has enough rows to look like a conversation in progress.</p>
+                      <p>When the real row is on screen, the strip hides. When the view is above the input, the strip hides too.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <button class="scroll-btn" aria-label="Scroll to bottom" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="phone-wrap">
+          <div class="case-label"><b>10</b> <span>Phone · failed lander report in red and pinned prompt card</span></div>
+          <div class="phone">
+            <div class="log two-pin" role="log">
+              <div class="pinned">
+                <div class="prompt-wrap" data-ui="pinned-prompt">
+                  <div data-slot="collapsible" data-state="closed" class="group/context rounded-md border border-border/70 font-mono text-[11.5px] bg-card shadow-sm" data-context-header="start" data-ui="turn-header">
+                    <button aria-expanded="false" data-slot="collapsible-trigger" data-state="closed" type="button" class="flex h-8 w-full cursor-pointer items-center gap-2 px-2.5 text-left text-muted-foreground transition-colors hover:bg-accent/40">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right size-3 shrink-0 text-muted-foreground/70 transition-transform group-data-[state=open]/context:rotate-90" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+                      <span aria-hidden="true" class="relative inline-flex shrink-0 items-center justify-center ring-1 ring-inset bg-muted text-muted-foreground ring-border size-4 rounded-[4px] text-[9.5px]" data-agent-mark="agent">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bot size-[60%]" aria-hidden="true"><path d="M12 8V4H8"></path><rect width="16" height="12" x="4" y="8" rx="2"></rect><path d="M2 14h2"></path><path d="M20 14h2"></path><path d="M15 13v2"></path><path d="M9 13v2"></path></svg>
+                      </span>
+                      <span class="shrink-0 text-foreground/90">agent</span>
+                      <span class="min-w-0 flex-1 truncate">· gpt-6-luna</span>
+                      <span class="ml-auto flex min-w-0 items-center gap-2.5 pl-2">
+                        <span class="shrink-0 text-foreground/85 tabular-nums">26k</span>
+                      </span>
+                    </button>
+                  </div>
+                </div>
+                <div class="pin-wrap">
+                  <button class="pin tone-error" type="button" data-ui="last-user-pin" aria-label="Jump to the last input">
+                    <svg class="pin-icon-left text-error" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                    <span class="pin-label text-error">lander</span>
+                    <span class="pin-text">Not landed: gate failed</span>
+                    <svg class="pin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="transcript" data-ui="transcript">
+                <div class="row">
+                  <div class="group flex w-full flex-col is-assistant group/message gap-3" data-from="assistant">
+                    <div class="markdown min-w-0">
+                      <p>The prompt card stays above the strip on small screens too.</p>
+                      <p>The failed report's label takes the card's red, and the reason cuts at the screen edge before the jump arrow.</p>
+                      <p>A tap on the strip jumps back to the report card in the transcript.</p>
+                      <p>When the reader scrolls to the report card, the strip hides.</p>
+                      <p>The reply continues here so the phone view has enough rows to look like a conversation in progress.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <button class="scroll-btn" aria-label="Scroll to bottom" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mock-note">
+        <b>Label colors and style come from the source cards:</b> a message or reply from another conversation takes its
+        sender accent: the tinted fill and hairline edge of the message card, a 14 px mail icon, and the sender address in
+        the accent color (purple for @ultimate, the conversation palette for other conversations, violet for another
+        Ultimate). A subagent input takes the brand color and the 14 px bot icon of its card. A lander report takes its
+        outcome tone in the tint, edge, icon and label (green check for landed, amber triangle for push failed, red cross
+        for not landed). An automation fire takes the green tint, edge and dot of its status dot, with its name and fired.
+        The You and system labels keep today's neutral grey row with no icon. The input text stays foreground; the arrow
+        stays muted. The row height stays 32 px on desktop and 34 px on a phone.
+        <b>All other typed inputs</b> (watchdog notices, a process end, a rate-limit hold, a wake after compaction): label
+        <code>system</code> in muted grey, then the first line of the input text without Markdown marks.
+        <b>Unchanged:</b> the strip's place below the pinned prompt card, its 32/34 px size, the show rule (only while the
+        input's own row is above the view) and hide rule (in view, or the view above it), the click jump to the input's row
+        with the strip hidden first, and no setting or stored state. In a compact transcript a folded background input has no
+        row in the view, so the strip stays hidden there.
+        <table class="ref-table">
+          <thead><tr><th>Newest input</th><th>Label</th><th>Color and style</th><th>Text</th></tr></thead>
+          <tbody>
+            <tr><td>typed by the user</td><td>You</td><td>neutral row, muted label (today)</td><td>words, skill name and request, or attachment count (today)</td></tr>
+            <tr><td>user message from the inbox or an ended answer card</td><td>You</td><td>neutral row, muted label</td><td>the message words</td></tr>
+            <tr><td>message or reply from another conversation</td><td>the sender address, as its message card names it</td><td>the message card accent: fill, edge, mail icon, label color</td><td>the message words</td></tr>
+            <tr><td>subagent instruction or report</td><td>the sender, as its card names it (agent and number)</td><td>brand fill, edge, bot icon, label color</td><td>the body</td></tr>
+            <tr><td>lander report</td><td>lander</td><td>outcome tone fill, edge, icon and label color</td><td>the landing headline from the report card</td></tr>
+            <tr><td>automation fire</td><td>the automation's name</td><td>success fill, edge, dot, label color</td><td>fired, then : text when present</td></tr>
+            <tr><td>any other typed input</td><td>system</td><td>neutral row, muted label</td><td>the first line of the input text</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </body>
+</html>

@@ -116,7 +116,7 @@ export async function fixture(options: FixtureOptions = {}) {
     await writeFile(join(projectRoot, '.ultimate/extensions', name, 'server.ts'), source)
   }
   // `web` needs the web channel and its bundle, `update` reaches the network: neither is a subject of these files.
-  const settings = { extensions: { disable: ['web', 'update'] }, ...options.settings }
+  const settings = { extensions: { disable: ['web'] }, ...options.settings }
   await writeFile(join(projectRoot, '.ultimate/settings.json'), JSON.stringify(settings))
   if (options.userSettings) {
     await mkdir(join(home, '.ultimate'), { recursive: true })

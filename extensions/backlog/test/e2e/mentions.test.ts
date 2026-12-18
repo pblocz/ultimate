@@ -23,7 +23,7 @@ it('shows a task ID in a message as its chip, and opens the task from it', async
   await mkdir(projectRoot, { recursive: true })
   await writeFile(
     join(userHome, '.ultimate/settings.json'),
-    '{"extensions":{"disable":["update"]},"summaryModel":"faux/faux-1"}',
+    '{"summaryModel":"faux/faux-1"}',
   )
   const cli = (...args: string[]) => run('backlog', args, { cwd: projectRoot })
   await run('git', ['init', '-q'], { cwd: projectRoot })

@@ -370,7 +370,7 @@ it('applies each automation call in one script to its own arguments', async () =
   await mkdir(join(home, '.ultimate'))
   await writeFile(
     join(home, '.ultimate/settings.json'),
-    JSON.stringify({ extensions: { disable: ['web', 'update'] } }),
+    JSON.stringify({ extensions: { disable: ['web'] } }),
   )
   const server = await start({
     ultimateRoot: resolve('.'),

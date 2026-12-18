@@ -4,7 +4,6 @@ import {
   mkdtemp,
   mkdir,
   readdir,
-  readFile,
   realpath,
   rename,
   rm,
@@ -25,7 +24,6 @@ import { defineExtension, defineTool, section } from '@earendil-works/pi-durable
 import type { ExtensionAction } from '@ultimate/server/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { Subagents } from '@ultimate/ext/subagents/api.ts'
-import { TailscaleApi } from '@ultimate/ext/tailscale/api.ts'
 import { WorkspacesApi } from '@ultimate/ext/workspaces/api.ts'
 import type { WorkspaceService } from '@ultimate/ext/workspaces/api.ts'
 import { cleanPreview, sweepPreviews } from './cleanup.ts'
@@ -105,9 +103,9 @@ const COPIED = [
 ]
 /**
  * Shared with the host through a link: user extensions are code the UI never writes (and some find their repository
- * through their real path), and the Tailscale registry is how every server on the machine picks a distinct port.
+ * through their real path).
  */
-const LINKED = ['extensions', 'tailscale.json']
+const LINKED = ['extensions']
 
 /** Seed `<to>/.ultimate` from the user's `<from>/.ultimate`; what the user has not got is left out. */
 export async function seedUserHome(from: string, to: string) {
@@ -336,43 +334,18 @@ async function stopInstance(instances: Map<string, Instance>, instance: Instance
   instances.delete(instance.id)
 }
 
-/**
- * Where the tailnet reaches each preview, by pid. A preview's own `tailscale` extension records its HTTPS port in
- * the user's registry under an owner token that starts with its pid; the host's tailscale status knows the DNS name.
- */
-async function tailnet(host: Pick<ExtensionHost, 'want' | 'userHome'>) {
-  const published = host.want(TailscaleApi)?.status().url
-  if (!published) return new Map<number, string>()
-  let registry: { ports?: Record<string, { port: number; owner: string }> }
-  try {
-    registry = JSON.parse(await readFile(join(host.userHome, '.ultimate/tailscale.json'), 'utf8'))
-  } catch {
-    // Missing or unreadable, the registry names no addresses; the previews themselves still list.
-    return new Map<number, string>()
-  }
-  const { hostname } = new URL(published)
-  return new Map(
-    Object.values(registry.ports ?? {}).map(({ port, owner }) => [
-      Number(owner.split(':')[0]),
-      `https://${hostname}:${port}`,
-    ]),
-  )
-}
-
 export const actions: Record<string, ExtensionAction> = {
   /**
    * The instances that served their UI, running or not since, for the title bar's switcher and preview links. A start
    * that failed is not among them.
    */
   list: implementAction(ListAction, async (_args, { host }) => {
-    const addresses = await tailnet(host)
     return [
       ...[...running(host).values()]
         .filter((item) => item.url && item.conversationId !== undefined)
         .map((item) => ({
           ...listed({ ...item, conversationId: item.conversationId! }),
           running: live(item),
-          ...(live(item) && addresses.has(item.pid) && { tailnet: addresses.get(item.pid) }),
         })),
       ...[...stopped(host).values()]
         .filter((item) => ![...running(host).values()].some((run) => run.url === item.url))
@@ -439,8 +412,7 @@ export default function instanceExtension(
     | 'metadata'
   >,
 ) {
-  // Tailscale is optional and resolved where it is called; declared here so the catalogue lists it. Workspaces is core.
-  host.want(TailscaleApi)
+  // Workspaces is core.
   const workspaces = host.need(WorkspacesApi)
   const instances = running(host)
   const starts = host.resource('instance.starts', () => ({ pending: 0 }))

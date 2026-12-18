@@ -65,7 +65,7 @@ async function launch(options: { lineage?: boolean; memory?: boolean; branchDoc?
   const home = await temp('ultimate-self-compaction-')
   const projectRoot = join(home, 'project')
   await mkdir(join(projectRoot, '.ultimate'), { recursive: true })
-  const disabled = ['web', 'update']
+  const disabled = ['web']
   if (options.lineage === false) disabled.push('lineage')
   if (options.memory === false) disabled.push('memory')
   await writeFile(

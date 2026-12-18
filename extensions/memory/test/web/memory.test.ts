@@ -1,6 +1,6 @@
 /**
  * The memory web facet: the Memory surface (its groups, newest first, count, filter, trash control and header point),
- * the `memory` and `remember` tool cards, and the recall bubble with its `recall.memories` entry renderer.
+ * and the `memory` and `remember` tool cards. It has no recall entry renderer.
  *
  * The suite has no DOM. It renders components to a string and records every element as it is created, so a click or
  * an input change reaches the control the user would use.
@@ -21,7 +21,6 @@ const state = vi.hoisted(() => ({
   ui: new Map<string, unknown>(),
   memories: undefined as Record<string, unknown> | undefined,
   transcript: [] as EntryRecord[],
-  recall: undefined as { pending?: number; last?: number } | undefined,
   shown: [] as string[],
   actions: [] as unknown[][],
   now: 1_700_000_000_000,
@@ -123,7 +122,6 @@ vi.mock('@/sdk', () => ({
   }) => children(point?.point === 'memory.header' ? state.header : undefined),
   Sidebar: () => null,
   StatusLine: () => null,
-  useDoc: (ref?: { kind?: string }) => (ref?.kind === 'recall.state' ? state.recall : undefined),
   useDocOf: (_conversation: number, ref?: { kind?: string }) =>
     ref?.kind === 'lineage.memory'
       ? state.memories === undefined
@@ -210,7 +208,6 @@ beforeEach(() => {
   state.ui.clear()
   state.memories = {}
   state.transcript = []
-  state.recall = undefined
   state.shown = []
   state.actions = []
   state.header = null
@@ -407,36 +404,18 @@ it('opens the Memory surface on a memory from its chip', () => {
   expect(state.ui.get('ext.lineage.memoryFocus')).toBe('pnpm')
 })
 
-it('shows the chips of a stored recall entry on the input bubble and opens the memory from one', () => {
-  expect(facet.userBubble).toEqual([expect.any(Function)])
-  expect(facet.entries?.['recall.memories']).toEqual(expect.any(Function))
+it('has no recall entry renderer and renders no chips for a stored recall entry', () => {
+  expect(facet.entries?.['recall.memories']).toBeUndefined()
+  expect(facet.userBubble ?? []).toEqual([])
   const recall = {
     id: 8,
     conversationId: 7,
     kind: 'recall.memories',
     data: { input: 7, memories: [{ slug: 'pnpm', line: 'Use pnpm', confidence: 0.84 }] },
   } as unknown as EntryRecord
-  // The entry carries the memories for the model; the bubble shows them.
-  expect(
-    renderToStaticMarkup(facet.entries!['recall.memories']({ entry: recall, core: null })),
-  ).toBe('')
   state.transcript = [recall]
-  state.recall = { last: 7 }
-  const input = { id: 7, conversationId: 7, kind: 'pi.user' } as unknown as EntryRecord
-  const shown = html(h(facet.userBubble![0], { entry: input }))
-  expect(shown).toContain('data-recall="7"')
-  expect(shown).toContain('data-recall-memory="pnpm"')
-  expect(shown).toContain('title="Recalled from memory: Use pnpm"')
-  const chip = state.records.find(
-    (item) => item.type === 'button' && item.props['data-recall-memory'] === 'pnpm',
-  )!
-  ;(chip.props as { onClick: () => void }).onClick()
-  expect(state.shown).toEqual(['memory'])
-  expect(state.ui.get('ext.lineage.memoryFocus')).toBe('pnpm')
-  // A bubble with no recall entry shows no chips.
-  state.transcript = []
-  const plain = html(h(facet.userBubble![0], { entry: input }))
-  expect(plain).not.toContain('data-recall=')
+  const shown = html(h(Surface, {}))
+  expect(shown).not.toContain('data-recall')
 })
 
 it('contributes memory.button to sidebar.title.actions and registers no removed sidebar point', () => {

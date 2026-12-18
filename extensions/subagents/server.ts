@@ -561,7 +561,6 @@ export const actions = {
       skills,
       isolate,
       resident,
-      fast,
       summaries,
     } = frontmatter
     if (typeof description !== 'string') throw new Error('description is required')
@@ -595,7 +594,6 @@ export const actions = {
       throw new Error('isolate must be none or worktree')
     if (resident !== undefined && typeof resident !== 'boolean')
       throw new Error('resident must be a boolean')
-    if (fast !== undefined && typeof fast !== 'boolean') throw new Error('fast must be a boolean')
     if (summaries !== undefined && typeof summaries !== 'boolean')
       throw new Error('summaries must be a boolean')
     const { definitions } = await discoverAgents(host, host.modelRuntime)
@@ -617,7 +615,6 @@ export const actions = {
       ...(selectedSkills ? { skills: selectedSkills } : {}),
       ...(isolate ? { isolate } : {}),
       ...(resident !== undefined ? { resident } : {}),
-      ...(fast ? { fast } : {}),
       ...(!summaries ? { summaries } : {}),
       // The form has no control for these: a save keeps them as discovery read them, an empty list included.
       ...(existing?.title ? { title: existing.title } : {}),
@@ -1252,7 +1249,7 @@ export default function subagents(
             const requirement = args.isolate ?? definition?.isolate
             if (definition) checkPersonaRequirement(persona, requirement)
             const task = await api.getTask(api.taskId, context)
-            // Pi upstream: @earendil-works/pi-durable@1.7.0 src/harness/tool.ts — internal ToolTaskInput.assistant locates the calling assistant. Drop when ToolExecutionApi exposes the calling assistant entry ID.
+            // Pi upstream: @earendil-works/pi-durable@1.9.0 src/harness/tool.ts — internal ToolTaskInput.assistant locates the calling assistant. Drop when ToolExecutionApi exposes the calling assistant entry ID.
             const assistant = (task?.input as { assistant: EntryId } | undefined)?.assistant
             // A fork copies the parent's visible history up to the entry before the calling assistant message. Documents
             // follow their fork policy: `pi.agent`, `codemode.store` and `ultimate.ui` copy as of that entry (the web

@@ -7,6 +7,7 @@ import { basename, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { backUp, backupPath, classify, Conflict, readBackup } from '../backup.ts'
+import { backup as backupNow } from '../server.ts'
 import { uploadSnapshot } from '../snapshot.ts'
 import { git } from 'ultimate-project-git-support/run'
 import { context, prepareHarness } from '@ultimate/server/harness.ts'
@@ -650,4 +651,50 @@ it('backs up from the UI, records the refusal as a failed event with the sentenc
     await server.close()
     vi.unstubAllEnvs()
   }
+})
+
+it('sends no tailnet address in a backup commit even when a tailscale service answers', async () => {
+  const a = await machine(['tailnet test'])
+  await git(a.projectRoot, 'remote', 'add', 'origin', 'https://github.com/o/other-tailnet.git')
+  await git(
+    a.projectRoot,
+    '-c',
+    'user.name=T',
+    '-c',
+    'user.email=t@example.com',
+    'commit',
+    '-q',
+    '--allow-empty',
+    '-m',
+    'first',
+  )
+  const userHome = await temp('ultimate-backup-user-')
+  vi.stubEnv('ULTIMATE_CLOUD_URL', cloud.url)
+  vi.stubEnv('ULTIMATE_CLOUD_TOKEN', cloud.token)
+  vi.stubEnv('ULTIMATE_CLOUD_SNAPSHOT_KEY', cloud.secret)
+  const resources = new Map<string, unknown>()
+  const host = {
+    projectRoot: a.projectRoot,
+    home: a.home,
+    userHome,
+    resource: <T>(name: string, create: () => T) => {
+      if (!resources.has(name)) resources.set(name, create())
+      return resources.get(name) as T
+    },
+    harness: () => ({ commit: async (run: (tx: unknown) => unknown) => run({}) }),
+    emit: () => {},
+    notice: () => {},
+    want: (api: { name: string }) =>
+      api.name === 'tailscale'
+        ? { status: () => ({ state: 'ready', url: 'https://desk.tail.ts.net' }) }
+        : undefined,
+  }
+  try {
+    await backupNow(host as never, true)
+  } finally {
+    vi.unstubAllEnvs()
+  }
+  const commit = stub.commits.at(-1)!
+  expect(commit.key).toBe('github.com/o/other-tailnet')
+  expect(commit).not.toHaveProperty('tailnet')
 })

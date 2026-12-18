@@ -184,6 +184,7 @@ vi.mock('@/sdk', async () => {
     events: { emit: () => {}, on: () => () => {} },
     FileUpload: point('ultimate.fileUpload'),
     Header: ({ children }: { children?: ReactNode }) => h('header', null, children),
+    InputSummary: point('ultimate.inputSummary'),
     insertIntoComposer: () => {},
     LandingMark: point('ultimate.landingMark'),
     MessageReference: point('ultimate.messageReference'),
@@ -353,8 +354,10 @@ vi.mock('@ultimate/ext/automations/parts.tsx', async (original) => ({
   useAutomations: () => ({ data: state.automations }),
 }))
 vi.mock('@ultimate/ext/workspaces/log.tsx', () => ({
+  headline: () => '',
   LanderLogEntry: () => null,
   LanderReport: () => null,
+  toneOf: () => 'landed',
   WorkspaceCall: () => null,
 }))
 vi.mock('@ultimate/ext/workspaces/landing.tsx', () => ({

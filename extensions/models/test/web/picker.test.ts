@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   surfaces: [] as string[],
   /** What the picker did with its dialog, in order. */
   dialogs: [] as string[],
+  models: undefined as { providers: unknown[]; models: unknown[] } | undefined,
 }))
 vi.mock('react/jsx-runtime', async (original) => {
   const real = await original<typeof import('react/jsx-runtime')>()
@@ -72,7 +73,15 @@ vi.mock('../../state.tsx', () => ({
   openLogin: () => undefined,
   price: (value: number) => String(value),
   selectModel: async () => undefined,
-  useCurrentModel: () => ({ id: 1, loading: false }),
+  useCurrentModel: () => ({
+    id: 1,
+    ref: undefined,
+    thinking: undefined,
+    family: undefined,
+    models: state.models,
+    loading: false,
+    override: undefined,
+  }),
   usePickerTarget: () => undefined,
 }))
 vi.mock('@/components/ui/dialog', () => ({
@@ -113,4 +122,46 @@ it('opens the Settings page at the Agents & model families section, and closes t
   expect(state.surfaces).toEqual(['settings'])
   expect(state.ui.get('ext.settings.open')).toEqual(['agents'])
   expect(state.dialogs).toContain('picker false')
+})
+
+it('orders direct matches first and runnable models before missing logins', async () => {
+  const { rankModels } = await import('../../picker.tsx')
+  const model = (id: string, available: boolean) => ({ id, available }) as never
+  const ordered = rankModels(
+    [
+      model('claude-old', false),
+      model('eu.anthropic.claude-opus', true),
+      model('claude-opus', true),
+      model('eu.claude-old', false),
+    ],
+    ['claude'],
+  ).map((item) => item.id)
+  expect(ordered).toEqual([
+    'claude-opus',
+    'eu.anthropic.claude-opus',
+    'claude-old',
+    'eu.claude-old',
+  ])
+})
+
+it('lists only runnable models without a query', () => {
+  const model = (id: string, available: boolean) => ({
+    id,
+    name: id,
+    provider: 'anthropic',
+    available,
+    reasoning: false,
+    thinkingLevels: ['off'],
+    contextWindow: 200_000,
+    cost: { input: 1, output: 2 },
+  })
+  state.models = {
+    providers: [{ id: 'anthropic', name: 'anthropic', status: { configured: true } }],
+    models: [model('claude-opus', true), model('claude-missing', false)],
+  }
+  state.records.length = 0
+  const markup = renderToStaticMarkup(h(ModelPicker))
+  expect(markup).toContain('claude-opus')
+  expect(markup).not.toContain('claude-missing')
+  state.models = undefined
 })

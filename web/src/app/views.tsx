@@ -15,33 +15,33 @@ import { useExtensions, useStore, useSystem } from '../sdk/hooks.ts'
 import { slotItems, surfaceItems } from '../sdk/registry.ts'
 import { LandingMark, WaitingQuestions } from '../sdk/types.ts'
 import type { LandingMarkState } from '../sdk/types.ts'
-import { Provided } from './boundary.tsx'
-import { blocked, decide, settle, speed } from './swipe.ts'
-import type { Sample } from './swipe.ts'
+import { Provided, Slot } from './boundary.tsx'
+import { blocked, opensViews } from './swipe.ts'
+import type { TouchPoint, ViewsPlace } from './swipe.ts'
 import { WithProjectLabel, Wordmark } from './titlebar.tsx'
 
-/** On a phone, content with no left drawer can use the same rightward gesture to open Views. */
-function useViewsSwipe(content: RefObject<HTMLDivElement | null>, show: () => void) {
+/**
+ * On a phone, an upward swipe from the bottom row and a rightward swipe on content with no left drawer open Views.
+ */
+export function useViewsSwipe(content: RefObject<HTMLDivElement | null>, show: () => void) {
   const records = useExtensions()
-  const touch = useRef<{ x: number; y: number; at: number; from?: number; samples: Sample[] }>(
-    undefined,
-  )
+  const touch = useRef<{ place: ViewsPlace; start: TouchPoint; points: TouchPoint[] }>(undefined)
   const start = useEffectEvent((event: TouchEvent) => {
     touch.current = undefined
     const root = content.current
     const target = event.target
-    if (
-      event.touches.length !== 1 ||
-      !root ||
-      !(target instanceof Element) ||
-      !root.contains(target) ||
-      (layout.has('sidebar') && slotItems(records, 'sidebar').length > 0) ||
-      (layout.has('panels') && regionOpen('panels')) ||
-      blocked(target, root)
-    )
-      return
+    if (event.touches.length !== 1 || !root || !(target instanceof Element)) return
+    const row = target.closest('[data-ui="status-line"]')
+    const place: ViewsPlace = {
+      on: row ? 'row' : root.contains(target) ? 'content' : undefined,
+      leftDrawer: layout.has('sidebar') && slotItems(records, 'sidebar').length > 0,
+      blocked: blocked(target, row ?? root),
+      drawer:
+        (layout.has('sidebar') && regionOpen('sidebar')) ||
+        (layout.has('panels') && regionOpen('panels')),
+    }
     const { clientX: x, clientY: y } = event.touches[0]
-    touch.current = { x, y, at: event.timeStamp, samples: [] }
+    touch.current = { place, start: { x, y, at: event.timeStamp }, points: [] }
   })
   const move = useEffectEvent((event: TouchEvent) => {
     const swipe = touch.current
@@ -51,24 +51,17 @@ function useViewsSwipe(content: RefObject<HTMLDivElement | null>, show: () => vo
       return
     }
     const { clientX: x, clientY: y } = event.touches[0]
-    if (swipe.from === undefined) {
-      const decision = decide({ dx: x - swipe.x, dy: y - swipe.y, ms: event.timeStamp - swipe.at })
-      if (decision === undefined) return
-      if (decision !== 'swipe' || x <= swipe.x) {
-        touch.current = undefined
-        return
-      }
-      swipe.from = x
-    }
-    swipe.samples.push({ x, at: event.timeStamp })
-    if (swipe.samples.length > 8) swipe.samples.shift()
+    swipe.points.push({ x, y, at: event.timeStamp })
   })
   const end = useEffectEvent((event: TouchEvent) => {
     const swipe = touch.current
     touch.current = undefined
-    if (swipe?.from === undefined || event.type === 'touchcancel') return
-    const x = event.changedTouches[0]?.clientX ?? swipe.samples.at(-1)?.x ?? swipe.from
-    if (settle({ travel: x - swipe.from, velocity: speed(swipe.samples) })) show()
+    if (!swipe || event.type === 'touchcancel') return
+    const released = event.changedTouches[0]
+    const release = released
+      ? { x: released.clientX, y: released.clientY, at: event.timeStamp }
+      : undefined
+    if (opensViews({ ...swipe, end: release })) show()
   })
 
   useEffect(() => {
@@ -133,7 +126,10 @@ function ViewsTrigger({ waiting = 0, mark }: { waiting?: number; mark?: LandingM
   )
 }
 
-/** One menu for taps on the bottom row and swipes on surfaces without a left drawer. */
+/**
+ * One menu for taps on the bottom row, an upward swipe from that row and a rightward swipe on surfaces without a
+ * left drawer.
+ */
 export function Views({ content }: { content: RefObject<HTMLDivElement | null> }) {
   const [open, setOpen] = useState(false)
   const surfaces = surfaceItems(useExtensions())
@@ -149,8 +145,13 @@ export function Views({ content }: { content: RefObject<HTMLDivElement | null> }
           </Provided>
         )}
       </Provided>
-      <DropdownMenuContent align="start" className="w-52" side="top" sideOffset={6}>
-        <DropdownMenuLabel className="flex items-baseline gap-1.5 px-2 pt-2 pb-1">
+      <DropdownMenuContent
+        align="start"
+        className="w-fit max-w-[calc(100vw-16px)] p-1"
+        side="top"
+        sideOffset={8}
+      >
+        <DropdownMenuLabel className="flex w-0 min-w-full items-baseline gap-1.5 px-2 pt-2 pb-1 leading-[1.5]">
           <Wordmark />
           <span
             className="truncate text-[11px] font-normal text-muted-foreground"
@@ -161,22 +162,36 @@ export function Views({ content }: { content: RefObject<HTMLDivElement | null> }
             </WithProjectLabel>
           </span>
         </DropdownMenuLabel>
-        <DropdownMenuLabel className="section-label">Views</DropdownMenuLabel>
-        {surfaces.map(({ id, title, icon: Icon }) => (
-          <DropdownMenuItem
-            aria-current={id === shown ? 'page' : undefined}
-            className={cn(
-              'h-11 gap-2.5 text-[13px] font-medium',
-              id === shown && 'bg-accent text-brand focus:text-brand',
-            )}
-            data-surface={id}
-            key={id}
-            onSelect={() => actions.showSurface(id)}
-          >
-            <Icon className={cn('size-4', id === shown ? 'text-brand' : 'text-muted-foreground')} />
-            {title}
-          </DropdownMenuItem>
-        ))}
+        <div className="flex">
+          <div className="grid w-[188px] shrink-0 grid-cols-2 content-start gap-0.5 px-0.5 pb-0.5">
+            <DropdownMenuLabel className="col-span-2 px-2 pt-1 pb-1.5 text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">
+              Views
+            </DropdownMenuLabel>
+            {surfaces.map(({ id, title, icon: Icon }) => (
+              <DropdownMenuItem
+                aria-current={id === shown ? 'page' : undefined}
+                className={cn(
+                  'h-11 gap-2 rounded-sm px-2 py-0 text-[13px] font-medium whitespace-nowrap',
+                  id === shown && 'bg-accent text-brand focus:text-brand',
+                )}
+                data-surface={id}
+                key={id}
+                onSelect={() => actions.showSurface(id)}
+              >
+                <Icon
+                  className={cn(
+                    'size-4 shrink-0',
+                    id === shown ? 'text-brand' : 'text-muted-foreground',
+                  )}
+                />
+                {title}
+              </DropdownMenuItem>
+            ))}
+          </div>
+          <div className="ml-1 flex w-[172px] min-w-0 shrink flex-col border-l border-border pb-0.5 pl-1.5 pr-0.5 empty:hidden">
+            <Slot name="views.menu" />
+          </div>
+        </div>
       </DropdownMenuContent>
     </DropdownMenu>
   )

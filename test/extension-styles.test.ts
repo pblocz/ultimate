@@ -73,7 +73,7 @@ it('builds the classes of a project extension folder renamed in while the host r
   // Keep the core facets; the web channel is this fixture's own. The other built-in facets do not affect the list.
   await writeFile(
     join(home, '.ultimate/settings.json'),
-    JSON.stringify({ extensions: { disable: ['web', 'update'] } }),
+    JSON.stringify({ extensions: { disable: ['web'] } }),
   )
   const server = await extensionHarness({
     ultimateRoot: await sharedSource(),

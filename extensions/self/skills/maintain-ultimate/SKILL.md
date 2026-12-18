@@ -37,4 +37,4 @@ To follow one chain of work, take the `trace` of a row in the stream, then read 
 
 When a landing says “Needs restart,” check that it affects the running application and that dependencies are ready. If the authorized change requires a storage migration, arrange a backup first. If `restart` is offered, use it rather than a shell HTTP call. Otherwise tell the user that the running host needs a restart. Report what restarted.
 
-For an update or backup request, consult `extensions/update/README.md` or `extensions/cloud/README.md` in the installed application. When the corresponding action is listed in `codemode` and permitted, use `ultimate.action('update', 'update')` to update or `ultimate.action('cloud', 'backup')` to back up a configured project.
+For a backup request, consult `extensions/cloud/README.md` in the installed application. When the corresponding action is listed in `codemode` and permitted, use `ultimate.action('cloud', 'backup')` to back up a configured project.

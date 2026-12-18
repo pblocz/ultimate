@@ -88,7 +88,6 @@ const fieldsOf = (draft: Draft, initial: Draft): DefinitionFields => ({
   skills: draft.skills,
   resident: draft.resident,
   ...(draft.isolate === 'worktree' ? { isolate: 'worktree' as const } : {}),
-  ...(draft.fast ? { fast: true } : {}),
   ...(draft.summaries ? {} : { summaries: false }),
 })
 
@@ -208,7 +207,6 @@ interface Draft {
   skills: string[] | null
   resident: boolean
   isolate: 'none' | 'worktree'
-  fast: boolean
   summaries: boolean
   instructions: string
 }
@@ -225,7 +223,6 @@ const draftOf = (definition?: Shown['definition'], name = ''): Draft => ({
   skills: definition?.skills ?? null,
   resident: definition?.resident ?? false,
   isolate: definition?.isolate ?? 'none',
-  fast: definition?.fast ?? false,
   summaries: definition?.summaries ?? true,
   instructions: definition?.instructions ?? '',
 })

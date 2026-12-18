@@ -12,9 +12,10 @@ import {
   useConversationSummary,
   useUltimate,
 } from '@/sdk'
-import { ConversationRef } from '@ultimate/ext/conversations/ui.tsx'
 import type { AgentOrigin } from './message-types.ts'
-import { openAgentSource } from './ui.tsx'
+import { agentSender, AgentSender, openAgentSource } from './ui.tsx'
+
+export { AgentSender } from './ui.tsx'
 
 type Destination = { conversation: number; entry?: number }
 
@@ -49,16 +50,6 @@ export function AgentMessages() {
   )
 }
 
-/** A subagent's definition name; a standing agent (label `agent`) and a coordinator go by their conversation. */
-const senderAgent = (origin: AgentOrigin, label?: string) =>
-  label === 'agent' ? undefined : (label ?? (origin.kind === 'report' ? origin.agent : undefined))
-
-/** Who sent a message: a subagent by its agent name, a standing agent by its `@name`, a coordinator by its feature. */
-function Sender({ origin, label }: { origin: AgentOrigin; label?: string }) {
-  const agent = senderAgent(origin, label)
-  return agent ? `${agent} #${origin.sender}` : <ConversationRef id={origin.sender} />
-}
-
 export function AgentInput({ entry }: { entry: EntryRecord }) {
   const origin = entry.data as AgentOrigin
   const id = useConversation((conversation) => conversation.id)
@@ -72,7 +63,7 @@ export function AgentInput({ entry }: { entry: EntryRecord }) {
         <>
           <BotIcon className="size-3 shrink-0 text-brand" />
           <span className="flex min-w-0 truncate text-foreground/80">
-            <Sender origin={origin} label={sender?.label} />
+            <AgentSender origin={origin} />
           </span>
           <span className="shrink-0">
             {origin.kind === 'instruction' ? 'instruction' : 'report'}
@@ -84,7 +75,7 @@ export function AgentInput({ entry }: { entry: EntryRecord }) {
         <header className="flex flex-wrap items-center gap-2 border-b border-border/60 px-3 py-2 font-mono text-[11px] text-muted-foreground">
           <BotIcon className="size-3.5 text-brand" />
           <span className="min-w-0 text-foreground">
-            <Sender origin={origin} label={sender?.label} />
+            <AgentSender origin={origin} />
           </span>
           <span>{origin.kind === 'instruction' ? 'instruction' : 'report'}</span>
           <button
@@ -145,9 +136,9 @@ export function AgentInbox({
           <BotIcon className="size-3 shrink-0 text-brand" />
           <span
             className="min-w-0 truncate text-foreground"
-            title={`${senderAgent(origin, sender?.label) ?? sender?.title ?? 'agent'} #${origin.sender}`}
+            title={`${agentSender(origin, sender?.label) ?? sender?.title ?? 'agent'} #${origin.sender}`}
           >
-            <Sender origin={origin} label={sender?.label} />
+            <AgentSender origin={origin} />
           </span>
           <span>{origin.kind}</span>
           <span className={item.mode === 'steer' ? 'text-brand' : ''}>

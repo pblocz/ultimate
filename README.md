@@ -33,7 +33,7 @@ What Ultimate is and why it exists, in plain words: [danielgriesser.com/ultimate
 - **Built-ins you switch on and off.** A fresh Ultimate is Pi's coding agent with its built-ins: subagents, the
   backlog, documents, automations, remote access and the rest ship in the clone (see "Building blocks" below).
 - **One project, many branches.** Conversation 1 keeps the project memory: decisions, facts and lessons, and the notes
-  of every landing. The `memory` extension owns the project memory and recall, including the `memory` and `remember`
+  of every landing. The `memory` extension owns the project memory, including the `memory` and `remember`
   tools and the sidebar's Memory surface; disable it and the rest of the project keeps working. Talk to @ultimate in
   its conversation: it starts coordinator branches that fork the conversation they come from and start from their own
   prompt. While `memory` is enabled, a branch reads the project memory in conversation 1 with the `memory` tool, and
@@ -52,17 +52,15 @@ Paste this into Claude Code (or any agent) to get set up:
 Set up Ultimate (https://github.com/HazAT/ultimate) on this machine and get me to my first prompt.
 
 Read these first; they are the source of truth, so follow them and don't invent steps: README.md (sections
-"Start", "Recommended models" and "In your project"), AGENTS.md ("How work is organised"), docs/running.md,
-and extensions/claude-code/README.md.
+"Start", "Recommended models" and "In your project"), AGENTS.md ("How work is organised") and docs/running.md.
 
 Then:
 1. Check the prerequisites from README "Start": Node 26, pnpm, Git 2.54 or newer, and a Chromium for the screenshot tools. Tell me
    what is missing and how to install it on my system; ask before installing anything system-wide.
 2. Clone the repository unless I'm already in it, run `pnpm install`, then `pnpm add -g "$PWD"` so I get the
    `ultimate` command; if pnpm's global bin is not on my PATH yet, `pnpm setup` adds it.
-3. Model login, per "Recommended models": for Claude Code, install the CLI and let me run `claude auth login`
-   myself; otherwise I log in from Ultimate's command palette (Ctrl+K, ⌘K on macOS) → "Log in to a provider".
-   Never read, copy or handle my credentials.
+3. Model login, per "Recommended models": I log in from Ultimate's command palette (Ctrl+K, ⌘K on macOS) →
+   "Log in to a provider". Never read, copy or handle my credentials.
 4. Start it: give me the command to run in my own terminal, `pnpm start` for Ultimate on its own repository or
    `ultimate` inside one of my projects; don't keep it running as your background task, since your shell may kill
    it and the page stops answering. It opens a window and prints its URL (the first free port from 4747, so not
@@ -102,7 +100,7 @@ cd ~/Projects/app && ultimate  # or Ultimate on one of your projects
   and shares the workspace files. Its **Persona** button selects one of the agent definitions (or none), and the model
   button selects a model preset or a model, independently of the persona.
 - **Logins** happen inside the UI: Get ready, or later the command palette (`Ctrl+K`, `⌘K` on macOS) → "Log in to a
-  provider". Claude Code logs in with its own `claude auth login` (see "Recommended models"). Logins are shared with
+  provider". Logins are shared with
   `pi`, and so is logging out; already logged in to `pi`, you skip this step. Log in on each machine; never copy
   `~/.pi/agent/auth.json` between machines, since a token refresh on one revokes the other's copy.
 - **A folder with its own `.ultimate/`** asks once: its setup or your global one. Its extensions, agents, and skills
@@ -120,25 +118,21 @@ cd ~/Projects/app && ultimate  # or Ultimate on one of your projects
 
 The [Ultimate changelog](https://danielgriesser.com/ultimate/changelog/)
 ([RSS](https://danielgriesser.com/ultimate/changelog/rss.xml)) says what landed, week by week, with links to the
-code. A clone that tracks this repository unchanged already gets everything through the update item in the status
-line. For a fork or a customised copy, paste the page's [follow prompt](https://danielgriesser.com/ultimate/changelog/#follow)
+code. A clone that tracks this repository gets the changes when you pull. For a fork or a customised copy, paste the page's [follow prompt](https://danielgriesser.com/ultimate/changelog/#follow)
 into @ultimate: once a day it checks for new entries, costing nothing on quiet days, and tells you what is worth
 bringing into your copy, changing nothing without your yes. See what's new, pull in what you want; nothing requires it.
 
 ### Recommended models
 
-We recommend running @ultimate and the coordinators on Claude Code Opus 5.5 (`claude-code/claude-opus-5-5`); the
+We recommend running @ultimate and the coordinators on Anthropic Opus 5.5 (`anthropic/claude-opus-5-5`); the
 other agents are your choice. Both run on the default family, and the model you choose on Get ready becomes that
 family's model with thinking high, so it is what @ultimate, new conversations and branches start on. Get ready
-pre-selects Opus 5.5 when Claude Code is logged in, otherwise `openai-codex/gpt-6-astra` with a ChatGPT login,
+pre-selects Opus 5.5 when you are logged in to Anthropic, otherwise `openai-codex/gpt-6-astra` with a ChatGPT login,
 otherwise the first model you are logged in for. Later, the model picker changes only the conversation it is opened
 in, to a model preset (a family) or a direct model; the default family is changed in the Settings page's **Agents &
 model families** section (⌘K → **Model families…**). (This repository puts its
-coordinator on the `lead` family, set to Opus 5.5 with high thinking in `.ultimate/settings.json`.) To set Claude Code
-up, install the CLI (`npm install -g @anthropic-ai/claude-code`) and run `claude auth login`; ⌘K → **Claude Code
-setup…** shows the login status. The
-[Claude Code provider](extensions/claude-code/README.md) is experimental: it depends on Claude Code's protocol and
-account limits, and subscription coverage is not guaranteed.
+coordinator on the `lead` family, set to Opus 5.5 with high thinking in `.ultimate/settings.json`.) Set up Anthropic
+by logging in to it with ⌘K → **Log in to a provider**.
 
 ### Terminal status
 
@@ -180,15 +174,15 @@ browsers or channels can attach to the same runtime.
   instance.
 - **Watching:** the `status` action reports an instance's health, failures and extensions in one cheap call
   ([Status](extensions/status/README.md)).
-- **Reaching other machines:** the [Tailscale](extensions/tailscale/README.md) extension serves each instance on
-  your tailnet, to your own login only.
+- **Reaching other machines:** the web listener has no authentication. Put a proxy or a tailnet in front of it as
+  the authentication boundary; see [SECURITY.md](SECURITY.md).
 
 Ultimate does not read or message another running instance. A future optional extension can add that.
 
 ## Building blocks
 
 Built-ins live in the clone's `extensions/`; each folder's README describes the building block. Most are on by
-default, a few (such as `cloud`, `parallel` and `tailscale`) start off, and the core tier is always on. Switch them in
+default, a few (such as `cloud`, `telegram` and `wire`) start off, and the core tier is always on. Switch them in
 `~/.ultimate/settings.json` for this machine or `<project>/.ultimate/settings.json` for this project; see
 [discovery and settings](docs/settings.md) for the list, precedence, project trust and live updates.
 
@@ -217,7 +211,7 @@ stays docked on every surface, and the choice is durable: reloads, other tabs, a
   conversation carries on in the new generation. A failed boot rolls back.
 - Press `Ctrl+Alt+B` for the right panel: To-dos, Tasks, Activity, Automations (triggers, conditions and actions),
   Agents, Documents (the codemode store and every other extension document), Info (workspace, model,
-  build, machine, skills) and Extensions, each a tab; Secrets and Claude Code open from ⌘K.
+  build, machine, skills) and Extensions, each a tab; Secrets open from ⌘K.
 - Use @ultimate's row in the sidebar header (on phones, the top-bar **@ultimate** button) to ask for work, explore an idea, or start an independent line of work. Its messages and questions appear in its transcript, with answer cards beneath questions; open questions also wait at the top of the right panel's To-dos tab until you answer or dismiss them, and @ultimate's mark turns amber meanwhile.
 
 ## How it is put together

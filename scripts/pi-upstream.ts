@@ -32,7 +32,7 @@ const borrowed = new Set(
 const marker = /Pi upstream: (@earendil-works\/[\w-]+)@([\d.\w+-]+)/g
 const installed = new Map<string, string>()
 const problems: string[] = []
-// Workspace packages own their own dependencies, such as `extensions/claude-code`'s pi-claude-code.
+// Workspace packages own their own dependencies.
 const importers = [
   ...(readFileSync(new URL('pnpm-workspace.yaml', root), 'utf8')
     .split(/^packages:\n/m)[1]

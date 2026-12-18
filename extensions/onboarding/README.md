@@ -10,9 +10,8 @@ Settings page, in `extensions/extensions/` (`⌘K` → **Extensions…**). This 
 
 The first run has only **Get ready**: two steps, connect a model provider and choose a model, and Continue. The model
 step recommends a 1M+ context window for @ultimate, and names the chosen model's window when it is smaller. While no
-default model is configured it pre-selects the first of `RECOMMENDED_MODELS` (`lib/families.ts`: Opus 5.5 through Claude
-Code, then `openai-codex/gpt-6-astra`) with a login, else the first model with one, and links to Claude Code's setup
-while that is logged out.
+default model is configured it pre-selects the first of `RECOMMENDED_MODELS` (`lib/families.ts`: Opus 5.5 through an
+Anthropic login, then `openai-codex/gpt-6-astra`) with a login, else the first model with one.
 
 Continue saves the pre-selection, or a model picked in the dialog, as the default family's model with thinking high (the
 models extension's `setDefault`), so new conversations start on it; a configured default is only replaced by a pick made

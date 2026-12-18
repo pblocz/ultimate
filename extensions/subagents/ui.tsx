@@ -2,8 +2,10 @@
  * Subagents for other extensions' browser code: opening the message that started an agent, the standing agents and
  * talking to the primary one, and the agent definitions.
  */
-import { api, events, useAction, useConversations, useDocOf } from '@/sdk'
+import { api, events, useAction, useConversations, useConversationSummary, useDocOf } from '@/sdk'
 import type { UltimateActions } from '@/sdk'
+import { ConversationRef } from '@ultimate/ext/conversations/ui.tsx'
+import type { AgentOrigin } from './message-types.ts'
 import { DefaultDestinationAction, StandingAction, StandingDoc } from './refs.ts'
 
 export {
@@ -34,6 +36,24 @@ export {
   SubagentLines,
 } from './rows.tsx'
 export { StandingAgents, standingAgents, useStandingListed } from './standing.tsx'
+export type { AgentOrigin } from './message-types.ts'
+
+/** A subagent's definition name; a standing agent (label `agent`) and a coordinator go by their conversation. */
+export function agentSender(origin: AgentOrigin, label?: string) {
+  return label === 'agent'
+    ? undefined
+    : (label ?? (origin.kind === 'report' ? origin.agent : undefined))
+}
+
+/**
+ * Who sent an agent input, as its card names it: a subagent by its agent and number, a standing agent by its `@name`,
+ * a coordinator by its feature.
+ */
+export function AgentSender({ origin }: { origin: AgentOrigin }) {
+  const sender = useConversationSummary(origin.sender)
+  const agent = agentSender(origin, sender?.label)
+  return agent ? `${agent} #${origin.sender}` : <ConversationRef id={origin.sender} />
+}
 
 /** The display name and existing ID of the default. A read never opens a standing agent. */
 export function useDefaultConversation() {

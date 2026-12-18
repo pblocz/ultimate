@@ -21,7 +21,7 @@ The standing coordinator is not the branch coordinator that runs each branch
 
 The standing persona describes a way of working. It handles small requests directly and chooses when to use branches.
 It points to the owners of optional procedures instead of including those procedures in its instructions.
-See [coding workflow](../coding-workflow/README.md), [project memory and recall](../memory/README.md),
+See [coding workflow](../coding-workflow/README.md), [project memory](../memory/README.md),
 [message decisions](../messages/skills/message-decisions/SKILL.md),
 [failed-run recovery](../watchdog/README.md#recover-a-failed-run), and [maintenance](../self/README.md).
 

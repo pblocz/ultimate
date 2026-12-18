@@ -1,5 +1,3 @@
-import { createServer } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve as resolvePath } from 'node:path'
@@ -11,8 +9,6 @@ import { temp, until } from '@ultimate/test/helpers.ts'
 import { extensionHarness } from '@ultimate/test/extension-harness.ts'
 import { Summaries } from '@ultimate/ext/conversations/summary.ts'
 import { expect, it } from 'vitest'
-import { TurnRelay } from '@ultimate/ext/claude-code/test/relay.ts'
-import type { RelayExchange } from '@ultimate/ext/claude-code/test/relay.ts'
 import { diffBodies } from '../diff.ts'
 import { actions } from '../server.ts'
 import { list, load, PER_CONVERSATION, save } from '../store.ts'
@@ -44,7 +40,7 @@ it.each([
       join(home, '.ultimate/settings.json'),
       JSON.stringify({
         summaryModel: 'faux/faux-summary',
-        extensions: { enable: mode === 'off' ? [] : ['wire'], disable: ['web', 'update'] },
+        extensions: { enable: mode === 'off' ? [] : ['wire'], disable: ['web'] },
       }),
     )
     const state = join(home, 'state')
@@ -138,77 +134,47 @@ it.each([
   },
 )
 
-// Pi upstream: @earendil-works/pi-claude-code@0.1.0 src/turn-relay.ts — the patched relay keeps each turn's exchange
-// for useExchangeTap (Wire). Drop with the patch when upstream exposes the relay's exchanges.
-it('keeps the relayed request as sent and the raw stream, never the credentials', async () => {
-  const stream = 'event: message_stop\ndata: {"type":"message_stop"}\n\n'
-  const upstream = createServer(async (request, response) => {
-    for await (const chunk of request) void chunk
-    response
-      .writeHead(200, { 'content-type': 'text/event-stream', 'set-cookie': 'a=b' })
-      .end(stream)
+it('ignores a response for a conversation whose request Wire did not see', async () => {
+  const home = await temp('ultimate-wire-orphan-')
+  const projectRoot = join(home, 'project')
+  await mkdir(projectRoot)
+  await mkdir(join(home, '.ultimate'))
+  await writeFile(
+    join(home, '.ultimate/settings.json'),
+    JSON.stringify({ extensions: { enable: ['wire'], disable: ['web'] } }),
+  )
+  const state = join(home, 'state')
+  const server = await extensionHarness({
+    ultimateRoot: resolvePath('.'),
+    projectRoot,
+    home: state,
+    userHome: home,
+    faux: fauxProvider({ models: [{ id: 'faux-1' }] }),
   })
-  await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve))
-  const relay = new TurnRelay(`http://127.0.0.1:${(upstream.address() as AddressInfo).port}`, 1_000)
-  const url = await relay.start()
-  relay.beginTurn(undefined, (body) => Buffer.from(body.toString().replace('1', '2')), ['beta-x'])
-  const exchanges: RelayExchange[] = []
-  relay.onExchange = (exchange) => exchanges.push(exchange)
   try {
-    const response = await fetch(`${url}/v1/messages?beta=true`, {
-      method: 'POST',
-      headers: { authorization: 'Bearer secret', 'x-api-key': 'k', 'anthropic-beta': 'a' },
-      body: '{"turn":1}',
-    })
-    await response.text()
-    await relay.settled()
-    const [exchange] = exchanges
-    expect(exchange.requestBody.toString()).toBe('{"turn":2}')
-    expect(exchange.response.toString()).toBe(stream)
-    expect(exchange.url).toMatch(/\/v1\/messages\?beta=true$/)
-    expect(exchange.requestHeaders).toMatchObject({
-      authorization: '[redacted]',
-      'x-api-key': '[redacted]',
-      'anthropic-beta': 'a,beta-x',
-    })
-    expect(exchange.responseHeaders['set-cookie']).toBe('[redacted]')
-    expect(JSON.stringify(exchange)).not.toMatch(/secret|"k"/)
-  } finally {
-    await relay.close()
-    upstream.close()
-  }
-})
-
-// Review of #540587: the exchange was read when the turn ended, before an aborted request's handler had recorded it.
-it('hands over an aborted request once its handler ends', async () => {
-  let reached: () => void
-  const started = new Promise<void>((resolve) => (reached = resolve))
-  const upstream = createServer(async (request, response) => {
-    for await (const chunk of request) void chunk
-    response.writeHead(200, { 'content-type': 'text/event-stream' }).write('event: ping\n\n')
-    reached()
-  })
-  await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve))
-  const relay = new TurnRelay(`http://127.0.0.1:${(upstream.address() as AddressInfo).port}`, 1_000)
-  const url = await relay.start()
-  relay.beginTurn()
-  const exchanges: RelayExchange[] = []
-  relay.onExchange = (exchange) => exchanges.push(exchange)
-  try {
-    const response = fetch(`${url}/v1/messages`, { method: 'POST', body: '{}' }).catch(
-      () => undefined, // The abort below cuts the connection; only the relay's record matters here.
+    const { id } = await server.harness.createConversation(
+      {
+        ownership: { kind: 'ownerless' },
+        agent: { model: { provider: 'faux', modelId: 'faux-1' } },
+      },
+      context,
     )
-    await started
-    relay.abort()
-    await response
-    await relay.settled()
-    expect(exchanges).toHaveLength(1)
-    expect(exchanges[0].requestBody.toString()).toBe('{}')
-    expect(exchanges[0].failure).toMatch(/aborted/)
+    const wire = server.host.registry.snapshot().extension('wire')!
+    const handlers = (wire.hooks?.[0]?.handlers ?? {}) as unknown as {
+      afterResponse?: (
+        message: ReturnType<typeof fauxAssistantMessage>,
+        api: { conversationId: number },
+      ) => void
+    }
+    const afterResponse = handlers.afterResponse
+    if (!afterResponse) throw new Error('wire registers no afterResponse hook')
+    expect(afterResponse).toBeTypeOf('function')
+    expect(() =>
+      afterResponse(fauxAssistantMessage('No request'), { conversationId: id }),
+    ).not.toThrow()
+    expect(await list(state, id)).toEqual([])
   } finally {
-    await relay.close()
-    upstream.closeAllConnections()
-    upstream.close()
+    await server.close()
   }
 })
 

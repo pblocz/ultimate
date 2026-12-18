@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { sourceCopy, until, temp, removeTemp } from '../helpers.ts'
@@ -33,12 +33,6 @@ it('terminates an isolated instance after its owner is SIGKILLed', async () => {
        JSON.stringify({pid:process.pid, env:Object.fromEntries(${JSON.stringify(keys)}.map(key => [key, process.env[key]]))}));
     ` + (await readFile(main, 'utf8')),
   )
-  // Faux previews publish on Tailscale; keep this one off the machine's real tailnet.
-  await mkdir(join(home, '.ultimate'), { recursive: true })
-  await writeFile(
-    join(home, '.ultimate/settings.json'),
-    JSON.stringify({ extensions: { disable: ['tailscale'] } }),
-  )
   const code = `
     import {createServer} from './server/main.ts';
     import {context} from './server/harness.ts';
@@ -58,7 +52,6 @@ it('terminates an isolated instance after its owner is SIGKILLed', async () => {
       TMPDIR: process.env.TMPDIR,
       PI_CODING_AGENT_DIR: process.env.PI_CODING_AGENT_DIR,
       PI_CLAUDE_CODE_COMMAND: process.env.PI_CLAUDE_CODE_COMMAND,
-      TAILSCALE_COMMAND: process.env.TAILSCALE_COMMAND,
       HOME: home,
       ULTIMATE_HOME: home,
       ULTIMATE_PORT: '12345',

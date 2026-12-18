@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import type { AnyModel } from '@earendil-works/pi-ai'
-import { fauxAssistantMessage } from '@earendil-works/pi-ai/providers/faux'
+import { fauxAssistantMessage, fauxProvider } from '@earendil-works/pi-ai/providers/faux'
 import { chromium } from 'playwright-core'
 import { afterEach, expect, it, vi } from 'vitest'
 import { browserBinary } from '@ultimate/ext/browser/server.ts'
@@ -22,12 +22,46 @@ it('shows a diagnostic across pages and refreshes Claude usage without losing th
   await mkdir(join(userHome, '.ultimate'), { recursive: true })
   await writeFile(
     join(userHome, '.ultimate/settings.json'),
-    '{"extensions":{"disable":["update"]},"summaryModel":"faux/faux-1"}',
+    '{"summaryModel":"anthropic/claude-opus-5-5"}',
   )
+  // An Anthropic provider whose streams carry the plan-limit headers on every reply.
+  const plain = fauxProvider({
+    provider: 'anthropic',
+    models: [{ id: 'claude-opus-5-5', reasoning: true }],
+  })
+  const withHeaders = (options: Record<string, unknown> | undefined) => ({
+    ...options,
+    onResponse: async (_response: unknown, model: unknown) => {
+      const now = Math.floor(Date.now() / 1000)
+      await (options?.onResponse as ((response: unknown, model: unknown) => unknown) | undefined)?.(
+        {
+          status: 200,
+          headers: {
+            'anthropic-ratelimit-unified-5h-utilization': '0.82',
+            'anthropic-ratelimit-unified-5h-reset': String(now + 3600),
+            'anthropic-ratelimit-unified-7d-utilization': '0.98',
+            'anthropic-ratelimit-unified-7d-reset': String(now - 60),
+          },
+        },
+        model,
+      )
+    },
+  })
+  const faux = {
+    ...plain,
+    provider: {
+      ...plain.provider,
+      streamSimple: (model: never, context: never, options: never) =>
+        plain.provider.streamSimple(model, context, withHeaders(options)),
+      stream: (model: never, context: never, options: never) =>
+        plain.provider.stream(model, context, withHeaders(options)),
+    },
+  }
   const server = await prepareFauxServer({
     ultimateRoot: resolve('.'),
     userHome,
     home: join(home, 'state'),
+    faux,
   })
   cleanup.push(async () => {
     await server.vite.watcher.close()
@@ -57,26 +91,7 @@ it('shows a diagnostic across pages and refreshes Claude usage without losing th
       ? Promise.resolve(usage())
       : request(input, init),
   )
-  server.host.faux!.setResponses([
-    () => {
-      const timestamp = Date.now()
-      return {
-        ...fauxAssistantMessage('Usage sample received.'),
-        diagnostics: [
-          {
-            type: 'claude-code.rate-limit',
-            timestamp,
-            details: {
-              unifiedWindows: {
-                five_hour: { utilization: 0.82, resetsAt: Math.floor(timestamp / 1000) + 3600 },
-                seven_day: { utilization: 0.98, resetsAt: Math.floor(timestamp / 1000) - 60 },
-              },
-            },
-          },
-        ],
-      }
-    },
-  ])
+  server.host.faux!.setResponses([() => fauxAssistantMessage('Usage sample received.')])
   await server.go()
   const url = server.url!
   await until(() => usage.mock.calls.length === 1)

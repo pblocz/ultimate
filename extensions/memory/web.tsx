@@ -1,6 +1,6 @@
 /**
- * The project memory and recall in the browser: the Memory surface with its header point, the `memory` and `remember`
- * tool cards, and the recall bubble with its `recall.memories` entry renderer.
+ * The project memory in the browser: the Memory surface with its header point, and the `memory` and `remember` tool
+ * cards.
  */
 import { BrainIcon, SearchIcon, Trash2Icon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -18,23 +18,18 @@ import {
   Provided,
   Sidebar,
   StatusLine,
-  useDoc,
   useDocOf,
   useNow,
-  useTranscript,
   useUiState,
   useUltimate,
 } from '@/sdk'
-import type { EntryRecord } from '@/sdk'
 import { store } from '@/sdk/client'
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import { ConversationRef } from '@ultimate/ext/conversations/ui.tsx'
-import { ForgetAction, MemoryDoc, RecallDoc } from './refs.ts'
+import { ForgetAction, MemoryDoc } from './refs.ts'
 import type { MemoryItem } from './refs.ts'
-import { MEMORY_FOCUS, MEMORY_SURFACE, MemoryChip, MemoryHeader } from './ui.tsx'
+import { MEMORY_FOCUS, MEMORY_SURFACE, MemoryHeader } from './ui.tsx'
 import { MemoryButton } from './button.tsx'
-import { RECALL_ENTRY } from './types.ts'
-import type { Recalled } from './types.ts'
 import { MemoryCall, RememberCall } from './calls.tsx'
 
 /** Where a memory was learned, `#conversation/entry`, as that conversation's chip; a click opens it at the entry. */
@@ -66,7 +61,7 @@ function MemorySource({ source }: { source: string }) {
 function MemoryRow({ slug, item, now }: { slug: string; item: MemoryItem; now: number }) {
   const [open, setOpen] = useState(false)
   const [forgetting, setForgetting] = useState(false)
-  // A recall chip asks for this memory: unfold it, bring it into view, and take the request.
+  // A memory chip asks for this memory: unfold it, bring it into view, and take the request.
   const [focus, setFocus] = useUiState<string | null>(MEMORY_FOCUS, null)
   const row = useRef<HTMLLIElement>(null)
   useEffect(() => {
@@ -259,99 +254,11 @@ const kindDots: Record<MemoryItem['kind'], string> = {
   lesson: 'bg-amber-500',
 }
 
-/**
- * On the user's bubble: while recall checks the message, a band of light runs around its border and fades; recalled
- * memories then fly in as chips hanging on its bottom edge, each opening the Memory surface. Nothing when none applies.
- */
-function RecallBubble({ entry }: { entry: EntryRecord }) {
-  const pending = useDoc(RecallDoc)?.pending === entry.id
-  const recalled = useTranscript().find(
-    (other) => other.kind === RECALL_ENTRY && (other.data as Recalled).input === entry.id,
-  )?.data as Recalled | undefined
-  // Mounted once this view saw the check start, so the fade-out and the fly-in play; history shows chips still.
-  const [watched, setWatched] = useState(false)
-  // A check takes about 0.2 s: the light runs at least one lap so it reads as a check, not a flicker.
-  const [lap, setLap] = useState(false)
-  // Started when the check starts and left running when it ends early; only unmounting cancels it.
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  useEffect(() => {
-    if (!pending) return
-    setWatched(true)
-    setLap(true)
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => setLap(false), 1200)
-  }, [pending])
-  useEffect(() => () => clearTimeout(timer.current), [])
-  const checking = pending || lap
-  return (
-    <>
-      {watched && (
-        <span
-          aria-hidden
-          className={cn(
-            'pointer-events-none absolute inset-0 rounded-lg p-px transition-opacity duration-700',
-            checking ? 'opacity-100' : 'opacity-0',
-          )}
-          data-recall-checking={checking || undefined}
-          style={{
-            // One lap of the band across the border per minimum check time.
-            animation: checking ? 'sweep 1.2s linear infinite' : undefined,
-            background:
-              'linear-gradient(90deg, transparent 30%, var(--color-brand) 50%, transparent 70%) 0 0 / 300% 100%',
-            mask: 'linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0)',
-          }}
-        />
-      )}
-      {recalled && !checking && <Chips animate={watched} recalled={recalled} />}
-    </>
-  )
-}
-
-function Chips({ recalled, animate }: { recalled: Recalled; animate: boolean }) {
-  const row = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!animate) return
-    row.current?.querySelectorAll('button').forEach((chip, index) =>
-      chip.animate(
-        [
-          { opacity: 0, transform: 'translateY(-8px) scale(0.9)' },
-          { opacity: 1, transform: 'none' },
-        ],
-        {
-          duration: 450,
-          delay: index * 80,
-          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-          fill: 'backwards',
-        },
-      ),
-    )
-  }, [animate])
-  return (
-    <div
-      className="absolute -bottom-2.5 left-3 flex max-w-[calc(100%-1.5rem)] flex-wrap gap-1"
-      data-recall={recalled.input}
-      ref={row}
-    >
-      {recalled.memories.map(({ slug, line }) => (
-        <MemoryChip
-          data-recall-memory={slug}
-          key={slug}
-          slug={slug}
-          title={`Recalled from memory: ${line}`}
-        />
-      ))}
-    </div>
-  )
-}
-
 export default defineWebExtension({
   tools: { memory: MemoryCall, remember: RememberCall },
   slots: {
     'sidebar.title.actions': [{ id: 'memory.button', component: MemoryButton }],
   },
-  // The bubble shows what was recalled; the entry carries the memories for the model.
-  entries: { [RECALL_ENTRY]: () => null },
-  userBubble: [RecallBubble],
   // After Review, so the switcher's existing mod+1…9 keys stay put.
   surfaces: [
     {
