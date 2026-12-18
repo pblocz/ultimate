@@ -4,7 +4,7 @@ title: Make a refinement approval quick to check at a glance
 status: In progress
 assignee: []
 created_date: '2026-12-18T01:48:17Z'
-updated_date: '2026-12-18T12:10:57Z'
+updated_date: '2026-12-18T12:11:56Z'
 labels:
   - ledger
   - skills
@@ -341,4 +341,21 @@ Rejected: Mark the draft on the Backlog board. The user chose a marker on the dr
 Implementation in #296970: Updated the four approved Markdown files. Direct inspection of the worktree matched the nine checks. Step 7 of `extensions/backlog/skills/refine-task/SKILL.md` now requires a successful Notes write before the summary and short card, separate summary content, ownership and dependency detail, fast and end-to-end test detail, useful visuals, and a new label after Change. `references/ledger-write.md` specifies the complete notes-only write with visuals and review, the failed-write check, and the note that identifies the approved version. `agents/refinement-review.md` adds explicit ownership and dependency checks to the existing Gaps category. `extensions/backlog/README.md` describes the sequence, how to identify each draft, and the reviewer checks.
 
 Regression: `pnpm test --run extensions/backlog/test/audit.test.ts -t 'the refinement review definition'` passed both selected tests on the base and after the edits. This preserves the four review finding types and the Files-list rule. `git diff --check` passed. The model comparison is in progress. No scope drift.
+
+Implementation evidence for tip 185943a60c861115e09b41595885c7c7d3171b88, #296970. All nine checks passed by direct inspection of the changed Markdown:
+1. Draft first: `skills/refine-task/SKILL.md:130` and `references/ledger-write.md:11-17` require a Notes-only save of the full plan, criteria, visual references, and review before output. The branch withholds the summary and card if the draft note is absent after a write error.
+2. Fuller summary: `SKILL.md:131,135,142` requires the full problem, who it affects, intended result, approach, important decisions, file areas, and scope limits. It leaves the full criteria and review in Notes and puts the short card immediately after the summary.
+3. Ownership and dependencies: `SKILL.md:132` requires what stays with its owner, the old and new owners for moves, and the direction and reason for new dependencies. It requires an explicit statement when either type of change is absent.
+4. Tests: `SKILL.md:133` requires what fast tests prove and what each end-to-end test proves that a fast test cannot, plus accompanying fast coverage or an explicit statement that no end-to-end test is planned.
+5. Visuals: `SKILL.md:134` uses the visual guide and places the useful visual or its reference beside the relevant explanation. It links to supporting detail only when useful to review.
+6. Short card: `SKILL.md:135-140` requires the task ID, title, intended result, and exact label in Notes. The four choices and their effects remain the same.
+7. Version and approval: `SKILL.md:144` and `references/ledger-write.md:13-31` require a new complete draft and label after Change, preserve earlier versions as history, and name the chosen version in the approval note. Only approval writes the final task fields.
+8. Reviewer: `agents/refinement-review.md:12` checks placement, reasons for moves, and the direction and reasons for new dependencies. It reports misplaced ownership and unjustified or prohibited dependencies in Gaps, and routes design conflicts to the user.
+9. Documentation: `extensions/backlog/README.md:245-253` explains the order, why the draft stays in Notes, the visual guidance, the distinction between drafts and approved fields, and the reviewer's architecture checks.
+
+Model comparison, additional evidence only: paired runs on the same default model, `openai-codex/gpt-6.2-sol`, for ULT-155 (#299568 current, #299582 revised) and ULT-74 (#299546 current, #299596 revised). Both current runs placed the whole draft in the conversation. Both revised runs described saving the full labeled draft first, posted a selective summary with ownership and test detail, and put the same draft label in a short card. ULT-74 kept the mock reference next to the corner-control explanation in the revised summary, instead of only in the full conversation draft. ULT-155 distinguished a fast check of end-to-end file patterns from a real end-to-end run. Its recorded fixture did not include the title, so the revised trial identified the title as provisional. The simulations did not write a ledger note, open a mock, or send an actual approval card.
+
+Regression selected by `pnpm test --run extensions/backlog/test/audit.test.ts -t 'the refinement review definition'`: 2 passed on base and revised trees; unchanged categories and Files rule. `git diff --check` passed. Markdown only; no end-to-end or mutation check. Review: not run, the branch changes no source file.
+
+Divergence from approved scope: None.
 <!-- SECTION:NOTES:END -->
