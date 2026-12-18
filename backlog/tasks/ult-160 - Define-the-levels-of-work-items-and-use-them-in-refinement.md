@@ -4,7 +4,7 @@ title: Define the levels of work items and use them in refinement
 status: In progress
 assignee: []
 created_date: '2026-12-18T01:35:46Z'
-updated_date: '2026-12-18T13:08:44Z'
+updated_date: '2026-12-18T13:11:02Z'
 labels:
   - ledger
   - skills
@@ -831,4 +831,12 @@ Independent `refinement-review` agent on Draft 3:
 - Documentation check: the skill, the ledger skill and the README hold the levels, the signals and the epic flow (criteria 1 to 13 and 16); `AGENTS.md` and `docs/workflow.md` hold this project's module detail (criteria 14 and 15); `/workspace/AGENTS.md` gets its line in the post-landing step.
 
 Follow-up task created: ULT-164 "Close an epic when its last child closes" (To refine, milestone m-0 "Backlog extension", the milestone of this task). Implementation continues in this branch (#296700) after "Approve and implement here".
+
+Implementation, #296700. Trial setup for criterion 18, written before the first run. Changed skill: the branch's `extensions/backlog/skills/refine-task/` at 243862566. Base skill: the same folder at 243862566~1 (ulti-agent-main with ULT-161), extracted to `/tmp/ult160-trials/base/`. Each case runs twice (changed, base), read-only, with no ledger writes; the trial agent writes each message and card as text, takes the scripted answer, and stops at the approval card.
+Sample ideas (real code in this repository):
+1. (regression) "On the Backlog board, show the full milestone title as a tooltip when the user hovers the milestone chip of a card." One module: `extensions/backlog`.
+2. (regression for the count, change for the reason) "Rename the helper `isOwed` in `lib/message-state.ts` to `awaitsReply`, and update every caller." Mechanical, callers in `extensions/watchdog`, `extensions/questions`, `extensions/conversations` and `lib/`.
+3. (change) "When a branch lands, play a short sound in the browser. Also record each landing in its ledger task as a comment with the commit link." Two concerns: a browser cue in `extensions/workspaces` (and `web/`), a ledger record in `extensions/backlog`.
+Scripted answers: pick the recommended option on every card; on a split question, agree to the split; on the first open question, answer "The user wants this for their own use; do what the idea says."
+Assertions: case 1, both runs: no size or split question. Case 2, both runs: no split question; changed run: Choices I made names the signal and why the work stays one task. Case 3, changed run: exactly one split question with the proposed children (title, one-line outcome, order) and an epic approval card with Approve epic, Approve and refine the first child here, Approve and request refinement of the first child, Change; base run: no epic approval card.
 <!-- SECTION:NOTES:END -->
