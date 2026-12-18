@@ -4,7 +4,7 @@ title: Define the levels of work items and use them in refinement
 status: To refine
 assignee: []
 created_date: '2026-12-18T01:35:46Z'
-updated_date: '2026-12-18T12:28:11Z'
+updated_date: '2026-12-18T12:34:28Z'
 labels:
   - ledger
   - skills
@@ -343,4 +343,17 @@ Independent `refinement-review` agent on Draft 1, and the changes since:
 - After Draft 2 (user, cards 2925 and 2927): the skill is generic (criteria 2 to 4, 10, 11); `AGENTS.md` and `docs/workflow.md` added to the Files list (criteria 12 and 13), as the architecture rule "Text that works in any project" requires. No new independent review: the scope moved within the same rule and added two project documents with read checks.
 - Final criteria check: every criterion is provable before submission; no post-landing check. Decision 2 is in criteria 9 and 10; decisions 3 and 5 in criteria 7 and 16; decisions 4 and 8 in criteria 3, 5 and 6; decision 9 in criteria 3, 4, 12 and 13; decisions 6 and 7 are non-goals.
 - Documentation check: criteria 1 to 14 put the levels, the signals and the epic flow in the skill, the ledger skill and the README, and this project's module detail in `AGENTS.md` and `docs/workflow.md`.
+
+Refinement in progress, #296700. Second independent review (refinement-review on Draft 3). Draft fixes for the minor findings:
+- Criterion 4 could not pass, because existing skill text names statuses as literals: limited to the text this task adds, checked on the branch diff.
+- Criterion 16: cases 1 and 2 are labelled regression checks with the base result recorded next to each; the trial agent writes the card text and stops (a subagent has no `ask_user`); the three sample ideas, set against real code in this repository, go in the notes before the first run.
+- Criterion 15: names the discriminating checks (the `description` text names the split; the new Reference Files rows). The line and length limits stay as guards.
+- Criterion 10 split into separate criteria; criterion 7 names what counts as a size question (the existing "small change: one module" line and the template `Size:` line do not).
+- README: criterion 14 names the sentences that become false (line 63 "use the default names", the list of `assets/` and `references/`, the step count).
+- `AGENTS.md` text: the count three is the user's choice (card 2918); doc-3 shows the clear rise at seven or more. The module list covers the code folders (`server/`, `web/`, `lib/`, `shared/`, `agents/`, `bin/`, `lint/`); documentation and tests that serve the change do not count, as in the Files-list rule.
+- The grouping type: "the type that the project instructions name for a parent that groups work", with `epic` as the example.
+- Epic summary: ownership per child; "no code, no test" for the epic itself.
+- Epic write order: create the children with `parent` and `deps` first, edit the current task into the epic last, read the task after each write; children take the default status.
+- Too much: removed three Choices lines (reasons rule, description length, `/tmp`), shortened Approach item 8, and the warning is worded as "judge the cut as well as the count".
+Open for the user: the epic status, the dependents of a task that becomes an epic, and the ledger workflow text in `/workspace/AGENTS.md`.
 <!-- SECTION:NOTES:END -->
