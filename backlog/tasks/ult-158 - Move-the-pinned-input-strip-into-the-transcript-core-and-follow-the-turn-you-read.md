@@ -3,11 +3,12 @@ id: ULT-158
 title: >-
   Move the pinned input strip into the transcript core and follow the turn you
   read
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-17T23:44:03Z'
-updated_date: '2026-12-18T00:25:26Z'
+updated_date: '2026-12-18T00:29:16Z'
 labels: []
+milestone: m-6
 dependencies: []
 ordinal: 192000
 ---
@@ -29,6 +30,30 @@ Current state (17 December 2026):
 Proposal accepted by the user: move the strip into `web/src/app/` below the prompt card, delete `extensions/last-user`, move the input summary contract into the core web SDK so `messages`, `subagents`, `workspaces` and `automations` provide lines for their entries, and let the core render `pi.user` entries itself.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 In a transcript with several inputs, the strip shows the last input whose row top is at or above the reading line at the bottom of the pinned stack, not always the newest input: with two input rows that reached the line and a newer input row below it, it shows the second input; at the bottom, with the newest input row above the line, it shows the newest input. A row top at the line and 0.5 px below the line both count as reached. Check: one fast web test renders the core strip with input rows at set positions and asserts the second input's text for the first case, the newest input's text for the second, and that a row at the line and 0.5 px below it count as reached.
+- [ ] #2 The strip hides when no input row has reached the reading line. Check: one fast web test places every input row more than 1 px below the line and asserts no strip.
+- [ ] #3 An input with no row in the view, or whose row has no height, is skipped: the strip selects the last input whose row top is at or above the reading line, or hides when no input has a row there. Check: one fast web test removes the newest input's row while an older input's row is above the line and asserts the older input; it then renders a zero-height row for the newest input and asserts the older input still shows.
+- [ ] #4 A click on the strip keeps the strip showing the shown input and asks the transcript to reveal that input's row: `ultimate:reveal-entry` holds the shown conversation id and the shown input's entry id. The accessible name is `Jump to the input`. Check: one fast web test clicks the strip while an older input is shown and asserts the event payload, the accessible name, and that the strip stays shown. The row landing at the reading line is checked in criterion 19.
+- [ ] #5 The button's `title` holds the full one-line text of the shown input, before the ellipsis. Check: one fast web test renders a long Markdown message as the shown input and asserts the title equals its full plain one-line text and the text node holds it without marks.
+- [ ] #6 The core renders a typed user input itself, with no extension installed: label `You` in the neutral row, its words, `/skill:name request` for a skill input, and counts such as `1 image` or `2 files` for attachments. Check: one fast web test renders `pi.user` entries with no extension records and asserts the label, each text form and the neutral row.
+- [ ] #7 `messages` provides the line for a message from the user through the inbox or an ended answer card: label `You` in the neutral row and the message words without Markdown marks. Check: one fast web test of the `messages` provider renders its line for a user `board.message` and asserts the label, the plain words and no tint.
+- [ ] #8 `messages` provides the line for a message or reply from another conversation: the sender address as its message card names it, the message card accent in fill, edge and label, the 14 px mail icon and the plain words. Check: one fast web test of the `messages` provider renders its line for a `board.message` from the standing agent, a `board.reply` from another conversation and a `board.message` from a remote Ultimate; it asserts each sender address, the accent fill, edge and tone, the mail icon and the plain words.
+- [ ] #9 `subagents` provides the line for an instruction or report: the sender as its card names it, the brand fill and edge, the colored label, the 14 px bot icon and the plain body. Check: one fast web test of the `subagents` provider renders its line for a report and an instruction; it asserts the sender, the brand fill, edge and tone, the bot icon and the body.
+- [ ] #10 `workspaces` provides the lander line: label `lander`, the outcome tone in fill, edge, icon and label (green check landed, amber triangle push failed, red cross not landed), and the landing headline. Check: one fast web test of the `workspaces` provider renders its line for a landed, a push-failed and a failed report; it asserts the label, the headline and each tone's classes and icon.
+- [ ] #11 `automations` provides the fire line: the automation's name, the success fill and edge, the green dot, and `fired` with `: text` when the fire has text. Check: one fast web test of the `automations` provider renders its line for a fire with text and one without; it asserts the name, `fired`, the text when present, the success classes and the dot.
+- [ ] #12 Any other typed input, and an input whose owning extension is off, shows the neutral `system` row with the first line of its model input without Markdown marks and no source accent or icon. Check: one fast web test of the core strip renders a `watchdog.quiet` input with Markdown and a lander report with no `workspaces` provider; it asserts the label, the first line without marks, the neutral row and no accent or source icon.
+- [ ] #13 With the four providers installed, the strip renders each source's own line and no extension error card from the providers that decline another source's entry. Check: one fast web test installs the real `messages`, `subagents`, `workspaces` and `automations` providers and renders each source; it asserts the strip shows a line and no `data-extension-error`.
+- [ ] #14 `plainText` is a core helper in `lib/plain.ts`; `messages` keeps its question and reply format and exports no `plainText`; its callers in `messages`, `questions` and `automations` import it from `lib/plain.ts`. Check: a fast test in the top-level test folder asserts `plainText` turns Markdown into its one-line text for the same cases as before; `grep -nE "function plainText|export .*plainText" extensions/messages/ui.tsx extensions/messages/plain.ts` prints no output.
+- [ ] #15 The `last-user` extension is gone and no code or doc names it. Check: `extensions/last-user/` does not exist and `grep -rn "last-user" extensions web lib shared docs test` prints no match.
+- [ ] #16 The docs describe the strip and its input-summary contract: `docs/extensions/contracts.md` names the `InputSummary` point, the `InputLine` fields and optional tint, the four providers, the reading-line rule and the neutral `system` fallback; `docs/extensions/slots.md` states the strip's place below the prompt card and before the offscreen-question marks, its look and line cuts, the title and the click rule; each provider README names its strip line; `extensions/messages/README.md` states that `plain.ts` keeps the question and reply forms and that `plainText` is in `lib/plain.ts`; `docs/extensions/core-tier.md` no longer lists `last-user.input-summary`. Check: `grep -n "InputSummary" docs/extensions/contracts.md`, `grep -n "reading line" docs/extensions/contracts.md` and `grep -n "system" docs/extensions/contracts.md` each print a match; `grep -n "input strip" docs/extensions/slots.md` prints a match; `grep -l "input strip" extensions/messages/README.md extensions/subagents/README.md extensions/workspaces/README.md extensions/automations/README.md` lists all four files; `grep -n "plain.ts" extensions/messages/README.md` shows the question and reply forms and `lib/plain.ts`; `grep -n "last-user" docs/extensions/core-tier.md` prints nothing.
+- [ ] #17 In the branch preview in dark and light themes at desktop and 390 px width, the strip keeps the approved look and place: below the pinned prompt card, 32 px high on desktop, 34 px high and edge to edge at 390 px, the label and text on one line with an ellipsis, as in `../assets/ULT-147/mock.png` and `../assets/ULT-147/mock-light.png`. Check: screenshots of the branch preview in both themes and widths, compared with the approved mock and a screenshot of the base revision.
+- [ ] #18 With a waiting question offscreen and the strip shown, the question mark sits below the strip, clear of it, and keeps its place at the column edge or bottom, as before. Check: a preview screenshot with an offscreen waiting question and the strip shown, and the mark's position relative to the strip.
+- [ ] #19 In the branch preview the strip follows the turn the reader reads: at the bottom it shows the newest input; scrolled back to an older reply it shows that turn's input; above the first input it is absent; a click on the strip showing a middle input, the first input (with the start card on screen) or the newest input puts the row top 0 to 1 px below the strip bottom, and the strip keeps showing that input. Check: preview screenshots and the measured values at the bottom, at an older reply, above the first input, and for each of the three clicks.
+- [ ] #20 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -36,6 +61,85 @@ Proposal accepted by the user: move the strip into `web/src/app/` below the prom
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+The strip pinned at the top of the transcript shows the newest input of the conversation, from the `last-user` extension. When the reader scrolls back to an older reply, the newest input is below the view, so the strip hides and says nothing about the turn that the reader is reading. The strip is an optional extension, so it cannot read the core transcript's rows and must import the UI contracts of `messages` and `subagents`.
+
+**Why:** In the user's words: "the feature of the last message is too literal the last message... what I would like for it to be is that the bubble is for the previous message. And to be fair, I think we overcomplicated it by making it an extension. Who owns the conversation and the different parts of the chat? So it might be worth either moving it to that and making it part of the core design." Success: the strip shows the input of the turn you are reading, and the core conversation view owns it.
+
+### Outcome
+
+The core transcript renders the strip below the pinned prompt card. It shows the input of the turn at the top of the reading area: the last input whose row top has reached the reading line below the pinned stack, as a scroll-spy header does. A click jumps to that input. Source extensions provide their rows through one core web point.
+
+### Approach
+
+The strip moves from `extensions/last-user/` into `web/src/app/` and its extension is deleted, so the strip is always on in every transcript. The core transcript already has the rows, the scroll and the `ultimate:reveal-entry` jump. The strip takes no state or setting. It keeps the approved look and place from ULT-147: below the pinned prompt card and before the offscreen-question marks, a 32 px row on desktop and 34 px edge to edge on a phone, with the label and one line of text cut with an ellipsis, the full text in the button's `title`, the muted up arrow, and the same label and text classes as today. The approved look is in the attached images `mock.png` (dark) and `mock-light.png` (light).
+
+![Approved look](../assets/ULT-147/mock.png)
+![Approved look in light theme](../assets/ULT-147/mock-light.png)
+
+Selection: the strip uses a reading line at the bottom of the pinned top stack (the prompt card and, when shown, the strip). It shows the last input entry of the shown conversation whose row top is at or above that line. An input is an entry that `isInput` in `lib/entries.ts` counts, except a `pi.user` entry with no user message. The strip hides when no input has reached the line. So at the bottom the newest input shows; scrolled back to an older reply, that turn's input shows; with the first input's row still below the line, the strip hides. An input with no row in the view, or whose row has no height, such as a folded background input in a compact transcript, is skipped. The strip follows scroll and resize. This is the standard scroll-spy rule with a sticky header: a click on the strip reveals the shown input's row at the reading line, directly below the strip, and the strip keeps showing that input. The reveal hold measures the same pinned stack height as the reading line.
+
+Content: the core web SDK declares the input summary point `InputSummary` (`ultimate.inputSummary`) and its type `InputLine`: a `label`, a `text`, and an optional tint of `fill`, `edge`, `tone` and `icon`. A line with no tint uses the neutral row. The core renders a `pi.user` entry itself: label `You` in the neutral row, with its words, `/skill:name request` for a skill input, or an attachment count. For any other input, the strip shows the line a provider returns for that entry. Without a line it shows the neutral `system` row with the first line of the input's model message, without Markdown marks.
+
+Providers (Web point pattern):
+- `messages` provides a line for `board.message` and `board.reply`: `You` in the neutral row for a message from the user, and the sender address, accent fill, hairline edge, colored label, 14 px mail icon and plain words for a message from another conversation.
+- `subagents` provides a line for `subagents.instruction` and `subagents.report`: the sender, brand fill and edge, colored label, 14 px bot icon and plain body.
+- `workspaces` and `automations` provide the same lander and automation lines as today, now with the contract from the core SDK.
+
+`plainText` moves from `extensions/messages/plain.ts` to `lib/plain.ts`, as a core helper for the `system` row. Its callers in `messages`, `questions` and `automations` import it from `lib/plain.ts`.
+
+### Scope
+
+**Size:** one branch. The strip moves to the core web app; four extensions provide lines through a core web point; `last-user` is deleted.
+
+**Follow-up tasks:** none.
+
+**Non-goals:**
+- Do not change which entries count as inputs.
+- Do not keep an extension switch or a setting for the strip.
+- Do not change the pinned prompt card or the offscreen question marks; the strip only sits before them so they stay clear.
+- Do not show the full text inside the strip; the button's `title` keeps the full one-line text before the ellipsis.
+- Do not add a provider for watchdog, process, pause or wake inputs: they keep the neutral `system` row.
+- Do not give a folded background input in a compact transcript a row of its own: an input without a row in the view is skipped.
+- Do not keep a re-export of `plainText` in `messages` for old callers: update the callers.
+- Do not change `docs/architecture/core-and-extensions.md`.
+- Do not add stored state, a setting, a server facet, an action or a durable event.
+
+**Files:**
+- `web/src/app/`: the core strip, the reading-line selection across the transcript rows, the rendering of a `pi.user` entry and the `system` fallback, and its place in the pinned top stack below the prompt card and before the offscreen-question marks.
+- `web/src/sdk/`: the `InputSummary` point and the `InputLine` type, exported from the SDK.
+- `lib/plain.ts`: `plainText` moved from `messages`.
+- `extensions/messages/`: the provider lines for `board.message` and `board.reply`; remove `plainText` from its plain helper and UI contract; update its own imports; its README names the strip line it provides and no longer says `plain.ts` holds the one-line text.
+- `extensions/subagents/`: the provider lines for `subagents.instruction` and `subagents.report`; its README names the strip line it provides.
+- `extensions/workspaces/`: the lander provider line, using the core SDK contract; its README names the strip line it provides.
+- `extensions/automations/`: the fire provider line, using the core SDK contract; import `plainText` from `lib/plain.ts`; its README names the strip line it provides.
+- `extensions/questions/`: import `plainText` from `lib/plain.ts`.
+- `extensions/last-user/`: delete the extension.
+- `docs/extensions/contracts.md`: the core `InputSummary` point, the `InputLine` shape, its providers, the reading-line rule and the `system` fallback.
+- `docs/extensions/slots.md`: the strip's place, look, line cuts, title and click rule.
+- `docs/extensions/core-tier.md`: remove `last-user.input-summary` from the web point list.
+
+### Decisions
+
+1. Selection rule: standard scroll-spy with a reading line at the bottom of the pinned stack. The strip shows the last input whose row top is at or above the line; it hides when no input has reached the line; a click jumps to the shown input and keeps showing it, with its row directly below the strip. [user]
+2. Ownership and place: the core transcript renders the strip below the pinned prompt card, in every transcript, and `extensions/last-user` is deleted; the strip has no extension switch. [user]
+3. Contract boundary: the input summary contract lives in the core web SDK; `messages`, `subagents`, `workspaces` and `automations` provide lines for their entries; the core renders `pi.user` itself. [user]
+4. `plainText`: move it to `lib/plain.ts` as a core helper and update its callers in `messages`, `questions` and `automations`; `docs/architecture/core-and-extensions.md` stays unchanged. [user]
+5. Documentation: `docs/extensions/contracts.md`, `docs/extensions/slots.md`, the four provider READMEs, and `docs/extensions/core-tier.md`. [user]
+6. Look: keep the approved look and place of ULT-147; it does not change. [user]
+
+### Choices I made
+
+- The button's accessible name becomes `Jump to the input` instead of `Jump to the last input`: the strip can now show an older turn's input.
+- `InputLine` takes an optional tint so `messages` can return the neutral `You` row; a line without a tint renders the neutral row.
+- The reading line sits at the bottom of the pinned stack, and a row counts as reached when its top is at or above the line, with a 1 px tolerance below it for rounding: this is the scroll-spy rule with a sticky header, and it keeps the clicked input current.
+- The click still emits `ultimate:reveal-entry`: the transcript already handles that event, including paged-in history, folded runs, stopping follow and the hold at the reading line.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -49,4 +153,35 @@ Refinement in progress, #290405. Decision (user, message 2874; resolves the revi
 Refinement in progress, #290405. Decision (user, message 2877; resolves the review finding that deleting `extensions/last-user/README.md` removes the only record of the strip): document the strip in four places. `docs/extensions/contracts.md` holds the `InputSummary` point, the `InputLine` shape, its providers, the reading-line rule and the neutral `system` fallback. `docs/extensions/slots.md` holds the strip's place, look, line cuts, title and click rule. The README of each provider (`messages`, `subagents`, `workspaces`, `automations`) names the strip line it provides. `docs/extensions/core-tier.md` drops `last-user.input-summary`.
 
 Refinement in progress, #290405. Second refinement review (after the scope change) findings and draft fixes: (1) Selection boundary: a row counts as reached when its top is at or above the reading line, with a 1 px tolerance below it; a zero-height row counts as no row; criteria 1 to 3 and Choices. (2) Criterion 4: the fast test proves the click emits the event, uses the accessible name and keeps the strip shown; the row landing at the line is proved by criterion 19. (3) Criterion 19 names three clicks (a middle input, the first input with the start card on screen, the newest input), each with the strip present and the row top 0 to 1 px below the strip bottom. (4) Criterion 14 uses `grep -nE "function plainText|export .*plainText" extensions/messages/ui.tsx extensions/messages/plain.ts` (no output) and drops the route suite check. (5) Criterion 16 checks fixed phrases: `InputSummary`, `reading line` and `system` in contracts.md; `input strip` in slots.md and the four provider READMEs; `last-user` absent from core-tier.md. (6) Criterion 13 asserts no `data-extension-error`. (7) Criterion 17 drops the class claim and compares preview screenshots with the mock and the base revision. (8) Criteria 7 to 11 test each provider in its own extension's provider test; criterion 13 is the combined strip test. (9) Documentation gap fixed: `extensions/messages/README.md` no longer says `plain.ts` holds the one-line text; the Files list and criterion 16 record the correction. (10) Too much removed: the `data-ui` rename choice, the route suite check and the repeated look non-goal. Gap 4 (where the core strip sits between the order-0 prompt card and the order-1 marks) is left to the implementer's mechanism; criteria 17 and 18 check the result.
+
+Approved by the user on 2026-12-18 in #290405, with Approve and request implementation.
+
+Rejected: showing the second-newest input wherever the view is, because the user chose the input of the turn you are reading.
+Rejected: keeping the strip as an extension, because the user asked to make it part of the core design.
+Rejected: hiding the strip until the reader scrolls after a click, because the user chose the standard scroll-spy rule where the clicked input stays shown.
+Rejected: keeping `plainText` in `messages` with a second core helper, because the user chose to move `plainText` as a core helper.
+Rejected: documenting only in `contracts.md` and `core-tier.md`, because the user chose contracts, slots, the provider READMEs and core-tier.
+
+Refinement review report shown with the approved draft (independent review in two passes, after the scope change):
+- No check after landing. Every criterion is proved by a fast test or a preview observation before submission.
+- Changed behavior: criterion 1 asserts the second input's text where the old strip shows the newest input. Regression checks are criteria 6 to 13, written against the moved code and its providers.
+- Preview: criteria 17 to 19 use the branch preview and check the look, the offscreen mark and the scroll-spy behavior with three clicks.
+- Documentation check: `docs/extensions/contracts.md`, `docs/extensions/slots.md`, `docs/extensions/core-tier.md`, and the READMEs of `messages`, `subagents`, `workspaces` and `automations` are in Files with criterion 16. `docs/architecture/core-and-extensions.md` stays unchanged by the user's decision. The Web point pattern in `docs/architecture/patterns.md` already covers the core point, so no pattern changes.
+- Selection rule after a click: User decision (message 2872): standard scroll-spy with the reading line at the bottom of the pinned stack. Criteria 1, 4 and 19 and Decision 1 reflect it.
+- `plainText` against the helper rule: User decision (message 2874): move it as a core helper; no change to `docs/architecture/core-and-extensions.md`. Decision 4 and criterion 14.
+- Where the strip is documented: User decision (message 2877): contracts, slots, provider READMEs and core-tier. Decision 5 and criterion 16.
+- `plainText` had no criterion: Fixed. Criterion 14.
+- Removal check used `rg`, and `data-ui="last-user-pin"` stayed: Fixed. Criterion 15 uses `grep`; the hook name no longer keys off `last-user`.
+- Docs checks were vague: Fixed. Criterion 16 uses fixed phrases and commands.
+- Offscreen-question marks could overlap the strip: Fixed. Criteria 16 and 18; the strip sits before the marks in the pinned stack.
+- The old "at the bottom is the newest input" sentence: Fixed. The Approach states the scroll-spy rule and its top-of-first-input case.
+- Criteria merged or trimmed: Fixed. Criteria 2, 3 and 13; Approach no longer names `<AllProvided>`.
+- Boundary at the reading line and rounding: Fixed. 1 px tolerance and the 0.5 px test in criteria 1 and 2; zero-height row in criterion 3.
+- The click landing is preview-only: Fixed. Criterion 4 proves the event and the shown strip; criterion 19 proves the row position for three clicks, including the first input with the start card.
+- Provider criteria too large: Fixed. Criteria 7 to 11 test each provider; criterion 13 tests the four together.
+- `messages` README line about `plain.ts` becomes false: Fixed. Files entry and criterion 16.
+- Screenshot cannot show class names: Fixed. Criterion 17 compares screenshots with the mock and the base revision.
+- Excess detail: Fixed. Removed the `data-ui` choice, the route suite check and the repeated look non-goal.
+
+Milestone change approved with the draft: added m-6 Conversation improvements. No dependency changes.
 <!-- SECTION:NOTES:END -->
