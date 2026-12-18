@@ -4,7 +4,7 @@ title: Allow the Thread mode with a parked question and clear its leftover error
 status: To refine
 assignee: []
 created_date: '2026-12-18T12:50:07Z'
-updated_date: '2026-12-18T13:10:51Z'
+updated_date: '2026-12-18T13:19:13Z'
 labels: []
 dependencies: []
 ordinal: 196000
@@ -38,4 +38,105 @@ Scope: `web/src/app/composer.tsx`, `web/src/app/composer-modes.ts`, `extensions/
 
 <!-- SECTION:NOTES:BEGIN -->
 Refinement in progress, #301331. Fork point (user, card 2958): when a conversation has no finished answer and a question card is parked, Thread mode forks at the newest complete message entry before the parked card (a message entry whose tool calls all have results). Recorded as: the previous draft said "before the current run", which in #296700 left no message entry, because a reset precedes the run's input. In #296700 the newest complete message before the parked card is the assistant's last step, the ULT-160 notes edit (entry 301450, closed by tool result 301454). The thread carries the history up to that step, the draft becomes its first input, and the card in the source stays open and unchanged. Rejected: the last user input ("Start work on ledger task ULT-160.", entry 296728), because the thread would inherit none of the run's work.
+
+Refinement in progress, #301331. User answer (card 2967): not sure what happened when trying to send a steering message in Normal after the failed Thread send; the question was unanswered. Code check: a Normal Send is enabled with text and the server accepts a Normal send while a card is parked as a queued steer. Result: the task keeps a fast guard test for the Normal send path, does not change steer delivery while parked or the touch keyboard's Enter key, and does not claim to fix an unknown block.
+
+Refinement in progress, #301331. Refinement review findings and results (one independent review by refinement-review on Draft 1):
+- Evidence gap, the user: the Normal-send criterion was only a guard and did not explain the steering symptom. Result: the user answered "I am not sure" on card 2967; the task keeps the guard (criterion 5) and states that it does not change steer delivery while parked or claim to fix an unknown block.
+- Evidence gap, minor: criteria built the parked card by hand. Result: criterion 1 parks a real ask_user card with the harness's faux tool call, and criterion 2 uses a parked ask_user card too.
+- Evidence gap, minor: the error-clearing test covered only the mode-switch click and the test's localStorage stub returned null, so a failed send would clear the draft text. Result: criterion 4 covers the mode switch and Tab and asserts the draft text stays through the failure.
+- Documentation gap, the user: web/src/sdk/types.ts says "On failure the draft, the mode and the error stay". Result: web/src/sdk/types.ts is in Files; criterion 7 reads its ComposerMode comment with docs/extensions/renderers.md.
+- Documentation gap, minor: the threads README, refs.ts and web.tsx comments describe the old fork rule. Result: criterion 6 reads the README's Action, composer-mode and Tests sections and the StartAction and useThreadMode comments.
+- Gaps, minor: the fallback applies to any conversation with no finished answer, not only a parked card. Result: the Approach, Choices and criterion 6 state the general rule; while a card is parked, the newest complete message is the message before the card.
+- Gaps, answered: a thread forked at a user input has no work history. Result: this follows from the user's choice on card 2958; no change.
+- Gaps, minor: the source-unchanged criterion could pass before the change without a thread starting. Result: the source-unchanged checks are in criterion 1 with the thread start; the separate criterion is removed.
+- Too much: criteria 1 to 4 start the harness once each. Result: no change. extensionHarness opens the durable runtime and extension manager without a Vite server or web bundle, so it is not the one full server start per suite that docs/testing.md limits; the existing threads.test.ts opens a fixture per test and the new tests follow it.
+- Too much: the refusal-text bullet repeated criterion 4. Result: the bullet is removed; criterion 3 covers the refusal.
+
+Correction to the previous note: in the general-rule finding, while a card is parked the newest complete message is the message before the card.
+
+## Draft 1 (unapproved), #301331
+
+### Problem
+
+While a question card is parked, the Thread mode of a conversation's composer cannot start a thread. With no message chosen, Thread mode asks the server for the last finished answer. A conversation whose run has not finished has none, so the send fails with `This conversation has no finished turn to fork yet`. The red error stays in the conversation's draft when the user chooses Normal, because the draft is shared by Normal and Thread and only the next send or a reload clears it. While the card is parked, a Normal send is accepted and queued as a steer, but the waiting run reads it only after the card is answered.
+
+**Why:** the user tried to start a thread while a card was parked, saw the error stay in both Thread and Normal, and could not send a steering message after changing to Normal. Success: with a card parked, Thread mode starts a thread before the card and leaves the card open and unchanged. The error from a failed send clears when the user chooses another mode, and a Normal send reaches the conversation as a steer.
+
+### Outcome
+
+With a question card parked and no finished answer, Thread mode starts a thread at the newest complete message entry before the card, posts the draft as the thread's first input, and leaves the card in the source open and unchanged. Choosing another composer mode clears the draft's leftover error.
+
+### Approach
+
+The core composer (`web/src/app/composer.tsx`) keeps one draft per conversation; its `error` field is shared by Normal and every mode. Clear the draft's error when the selected composer mode changes, in one place that serves the mode switch and Tab.
+
+Thread mode is provided by `extensions/threads/web.tsx` and calls `StartAction` without `at`. The action in `extensions/threads/server.ts` uses the newest finished answer when one exists. When the source has no finished answer, the action forks at the newest complete message entry in the source and at the entry that closes it, with the existing `closingEntry` step for messages that called tools. A message entry is complete when it is a message of the source (the kinds `StartAction` already accepts) and every tool call it makes has a tool result after it. A message entry with a pending tool call, such as the parked question, is skipped and the search continues to the earlier message. While a card is parked, the newest complete message is the last message before the card. The thread inherits the history up to that message and its closing tool results, as it does for a message chosen with the thread icon. The source card and the source transcript are not changed. If the source has no complete message, the action keeps its current refusal.
+
+### Scope
+
+**Size:** one branch.
+
+**Non-goals:**
+- Do not change how a send while a run is parked is delivered: a Normal send queues in `pi.inbox` as a steer and the run reads it after the card is answered.
+- Do not change how the composer sends on a touch keyboard: Enter inserts a new line and the send button sends.
+- Do not change which composer mode stays selected after a failed send: a mode stays chosen until a send succeeds or the user chooses again.
+- Do not change or close the parked question card in the source, and do not add a note to the source.
+- Do not make the thread icon on the parked question's own message start a thread: its tool call has no result yet.
+- Do not change the composer footer layout on phones; ULT-61 owns it.
+
+**Files:**
+- `web/src/app/composer.tsx`: clear the draft's error when the selected mode changes.
+- `web/src/app/composer-modes.ts`: the mode selection the clearing follows, if the clearing needs it.
+- `web/src/sdk/types.ts`: the `ComposerMode` comment says a failed send's error stays; it now clears when the user chooses another mode.
+- `extensions/threads/`: the fallback fork point in the action, the updated README and code comments, and tests.
+- `docs/extensions/renderers.md`: the composer mode contract states the error-clearing rule.
+
+**Related tasks:**
+- ULT-61 Keep the composer toolbar visible after a send error on phones: changes the composer footer layout when an error is long. This task clears the error when the mode changes and leaves the layout unchanged. Either task can go first.
+
+**Milestone:** m-6 Conversation improvements (proposed; the task has none today).
+
+### Decisions
+
+1. When the conversation has no finished answer and a card is parked, the Thread mode forks at the newest complete message entry before the parked card (a message entry whose tool calls all have results), and the thread carries the history up to it. [user] (card 2958; rejected: the last user input, because the thread would inherit none of the run's work.)
+2. The card in the source stays open and unchanged. [user]
+3. The draft becomes the thread's first input. [user]
+
+### Choices I made
+
+- The fallback applies to any conversation with no finished answer. While a card is parked, the newest complete message is the last message before the card.
+- A message entry counts as complete when every tool call it makes has a tool result after it; the fork origin is the entry that closes it, as for a message chosen with the thread icon.
+- A conversation with a finished answer keeps forking at the newest finished answer; the fallback applies only where there is no finished answer.
+- Choosing another mode clears the draft's error; the draft text stays as it is. The error clears in one place that serves the mode switch and Tab.
+- A failed send keeps its chosen mode, because a mode stays chosen until a send succeeds or the user chooses again.
+- A Normal send while the card is parked stays a queued steer. The task keeps a guard test for the Normal send path after a failed mode send, but it does not change how the steer is delivered.
+
+### Acceptance criteria
+
+1. While a question card is parked in a conversation whose run has no finished answer, a Thread mode send starts a thread forked at the newest complete message entry before the card, with the draft as the thread's first input, and the source transcript is unchanged. Check: one fast test over the extension harness in `extensions/threads/test/threads.test.ts` parks a real `ask_user` card after a complete assistant message that called a tool with its result; it sends a thread and asserts the thread's recorded fork origin is the tool result that closes the complete message, the draft is the thread's first input, the source's entry ids and count are unchanged, and the parked tool call is still the last entry. The test fails before the change with `no finished turn`.
+2. A conversation with a finished answer still forks at the newest finished answer, even when a complete message follows it before a parked card. Check: one fast regression test over the harness with a finished answer, a later complete message and a parked `ask_user` card asserts the fork origin is the finished answer; it passes before and after the change.
+3. A conversation with no complete message still refuses the Thread mode send with `This conversation has no finished turn to fork yet`. Check: the existing fast test over the harness with a source that has no message entry asserts the refusal; it passes before and after the change.
+4. After a mode's send fails, the error shows in the draft; choosing another mode clears it, from the mode switch or with Tab, and the draft text stays. Check: one fast web test in `test/web/composer.test.ts` renders the Composer with a test mode whose send rejects, sends a text draft, asserts the error text shows and the draft text stays, then chooses Normal in the mode switch and asserts the error is gone and the mode reads Normal. It sets the mode again, fails a send and sends Tab to the editor, and asserts the error is gone. The test keeps the draft text through the failure.
+5. After that failed mode send, choosing Normal lets the user send the draft to the conversation while the run is busy: the send is submitted with the steer mode. Check: one fast regression test in `test/web/composer.test.ts` renders a busy conversation, fails a mode send, chooses Normal, submits the form, and asserts the call to `/api/conversations/<id>/submit` carries the draft text and `whenBusy: 'steer'`; it passes before and after the change.
+6. The threads documentation and comments state the fallback. Without `at`, the action forks at the newest finished answer, or at the newest complete message entry when there is no finished answer; while a card is parked that entry is the message before the card, and the card stays open. Check: read the Action, composer-mode and Tests sections of `extensions/threads/README.md`, the `StartAction` comment in `extensions/threads/refs.ts` and the `useThreadMode` comment in `extensions/threads/web.tsx`; each states the rule.
+7. The composer mode contract states that a failed mode send's error clears when the user chooses another mode. Check: read the `ComposerModes` paragraph in `docs/extensions/renderers.md` and the `ComposerMode` comment in `web/src/sdk/types.ts`; both state the rule.
+8. The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+
+## Refinement review
+
+One independent review by `refinement-review` on Draft 1 before approval. Every check runs before submission; no criterion needs or includes a post-landing check.
+
+- **A Normal send while busy was only a guard and did not explain the steering symptom (Evidence gap, the user).** The user answered "I am not sure" on card 2967. Result: the task keeps a fast guard test for the Normal send path (criterion 5) and states in the non-goals and Choices that it does not change steer delivery while parked or claim to fix an unknown block.
+- **The parked card was built by hand in the tests (Evidence gap, minor).** Result: criterion 1 parks a real `ask_user` card with the fixture's faux tool call; criterion 2 also uses a parked `ask_user` card.
+- **The error-clearing test covered only the mode-switch click, and the localStorage stub would clear the draft text after a failed send (Evidence gap, minor).** Result: criterion 4 covers the mode switch and Tab and asserts the draft text stays through the failure.
+- **`web/src/sdk/types.ts` became false and was not in Files (Documentation gap, the user).** Result: `web/src/sdk/types.ts` is in Files, and criterion 7 reads its `ComposerMode` comment with `docs/extensions/renderers.md`.
+- **The threads README, `refs.ts` and `web.tsx` comments described the old fork rule (Documentation gap, minor).** Result: criterion 6 reads the README's Action, composer-mode and Tests sections and both code comments.
+- **The fallback applies to any conversation with no finished answer, not only a parked card (Gaps, minor).** Result: the Approach, Choices and criterion 6 state the general rule; while a card is parked, the newest complete message is the message before the card.
+- **A thread forked at a user input has no work history (Gaps, answered).** Result: this follows from the user's choice on card 2958; no change.
+- **The source-unchanged check could pass before the change without a thread starting (Gaps, minor).** Result: the source-unchanged checks are in criterion 1 with the thread start; the separate criterion is removed.
+- **Criteria 1 to 4 start the harness once each (Too much).** Result: no change. `extensionHarness` opens the durable runtime and extension manager without a Vite server or web bundle, so it is not the one full server start per suite that `docs/testing.md` limits; the existing `threads.test.ts` opens a fixture per test and the new tests follow it.
+- **The refusal-text bullet repeated criterion 4 (Too much).** Result: the bullet is removed; criterion 3 covers the refusal.
+
+Documentation check: no lasting decision is missing. The fallback fork point goes in `extensions/threads/README.md` and the code comments (criterion 6). The composer mode error-clearing rule goes in `docs/extensions/renderers.md` and `web/src/sdk/types.ts` (criterion 7). `docs/architecture/conversations-and-branches.md` stays true: a thread keeps the history up to its fork point, has no worktree and no lifecycle of its own.
 <!-- SECTION:NOTES:END -->
