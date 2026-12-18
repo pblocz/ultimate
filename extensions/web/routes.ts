@@ -15,7 +15,7 @@ import type { JsonValue } from '@earendil-works/chord/json'
 // oxlint-disable-next-line no-restricted-imports -- every request passes the core's admission check
 import { admit, deviceOf } from '@ultimate/server/request-security.ts'
 // oxlint-disable-next-line no-restricted-imports -- uploads validate an image with the core's channel validation
-import { parseImage } from '@ultimate/lib/images.ts'
+import { parseImage } from '@ultimate/server/image-validation.ts'
 import { isChannelError } from '@ultimate/shared/channel-host.ts'
 import type { CreateConversationRequest, SubmitRequest } from '@ultimate/shared/channel-host.ts'
 import { createUploads } from './uploads.ts'
@@ -161,7 +161,7 @@ export function createRoutes(
   host: ExtensionHost,
   runtime: WebChannelRuntime,
   port: string,
-  options: { now?: () => number } = {},
+  options: { now?: () => number; maxChars?: number; maxEntries?: number } = {},
 ) {
   const harness = host.harness()
   const backend = runtime.backend()
@@ -373,25 +373,18 @@ export function createRoutes(
         }
         if (request.method !== 'POST') throw new HttpError(404, 'Unknown endpoint')
         const action = actionPath.exec(url.pathname)
-        const upload = /^\/api\/conversations\/(\d+)\/images$/.exec(url.pathname)
+        const match = /^\/api\/conversations\/(\d+)\/(submit|abort|configure|compact|images)$/.exec(
+          url.pathname,
+        )
         // Submissions carry images, image uploads carry one, and actions can carry media (a voice recording).
         const data = await body(
           request,
-          action || upload || /^\/api\/conversations\/\d+\/submit$/.test(url.pathname)
+          action || match?.[2] === 'submit' || match?.[2] === 'images'
             ? 12 * 1024 * 1024
             : undefined,
         )
         if (action) {
           await runAction(request, response, extensions, action, data)
-          return true
-        }
-        if (upload) {
-          const id = routeId(upload[1])
-          // Only a conversation's own upload is staged: an unknown conversation answers 404 as submit does.
-          await backend.channelHost.conversations.get(id)
-          const parsed = parseImage(data)
-          if (!parsed.ok) throw new HttpError(parsed.limit ? 413 : 400, parsed.message)
-          json(200, { ref: uploads.add(parsed.image) })
           return true
         }
         if (url.pathname === '/api/ui') {
@@ -462,9 +455,6 @@ export function createRoutes(
           json(200, { ok: true })
           return true
         }
-        const match = /^\/api\/conversations\/(\d+)\/(submit|abort|configure|compact)$/.exec(
-          url.pathname,
-        )
         if (match) {
           const id = routeId(match[1])
           switch (match[2]) {
@@ -502,6 +492,16 @@ export function createRoutes(
                   throw new HttpError(413, error.message)
                 throw error
               }
+              break
+            }
+            case 'images': {
+              // Only a conversation's own upload is staged: an unknown conversation answers 404 as submit does.
+              await conversations.get(id)
+              const parsed = parseImage(data)
+              if (!parsed.ok) throw new HttpError(parsed.limit ? 413 : 400, parsed.message)
+              const added = uploads.add(parsed.image)
+              if ('error' in added) throw new HttpError(413, added.error)
+              json(200, { ref: added.ref })
               break
             }
             case 'abort':

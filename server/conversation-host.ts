@@ -35,7 +35,7 @@ import type {
   SubmitRequest,
 } from '../shared/channel-host.ts'
 import { maxImages } from '../shared/protocol.ts'
-import { parseImage } from '../lib/images.ts'
+import { parseImage } from './image-validation.ts'
 import { UserInputEvent } from '../shared/events.ts'
 import type { Device } from '../shared/events.ts'
 import { emit, EVENT_LOG_LABEL } from './events.ts'

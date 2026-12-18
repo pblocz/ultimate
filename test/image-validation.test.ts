@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { parseImage } from '../lib/images.ts'
+import { parseImage } from '../server/image-validation.ts'
 import { maxImageBytes } from '../shared/protocol.ts'
 
 it('accepts one canonical supported image within 2 MiB', () => {

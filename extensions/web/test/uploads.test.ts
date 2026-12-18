@@ -11,19 +11,24 @@ it('resolves staged images in order, ignores unknown refs, and consumes them', (
   const uploads = createUploads()
   const first = uploads.add(image('aGVsbG8='))
   const second = uploads.add(image('d29ybGQ='))
-  expect(uploads.resolve([second, first])).toEqual({
+  expect(first).toEqual({ ref: expect.any(String) })
+  expect(second).toEqual({ ref: expect.any(String) })
+  const one = 'ref' in first ? first.ref : ''
+  const two = 'ref' in second ? second.ref : ''
+  expect(uploads.resolve([two, one])).toEqual({
     images: [image('d29ybGQ='), image('aGVsbG8=')],
   })
-  expect(uploads.resolve([first])).toEqual({ images: [image('aGVsbG8=')] })
-  uploads.consume([first, second, 'missing'])
-  expect(uploads.resolve([first])).toEqual({ error: 'Unknown image upload' })
+  expect(uploads.resolve([one])).toEqual({ images: [image('aGVsbG8=')] })
+  uploads.consume([one, two, 'missing'])
+  expect(uploads.resolve([one])).toEqual({ error: 'Unknown image upload' })
   uploads.close()
 })
 
 it('refuses a reference at expiry, removes it, and reports it unknown afterwards', () => {
   let now = 1_000
   const uploads = createUploads({ now: () => now })
-  const ref = uploads.add(image('aGVsbG8='))
+  const added = uploads.add(image('aGVsbG8='))
+  const ref = 'ref' in added ? added.ref : ''
   now += 10 * 60 * 1000
   expect(uploads.resolve([ref])).toEqual({ error: 'Image upload expired' })
   expect(uploads.resolve([ref])).toEqual({ error: 'Unknown image upload' })
@@ -34,20 +39,23 @@ it('prunes expired uploads on their timers without a request', () => {
   vi.useFakeTimers()
   const uploads = createUploads({ ttlMs: 1_000 })
   const first = uploads.add(image('YQ=='))
+  const firstRef = 'ref' in first ? first.ref : ''
   vi.advanceTimersByTime(500)
   const second = uploads.add(image('Yg=='))
+  const secondRef = 'ref' in second ? second.ref : ''
   vi.advanceTimersByTime(500)
-  expect(uploads.resolve([first])).toEqual({ error: 'Unknown image upload' })
-  expect(uploads.resolve([second])).toEqual({ images: [image('Yg==')] })
+  expect(uploads.resolve([firstRef])).toEqual({ error: 'Unknown image upload' })
+  expect(uploads.resolve([secondRef])).toEqual({ images: [image('Yg==')] })
   vi.advanceTimersByTime(500)
-  expect(uploads.resolve([second])).toEqual({ error: 'Unknown image upload' })
+  expect(uploads.resolve([secondRef])).toEqual({ error: 'Unknown image upload' })
   uploads.close()
 })
 
 it('keeps an upload for ten minutes by default and expires it then', () => {
   vi.useFakeTimers()
   const uploads = createUploads()
-  const ref = uploads.add(image('YQ=='))
+  const added = uploads.add(image('YQ=='))
+  const ref = 'ref' in added ? added.ref : ''
   vi.advanceTimersByTime(10 * 60 * 1000 - 1)
   expect(uploads.resolve([ref])).toEqual({ images: [image('YQ==')] })
   vi.advanceTimersByTime(1)
@@ -55,61 +63,63 @@ it('keeps an upload for ten minutes by default and expires it then', () => {
   uploads.close()
 })
 
-it('keeps entries exactly at the storage cap and evicts the oldest over it', () => {
+it('refuses new uploads at the storage cap without dropping admitted references', () => {
   const uploads = createUploads({ maxChars: 26 })
   const one = uploads.add(image('aaaa', 'image/png')) // 13 chars
   const two = uploads.add(image('bbbb', 'image/png')) // 26 chars together: both fit
-  expect(uploads.resolve([one])).toEqual({ images: [image('aaaa', 'image/png')] })
-  uploads.consume([one])
-  const three = uploads.add(image('cccc', 'image/png'))
-  expect(uploads.resolve([two, three])).toEqual({
+  const third = uploads.add(image('cccc', 'image/png'))
+  expect(third).toEqual({ error: 'Staged image storage is full' })
+  const oneRef = 'ref' in one ? one.ref : ''
+  const twoRef = 'ref' in two ? two.ref : ''
+  expect(uploads.resolve([oneRef, twoRef])).toEqual({
+    images: [image('aaaa', 'image/png'), image('bbbb', 'image/png')],
+  })
+  uploads.consume([oneRef])
+  const fourth = uploads.add(image('cccc', 'image/png'))
+  expect(fourth).toEqual({ ref: expect.any(String) })
+  const fourthRef = 'ref' in fourth ? fourth.ref : ''
+  expect(uploads.resolve([twoRef, fourthRef])).toEqual({
     images: [image('bbbb', 'image/png'), image('cccc', 'image/png')],
   })
-  uploads.consume([two, three])
-  const four = uploads.add(image('dddd', 'image/png'))
-  const five = uploads.add(image('eeee', 'image/png'))
-  const six = uploads.add(image('ffff', 'image/png')) // over cap: four evicted
-  expect(uploads.resolve([four])).toEqual({ error: 'Unknown image upload' })
-  expect(uploads.resolve([five, six])).toEqual({
-    images: [image('eeee', 'image/png'), image('ffff', 'image/png')],
+  uploads.close()
+})
+
+it('refuses new uploads at the entry count cap without dropping admitted references', () => {
+  const uploads = createUploads({ maxEntries: 2 })
+  const one = uploads.add(image('YQ=='))
+  const two = uploads.add(image('Yg=='))
+  expect(uploads.add(image('Yw=='))).toEqual({ error: 'Staged image storage is full' })
+  const oneRef = 'ref' in one ? one.ref : ''
+  const twoRef = 'ref' in two ? two.ref : ''
+  expect(uploads.resolve([oneRef, twoRef])).toEqual({
+    images: [image('YQ=='), image('Yg==')],
   })
+  uploads.consume([oneRef])
+  expect(uploads.add(image('Yw=='))).toEqual({ ref: expect.any(String) })
   uploads.close()
 })
 
-it('ignores a consumed upload when its timer later fires', () => {
+it('cancels an upload timer when the upload is consumed', () => {
   vi.useFakeTimers()
   const uploads = createUploads({ ttlMs: 1_000 })
-  const ref = uploads.add(image('YQ=='))
-  const kept = uploads.add(image('Yg=='))
-  uploads.consume([ref])
-  vi.advanceTimersByTime(1_000)
-  expect(uploads.resolve([kept])).toEqual({ error: 'Unknown image upload' })
-  uploads.close()
-})
-
-it('stops its expiry timers on close and forgets the timers it cleared', () => {
-  vi.useFakeTimers()
-  const uploads = createUploads({ ttlMs: 1_000 })
-  const ref = uploads.add(image('YQ=='))
+  const added = uploads.add(image('YQ=='))
+  const ref = 'ref' in added ? added.ref : ''
   const clear = vi.spyOn(globalThis, 'clearTimeout')
-  uploads.close()
+  uploads.consume([ref])
   expect(clear).toHaveBeenCalledTimes(1)
   clear.mockClear()
   uploads.close()
   expect(clear).not.toHaveBeenCalled()
   clear.mockRestore()
+})
+
+it('stops its expiry timers on close', () => {
+  vi.useFakeTimers()
+  const uploads = createUploads({ ttlMs: 1_000 })
+  const added = uploads.add(image('YQ=='))
+  const ref = 'ref' in added ? added.ref : ''
+  uploads.close()
   vi.advanceTimersByTime(1_000)
   // The closed store no longer prunes by timer, so the reference still exists as expired when resolved.
   expect(uploads.resolve([ref])).toEqual({ error: 'Image upload expired' })
-})
-
-it('forgets a timer once it fires', () => {
-  vi.useFakeTimers()
-  const uploads = createUploads({ ttlMs: 1_000 })
-  uploads.add(image('YQ=='))
-  vi.advanceTimersByTime(1_000)
-  const clear = vi.spyOn(globalThis, 'clearTimeout')
-  uploads.close()
-  expect(clear).not.toHaveBeenCalled()
-  clear.mockRestore()
 })

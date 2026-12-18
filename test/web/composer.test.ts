@@ -544,18 +544,23 @@ const previews = () => (render().match(/aria-label="Remove image \d+"/g) ?? []).
 const editorValue = () => collect((_props, type) => type === 'textarea')[0].props.value
 
 async function attachImages(files: File[], count: number) {
+  triggerAttach(files)
+  await settled(() => previews() === count, `${count} previews`)
+}
+
+function triggerAttach(files: File[]) {
   const input = collect((props) => props.type === 'file')[0]
   expect(input, 'no file input').toBeDefined()
   const target = { files, value: '' }
   ;(input.props.onChange as (event: { target: typeof target }) => void)({ target })
-  await settled(() => previews() === count, `${count} previews`)
 }
 
 it('attaches up to 20 images and refuses the 21st with Attach up to 20 images.', async () => {
   const id = 72
   show(id)
   stubImageReading()
-  await attachImages(images(21), 20)
+  triggerAttach(images(21))
+  await settled(() => previews() > 0 && render().includes('Attach up to '), 'the attach limit')
   expect(previews()).toBe(20)
   expect(render()).toContain('Attach up to 20 images.')
 })

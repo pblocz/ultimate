@@ -20,7 +20,12 @@ afterEach(async () => {
 })
 
 async function open(
-  options: { inputLimits?: ModelInputLimits; now?: () => number } = {},
+  options: {
+    inputLimits?: ModelInputLimits
+    now?: () => number
+    maxChars?: number
+    maxEntries?: number
+  } = {},
   reuse?: { home: string; projectRoot: string },
 ) {
   const home = reuse?.home ?? (await temp('ultimate-image-upload-'))
@@ -47,7 +52,11 @@ async function open(
       ],
     }),
   })
-  const url = await opened.web(options.now ? { now: options.now } : {})
+  const url = await opened.web({
+    ...(options.now === undefined ? {} : { now: options.now }),
+    ...(options.maxChars === undefined ? {} : { maxChars: options.maxChars }),
+    ...(options.maxEntries === undefined ? {} : { maxEntries: options.maxEntries }),
+  })
   let closed = false
   const close = async () => {
     if (closed) return
@@ -221,6 +230,21 @@ it('keeps a staged reference for a retry, consumes it on success and refuses an 
   })
   await f.opened.harness.waitForIdle(context)
   expect(await f.inputs()).toHaveLength(2)
+})
+
+it('refuses an upload when the staged store is full and keeps the admitted reference', async () => {
+  const f = await open({ maxEntries: 1 })
+  const id = f.opened.root.id
+  const first = await f.upload(id, tiny(0))
+  expect(first.status).toBe(200)
+  expect(await f.upload(id, tiny(1))).toEqual({
+    status: 413,
+    data: { error: 'Staged image storage is full' },
+  })
+  f.opened.host.faux!.setResponses([fauxAssistantMessage('Seen.')])
+  expect((await f.submit(id, 'Look', [first.data.ref!])).status).toBe(202)
+  await f.opened.harness.waitForIdle(context)
+  expect(f.imagesIn((await f.inputs()).at(-1))).toEqual([tiny(0)])
 })
 
 it('validates upload requests and submit image references', async () => {

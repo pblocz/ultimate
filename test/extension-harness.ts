@@ -124,11 +124,13 @@ export async function extensionHarness(
   let closeWeb: (() => Promise<void>) | undefined
   let closing: Promise<void> | undefined
   /** Use the real JSON routes only for tests that check the web API. */
-  const web = async (routeOptions: { now?: () => number } = {}) => {
+  const web = async (
+    routeOptions: { now?: () => number; maxChars?: number; maxEntries?: number } = {},
+  ) => {
     const http = createServer((request, response) => {
       void routes.handle(request, response).then(
         (handled) => {
-          if (!handled && !response.headersSent) response.writeHead(404).end()
+          if (!handled) response.writeHead(404).end()
         },
         (error: Error) => response.destroy(error),
       )
@@ -183,7 +185,7 @@ export async function extensionHarness(
       conversations: () => services().conversations(),
       facetAdded: (file: string) => watcher.emit('add', file),
       vite,
-      web: async (webOptions?: { now?: () => number }) => {
+      web: async (webOptions?: { now?: () => number; maxChars?: number; maxEntries?: number }) => {
         const api = await web(webOptions)
         closeWeb = api.stop
         endpoint = api.url
