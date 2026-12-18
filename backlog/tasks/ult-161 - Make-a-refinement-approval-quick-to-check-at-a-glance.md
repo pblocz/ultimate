@@ -4,7 +4,7 @@ title: Make a refinement approval quick to check at a glance
 status: To refine
 assignee: []
 created_date: '2026-12-18T01:48:17Z'
-updated_date: '2026-12-18T10:17:59Z'
+updated_date: '2026-12-18T10:23:33Z'
 labels:
   - ledger
   - skills
@@ -74,4 +74,8 @@ Refinement in progress, #296970
 Refinement review #298243, remaining findings: Fixed. Put ownership and dependency details in Approach, without a new template field. Put the review findings under existing Gaps, refer to the project's design documents, and raise design conflicts to the user. Name the draft label and task in the card and record that label on approval. Reuse the existing failed-write procedure and withhold the card until the draft is available. Keep the no-user path, for which there is no card. Remove the required trial runs and fixture. State the length target only in the card rule. Inspection covers the changes before submission.
 
 Relationship check: ULT-160 “Define the levels of work items and use them in refinement” also touches the refinement skill. It does not require this change first, and this change does not require it. Keep the Backlog extension milestone. No parent, dependencies, dependents, follow-up tasks, or milestone change.
+
+Refinement in progress, #296970
+
+User feedback on approval question 2903: The example summary was too short to show that the branch understood the task or selected the right approach. Keep the full draft in Backlog. Show the full problem, a useful summary of the approach, and the important decisions in enough detail to check. Make the draft clearly identifiable. The user suggested a Backlog label or other marker as possibilities, not as an approved design. If the summary does not fit the approval card well, consider a separate summary and a short card. Before settling the format, the user asked for a subagent on the default model to apply the proposed instructions to a recent long draft. The approval question was not answered.
 <!-- SECTION:NOTES:END -->
