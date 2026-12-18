@@ -16,6 +16,9 @@ import type {
   ToolTaskInput,
 } from '@earendil-works/pi-durable'
 import type { EventContext } from '../shared/events.ts'
+import { readLayeredSetting } from '../lib/settings.ts'
+import type { SettingParse } from '../lib/settings.ts'
+import type { ExtensionHost } from './extensions.ts'
 
 export type TraceContext = EventContext & { traceId: string; parentCall: string }
 export type CallKind = 'service' | 'action' | 'reactor' | 'tool' | 'model'
@@ -122,8 +125,61 @@ export function summary(value: unknown) {
   }
 }
 
+export interface TraceRetention {
+  rows: number
+  days: number
+}
+
+/** The call trace limits unless `traceRetention` overrides them: at most 200,000 rows, none older than 7 days. */
+export const traceRetentionDefaults: TraceRetention = { rows: 200_000, days: 7 }
+
+type TraceRetentionSetting = { rows?: number; days?: number }
+
+const positiveInteger = (value: unknown): value is number =>
+  Number.isSafeInteger(value) && (value as number) > 0
+
+const parseTraceRetention: SettingParse<TraceRetentionSetting> = (raw) => {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+    return { ok: false, reason: 'expected an object with optional rows and days' }
+  const value = raw as Record<string, unknown>
+  const unknown = Object.keys(value).filter((key) => key !== 'rows' && key !== 'days')
+  if (unknown.length) return { ok: false, reason: `unexpected field ${unknown.join(', ')}` }
+  if (Object.hasOwn(value, 'rows') && !positiveInteger(value.rows))
+    return { ok: false, reason: 'rows must be a positive safe integer' }
+  if (Object.hasOwn(value, 'days') && !positiveInteger(value.days))
+    return { ok: false, reason: 'days must be a positive safe integer' }
+  return {
+    ok: true,
+    value: {
+      ...(Object.hasOwn(value, 'rows') ? { rows: value.rows as number } : {}),
+      ...(Object.hasOwn(value, 'days') ? { days: value.days as number } : {}),
+    },
+  }
+}
+
+type TraceRetentionHost = Pick<
+  ExtensionHost,
+  'userHome' | 'projectSettings' | 'notice' | 'resource'
+>
+
+/**
+ * Read `traceRetention` from the trusted project's `.ultimate/settings.json` over `~/.ultimate/settings.json`.
+ * A field the winning object omits keeps its default (200,000 rows or 7 days). A value that is not an object with
+ * optional positive safe integer `rows` and `days` fields and no other field is rejected in its layer with one
+ * notice; the other layer or the defaults apply. The harness calls this when it prepares, so a change, or a project
+ * that becomes trusted, applies at the next start.
+ */
+export async function readTraceRetention(host: TraceRetentionHost): Promise<TraceRetention> {
+  const setting = await readLayeredSetting(host, 'traceRetention', {
+    read: (settings) =>
+      Object.hasOwn(settings, 'traceRetention') ? settings.traceRetention : undefined,
+    parse: parseTraceRetention,
+  })
+  return { ...traceRetentionDefaults, ...setting.value }
+}
+
 /** The call trace of one home: open while the harness is, a no-op recorder otherwise. */
-export function callTrace(file: string, retention = { rows: 200_000, days: 7 }) {
+export function callTrace(file: string, retention: TraceRetention = traceRetentionDefaults) {
   let database: DatabaseSync | undefined
   let insert: ReturnType<DatabaseSync['prepare']> | undefined
   let buffer: unknown[][] = []

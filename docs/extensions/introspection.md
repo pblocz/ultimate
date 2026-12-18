@@ -37,7 +37,8 @@ Arguments and results are stored as JSON summaries of about 300 characters with 
 into the extensions that handle credentials, `secrets` (secret values) and `models` (API keys and OAuth codes
 answering a login), keep neither, nor an error message, only the error's class. A new extension whose actions or
 services take or return credentials joins `SEALED` in `server/trace.ts`. Rows go to `<home>/trace.sqlite` in batches outside Pi commits, while
-the harness is open only; retention keeps 7 days and at most 200,000 rows. A trace failure is logged once and never
+the harness is open only; retention keeps 7 days and at most 200,000 rows by default, and the `traceRetention` setting
+overrides the `days` and `rows` limits at the next start ([settings](../settings.md)). A trace failure is logged once and never
 fails the call. Read with `host.trace.query({ trace?, conversation?, since?, limit })` (the newest `limit`, oldest
 first), `host.trace.page({ before?, after?, since?, until?, kinds?, conversation?, errors?, text?, limit })` (calls by write
 position `seq`, which is finish order, for paging; the `system` extension's stream uses it),
