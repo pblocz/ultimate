@@ -4,7 +4,7 @@ title: A failed composer send leaves its error in the draft in every mode
 status: In progress
 assignee: []
 created_date: '2026-12-18T12:52:40Z'
-updated_date: '2026-12-18T13:30:54Z'
+updated_date: '2026-12-18T13:31:20Z'
 labels:
   - ui
 milestone: m-6
@@ -331,6 +331,20 @@ Landing audit #304700 checked 2064fee: passed.
 - Criterion 3: met. Commit 12bba2a5e adds the fast regression test `clears the draft and returns to Normal after a chosen mode send succeeds` in test/web/composer.test.ts. It asserts `data-composer-mode="normal"` and an empty editor value. The commit message records that this test passed on the base revision and in the 17 passing tests after the change.
 - Criterion 4: met. I read both files at the tip. `web/src/sdk/types.ts` in the ComposerMode comment says: `On failure the draft, the mode and the error stay. Choosing another mode clears the error, so a stale error cannot hide the new mode's state.` `docs/extensions/renderers.md` says: `A failed mode send keeps its draft, its mode and its error; choosing another mode clears the error, so a stale error cannot hide the new mode's state.` Commit 2064fee49 rewraps the renderers.md sentence only.
 - Criterion 5: met. The task notes hold `Review, #304593, range c771882b7..12bba2a5e: APPROVED` and `Review follow-up, #304593, range 12bba2a5e..2064fee49: APPROVED`. Taken together, the ranges end at the submitted tip 2064fee49, which follows the second range directly. The records name no P0, P1 or P2 finding; the two P3 findings need no result, and both have one.
+
+---
+
+author: landing-audit
+created: 2026-12-18T13:31:20Z
+
+---
+
+Landing audit #304700 checked 8c5e35d: passed.
+- Criterion 1: met. Audit #304700 checked commit 2064fee. The commits since it, 2064fee..8c5e35d10, change neither the two mode-switch and Tab tests nor the task text, divergence or override reason that criterion 1 rests on. Commit 12bba2a5e adds both tests: each shows `boom` with `data-composer-mode="test.fail"` from a rejecting mode, then asserts `boom` is absent, `data-composer-mode="test.blocked"` and `Blocked by the provider`; its message records that both failed on the base revision and that the 17 tests passed after the change.
+- Criterion 2: met. I checked this criterion again because commit 8c5e35d10 changes its test. I read the diff 2064fee...8c5e35d10: it reflows the stored draft file object literal only, from one line to six lines, with the same `id`, `name`, `size`, `mimeType` and `path` values. The assertions of the test `clears a mode refusal of the draft files when the user chooses Normal` are unchanged, and commit 8c5e35d10 records that `pnpm test --run test/web/composer.test.ts` passed with 10 tests after the reflow. Commit 12bba2a5e records the test failing before the change.
+- Criterion 3: met. Audit #304700 checked commit 2064fee. The commit since it, 8c5e35d10, changes no line of the regression test `clears the draft and returns to Normal after a chosen mode send succeeds`, and no other source that criterion 3 rests on changed. Commit 12bba2a5e records that this test passed on the base revision and in the 17 passing tests after the change.
+- Criterion 4: met. Audit #304700 checked commit 2064fee. The commit since it, 8c5e35d10, changes `test/web/composer.test.ts` only, so it changes neither `web/src/sdk/types.ts` nor `docs/extensions/renderers.md` that criterion 4 rests on. Both files at the tip state that a failed mode send keeps its draft, its mode and its error, and that choosing another mode clears the error so a stale error cannot hide the new mode's state.
+- Criterion 5: met. I checked this criterion again because the task notes add a review section after the previous audit. The notes hold `Review, #304593, range c771882b7..12bba2a5e: APPROVED`, `Review follow-up, #304593, range 12bba2a5e..2064fee49: APPROVED` and `Review follow-up, #304593, range 2064fee49..8c5e35d10: APPROVED`. Taken together, the ranges end at the submitted tip 8c5e35d10. The records name no P0, P1 or P2 finding; the two P3 findings have results.
 
 ---
 <!-- COMMENTS:END -->
