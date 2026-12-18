@@ -4,7 +4,7 @@ title: A failed composer send leaves its error in the draft in every mode
 status: In progress
 assignee: []
 created_date: '2026-12-18T12:52:40Z'
-updated_date: '2026-12-18T13:23:09Z'
+updated_date: '2026-12-18T13:28:25Z'
 labels:
   - ui
 milestone: m-6
@@ -289,4 +289,13 @@ The composer clears the conversation draft's error when the user chooses a diffe
 - Choosing another mode clears any composer error, including a mode's file or image refusal. Reason: an error from one mode does not apply in another, and it hides that mode's block message.
 - Clicking the segment of the mode already chosen does not change the mode and does not clear the error. Reason: only a mode change makes the old error inapplicable.
 - A failed send keeps the draft's text and attachments. Reason: the user retries or sends the draft another way; the browser already keeps them in the conversation draft.
+
+Implementation #304082, tip 12bba2a5e (base c771882b7). Files: `web/src/app/composer.tsx` (chooseMode helper used by the mode switch button and Tab), `web/src/sdk/types.ts` (ComposerMode comment), `docs/extensions/renderers.md`, `test/web/composer.test.ts`. No drift from the approved plan.
+
+Criterion 1: `test/web/composer.test.ts`, two tests: "keeps a failed mode send selected with its error, and choosing another mode by the switch clears it for that mode" and "clears a failed mode send error when Tab chooses the next mode". Each checks a mode whose `send` rejects keeps `data-composer-mode="test.fail"` and shows `boom`; choosing the second mode with `blocked: 'Blocked by the provider'` by the switch button or by Tab removes `boom`, sets `data-composer-mode="test.blocked"` and shows the blocked text. Before the change both failed with `boom` still present after the mode change (base run: 3 failed, 7 passed). After the change the file passes (10 passed). A third test, "keeps the error when the chosen mode is chosen again", checks the chosen-segment choice.
+Criterion 2: `test/web/composer.test.ts`, "clears a mode refusal of the draft files when the user chooses Normal". It stores a draft file, a mode without `files` refuses the send with "Files stay here: remove them to send to Branch", then choosing Normal by the mode switch button removes that text and shows `data-composer-mode="normal"`. Before the change it failed with "Files stay here" still present; after the change it passes.
+Criterion 3: `test/web/composer.test.ts`, regression test "clears the draft and returns to Normal after a chosen mode send succeeds". It passed on the base revision in the 7-passed part of the base run and passes after the change: `data-composer-mode="normal"` and the editor's value is empty.
+Criterion 4: observed in `web/src/sdk/types.ts` lines 353 to 356: "On failure the draft, the mode and the error stay. Choosing another mode clears the error, so a stale error cannot hide the new mode's state." Observed in `docs/extensions/renderers.md` in the Composer renderers paragraph: "A failed mode send keeps its draft, its mode and its error; choosing another mode clears the error, so a stale error cannot hide the new mode's state."
+Checks: `pnpm test --run test/web/composer.test.ts test/web/composer-modes.test.ts test/web/composer-send.test.ts` (17 passed); `pnpm exec vp check web/src/app/composer.tsx web/src/sdk/types.ts` (no warnings, lint errors or type errors); `pnpm exec vp lint test/web/composer.test.ts` (0 errors). Mutation: `pnpm test:mutation --mutate web/src/app/composer.tsx:247-256,web/src/app/composer.tsx:388-388,web/src/app/composer.tsx:619-619 --testFiles test/web/composer.test.ts` (8 mutants, 8 killed, 0 survived, 0 timeout, 0 no coverage, 100%).
+Criterion 5: pending review.
 <!-- SECTION:NOTES:END -->
