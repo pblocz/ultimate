@@ -16,6 +16,7 @@ const harness = vi.hoisted(() => ({
   effects: [] as EffectCallback[],
   fetch: vi.fn<typeof fetch>(),
   mode: undefined as ComposerMode | undefined,
+  mode2: undefined as ComposerMode | undefined,
   redirect: false,
 }))
 
@@ -85,6 +86,9 @@ const facet = {
         })
       : core,
 }
+const facetTwo = {
+  provides: [provide(ComposerModes, () => harness.mode2)],
+}
 const SendIcon = () => h('span', { 'data-send-icon': '' })
 const mode = (overrides: Partial<ComposerMode> = {}): ComposerMode => ({
   id: 'test.mode',
@@ -98,6 +102,7 @@ const mode = (overrides: Partial<ComposerMode> = {}): ComposerMode => ({
 beforeEach(async () => {
   vi.useFakeTimers()
   vi.stubGlobal('localStorage', { getItem: () => null, setItem() {}, removeItem() {} })
+  vi.stubGlobal('document', { querySelector: () => null })
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
     addEventListener() {},
@@ -113,12 +118,14 @@ beforeEach(async () => {
   server.subscriptions.length = 0
   harness.effects.length = 0
   harness.mode = undefined
+  harness.mode2 = undefined
   harness.redirect = false
   store.show(undefined)
   store.start()
   harness.sources[0].open()
   await registry.setLoaders({
     '/extensions/test-composer/web.tsx': async () => ({ default: facet }),
+    '/extensions/test-composer-two/web.tsx': async () => ({ default: facetTwo }),
   })
   harness.sources[0].send('system', {
     process: { pid: 1, generation: 1 },
@@ -161,6 +168,60 @@ function render() {
   return renderToStaticMarkup(h(Composer))
 }
 const settle = render
+
+/** Every element the composer renders whose props `match` accepts, the component functions walked by hand. */
+function collect(match: (props: Record<string, unknown>, type: unknown) => boolean) {
+  const found: ReactElement<Record<string, unknown>>[] = []
+  function Capture() {
+    const walk = (node: ReactNode) => {
+      if (Array.isArray(node)) return node.forEach(walk)
+      if (node === null || typeof node !== 'object' || !('props' in node)) return
+      const element = node as ReactElement<Record<string, unknown>>
+      if (match(element.props, element.type)) found.push(element)
+      const type = element.type
+      const isClass =
+        typeof type === 'function' &&
+        !!(type as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent
+      if (typeof type === 'function' && !isClass)
+        walk((type as (props: unknown) => ReactNode)(element.props))
+      else walk(element.props.children as ReactNode)
+    }
+    walk(h(Composer))
+    return null
+  }
+  renderToStaticMarkup(h(Capture))
+  return found
+}
+
+function clickOption(id: string | undefined) {
+  const name = id ?? 'normal'
+  const option = collect((props) => props['data-composer-mode-option'] === name)[0]
+  expect(option, `no mode option ${name}`).toBeDefined()
+  ;(option.props.onClick as () => void)()
+}
+
+function submit() {
+  const form = collect((props) => typeof props.onSubmit === 'function')[0]
+  expect(form, 'no composer form').toBeDefined()
+  ;(form.props.onSubmit as (event: unknown) => void)({ preventDefault() {} })
+}
+
+function pressTab() {
+  const editor = collect((_props, type) => type === 'textarea')[0]
+  expect(editor, 'no composer editor').toBeDefined()
+  const event = {
+    key: 'Tab',
+    shiftKey: false,
+    altKey: false,
+    ctrlKey: false,
+    metaKey: false,
+    nativeEvent: { isComposing: false },
+    isDefaultPrevented: () => false,
+    preventDefault() {},
+    currentTarget: { getAttribute: () => null },
+  }
+  ;(editor.props.onKeyDown as (event: unknown) => void)(event)
+}
 const buttonTag = (html: string, label: string) => {
   const match = new RegExp(`<button[^>]*aria-label="${label}"[^>]*>`).exec(html)
   expect(match, `no button labelled ${label}`).not.toBeNull()
@@ -300,4 +361,134 @@ it('blocks Send when the chosen mode is gone, and hides the mode switch under a 
   expect(redirected).not.toContain('Gone is not available here')
   expect(redirected).toContain('placeholder="Redirected…"')
   expect(redirected).not.toContain('data-ui="composer-modes"')
+})
+
+const failing = (id: string, order: number) =>
+  mode({
+    id,
+    label: 'Failing',
+    order,
+    send: async () => {
+      throw new Error('boom')
+    },
+  })
+const blockedMode = (id: string, order: number) =>
+  mode({ id, label: 'Blocked', order, blocked: 'Blocked by the provider' })
+
+it('keeps a failed mode send selected with its error, and choosing another mode by the switch clears it for that mode', async () => {
+  const id = 60
+  const first = failing('test.fail', 10)
+  const second = blockedMode('test.blocked', 20)
+  harness.mode = first
+  harness.mode2 = second
+  show(id)
+  fillComposer(id, 'Hello')
+  composerModes.offer(id, [second, first])
+  composerModes.select(id, first.id)
+  submit()
+  await Promise.resolve()
+  await Promise.resolve()
+  const after = render()
+  expect(after).toContain('boom')
+  expect(after).toContain('data-composer-mode="test.fail"')
+
+  clickOption('test.blocked')
+  const chosen = render()
+  expect(chosen).not.toContain('boom')
+  expect(chosen).toContain('data-composer-mode="test.blocked"')
+  expect(chosen).toContain('Blocked by the provider')
+})
+
+it('clears a failed mode send error when Tab chooses the next mode', async () => {
+  const id = 61
+  const first = failing('test.fail', 10)
+  const second = blockedMode('test.blocked', 20)
+  harness.mode = first
+  harness.mode2 = second
+  show(id)
+  fillComposer(id, 'Hello')
+  composerModes.offer(id, [second, first])
+  composerModes.select(id, first.id)
+  submit()
+  await Promise.resolve()
+  await Promise.resolve()
+  expect(render()).toContain('boom')
+
+  pressTab()
+  const chosen = render()
+  expect(chosen).not.toContain('boom')
+  expect(chosen).toContain('data-composer-mode="test.blocked"')
+  expect(chosen).toContain('Blocked by the provider')
+})
+
+it('keeps the error when the chosen mode is chosen again', async () => {
+  const id = 62
+  const first = failing('test.fail', 10)
+  harness.mode = first
+  show(id)
+  fillComposer(id, 'Hello')
+  composerModes.offer(id, [first])
+  composerModes.select(id, first.id)
+  submit()
+  await Promise.resolve()
+  await Promise.resolve()
+  expect(render()).toContain('boom')
+
+  clickOption('test.fail')
+  const after = render()
+  expect(after).toContain('boom')
+  expect(after).toContain('data-composer-mode="test.fail"')
+})
+
+it('clears a mode refusal of the draft files when the user chooses Normal', () => {
+  const id = 63
+  const stored = new Map<string, string>([
+    [
+      `ultimate.draft.${id}.files`,
+      JSON.stringify([
+        {
+          id: 'f1',
+          name: 'notes.txt',
+          size: '1 KB',
+          mimeType: 'text/plain',
+          path: '/tmp/notes.txt',
+        },
+      ]),
+    ],
+  ])
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: (key: string, value: string) => void stored.set(key, value),
+    removeItem: (key: string) => void stored.delete(key),
+  })
+  const branch = mode({ id: 'test.branch', label: 'Branch', order: 10 })
+  harness.mode = branch
+  show(id)
+  composerModes.offer(id, [branch])
+  composerModes.select(id, branch.id)
+  submit()
+  const refused = render()
+  expect(refused).toContain('Files stay here: remove them to send to Branch')
+
+  clickOption(undefined)
+  const chosen = render()
+  expect(chosen).not.toContain('Files stay here')
+  expect(chosen).toContain('data-composer-mode="normal"')
+})
+
+it('clears the draft and returns to Normal after a chosen mode send succeeds', async () => {
+  const id = 64
+  const chosen = mode({ id: 'test.ok', label: 'OK', order: 10, send: async () => {} })
+  harness.mode = chosen
+  show(id)
+  fillComposer(id, 'Hello')
+  composerModes.offer(id, [chosen])
+  composerModes.select(id, chosen.id)
+  submit()
+  await Promise.resolve()
+  await Promise.resolve()
+  const html = render()
+  expect(html).toContain('data-composer-mode="normal"')
+  const editor = collect((_props, type) => type === 'textarea')[0]
+  expect(editor.props.value).toBe('')
 })
