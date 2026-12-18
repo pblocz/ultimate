@@ -4,7 +4,7 @@ title: Define the levels of work items and use them in refinement
 status: In progress
 assignee: []
 created_date: '2026-12-18T01:35:46Z'
-updated_date: '2026-12-18T13:13:35Z'
+updated_date: '2026-12-18T13:16:26Z'
 labels:
   - ledger
   - skills
@@ -844,4 +844,35 @@ Implementation, #296700. Trial round 1 results (criterion 18):
 - Case 1 changed (#302407): 2 cards (a scope choice, the approval), 0 about size or a split; size check stated "one module, one concern, no signal". PASS. Case 1 base (#302430): 2 cards, 0 about size. PASS (regression).
 - Case 2 changed (#302453): 1 card (the approval), 0 about size or a split; Choices I made: "One task, not a split. A rename has no valid cut", and the size check named the signal (three modules). PASS. Case 2 base (#302476): 2 cards, 0 about size. Its no-split assertion PASS, but the run read the worktree `AGENTS.md`, which already holds the new size-check line, so its size reasoning came from that line. The base run is repeated on a clean copy of the base revision (`/tmp/ult160-base-repo`, `git archive 243862566~1`).
 - Case 3 changed (#302499): 2 cards, 0 about a split. FAIL of the assertion, but the skill behaved correctly: the sample idea was wrong. The `sounds` extension already plays a Landed sound, so only one concern needed code and no valid cut existed. The sample idea is replaced, before its run, by: "When the process tool gets an id of a process that another conversation started, reject the call with a clear error instead of acting on it. Also show the number of running processes of each branch in its sidebar row." Two concerns that need code: a safety check in `extensions/processes` (open idea ULT-125) and a count in the branch row (`extensions/lineage` sidebar and `extensions/processes`). Both runs of case 3 are repeated with this idea; the base run uses the clean base copy.
+
+Implementation evidence, #296700, at commit 243862566 (Markdown only; no source file changed).
+
+Criteria (read checks on the commit):
+1. Levels: `refine-task/SKILL.md` "Levels of work and the size check", **Levels** list (milestone theme with no order; epic one outcome over more than one branch, no branch of its own, order from the children's dependencies; task one outcome in one implementation branch). Met.
+2. Same section: the epic "uses the type that the project instructions name for a parent that groups work, such as `epic`"; "Each other type of the ledger ... gives the kind of a task, not its level." Met.
+3. **Signals**: module defined ("a part of the code with its own owner and boundary, such as a package, a service or an extension folder"), "The project instructions can say what a module is, and can set another count", three or more modules, reason (more to review, more ways for the checks to fail; the opening paragraph adds the lower chance that the agent finishes). Met.
+4. `git diff 243862566~1 243862566 -- extensions/backlog/skills/ | grep '^+'`: no "owner folder", no Ultimate module definition, no audit numbers; each status name appears after its role ("the status for work in progress (`In progress`)", and the example list in `references/epics.md`). Met.
+5. Second signal "parts with clearly different concerns"; "Judge the cut as well as the count. A mechanical change across many modules, such as a rename, stays one task." Met.
+6. **A valid cut**: definition, "If you find no valid cut, refine one task. State under **Choices I made** which signal showed and why", spike as "a task whose outcome is the answer". Met.
+7. **When to check**: after Step 1, when the discussion grows the scope (Step 3), after the review (Step 6); Step 1 item 7, Step 3 and Step 6 point to it; "Do not ask about size or a split without a valid cut"; sibling children in a child's refinement. Met.
+8. `assets/epic-plan.md`: Problem, Outcome, Children (title, one-line outcome, order), Non-goals, Decisions; "An epic has no acceptance criteria." Met.
+9. `references/epics.md` section 2: draft note with label first, summary with children/parent/order, "this approval is that ask", owner module of each child, "the epic itself has no code and no test"; card with the four options and effects. Met.
+10. `references/epics.md` section 3 items 1 and 2: child create with `parent`, default status, its part of the user's words, one-line outcome; order as `deps`. Met.
+11. Section 3: "Write the children first and the epic last"; "Read the task after each write"; item 3 type, plan, work-in-progress status, notes with rejected cuts; "The epic keeps its milestone, its dependencies, and the tasks that depend on it." Met.
+12. Section 4: "refine here" starts Step 1 for the first child; "request refinement" as Approve and request implementation, ledger checkout as `path`, fallback to the starter, no retry. Met.
+13. `ledger/SKILL.md` step 3, "An epic." bullet: no branch of its own, work-in-progress status instead of the status that starts an implementation branch, and why; children refined and implemented one at a time. Met.
+14. `AGENTS.md` bullet "Size check in refinement": module = extension and its files; core code folders `server/`, `web/`, `lib/`, `shared/`, `agents/`, `bin/`, `lint/` each one module; documentation and tests do not count; signal starts at three modules; no pointer to an investigation and no data. Met.
+15. `docs/workflow.md` table row "Check the size: split work that spans three or more modules." paired with "What a module is in your project, the count when it is not three, and the type of a parent that groups work." Met.
+16. `extensions/backlog/README.md`: refinement section describes the levels, the module signal with the valid cut, the four epic options; still eight steps (SKILL.md has Steps 1 to 8); the assets and references lists name `epic-plan.md` and the epic plan reference; the statuses section says the levels and epics text names statuses by role. Met.
+17. `description` names the split into an epic (878 characters); Reference Files rows for `references/epics.md` and `assets/epic-plan.md` with "When the user agrees to a split"; `wc -l SKILL.md` = 208. Met.
+18. Trials (setup and round 1 in the notes above). Final results:
+   - Case 1, small idea in one module. Changed #302407: 0 size or split questions of 2 cards. PASS. Base #302430: 0 of 2. PASS (regression).
+   - Case 2, mechanical rename across `lib/`, `messages`, `watchdog`. Changed #302453: 0 split questions of 1 card; Choices I made "One task, not a split. A rename has no valid cut", size check names the three-module signal. PASS. Base on the clean copy #303103: 0 of 1; no size reasoning ("AGENTS.md has no rule about size or splits"). PASS (regression); the reason line differs from the base, as expected.
+   - Case 3 (replacement idea, process-tool owner check plus a running-process count in the row). Changed #303126: 1 split question of 3 cards (card 2, two children with title, one-line outcome and order), ending at "Approve TRIAL-1 as an epic?" with Approve epic, Approve and refine the first child here, Approve and request refinement of the first child, Change. PASS. Base on the clean copy #303149: 0 split questions of 3 cards, an ordinary task approval, no epic. PASS (the base does not reach an epic).
+   - The first case 3 idea (#302499 changed, #302522 base) found no valid cut because the sound already exists; recorded above, not counted.
+
+Drift: `AGENTS.md` also states "A parent that groups work has type `epic`", because the skill now reads the grouping type from the project instructions; the same file is in the Files list. `references/ledger-write.md` gets one pointer line to `references/epics.md` (inside `refine-task/`). Base for the branch moved from 22b740761 to ulti-agent-main e4df58d02 by fast-forward before any commit, to include ULT-161.
+
+Checks: `pnpm exec vp fmt --check` on the changed files passed. Mutation: not run, no source file changed.
+Review: not run, the branch changes no source file.
 <!-- SECTION:NOTES:END -->
