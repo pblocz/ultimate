@@ -1,10 +1,10 @@
 ---
 id: ULT-162
 title: Add a Genie bridge extension for Pi in Ultimate, with isolation levels
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-18T00:52:31Z'
-updated_date: '2026-12-18T15:16:44Z'
+updated_date: '2026-12-18T15:31:58Z'
 labels: []
 dependencies: []
 references:
@@ -297,4 +297,6 @@ Refinement review (refinement-review subagent, 14 findings):
 - G7 fixed (Choices): one probe at the load; each level starts at its first request.
 - T1 fixed (Approach): the investigation facts point to the task notes.
 Documentation check: the levels, the "leave Genie alone" rule and the reason for the copy go in the extension README (criterion 21); `docs/skills-and-extensions.md` (criterion 22). No src/docs page changes. Relationships: no dependencies, no dependents; ULT-149 related; no milestone fits. Follow-up tasks: none.
+
+Refinement in progress, #15107: the first approval option "Approve and implement here" could not apply: this branch's worktree is of the `src` repository, and the task changes only files in `ulti-agent`, so its `workspace submit` would not land the work (the same problem stopped branch #11160 of ULT-149). The user then chose (card message 128, 2026-12-18): move the task to `To implement` and ask @ultimate to start the implementation branch in the `ulti-agent` folder. The user's note: the implementation branch runs on the Opus 5.5 model. Rejected: implement in a separate checkout of `ulti-agent` from this branch (no landing, audit or push would cover it).
 <!-- SECTION:NOTES:END -->
