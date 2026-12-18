@@ -36,15 +36,16 @@ Unsetting every inherited `ULTIMATE_*` drops the live server's home and project;
 
 ## Drive one turn
 
-Screenshot the URL. Its header shows @ultimate's `#<id>` and its composer shows the model. A `send` without
-`conversation` goes to the shown conversation; name it anyway:
+Open the URL with `playwright-cli` and the `drive-browser` skill's config, and take a screenshot. Its header shows
+@ultimate's `#<id>` and its composer shows the model. Call the page hook for the turn; name the conversation even
+though a `send` without it goes to the shown one:
 
-```json
-{"url": "<url>/?conversation=<id>", "steps": [
-  {"until": "idle", "conversation": <id>},
-  {"send": "Reply with exactly the word: pong. Do not call any tools.", "conversation": <id>},
-  {"until": "idle", "conversation": <id>, "timeoutMs": 180000}
-], "screenshot": true}
+```bash
+S=-s=c<conversation id>
+playwright-cli $S open --config=/opt/ultimate/extensions/browser/skills/drive-browser/assets/cli.config.json "<url>/?conversation=<id>"
+playwright-cli $S screenshot --filename=/tmp/playwright-cli/c<conversation id>-start.png
+playwright-cli $S eval "async () => { await window.ultimate.until('idle', { conversation: <id> }); await window.ultimate.send('Reply with exactly the word: pong. Do not call any tools.', { conversation: <id> }); await window.ultimate.until('idle', { conversation: <id>, timeoutMs: 180000 }); return 'done' }"
+playwright-cli $S close
 ```
 
 Use a prompt that exercises only the behaviour under test: one tool call to watch streaming arguments, or two sends

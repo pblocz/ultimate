@@ -15,8 +15,6 @@ import {
 import type { AgentOrigin } from './message-types.ts'
 import { agentSender, AgentSender, openAgentSource } from './ui.tsx'
 
-export { AgentSender } from './ui.tsx'
-
 type Destination = { conversation: number; entry?: number }
 
 export function AgentMessages() {

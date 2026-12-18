@@ -9,7 +9,7 @@ import type { Refs } from './state.ts'
 import { git } from './support/run.ts'
 
 /** The commits a first read of the panel lists; its Load more adds this many. */
-export const PAGE = 50
+const PAGE = 50
 
 /** The most commits one read lists, whatever the browser asks for. */
 const MOST = 2_000
@@ -35,7 +35,7 @@ function choose(tracked: readonly Tracked[], path: string | undefined) {
 }
 
 /** The path the panel knows one tracked folder by: the repository root when Git holds it. */
-export const pathOf = (entry: Tracked) => entry.root ?? entry.path
+const pathOf = (entry: Tracked) => entry.root ?? entry.path
 
 /** The shas that `ref` has and `other` lacks: the commits of one side that the other side does not have yet. */
 async function unshared(root: string, ref: string, other: string) {

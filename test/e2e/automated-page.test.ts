@@ -1,10 +1,10 @@
-// An automated browser (an agent's own Playwright script, not only the browser tools) on `?conversation=` must not
+// An automated browser (an agent's own Playwright script) on `?conversation=` must not
 // move the user's tabs: it once wrote its selection into the shared UI state and the user's tab followed it.
 import { join, resolve } from 'node:path'
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import { chromium } from 'playwright-core'
 import { afterEach, expect, it } from 'vitest'
-import { browserBinary } from '../../server.ts'
+import { browserBinary } from '../chromium.ts'
 import { context } from '@ultimate/server/harness.ts'
 import { UiState } from '@ultimate/server/ui-state.ts'
 import { fauxServer, post, removeTemp, temp } from '@ultimate/test/helpers.ts'

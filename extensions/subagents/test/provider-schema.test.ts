@@ -3,11 +3,10 @@ import { anthropicProvider } from '@earendil-works/pi-ai/providers/anthropic'
 import { opencodeGoProvider } from '@earendil-works/pi-ai/providers/opencode-go'
 import { openrouterProvider } from '@earendil-works/pi-ai/providers/openrouter'
 import { expect, it, vi } from 'vitest'
-import browserExtension from '../server.ts'
-import subagents from '@ultimate/ext/subagents/server.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
+import subagents from '../server.ts'
 
-it('preserves browser fill and typed tool enum schemas in provider payloads', async () => {
+it('preserves the subagent typed enum schema in provider payloads', async () => {
   const host = {
     resource: <T>(_name: string, create: () => T) => create(),
     onClose() {},
@@ -15,10 +14,9 @@ it('preserves browser fill and typed tool enum schemas in provider payloads', as
     need: vi.fn<ExtensionHost['need']>(),
     implement: vi.fn<ExtensionHost['implement']>(),
   } as unknown as ExtensionHost
-  const tools = [
-    ...browserExtension(host).tools!,
-    subagents(host).tools!.find((tool) => tool.name === 'subagent')!,
-  ].map(toToolDeclaration)
+  const tools = [subagents(host).tools!.find((tool) => tool.name === 'subagent')!].map(
+    toToolDeclaration,
+  )
   const models = createModels()
   models.setProvider(anthropicProvider())
   models.setProvider(openrouterProvider())
@@ -65,16 +63,6 @@ it('preserves browser fill and typed tool enum schemas in provider payloads', as
     )
     expect(result.errorMessage).toContain('Schema captured')
     expect(forbiddenFetch).not.toHaveBeenCalled()
-    expect(schemas.find((tool) => tool.name === 'browser')?.parameters).toHaveProperty(
-      'properties.steps.items.anyOf.1.properties.fill',
-      {
-        type: 'array',
-        items: { type: 'string' },
-        minItems: 2,
-        maxItems: 2,
-        description: '[selector, value]',
-      },
-    )
     // Moonshot rejects an enum without a type (PR #79); strEnum() in lib/schema.ts declares it.
     expect(schemas.find((tool) => tool.name === 'subagent')?.parameters).toHaveProperty(
       'properties.action.type',

@@ -16,7 +16,7 @@ import type { LandedData } from './refs.ts'
 import type { Landing } from './types.ts'
 
 /** The note a landing leaves in its submitter's tree root: what landed, how it diverged, and the card's data. */
-export function landingNote(landing: LandedData) {
+function landingNote(landing: LandedData) {
   const more = landing.commitCount - landing.commits.length
   const text = [
     // The submit-time summary is often stale and the tally carries the abstract: the card shows it, the model does not.
@@ -54,7 +54,7 @@ const isRepository = (value: unknown): value is { folder: string; github: string
   ['string', 'object'].includes(typeof (value as { github?: unknown }).github)
 
 /** The landing `entry` of conversation 1 is, read from its note; undefined for any other entry. */
-export function landingOf(entry: EntryRecord): Landing | undefined {
+function landingOf(entry: EntryRecord): Landing | undefined {
   if (entry.kind !== 'lineage.note') return undefined
   const data = (entry.data ?? {}) as {
     source?: unknown
@@ -88,7 +88,7 @@ export function landingOf(entry: EntryRecord): Landing | undefined {
 }
 
 /** Inside `tx`, before its first table write: the project's newest landings, and the sha of the one before them. */
-export async function latestLandings(tx: Tx, limit: number) {
+async function latestLandings(tx: Tx, limit: number) {
   const landings: Landing[] = []
   // The landing before the oldest listed one: the base of a landing from before notes recorded it.
   let older: string | undefined
@@ -116,7 +116,7 @@ export async function latestLandings(tx: Tx, limit: number) {
  * repository a landing in another one recorded. A landing from before notes recorded their base takes the landing before
  * it, which is where the lander's serial queue left the target.
  */
-export function compareLinks(
+function compareLinks(
   remote: string | undefined,
   landings: Landing[],
   older: string | undefined,
@@ -129,7 +129,7 @@ export function compareLinks(
 }
 
 /** `compareLinks` for the project's own `github.com/<owner>/<repo>`, if it has one. */
-export async function withCompare(
+async function withCompare(
   projectRoot: string,
   landings: Landing[],
   older: string | undefined,

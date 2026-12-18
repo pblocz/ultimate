@@ -3,7 +3,7 @@ name: ultimate
 description: Your standing agent for research, coding, and other actions. It handles small requests directly and delegates work through branches when needed.
 resident: true
 family: default
-deferredTools: [branch, compact, remember]
+deferredTools: [branch, remember]
 denyTools: [workspace, conclude, subagent]
 ---
 

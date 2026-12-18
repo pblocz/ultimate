@@ -29,6 +29,7 @@ Each row is a rule that the workflow states without a command. Your `AGENTS.md` 
 | Triage each survivor by its status.                                     | The page that explains the statuses.                                                                                    |
 | Record the mutation run, or `Mutation: not run, no repository command`. | Whether the project has a mutation command.                                                                             |
 | Get a review before submit.                                             | Nothing, if you use the `reviewer` agent as shipped.                                                                    |
+| Check the size: split work that spans three or more modules.            | What a module is in your project, the count when it is not three, and the type of a parent that groups work.            |
 
 If your project has no mutation command, leave those rows out. The workflow then records `Mutation: not run, no repository command`. If your project has no landing checks, state which gates a branch runs before it reports success.
 

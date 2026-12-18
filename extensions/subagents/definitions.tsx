@@ -49,7 +49,7 @@ export const definitionDialog = 'subagents.definition'
 // dialog under this extension's.
 const shownKey = 'ext.subagents.definition'
 
-export const sourceLabel: Record<Source, string> = {
+const sourceLabel: Record<Source, string> = {
   builtin: 'built-in',
   user: 'user',
   project: 'project',

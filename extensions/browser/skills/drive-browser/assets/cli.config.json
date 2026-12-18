@@ -1,0 +1,15 @@
+{
+  "allowUnrestrictedFileAccess": true,
+  "browser": {
+    "browserName": "chromium",
+    "launchOptions": {
+      "channel": "chromium",
+      "chromiumSandbox": false
+    },
+    "initScript": ["/opt/ultimate/extensions/browser/skills/drive-browser/assets/driven.js"]
+  },
+  "outputDir": "/tmp/playwright-cli",
+  "timeouts": {
+    "idle": 600000
+  }
+}

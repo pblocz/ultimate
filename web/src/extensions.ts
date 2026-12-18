@@ -4,7 +4,7 @@ import { loaders as facets } from 'virtual:ultimate/web-facets'
 import type { ExtensionLoader } from './sdk/registry.ts'
 
 /** Every enabled extension's web.tsx in this bundle, imported lazily; one that did not build rejects with its error. */
-export const loaders: Record<string, ExtensionLoader> = facets
+const loaders: Record<string, ExtensionLoader> = facets
 
 /** Load the facets; each settles on its own. */
 export function loadExtensions(map: Record<string, ExtensionLoader> = loaders) {

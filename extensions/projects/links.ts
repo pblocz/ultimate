@@ -5,7 +5,7 @@ import type { RunningProject } from './refs.ts'
 export type Page = { protocol: string; hostname: string }
 
 /** Whether the page was opened on a loopback address, where another instance's loopback URL also works. */
-export const onLoopback = ({ hostname }: Page) =>
+const onLoopback = ({ hostname }: Page) =>
   /^(127\.0\.0\.1|localhost|\[::1\])$|\.localhost$/.test(hostname)
 
 /** The project's `:port`, as a row shows it. */

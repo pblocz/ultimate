@@ -350,7 +350,8 @@ export const FileUpload = definePoint<
  * (`lineage`). Each mode is one segment of the composer's mode switch, after Normal; a bare Tab in the editor
  * cycles Normal and the modes in `order`, and the editor shows the chosen mode's `placeholder`. Send gives `send` the
  * draft's text; on success the draft clears and the composer goes back to Normal. On failure the draft, the mode and
- * the error stay. Inline images never go along; uploaded files go along as their paths only with `files`.
+ * the error stay. Choosing another mode clears the error, so a stale error cannot hide the new mode's state. Inline
+ * images never go along; uploaded files go along as their paths only with `files`.
  */
 export interface ComposerMode {
   /** Stable id, starting with the extension's name. */

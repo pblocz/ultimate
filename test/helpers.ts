@@ -10,8 +10,7 @@ export { until } from './until.ts'
 import { join, resolve, sep } from 'node:path'
 import { applyImmutable } from '@earendil-works/chord/delta'
 import type { Op } from '@earendil-works/chord/delta'
-import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
-import type { ConversationId, ConversationView, Harness, Tx } from '@earendil-works/pi-durable'
+import type { ConversationId, ConversationView, Harness } from '@earendil-works/pi-durable'
 import { afterAll, inject, vi } from 'vitest'
 import { ProjectTrustStore } from '@earendil-works/pi-coding-agent'
 import { fauxProvider } from '@earendil-works/pi-ai/providers/faux'
@@ -28,18 +27,6 @@ import type { Reactor, ReactOptions } from '../server/events.ts'
 import { webFacets } from '../extensions/web/bundle.ts'
 import { discoverExtensions } from '../server/discovery.ts'
 import type { ProjectAccess } from '../server/project-setup.ts'
-import { Standing } from '../extensions/subagents/api.ts'
-
-/** A test stand-in for `SubagentsApi.coordinator`: the named role and its current standing binding. */
-export const coordinatorStub =
-  (harness: () => Pick<Harness, 'snapshot'>, name = 'ultimate') =>
-  async (ctx: typeof context, tx?: Tx) => {
-    const index = tx
-      ? await tx.doc(Standing, ROOT_CONVERSATION_ID)
-      : await harness().snapshot(Standing, ROOT_CONVERSATION_ID, ctx)
-    const id = index?.[name]
-    return { name, ...(id === undefined ? {} : { id }) }
-  }
 
 vi.mock('@earendil-works/pi-ai/providers/faux', async (importOriginal) => {
   const original = await importOriginal<typeof import('@earendil-works/pi-ai/providers/faux')>()

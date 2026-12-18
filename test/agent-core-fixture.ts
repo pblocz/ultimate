@@ -125,7 +125,6 @@ const foundation = {
     'api-files',
     'cloud',
     'commits',
-    'compaction',
     'context-usage',
     'entries',
     'exec',
@@ -144,7 +143,7 @@ const foundation = {
     'title',
   ],
 }
-export const agentCoreFiles = [
+const agentCoreFiles = [
   ...Object.entries(foundation).flatMap(([folder, files]) =>
     files.map((file) => `${folder}/${file}.ts`),
   ),

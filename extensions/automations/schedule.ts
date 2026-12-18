@@ -189,19 +189,3 @@ export function durationWords(ms: number) {
   }
   return `${Math.round(ms / 1000)}s`
 }
-
-export function describeNext(at: number, now: number): string {
-  const seconds = Math.max(0, Math.floor((at - now) / 1000))
-  const minutes = Math.floor(seconds / 60)
-  const hours = Math.floor(minutes / 60)
-  const days = Math.floor(hours / 24)
-  const relative =
-    seconds < 60
-      ? `${seconds}s`
-      : hours < 1
-        ? `${minutes}m`
-        : days < 1
-          ? `${hours}h${minutes % 60 ? ` ${minutes % 60}m` : ''}`
-          : `${days}d${hours % 24 ? ` ${hours % 24}h` : ''}`
-  return `next: ${new Date(at).toISOString().slice(0, 19)}Z, in ${relative}`
-}

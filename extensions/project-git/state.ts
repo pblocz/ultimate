@@ -50,7 +50,7 @@ async function fetchHead(cwd: string) {
 }
 
 /** Why a repository's branch cannot be compared with an upstream. */
-export type RefReason = 'detached' | 'no-upstream' | 'local-upstream'
+type RefReason = 'detached' | 'no-upstream' | 'local-upstream'
 
 /** What a repository's refs say: a branch with the upstream it tracks, or the reason there is no comparison. */
 export type Refs =
@@ -76,7 +76,7 @@ export async function readRefs(path: string): Promise<Refs> {
 }
 
 /** The chip's word for why a repository has no count. */
-export function noteOf(refs: Refs) {
+function noteOf(refs: Refs) {
   if (refs.reason === 'detached') return 'detached'
   if (refs.reason === 'no-upstream') return 'no upstream'
   if (refs.reason === 'local-upstream') return `tracks the local branch ${refs.upstream}`

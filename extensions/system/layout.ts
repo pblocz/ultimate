@@ -83,7 +83,7 @@ export type TreeRow =
   | { kind: 'fold'; parent: number; count: number; depth: number; last: true; through: boolean[] }
 
 /** Children folded behind a "+N finished" row once a parent has more than this many finished ones. */
-export const FOLD = 3
+const FOLD = 3
 
 const startOf = (lane: Lane) =>
   lane.spawn ? Date.parse(lane.spawn.at) : lane.runs[0] ? Date.parse(lane.runs[0].start) : 0
@@ -176,7 +176,7 @@ export function chain(lanes: readonly Lane[], conversation: number) {
 }
 
 /** A dotted link in pixels: its SVG path and the dot at its start. */
-export type LinkPath = { from: number; to: number; d: string; dot: [number, number] }
+type LinkPath = { from: number; to: number; d: string; dot: [number, number] }
 
 /** Where things sit on the timeline overlay: a row's vertical centre by conversation, and the overlay's width. */
 export type Frame = { y: ReadonlyMap<number, number>; width: number; since: number; now: number }
@@ -184,7 +184,7 @@ export type Frame = { y: ReadonlyMap<number, number>; width: number; since: numb
 const round = (value: number) => Math.round(value * 10) / 10
 
 /** From `(x1, y1)` down (or up) to `y2`, then across to `x2` round a soft corner; straight down when `x2` is left of it. */
-export function elbow(x1: number, y1: number, x2: number, y2: number) {
+function elbow(x1: number, y1: number, x2: number, y2: number) {
   const r = Math.min(6, Math.abs(y2 - y1) / 2, Math.max(0, x2 - x1))
   if (r <= 0) return `M${round(x1)} ${round(y1)}V${round(y2)}`
   const down = y2 > y1 ? 1 : -1

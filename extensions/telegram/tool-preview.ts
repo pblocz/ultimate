@@ -45,7 +45,7 @@ function url(value: string, length: number) {
   return `${parsed.host}/…/${kept.length ? `${kept.join('/')}/` : ''}${basename}`
 }
 
-export function abbreviatePath(value: string, length = max) {
+function abbreviatePath(value: string, length = max) {
   if (!value) return value
   if (/^https?:\/\//.test(value)) return url(value, length)
   let normalized = value.replaceAll('\\', '/')

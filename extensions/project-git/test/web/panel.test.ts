@@ -349,6 +349,7 @@ it('leaves the drawing of a merge to the lanes of the page', () => {
   })
   // A merge opens a second lane, which the last commit closes.
   expect(html.match(/data-git-commit/g)).toHaveLength(3)
+  expect(html).toContain('width:23px')
   expect(html).toContain('stroke-emerald-500')
   expect(html).toContain('stroke-sky-500')
   // The dot is a round span, not a circle of a drawing that fills its row.

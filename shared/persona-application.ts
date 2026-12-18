@@ -4,7 +4,7 @@ import type { AgentDefinition } from '../lib/agents.ts'
 import { ChannelError } from './channel-host.ts'
 import { defineApi } from './extension-api.ts'
 
-export type PersonaApplicationInput = (
+type PersonaApplicationInput = (
   | { kind: 'chat-create' | 'chat-configure' }
   | { kind: 'child-start'; adhoc: boolean }
   /** A caller starts a branch and applies its persona itself, in the forking transaction. */

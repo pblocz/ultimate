@@ -9,14 +9,20 @@ import type { ConversationId, Cursor, EntryId, Tx } from '@earendil-works/pi-dur
 import { implementAction } from '@ultimate/lib/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { ConversationsApi } from '@ultimate/ext/conversations/api.ts'
-import { isMessageEntry } from './logic.ts'
+import { isCompleteMessage, isMessageEntry, resultCalls } from './logic.ts'
 import { StartAction } from './refs.ts'
 
 export const userActions = ['start']
 const terminal = { status: 'terminal', outcome: { status: 'completed', result: null } } as const
 
-/** Generations finish after each tool round; only a settled input's answer proves that the run finished. */
-async function lastAnswer(host: ExtensionHost, source: ConversationId): Promise<EntryId> {
+/**
+ * Generations finish after each tool round; only a settled input's answer proves that the run finished. Undefined when
+ * the run has no settled answer yet, as while a question card is parked.
+ */
+async function lastAnswer(
+  host: ExtensionHost,
+  source: ConversationId,
+): Promise<EntryId | undefined> {
   let cursor: Cursor | undefined
   let answer: EntryId | undefined
   do {
@@ -35,8 +41,27 @@ async function lastAnswer(host: ExtensionHost, source: ConversationId): Promise<
         answer = input.answer
     cursor = page.next
   } while (cursor)
-  if (answer === undefined) throw new Error('This conversation has no finished turn to fork yet')
   return answer
+}
+
+/**
+ * The newest complete message entry of this conversation: a message whose tool calls each have a tool result after it.
+ * The scan runs newest first and skips entries inherited from another conversation, so a message with a pending call
+ * such as the parked question is skipped and the message before it is found.
+ */
+async function lastCompleteMessage(tx: Tx, source: ConversationId): Promise<EntryId | undefined> {
+  const results = new Set<string>()
+  let cursor: Cursor | undefined
+  do {
+    const page = await tx.scanEntries({ conversationId: source, order: 'descending' }, 100, cursor)
+    for (const entry of page.items) {
+      if (entry.conversationId !== source) continue
+      if (isCompleteMessage(entry, results)) return entry.id
+      for (const id of resultCalls(entry)) results.add(id)
+    }
+    cursor = page.next
+  } while (cursor)
+  return undefined
 }
 
 /** A tool-terminated answer (notably message to user) ends at its tool results, so the thread inherits them finished. */
@@ -103,16 +128,20 @@ export const actions = {
     const source = conversationId as ConversationId
     if ((await host.harness().snapshot(host.metadata, source, context))?.label === 'thread')
       throw new Error('A thread cannot start another thread')
-    // The mode's send names no message: it forks at the source's last finished answer.
+    // The mode's send names no message: it forks at the source's last finished answer, or at its newest complete
+    // message entry when the run has no finished answer. While a card is parked, that is the message before the card.
     const answer = message ?? (await lastAnswer(host, source))
     const summaries = host.need(ConversationsApi)
     const id = await host.harness().commit(async (tx) => {
-      const entry = await tx.entry(answer)
+      const origin = answer ?? (await lastCompleteMessage(tx, source))
+      if (origin === undefined)
+        throw new Error('This conversation has no finished turn to fork yet')
+      const entry = await tx.entry(origin)
       if (!entry || entry.conversationId !== source)
-        throw new Error(`#${answer} is not a message of #${source}`)
+        throw new Error(`#${origin} is not a message of #${source}`)
       // A thread forks at a message: a reset or an internal record has no line and no message action to lead back to it.
-      if (!isMessageEntry(entry)) throw new Error(`#${answer} is not a message of #${source}`)
-      const closing = await closingEntry(tx, source, answer)
+      if (!isMessageEntry(entry)) throw new Error(`#${origin} is not a message of #${source}`)
+      const closing = await closingEntry(tx, source, origin)
       const fork = await tx.forkConversation(source, closing, { ownership: { kind: 'ownerless' } })
       Object.assign(await tx.doc(host.metadata, fork.id), { title: 'Thread', label: 'thread' })
       // The summary pipeline renames it once it has an answer to name it by; until then it is a thread of its source.

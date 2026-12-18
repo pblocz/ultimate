@@ -82,7 +82,7 @@ async function deliver(
 }
 
 /** The `agent_message` tool: also wrapped by `memory` to add its advice while memory is enabled. */
-export function agentMessageTool(host: ExtensionHost) {
+function agentMessageTool(host: ExtensionHost) {
   return defineTool({
     name: 'agent_message',
     description:

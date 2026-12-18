@@ -3,7 +3,7 @@ import { AllProvided, Slot } from '@/sdk'
 import { SidebarLayout } from './ui.tsx'
 
 /** The default order of the sidebar's contributions, by id. */
-export const DEFAULT_LAYOUT: Readonly<Record<string, number>> = {
+const DEFAULT_LAYOUT: Readonly<Record<string, number>> = {
   'sidebar.title': 100,
   'supercoordinator.ultimate-row': 200,
   'inbox.row': 300,
@@ -18,7 +18,7 @@ export const DEFAULT_LAYOUT: Readonly<Record<string, number>> = {
 }
 
 /** The default map with each provided map applied in discovery order; a later value wins an id. */
-export function mergeLayout(
+function mergeLayout(
   maps: readonly Readonly<Record<string, number>>[],
 ): Readonly<Record<string, number>> {
   const merged: Record<string, number> = { ...DEFAULT_LAYOUT }

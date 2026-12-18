@@ -9,8 +9,8 @@ import { ProjectTrustStore } from '@earendil-works/pi-coding-agent'
 import { linkDependencies, temp } from './helpers.ts'
 
 /** The core of the server and the web shell, with the generic definitions. */
-export const ordinaryCore = ['agents', 'lib', 'server', 'shared', 'web']
-export const ordinaryFiles = [
+const ordinaryCore = ['agents', 'lib', 'server', 'shared', 'web']
+const ordinaryFiles = [
   'package.json',
   'pnpm-lock.yaml',
   'tsconfig.json',

@@ -23,7 +23,7 @@ prompt. Notes belong to [messages](../messages/README.md) through `agent_message
   retired; the stored names `lineage.note` and `lineage.finished` stay, and `messages` renders their cards with
   `lineage` disabled. `messages` keeps the two note forms: an agent note is `lineage.note` outside the message log,
   while a subagent's `reply: false` message stays a `board.message` note in the log.
-- **Compaction.** `conversations` owns the `compact` tool, the summary hook and the `lineage.woken` wake-up; the
+- **Compaction.** `conversations` owns the summary hook and the `lineage.woken` wake-up; the
   stored names `lineage.woken`, `lineage.woken-receipt` and `lineage.summary` stay. Its optional
   `conversations.compaction-brief` point ends @ultimate's summary with the project memory brief, filled by `memory`.
   With `memory` disabled there is no brief, and @ultimate wakes with the no-memory text.

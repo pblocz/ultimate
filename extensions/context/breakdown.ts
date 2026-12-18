@@ -23,10 +23,10 @@ export const systemOf = (entry: EntryRecord | undefined): SystemMessage | undefi
 }
 
 /** A reset or compaction: the model's context starts again here. */
-export const startsContext = (entry: EntryRecord) =>
+const startsContext = (entry: EntryRecord) =>
   entry.kind === 'pi.reset' || entry.kind === 'pi.compaction'
 
-export const toolTokens = (tool: { name: string; description: string; parameters: unknown }) =>
+const toolTokens = (tool: { name: string; description: string; parameters: unknown }) =>
   estimateTextTokens(
     JSON.stringify({ name: tool.name, description: tool.description, parameters: tool.parameters }),
   )

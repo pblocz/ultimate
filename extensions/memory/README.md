@@ -58,8 +58,6 @@ Record durable decisions, facts, and lessons with `remember`, not with an `agent
 
 On the first input in a project, record its purpose, commands, architecture, and current state as one `project-overview` memory while the memory extension is enabled. Keep the user's instructions verbatim. Split long instructions across numbered memories if necessary. Record relevant user preferences separately. Write one batch. If a batch is refused, correct it before you retry.
 
-When `compact` is offered and the context is large or a phase ends, request compaction with any details to preserve. Then end the turn.
-
 The **Memory** surface (`MEMORY_SURFACE` in `ui.tsx`, id `memory`, opened from the `memory.button` of the title row while `memory` is
 enabled) shows the project memory grouped into Decisions, Facts and Lessons, newest first, with a filter, the count, and
 the `memory.header` point (formerly `lineage.memory-header`; no extension in this repository fills it). A row expands

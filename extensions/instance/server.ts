@@ -648,8 +648,8 @@ export default function instanceExtension(
           ? `every agent on ${model} (the \`instance.model\` setting)`
           : 'the configured models (`instance.model` is null)'
         return ownSource
-          ? `Before restarting after core changes, start a second instance, check its API and UI using browser/screenshot, then stop it. An instance runs ${runs} and spends tokens; drive it with real prompts. Instances are temporary and process-local.`
-          : `To check changes to this project's .ultimate/ extensions, agents or settings, start a second instance: it runs this Ultimate with your workspace as its project. Look at it with browser/screenshot, then stop it. It runs ${runs} and spends tokens. It does not run the project's own app.`
+          ? `Before restarting after core changes, start a second instance, check its API and UI with the drive-browser skill, then stop it. An instance runs ${runs} and spends tokens; drive it with real prompts. Instances are temporary and process-local.`
+          : `To check changes to this project's .ultimate/ extensions, agents or settings, start a second instance: it runs this Ultimate with your workspace as its project. Look at it with the drive-browser skill, then stop it. It runs ${runs} and spends tokens. It does not run the project's own app.`
       }),
     ],
     tools: [

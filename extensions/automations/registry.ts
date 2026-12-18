@@ -91,7 +91,7 @@ export function missingKind(
 }
 
 /** The events the enabled extensions declare, as a selector offers them. */
-export function declaredEvents(host: Pick<ExtensionHost, 'extensions'>) {
+function declaredEvents(host: Pick<ExtensionHost, 'extensions'>) {
   return host
     .extensions()
     .filter((extension) => extension.enabled)

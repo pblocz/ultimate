@@ -140,13 +140,14 @@ async function messageTool(server: Server, conversation: ConversationId, callId:
   }
 }
 
-it('offers agent_message with wake on messages, compact on conversations, and no note, notify or compact on lineage', async () => {
+it('offers agent_message with wake on messages, and no compact tool on conversations, and no note, notify or compact on lineage', async () => {
   const { server } = await launch()
   const snapshot = server.host.registry.snapshot()
   const names = (extension: string) =>
     snapshot.extension(extension)?.tools?.map((tool) => tool.name) ?? []
+  expect(snapshot.extension('conversations')).toBeDefined()
   expect(names('messages')).toContain('agent_message')
-  expect(names('conversations')).toContain('compact')
+  expect(names('conversations')).not.toContain('compact')
   expect(names('lineage')).not.toContain('note')
   expect(names('lineage')).not.toContain('notify')
   expect(names('lineage')).not.toContain('compact')
@@ -156,7 +157,7 @@ it('offers agent_message with wake on messages, compact on conversations, and no
   const message = offered.find((tool) => tool.name === 'agent_message')
   expect(message).toBeDefined()
   expect(JSON.stringify(message!.parameters)).toContain('wake')
-  expect(offered.map((tool) => tool.name)).toContain('compact')
+  expect(offered.map((tool) => tool.name)).not.toContain('compact')
   expect(offered.map((tool) => tool.name)).not.toContain('note')
   expect(offered.map((tool) => tool.name)).not.toContain('notify')
 })

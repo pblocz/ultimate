@@ -122,19 +122,19 @@ export const landerPresence = (
         : 'idle'
 
 /** Its second-line word and colour: green `landing` while a submission lands, else its state word as the state says. */
-export const landerWord = (landing: boolean, state: ConversationState) =>
+const landerWord = (landing: boolean, state: ConversationState) =>
   landing
     ? { word: 'landing', tone: 'text-success' }
     : { word: stateWord(state), tone: stateTone[state] }
 
 /** How many submissions wait in the lander conversation `id`'s queue. */
-export function queueOf(index: ReturnType<typeof useWorkspaceIndex>, id: number) {
+function queueOf(index: ReturnType<typeof useWorkspaceIndex>, id: number) {
   const source = sourceOf(index, id)
   return index.queue.filter((item) => item.source === source && item.state === 'queued').length
 }
 
 /** When the lander conversation `id` last landed, from the outcomes the index keeps. */
-export function lastLandedAt(index: ReturnType<typeof useWorkspaceIndex>, id: number) {
+function lastLandedAt(index: ReturnType<typeof useWorkspaceIndex>, id: number) {
   return Object.values(index.results)
     .findLast((result) => result.lander === id && result.sha)
     ?.steps.at(-1)?.at

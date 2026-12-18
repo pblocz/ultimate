@@ -7,6 +7,8 @@ description: >
   Refinement writes no code. It records decisions and review results in task notes as they are settled.
   It can land the documentation of a lasting decision from its own branch.
   It records the final plan, criteria and status only after the user clicks approve.
+  Also use it when a refinement finds work too big for one task: it splits the work into an epic with
+  child tasks, and each child gets its own refinement later.
   Do not use to capture a new idea (use `ledger`), to implement a task (use `coding-execution`), to
   review code (use `coding-review`), or to close a task.
 ---
@@ -33,6 +35,32 @@ The method comes from the `brainstorming` skill of obra/superpowers. When you un
 
 Write the context of each step (the explainer, the playback, the approaches, a correction) as your message in the conversation. Then, in the same turn, ask with `ask_user`. The card text holds a short summary of that context and the question. Do not use `report_user` before an ask: it ends your turn, and the ask does not go out.
 
+## Levels of work and the size check
+
+A refinement is also a planning step. It decides whether the work is one task or an epic, because one agent builds and lands one task in one branch, and a change that grows past that gives more to review, more ways for the checks to fail, and a lower chance that the agent finishes it.
+
+**Levels.** The ledger holds three levels:
+
+- A **milestone** is a theme. It groups tasks and gives them no order.
+- An **epic** is one outcome that needs more than one branch. It has no branch of its own. It groups its child tasks, and the dependencies between the children give their order. It has no acceptance criteria: its children carry them. It uses the type that the project instructions name for a parent that groups work, such as `epic`.
+- A **task** is one outcome that one implementation branch builds and lands.
+
+Each other type of the ledger, such as `bug` or `docs`, gives the kind of a task, not its level.
+
+**Signals.** A **module** is a part of the code with its own owner and boundary, such as a package, a service or an extension folder. The project instructions can say what a module is, and can set another count. Two signals start the size check:
+
+- The work spans three or more modules. More modules give more to review and more ways for the checks to fail.
+- The work holds parts with clearly different concerns.
+
+Judge the cut as well as the count. A mechanical change across many modules, such as a rename, stays one task.
+
+**A valid cut.** A signal starts your own check, not a question. Look for a valid cut: each child can land and work alone, or the parts have clearly different concerns. A cut that leaves the system broken between two children is not valid. When an open question blocks the cut, the first child is a spike: a task whose outcome is the answer.
+
+- If you find no valid cut, refine one task. State under **Choices I made** which signal showed and why the work stays one task.
+- If you find a valid cut, ask the split as its own question, with the proposed children: each one with a title and a one-line outcome, in their order. When the user agrees, follow `references/epics.md`.
+
+**When to check.** Run the check after the first reading (Step 1), each time the discussion grows the scope (Step 3), and after the review (Step 6). Ask the split at the point where the valid cut shows. Do not ask about size or a split without a valid cut: a routine size question is not specific, and the user answers it with no change. In the refinement of a child, a new valid cut makes sibling children under the same epic, not an epic inside an epic.
+
 ## Workflow
 
 ### 1. Look before you ask
@@ -43,6 +71,7 @@ Write the context of each step (the explainer, the playback, the approaches, a c
 4. Read the code, the design documents, the docs, the testing document and the tests that the idea touches, until you can explain how the parts work today, why they are designed that way, and what the change touches. The project instructions name the design documents, and the page among them that names the project's patterns and decision guides. Pick each mechanism of the design from that page, and name the pattern in the draft.
 5. Find the existing behavior that the change can reuse.
 6. Run the relationship check in `references/relationships.md`.
+7. Run the size check in "Levels of work and the size check".
 
 If the task already holds a plan or criteria, refine it as an update: its decisions stay closed, and the update removes the detail that the examples leave out.
 
@@ -71,7 +100,7 @@ Repeat until the outcome, the scope, the approach and the behavior that the user
 4. When one part is settled, play it back in 100 to 200 words. Mark what the user said as theirs, and what you filled in as your choice, with its reason.
 5. A choice that the user corrects becomes a decision of the user. Append the note before you move to the next question. This also applies to the first answer in Step 2.
 
-When the discussion finds work that does not fit the scope of this task, such as a change in another module or a problem next to this one, propose it as a follow-up task in its own question. Give its title and one line on what it does. Do not grow this task quietly.
+When an answer grows the scope, run the size check again. When the discussion finds work that does not fit the scope of this task, such as a change in another module or a problem next to this one, propose it as a follow-up task in its own question. Give its title and one line on what it does. Do not grow this task quietly.
 
 ### 4. Lay out the approaches
 
@@ -79,7 +108,7 @@ When more than one way to build the work makes sense, give two or three ways in 
 
 ### 5. Write the draft
 
-Read `references/examples.md`, then copy `assets/ready-task.md`. The user must read Problem, Approach and Scope in two minutes.
+Read `references/examples.md`, then copy `assets/ready-task.md`. The user must read Problem, Approach and Scope in two minutes. For an epic, `references/epics.md` replaces Steps 5 to 8.
 
 For each line, ask: would the user notice if the implementer chose otherwise? If yes, the line belongs in the task. If no, leave it to the implementer, who reads the code.
 
@@ -111,7 +140,7 @@ Otherwise, start the `refinement-review` subagent with `isolate: 'none'`, the dr
 - **minor:** a sensible implementer can settle it without a change to what the user gets. Settle it, and add it to **Choices I made**.
 - **the user:** only the user can answer it, and the answer changes what gets built. Ask each one on its own, the most important first.
 
-A finding that adds scope, or that conflicts with a design document, is a question for the user, not a minor point. Remove each detail that the review reports as too much, unless the user decided it. Do not run the review again unless the scope changed. If the `subagent` tool is not available, read the draft with the instructions in the `refinement-review` agent file of the installed application yourself. Ask the same three questions about each check. Say that the review was not independent.
+A finding that adds scope, or that conflicts with a design document, is a question for the user, not a minor point. When the user agrees to added scope, run the size check again. Remove each detail that the review reports as too much, unless the user decided it. Do not run the review again unless the scope changed. If the `subagent` tool is not available, read the draft with the instructions in the `refinement-review` agent file of the installed application yourself. Ask the same three questions about each check. Say that the review was not independent.
 
 Before approval, prepare a **Refinement review** report. Work through every finding, including findings about excess detail. For each one, name the concern and record one result:
 
@@ -127,16 +156,21 @@ Then do the documentation check. List each lasting decision of rule 9 in the dra
 
 ### 7. Ask for the approval
 
-Show the whole draft from the template, with its visuals and the **Refinement review** report, as your message. Then ask one `ask_user`: "Approve ULT-n as ready to implement?", with four options:
+1. Save the full, unapproved draft in the task's Notes as `references/ledger-write.md` says. Make it available before the user sees the summary or card. If the draft note is absent after a failed write, withhold both.
+2. Post a summary in the conversation so the user can check the proposal without first opening the draft. Give the full problem, who it affects, why it matters, and the intended result. Explain how the approach reaches that result. State the important decisions, the file areas, and the limits of the work. Keep the full criteria and review findings in Notes.
+   - **Ownership and dependencies:** Say which layer owns the behavior and which work stays there. If behavior moves, name the old and new owners. If nothing moves, say so. Name the direction and reason for each new dependency between modules, or say there is none.
+   - **Tests:** Name what the fast tests prove. For each end-to-end test, state what it proves that a fast test cannot and what fast tests cover the same logic. If no end-to-end test is planned, say so. Distinguish tests from other checks.
+   - **Visuals:** Follow `references/visuals.md`. Put a useful diagram or mock next to the part of the summary it explains. If an image cannot appear inline, name it there and use the existing image delivery or link. Link to longer material when it helps the user check the problem or approach.
+3. Immediately after the summary, send one short `ask_user` card: "Approve ULT-n as ready to implement?" Name the task ID and title, the intended result, and the exact draft label in Notes. Give the context needed to answer the card on its own. Explain the four options:
 
 - **Approve:** records the plan, criteria and review report, and moves the task to `To implement`. Start a separate implementation branch later.
 - **Approve and implement here:** records the plan, criteria and review report, moves the task straight to `In progress`, and makes this branch the implementation branch of the task. Continue with the coding workflow in this branch.
 - **Approve and request implementation:** records the plan, criteria and review report, and moves the task to `To implement`. Starts an implementation branch for the task when this branch can, and asks this branch's starter to start it when this branch cannot.
 - **Change:** the user gives the lines to change.
 
-The card text holds a short summary: the outcome, the size, the decisions, the follow-up tasks, and each dependency or milestone change. Say what each option does.
+Put the size, any follow-up tasks, and each change to dependencies or the milestone in the summary. Keep the card focused on the decision and the draft it covers.
 
-If the user picks change, revise the draft with the user's words and mark the changed lines. Check the final criteria again and update the report before you ask again. After you settle the scope questions, ask for approval of the whole draft, not each line. The user can change any line on the approval card.
+If the user picks **Change**, revise the draft with the user's words and mark the changed lines. Check the final criteria again and update the review report. Repeat this step with a new draft label before you ask again. Ask for approval of the whole draft, not each line.
 
 If no user can answer, stop before the approval. Report the draft and the open questions, each with your recommendation.
 
@@ -157,8 +191,10 @@ Report the task ID, the number of criteria, the files the work may change, the n
 | `references/relationships.md` | The check of dependencies, dependents, overlaps and the milestone | Step 1, every refinement |
 | `references/visuals.md` | When to show a visual, which form, and where it goes | The first time rule 6 applies |
 | `references/examples.md` | Three approved tasks at the right level of detail, with notes | Step 5, before each draft |
-| `references/ledger-write.md` | Notes during refinement, the final edit after approval, follow-up tasks, and lasting decisions | Before the first note, when rule 9 applies, and again in Step 8 |
+| `references/ledger-write.md` | Progress notes, approval drafts, the final edit, follow-up tasks, and lasting decisions | Before the first note, when rule 9 applies, and in Steps 7 and 8 |
+| `references/epics.md` | The epic plan, its approval, the ledger write of an epic and its children, and how the work continues | When the user agrees to a split |
 | `assets/ready-task.md` | The template of a ready task | Step 5 |
+| `assets/epic-plan.md` | The template of an epic plan | When the user agrees to a split |
 
 ## Error handling
 

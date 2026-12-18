@@ -2,9 +2,12 @@ import { expect, it } from 'vitest'
 import type { EntryRecord } from '@earendil-works/pi-durable'
 import type { ConversationSummary } from '@ultimate/shared/protocol.ts'
 import {
+  isCompleteMessage,
   isMessageEntry,
   isThread,
   lineText,
+  messageCalls,
+  resultCalls,
   rowWindow,
   showsEnd,
   threadsByMessage,
@@ -57,6 +60,10 @@ const thread = (id: number, at: number, extra: Partial<Thread> = {}): Thread => 
   closed: false,
   ...extra,
 })
+const userEntry = (kind = 'pi.user', content = 'hi'): EntryRecord =>
+  ({ id: 1, conversationId: 1, kind, model: [{ role: 'user', content }] }) as unknown as EntryRecord
+const bare = (kind: string): EntryRecord =>
+  ({ id: 1, conversationId: 1, kind }) as unknown as EntryRecord
 
 it('recognises a thread as a labelled fork, not as a label alone', () => {
   expect(isThread(fork(82, 3, 40))).toBe(true)
@@ -163,6 +170,35 @@ it('reads only the three message kinds as a message', () => {
     expect(isMessageEntry({ kind })).toBe(true)
   for (const kind of ['pi.tool-result', 'pi.system', 'lineage.branched'])
     expect(isMessageEntry({ kind })).toBe(false)
+})
+
+it('reads the tool calls a message makes and the tool results an entry closes', () => {
+  const assistant = entry(1, 'pi.assistant', [
+    { type: 'toolCall', id: 'call-1', arguments: {} },
+    { type: 'text', text: 'now' },
+  ])
+  expect(messageCalls(assistant)).toEqual(['call-1'])
+  expect(messageCalls(entry(2, 'pi.assistant', [{ type: 'text', text: 'hi' }]))).toEqual([])
+  expect(messageCalls(userEntry())).toEqual([])
+  expect(messageCalls(bare('pi.assistant'))).toEqual([])
+
+  expect(resultCalls(result(3, 'call-1'))).toEqual(['call-1'])
+  expect(resultCalls(assistant)).toEqual([])
+  expect(resultCalls(userEntry())).toEqual([])
+  expect(resultCalls(bare('pi.tool-result'))).toEqual([])
+})
+
+it('keeps a message incomplete until every tool call it makes has a result after it', () => {
+  const twoCalls = entry(4, 'pi.assistant', [
+    { type: 'toolCall', id: 'a', arguments: {} },
+    { type: 'toolCall', id: 'b', arguments: {} },
+  ])
+  expect(isCompleteMessage(twoCalls, new Set(['a']))).toBe(false)
+  expect(isCompleteMessage(twoCalls, new Set(['a', 'b']))).toBe(true)
+  // A message with no calls is complete at once, and an entry that is not a message is never complete.
+  expect(isCompleteMessage(userEntry(), new Set())).toBe(true)
+  expect(isCompleteMessage(bare('board.message'), new Set())).toBe(true)
+  expect(isCompleteMessage(result(5, 'a'), new Set(['a']))).toBe(false)
 })
 
 it('keeps the line under a message to its last row in a compact transcript', () => {

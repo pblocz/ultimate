@@ -5,7 +5,7 @@
 // event bytes, streams opened and JS heap; then medians per round. --profile writes a CDP CPU profile of every switch.
 import { writeFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
-import { browserBinary } from '../../../extensions/browser/server.ts'
+import { browserBinary } from '../../../test/chromium.ts'
 
 const args = process.argv.slice(2)
 const [base, start, list] = args

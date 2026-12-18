@@ -1,4 +1,4 @@
-// `window.ultimate` on pages the browser tool drives: send input, set up state through the page's SDK `api` and wait on
+// `window.ultimate` on pages an agent drives: send input, set up state through the page's SDK `api` and wait on
 // Ultimate's state instead of on time.
 import type { EventRecord } from '../../../shared/events.ts'
 import { CORE_EVENTS, EVENT_FEED } from '../../../shared/events.ts'

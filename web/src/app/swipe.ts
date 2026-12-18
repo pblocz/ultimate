@@ -76,7 +76,7 @@ export function decideUp({
 }
 
 /** The direction a Views swipe opens in: rightwards on content with no left drawer, or upwards from the bottom row. */
-export type ViewsDirection = 'right' | 'up'
+type ViewsDirection = 'right' | 'up'
 
 /** Where a touch starts a Views swipe and what blocks it. */
 export interface ViewsPlace {
@@ -98,7 +98,7 @@ export interface TouchPoint {
 }
 
 /** Which direction a touch in `place` may open Views in, or undefined when it may not. */
-export function viewsStart(place: ViewsPlace): ViewsDirection | undefined {
+function viewsStart(place: ViewsPlace): ViewsDirection | undefined {
   if (place.blocked || place.drawer) return undefined
   if (place.on === 'row') return 'up'
   return place.on === 'content' && !place.leftDrawer ? 'right' : undefined

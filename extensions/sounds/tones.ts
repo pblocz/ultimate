@@ -7,7 +7,7 @@ let volume = 1
 let loaded: Promise<typeof import('./engine.ts')> | undefined
 
 /** The Tone.js engine, loaded on first sound: loading it opens an AudioContext. */
-export const engine = () =>
+const engine = () =>
   (loaded ??= import('./engine.ts').then((tone) => {
     tone.setVolume(volume)
     return tone

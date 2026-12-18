@@ -50,7 +50,7 @@ export type Server = {
   close(): Promise<void>
 }
 
-export const servers: Server[] = []
+const servers: Server[] = []
 afterAll(async () => {
   for (const server of servers.splice(0)) await server.close()
 })

@@ -72,7 +72,7 @@ const FIRST = 5
  * without opening the conversation. Each lander keys its own fold and `+N more` state, so two landers fold apart. A
  * lander that landed nothing yet has no toggle and no list.
  */
-export function Landed({
+function Landed({
   lander,
   landings,
   now,

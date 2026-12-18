@@ -76,7 +76,7 @@ const safeReasons = new Set([
 ])
 
 /** An input over a size or count limit: still `invalid_input` for a channel, a 413 for the web. */
-export class InputLimitError extends ChannelError {
+class InputLimitError extends ChannelError {
   constructor(message: string) {
     super('invalid_input', message)
     // The web answers it with 413; its name tells it apart in the web extension's copy of this module.
