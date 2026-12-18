@@ -4,7 +4,7 @@ title: Discover extensions in subfolders
 status: To refine
 assignee: []
 created_date: '2026-12-17T23:10:26Z'
-updated_date: '2026-12-17T23:46:53Z'
+updated_date: '2026-12-18T00:23:09Z'
 labels:
   - extension
 dependencies: []
@@ -46,4 +46,8 @@ Refinement in progress, #287886.
 Decision (the user's choice, option a): A folder in an `extensions/` folder that holds an extension file (`server.ts`, `web.tsx`, `api.ts`, `refs.ts`, `ui.tsx`, `skills/` or `agents/`) is an extension. A folder with none of them is a group folder, and discovery reads its direct children as extensions. No marker file or setting is needed.
 
 Rejected: a marker file in each group folder, because every group would need an extra file; rejected: a settings list of group folders, because the folder tree would no longer show the groups.
+
+Refinement in progress, #287886.
+
+Prior-art survey (user asked to check online): Pi discovers one level deep (a subdirectory needs index.ts or package.json pi.extensions; complex packages use the manifest). Vite lists plugins in vite.config and has no folder discovery; Nuxt (on Vite) scans app/plugins one level with index files. Homebrew finds formulae at any depth under Formula/, builds one base-name-to-path map, keeps the file base name as the name, and ignores later duplicates. Bazel marks a package by a BUILD or BUILD.bazel file; the package name is the directory path. pnpm, npm and Cargo workspaces list glob patterns in a root manifest and take the package name from the package manifest. Obsidian plugins sit one level deep with the folder name equal to the manifest id.
 <!-- SECTION:NOTES:END -->
