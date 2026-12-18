@@ -1,0 +1,42 @@
+---
+id: ULT-161
+title: Make a refinement approval quick to check at a glance
+status: To refine
+assignee: []
+created_date: '2026-12-18T01:48:17Z'
+labels:
+  - ledger
+  - skills
+milestone: m-0
+dependencies: []
+type: enhancement
+ordinal: 195000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+The user's words: "I have noticed that the refinement now is super verbose when you need to review it, which I mean might be fine for the task itself since we want all the details but it makes it super hard to check like what's happening, is all correct, are all decisions correct? In the end there is just a couple of points that I want to check and is is the problem statement correct, is the approach that we that has been decided correct, which decisions have been made and which files and tests are going to be made for this. I mean common problems have been over applying end-to-end tests when fast tests should be prioritized for a lot of these tests or deciding to move things into a different layer when it should be or have a coupling that shouldn't be there. So all these things are things that I normally want to check, but yeah. I could do with just a small check at like a small TLDR or a small check."
+
+## Problem
+
+The approval message of a refinement shows the whole draft and the Refinement review report. The user cannot quickly check the problem statement, the approach, the decisions, the files and the tests. The user also wants to see at a glance the common problems: an e2e test where a fast test can prove the criterion, a behavior moved into a different layer, and a coupling that should not exist.
+
+## Investigation
+
+- Step 7 of the `refine-task` skill tells the branch to show the whole draft from the template, with its visuals and the Refinement review report, before the approval card.
+- The approval message for ULT-155 (Discover extensions in subfolders), conversation #287886, had 15,028 characters: 12 acceptance criteria with their checks, 3 decisions, 5 lines in Choices I made, 8 file entries, and 11 findings in the review report.
+- Earlier approval messages, from ULT-17, ULT-95.3 and ULT-95.16, had 4,000 to 10,500 characters.
+- The `refine-task` template says the user reads Problem, Approach and Scope in two minutes. The detailed check of each criterion stays in the task for the implementer.
+- The `refinement-review` agent checks that a check is the smallest boundary that can prove the criterion: an e2e test is acceptable only next to a fast test of the same logic, with a reason. The agent does not report a layer move or a new dependency edge between modules as its own finding.
+
+Source conversation: #296055.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 Checks pass
+- [ ] #2 Docs updated
+- [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
+<!-- DOD:END -->
