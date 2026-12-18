@@ -4,7 +4,7 @@ title: Add a Genie bridge extension for Pi in Ultimate, with isolation levels
 status: In progress
 assignee: []
 created_date: '2026-12-18T00:52:31Z'
-updated_date: '2026-12-18T17:23:02Z'
+updated_date: '2026-12-18T17:24:01Z'
 labels: []
 dependencies: []
 references:
@@ -375,3 +375,39 @@ Review follow-up, #17140, range d3fd696..47d4cc7: APPROVED. The environment P3 i
 Decisions: card 141 question 1 (full environment at augmented and agent), card 141 question 2 (container settings unchanged, out of scope).
 Review follow-up, #17140, range 47d4cc7..a52db6f: APPROVED, no new findings. Whole range reviewed: 97b271e..a52db6f, APPROVED, no open finding.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-18T17:24:01Z
+
+---
+
+Landing audit #17578 checked a52db6f: blocked.
+- Criterion 1: met. launch.test.ts '<level> launch' asserts the launch arguments, private GENIE_HOME and written config.toml for each level; 51 tests passed at d3fd696 and again after 47d4cc7 changed the environment test.
+- Criterion 2: met. levels.test.ts proxy test and launch.test.ts proxy launch test (no skills link) passed, per the task notes.
+- Criterion 3: met. levels.test.ts assisted tests, including the MCP server start, passed.
+- Criterion 4: met. levels.test.ts augmented test passed.
+- Criterion 5: met. levels.test.ts agent test passed.
+- Criterion 6: met. levels.test.ts effort tests and the package.test.ts thinking-level test (d3fd696) passed.
+- Criterion 7: met. levels.test.ts proxy and assisted item-audit tests passed.
+- Criterion 8: met. levels.test.ts augmented and agent test with Genie's own tools passed.
+- Criterion 9: met. levels.test.ts elicitation tests and launch.test.ts request_user_input setting passed.
+- Criterion 10: met. levels.test.ts two-conversation tests passed.
+- Criterion 11: met. server.test.ts folder test passed.
+- Criterion 12: met. package.test.ts session-folder test passed.
+- Criterion 13: met. server.test.ts reload test and package.test.ts model-list test passed.
+- Criterion 14: met. server.test.ts genie-not-found notice test passed.
+- Criterion 15: met. The notes record the pi --list-models run (four models) and a pi-genie/augmented bash run that answered pi-genie-live-ok.
+- Criterion 16: met. Conversation #44 and the Genie session file are recorded; the user's decision on card 136 accepts exec, wait and multi_tool_use.parallel.
+- Criterion 17: met. Conversation #77 and the Genie session file show genie_ask and genie_poll_response calls with no error.
+- Criterion 18: met. Conversation #105 and the session file show Pi's bash as a top-level call and Genie's exec_command.
+- Criterion 19: met. Subagent #168 on pi-genie/agent with a worktree returned 148 and wrote the file; the session file cwd is the worktree.
+- Criterion 20: met. GET /api/models gave contextWindow 828400 for all four models, equal to model_context_window in the session files.
+- Criterion 21: met. I read the README at the tip; it has each required item.
+- Criterion 22: met. I read docs/skills-and-extensions.md; the User line says pi-genie-bridge works only on a local run.
+- Criterion 23: unmet. The Review sections cover 97b271e..a52db6f with each P2 and P3 finding settled, but the notes do not state that be5ab8b was reviewed. The first follow-up says it was not, and the last round gives no explicit finding for it. The record needs a line that names be5ab8b.
+
+---
+<!-- COMMENTS:END -->
