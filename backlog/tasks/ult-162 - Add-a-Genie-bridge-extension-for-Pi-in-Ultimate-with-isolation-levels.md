@@ -4,6 +4,7 @@ title: Add a Genie bridge extension for Pi in Ultimate, with isolation levels
 status: To refine
 assignee: []
 created_date: '2026-12-18T00:52:31Z'
+updated_date: '2026-12-18T10:47:31Z'
 labels: []
 dependencies: []
 references:
@@ -117,4 +118,6 @@ Points for refinement
 - Genie sub-agents: allow them or turn them off.
 - Genie's instructions add about 22,000 characters before Pi's prompt.
 - Open Genie issues: [#6](https://github.com/databricks/genie-code-cli/issues/6) (`apply_patch` rejects several hunks for one file), [#8](https://github.com/databricks/genie-code-cli/issues/8) (`genie exec resume` option order).
+
+Refinement in progress, #15107: the user chose that this task builds all four levels (`proxy`, `assisted`, `augmented`, `agent`), 2026-12-18. The user saw these facts first: `proxy` gives about the same as the `ug pi` models; `proxy` and `assisted` use Genie only as a model channel, which Omnigent PR #6109 says the Genie team asks clients not to do; each level adds its own config, process and tests. Rejected: only `augmented` and `agent`; `augmented`, `agent` and `assisted`.
 <!-- SECTION:NOTES:END -->
