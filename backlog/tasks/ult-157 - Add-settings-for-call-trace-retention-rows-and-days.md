@@ -4,7 +4,7 @@ title: Add settings for call trace retention rows and days
 status: In progress
 assignee: []
 created_date: '2026-12-17T23:41:10Z'
-updated_date: '2026-12-18T00:10:59Z'
+updated_date: '2026-12-18T00:12:07Z'
 labels:
   - settings
   - trace
@@ -156,3 +156,24 @@ Review follow-up, #292245, range 6f3d3c248bac659a21e3f688f32e5f9547602018..8b9d9
 - Earlier P2 fixed; P3 split test fixed; P3 duplicate notice fixed. No new findings. Whole covered range f5be270792f9f95728c7814fb5416cdd91c3f093..8b9d920e3bbfdd4b269452e4ed98e4ad458d52be.
 Decisions: none
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-18T00:12:07Z
+
+---
+
+Landing audit #292542 checked 8b9d920: passed.
+- Criterion 1: met. `applies traceRetention days and rows from the user settings to the harness trace` writes the user settings file, creates the harness, records a 3-day-old row and a recent row, reopens and gets ['recent']; then with { rows: 2 } and four rows it gets ['three', 'four']. Commit 8b9d920e3 records the failing run on base f5be27079 and the passing run of 26 tests.
+- Criterion 2: met. `reads traceRetention when the harness is prepared, so a later change waits for the next start` writes { rows: 2 }, prepares the harness, rewrites the file to { rows: 100 }, records four rows and gets ['three', 'four'] after reopen. The commit message records the base failing run and the passing run.
+- Criterion 3: met. `applies a valid traceRetention in the trusted project settings over the user settings` uses user { rows: 5 } and a trusted project { rows: 2 }; four rows become ['three', 'four']. The commit message records the base failing run and the passing run.
+- Criterion 4: met. `keeps the default traceRetention value for a missing setting or field` reads {} and { traceRetention: {} } as { rows: 200_000, days: 7 }, { rows: 2 } as { rows: 2, days: 7 }, and { days: 2 } as { rows: 200_000, days: 2 }. Commit 8b9d920e3 records the passing run of 26 tests.
+- Criterion 5: met. `rejects an invalid traceRetention in the project layer with one notice and applies the user value` reports one notice 'Invalid traceRetention {"rows":0} in project settings: rows must be a positive safe integer; ignoring it' and keeps three rows from four; `rejects an invalid traceRetention in the user layer with one notice and keeps the default limits` reports one notice for 'many' and keeps the 7-day default. Commit 8b9d920e3 records the passing run.
+- Criterion 6: met. `keeps the default 7-day limit when callTrace gets no retention argument` calls `callTrace(file)` with no retention argument, drops the 8-day-old row and keeps the recent row. Commit 8b9d920e3 records that it passed on base f5be27079 with `-t "default 7-day"` (1 test) and in the passing run.
+- Criterion 7: met. The diff of `docs/settings.md` holds the `traceRetention` paragraph and JSON example with fields, defaults 200,000 rows and 7 days, user and trusted project layers, whole-object replacement, the one-notice validation and the next-start read. The diff of `docs/extensions/introspection.md` states the default limits and names `traceRetention`.
+- Criterion 8: met. Review, #292245, range f5be27079..6f3d3c248 raises one P2 and two P3 findings; Review follow-up, #292245, range 6f3d3c248..8b9d920e3 is APPROVED. The ranges end at the submitted tip 8b9d920e3, and the P2 finding has the result 'fixed in 8b9d920e3'.
+
+---
+<!-- COMMENTS:END -->
