@@ -1,10 +1,10 @@
 ---
 id: ULT-160
 title: Define the levels of work items and use them in refinement
-status: To refine
+status: In progress
 assignee: []
 created_date: '2026-12-18T01:35:46Z'
-updated_date: '2026-12-18T13:08:32Z'
+updated_date: '2026-12-18T13:08:39Z'
 labels:
   - ledger
   - skills
