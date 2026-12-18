@@ -4,7 +4,7 @@ title: Make a refinement approval quick to check at a glance
 status: To refine
 assignee: []
 created_date: '2026-12-18T01:48:17Z'
-updated_date: '2026-12-18T12:03:28Z'
+updated_date: '2026-12-18T12:04:28Z'
 labels:
   - ledger
   - skills
@@ -162,4 +162,10 @@ User direction after approval question 2917: Read `skill-creator` and reconsider
 Source check: The earlier investigation in #17425, entry 18058, applied Andrej Karpathy's post on diagrams and other explainers to task review. ULT-83 “Restructure the refine-task skill: scope first, ask only what changes the build” records the user's decision to keep each useful visual beside what it explains. `references/visuals.md` already guides the choice of a diagram, mock, or other visual. Reuse that rule in the summary: show the key visual beside the relevant text when it helps the user review. Link to longer supporting material when it helps. Keep the full draft and visual references in Notes. No new visual format, board control, or file area.
 
 Skill-creator review: Keep the order of the draft write, summary, and card explicit. Leave the choice of the right visual and the length of the summary flexible. Reuse the visual and ledger references instead of copying their rules into the skill. Add a small paired evaluation of the revised and current texts on realistic inputs during implementation. This checks actual model responses separately from direct inspection of the instructions. No test helper, script, trigger change, or runtime code is needed.
+
+Refinement in progress, #296970
+
+Follow-up refinement review #299346 found no unresolved issue. Visual check: inspect the new summary step, not the existing discussion rule. Use an inline diagram when suitable. For an image that the summary cannot show inline, name it next to the explanation and use the existing image delivery or link. The card text remains short. No change to the visual guide.
+
+Evidence check: the read-only comparison can show what the model writes and the order it states. It cannot prove that the branch actually saved a note. Check the save requirement in the instructions. The paired sample is additional verification from `skill-creator`, not a deterministic test or a new landing requirement. It replaces the earlier idea of several approval rehearsals and requires no committed fixture.
 <!-- SECTION:NOTES:END -->
