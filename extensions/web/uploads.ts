@@ -38,8 +38,24 @@ export function createUploads(options: {
     () => undefined,
   )
   let closed: Promise<void> | undefined
+  let retryTimer: ReturnType<typeof setTimeout> | undefined
   async function deleteFile(file: string) {
     await rm(file, { force: true })
+  }
+  function scheduleOrphanRetry() {
+    if (retryTimer !== undefined) return
+    retryTimer = setTimeout(() => {
+      retryTimer = undefined
+      for (const file of orphans) {
+        try {
+          rmSync(file, { force: true })
+          orphans.delete(file)
+        } catch {
+          // Keep the path for the next retry; closing removes the folder.
+        }
+      }
+      if (orphans.size > 0) scheduleOrphanRetry()
+    }, 1_000)
   }
   async function flushOrphans() {
     for (const file of orphans) {
@@ -61,6 +77,7 @@ export function createUploads(options: {
     } catch (error) {
       console.error('Removing staged image upload failed:', error)
       orphans.add(entry.file)
+      scheduleOrphanRetry()
     }
   }
   function operate<T>(work: () => Promise<T>): Promise<T> {
@@ -94,6 +111,7 @@ export function createUploads(options: {
             } catch (error) {
               console.error('Removing expired image upload failed:', error)
               orphans.add(entry.file)
+              scheduleOrphanRetry()
             }
           },
           Math.max(0, expiresAt - now()),
@@ -116,7 +134,8 @@ export function createUploads(options: {
           }
           try {
             images.push({ data: await readFile(entry.file, 'utf8'), mimeType: entry.mimeType })
-          } catch {
+          } catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
             await remove(ref)
             return { error: 'Image upload expired' }
           }
@@ -135,6 +154,8 @@ export function createUploads(options: {
         closing = true
         await pending
         for (const entry of entries.values()) clearTimeout(entry.timer)
+        clearTimeout(retryTimer)
+        retryTimer = undefined
         try {
           await ready
         } catch (error) {

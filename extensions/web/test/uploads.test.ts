@@ -67,6 +67,60 @@ it('reports expiry when a staged file is gone before resolution reads it', async
   await uploads.close()
 })
 
+it('retries an orphaned file on a timer while the store is idle', async () => {
+  vi.useFakeTimers()
+  const { uploads } = await store()
+  const first = await uploads.add(image('YQ=='))
+  const second = await uploads.add(image('Yg=='))
+  const firstFile = join(uploads.directory, `${first}.image`)
+  const secondFile = join(uploads.directory, `${second}.image`)
+  await chmod(uploads.directory, 0o500)
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+  await uploads.consume([first])
+  await uploads.consume([second])
+  expect(existsSync(firstFile)).toBe(true)
+  expect(vi.getTimerCount()).toBe(1)
+  // Still failing: the timer retries again later.
+  vi.advanceTimersByTime(1_000)
+  expect(existsSync(firstFile)).toBe(true)
+  expect(vi.getTimerCount()).toBe(1)
+  await chmod(uploads.directory, 0o700)
+  vi.advanceTimersByTime(1_000)
+  expect(existsSync(firstFile)).toBe(false)
+  expect(existsSync(secondFile)).toBe(false)
+  expect(logged).toHaveBeenCalled()
+  expect(vi.getTimerCount()).toBe(0)
+  await uploads.close()
+})
+
+it('forgets an orphan whose file is already gone when its retry fires', async () => {
+  vi.useFakeTimers()
+  const { uploads } = await store()
+  const ref = await uploads.add(image('YQ=='))
+  const file = join(uploads.directory, `${ref}.image`)
+  await chmod(uploads.directory, 0o500)
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+  await uploads.consume([ref])
+  expect(vi.getTimerCount()).toBe(1)
+  await chmod(uploads.directory, 0o700)
+  await rm(file)
+  vi.advanceTimersByTime(1_000)
+  expect(vi.getTimerCount()).toBe(0)
+  expect(logged).toHaveBeenCalledTimes(1)
+  await uploads.close()
+})
+
+it('preserves a reference and reports a permission read error', async () => {
+  const { uploads } = await store()
+  const ref = await uploads.add(image('YQ=='))
+  const file = join(uploads.directory, `${ref}.image`)
+  await chmod(file, 0o000)
+  await expect(uploads.resolve([ref])).rejects.toMatchObject({ code: 'EACCES' })
+  await chmod(file, 0o600)
+  expect(await uploads.resolve([ref])).toEqual({ images: [image('YQ==')] })
+  await uploads.close()
+})
+
 it('retries a failed file deletion on a later operation', async () => {
   const { uploads } = await store()
   const ref = await uploads.add(image('YQ=='))
@@ -185,7 +239,7 @@ it('stops its expiry timers and removes the folder on close, and closes once', a
   const closing = uploads.close()
   expect(uploads.close()).toBe(closing)
   await closing
-  expect(clear).toHaveBeenCalledTimes(1)
+  expect(clear).toHaveBeenCalledTimes(2)
   expect(existsSync(uploads.directory)).toBe(false)
   vi.advanceTimersByTime(1_000)
   await expect(uploads.resolve([ref])).rejects.toThrow('Image upload store is closed')
@@ -239,7 +293,7 @@ it('tolerates a missing file and logs a failed delete when its timer fires', asy
   const blockedFile = join(failing.uploads.directory, `${blocked}.image`)
   await rm(blockedFile, { recursive: true })
   await writeFile(blockedFile, 'stale')
-  await failing.uploads.resolve([])
+  vi.advanceTimersByTime(1_000)
   expect(existsSync(blockedFile)).toBe(false)
   expect(await failing.uploads.resolve([blocked])).toEqual({
     error: 'Unknown image upload',
