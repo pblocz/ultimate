@@ -4,7 +4,7 @@ title: Define the levels of work items and use them in refinement
 status: To refine
 assignee: []
 created_date: '2026-12-18T01:35:46Z'
-updated_date: '2026-12-18T11:57:55Z'
+updated_date: '2026-12-18T12:03:16Z'
 labels:
   - ledger
   - skills
@@ -61,4 +61,17 @@ These replace the proposal in the previous note that a split check runs once, at
 Refinement in progress, #296700. User decision (card 2910): the close of an epic is out of this task. It becomes a follow-up task (automatic close with the last child, or a close by hand with a written rule, to be decided there). Rejected for this task: an automatic close in the Backlog extension, and a ledger skill rule to close by hand. [user]
 
 Refinement in progress, #296700. User decision (card 2914): ignore the `triage-task` skill in `/repo/data/shared/skills/`. It is outdated; the user decides later to remove or refactor it. No change and no follow-up task from this task. [user]
+
+Refinement in progress, #296700. User decision (card 2918): three or more owner folders start the agent's own check. The agent asks the split question only when it also finds a valid cut: each child can land and work alone, or the parts have clearly different concerns. Without a valid cut, it refines one task and states why under Choices I made. An owner folder is an extension folder or a top-level folder; a skill inside an extension counts as that extension. [user]
+
+Refinement review (#refinement-review subagent) resolved as draft fixes:
+- Owner folder definition contradicted card 2907: fixed to extension or top-level folder.
+- Threshold: user decision above.
+- Criteria 1 and 2 bundled many items: split into separate criteria.
+- Criterion 8 named no README content: now names the levels, signals, epic options and the step and option counts.
+- Criterion 9 could not prove the changed skill before landing: the trial agent follows the branch's skill file by path, on two fixture ideas in its prompt, with scripted answers and no ledger writes.
+- Threshold reason was only in the notes: a criterion now requires the reason in the skill.
+- Epic plan review, request folder, epic's own milestone and dependencies, a child that shows signals, the child's words, and the approval covering parent and dependency changes: settled as choices in the draft.
+- Too much detail: step numbers and the file name removed from the criteria checks.
+- Where the levels rule lives: no change. The skill holds the procedure and the extension README holds what the extension does (self-docs); `/workspace/AGENTS.md` ("A parent that groups work has type epic") stays true.
 <!-- SECTION:NOTES:END -->
