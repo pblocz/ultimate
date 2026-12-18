@@ -4,7 +4,7 @@ title: Allow the Thread mode with a parked question
 status: In progress
 assignee: []
 created_date: '2026-12-18T12:50:07Z'
-updated_date: '2026-12-18T14:33:21Z'
+updated_date: '2026-12-18T14:39:43Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -291,4 +291,20 @@ Drift from the approved plan:
 - The pure entry checks (messageCalls, resultCalls, isCompleteMessage) live in extensions/threads/logic.ts with unit tests in extensions/threads/test/logic.test.ts; the action keeps the scan in extensions/threads/server.ts. All files stay under extensions/threads/.
 - Added a harness test for a complete message in an older scan page (105 filler entries) and the pure helper tests, to cover pagination and entry-shape branches for the mutation check.
 - No scope change and no new dependency.
+
+Review, #305933, range d648b8635..457108582: NEEDS CHANGES
+- [P2] Fallback can select a message inherited from the parent conversation, extensions/threads/server.ts:52-55,131-135: fixed in f64ec3fb0. The scan now skips entries whose conversationId is not the source; new regression test "refuses a branch with only inherited messages as having no finished turn" fails on 457108582 with '#48 is not a message of #49' and passes on f64ec3fb0.
+- [P2] README Tests section does not state that a send without at prefers the newest finished answer, extensions/threads/README.md:62-66: fixed in f64ec3fb0.
+Decisions: none
+
+Review follow-up, #305933, range 457108582..f64ec3fb0: APPROVED
+- Both earlier findings are fixed; the whole range d648b8635..f64ec3fb0 is approved.
+Decisions: none
+
+Final verification at f64ec3fb0:
+- pnpm test --run extensions/threads/ -> 30 passed.
+- pnpm exec vp lint extensions/threads/ -> 0 warnings and 0 errors.
+- pnpm exec vp check --no-fmt extensions/threads/ -> pass.
+- Mutation over d648b8635..f64ec3fb0 changed ranges with extensions/threads/test/logic.test.ts and extensions/threads/test/threads.test.ts -> 58 killed, 0 survived, 0 no coverage, 0 timeout, 0 ignored.
+Acceptance criterion 5 is met: the last Review section covers the submitted tip f64ec3fb0 and each P0 to P2 finding is fixed.
 <!-- SECTION:NOTES:END -->
