@@ -4,7 +4,7 @@ title: Make a refinement approval quick to check at a glance
 status: To refine
 assignee: []
 created_date: '2026-12-18T01:48:17Z'
-updated_date: '2026-12-18T10:16:14Z'
+updated_date: '2026-12-18T10:17:46Z'
 labels:
   - ledger
   - skills
@@ -56,4 +56,10 @@ Draft clarification: The new draft note does not add a second place for approved
 Documentation proposal: Update `extensions/backlog/README.md` in implementation. Document why the short card points to the full draft and review in Notes, and explain the refinement reviewer's check of module ownership and new dependencies. The README describes the shipped workflow, so this cannot land before the workflow change.
 
 Draft fix (visuals): Keep inline diagrams in the draft note. If a visual was already shown in the conversation, point to it from the note. Keep the existing approval-time rule for attaching approved images to the task.
+
+Refinement in progress, #296970
+
+Refinement review #298243, evidence for card and README: Fixed. Check the named passages in the changed Markdown before submission. A sample approval is useful as an optional example, not a deterministic test of model output. The card criterion now names all the sections and does not imply that the layer or test lines are absent.
+
+Refinement review #298243, evidence for owner and dependency checks: Fixed. The criterion is about explicit instructions in the reviewer definition. Inspect those instructions, rather than treating one model answer as proof. The current instruction to check the design can already cause a reviewer to find both problems. Keep the existing fast test of the four finding types as regression evidence only. Record the inspection in the task notes before submission. No check requires a landing.
 <!-- SECTION:NOTES:END -->
