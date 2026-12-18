@@ -4,6 +4,7 @@ title: Allow the Thread mode with a parked question and clear its leftover error
 status: To refine
 assignee: []
 created_date: '2026-12-18T12:50:07Z'
+updated_date: '2026-12-18T13:10:51Z'
 labels: []
 dependencies: []
 ordinal: 196000
@@ -32,3 +33,9 @@ Scope: `web/src/app/composer.tsx`, `web/src/app/composer-modes.ts`, `extensions/
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #301331. Fork point (user, card 2958): when a conversation has no finished answer and a question card is parked, Thread mode forks at the newest complete message entry before the parked card (a message entry whose tool calls all have results). Recorded as: the previous draft said "before the current run", which in #296700 left no message entry, because a reset precedes the run's input. In #296700 the newest complete message before the parked card is the assistant's last step, the ULT-160 notes edit (entry 301450, closed by tool result 301454). The thread carries the history up to that step, the draft becomes its first input, and the card in the source stays open and unchanged. Rejected: the last user input ("Start work on ledger task ULT-160.", entry 296728), because the thread would inherit none of the run's work.
+<!-- SECTION:NOTES:END -->
