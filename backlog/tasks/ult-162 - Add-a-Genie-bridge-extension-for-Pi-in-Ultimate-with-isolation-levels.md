@@ -1,10 +1,10 @@
 ---
 id: ULT-162
 title: Add a Genie bridge extension for Pi in Ultimate, with isolation levels
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-18T00:52:31Z'
-updated_date: '2026-12-18T15:31:58Z'
+updated_date: '2026-12-18T15:32:16Z'
 labels: []
 dependencies: []
 references:
