@@ -33,7 +33,7 @@ export default { name: 'workflow-probe' }
 `
 
 const settings = (disable: string[]) => ({
-  extensions: { disable: ['web', 'update', ...disable] },
+  extensions: { disable: ['web', ...disable] },
   summaryModel: 'unavailable/test',
 })
 

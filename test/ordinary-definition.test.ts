@@ -1,11 +1,13 @@
+import { readFileSync } from 'node:fs'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import { fauxAssistantMessage } from '@earendil-works/pi-ai/providers/faux'
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import { ProjectTrustStore } from '@earendil-works/pi-coding-agent'
 import { applyDefinition, prepareDefinition } from '../server/conversation-configuration.ts'
 import { context } from '../server/harness.ts'
+import { parseDefinition } from '../lib/agents.ts'
 import { Profile, Standing } from '../extensions/subagents/api.ts'
 import { Family } from '../extensions/models/api.ts'
 import { agentCoreFixture } from './agent-core-fixture.ts'
@@ -38,10 +40,10 @@ it('uses one capable definition in two independent ownerless conversations, not 
   const { f, base } = await fixture()
   await writeFile(
     join(f.source, 'agents/helper.md'),
-    '---\nname: helper\ndescription: Shared helper\nresident: true\ntools: [read, write]\ndenyTools: [write]\nmodel: faux/faux-1\nsummaries: false\nfast: true\n---\nUse the selected helper instructions.\n',
+    '---\nname: helper\ndescription: Shared helper\nresident: true\ntools: [read, write]\ndenyTools: [write]\nmodel: faux/faux-1\nsummaries: false\n---\nUse the selected helper instructions.\n',
   )
   const prepared = await prepareDefinition(definitionHost(f), base, 'helper')
-  expect(prepared.definition).toMatchObject({ summaries: false, fast: true, resident: true })
+  expect(prepared.definition).toMatchObject({ summaries: false, resident: true })
   const ids = await f.harness.commit(async (tx) => {
     const left = await tx.createConversation({ ownership: { kind: 'ownerless' } })
     const right = await tx.createConversation({ ownership: { kind: 'ownerless' } })
@@ -114,6 +116,21 @@ it('preserves model overrides and resolves existing worktree settings without in
   await expect(prepareDefinition(definitionHost(f), base, 'missing')).rejects.toMatchObject({
     code: 'invalid_input',
   })
+})
+
+it('rejects the removed fast field and parses the built-in worker without it', () => {
+  expect(() =>
+    parseDefinition(
+      '---\nname: helper\ndescription: Helper\nfast: true\n---\nInstructions.\n',
+      'helper.md',
+    ),
+  ).toThrow('Unknown field: fast')
+  const worker = parseDefinition(
+    readFileSync(resolve('extensions/coding-workflow/agents/worker.md'), 'utf8'),
+    'worker.md',
+  )
+  expect(worker.name).toBe('worker')
+  expect(worker).not.toHaveProperty('fast')
 })
 
 it('clears a definition through the native base configuration, without retaining the old tool restriction', async () => {

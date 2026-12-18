@@ -5,7 +5,6 @@ import {
   KeyRoundIcon,
   LayersIcon,
   LogInIcon,
-  TerminalIcon,
 } from 'lucide-react'
 import { Fragment, useMemo, useState } from 'react'
 import {
@@ -121,15 +120,9 @@ export function ModelPicker() {
     // Another's settings take a family, not a single model.
     const all = override ? [] : (models?.models ?? [])
     // Without a query: what can run now. With one: everything that matches, runnable and direct matches first
-    // (`claude-opus-4-8` before a reseller's `eu.anthropic.claude-opus-4-8`). A Claude model Claude Code also offers
-    // lists it before the paid Anthropic API even while logged out, so Enter never picks the paid one by accident.
-    const claude = new Set(
-      all.filter((model) => model.provider === 'claude-code').map((model) => model.id),
-    )
-    const twin = (model: ModelInfo) => claude.has(model.id)
+    // (`claude-opus-4-8` before a reseller's `eu.anthropic.claude-opus-4-8`).
     const rank = (model: ModelInfo) =>
-      (model.available || (model.provider === 'claude-code' && terms.length) ? 0 : 2) +
-      (model.provider === 'anthropic' && twin(model) ? 0.5 : 0) +
+      (model.available ? 0 : 2) +
       (terms.length && !model.id.toLowerCase().startsWith(terms[0]) ? 1 : 0)
     const found = (
       terms.length
@@ -151,11 +144,6 @@ export function ModelPicker() {
   function choose(model: ModelInfo) {
     if (loading) return
     if (!model.available) {
-      if (model.provider === 'claude-code') {
-        setOpen(false)
-        actions.openPanel('claude-code')
-        return
-      }
       openLogin({ ...actions, conversationId: id }, model.provider)
       return
     }
@@ -361,11 +349,6 @@ function ProviderHeading({ id, provider }: { id: string; provider: ProviderInfo 
         <span className="ml-auto text-success/80">
           ✓ {label}
           {provider?.isUsingSubscription ? ' · subscription' : ''}
-        </span>
-      ) : id === 'claude-code' ? (
-        <span className="ml-auto flex items-center gap-1 text-warning/80">
-          <TerminalIcon className="size-3" />
-          external setup · ↵ opens setup
         </span>
       ) : (
         <span className="ml-auto flex items-center gap-1 text-warning/80">

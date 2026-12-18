@@ -101,7 +101,7 @@ async function fixture(filled = true) {
     join(projectRoot, '.ultimate/settings.json'),
     JSON.stringify({
       // `web` needs a bundle, `update` the network and `lineage` fills the point: none is a subject of this file.
-      extensions: { disable: ['web', 'update', 'lineage'] },
+      extensions: { disable: ['web', 'lineage'] },
       summaryModel: 'unavailable/test',
     }),
   )

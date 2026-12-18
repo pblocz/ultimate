@@ -24,7 +24,6 @@ A model answer that is a rate limit Pi retries (HTTP 429, "rate limit", "too man
 
 Automation fires are scheduler tasks, so the hold stops them. Timers that start work outside the scheduler `want` `PauseApi` (`api.ts`) and skip while `paused()`:
 
-- the updater's background fetch (`update`);
 - cloud backups (`cloud`): **Back up now** refuses with "Ultimate is paused; press Play first".
 
 ## UI

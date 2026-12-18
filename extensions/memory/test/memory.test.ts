@@ -241,7 +241,7 @@ it.concurrent('reads memories with memory; only @ultimate writes them with remem
 
 it.concurrent('refuses remember while no standing coordinator is bound', async () => {
   const { server } = await fixture({
-    settings: { extensions: { disable: ['web', 'update', 'supercoordinator'] } },
+    settings: { extensions: { disable: ['web', 'supercoordinator'] } },
   })
   const caller = await other(server)
   await expect(run(server, 'remember', { ops: [add('pnpm')] }, caller)).rejects.toThrow(

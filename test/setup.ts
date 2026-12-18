@@ -19,8 +19,6 @@ for (const key of Object.keys(process.env))
 // concurrent tests never see them come back. Inside a preview ULTIMATE_MODEL would otherwise override every model a test
 // expects (#537493: test/default-model.test.ts, which imports no helpers, failed a preview's suite).
 for (const key of Object.keys(process.env)) if (key.startsWith('ULTIMATE_')) delete process.env[key]
-// Test servers, and the previews they start, must never publish on this machine's tailnet: they find no Tailscale CLI.
-process.env.TAILSCALE_COMMAND = join(testTmpdir, 'no-tailscale')
 // A machine's global core.hooksPath (a secret scan on every commit took 1.7 s here) would slow every commit that a test
 // makes: the audit tests make hundreds and ran past the lander's 2 minute silence limit. The test run reads a copy of the
 // global git config without that line, so git uses each repository's own .git/hooks, as on a clean machine.

@@ -9,8 +9,6 @@ const formats: Record<string, Format> = {
   edit: { keys: ['path', 'file_path'], template: 'edit {}', path: true },
   bash: { keys: ['command'], template: '$ {}', command: true },
   powershell: { keys: ['command'], template: '$ {}', command: true },
-  web_search: { keys: ['query'], template: 'search "{}"' },
-  web_fetch: { keys: ['url'], template: 'fetch {}', path: true },
 }
 const pathInCommand =
   /"(?<double>(?:[A-Za-z]:[/\\]|~\/|\/)[^"]+)"|'(?<single>(?:[A-Za-z]:[/\\]|~\/|\/)[^']+)'|(?<bare>(?:[A-Za-z]:[/\\]|~\/|(?<=\s)\/)[^\s;&|<>"']+)/g

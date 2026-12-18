@@ -6,7 +6,6 @@ import { ModelRuntime } from '@earendil-works/pi-coding-agent'
 import { afterEach, expect, it, vi } from 'vitest'
 import { definitionAgent, previewModel } from '../lib/agents.ts'
 import type { AgentDefinition } from '../lib/agents.ts'
-import { fastModels } from '../extensions/fast/server.ts'
 import {
   DEFAULT_PREVIEW_MODEL,
   previewEnv,
@@ -45,14 +44,6 @@ it('overrides a pinned definition in a preview and leaves it alone outside one',
   // Thinking is clamped to what the preview model supports.
   const sol = runtime.getModel('openai-codex', 'gpt-6.1-sol')!
   expect(change.thinkingLevel).toBe(clampThinkingLevel(sol, 'max'))
-})
-
-it('runs the preview model on the fast tier without listing it in fastModels', async () => {
-  const userHome = await temp('ultimate-preview-fast-')
-  const host = { userHome, projectSettings: async () => ({}), notice: () => {} }
-  expect(await fastModels(host)).toEqual(new Set())
-  vi.stubEnv('ULTIMATE_MODEL', DEFAULT_PREVIEW_MODEL)
-  expect(await fastModels(host)).toEqual(new Set([DEFAULT_PREVIEW_MODEL]))
 })
 
 it('reads instance.model project over user, defaults to Sol and turns off with null', async () => {

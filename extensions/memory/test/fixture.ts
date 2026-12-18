@@ -1,8 +1,7 @@
 /**
  * The memory tests run on the shared extension harness: the real extension manager loads every built-in extension and
  * the real conversation backend serves their conversation list, so a file starts no full server. A project extension
- * calls the memory service for one landing and calls an action as an agent would, and an optional classify stub
- * answers the recall questions by the message text.
+ * calls the memory service for one landing and calls an action as an agent would.
  */
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
@@ -20,7 +19,7 @@ import { temp } from '@ultimate/test/helpers.ts'
 export type FixtureOptions = {
   /** The durable home to reopen; a new one by default. */
   home?: string
-  /** The project settings, over the default of `web` and `update` off. */
+  /** The project settings, over the default of `web` off. */
   settings?: Record<string, unknown>
   /** The user settings, at the home's `.ultimate/settings.json`. */
   userSettings?: Record<string, unknown>
@@ -28,8 +27,6 @@ export type FixtureOptions = {
   route?: (faux: FauxProviderHandle) => FauxResponseFactory
   /** More project extensions, written into `.ultimate/extensions/<name>/server.ts`. */
   probes?: Record<string, string>
-  /** Per message substring, the choice probabilities a classify stub answers; adds the `classify-fake` probe. */
-  classify?: Record<string, Record<string, number>>
 }
 
 export type Server = {
@@ -75,37 +72,6 @@ export const actions = {
 export default { name: 'memory-probe' }
 `
 
-/** A classify stub that answers a choice by the first substring of the message that matches its table. */
-function classifier(table: Record<string, Record<string, number>>) {
-  return `import { defineExtension } from '@earendil-works/pi-durable'
-import { ClassifyApi } from ${JSON.stringify(resolve('extensions/classify/api.ts'))}
-const table = ${JSON.stringify(table)}
-const asked = []
-
-export const actions = { asked: () => asked }
-
-export default (host) => {
-  host.implement(ClassifyApi, {
-    ask: async (request) => {
-      asked.push(request)
-      const message = String((request.state ?? {}).message ?? '')
-      const hit = Object.keys(table).find((needle) => message.includes(needle))
-      const probabilities = hit ? table[hit] : {}
-      const entry = Object.entries(probabilities).sort((a, b) => b[1] - a[1])[0]
-      const choice = entry ? entry[0] : 'none'
-      const confidence = entry ? entry[1] : 0
-      return {
-        model: 'fake',
-        answers: { memory: { type: 'choice', choice, confidence, probabilities } },
-        usage: { inputTokens: 0 },
-      }
-    },
-  })
-  return defineExtension({ name: 'classify-fake' })
-}
-`
-}
-
 const textOf = (content: unknown) =>
   typeof content === 'string'
     ? content
@@ -139,19 +105,12 @@ export async function fixture(options: FixtureOptions = {}) {
   const projectRoot = join(home, 'project')
   await mkdir(join(projectRoot, '.ultimate/extensions/memory-probe'), { recursive: true })
   await writeFile(join(projectRoot, '.ultimate/extensions/memory-probe/server.ts'), probe)
-  if (options.classify) {
-    await mkdir(join(projectRoot, '.ultimate/extensions/classify-fake'), { recursive: true })
-    await writeFile(
-      join(projectRoot, '.ultimate/extensions/classify-fake/server.ts'),
-      classifier(options.classify),
-    )
-  }
   for (const [name, source] of Object.entries(options.probes ?? {})) {
     await mkdir(join(projectRoot, '.ultimate/extensions', name), { recursive: true })
     await writeFile(join(projectRoot, '.ultimate/extensions', name, 'server.ts'), source)
   }
-  // `web` needs the web channel and its bundle, `update` reaches the network: neither is a subject of these files.
-  const settings = { extensions: { disable: ['web', 'update'] }, ...options.settings }
+  // `web` needs the web channel and its bundle: not a subject of these files.
+  const settings = { extensions: { disable: ['web'] }, ...options.settings }
   await writeFile(join(projectRoot, '.ultimate/settings.json'), JSON.stringify(settings))
   if (options.userSettings) {
     await mkdir(join(home, '.ultimate'), { recursive: true })

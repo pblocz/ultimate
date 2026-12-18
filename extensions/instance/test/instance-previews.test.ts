@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { ModelRuntime } from '@earendil-works/pi-coding-agent'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -6,6 +6,7 @@ import { afterEach, expect, it } from 'vitest'
 import type { ConversationId } from '@earendil-works/pi-durable'
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import {
+  actions,
   linkHome,
   previewEnv,
   previewWorkspace,
@@ -131,9 +132,8 @@ it("keeps a preview's agent and family writes out of the user's linked config", 
   expect(await readFile(join(dotfiles, 'model-families.json'), 'utf8')).toBe('{}\n')
   expect(await readFile(join(copy, '.ultimate/agents/helper.md'), 'utf8')).toContain('Moved')
   expect(await readFile(join(copy, '.ultimate/model-families.json'), 'utf8')).toContain('recent')
-  // Every preview and the host pick Tailscale ports in one registry, even one the preview creates.
-  await writeJson(join(copy, '.ultimate/tailscale.json'), { ports: {} })
-  expect(await readFile(join(user, '.ultimate/tailscale.json'), 'utf8')).toContain('ports')
+  // User extensions stay shared with the host through a link.
+  expect((await lstat(join(copy, '.ultimate/extensions'))).isSymbolicLink()).toBe(true)
 })
 
 // Regression: a preview agent's bash `~` and write tool `~/…` reached the user's real ~/.ultimate/skills.
@@ -199,4 +199,55 @@ it('labels a preview chip with the URL it opens when its text is that link', () 
     ),
   ).toBe('https://rog.tail3a3a66.ts.net:46335/?conversation=3')
   expect(label('the preview', 'http://127.0.0.1:46335/', tailnet)).toBe('the preview')
+})
+
+it('lists a preview without a tailnet address even when a tailscale service answers', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'ultimate-instance-list-'))
+  homes.push(home)
+  const userHome = join(home, 'user')
+  await mkdir(join(userHome, '.ultimate'), { recursive: true })
+  await writeJson(join(userHome, '.ultimate/tailscale.json'), {
+    ports: { '1': { port: 46335, owner: '123:1' } },
+  })
+  const resources = new Map<string, unknown>()
+  resources.set(
+    'instance',
+    new Map([
+      [
+        'p1',
+        {
+          id: 'p1',
+          url: 'http://127.0.0.1:41234',
+          home: join(home, 'preview'),
+          pid: 123,
+          temporary: false,
+          conversationId: 5,
+          child: { exitCode: null, signalCode: null },
+          group: {},
+          output: '',
+        },
+      ],
+    ]),
+  )
+  const host = {
+    home,
+    userHome,
+    resource: <T>(key: string, create: () => T) => {
+      if (!resources.has(key)) resources.set(key, create())
+      return resources.get(key) as T
+    },
+    onClose: () => {},
+    want: (api: { name: string }) =>
+      api.name === 'tailscale'
+        ? { status: () => ({ state: 'ready', url: 'https://desk.tail.ts.net' }) }
+        : undefined,
+  }
+  const list = (await actions.list(null, { host } as never)) as unknown as {
+    id: string
+    url: string
+    running: boolean
+  }[]
+  expect(list).toHaveLength(1)
+  expect(list[0]).toMatchObject({ id: 'p1', url: 'http://127.0.0.1:41234', running: true })
+  expect(list[0]).not.toHaveProperty('tailnet')
 })

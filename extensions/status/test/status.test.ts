@@ -3,19 +3,6 @@ import { status } from '../server.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 
 const services: Record<string, unknown> = {
-  update: {
-    state: async () => ({
-      root: '/clone',
-      head: 'abc123',
-      branch: 'main',
-      behind: 3,
-      ahead: 1,
-      commits: [{ sha: 'def', subject: 'New' }],
-      fetchedAt: 900,
-      install: false,
-      restart: false,
-    }),
-  },
   watchdog: {
     failures: async (since: number) =>
       [
@@ -46,10 +33,9 @@ const extensions = [
   { name: 'deploys', source: 'user', enabled: true, error: 'SyntaxError' },
 ]
 
-it('summarizes the clone, failures, questions and busy conversations from their owners', async () => {
+it('summarizes failures, questions and busy conversations from their owners', async () => {
   expect(await status(host(), 940, 1000)).toEqual({
     at: 1000,
-    head: { sha: 'abc123', branch: 'main', behind: 3, ahead: 1, fetchedAt: 900 },
     failures: [{ conversation: 7, title: 'Fix', at: 950, error: 'boom', retried: true }],
     questions: { count: 2, first: { text: 'Ship it?', conversation: 9, message: 4 } },
     busy: 2,
@@ -59,24 +45,10 @@ it('summarizes the clone, failures, questions and busy conversations from their 
 })
 
 it('leaves out what an extension that is off owns', async () => {
-  expect(await status(host(['update', 'watchdog']), 0, 1000)).toEqual({
+  expect(await status(host(['watchdog']), 0, 1000)).toEqual({
     at: 1000,
     questions: { count: 2, first: { text: 'Ship it?', conversation: 9, message: 4 } },
     busy: 2,
     extensions,
   })
-})
-
-it('still answers when Update fails, as while origin has no default branch', async () => {
-  const failing = host()
-  const update = {
-    state: async () => {
-      throw new Error('origin has no default branch; run git remote set-head origin --auto')
-    },
-  }
-  failing.want = ((api: { name: string }) =>
-    api.name === 'update' ? update : services[api.name]) as ExtensionHost['want']
-  const result = await status(failing, 940, 1000)
-  expect(result.head).toBeUndefined()
-  expect(result.questions.count).toBe(2)
 })

@@ -1,4 +1,3 @@
-import type { AssistantMessage } from '@earendil-works/pi-ai'
 import type { Reading, UsageWindow } from './refs.ts'
 
 const record = (value: unknown): Record<string, unknown> | undefined =>
@@ -29,31 +28,9 @@ function window(
   }
 }
 
-export function claudeReading(
-  message: Pick<AssistantMessage, 'diagnostics'>,
-  at: number,
-  label?: string,
-): Reading | undefined {
-  // Same diagnostic as HazAT/ultimate extensions/limits/readings.ts. Some CLI responses lack unifiedWindows.
-  const details = message.diagnostics?.find(
-    (item) => item.type === 'claude-code.rate-limit',
-  )?.details
-  const unified = record(details?.unifiedWindows)
-  if (!unified) return undefined
-  const windows = Object.entries(unified).flatMap(([name, data]) => {
-    const value = record(data)
-    const utilization = positive(value?.utilization)
-    return value && utilization !== undefined && /^[a-z][a-z0-9_]{0,39}$/.test(name)
-      ? [window(name, name, utilization * 100, value.resetsAt, value.status === 'rejected')]
-      : []
-  })
-  const plan = label?.match(/^Claude Code (Pro|Max|Team|Enterprise)$/i)?.[1]
-  return windows.length ? { at, windows, ...(plan && { plan }) } : undefined
-}
-
 /**
  * Every Anthropic reply carries its plan limits as `anthropic-ratelimit-unified-*` headers, as a fraction and epoch
- * seconds. They are the same numbers the CLI reports, without a request of its own.
+ * seconds.
  */
 export function claudeHeaderReading(
   headers: Record<string, string>,

@@ -28,11 +28,6 @@ it('links a branch started with no starter to the bound @ultimate conversation, 
     JSON.stringify({ summaryModel: 'unavailable/test' }),
   )
   await mkdir(join(home, '.ultimate'), { recursive: true })
-  // @ultimate's definition names web_search and web_fetch, which come with the default-off parallel.
-  await writeFile(
-    join(home, '.ultimate/settings.json'),
-    JSON.stringify({ extensions: { enable: ['parallel'] } }),
-  )
   const server = await fauxServer({
     ultimateRoot: root,
     home: join(home, 'state'),

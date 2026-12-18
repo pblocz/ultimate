@@ -92,14 +92,14 @@ async function checkHost(options: { logins: string[]; secrets?: string[] }) {
     projectSettings: async () => ({ lander: { checks: ['pnpm check'] } }),
     extensions: () => [
       {
-        name: 'parallel',
+        name: 'notes',
         enabled: true,
         server: {
           tools: [],
           sections: [],
           hooks: 0,
           docs: [],
-          secrets: [{ name: 'PARALLEL_API_KEY', description: '' }],
+          secrets: [{ name: 'NOTES_API_KEY', description: '' }],
         },
       },
     ],
@@ -127,8 +127,8 @@ it('warns about a fallback, agent models without a login and a missing secret, w
     impact: 'They fail at their first model call.',
   })
   expect(warnings[2]).toMatchObject({
-    summary: 'PARALLEL_API_KEY missing',
-    fix: { secret: 'PARALLEL_API_KEY' },
+    summary: 'NOTES_API_KEY missing',
+    fix: { secret: 'NOTES_API_KEY' },
   })
   expect(issues.findIndex((issue) => issue.status !== 'warn')).toBe(3)
 })
@@ -146,9 +146,9 @@ it('keeps the other areas when one throws synchronously', async () => {
 })
 
 it("lets a provider's configured auth stand in for the secret that names it", async () => {
-  const host = await checkHost({ logins: ['openrouter', 'typesafe'] })
+  const host = await checkHost({ logins: ['openrouter', 'acme'] })
   const secrets = [
-    { name: 'TYPESAFE_API_KEY', description: '', provider: 'typesafe' },
+    { name: 'ACME_API_KEY', description: '', provider: 'acme' },
     { name: 'OTHER_API_KEY', description: '', provider: 'other' },
   ]
   const issues = await check({
@@ -156,7 +156,7 @@ it("lets a provider's configured auth stand in for the secret that names it", as
     extensions: () =>
       [
         {
-          name: 'classify',
+          name: 'typer',
           enabled: true,
           server: { tools: [], sections: [], hooks: 0, docs: [], secrets },
         },
@@ -170,8 +170,8 @@ it("lets a provider's configured auth stand in for the secret that names it", as
 
 it('warns only about the login on a fresh install, and offers default-on secrets as optional', async () => {
   const host = await checkHost({ logins: [] })
-  const sounds = {
-    name: 'sounds',
+  const notes = {
+    name: 'notes',
     enabled: true,
     layer: 'default',
     server: {
@@ -179,23 +179,35 @@ it('warns only about the login on a fresh install, and offers default-on secrets
       sections: [],
       hooks: 0,
       docs: [],
-      secrets: [{ name: 'OPENAI_API_KEY', description: '' }],
+      secrets: [{ name: 'NOTES_API_KEY', description: '' }],
     },
   }
-  const issues = await check({ ...host, extensions: () => [sounds] as never })
+  const issues = await check({ ...host, extensions: () => [notes] as never })
   expect(issues.filter((issue) => issue.status === 'warn').map((issue) => issue.area)).toEqual([
     'Login',
   ])
   expect(issues.find((issue) => issue.area === 'Secrets')).toMatchObject({
     status: 'info',
-    summary: 'optional: OPENAI_API_KEY for sounds',
+    summary: 'optional: NOTES_API_KEY for notes',
   })
   // The user turned it on: its missing key is a real problem again.
   const chosen = await check({
     ...host,
-    extensions: () => [{ ...sounds, layer: 'user' }] as never,
+    extensions: () => [{ ...notes, layer: 'user' }] as never,
   })
   expect(chosen.find((issue) => issue.area === 'Secrets')?.status).toBe('warn')
+})
+
+it('has no Tailscale area even when a tailscale service answers', async () => {
+  const host = await checkHost({ logins: ['openrouter'] })
+  const issues = await check({
+    ...host,
+    want: (api: { name: string }) =>
+      api.name === 'tailscale'
+        ? { status: () => ({ state: 'ready', url: 'https://desk.tail.ts.net' }) }
+        : undefined,
+  } as never)
+  expect(issues.some((issue) => issue.area === 'Tailscale')).toBe(false)
 })
 
 it('names each file that replaces a built-in definition whole, but not an overlay', async () => {
@@ -287,7 +299,7 @@ it('notes the primary agent only when its warnings change, and once when they cl
   const tx = { doc: async () => seen } as unknown as Tx
   const id = 7 as ConversationId
   const warn: SetupIssue = { area: 'Secrets', status: 'warn', summary: 'X missing' }
-  const info: SetupIssue = { area: 'Tailscale', status: 'info', summary: 'off' }
+  const info: SetupIssue = { area: 'Notes', status: 'info', summary: 'off' }
   const content = async (issues: SetupIssue[]) =>
     (await noteFor(tx, id, issues, 0))?.entries[0].model[0].content
   expect(await content([warn, info])).toContain('- Secrets: X missing')

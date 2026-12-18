@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { temp, sourceCopy, cleanEnv, until, post } from '../helpers.ts'
@@ -22,7 +22,7 @@ it('starts past stale lock sidecars without killing an unrelated live pid', asyn
   await writeFile(join(home, 'storage.lock'), JSON.stringify({ pid: unrelated.pid }))
   const running = await launch(home)
   await until(() => running.output().includes('Ultimate: http://'))
-  // Without Tailscale there is no remote origin and nothing about one.
+  // Without an extension registering a remote origin there is nothing about one.
   expect(running.output()).not.toContain('(remote)')
   expect(unrelated.exitCode).toBeNull()
   expect(unrelated.signalCode).toBeNull()
@@ -36,18 +36,19 @@ it('logs each remote URL when it is registered and when it is no longer served',
   copies.set(home, root)
   await writeFile(
     join(home, '.ultimate/settings.json'),
-    JSON.stringify({ extensions: { enable: ['tailscale'] } }),
+    JSON.stringify({ extensions: { enable: ['access-log'] } }),
   )
-  // Real access registration, without touching the machine's Tailscale Serve mappings.
+  // Real access registration through a fixture extension of its own.
+  await mkdir(join(root, 'extensions/access-log'), { recursive: true })
   await writeFile(
-    join(root, 'extensions/tailscale/server.ts'),
+    join(root, 'extensions/access-log/server.ts'),
     `import { defineExtension } from '@earendil-works/pi-durable'
 let remove: (() => void) | undefined
 export default function fixture(host: import('../../server/extensions.ts').ExtensionHost) {
   host.onOpen(async () => {
     remove = host.access.allow({ origin: 'https://rog.example.ts.net:5799', verify: () => ({ login: 'owner' }) })
   })
-  return defineExtension({ name: 'tailscale' })
+  return defineExtension({ name: 'access-log' })
 }
 export const actions = { revoke: async () => { remove?.(); return true } }
 `,
@@ -60,9 +61,9 @@ export const actions = { revoke: async () => { remove?.(); return true } }
       running.output().includes('Ultimate: http://'),
   )
   const url = /Ultimate: (http:\/\/[^\s]+)/.exec(running.output())![1]
-  expect((await post(url, '/api/extensions/tailscale/actions/revoke', { args: null })).status).toBe(
-    200,
-  )
+  expect(
+    (await post(url, '/api/extensions/access-log/actions/revoke', { args: null })).status,
+  ).toBe(200)
   await until(() =>
     running
       .output()

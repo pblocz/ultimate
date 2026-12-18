@@ -15,7 +15,9 @@ Reports are triaged as they land. You get an answer before anything is published
 ## Scope
 
 Ultimate runs on your machine: the `web` extension's listener binds loopback only, the core binds nothing, and the UI is meant for the operator
-using it. The optional `tailscale` extension serves it over the tailnet, to the logins it allows. In
+using it. The listener also admits an origin that an installed extension registers with `host.access.allow`, for example
+the user extension `remote-access`, which admits the origins in `remoteAccess.origins`. A proxy or tailnet in front
+of the listener must be the authentication boundary, because the listener adds no authentication of its own. In
 scope is anything that lets a web page, a remote server or a repository break that boundary —
 
 - a request admitted that `server/request-security.ts` (used by the `web` extension's listener) should refuse: a cross-site write, a
@@ -25,7 +27,6 @@ scope is anything that lets a web page, a remote server or a repository break th
   `window.ultimate`);
 - secret material (provider keys, tokens, conversation contents) ending up somewhere the operator did
   not put it;
-- a tailnet request admitted for a login the `tailscale` allowlist does not name;
 - a project's `.ultimate/` extensions, agents, skills or settings taking effect before the operator
   trusts that project.
 
@@ -36,8 +37,8 @@ Out of scope:
   where sandboxing cannot start, and turning it off there is the operator's call;
 - attacks that require the operator to hand over access: a prompt they paste, a link they accept;
 - content an agent reads (a web page, a file, a tool result) steering what it does, unless it gets
-  past a boundary enforced in code: project trust, the request and header policy, the Tailscale
-  allowlist.
+  past a boundary enforced in code: project trust, the request and header policy, the origin rules that
+  installed extensions register, such as `remoteAccess.origins`.
 
 ## Supported
 

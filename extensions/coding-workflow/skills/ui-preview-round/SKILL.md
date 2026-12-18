@@ -20,8 +20,8 @@ If an approved preview or message route is unavailable, report the block. Do not
    judge exists: a long transcript, a running tool, a skill run, an error. Never fake state by writing entries; drive
    it as `verify-ui` describes (`send`, then `until`).
 4. **Look first yourself**: read the `verify-ui` skill when listed, or use the project’s checks. Fix what is off before you ask anyone.
-5. **Ask for approval** the way your instructions ask decisions, with the screenshots as `images`. Include the URL (the tailnet URL when the preview chip
-   shows one), what changed, a short numbered "what to try" naming the conversation you seeded, and a choice question
+5. **Ask for approval** the way your instructions ask decisions, with the screenshots as `images`. Include the URL,
+   what changed, a short numbered "what to try" naming the conversation you seeded, and a choice question
    (approve as is, or change something).
 6. **Iterate**: each change is a new commit and a new round; keep the same preview running.
 7. **On approval**: remove anything only the preview needed, `instance stop`, then `workspace submit` with the

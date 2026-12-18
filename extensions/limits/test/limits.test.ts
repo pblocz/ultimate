@@ -1,6 +1,5 @@
-import type { AssistantMessage } from '@earendil-works/pi-ai'
 import { expect, it, vi } from 'vitest'
-import { claudeHeaderReading, claudeReading, codexReading } from '../readings.ts'
+import { claudeHeaderReading, codexReading } from '../readings.ts'
 import type { LimitsState } from '../refs.ts'
 import { applyCodex, claimCodex, clearCodex, fetchCodex } from '../server.ts'
 
@@ -12,34 +11,6 @@ const usage = {
     secondary_window: null,
   },
 }
-
-it('uses Claude diagnostics only when the response carries real windows', () => {
-  expect(claudeReading({}, now)).toBeUndefined()
-  const response = (details: NonNullable<AssistantMessage['diagnostics']>[number]['details']) => ({
-    diagnostics: [{ type: 'claude-code.rate-limit', timestamp: now, details }],
-  })
-  expect(claudeReading(response({}), now)).toBeUndefined()
-  expect(
-    claudeReading(
-      response({
-        unifiedWindows: {
-          five_hour: { utilization: 0, resetsAt: now / 1000 + 60 },
-          seven_day: { utilization: 0.83, status: 'rejected' },
-          unknown: { utilization: 'not a number' },
-        },
-      }),
-      now,
-      'Claude Code Max',
-    ),
-  ).toEqual({
-    at: now,
-    plan: 'Max',
-    windows: [
-      { id: 'five_hour', name: 'five_hour', used: 0, resetsAt: now + 60_000 },
-      { id: 'seven_day', name: 'seven_day', used: 83, limited: true },
-    ],
-  })
-})
 
 it('reads the unified rate-limit headers of a Claude reply as percent and epoch seconds', () => {
   expect(

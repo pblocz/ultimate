@@ -33,8 +33,6 @@ const READS: Record<string, (args: unknown[]) => string> = {
 }
 const READ_TOOLS: Record<string, (args: Record<string, unknown>) => string> = {
   read: (args) => `Read ${typeof args.path === 'string' ? args.path.split('/').at(-1) : 'a file'}`,
-  web_search: () => 'Searched the web',
-  web_fetch: () => 'Fetched a web page',
 }
 
 const argsOf = (call: Call) => (Array.isArray(call.args) ? call.args : [call.args])

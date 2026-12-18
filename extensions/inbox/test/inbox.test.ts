@@ -22,7 +22,7 @@ async function start() {
   // manager reports it while it loads, before storage opens.
   await writeFile(
     join(home, '.ultimate/settings.json'),
-    JSON.stringify({ extensions: { disable: ['web', 'update'], enable: ['nope'] } }),
+    JSON.stringify({ extensions: { disable: ['web'], enable: ['nope'] } }),
   )
   const server = await extensionHarness({
     ultimateRoot: resolve('.'),

@@ -54,7 +54,7 @@ async function launch(enable: string[] = [], transport = false) {
       summaryModel: 'unavailable/test',
       extensions: {
         enable: ['subagents', ...enable],
-        disable: transport ? ['update'] : ['web', 'update'],
+        disable: transport ? [] : ['web'],
       },
     }),
   )

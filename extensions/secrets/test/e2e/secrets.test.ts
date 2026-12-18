@@ -41,7 +41,7 @@ it('surfaces valid declarations, metadata including declaredBy, and never leaks 
   await mkdir(join(root, '.ultimate'), { recursive: true })
   await writeFile(
     join(root, '.ultimate/settings.json'),
-    JSON.stringify({ extensions: { enable: ['secrets', 'parallel'] } }),
+    JSON.stringify({ extensions: { enable: ['secrets', 'cloud'] } }),
   )
   const server = await fauxServer({
     ultimateRoot: resolve('.'),
@@ -50,27 +50,34 @@ it('surfaces valid declarations, metadata including declaredBy, and never leaks 
     home: join(root, 'state'),
   })
   servers.push(server)
-  expect(
-    server.extensions.info().find((entry) => entry.name === 'parallel')?.server?.secrets,
-  ).toEqual([
-    {
-      name: 'PARALLEL_API_KEY',
-      description: 'parallel.ai API key for web search and fetch',
-      url: 'https://platform.parallel.ai',
-    },
-  ])
+  expect(server.extensions.info().find((entry) => entry.name === 'cloud')?.server?.secrets).toEqual(
+    [
+      {
+        name: 'ULTIMATE_CLOUD_TOKEN',
+        description: 'Bearer token for the cloud backup Worker',
+      },
+      {
+        name: 'ULTIMATE_CLOUD_SNAPSHOT_KEY',
+        description: 'Encrypts project backups; use the same value on every machine',
+      },
+    ],
+  )
   const sentinel = 'ULT102-SENTINEL-DO-NOT-LEAK'
   const invoke = (action: string, args: Parameters<typeof server.extensions.invoke>[2]) =>
     server.extensions.invoke('secrets', action, args, new AbortController().signal)
   const results = [
     await invoke('list', null),
-    await invoke('set', { name: 'PARALLEL_API_KEY', value: sentinel }),
+    await invoke('set', { name: 'ULTIMATE_CLOUD_TOKEN', value: sentinel }),
     await invoke('set', { name: 'OTHER_KEY', value: sentinel }),
     await invoke('list', null),
   ]
   expect(results[3]).toEqual(
     expect.arrayContaining([
-      expect.objectContaining({ name: 'PARALLEL_API_KEY', declaredBy: ['parallel'], set: true }),
+      expect.objectContaining({
+        name: 'ULTIMATE_CLOUD_TOKEN',
+        declaredBy: ['cloud'],
+        set: true,
+      }),
       expect.objectContaining({ name: 'OTHER_KEY', declaredBy: [], set: true }),
     ]),
   )

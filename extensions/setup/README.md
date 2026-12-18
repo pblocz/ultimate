@@ -11,7 +11,6 @@ button (a ⌘K command, or the Secrets panel at the missing secret).
 | Secrets           | an extension the user turned on lacks a secret it declares; `info` (optional) for a built-in that is on by default            | the Secrets panel     |
 | Extensions        | an enabled extension's server facet failed to load                                                                            | Settings → Extensions |
 | Cloud backup      | `cloud.url` is set but `ULTIMATE_CLOUD_TOKEN` or the snapshot key is missing; `info` while unset                              | Join                  |
-| Tailscale         | never; `info` while not published                                                                                             |                       |
 | Lander checks     | never; `info` while `lander.checks` is empty                                                                                  |                       |
 | Worktree setup    | the project is isolatable, has a package manifest, and no worktree setup                                                      |                       |
 

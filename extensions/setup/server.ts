@@ -12,7 +12,6 @@ import { readSecret, secretMetadata } from '@ultimate/lib/secrets.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { ConversationsApi } from '@ultimate/ext/conversations/api.ts'
 import { SubagentsApi } from '@ultimate/ext/subagents/api.ts'
-import { TailscaleApi } from '@ultimate/ext/tailscale/api.ts'
 import { CheckAction } from './refs.ts'
 import type { SetupIssue } from './refs.ts'
 
@@ -149,8 +148,8 @@ const shortPath = (host: Pick<CheckHost, 'projectRoot' | 'userHome'>, path: stri
 
 /**
  * Missing secrets of enabled extensions. One the user turned on (in settings or a project folder) warns; a built-in
- * that is on by default only offers its key, since the rest of Ultimate works without it (sounds without
- * `OPENAI_API_KEY`).
+ * that is on by default only offers its key, since the rest of Ultimate works without it (notes without
+ * `NOTES_API_KEY`).
  */
 async function secretsArea(host: CheckHost): Promise<SetupIssue[]> {
   const set = new Set((await secretMetadata(host.userHome)).map((secret) => secret.name))
@@ -228,15 +227,6 @@ async function cloudArea(host: CheckHost): Promise<SetupIssue | undefined> {
   return { area: 'Cloud backup', status: 'ok', summary: 'joined' }
 }
 
-function tailscaleArea(host: CheckHost): SetupIssue | undefined {
-  const service = host.want(TailscaleApi)
-  if (!service) return undefined
-  const { state } = service.status()
-  return state === 'ready'
-    ? { area: 'Tailscale', status: 'ok', summary: 'published on the tailnet' }
-    : { area: 'Tailscale', status: 'info', summary: `${state}: no direct links from other devices` }
-}
-
 async function landerArea(host: CheckHost): Promise<SetupIssue | undefined> {
   if (!host.extensions().some((extension) => extension.name === 'workspaces' && extension.enabled))
     return undefined
@@ -309,7 +299,6 @@ export async function check(host: CheckHost): Promise<SetupIssue[]> {
         secretsArea,
         extensionsArea,
         cloudArea,
-        tailscaleArea,
         landerArea,
         worktreeArea,
       ] as ((

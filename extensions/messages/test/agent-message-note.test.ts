@@ -43,7 +43,7 @@ async function launch() {
     join(projectRoot, '.ultimate/settings.json'),
     JSON.stringify({
       summaryModel: 'unavailable/test',
-      extensions: { disable: ['web', 'update'] },
+      extensions: { disable: ['web'] },
     }),
   )
   const requests: Message[][] = []

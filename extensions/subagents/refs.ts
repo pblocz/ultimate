@@ -42,7 +42,6 @@ export type Definition = {
   skills?: string[]
   isolate?: 'none' | 'worktree'
   resident?: boolean
-  fast?: boolean
   summaries?: boolean
   /** Overlay files merged into it, in order; saving it writes an overlay, not a whole copy. */
   overlays?: string[]
@@ -90,7 +89,6 @@ export type DefinitionFields = {
   skills?: string[] | null
   isolate?: 'none' | 'worktree'
   resident?: boolean
-  fast?: boolean
   summaries?: boolean
 }
 

@@ -1751,7 +1751,7 @@ describe('subagents', () => {
     // An empty addTools marks a settings-only overlay.
     await writeFile(
       join(cwd, '.ultimate/agents/scout.md'),
-      '---\nname: scout\nmodel: anthropic/claude-opus-4-8\nthinking: high\nfast: true\ndescription: Our scout\naddTools: []\n---\n',
+      '---\nname: scout\nmodel: anthropic/claude-opus-4-8\nthinking: high\ndescription: Our scout\naddTools: []\n---\n',
     )
     new ProjectTrustStore(join(home, '.ultimate')).set(cwd, true)
     const found = await discoverAgents(
@@ -1763,7 +1763,6 @@ describe('subagents', () => {
       description: 'Our scout',
       model: { provider: 'anthropic', modelId: 'claude-opus-4-8' },
       thinking: 'high',
-      fast: true,
       tools: ['read', 'bash'],
       instructions: 'Original instructions',
     })

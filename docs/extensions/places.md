@@ -95,8 +95,8 @@ folder reloads its extension, as in an `extensions/` folder.
 
 A tool name follows the same layering: a project or user extension may override a built-in's tool (a project `bash`
 replaces coding-tools'). Two extensions of the same source may not share one: the one that loaded second fails with
-a load error such as `web_search is already provided by parallel`, and takes the name on its next reload once the
-other is disabled or removed.
+a load error naming the tool already provided by the other, and takes the name on its next reload once the other is
+disabled or removed.
 
 Every extension folder is on by default, built-in, user or project: adding the folder is the opt-in. The exception is
 the built-ins listed in `defaultOff` (`shared/extension-api.ts`; see [settings](../settings.md)), which need
@@ -111,11 +111,7 @@ optional extension plugs into it through a point or an event, never the other wa
 
 ## Secrets
 
-The `parallel` web tools read their key from `secrets`. Secrets are user-global, not project state.
-
 A server facet may export `secrets: { name: string; description: string; url?: string; provider?: string }[]`, or a function of its host returning (a promise of) that list, called at each install; with `reloadOnSettings` it follows the facet's settings (mcp declares its `${NAME}` placeholders this way). Names must match `^[A-Z][A-Z0-9_]*$`, descriptions must be non-empty, and optional URLs must use http(s). `provider` names a model provider whose configured auth stands in for the secret: the setup check stops reporting it missing once that provider has auth. Installed declarations appear in `ExtensionInfo.server.secrets` and the Secrets panel; values never appear in extension info. Other server facets read values with `readSecret(userHome, name)` from `lib/secrets.ts`; only the secrets extension writes them.
-
-The `tailscale` built-in, once enabled, exposes Ultimate to your own Tailscale login; only user settings set its allowlist. See [tailscale](../../extensions/tailscale/README.md) for stable project URLs and owner-login admission.
 
 ## Projects, agents and skills
 

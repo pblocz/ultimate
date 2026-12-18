@@ -57,7 +57,7 @@ facet (see [Web points](contracts.md#web-points)). The Settings page combines ev
 `<AllProvided>`, so `models`, `subagents` and `extensions` each add their section without the page importing them.
 
 `workspaces`, `lineage`, `memory` and `supercoordinator` are optional and stay enabled by default in the full checkout.
-`memory` needs only `conversations` and wants `classify` and `subagents`; `memory` fills `conversations.compaction-brief`
+`memory` needs only `conversations` and wants `subagents`; `memory` fills `conversations.compaction-brief`
 with its brief for @ultimate's compaction summary and wraps `messages`' `agent_message` description with its advice.
 `lineage` and `workspaces` want `memory`, so disabling `memory` leaves them working with no missing provider.
 `messages` owns notes through `agent_message {wake: false}` (a `lineage.note` entry outside the message log; a

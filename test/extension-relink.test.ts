@@ -12,7 +12,7 @@ afterAll(async () => {
 async function start(home: string, projectRoot: string) {
   await writeFile(
     join(home, '.ultimate/settings.json'),
-    JSON.stringify({ extensions: { disable: ['web', 'update'] } }),
+    JSON.stringify({ extensions: { disable: ['web'] } }),
   )
   return extensionHarness({
     ultimateRoot: await sharedSource(),

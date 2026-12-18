@@ -43,7 +43,7 @@ The word "coordinator" has two meanings. Use the full name each time.
 | Part               | Responsibility                                                                                                                                                               |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `lineage`          | Starts the branch, forks the source into it, applies its isolation, and draws the In flight and Earlier/Concluded lists, the branch rows and Branch mode.                    |
-| `memory`           | Owns the project memory kept in conversation 1, recall, the `memory` and `remember` tools, the landing distiller and the Memory surface.                                     |
+| `memory`           | Owns the project memory kept in conversation 1, the `memory` and `remember` tools, the landing distiller and the Memory surface.                                             |
 | `coding-workflow`  | Keeps the coding agents, skills and prompt rules of the coding flow.                                                                                                         |
 | `workspaces`       | Supplies Git worktree isolation, integrates submitted changes into the target repository, and draws the lander row, the Landed fold and the landing mark.                    |
 | `sidebar`          | Owns the sidebar column and its three sections, the title row, the pinned chats, the ordinary chat list and `sidebar.layout`.                                                |
@@ -77,20 +77,20 @@ The project memory does not travel with the fork. The `memory` extension keeps i
 `memory` is enabled every conversation of the project reads it with the `memory` tool. A branch's system prompt
 section names the conversation it forked and its intent, and while `memory` is enabled it also names conversation 1
 as the place of the project memory. Each concern has one owner: `lineage` keeps branches, `messages` keeps notes
-through `agent_message {wake: false}`, `conversations` keeps compaction, and the memory and recall are together in
-`memory`.
+through `agent_message {wake: false}`, `conversations` keeps compaction, and the project memory and its brief are
+together in `memory`.
 
 Conversation 1 holds the project documents: the project memory, the notes of every landing, and the sidebar's index.
 `workspaces` owns the landing history: it writes each landing note through `MessagesApi.leaveNote` (`messages`) and
 emits `workspaces.landing-noted`, and the sidebar reads its landings through the `landings` action of `workspaces`. The
 memory update of each landing is `MemoryApi.landingMemory`, which `workspaces` asks for independently of `lineage`
 (`extensions/memory/README.md`). The extension's provider rules follow from its ownership: `memory` needs
-`conversations` and wants `classify` and `subagents`; `lineage` and `workspaces` want `memory`, so disabling it leaves
+`conversations` and wants `subagents`; `lineage` and `workspaces` want `memory`, so disabling it leaves
 both working, and a landing still distils the memory while `lineage` is off and writes its note while either is off.
 The `memory` extension's Memory surface shows the memory; the memory button (`memory.button`) in the sidebar title
-row's `sidebar.title.actions` slot is absent while `memory` is disabled. The stored names keep their `lineage` and
-`recall` prefixes, so existing projects and transcripts need no migration; the `recall` extension was fused into
-`memory`, and settings that still name `recall` report the unknown-extension notice.
+row's `sidebar.title.actions` slot is absent while `memory` is disabled. The stored names keep their `lineage`
+prefixes, so existing projects and transcripts need no migration; old `recall.state` documents and `recall.memories`
+entries stay unread, and settings that still name `recall` report the unknown-extension notice.
 
 ## A thread is not a branch
 
@@ -147,7 +147,7 @@ The code does not follow the principles above in these places. A later iteration
 - [Core and extensions](core-and-extensions.md): where the optional coding extensions fit.
 - [Notes and compaction](core-and-extensions.md#the-agentic-flow-and-the-coding-flow): `messages` owns notes through `agent_message {wake: false}`, `conversations` owns the `compact` tool, the summary hook and the optional `conversations.compaction-brief` point that `memory` fills; the two note forms and the kept stored names are recorded there.
 - [Lineage](../../extensions/lineage/README.md#concepts): how a branch forks its source and where notes and compaction belong.
-- [Memory](../../extensions/memory/README.md): the project memory, recall, the tools and the Memory surface.
+- [Memory](../../extensions/memory/README.md): the project memory, the tools and the Memory surface.
 - [Threads](../../extensions/threads/README.md): how a conversation forked at a message is shown beside its source.
 - [Branch start and isolation](../../extensions/lineage/README.md#where-a-branch-runs): how branch options select a working folder and an isolation mode.
 - [Worktrees](../worktrees.md): how to work in an isolated checkout and submit changes.

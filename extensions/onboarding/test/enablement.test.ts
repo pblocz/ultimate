@@ -56,7 +56,7 @@ it('loads no onboarding action or web facet on a host with it off', async () => 
   // This fixture has no browser channel: `web` is off, as in the other extension-manager tests.
   await writeFile(
     join(projectRoot, '.ultimate/settings.json'),
-    JSON.stringify({ extensions: { disable: ['web', 'update'] } }),
+    JSON.stringify({ extensions: { disable: ['web'] } }),
   )
   const server = await extensionHarness({
     ultimateRoot: resolve('.'),

@@ -1,4 +1,4 @@
-import { ChevronDownIcon, ChevronRightIcon, ExternalLinkIcon } from 'lucide-react'
+import { ChevronDownIcon, ChevronRightIcon } from 'lucide-react'
 import { useEffect, useSyncExternalStore } from 'react'
 import type { MouseEvent, ReactNode } from 'react'
 import { Shimmer } from '@/components/ai/shimmer'
@@ -22,7 +22,7 @@ import {
   useToolDuration,
 } from '@/sdk'
 import type { ToolCallView } from '@/sdk'
-import { at, label } from './links.ts'
+import { at } from './links.ts'
 import { ListAction } from './refs.ts'
 import type { Preview } from './refs.ts'
 
@@ -64,12 +64,8 @@ function Card({ instance, status }: { instance: Instance; status: string }) {
             href={target?.href ?? instance.url}
             onClick={target?.open}
             rel="noreferrer"
-            target={target?.kind === 'tailnet' ? '_blank' : undefined}
           >
-            {target?.kind === 'tailnet'
-              ? label(instance.url, instance.url, target.href)
-              : instance.url}
-            {target?.kind === 'tailnet' && <ExternalLinkIcon className="size-3" />}
+            {instance.url}
           </a>
         )}
         <span className="text-muted-foreground/70">
@@ -201,13 +197,12 @@ function Poll() {
 
 /**
  * What a link to `href` does. `self`: this server, opened in place. `frame`: a running preview, shown below the title
- * bar. `tailnet`: a running preview opened from elsewhere, at its tailnet address in a new tab, since such a page has
- * no switcher to return from the frame. `off`: a preview that no longer runs, or one not reachable from here.
- * Undefined for other links, including loopback ports this server never ran a preview on, which stay as they are;
- * `own` says `href` is a preview's own URL, which is then `off` when unknown.
+ * bar. `off`: a preview that no longer runs, or one not reachable from here. Undefined for other links, including
+ * loopback ports this server never ran a preview on, which stay as they are; `own` says `href` is a preview's own URL,
+ * which is then `off` when unknown.
  */
 type Target =
-  | { kind: 'self' | 'tailnet'; href: string; open?: undefined }
+  | { kind: 'self'; href: string; open?: undefined }
   | { kind: 'frame'; href: string; open: (event: MouseEvent) => void }
   | { kind: 'off'; reason: string; href?: undefined; open?: undefined }
 function usePreviewTarget(href: string, own = false): Target | undefined {
@@ -221,10 +216,7 @@ function usePreviewTarget(href: string, own = false): Target | undefined {
   const known = list?.filter((item) => new URL(item.url).port === url.port) ?? []
   const live = known.find((item) => item.running)
   if (!live) return known.length || own ? { kind: 'off', reason: 'Not running' } : undefined
-  if (!loopback)
-    return live.tailnet
-      ? { kind: 'tailnet', href: at(live.tailnet, url) }
-      : { kind: 'off', reason: 'Only on this machine' }
+  if (!loopback) return { kind: 'off', reason: 'Only on this machine' }
   const frame = at(live.url, url)
   return {
     kind: 'frame',
@@ -267,14 +259,12 @@ function PreviewLink({
     <button
       className={cn(chip, 'text-left text-foreground transition-colors hover:bg-accent')}
       data-preview-link={target.kind}
-      onClick={target.open ?? (() => window.open(target.href, '_blank', 'noreferrer'))}
-      title={target.kind === 'tailnet' ? `Open ${target.href}` : 'Show preview'}
+      onClick={target.open}
+      title="Show preview"
       type="button"
     >
       <span className="size-1.5 shrink-0 rounded-full bg-brand" />
-      {target.kind === 'tailnet' && typeof children === 'string'
-        ? label(children, href, target.href)
-        : children}
+      {children}
     </button>
   )
 }

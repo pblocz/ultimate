@@ -99,7 +99,6 @@ Fields (others are errors):
 - `skills`: skill names to list in the prompt. Omit the field for all available skills, or set `skills: []` for none.
   An overlay replaces the list. The field does not restrict direct file access or `/skill:` commands.
 - `isolate`: `none` or `worktree`. `resident: true` makes it a standing agent.
-- `fast`: the priority tier for `openai-codex/` and `openai/` models (see the fast README).
 - `summaries: false` turns off automatic titles, summaries, reply activity lines and tree abstracts for its
   conversations; explicit summary calls still work ([conversations](../conversations/README.md)).
 - `title`, `icon`, `tint`: a standing agent's display name (its `@name` stays its address) and mark, a

@@ -28,7 +28,7 @@ export const actions = {
 
 /** The project settings of every file here: the coding workflow is off, so lineage stands alone. */
 const settings = {
-  extensions: { disable: ['web', 'update', 'coding-workflow'] },
+  extensions: { disable: ['web', 'coding-workflow'] },
   summaryModel: 'unavailable/test',
 }
 /** A family that is not the default, on the model the faux provider serves. */
@@ -71,7 +71,7 @@ it('configures the coordinator from lineage alone, on the family the start chose
 it('starts a branch in the shared folder when workspaces is disabled', async () => {
   const { server } = await fixture({
     settings: {
-      extensions: { disable: ['web', 'update', 'coding-workflow', 'workspaces'] },
+      extensions: { disable: ['web', 'coding-workflow', 'workspaces'] },
       summaryModel: 'unavailable/test',
     },
     models,

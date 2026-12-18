@@ -43,7 +43,7 @@ export const BUILTIN_FAMILIES: Record<string, FamilySpec & { color: FamilyColor 
   review: { model: 'openai-codex/gpt-6-astra', thinking: 'high', color: 'violet' },
   fast: { model: 'openai-codex/gpt-6.1-sol', color: 'amber' },
   tiny: { model: 'openai-codex/gpt-6-luna', thinking: 'low', color: 'emerald' },
-  design: { model: 'claude-code/claude-opus-5-5', color: 'pink' },
+  design: { model: 'anthropic/claude-opus-5-5', color: 'pink' },
 }
 
 /** Feature users: what each runs when no setting pins a model, and how the Settings page's Agents & model families
@@ -66,7 +66,7 @@ export type Feature = keyof typeof FEATURES
  * What Get ready pre-selects while no default model is configured: the first of these with a login here, at
  * `RECOMMENDED_THINKING` (clamped to what the model supports). Without either, the first model with a login.
  */
-export const RECOMMENDED_MODELS = ['claude-code/claude-opus-5-5', 'openai-codex/gpt-6-astra']
+export const RECOMMENDED_MODELS = ['anthropic/claude-opus-5-5', 'openai-codex/gpt-6-astra']
 export const RECOMMENDED_THINKING: ModelThinkingLevel = 'high'
 
 /** The assignment key of an agent definition. */

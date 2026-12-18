@@ -2587,7 +2587,7 @@ describe('Backlog task on a real branch start', () => {
       join(root, '.ultimate/settings.json'),
       JSON.stringify({
         // `web` needs a bundle and `update` the network: neither is a subject of this file.
-        extensions: { disable: ['web', 'update', 'workspaces'] },
+        extensions: { disable: ['web', 'workspaces'] },
         summaryModel: 'unavailable/test',
         backlog: { root: 'backlog' },
       }),

@@ -33,12 +33,12 @@ async function fixture() {
     JSON.stringify({ summaryModel: 'unavailable/test' }),
   )
   const settings = join(home, '.ultimate/settings.json')
-  // @ultimate's definition names web_search and web_fetch, which come with the default-off parallel.
+  // The web channel is off here; the other tests choose the extensions they disable.
   const enable = (disable: string[]) =>
     writeFile(
       settings,
       JSON.stringify({
-        extensions: { enable: ['parallel'], disable: ['web', 'update', ...disable] },
+        extensions: { disable: ['web', ...disable] },
       }),
     )
   await enable([])

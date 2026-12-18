@@ -103,11 +103,6 @@ async function fixture({ foreign = false } = {}) {
     await git(project, 'commit', '-m', 'Start app')
   }
   new ProjectTrustStore(join(root, '.ultimate')).set(project, true)
-  // Faux previews publish on Tailscale; keep them off the machine's real tailnet.
-  await writeFile(
-    join(root, '.ultimate/settings.json'),
-    JSON.stringify({ extensions: { disable: ['tailscale'] } }),
-  )
   const prepared = await prepareHarness({
     ultimateRoot: source,
     projectRoot: project,
@@ -219,7 +214,6 @@ async function fixture({ foreign = false } = {}) {
   }
   const list = async () =>
     (await actions.list(null, { host } as never)) as (Omit<Preview, 'home' | 'pid'> & {
-      tailnet?: string
       running: boolean
     })[]
   return {
@@ -282,7 +276,7 @@ it('selects shared, isolated main and owned child checkouts with the main projec
         listed(selected, child.conversationId),
       ]),
     )
-    // A preview's own tailscale extension registers its port under its pid; the host's status names the DNS name.
+    // A preview's own registry entry never adds a tailnet address to the list.
     await writeFile(
       join(f.root, '.ultimate/tailscale.json'),
       JSON.stringify({
@@ -292,17 +286,10 @@ it('selects shared, isolated main and owned child checkouts with the main projec
         },
       }),
     )
-    expect((await f.list()).every((preview) => !('tailnet' in preview))).toBe(true)
     f.services.set('tailscale', {
       status: () => ({ state: 'ready', url: 'https://rog.example.ts.net:4747', allow: [] }),
     })
-    expect(
-      Object.fromEntries((await f.list()).map((preview) => [preview.id, preview.tailnet])),
-    ).toEqual({
-      [own.id]: 'https://rog.example.ts.net:41234',
-      [shared.id]: undefined,
-      [selected.id]: undefined,
-    })
+    expect((await f.list()).every((preview) => !('tailnet' in preview))).toBe(true)
     for (const [preview, conversationId] of [
       [selected, child.conversationId],
       [shared, f.opened.root.id],
@@ -310,7 +297,7 @@ it('selects shared, isolated main and owned child checkouts with the main projec
     ] as const) {
       expect(await f.call('instance', { action: 'logs', id: preview.id })).toContain(preview.url)
       await f.run({ action: 'stop', id: preview.id })
-      // Stopped previews stay listed as not running, without a tailnet address, so links to them can say so.
+      // Stopped previews stay listed as not running.
       expect((await f.list()).find(({ id }) => id === preview.id)).toEqual({
         ...listed(preview, conversationId),
         running: false,
@@ -342,7 +329,6 @@ it('starts a preview on the model given to start, over the instance.model settin
     await writeFile(
       join(f.root, '.ultimate/settings.json'),
       JSON.stringify({
-        extensions: { disable: ['tailscale'] },
         instance: { model: 'scripted/scripted-1' },
       }),
     )
@@ -445,7 +431,6 @@ it('lands a preview submission on its own branch, never the previewed branch or 
     await writeFile(
       join(f.root, '.ultimate/settings.json'),
       JSON.stringify({
-        extensions: { disable: ['tailscale'] },
         instance: { model: 'scripted/scripted-1' },
       }),
     )

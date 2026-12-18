@@ -561,7 +561,6 @@ export const actions = {
       skills,
       isolate,
       resident,
-      fast,
       summaries,
     } = frontmatter
     if (typeof description !== 'string') throw new Error('description is required')
@@ -595,7 +594,6 @@ export const actions = {
       throw new Error('isolate must be none or worktree')
     if (resident !== undefined && typeof resident !== 'boolean')
       throw new Error('resident must be a boolean')
-    if (fast !== undefined && typeof fast !== 'boolean') throw new Error('fast must be a boolean')
     if (summaries !== undefined && typeof summaries !== 'boolean')
       throw new Error('summaries must be a boolean')
     const { definitions } = await discoverAgents(host, host.modelRuntime)
@@ -617,7 +615,6 @@ export const actions = {
       ...(selectedSkills ? { skills: selectedSkills } : {}),
       ...(isolate ? { isolate } : {}),
       ...(resident !== undefined ? { resident } : {}),
-      ...(fast ? { fast } : {}),
       ...(!summaries ? { summaries } : {}),
       // The form has no control for these: a save keeps them as discovery read them, an empty list included.
       ...(existing?.title ? { title: existing.title } : {}),
