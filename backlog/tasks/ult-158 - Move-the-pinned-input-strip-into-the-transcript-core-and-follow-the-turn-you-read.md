@@ -6,7 +6,7 @@ title: >-
 status: To refine
 assignee: []
 created_date: '2026-12-17T23:44:03Z'
-updated_date: '2026-12-18T00:19:12Z'
+updated_date: '2026-12-18T00:25:26Z'
 labels: []
 dependencies: []
 ordinal: 192000
@@ -47,4 +47,6 @@ Refinement in progress, #290405. Decision (user, message 2872; replaces the earl
 Refinement in progress, #290405. Decision (user, message 2874; resolves the review finding that moving `plainText` conflicts with the helper-ownership rule): move `plainText` to `lib/plain.ts` as a core helper and update its callers; this is core behavior, not an extension change. Do not change `docs/architecture/core-and-extensions.md`.
 
 Refinement in progress, #290405. Decision (user, message 2877; resolves the review finding that deleting `extensions/last-user/README.md` removes the only record of the strip): document the strip in four places. `docs/extensions/contracts.md` holds the `InputSummary` point, the `InputLine` shape, its providers, the reading-line rule and the neutral `system` fallback. `docs/extensions/slots.md` holds the strip's place, look, line cuts, title and click rule. The README of each provider (`messages`, `subagents`, `workspaces`, `automations`) names the strip line it provides. `docs/extensions/core-tier.md` drops `last-user.input-summary`.
+
+Refinement in progress, #290405. Second refinement review (after the scope change) findings and draft fixes: (1) Selection boundary: a row counts as reached when its top is at or above the reading line, with a 1 px tolerance below it; a zero-height row counts as no row; criteria 1 to 3 and Choices. (2) Criterion 4: the fast test proves the click emits the event, uses the accessible name and keeps the strip shown; the row landing at the line is proved by criterion 19. (3) Criterion 19 names three clicks (a middle input, the first input with the start card on screen, the newest input), each with the strip present and the row top 0 to 1 px below the strip bottom. (4) Criterion 14 uses `grep -nE "function plainText|export .*plainText" extensions/messages/ui.tsx extensions/messages/plain.ts` (no output) and drops the route suite check. (5) Criterion 16 checks fixed phrases: `InputSummary`, `reading line` and `system` in contracts.md; `input strip` in slots.md and the four provider READMEs; `last-user` absent from core-tier.md. (6) Criterion 13 asserts no `data-extension-error`. (7) Criterion 17 drops the class claim and compares preview screenshots with the mock and the base revision. (8) Criteria 7 to 11 test each provider in its own extension's provider test; criterion 13 is the combined strip test. (9) Documentation gap fixed: `extensions/messages/README.md` no longer says `plain.ts` holds the one-line text; the Files list and criterion 16 record the correction. (10) Too much removed: the `data-ui` rename choice, the route suite check and the repeated look non-goal. Gap 4 (where the core strip sits between the order-0 prompt card and the order-1 marks) is left to the implementer's mechanism; criteria 17 and 18 check the result.
 <!-- SECTION:NOTES:END -->
