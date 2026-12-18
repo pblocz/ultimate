@@ -58,7 +58,7 @@ Different channels have no start order; use [contracts](contracts.md) for a depe
 
 ## Input
 
-- Text, with up to 4 images of `image/png`, `image/jpeg`, `image/webp` or `image/gif`, 2 MiB decoded each, in
+- Text, with up to 20 images of `image/png`, `image/jpeg`, `image/webp` or `image/gif`, 2 MiB decoded each, in
   canonical base64. Text or an image is necessary.
 - `/skill:name args` expands as it does for the web.
 - `whenBusy` is omitted, `steer` or `followUp`, with the native behavior. There is no channel queue.

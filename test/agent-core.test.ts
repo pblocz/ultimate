@@ -163,7 +163,7 @@ it('loads only the retained services and neutral definitions, without coding mod
       .installed()
       .map((extension) => extension.name)
       .toSorted(),
-  ).toEqual([...agentCoreExtensions, 'model-trace'].toSorted())
+  ).toEqual([...agentCoreExtensions, 'image-budget', 'model-trace'].toSorted())
   const taskKinds = f.prepared.registry
     .snapshot()
     .installed()

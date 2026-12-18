@@ -1,5 +1,7 @@
 /** The browser API: `/api/*` routes, the event stream, and the admission check of every request. */
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { rm } from 'node:fs/promises'
+import { join } from 'node:path'
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { ConversationId, DocumentWatch, EntryId, JsonObject } from '@earendil-works/pi-durable'
@@ -14,8 +16,11 @@ import { UiState } from '@ultimate/server/ui-state.ts'
 import type { JsonValue } from '@earendil-works/chord/json'
 // oxlint-disable-next-line no-restricted-imports -- every request passes the core's admission check
 import { admit, deviceOf } from '@ultimate/server/request-security.ts'
+// oxlint-disable-next-line no-restricted-imports -- uploads validate an image with the core's channel validation
+import { parseImage } from '@ultimate/server/image-validation.ts'
 import { isChannelError } from '@ultimate/shared/channel-host.ts'
 import type { CreateConversationRequest, SubmitRequest } from '@ultimate/shared/channel-host.ts'
+import { createUploads } from './uploads.ts'
 
 class HttpError extends Error {
   status: number
@@ -154,9 +159,19 @@ async function runAction(
 }
 
 /** Routes for the activation open now; `port` is the listener's, which loopback requests must name. */
-export function createRoutes(host: ExtensionHost, runtime: WebChannelRuntime, port: string) {
+export function createRoutes(
+  host: ExtensionHost,
+  runtime: WebChannelRuntime,
+  port: string,
+  options: { now?: () => number } = {},
+) {
   const harness = host.harness()
   const backend = runtime.backend()
+  const staging = host.resource('web.staged-uploads', () => {
+    const root = join(host.home, 'staged-uploads')
+    return { root, cleanup: rm(root, { recursive: true, force: true }) }
+  })
+  const uploads = createUploads({ root: staging.root, cleanup: staging.cleanup, ...options })
   const extensions = runtime.extensions()
   const { access, events } = runtime
   const streams = new Set<() => Promise<void>>()
@@ -364,10 +379,13 @@ export function createRoutes(host: ExtensionHost, runtime: WebChannelRuntime, po
         }
         if (request.method !== 'POST') throw new HttpError(404, 'Unknown endpoint')
         const action = actionPath.exec(url.pathname)
-        // Submissions carry images and actions can carry media (a voice recording); other commands stay small.
+        const match = /^\/api\/conversations\/(\d+)\/(submit|abort|configure|compact|images)$/.exec(
+          url.pathname,
+        )
+        // Submissions carry images, image uploads carry one, and actions can carry media (a voice recording).
         const data = await body(
           request,
-          action || /^\/api\/conversations\/\d+\/submit$/.test(url.pathname)
+          action || match?.[2] === 'submit' || match?.[2] === 'images'
             ? 12 * 1024 * 1024
             : undefined,
         )
@@ -443,25 +461,37 @@ export function createRoutes(host: ExtensionHost, runtime: WebChannelRuntime, po
           json(200, { ok: true })
           return true
         }
-        const match = /^\/api\/conversations\/(\d+)\/(submit|abort|configure|compact)$/.exec(
-          url.pathname,
-        )
         if (match) {
           const id = routeId(match[1])
           switch (match[2]) {
-            case 'submit':
+            case 'submit': {
+              if (data.images !== undefined && !Array.isArray(data.images))
+                throw new HttpError(400, 'Expected image references')
+              const refs = (data.images ?? []).map((item) => {
+                if (
+                  !item ||
+                  typeof (item as { ref?: unknown }).ref !== 'string' ||
+                  !(item as { ref: string }).ref
+                )
+                  throw new HttpError(400, 'Expected image references')
+                return (item as { ref: string }).ref
+              })
+              const resolved = await uploads.resolve(refs)
+              if ('error' in resolved) throw new HttpError(400, resolved.error)
               try {
                 // The web names its device itself; a browser cannot claim a channel source.
                 const { submissionId } = await backend.submit(
                   id,
                   {
                     text: data.text,
-                    images: data.images,
+                    images: resolved.images,
                     whenBusy: data.whenBusy,
                     requestId: data.requestId,
                   } as SubmitRequest,
                   deviceOf(request.headers),
                 )
+                // Only a submit that stored the message consumes its staged images; a failure keeps them for a retry.
+                await uploads.consume(refs)
                 json(202, { submissionId })
               } catch (error) {
                 if (error instanceof Error && error.name === 'InputLimitError')
@@ -469,6 +499,15 @@ export function createRoutes(host: ExtensionHost, runtime: WebChannelRuntime, po
                 throw error
               }
               break
+            }
+            case 'images': {
+              // Only a conversation's own upload is staged: an unknown conversation answers 404 as submit does.
+              await conversations.get(id)
+              const parsed = parseImage(data)
+              if (!parsed.ok) throw new HttpError(parsed.limit ? 413 : 400, parsed.message)
+              json(200, { ref: await uploads.add(parsed.image) })
+              break
+            }
             case 'abort':
               await conversations.stop(id)
               json(200, { ok: true })
@@ -490,6 +529,7 @@ export function createRoutes(host: ExtensionHost, runtime: WebChannelRuntime, po
       return true
     },
     async close() {
+      await uploads.close()
       await Promise.all([...streams].map((stop) => stop()))
     },
   }

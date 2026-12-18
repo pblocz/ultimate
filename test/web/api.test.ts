@@ -41,6 +41,16 @@ describe('conversation target', () => {
     store.stop()
   })
 
+  it('uploads one image to the conversation and resolves with its reference', async () => {
+    const { api, fetch } = setup(() => json(200, { ref: 'upload-1' }))
+    const image = { data: 'aGVsbG8=', mimeType: 'image/png' }
+    expect(await api.uploadImage(image, 42)).toEqual({ ref: 'upload-1' })
+    const [url, init] = fetch.mock.calls[0]
+    expect(url).toBe('/api/conversations/42/images')
+    expect(init?.method).toBe('POST')
+    expect(JSON.parse(init?.body as string)).toEqual(image)
+  })
+
   it('refuses chat writes without a selection instead of targeting the storage root', async () => {
     const { api, fetch } = setup(() => json(200, { ok: true }))
     await expect(Promise.resolve().then(() => api.submit('No selected chat'))).rejects.toThrow(

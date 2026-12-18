@@ -87,6 +87,16 @@ A project home keeps one SQLite store, `<home>/state.sqlite`, with the call trac
 
 A second store would cost its own id coordination, its own backup chain and its own path rules, and no deployment of this fork needs one. Work that would open another history belongs in another project home. ULT-95.3 removed the layer that selected one.
 
+## Image blocks stay in the entry; the core fits each request
+
+A message entry keeps its Pi image blocks, so the transcript, forwarding, question cards and branch starts read every
+image. A core generation policy fits a copy of each `GenerationTask` request to the selected model's `inputLimits`:
+it replaces the oldest image blocks with `[Earlier image omitted]` until the request fits `maxPerRequest` and its
+serialized messages fit `maxRequestBytes`, and it moves the cut in batches so one newer image does not rewrite a
+cached prompt prefix. The reason is that providers enforce different per-model image limits, while the stored history
+and other readers of the entry need every image. The policy stays in the core so every conversation gets the same
+guard and no optional extension can remove it.
+
 ## Where helpers belong
 
 Use `lib/` for general utilities and helpers that implement core behavior. A helper in `lib/` must not import an extension. A general helper keeps process state in the host resource (`host.resource`), not in a module-level variable, so the state lasts until server shutdown and survives facet reloads. `readLayeredSetting` in `lib/settings.ts` keeps its reported notices there. If a helper implements behavior that an extension owns, keep it in that extension, even when other extensions use it.

@@ -11,6 +11,8 @@ import type {
   SubmitResponse,
   UiUpdateRequest,
   UiUpdateResponse,
+  UploadImageRequest,
+  UploadImageResponse,
 } from '../../../shared/protocol.ts'
 import type { ActionRef } from '../../../shared/extension-api.ts'
 import { errorMessage } from './format.ts'
@@ -114,6 +116,9 @@ export function createApi(store: Store, options: { fetch?: typeof fetch } = {}) 
         whenBusy,
         images,
       } satisfies SubmitRequest),
+    /** Upload one attached image to the web channel; `submit` names the returned reference instead of its bytes. */
+    uploadImage: (image: UploadImageRequest, id?: number) =>
+      write<UploadImageResponse>(id, 'images', image),
     /** Stored entries of `id` below `before`, newest first; with `after`, only those from `after` on, in larger pages. */
     history: async (
       id: number,

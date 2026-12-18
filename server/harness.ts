@@ -14,6 +14,7 @@ import type { Context } from '@earendil-works/chord/context'
 import { UiState } from './ui-state.ts'
 import { listModels } from './models.ts'
 import { guardToolArguments, modelTrace } from './tool-arguments.ts'
+import { imageBudget } from './image-budget.ts'
 import { readFamilies } from '../lib/families-settings.ts'
 import { createProjectAccess, loadProjectIdentity, projectSettings } from './project-setup.ts'
 import { callTrace, readTraceRetention } from './trace.ts'
@@ -176,6 +177,7 @@ export async function prepareHarness(options: HostOptions) {
   const trace = callTrace(join(home, 'trace.sqlite'), retention)
   const modelCalls = modelTrace(trace)
   registry.install(modelCalls.extension)
+  registry.install(imageBudget())
   const modelRuntime = guardToolArguments(runtime, modelCalls)
   const contextWindow = (provider: string, modelId: string) =>
     modelRuntime.getModel(provider, modelId)?.contextWindow

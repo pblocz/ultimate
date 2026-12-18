@@ -6,6 +6,7 @@ import type {
   ConversationId,
   Cursor,
   EntryId,
+  ModelRef,
   SubmissionId,
   SubmissionRecord,
   TaskGraph,
@@ -33,7 +34,8 @@ import type {
   SubmissionState,
   SubmitRequest,
 } from '../shared/channel-host.ts'
-import { maxImageBytes, maxImages, imageMimeTypes } from '../shared/protocol.ts'
+import { maxImages } from '../shared/protocol.ts'
+import { parseImage } from './image-validation.ts'
 import { UserInputEvent } from '../shared/events.ts'
 import type { Device } from '../shared/events.ts'
 import { emit, EVENT_LOG_LABEL } from './events.ts'
@@ -510,31 +512,43 @@ export async function createConversationHost(
     }
   }
 
+  /** Refuse a submit whose own images exceed the selected model's input limits, before anything is stored. */
+  function checkImageLimits(model: ModelRef | undefined, images: readonly InputImage[]) {
+    if (!model || images.length === 0) return
+    const limits = host.model(model)?.inputLimits
+    if (!limits) return
+    const where = `${model.provider}/${model.modelId}`
+    const maxPerMessage = limits.images?.maxPerMessage ?? Number.POSITIVE_INFINITY
+    if (images.length > maxPerMessage)
+      throw new InputLimitError(
+        `${where} accepts at most ${maxPerMessage} images per message (maxPerMessage)`,
+      )
+    const maxPerRequest = limits.images?.maxPerRequest ?? Number.POSITIVE_INFINITY
+    if (images.length > maxPerRequest)
+      throw new InputLimitError(
+        `${where} accepts at most ${maxPerRequest} images in one request (maxPerRequest)`,
+      )
+    const maxRequestBytes = limits.maxRequestBytes ?? Number.POSITIVE_INFINITY
+    const bytes = Buffer.byteLength(
+      JSON.stringify(images.map(({ data, mimeType }) => ({ type: 'image', data, mimeType }))),
+    )
+    if (bytes > maxRequestBytes)
+      throw new InputLimitError(
+        `${where} accepts images up to ${maxRequestBytes} bytes (maxRequestBytes)`,
+      )
+  }
+
   function validateImages(value: InputImage[] | undefined): InputImage[] {
     const images = value === undefined ? [] : value
     if (!Array.isArray(images)) throw new ChannelError('invalid_input', 'Expected images array')
     if (images.length > maxImages) throw new InputLimitError(`At most ${maxImages} images`)
     return images.map((image) => {
-      if (!image || typeof image !== 'object' || Array.isArray(image))
-        throw new ChannelError('invalid_input', 'Invalid image')
-      const { data, mimeType } = image
-      if (
-        typeof mimeType !== 'string' ||
-        !imageMimeTypes.includes(mimeType) ||
-        typeof data !== 'string' ||
-        !data ||
-        data.length % 4 !== 0 ||
-        !/^[A-Za-z0-9+/]+={0,2}$/.test(data)
-      )
-        throw new ChannelError(
-          'invalid_input',
-          'Expected supported image MIME type and base64 data',
-        )
-      if (Buffer.byteLength(data, 'base64') > maxImageBytes)
-        throw new InputLimitError('Image exceeds 2 MiB')
-      if (Buffer.from(data, 'base64').toString('base64') !== data)
-        throw new ChannelError('invalid_input', 'Invalid image base64 data')
-      return { mimeType, data }
+      const parsed = parseImage(image)
+      if (!parsed.ok)
+        throw parsed.limit
+          ? new InputLimitError(parsed.message)
+          : new ChannelError('invalid_input', parsed.message)
+      return parsed.image
     })
   }
 
@@ -675,6 +689,7 @@ export async function createConversationHost(
       const images = validateImages(input.images)
       if (!input.text.trim() && !images.length)
         throw new ChannelError('invalid_input', 'Expected text or images')
+      checkImageLimits((await conversation.agent(hostContext)).model, images)
       await options.configurationServices?.().persona?.beforeSubmit?.(conversationId, hostContext)
       const expanded = input.text.startsWith('/skill:')
         ? expandSkillCommand(
