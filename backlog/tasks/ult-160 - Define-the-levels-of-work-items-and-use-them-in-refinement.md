@@ -4,7 +4,7 @@ title: Define the levels of work items and use them in refinement
 status: To refine
 assignee: []
 created_date: '2026-12-18T01:35:46Z'
-updated_date: '2026-12-18T12:34:28Z'
+updated_date: '2026-12-18T12:42:40Z'
 labels:
   - ledger
   - skills
@@ -356,4 +356,6 @@ Refinement in progress, #296700. Second independent review (refinement-review on
 - Epic write order: create the children with `parent` and `deps` first, edit the current task into the epic last, read the task after each write; children take the default status.
 - Too much: removed three Choices lines (reasons rule, description length, `/tmp`), shortened Approach item 8, and the warning is worded as "judge the cut as well as the count".
 Open for the user: the epic status, the dependents of a task that becomes an epic, and the ledger workflow text in `/workspace/AGENTS.md`.
+
+Refinement in progress, #296700. User decision (card 2937): an approved epic gets the work-in-progress status (here `In progress`). Rejected: `To refine`: the board would show an approved epic among the ideas, and Start branch would offer a new refinement of it. [user]
 <!-- SECTION:NOTES:END -->
