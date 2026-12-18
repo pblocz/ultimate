@@ -4,7 +4,7 @@ title: Find an alternative to the four-image limit on a message
 status: To refine
 assignee: []
 created_date: '2026-12-18T14:35:54Z'
-updated_date: '2026-12-18T16:16:57Z'
+updated_date: '2026-12-18T16:25:46Z'
 labels: []
 dependencies: []
 ordinal: 199000
@@ -45,4 +45,9 @@ Research for ULT-165, requested by the user: upstream latest, other agents and g
 - Peers: Hermes Agent stores images by SHA-256 under `native-inputs/<sha256>/` with text rows naming the path, builds data-URL parts at request time, replays a few recent images (default 3) in batches for prompt-cache stability, retires old tool-result screenshots at provider limits (20 images if any image is over 2000 px, else 100; 24 MB image budget), and shrinks images after a provider 413. Nanobot streams uploads to `/api/attachments` (default 4 per message, 6 MiB per file, 24 MiB total), stores data URLs at `data/session-images/<sha256>` with `image_attachment` references, and reloads them at request time. Codex stores images content-addressed in SQLite; Open WebUI stores file links and converts them at request time; Cline and Roo Code allow 20 images per message; Goose allows 10; OpenCode uses `uri` attachments (`file://` or `data:`) with image normalization and no count cap.
 - Opus 5.5 subagent review (`anthropic/claude-opus-5-5`, 18 Dec 2026): Option B removes the cap and is safe for previews and forwarding, but the four-image cap was also an accidental guard against provider limits. Option A is the right long-term design but an epic (storage, previews, forwarding, question cards, Telegram, retention, replay). Option C rejected: it keeps a cap, does not fix the draft storage limit (`maxStoredImageChars = 2_000_000` in `web/src/app/draft-images.ts`, about 1.5 MiB of images), and adds no provider guard. Proposed Option D: staged upload through an attachments-style upload action (one image per request, submit names uploads; server stores the same Pi image blocks, so existing previews, forwarding, question cards and Telegram stay), plus a `GenerationTask.beforeRequest` hook that fits images to the model's `inputLimits` (drop oldest images to a text placeholder in batches, fail fast when the new message alone exceeds the budget), and replace the fixed `maxImages` with a sanity cap or a byte total in the channel contract, forwarding and Telegram. Telegram albums are not merged today: each photo is a separate message, so the count cap barely affects Telegram.
 - Open user decisions for Option D: the new per-message guard (no count cap, a sanity cap such as 20, or a byte total); the history-over-budget rule (drop oldest images with a placeholder or stop the turn with an error); whether D is one task or an epic (staged upload first, request budget second); whether Telegram album merging joins the work.
+
+Refinement in progress, #306028
+
+- The investigation requested by the user is recorded as backlog doc-4: `backlog/docs/investigations/doc-4 - Images-on-a-message-the-four-image-limit-and-alternatives.md` (commit `aee0bf413` in `/repo/src`). It holds the current code facts, upstream latest, Pi `inputLimits`, provider documentation, Hermes, Nanobot, the other agents, the options and the Opus 5.5 subagent review and results.
+- User direction (18 Dec 2026, #306028): do Option D first as the minimal change, and create an epic for Option D. The exact scope of the minimal change and which task is the epic are not settled yet.
 <!-- SECTION:NOTES:END -->
