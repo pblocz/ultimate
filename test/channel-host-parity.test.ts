@@ -106,18 +106,24 @@ it('creates, configures, and admits input with the same stored effects through t
   expect(await agent(channelId)).toEqual(await agent(webId))
 
   const image = { data: 'aGVsbG8=', mimeType: 'image/png' }
-  const input = { text: 'look at this', images: [image] }
   server.host.faux!.setResponses([fauxAssistantMessage('Seen.'), fauxAssistantMessage('Seen.')])
+  const uploaded = await post(server, `/api/conversations/${webId}/images`, image)
+  expect(uploaded.status).toBe(200)
   // A browser cannot claim a channel source; the web keeps only its own device fields.
   const webSubmitted = await post(server, `/api/conversations/${webId}/submit`, {
-    ...input,
+    text: 'look at this',
+    images: [{ ref: uploaded.data.ref }],
     source: { channel: 'telegram', chatId: 'forged' },
   })
   expect(webSubmitted.status).toBe(202)
   const channelSubmitted = value(
     await direct<{ submissionId: number }>(server, 'submit', {
       id: channelId,
-      input: { ...input, source: { channel: 'parity', chatId: 'chat-1' } },
+      input: {
+        text: 'look at this',
+        images: [image],
+        source: { channel: 'parity', chatId: 'chat-1' },
+      },
     }),
   )
   await server.harness.waitForIdle(context)
@@ -189,29 +195,43 @@ it('stops foreground work and keeps queued follow-ups through the web and the ch
 it('reports the same failures as the web statuses', async () => {
   const server = await fixture()
   const image = { data: 'aGVsbG8=', mimeType: 'image/png' }
-  const cases: [string, unknown, number, string][] = [
+  for (const [path, data, status, code] of [
     ['/api/conversations/999/submit', { text: 'x' }, 404, 'not_found'],
     ['/api/conversations/1/submit', { text: 7 }, 400, 'invalid_input'],
-    [
-      '/api/conversations/1/submit',
-      { text: '', images: [{ ...image, mimeType: 'image/svg+xml' }] },
-      400,
-      'invalid_input',
-    ],
-    [
-      '/api/conversations/1/submit',
-      { text: '', images: Array.from({ length: 5 }, () => image) },
-      413,
-      'invalid_input',
-    ],
-    ['/api/conversations/1/configure', { thinkingLevel: 'bogus' }, 400, 'invalid_input'],
-  ]
-  for (const [path, data, status, code] of cases) {
+  ] as [string, unknown, number, string][]) {
     expect((await post(server, path, data)).status).toBe(status)
     const id = Number(/\/conversations\/(\d+)\//.exec(path)![1])
-    const outcome = path.endsWith('/submit')
-      ? await direct(server, 'submit', { id, input: data })
-      : await direct(server, 'configure', { id, change: data })
-    expect(outcome).toEqual({ ok: false, code })
+    expect(await direct(server, 'submit', { id, input: data })).toEqual({ ok: false, code })
   }
+  expect(
+    (await post(server, '/api/conversations/1/configure', { thinkingLevel: 'bogus' })).status,
+  ).toBe(400)
+  expect(
+    await direct(server, 'configure', {
+      id: 1,
+      change: { thinkingLevel: 'bogus' },
+    }),
+  ).toEqual({ ok: false, code: 'invalid_input' })
+
+  // Bad image bytes are refused by the image validation after the web resolves its upload references.
+  const uploadAndSubmit = async (images: { data: string; mimeType: string }[]) => {
+    const refs = []
+    for (const item of images) {
+      const uploaded = await post(server, '/api/conversations/1/images', item)
+      expect(uploaded.status).toBe(200)
+      refs.push({ ref: uploaded.data.ref })
+    }
+    return (await post(server, '/api/conversations/1/submit', { text: '', images: refs })).status
+  }
+  const svg = [{ ...image, mimeType: 'image/svg+xml' }]
+  expect(await uploadAndSubmit(svg)).toBe(400)
+  expect(await direct(server, 'submit', { id: 1, input: { text: '', images: svg } })).toEqual({
+    ok: false,
+    code: 'invalid_input',
+  })
+  const twentyOne = Array.from({ length: 21 }, () => image)
+  expect(await uploadAndSubmit(twentyOne)).toBe(413)
+  expect(await direct(server, 'submit', { id: 1, input: { text: '', images: twentyOne } })).toEqual(
+    { ok: false, code: 'invalid_input' },
+  )
 })

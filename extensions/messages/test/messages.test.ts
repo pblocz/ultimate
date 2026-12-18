@@ -1943,9 +1943,51 @@ it('refuses image references that do not resolve or exceed the limits', async ()
   const plain = await submitWithImages(f, 'plain', 0)
   await f.send(to, 'Plain', { images: plain })
   expect(f.observed.join('\n')).toContain(`entry ${plain} has no images`)
-  await submitWithImages(f, `SEND ${JSON.stringify({ to, text: 'Too many', images: 'latest' })}`, 5)
-  expect(f.observed.join('\n')).toContain('has 5 images; at most 4 go along')
+  await submitWithImages(
+    f,
+    `SEND ${JSON.stringify({ to, text: 'Too many', images: 'latest' })}`,
+    21,
+  )
+  expect(f.observed.join('\n')).toContain('has 21 images; at most 20 go along')
   expect((await f.log())?.messages ?? []).toHaveLength(0)
+})
+it('forwards 20 images and refuses 21 with the shared limit', async () => {
+  const f = await fixture()
+  const to = `#${f.recipient.id}`
+  await submitWithImages(f, `SEND ${JSON.stringify({ to, text: 'Album', images: 'latest' })}`, 20)
+  await until(async () => (await f.log())!.messages[0]?.state === 'delivered')
+  await f.recipient.waitForIdle(context)
+  const first = (await f.log())!.messages[0]
+  expect(first.images).toMatchObject({ count: 20 })
+  const entry = await placed(f, f.recipient.id, first.id)
+  expect(entry?.data).toMatchObject({ images: 20 })
+  expect(imagesIn(entry)).toEqual(Array.from({ length: 20 }, (_, index) => png(index)))
+  const tooMany = await submitWithImages(
+    f,
+    `SEND ${JSON.stringify({ to, text: 'Again', images: 'latest' })}`,
+    21,
+  )
+  expect(f.observed.join('\n')).toContain(
+    `images: entry ${tooMany} has 21 images; at most 20 go along`,
+  )
+  expect((await f.log())?.messages ?? []).toHaveLength(1)
+})
+it('sends 20 images with ask_user and refuses 21 at the shared limit', async () => {
+  const f = await fixture()
+  const command = `SEND ${JSON.stringify({ to: 'user', text: 'Look', images: 'latest', wait: false })}`
+  await submitWithImages(f, command, 20)
+  await until(async () => (await f.log())?.messages.length === 1)
+  expect((await f.log())!.messages[0]).toMatchObject({
+    from: 1,
+    to: 'user',
+    text: 'Look',
+    images: { count: 20 },
+  })
+  const tooMany = await submitWithImages(f, command, 21)
+  expect(f.observed.join('\n')).toContain(
+    `images: entry ${tooMany} has 21 images; at most 20 go along`,
+  )
+  expect((await f.log())!.messages).toHaveLength(1)
 })
 it("lets @ultimate's message to the user carry its images", async () => {
   const f = await fixture()
@@ -2247,6 +2289,27 @@ it('forwards images into a new branch with its prompt', async () => {
   expect(message.images?.count).toBe(1)
   const entry = await placed(f, message.to as number, message.id)
   expect(imagesIn(entry)).toEqual([png(0)])
+})
+it('forwards 20 images to a branch prompt and refuses 21 at the shared limit', async () => {
+  const f = await fixture()
+  const tool = (await f.opened.root.agent(context)).deferred.find((t) => t.name === 'branch')!
+  await f.opened.harness.commit(async (tx) => {
+    await configure(tx, f.opened.root.id, { modelTools: { add: [tool] } })
+  }, context)
+  const command =
+    'BRANCH ' + JSON.stringify({ prompt: 'Fix this card', isolated: false, images: 'latest' })
+  await submitWithImages(f, command, 20)
+  await until(async () => !!(await f.log())?.messages[0])
+  const message = (await f.log())!.messages[0]
+  expect(message.images?.count).toBe(20)
+  const entry = await placed(f, message.to as number, message.id)
+  expect(entry?.data).toMatchObject({ images: 20 })
+  expect(imagesIn(entry)).toEqual(Array.from({ length: 20 }, (_, index) => png(index)))
+  const tooMany = await submitWithImages(f, command, 21)
+  expect(f.observed.join('\n')).toContain(
+    `images: entry ${tooMany} has 21 images; at most 20 go along`,
+  )
+  expect((await f.log())!.messages).toHaveLength(1)
 })
 it("keeps a branch's final answer to a user input in the branch", async () => {
   const f = await fixture()

@@ -16,6 +16,7 @@ import type { JsonValue } from '@earendil-works/chord/json'
 import { admit, deviceOf } from '@ultimate/server/request-security.ts'
 import { isChannelError } from '@ultimate/shared/channel-host.ts'
 import type { CreateConversationRequest, SubmitRequest } from '@ultimate/shared/channel-host.ts'
+import { createUploads } from './uploads.ts'
 
 class HttpError extends Error {
   status: number
@@ -154,9 +155,15 @@ async function runAction(
 }
 
 /** Routes for the activation open now; `port` is the listener's, which loopback requests must name. */
-export function createRoutes(host: ExtensionHost, runtime: WebChannelRuntime, port: string) {
+export function createRoutes(
+  host: ExtensionHost,
+  runtime: WebChannelRuntime,
+  port: string,
+  options: { now?: () => number } = {},
+) {
   const harness = host.harness()
   const backend = runtime.backend()
+  const uploads = createUploads(options)
   const extensions = runtime.extensions()
   const { access, events } = runtime
   const streams = new Set<() => Promise<void>>()
@@ -364,15 +371,27 @@ export function createRoutes(host: ExtensionHost, runtime: WebChannelRuntime, po
         }
         if (request.method !== 'POST') throw new HttpError(404, 'Unknown endpoint')
         const action = actionPath.exec(url.pathname)
-        // Submissions carry images and actions can carry media (a voice recording); other commands stay small.
-        const data = await body(
-          request,
-          action || /^\/api\/conversations\/\d+\/submit$/.test(url.pathname)
-            ? 12 * 1024 * 1024
-            : undefined,
-        )
+        const upload = /^\/api\/conversations\/(\d+)\/images$/.exec(url.pathname)
+        // Image uploads and actions can carry media (an image, a voice recording); other commands stay small.
+        const data = await body(request, action || upload ? 12 * 1024 * 1024 : undefined)
         if (action) {
           await runAction(request, response, extensions, action, data)
+          return true
+        }
+        if (upload) {
+          const id = routeId(upload[1])
+          // Only a conversation's own upload is staged: an unknown conversation answers 404 as submit does.
+          await backend.channelHost.conversations.get(id)
+          if (
+            typeof data.data !== 'string' ||
+            !data.data ||
+            typeof data.mimeType !== 'string' ||
+            !data.mimeType
+          )
+            throw new HttpError(400, 'Expected image data and MIME type')
+          json(200, {
+            ref: uploads.add({ data: data.data, mimeType: data.mimeType }),
+          })
           return true
         }
         if (url.pathname === '/api/ui') {
@@ -449,19 +468,34 @@ export function createRoutes(host: ExtensionHost, runtime: WebChannelRuntime, po
         if (match) {
           const id = routeId(match[1])
           switch (match[2]) {
-            case 'submit':
+            case 'submit': {
+              if (data.images !== undefined && !Array.isArray(data.images))
+                throw new HttpError(400, 'Expected image references')
+              const refs = (data.images ?? []).map((item) => {
+                if (
+                  !item ||
+                  typeof (item as { ref?: unknown }).ref !== 'string' ||
+                  !(item as { ref: string }).ref
+                )
+                  throw new HttpError(400, 'Expected image references')
+                return (item as { ref: string }).ref
+              })
+              const resolved = uploads.resolve(refs)
+              if ('error' in resolved) throw new HttpError(400, resolved.error)
               try {
                 // The web names its device itself; a browser cannot claim a channel source.
                 const { submissionId } = await backend.submit(
                   id,
                   {
                     text: data.text,
-                    images: data.images,
+                    images: resolved.images,
                     whenBusy: data.whenBusy,
                     requestId: data.requestId,
                   } as SubmitRequest,
                   deviceOf(request.headers),
                 )
+                // Only a submit that stored the message consumes its staged images; a failure keeps them for a retry.
+                uploads.consume(refs)
                 json(202, { submissionId })
               } catch (error) {
                 if (error instanceof Error && error.name === 'InputLimitError')
@@ -469,6 +503,7 @@ export function createRoutes(host: ExtensionHost, runtime: WebChannelRuntime, po
                 throw error
               }
               break
+            }
             case 'abort':
               await conversations.stop(id)
               json(200, { ok: true })

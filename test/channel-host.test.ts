@@ -184,28 +184,52 @@ it('records typed source identity after admission without storing submitted text
   }
 })
 
-it('validates supported image inputs, including image-only submissions', async () => {
+it('accepts 20 images, refuses 21 with At most 20 images, and validates each image', async () => {
   const fixture = await backend()
   try {
-    fixture.prepared.faux!.setResponses([held])
+    fixture.prepared.faux!.setResponses([
+      fauxAssistantMessage('One'),
+      fauxAssistantMessage('Twenty'),
+    ])
     const id = fixture.opened.root.id
-    const image = { data: 'aGVsbG8=', mimeType: 'image/png' }
-    const result = await fixture.host.conversations.submit(id, { text: '', images: [image] })
     const conversation = (await fixture.opened.harness.conversation(id, context))!
-    const entries = await conversation.entries({}, 10, undefined, context)
-    expect(entries.items.find((entry) => entry.kind === 'pi.user')?.model?.[0]).toMatchObject({
-      content: [{ type: 'image', ...image }],
+    const image = { data: 'aGVsbG8=', mimeType: 'image/png' }
+    await fixture.host.conversations.submit(id, { text: '', images: [image] })
+    await fixture.opened.harness.waitForIdle(context)
+    expect(
+      (await conversation.entries({}, 10, undefined, context)).items.find(
+        (entry) => entry.kind === 'pi.user',
+      )?.model?.[0],
+    ).toMatchObject({ content: [{ type: 'image', ...image }] })
+    const twenty = Array.from({ length: 20 }, (_, n) => ({
+      ...image,
+      data: Buffer.from([n + 1]).toString('base64'),
+    }))
+    await expect(
+      fixture.host.conversations.submit(id, { text: '', images: twenty }),
+    ).resolves.toMatchObject({ conversationId: id })
+    await fixture.opened.harness.waitForIdle(context)
+    expect(
+      (await conversation.entries({}, 10, undefined, context)).items.find(
+        (entry) => entry.kind === 'pi.user',
+      )?.model?.[0],
+    ).toMatchObject({
+      content: twenty.map(({ data, mimeType }) => ({ type: 'image', data, mimeType })),
     })
+    await expect(
+      fixture.host.conversations.submit(id, {
+        text: '',
+        images: [...twenty, { ...image, data: 'aGVsbG9z' }],
+      }),
+    ).rejects.toMatchObject({ code: 'invalid_input', message: 'At most 20 images' })
     for (const images of [
       [{ ...image, mimeType: 'image/svg+xml' }],
       [{ ...image, data: 'not base64' }],
-      Array.from({ length: 5 }, () => image),
       [{ ...image, data: Buffer.alloc(2 * 1024 * 1024 + 1).toString('base64') }],
     ])
       await expect(
         fixture.host.conversations.submit(id, { text: '', images }),
       ).rejects.toMatchObject({ code: 'invalid_input' })
-    await fixture.host.conversations.stop(result.conversationId)
   } finally {
     await fixture.close()
   }

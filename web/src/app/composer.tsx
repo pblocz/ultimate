@@ -564,12 +564,11 @@ function ComposerEditor({ dock, upload }: { dock?: boolean; upload: Upload }) {
         if (previous) input = mergedSteer(previous, input)
         // Sending means following the run from here, wherever the reader had scrolled to.
         events.emit('ultimate:sent', { conversationId: id })
-        await api.submit(
-          input.text,
-          queue,
-          id,
-          input.images.map(({ data, mimeType }) => ({ data, mimeType })),
-        )
+        // Each image uploads in its own request; the submit names the references, not the image bytes.
+        const references = []
+        for (const { data, mimeType } of input.images)
+          references.push({ ref: (await api.uploadImage({ data, mimeType }, id)).ref })
+        await api.submit(input.text, queue, id, references)
       }
       clearDraft(draft, submitted)
       if (draft.get().images === submitted.images) draft.set({ images: [] })

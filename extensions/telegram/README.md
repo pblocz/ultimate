@@ -19,7 +19,7 @@ Telegram connects private chats to Ultimate through Vercel Chat SDK. The extensi
 
 Use a separate bot for each polling installation. If the bot has a webhook, remove it yourself before you enable polling. Ultimate does not remove the webhook or request deletion of pending updates. If the allowlist is empty or invalid, the extension does not start. Groups, topics, bot messages, non-image attachments, and token streaming are not supported.
 
-Photos and image documents pass to the model inline, with or without a caption. Supported types are PNG, JPEG, WebP, and GIF. Each message accepts up to four images, each at most 2 MiB. The extension skips unsupported, oversized, or failed image downloads.
+Photos and image documents pass to the model inline, with or without a caption. Supported types are PNG, JPEG, WebP, and GIF. Each message accepts up to 20 images, each at most 2 MiB. The extension skips unsupported, oversized, or failed image downloads.
 
 At startup, Ultimate publishes the command list to Telegram's menu for private chats. If Telegram rejects the update, polling continues and `/help` still lists the commands.
 

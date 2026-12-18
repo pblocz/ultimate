@@ -182,9 +182,16 @@ function collect(match: (props: Record<string, unknown>, type: unknown) => boole
       const isClass =
         typeof type === 'function' &&
         !!(type as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent
-      if (typeof type === 'function' && !isClass)
-        walk((type as (props: unknown) => ReactNode)(element.props))
-      else walk(element.props.children as ReactNode)
+      if (typeof type === 'function' && !isClass) {
+        let rendered: ReactNode
+        try {
+          rendered = (type as (props: unknown) => ReactNode)(element.props)
+        } catch {
+          // A component that needs a provider (an image preview's dialog) is not part of what a test collects.
+          return
+        }
+        walk(rendered)
+      } else walk(element.props.children as ReactNode)
     }
     walk(h(Composer))
     return null
@@ -491,4 +498,160 @@ it('clears the draft and returns to Normal after a chosen mode send succeeds', a
   expect(html).toContain('data-composer-mode="normal"')
   const editor = collect((_props, type) => type === 'textarea')[0]
   expect(editor.props.value).toBe('')
+})
+
+/** Wait for the attach and send paths' promises: they settle in microtasks, without a timer. */
+async function settled(condition: () => boolean, what: string) {
+  for (let turn = 0; turn < 1000; turn++) {
+    if (condition()) return
+    await Promise.resolve()
+  }
+  throw new Error(`Timed out waiting for ${what}`)
+}
+const pathOf = (url: unknown) => (typeof url === 'string' ? url : '')
+
+/** Real browser globals for the attach flow: image decode and the file reader of a pasted image. */
+function stubImageReading() {
+  vi.stubGlobal('createImageBitmap', async () => ({ width: 1, height: 1, close() {} }))
+  class Reader {
+    result: string | null = null
+    private listeners: (() => void)[] = []
+    addEventListener(type: string, listener: () => void) {
+      if (type === 'load') this.listeners.push(listener)
+    }
+    readAsDataURL(file: File) {
+      void file
+        .arrayBuffer()
+        .then((buffer) => {
+          this.result = `data:${file.type};base64,${Buffer.from(buffer).toString('base64')}`
+          for (const listener of this.listeners) listener()
+        })
+        .catch(() => {})
+    }
+  }
+  vi.stubGlobal('FileReader', Reader)
+}
+
+function images(count: number) {
+  return Array.from(
+    { length: count },
+    (_, index) =>
+      new File([new Uint8Array([1, 2, index])], `shot-${index}.png`, { type: 'image/png' }),
+  )
+}
+
+const previews = () => (render().match(/aria-label="Remove image \d+"/g) ?? []).length
+const editorValue = () => collect((_props, type) => type === 'textarea')[0].props.value
+
+async function attachImages(files: File[], count: number) {
+  const input = collect((props) => props.type === 'file')[0]
+  expect(input, 'no file input').toBeDefined()
+  const target = { files, value: '' }
+  ;(input.props.onChange as (event: { target: typeof target }) => void)({ target })
+  await settled(() => previews() === count, `${count} previews`)
+}
+
+it('attaches up to 20 images and refuses the 21st with Attach up to 20 images.', async () => {
+  const id = 72
+  show(id)
+  stubImageReading()
+  await attachImages(images(21), 20)
+  expect(previews()).toBe(20)
+  expect(render()).toContain('Attach up to 20 images.')
+})
+
+it('uploads each image in its own request on Send and submits references without image bytes', async () => {
+  const id = 73
+  show(id)
+  stubImageReading()
+  const uploads: { data: string; mimeType: string }[] = []
+  const submits: unknown[] = []
+  harness.fetch.mockImplementation(async (url, init) => {
+    const path = pathOf(url)
+    if (path.endsWith('/images')) {
+      const body = JSON.parse(init?.body as string) as { data: string; mimeType: string }
+      uploads.push(body)
+      return Response.json({ ref: `ref-${uploads.length}` })
+    }
+    if (path.endsWith('/submit')) {
+      submits.push(JSON.parse(init?.body as string))
+      return Response.json({ submissionId: 9 })
+    }
+    return Response.json({ rev: 1 })
+  })
+  await attachImages(images(3), 3)
+  fillComposer(id, 'Look')
+  submit()
+  await settled(() => submits.length === 1, 'the submit request')
+  expect(uploads).toHaveLength(3)
+  expect(uploads.every((upload) => upload.mimeType === 'image/png')).toBe(true)
+  expect(submits[0]).toEqual({
+    text: 'Look',
+    images: [{ ref: 'ref-1' }, { ref: 'ref-2' }, { ref: 'ref-3' }],
+  })
+  const submitted = JSON.stringify(submits[0])
+  for (const upload of uploads) expect(submitted).not.toContain(upload.data)
+  expect(harness.fetch.mock.calls.filter(([url]) => pathOf(url).endsWith('/images'))).toHaveLength(
+    3,
+  )
+  expect(harness.fetch.mock.calls.filter(([url]) => pathOf(url).endsWith('/submit'))).toHaveLength(
+    1,
+  )
+})
+
+/** A stateful localStorage, so a failed send keeps the draft's text as the browser does. */
+function statefulStorage() {
+  const stored = new Map<string, string>()
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: (key: string, value: string) => void stored.set(key, value),
+    removeItem: (key: string) => void stored.delete(key),
+  })
+}
+
+it('keeps the draft text and images and shows the error when an image upload fails', async () => {
+  const id = 74
+  show(id)
+  stubImageReading()
+  statefulStorage()
+  harness.fetch.mockImplementation(async (url) => {
+    if (pathOf(url).endsWith('/images'))
+      return Response.json({ error: 'Upload failed' }, { status: 500 })
+    return Response.json({ submissionId: 9 })
+  })
+  await attachImages(images(1), 1)
+  fillComposer(id, 'Look')
+  submit()
+  await settled(() => render().includes('Upload failed'), 'the upload error')
+  expect(render()).toContain('Upload failed')
+  expect(editorValue()).toBe('Look')
+  expect(previews()).toBe(1)
+  expect(harness.fetch.mock.calls.some(([url]) => pathOf(url).endsWith('/submit'))).toBe(false)
+})
+
+it('keeps the draft text and images and shows the error when the submit fails', async () => {
+  const id = 75
+  show(id)
+  stubImageReading()
+  statefulStorage()
+  let submits = 0
+  harness.fetch.mockImplementation(async (url) => {
+    if (pathOf(url).endsWith('/images')) return Response.json({ ref: 'ref-1' })
+    if (pathOf(url).endsWith('/submit')) {
+      submits++
+      return Response.json({ error: 'Model refused' }, { status: 400 })
+    }
+    return Response.json({ rev: 1 })
+  })
+  await attachImages(images(1), 1)
+  fillComposer(id, 'Look')
+  submit()
+  await settled(() => render().includes('Model refused'), 'the submit error')
+  expect(render()).toContain('Model refused')
+  expect(editorValue()).toBe('Look')
+  expect(previews()).toBe(1)
+  expect(submits).toBe(1)
+  expect(harness.fetch.mock.calls.filter(([url]) => pathOf(url).endsWith('/images'))).toHaveLength(
+    1,
+  )
 })

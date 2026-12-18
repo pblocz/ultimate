@@ -6,6 +6,7 @@ import type {
   ConversationId,
   Cursor,
   EntryId,
+  ModelRef,
   SubmissionId,
   SubmissionRecord,
   TaskGraph,
@@ -510,6 +511,32 @@ export async function createConversationHost(
     }
   }
 
+  /** Refuse a submit whose own images exceed the selected model's input limits, before anything is stored. */
+  function checkImageLimits(model: ModelRef | undefined, images: readonly InputImage[]) {
+    if (!model || images.length === 0) return
+    const limits = host.model(model)?.inputLimits
+    if (!limits) return
+    const where = `${model.provider}/${model.modelId}`
+    const maxPerMessage = limits.images?.maxPerMessage ?? Number.POSITIVE_INFINITY
+    if (images.length > maxPerMessage)
+      throw new InputLimitError(
+        `${where} accepts at most ${maxPerMessage} images per message (maxPerMessage)`,
+      )
+    const maxPerRequest = limits.images?.maxPerRequest ?? Number.POSITIVE_INFINITY
+    if (images.length > maxPerRequest)
+      throw new InputLimitError(
+        `${where} accepts at most ${maxPerRequest} images in one request (maxPerRequest)`,
+      )
+    const maxRequestBytes = limits.maxRequestBytes ?? Number.POSITIVE_INFINITY
+    const bytes = Buffer.byteLength(
+      JSON.stringify(images.map(({ data, mimeType }) => ({ type: 'image', data, mimeType }))),
+    )
+    if (bytes > maxRequestBytes)
+      throw new InputLimitError(
+        `${where} accepts images up to ${maxRequestBytes} bytes (maxRequestBytes)`,
+      )
+  }
+
   function validateImages(value: InputImage[] | undefined): InputImage[] {
     const images = value === undefined ? [] : value
     if (!Array.isArray(images)) throw new ChannelError('invalid_input', 'Expected images array')
@@ -675,6 +702,7 @@ export async function createConversationHost(
       const images = validateImages(input.images)
       if (!input.text.trim() && !images.length)
         throw new ChannelError('invalid_input', 'Expected text or images')
+      checkImageLimits((await conversation.agent(hostContext)).model, images)
       await options.configurationServices?.().persona?.beforeSubmit?.(conversationId, hostContext)
       const expanded = input.text.startsWith('/skill:')
         ? expandSkillCommand(

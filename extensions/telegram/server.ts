@@ -11,9 +11,8 @@ import { readJson } from '@ultimate/lib/json-file.ts'
 import { readSecret } from '@ultimate/lib/secrets.ts'
 import { userSettingsPath } from '@ultimate/lib/settings.ts'
 import { isChannelError } from '@ultimate/shared/channel-host.ts'
-import type { InputImage } from '@ultimate/shared/channel-host.ts'
-import { imageMimeTypes, maxImageBytes, maxImages } from '@ultimate/shared/protocol.ts'
 import { address, telegramChannel } from './channel.ts'
+import { telegramImages } from './images.ts'
 import { commandMetadata, commands, runCommand } from './commands.ts'
 import { ledger, sdkState } from './state.ts'
 import { telegramLogger } from './logger.ts'
@@ -146,24 +145,7 @@ export default function telegram(host: ExtensionHost) {
         const from = address(message.raw as TelegramMessage, allowed)
         if (!from) return
         await handle(from.chat, async () => {
-          const images: InputImage[] = []
-          for (const attachment of message.attachments) {
-            if (attachment.type !== 'image' && attachment.type !== 'file') continue
-            const mimeType =
-              attachment.mimeType ?? (attachment.type === 'image' ? 'image/jpeg' : undefined)
-            if (!mimeType || !imageMimeTypes.includes(mimeType)) continue
-            if (attachment.size !== undefined && attachment.size > maxImageBytes) continue
-            try {
-              const data = await attachment.fetchData?.()
-              if (!data) continue
-              const buffer = Buffer.isBuffer(data) ? data : Buffer.from(data)
-              if (buffer.byteLength > maxImageBytes) continue
-              images.push({ mimeType, data: buffer.toString('base64') })
-              if (images.length >= maxImages) break
-            } catch {
-              // A failed download must not discard the message text or other images.
-            }
-          }
+          const images = await telegramImages(message.attachments)
           const text = message.text ?? ''
           if (!text.trim() && !images.length) return
           await channel.submit(from, text, images)

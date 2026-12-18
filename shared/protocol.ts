@@ -12,11 +12,22 @@ import type { ModelRuntime } from '@earendil-works/pi-coding-agent'
 
 export const imageMimeTypes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
 export const maxImageBytes = 2 * 1024 * 1024
-export const maxImages = 4
+export const maxImages = 20
 
+/** One image uploaded to the web channel; the submit names its reference instead of its bytes. */
+export interface UploadImageRequest {
+  data: string
+  mimeType: string
+}
+export interface UploadImageResponse {
+  ref: string
+}
+export interface SubmitImageReference {
+  ref: string
+}
 export interface SubmitRequest {
   text: string
-  images?: { data: string; mimeType: string }[]
+  images?: SubmitImageReference[]
   whenBusy?: 'steer' | 'followUp'
 }
 export interface SubmitResponse {

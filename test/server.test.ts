@@ -26,6 +26,21 @@ import { UserInputEvent } from '../shared/events.ts'
 
 import { writeSecret } from '../extensions/secrets/store.ts'
 
+/** Upload `images` to conversation `id` one by one and return the submit references in order. */
+async function uploadImages(
+  server: Awaited<ReturnType<typeof createServer>>,
+  id: number,
+  images: { data: string; mimeType: string }[],
+) {
+  const references = []
+  for (const image of images) {
+    const uploaded = await post(server, `/api/conversations/${id}/images`, image)
+    expect(uploaded.status).toBe(200)
+    references.push({ ref: uploaded.data.ref as string })
+  }
+  return references
+}
+
 describe('server', () => {
   it('admits registered identities for API, SSE, actions and assets, then revokes on disposal and unload', async () => {
     const origin = 'https://rog.example.ts.net:5799'
@@ -690,45 +705,31 @@ export default host => { host.resource('cleanup.process',()=>{
     const image = { data: 'aGVsbG8=', mimeType: 'image/png' }
     server.host.faux!.setResponses([fauxAssistantMessage('Seen.')])
     expect(
-      (await post(server, '/api/conversations/1/submit', { text: '', images: [image] })).status,
+      (
+        await post(server, '/api/conversations/1/submit', {
+          text: '',
+          images: await uploadImages(server, 1, [image]),
+        })
+      ).status,
     ).toBe(202)
     await server.harness.waitForIdle(context)
     const entries = (await server.root.entries({}, 100, undefined, context)).items
     expect(entries.find((entry) => entry.kind === 'pi.user')?.model?.[0]).toMatchObject({
       content: [{ type: 'image', ...image }],
     })
-    for (const images of [
-      null,
-      {},
-      [{ ...image, mimeType: 'image/svg+xml' }],
-      [{ ...image, data: 'not base64' }],
-    ]) {
+    for (const images of [null, {}, [{ ref: 'missing' }], []]) {
       expect((await post(server, '/api/conversations/1/submit', { text: '', images })).status).toBe(
         400,
       )
     }
-    expect(
-      (
-        await post(server, '/api/conversations/1/submit', {
-          text: '',
-          images: Array.from({ length: 5 }, () => ({ ...image })),
-        })
-      ).status,
-    ).toBe(413)
-    expect(
-      (
-        await post(server, '/api/conversations/1/submit', {
-          text: '',
-          images: [{ ...image, data: Buffer.alloc(2 * 1024 * 1024 + 1).toString('base64') }],
-        })
-      ).status,
-    ).toBe(413)
-    expect(
-      (await post(server, '/api/conversations/1/submit', { text: '', images: [] })).status,
-    ).toBe(400)
     server.host.faux!.setResponses([fauxAssistantMessage('Seen again.')])
     expect(
-      (await post(server, '/api/conversations/1/submit', { text: 'Look', images: [image] })).status,
+      (
+        await post(server, '/api/conversations/1/submit', {
+          text: 'Look',
+          images: await uploadImages(server, 1, [image]),
+        })
+      ).status,
     ).toBe(202)
     await server.harness.waitForIdle(context)
     expect(
@@ -773,7 +774,7 @@ export default host => { host.resource('cleanup.process',()=>{
       (
         await post(server, '/api/conversations/1/submit', {
           text: '/skill:ship now',
-          images: [image],
+          images: await uploadImages(server, 1, [image]),
         })
       ).status,
     ).toBe(202)
@@ -812,7 +813,7 @@ export default host => { host.resource('cleanup.process',()=>{
         (
           await post(server, '/api/conversations/1/submit', {
             text: 'Look',
-            images: [image],
+            images: await uploadImages(server, 1, [image]),
             whenBusy,
           })
         ).status,
